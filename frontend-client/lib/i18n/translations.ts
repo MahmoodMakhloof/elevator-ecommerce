@@ -140,12 +140,6 @@ export const translations = {
         title: 'القطع الأكثر طلبًا',
         description: 'الخيارات الأفضل من محترفي الصيانة',
       },
-      suppliers: {
-        badge: 'شركاء معتمدون',
-        title: 'موردون موثوقون',
-        description: 'تجار تم فحصهم مسبقًا بسجلات مثبتة',
-        specialized: 'مورد متخصص',
-      },
       cta: {
         title: 'ابدأ مشروعك الآن',
         description: 'انضم إلى محترفي الصيانة الذين يوفرون الوقت والمال مع منصتنا.',
@@ -442,6 +436,27 @@ export const translations = {
         title: 'قائمة المواد مقفلة',
         message: 'قائمة المواد مقفلة لأنه تم قبول عرض. لا يمكنك تعديل قائمة المواد أو إنشاء عروض جديدة.',
       },
+
+      quote: {
+        preparingTitle: 'جاري تجهيز عرض السعر',
+        preparingBody: 'فريق Montra بيراجع المتاح ويجهّزلك أفضل عرض. هنبعتلك إشعار أول ما يجهز.',
+        offeredBadge: 'عرض سعر Montra',
+        offeredTitle: 'عرض السعر جاهز',
+        priceLabel: 'الإجمالي',
+        deliveryLabel: 'مدة التوريد',
+        deliveryDays: 'يوم',
+        acceptBtn: 'قبول العرض',
+        rejectBtn: 'رفض',
+        rejectTitle: 'رفض عرض السعر',
+        rejectPrompt: 'قولنا السبب عشان نقدر نجهّزلك عرض أنسب.',
+        rejectConfirm: 'إرسال',
+        acceptedTitle: 'تم قبول العرض',
+        acceptedBody: 'طلبك دخل التنفيذ. تقدر تتابع حالته من صفحة الطلب.',
+        viewOrderBtn: 'تفاصيل الطلب',
+        acceptFailed: 'مقدرناش نسجّل قبولك، جرّب تاني',
+        rejectFailed: 'مقدرناش نبعت ردك، جرّب تاني',
+        rejectSent: 'وصلنا ردك — هنجهّزلك عرض جديد',
+      },
     },
 
     // Cart
@@ -555,6 +570,12 @@ export const translations = {
       invoiceNotFound: 'لا توجد فاتورة لهذا الطلب بعد',
       invoiceNotFoundDescription: 'يتم إصدار الفاتورة بعد تأكيد الطلب. حاول مرة أخرى لاحقًا.',
       backToOrder: 'العودة للطلب',
+      shipmentLabel: 'الشحنة {n}',
+      shipmentNotFulfilled: 'لم تُنفَّذ',
+    },
+
+    reviews: {
+      montraTitle: 'قيّم تجربتك مع Montra',
     },
 
     // Auth
@@ -1240,12 +1261,6 @@ export const translations = {
         title: 'Most Requested Parts',
         description: 'Top choices from maintenance professionals',
       },
-      suppliers: {
-        badge: 'Verified Partners',
-        title: 'Trusted Suppliers',
-        description: 'Pre-vetted traders with proven track records',
-        specialized: 'Specialized supplier',
-      },
       cta: {
         title: 'Start Your Project Now',
         description: 'Join maintenance professionals who save time and money with our platform.',
@@ -1490,6 +1505,12 @@ export const translations = {
       invoiceNotFound: 'No invoice for this order yet',
       invoiceNotFoundDescription: 'Invoices are issued once the order is confirmed. Please try again later.',
       backToOrder: 'Back to order',
+      shipmentLabel: 'Shipment {n}',
+      shipmentNotFulfilled: 'Not fulfilled',
+    },
+
+    reviews: {
+      montraTitle: 'Rate your experience with Montra',
     },
 
     // Auth
@@ -2067,6 +2088,27 @@ export const translations = {
       bomLocked: {
         title: 'BOM Locked',
         message: 'The Bill of Materials is locked because an offer has been accepted. You cannot modify the BOM or generate new offers.',
+      },
+
+      quote: {
+        preparingTitle: 'Preparing your quotation',
+        preparingBody: "The Montra team is reviewing what's available and putting together your best offer. We'll notify you as soon as it's ready.",
+        offeredBadge: 'Montra quotation',
+        offeredTitle: 'Your quote is ready',
+        priceLabel: 'Total',
+        deliveryLabel: 'Delivery time',
+        deliveryDays: 'days',
+        acceptBtn: 'Accept quote',
+        rejectBtn: 'Reject',
+        rejectTitle: 'Reject the quotation',
+        rejectPrompt: "Tell us why, so we can put together a better fit.",
+        rejectConfirm: 'Submit',
+        acceptedTitle: 'Quote accepted',
+        acceptedBody: 'Your order is now in progress. You can track its status from the order page.',
+        viewOrderBtn: 'Order details',
+        acceptFailed: "We couldn't register your acceptance — please try again.",
+        rejectFailed: "We couldn't send your response — please try again.",
+        rejectSent: "Got your response — we'll prepare a new offer for you.",
       },
     },
 

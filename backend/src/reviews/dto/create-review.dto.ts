@@ -12,10 +12,12 @@ export class CreateReviewDto {
   @IsString()
   itemId?: string;
 
-  @ApiProperty({ example: "trader-id", required: false })
-  @IsOptional()
-  @IsString()
-  traderId?: string;
+  // No traderId. The customer rates "Montra", never a specific supplier —
+  // a client-supplied traderId would itself be an identity leak (the
+  // client would have to know trader ids to send one), and the global
+  // ValidationPipe (forbidNonWhitelisted) rejects a body carrying it.
+  // Internally, ReviewsService.create fans one rating out to every trader
+  // that fulfilled the order.
 
   @ApiProperty({ example: 5, minimum: 1, maximum: 5 })
   @IsNumber()

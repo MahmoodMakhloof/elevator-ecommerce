@@ -200,6 +200,40 @@ describe('Orders (e2e)', () => {
       expect(assignments[0].traderId).toBe(traderA.traderProfileId);
     });
 
+    it('the checkout response itself never names the supplier or leaks the internal cost trail (2026-09-21)', async () => {
+      const traderProfile = await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: traderA.traderProfileId! },
+      });
+      const { item } = await listedItem(traderA.traderProfileId!, { price: 100 });
+
+      const res = await postOrder(customerA, [
+        { itemId: item.id, quantity: 2 },
+      ]).expect(201);
+
+      // Order.traderId ("the selected supplier") and OrderItem/Order's
+      // internal cost fields (what the supplier is paid, and the platform's
+      // margin) used to come straight through on this exact response —
+      // caught by the sweep, same category as the findAll/findOne fix.
+      expect(res.body.order.traderId).toBeUndefined();
+      expect(res.body.order.internalSupplierPrice).toBeUndefined();
+      expect(res.body.order.adminMargin).toBeUndefined();
+      for (const oi of res.body.order.orderItems) {
+        expect(oi.internalSupplierPrice).toBeUndefined();
+        expect(oi.adminMargin).toBeUndefined();
+        expect(oi.reservedSupplierId).toBeUndefined();
+      }
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(traderProfile.companyName);
+
+      // DB-verified: the internal values are still actually persisted —
+      // this is a response-shaping fix, not a data-loss regression.
+      const dbOrder = await prisma.order.findUniqueOrThrow({
+        where: { id: res.body.order.id },
+      });
+      expect(dbOrder.traderId).toBe(traderA.traderProfileId);
+      expect(Number(dbOrder.internalSupplierPrice)).toBeGreaterThan(0);
+    });
+
     it('400 + stock unchanged when ordering more than available stock', async () => {
       const { item, listing } = await listedItem(traderA.traderProfileId!, {
         stock: 3,

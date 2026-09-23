@@ -43,29 +43,31 @@ describe('Traders (e2e)', () => {
   const http = () => request(app.getHttpServer());
 
   // ---------------------------------------------------------------
-  // GET /traders (public listing)
+  // GET /traders (admin-only listing — the supplier directory is not
+  // public; see supplier-anonymity.e2e-spec.ts for the 401/403 guard
+  // coverage. This block covers the listing's filtering behaviour.)
   // ---------------------------------------------------------------
   describe('GET /traders', () => {
-    it('200: public, includes active+verified profiles', async () => {
-      const res = await http().get(`${P}/traders`).expect(200);
+    it('200: admin listing includes active+verified profiles', async () => {
+      const res = await http().get(`${P}/traders`).set(auth(admin)).expect(200);
       const ids = res.body.map((t: any) => t.id);
       expect(ids).toContain(goodProfileId);
     });
 
     it('200: excludes inactive profiles', async () => {
-      const res = await http().get(`${P}/traders`).expect(200);
+      const res = await http().get(`${P}/traders`).set(auth(admin)).expect(200);
       const ids = res.body.map((t: any) => t.id);
       expect(ids).not.toContain(inactiveProfileId);
     });
 
     it('200: excludes unverified profiles', async () => {
-      const res = await http().get(`${P}/traders`).expect(200);
+      const res = await http().get(`${P}/traders`).set(auth(admin)).expect(200);
       const ids = res.body.map((t: any) => t.id);
       expect(ids).not.toContain(unverifiedProfileId);
     });
 
     it('200: respects limit query param', async () => {
-      const res = await http().get(`${P}/traders?limit=1`).expect(200);
+      const res = await http().get(`${P}/traders?limit=1`).set(auth(admin)).expect(200);
       expect(res.body.length).toBe(1);
     });
   });
@@ -156,11 +158,26 @@ describe('Traders (e2e)', () => {
   });
 
   // ---------------------------------------------------------------
-  // GET /traders/:id and /traders/slug/:slug (public)
+  // GET /traders/:id and /traders/slug/:slug (admin-only — the
+  // supplier directory is not public)
   // ---------------------------------------------------------------
   describe('GET /traders/:id and /traders/slug/:slug', () => {
-    it('200: by id, public', async () => {
-      const res = await http().get(`${P}/traders/${goodProfileId}`).expect(200);
+    it('401: by id, without token', async () => {
+      await http().get(`${P}/traders/${goodProfileId}`).expect(401);
+    });
+
+    it('403: by id, customer is rejected', async () => {
+      await http()
+        .get(`${P}/traders/${goodProfileId}`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('200: by id, admin', async () => {
+      const res = await http()
+        .get(`${P}/traders/${goodProfileId}`)
+        .set(auth(admin))
+        .expect(200);
       expect(res.body.id).toBe(goodProfileId);
       expect(res.body.user).toBeDefined();
       expect(res.body._count).toBeDefined();
@@ -169,22 +186,27 @@ describe('Traders (e2e)', () => {
     it('404: by nonexistent id', async () => {
       await http()
         .get(`${P}/traders/00000000-0000-0000-0000-000000000000`)
+        .set(auth(admin))
         .expect(404);
     });
 
-    it('200: by slug', async () => {
+    it('200: by slug, admin', async () => {
       const prisma = getPrisma(app);
       const profile = await prisma.traderProfile.findUnique({
         where: { id: goodProfileId },
       });
       const res = await http()
         .get(`${P}/traders/slug/${profile!.companySlug}`)
+        .set(auth(admin))
         .expect(200);
       expect(res.body.id).toBe(goodProfileId);
     });
 
     it('404: by nonexistent slug', async () => {
-      await http().get(`${P}/traders/slug/no-such-slug`).expect(404);
+      await http()
+        .get(`${P}/traders/slug/no-such-slug`)
+        .set(auth(admin))
+        .expect(404);
     });
   });
 
@@ -405,8 +427,8 @@ describe('Traders (e2e)', () => {
         .expect(200);
       expect(res.body.isActive).toBe(false);
 
-      // Deactivated profile drops out of the public listing.
-      const pub = await http().get(`${P}/traders`).expect(200);
+      // Deactivated profile drops out of the (admin-only) listing.
+      const pub = await http().get(`${P}/traders`).set(auth(admin)).expect(200);
       expect(pub.body.map((t: any) => t.id)).not.toContain(victim.id);
     });
   });

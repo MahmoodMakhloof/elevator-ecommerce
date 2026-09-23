@@ -145,8 +145,6 @@ export interface CabinOrder {
   orderNumber: string;
   status: string;
   paymentStatus: string;
-  manufacturerPrice: number;
-  platformMarkup: number;
   total: number;
   currency: string;
   configSnapshot: any;
@@ -154,8 +152,10 @@ export interface CabinOrder {
   createdAt: string;
   shippedAt?: string | null;
   deliveredAt?: string | null;
-  /** Null until a factory accepts the job — the customer's price never depends on it. */
-  manufacturer?: { id: string; companyName: string; city?: string | null; governorate?: string | null; logo?: string | null } | null;
+  // No manufacturer identity and no manufacturerPrice/platformMarkup here:
+  // the customer payload strips them (manufacturerPrice/platformMarkup are
+  // internal cost fields; the fulfilling factory is never named to the
+  // customer — see backend/src/common/supplier-privacy.ts).
   assignmentState?: 'NOT_STARTED' | 'OFFERING' | 'ASSIGNED' | 'ESCALATED';
   // Deposit escrow
   depositStatus: CabinDepositStatus;

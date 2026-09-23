@@ -35,6 +35,8 @@ describe('DeliveryNotes (e2e)', () => {
   let itemXId: string;
 
   let noteId: string; // ProjectOrder-backed PENDING note delivered by traderA
+  let traderCompanyName: string; // traderA's TraderProfile.companyName
+  let traderEmail: string; // traderA's user email
 
   /** Seeds a ProjectOrder + a PENDING delivery note delivered by `trader`. */
   const seedProjectNote = async (
@@ -117,6 +119,12 @@ describe('DeliveryNotes (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     customer = await createActor(app, 'CUSTOMER');
     itemXId = (await createItem(prisma)).id;
+
+    traderEmail = traderA.email;
+    const traderProfile = await prisma.traderProfile.findUnique({
+      where: { id: traderA.traderProfileId! },
+    });
+    traderCompanyName = traderProfile!.companyName;
 
     const note = await seedProjectNote(traderA);
     noteId = note.id;
@@ -398,12 +406,25 @@ describe('DeliveryNotes (e2e)', () => {
       expect(res.body.subOrderId).toBe(ownedSubOrderId);
     });
 
-    it('200: customer can read it (not ownership-gated by the route)', async () => {
+    it('200: customer can read it (not ownership-gated by the route), and the supplier is never named (2026-09-21 fix)', async () => {
       const res = await http()
         .get(`${P}/delivery-notes/sub-orders/${ownedSubOrderId}`)
         .set(auth(customer))
         .expect(200);
       expect(res.body.subOrderId).toBe(ownedSubOrderId);
+      expect(res.body.vendor).toBeUndefined();
+      expect(res.body.deliveredBy).toBeUndefined();
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(traderCompanyName);
+      expect(body).not.toContain(traderEmail);
+    });
+
+    it('200: the owning trader still sees the real vendor (not redacted for TRADER)', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/sub-orders/${ownedSubOrderId}`)
+        .set(auth(traderA))
+        .expect(200);
+      expect(res.body.deliveredBy).toBe(traderA.traderProfileId);
     });
   });
 
@@ -429,6 +450,55 @@ describe('DeliveryNotes (e2e)', () => {
         .get(`${P}/delivery-notes/${noteId}/html`)
         .set(auth(traderB))
         .expect(403);
+    });
+
+    it('does not print the supplier name or email on the customer copy (ProjectOrder-backed note)', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/${noteId}/html`)
+        .set(auth(customer))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).not.toContain(traderCompanyName);
+      expect(html).not.toContain(traderEmail);
+      expect(html).toContain('معلومات المورد');
+    });
+
+    it('still prints the supplier on the trader copy (ProjectOrder-backed note)', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/${noteId}/html`)
+        .set(auth(traderA))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).toContain(traderCompanyName);
+    });
+
+    // The SubOrder path (generateDeliveryNoteHTML's own supplier block,
+    // not the ProjectOrder delegate above) is the more common order flow —
+    // it needs its own, separate proof of the same redaction.
+    it('does not print the supplier name or email on the customer copy (SubOrder-backed note)', async () => {
+      const { note } = await seedSubOrderNote(traderA, customer);
+      const res = await http()
+        .get(`${P}/delivery-notes/${note.id}/html`)
+        .set(auth(customer))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).not.toContain(traderCompanyName);
+      expect(html).not.toContain(traderEmail);
+      expect(html).toContain('معلومات المورد');
+    });
+
+    it('still prints the supplier on the trader copy (SubOrder-backed note)', async () => {
+      const { note } = await seedSubOrderNote(traderA, customer);
+      const res = await http()
+        .get(`${P}/delivery-notes/${note.id}/html`)
+        .set(auth(traderA))
+        .expect(200);
+
+      const html = typeof res.body === 'string' ? res.body : res.body.html;
+      expect(html).toContain(traderCompanyName);
     });
   });
 
@@ -671,6 +741,51 @@ describe('DeliveryNotes (e2e)', () => {
         .set(auth(admin))
         .expect(200);
       expect(res.body.id).toBe(noteId);
+    });
+
+    it('200: the customer JSON view never names the supplier (2026-09-21 fix — this used to return the raw vendor/deliveredBy)', async () => {
+      const res = await http()
+        .get(`${P}/delivery-notes/${noteId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      expect(res.body.id).toBe(noteId);
+      expect(res.body.vendor).toBeUndefined();
+      expect(res.body.deliveredBy).toBeUndefined();
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(traderCompanyName);
+      expect(body).not.toContain(traderEmail);
+    });
+
+    it('200: the customer JSON view drops commissionRecord entirely — the platform margin has no customer use (2026-09-21)', async () => {
+      const { note } = await seedSubOrderNote(traderA, customer);
+      const commissionRecord = await prisma.commissionRecord.create({
+        data: {
+          subOrderId: note.subOrderId!,
+          traderId: traderA.traderProfileId!,
+          supplierPrice: 700,
+          sellingPrice: 1000,
+          margin: 300,
+        },
+      });
+      await prisma.deliveryNote.update({
+        where: { id: note.id },
+        data: { commissionRecordId: commissionRecord.id },
+      });
+
+      const customerRes = await http()
+        .get(`${P}/delivery-notes/${note.id}`)
+        .set(auth(customer))
+        .expect(200);
+      expect(customerRes.body.commissionRecord).toBeUndefined();
+      expect(JSON.stringify(customerRes.body)).not.toContain('300');
+
+      // Trader/admin still get the commission trail.
+      const adminRes = await http()
+        .get(`${P}/delivery-notes/${note.id}`)
+        .set(auth(admin))
+        .expect(200);
+      expect(Number(adminRes.body.commissionRecord.margin)).toBe(300);
     });
 
     it('404: nonexistent note for the owner-checked trader path', async () => {

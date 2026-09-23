@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
 import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
@@ -6,8 +11,6 @@ import { toDecimal, toNumber, round2 } from "../common/money.util";
 import {
   SUPPLIER_PUBLIC_SELECT,
   anonymizeOfferForClient,
-  isProjectRevealed,
-  stripInternalOfferCosts,
 } from "./project-privacy";
 
 @Injectable()
@@ -16,6 +19,29 @@ export class OffersService {
     private readonly prisma: PrismaService,
     private readonly matchingService: MatchingService
   ) {}
+
+  /**
+   * Regenerating offers replaces the project's working set, but a
+   * SupplierOffer a ProjectQuote still references can never be deleted
+   * (project_quotes.offerId is ON DELETE RESTRICT — it's the priced trail
+   * for a Montra quotation, live or historical). So: mark every existing
+   * offer for this project isCurrent: false, then delete only the ones
+   * nothing references. Referenced rows survive (quote history, by-id
+   * lookups in accept-offer / ProjectQuotesService.publish) but drop out of
+   * every "current" listing (getOffers, used by both the admin route and
+   * this method's own return value).
+   */
+  private async clearCurrentOffers(projectId: string) {
+    await this.prisma.$transaction([
+      this.prisma.supplierOffer.updateMany({
+        where: { projectId },
+        data: { isCurrent: false },
+      }),
+      this.prisma.supplierOffer.deleteMany({
+        where: { projectId, quotes: { none: {} } },
+      }),
+    ]);
+  }
 
   async generateOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
@@ -28,8 +54,8 @@ export class OffersService {
         },
         projectOrders: {
           select: { id: true },
-          // A fully-cancelled award reverts the project to QUOTED; only live
-          // orders block offer regeneration.
+          // A fully-cancelled award reverts the project to PENDING_QUOTES;
+          // only live orders block offer regeneration.
           where: { status: { not: "CANCELLED" } },
           take: 1,
         },
@@ -352,14 +378,12 @@ export class OffersService {
     // Nothing covers the BOM, not even combined: clear stale offers and
     // report which items no supplier can fulfil so the client/admin can act.
     if (offersData.length === 0) {
-      await this.prisma.supplierOffer.deleteMany({
-        where: { projectId },
-      });
-      // No offers exist anymore — drop the project back to DRAFT.
-      await this.prisma.project.update({
-        where: { id: projectId },
-        data: { status: ProjectStatus.DRAFT },
-      });
+      await this.clearCurrentOffers(projectId);
+      // Offers are Montra's internal working material (2026-09-21): this no
+      // longer drives project.status. The project stays wherever confirmBom
+      // / the quote lifecycle put it (normally PENDING_QUOTES) so it remains
+      // visible in admin's queue for manual handling instead of silently
+      // reverting to DRAFT.
       return { offers: [], unfulfillableItems };
     }
 
@@ -371,10 +395,9 @@ export class OffersService {
       return a.deliveryEstimateDays - b.deliveryEstimateDays;
     });
 
-    // Clear old offers for this project
-    await this.prisma.supplierOffer.deleteMany({
-      where: { projectId },
-    });
+    // Clear old offers for this project (keeps any still referenced by a
+    // ProjectQuote, marked isCurrent: false — see clearCurrentOffers).
+    await this.clearCurrentOffers(projectId);
 
     const createdOffers = [];
 
@@ -393,6 +416,7 @@ export class OffersService {
           coverageRatio: offer.coverageRatio,
           deliveryEstimateDays: offer.deliveryEstimateDays,
           rank: index + 1,
+          isCurrent: true,
         },
       });
 
@@ -417,16 +441,14 @@ export class OffersService {
       createdOffers.push(created);
     }
 
-    // Offers are ready: advance the project state machine (DRAFT → QUOTED).
-    // The award guard above makes ORDERED unreachable here.
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: { status: ProjectStatus.QUOTED },
-    });
+    // Offers are Montra's internal working material (2026-09-21): generating
+    // them no longer advances project.status. QUOTED is now reserved for
+    // "admin published a customer-facing quotation" (project-quotes.service);
+    // the project stays in PENDING_QUOTES here, waiting in admin's queue.
 
     // Return offers with details
     const offers = await this.prisma.supplierOffer.findMany({
-      where: { projectId },
+      where: { projectId, isCurrent: true },
       orderBy: { rank: "asc" },
       include: {
         supplier: { select: SUPPLIER_PUBLIC_SELECT },
@@ -455,9 +477,7 @@ export class OffersService {
   async getOffers(projectId: string, userId: string, userRole?: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      include: {
-        projectOrders: { select: { id: true }, take: 1 },
-      },
+      select: { id: true, installerId: true },
     });
     // Ensure project belongs to the caller (admins may act on any project).
     if (!project || (project.installerId !== userId && userRole !== "ADMIN")) {
@@ -465,7 +485,7 @@ export class OffersService {
     }
 
     const offers = await this.prisma.supplierOffer.findMany({
-      where: { projectId },
+      where: { projectId, isCurrent: true },
       orderBy: { rank: "asc" },
       include: {
         supplier: { select: SUPPLIER_PUBLIC_SELECT },
@@ -482,15 +502,31 @@ export class OffersService {
     });
 
     if (userRole === "ADMIN") {
-      return offers;
+      // Admin offer selection needs a display-only suggested margin so they
+      // can compare offers at a glance before publishing a Montra quote.
+      // This is not a second commission layer — every accrual still goes
+      // through computePlatformDues() at award time (single-margin model,
+      // 2026-09-15).
+      return offers.map((offer) => {
+        const cost = toNumber(offer.supplierTotalPrice ?? 0);
+        const price = toNumber(offer.totalPrice ?? 0);
+        return {
+          ...offer,
+          suggestedMarginPercent: cost > 0 ? ((price - cost) / cost) * 100 : 0,
+        };
+      });
     }
 
-    // Customer view: internal supplier costs (= platform margin) are never
-    // exposed; before the award, supplier identities, item identities and
-    // per-line prices are anonymized too (disintermediation guard).
-    const revealed = isProjectRevealed(project);
-    return offers.map((offer) =>
-      revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
+    // There is no customer view of this method any more: both call sites are
+    // ADMIN-gated (ProjectsController's `:id/offers` and
+    // AdminProjectQuotesController's `admin/projects/:id/offers`), and the
+    // customer's view of a project's pricing is the single published
+    // ProjectQuote, never the internal offers. The branch that used to live
+    // here returned `stripInternalOfferCosts(offer)`, which keeps
+    // `offer.supplier` — so re-opening the route to a customer would leak
+    // supplier identity by default. Fail loudly instead of leaking quietly.
+    throw new ForbiddenException(
+      "Supplier offers are internal to Montra and are not served to non-admin callers",
     );
   }
 }

@@ -7,6 +7,7 @@ import {
 import { ProjectsService } from './projects.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MatchingService } from './matching.service';
+import { OffersService } from './offers.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 
 /**
@@ -20,6 +21,10 @@ describe('ProjectsService', () => {
 
   const matchingService = {
     matchItemsToBomItem: jest.fn(),
+  };
+
+  const offersService = {
+    generateOffers: jest.fn(),
   };
 
   const baseSpecDto = {
@@ -83,13 +88,34 @@ describe('ProjectsService', () => {
       'supplierListing',
       'projectOrder',
       'systemSetting',
+      'projectQuote',
     ]);
+
+    // acceptOffer now resolves the caller-supplied offerId from the
+    // PUBLISHED ProjectQuote instead of taking it as a parameter (2026-09-20
+    // supplier-anonymity plan). Default to a quote for 'offer-1' so the
+    // existing acceptOffer tests below keep working unchanged; tests that
+    // need a different offer override this per-test.
+    // customerPrice matches offerRow().totalPrice (500) below so the
+    // published-price billing (acceptOffer scales lines to
+    // quote.customerPrice) is a no-op ratio of 1 for these tests — they are
+    // not testing that scaling, just the surrounding guards/flow. The
+    // dedicated "bills the published quote price" tests below use a
+    // customerPrice that differs from the offer's own total.
+    prisma.projectQuote.findFirst.mockResolvedValue({
+      id: 'pq-1',
+      projectId: 'proj-1',
+      offerId: 'offer-1',
+      customerPrice: 500,
+      status: 'PUBLISHED',
+    });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProjectsService,
         { provide: PrismaService, useValue: prisma },
         { provide: MatchingService, useValue: matchingService },
+        { provide: OffersService, useValue: offersService },
       ],
     }).compile();
 
@@ -349,11 +375,35 @@ describe('ProjectsService', () => {
           }),
         }),
       );
-      // adding always invalidates a previous confirmation
+      // adding always invalidates a previous confirmation, reverting the
+      // project to DRAFT (revertToDraft, inside a transaction)
       expect(prisma.project.update).toHaveBeenCalledWith({
         where: { id: 'proj-1' },
-        data: { bomConfirmedAt: null },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
       });
+    });
+
+    it('never creates the BOM item when a concurrent award is detected inside the transaction', async () => {
+      // The revert and the BOM item creation share one transaction
+      // (revertToDraft's `mutate` callback) so a concurrent award caught by
+      // the in-tx re-check rolls back the whole thing, not just the revert.
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        specifications: [specRow()],
+        _count: { projectOrders: 0 },
+      });
+      prisma.item.findUnique.mockResolvedValue({
+        id: 'item-1',
+        name: 'Some Item',
+        category: { name: 'Premium Doors' },
+      });
+      prisma.projectOrder.count.mockResolvedValue(1);
+
+      await expect(service.addBomItem('proj-1', 'user-1', dto)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.billOfMaterialItem.create).not.toHaveBeenCalled();
+      expect(prisma.project.update).not.toHaveBeenCalled();
     });
   });
 
@@ -367,19 +417,191 @@ describe('ProjectsService', () => {
       );
     });
 
-    it('stamps bomConfirmedAt when items exist', async () => {
+    it('stamps bomConfirmedAt, moves to PENDING_QUOTES, and generates offers internally', async () => {
       prisma.project.findFirst.mockResolvedValue({
         ...projectRow(),
         bomItems: [{ id: 'bom-1' }],
       });
-      prisma.project.update.mockResolvedValue(projectRow());
+      prisma.project.update.mockResolvedValue(projectRow({ status: 'PENDING_QUOTES' }));
+      offersService.generateOffers.mockResolvedValue({ offers: [], unfulfillableItems: [] });
 
       await service.confirmBom('proj-1', 'user-1');
 
       expect(prisma.project.update).toHaveBeenCalledWith({
         where: { id: 'proj-1' },
-        data: { bomConfirmedAt: expect.any(Date) },
+        data: { bomConfirmedAt: expect.any(Date), status: 'PENDING_QUOTES' },
       });
+      expect(offersService.generateOffers).toHaveBeenCalledWith('proj-1', 'user-1');
+    });
+
+    it('does not fail BOM confirm when offer generation throws — the project stays in PENDING_QUOTES', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        bomItems: [{ id: 'bom-1' }],
+      });
+      const confirmed = projectRow({ status: 'PENDING_QUOTES' });
+      prisma.project.update.mockResolvedValue(confirmed);
+      offersService.generateOffers.mockRejectedValue(new Error('no matching supplier'));
+
+      const result = await service.confirmBom('proj-1', 'user-1');
+
+      expect(result).toEqual(confirmed);
+      expect(result.status).toBe('PENDING_QUOTES');
+    });
+
+    it('rejects re-confirming an ORDERED project and never touches its status', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'ORDERED', bomConfirmedAt: new Date() }),
+        bomItems: [{ id: 'bom-1' }],
+        _count: { projectOrders: 1 },
+      });
+
+      await expect(service.confirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(offersService.generateOffers).not.toHaveBeenCalled();
+    });
+
+    it('is idempotent on a QUOTED project — re-confirming an already-confirmed BOM never overwrites status', async () => {
+      const quoted = {
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() }),
+        bomItems: [{ id: 'bom-1' }],
+        _count: { projectOrders: 0 },
+      };
+      prisma.project.findFirst.mockResolvedValue(quoted);
+
+      const result = await service.confirmBom('proj-1', 'user-1');
+
+      expect(result).toEqual(quoted);
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(offersService.generateOffers).not.toHaveBeenCalled();
+    });
+
+    it('never overwrites a non-DRAFT status even if bomConfirmedAt is unexpectedly null', async () => {
+      // Defensive branch: only DRAFT -> PENDING_QUOTES is a legal
+      // transition here, regardless of bomConfirmedAt.
+      const inconsistent = {
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: null }),
+        bomItems: [{ id: 'bom-1' }],
+        _count: { projectOrders: 0 },
+      };
+      prisma.project.findFirst.mockResolvedValue(inconsistent);
+
+      const result = await service.confirmBom('proj-1', 'user-1');
+
+      expect(result).toEqual(inconsistent);
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(offersService.generateOffers).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---------------- unconfirmBom ----------------
+
+  describe('unconfirmBom', () => {
+    it('moves a PENDING_QUOTES project back to DRAFT', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'PENDING_QUOTES', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+      prisma.project.update.mockResolvedValue(projectRow({ status: 'DRAFT' }));
+
+      await service.unconfirmBom('proj-1', 'user-1');
+
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
+      });
+      // No PUBLISHED quote exists yet at PENDING_QUOTES, but the supersede
+      // call still runs — it's a harmless no-op when nothing matches.
+      expect(prisma.projectQuote.updateMany).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1', status: 'PUBLISHED' },
+        data: { status: 'SUPERSEDED' },
+      });
+    });
+
+    it('moves a QUOTED project back to DRAFT and supersedes its PUBLISHED quote', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+      prisma.project.update.mockResolvedValue(projectRow({ status: 'DRAFT' }));
+
+      await service.unconfirmBom('proj-1', 'user-1');
+
+      // The published quote was priced for the BOM that's about to become
+      // stale — supersede it, same status-machine transition
+      // ProjectQuotesService.publish() itself uses.
+      expect(prisma.projectQuote.updateMany).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1', status: 'PUBLISHED' },
+        data: { status: 'SUPERSEDED' },
+      });
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
+      });
+    });
+
+    it('rejects unconfirming an ORDERED project', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'ORDERED', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 1 },
+      });
+
+      await expect(service.unconfirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(prisma.projectQuote.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('locks the project row, then re-checks live orders, before superseding the quote or reverting it', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+
+      const order: string[] = [];
+      prisma.$queryRaw.mockImplementation(async () => {
+        order.push('lock');
+        return undefined;
+      });
+      prisma.projectOrder.count.mockImplementation(async () => {
+        order.push('recheck');
+        return 0;
+      });
+      prisma.projectQuote.updateMany.mockImplementation(async () => {
+        order.push('supersede');
+        return { count: 1 };
+      });
+      prisma.project.update.mockImplementation(async () => {
+        order.push('revert');
+        return projectRow({ status: 'DRAFT' });
+      });
+
+      await service.unconfirmBom('proj-1', 'user-1');
+
+      expect(order).toEqual(['lock', 'recheck', 'supersede', 'revert']);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-checks the award guard after the lock: refuses when a live order appeared after the pre-flight check', async () => {
+      // The pre-flight read (unconfirmBom's own project.findFirst, via
+      // _count.projectOrders) saw no orders, but a concurrent acceptOffer
+      // has awarded the project by the time revertToDraft's transaction
+      // acquires the row lock and re-checks — this is exactly the race the
+      // lock+re-check closes.
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ status: 'PENDING_QUOTES', bomConfirmedAt: new Date() }),
+        _count: { projectOrders: 0 },
+      });
+      prisma.projectOrder.count.mockResolvedValue(1);
+
+      await expect(service.unconfirmBom('proj-1', 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.projectQuote.updateMany).not.toHaveBeenCalled();
+      expect(prisma.project.update).not.toHaveBeenCalled();
     });
   });
 
@@ -462,7 +684,7 @@ describe('ProjectsService', () => {
     it('404 when the project is not owned by the caller', async () => {
       prisma.project.findFirst.mockResolvedValue(null);
       await expect(
-        service.acceptOffer('proj-1', 'intruder', 'offer-1'),
+        service.acceptOffer('proj-1', 'intruder'),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -471,7 +693,7 @@ describe('ProjectsService', () => {
         confirmedProject({ bomConfirmedAt: null }),
       );
       await expect(
-        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+        service.acceptOffer('proj-1', 'user-1'),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -480,16 +702,28 @@ describe('ProjectsService', () => {
       prisma.project.findFirst.mockResolvedValue(alreadyAwarded);
       prisma.project.findUnique.mockResolvedValue(alreadyAwarded);
       prisma.supplierOffer.findFirst.mockResolvedValue(offerRow({ id: 'offer-2' }));
+      prisma.projectQuote.findFirst.mockResolvedValue({
+        id: 'pq-2',
+        projectId: 'proj-1',
+        offerId: 'offer-2',
+        status: 'PUBLISHED',
+      });
       await expect(
-        service.acceptOffer('proj-1', 'user-1', 'offer-2'),
+        service.acceptOffer('proj-1', 'user-1'),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('404 when the offer does not belong to the project', async () => {
       prisma.project.findFirst.mockResolvedValue(confirmedProject());
       prisma.supplierOffer.findFirst.mockResolvedValue(null);
+      prisma.projectQuote.findFirst.mockResolvedValue({
+        id: 'pq-x',
+        projectId: 'proj-1',
+        offerId: 'foreign-offer',
+        status: 'PUBLISHED',
+      });
       await expect(
-        service.acceptOffer('proj-1', 'user-1', 'foreign-offer'),
+        service.acceptOffer('proj-1', 'user-1'),
       ).rejects.toThrow(NotFoundException);
       expect(prisma.supplierOffer.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -501,7 +735,7 @@ describe('ProjectsService', () => {
     it('creates the order with commission = clientTotal - supplierTotal and supplier-priced items', async () => {
       arrangeAccept(confirmedProject(), offerRow(), 41);
 
-      const result = await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+      const result = await service.acceptOffer('proj-1', 'user-1');
       expect(result.success).toBe(true);
 
       const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
@@ -543,7 +777,7 @@ describe('ProjectsService', () => {
         })),
       );
       await expect(
-        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+        service.acceptOffer('proj-1', 'user-1'),
       ).rejects.toThrow(/no longer available/);
       expect(prisma.projectOrder.create).not.toHaveBeenCalled();
       expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
@@ -563,7 +797,7 @@ describe('ProjectsService', () => {
         })),
       );
       await expect(
-        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+        service.acceptOffer('proj-1', 'user-1'),
       ).rejects.toThrow(/no longer available/);
       expect(prisma.projectOrder.create).not.toHaveBeenCalled();
     });
@@ -571,7 +805,7 @@ describe('ProjectsService', () => {
     it('increments reservedStock for every project-order line after award', async () => {
       arrangeAccept(confirmedProject(), offerRow());
 
-      await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+      await service.acceptOffer('proj-1', 'user-1');
 
       const increments = prisma.supplierListing.updateMany.mock.calls
         .filter((c: any[]) => c[0].data?.reservedStock?.increment)
@@ -621,7 +855,7 @@ describe('ProjectsService', () => {
       });
       arrangeAccept(confirmedProject(), offer, 41);
 
-      const result = await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+      const result = await service.acceptOffer('proj-1', 'user-1');
 
       expect(result.success).toBe(true);
       expect(result.orders).toHaveLength(2);
@@ -674,7 +908,7 @@ describe('ProjectsService', () => {
       });
       arrangeAccept(confirmedProject(), offer);
       await expect(
-        service.acceptOffer('proj-1', 'user-1', 'offer-1'),
+        service.acceptOffer('proj-1', 'user-1'),
       ).rejects.toThrow(/malformed/);
     });
 
@@ -705,7 +939,7 @@ describe('ProjectsService', () => {
       });
       arrangeAccept(confirmedProject(), offer);
 
-      await service.acceptOffer('proj-1', 'user-1', 'offer-1');
+      await service.acceptOffer('proj-1', 'user-1');
 
       const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
       // supplierTotal = 300 + 125 (fallback) = 425
@@ -715,6 +949,115 @@ describe('ProjectsService', () => {
       expect(createArg.items.create[1]).toMatchObject({
         unitPrice: 125,
         totalPrice: 125,
+      });
+    });
+
+    // Controller ruling (fix round 1): the award must bill whatever price
+    // admin published, not what the offer itself computed — Montra can
+    // quote above or below the offer's own markup (spec Decision 2).
+    describe('bills the published quote price', () => {
+      it('uses the quote customerPrice for the order total and commission, not the offer total', async () => {
+        arrangeAccept(confirmedProject(), offerRow(), 41);
+        // Published above the offer's own total (500): admin priced this
+        // quote independently.
+        prisma.projectQuote.findFirst.mockResolvedValue({
+          id: 'pq-1',
+          projectId: 'proj-1',
+          offerId: 'offer-1',
+          customerPrice: 650,
+          status: 'PUBLISHED',
+        });
+
+        const result = await service.acceptOffer('proj-1', 'user-1');
+        expect(result.success).toBe(true);
+
+        const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
+        expect(createArg.total).toBe(650); // published price, not the offer's 500
+        expect(createArg.commissionAmount).toBeCloseTo(250, 6); // 650 - 400 supplier cost
+        expect(createArg.commissionRate).toBeCloseTo(62.5, 6); // 250 / 400 * 100
+
+        // Supplier dues are untouched by the customer-side re-price: still
+        // the offer's own supplier prices, unscaled.
+        expect(createArg.items.create).toEqual([
+          expect.objectContaining({ itemId: 'item-door', unitPrice: 100, totalPrice: 200 }),
+          expect.objectContaining({ itemId: 'item-machine', unitPrice: 200, totalPrice: 200 }),
+        ]);
+
+        // The quote is marked ACCEPTED inside the same award transaction.
+        expect(prisma.projectQuote.update).toHaveBeenCalledWith({
+          where: { id: 'pq-1' },
+          data: { status: 'ACCEPTED' },
+        });
+      });
+
+      it('scales composite lines proportionally, the rounding remainder landing on the last line', async () => {
+        // Three single-item suppliers, each offered at 100, so the offer's
+        // own total is 300 -- but the quote publishes 100, a ratio of 1/3
+        // that cannot divide evenly across three lines at 2dp.
+        const offer = offerRow({
+          supplierId: null,
+          type: 'COMPOSITE',
+          totalPrice: 300,
+          supplierTotalPrice: 240,
+          items: [
+            { itemId: 'x1', bomItemId: 'b1', supplierId: 's1', quantity: 1, unitPrice: 100, totalPrice: 100, supplierUnitPrice: 80, supplierTotalPrice: 80 },
+            { itemId: 'x2', bomItemId: 'b2', supplierId: 's2', quantity: 1, unitPrice: 100, totalPrice: 100, supplierUnitPrice: 80, supplierTotalPrice: 80 },
+            { itemId: 'x3', bomItemId: 'b3', supplierId: 's3', quantity: 1, unitPrice: 100, totalPrice: 100, supplierUnitPrice: 80, supplierTotalPrice: 80 },
+          ],
+        });
+        arrangeAccept(confirmedProject(), offer);
+        prisma.projectQuote.findFirst.mockResolvedValue({
+          id: 'pq-2',
+          projectId: 'proj-1',
+          offerId: 'offer-1',
+          customerPrice: 100,
+          status: 'PUBLISHED',
+        });
+
+        await service.acceptOffer('proj-1', 'user-1');
+
+        expect(prisma.projectOrder.create).toHaveBeenCalledTimes(3);
+        const totals = prisma.projectOrder.create.mock.calls.map(
+          (c: any[]) => c[0].data.total,
+        );
+        // 100/3 = 33.333... -> the first two lines round to 33.33 each; the
+        // third absorbs the remainder (33.34) so the three sum to exactly
+        // the published 100, not 99.99.
+        expect(totals).toEqual([33.33, 33.33, 33.34]);
+        expect(totals.reduce((a: number, b: number) => a + b, 0)).toBe(100);
+
+        // Every line still pays its supplier the original 80, regardless of
+        // where the customer-side rounding remainder landed.
+        for (const call of prisma.projectOrder.create.mock.calls) {
+          expect(call[0].data.items.create[0]).toMatchObject({
+            unitPrice: 80,
+            totalPrice: 80,
+          });
+        }
+      });
+
+      it('400s and awards nothing when the quote is no longer PUBLISHED once the lock is held', async () => {
+        // Pre-flight (outside the transaction) still sees PUBLISHED; by the
+        // time the transaction's re-check runs (after the project-row lock),
+        // a concurrent reject/re-publish has moved it off PUBLISHED. This is
+        // the same race the dedicated race spec covers for the project-row
+        // lock; this covers the quote-status re-check specifically.
+        arrangeAccept(confirmedProject(), offerRow());
+        prisma.projectQuote.findFirst
+          .mockResolvedValueOnce({
+            id: 'pq-1',
+            projectId: 'proj-1',
+            offerId: 'offer-1',
+            customerPrice: 500,
+            status: 'PUBLISHED',
+          })
+          .mockResolvedValueOnce(null);
+
+        await expect(
+          service.acceptOffer('proj-1', 'user-1'),
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.projectOrder.create).not.toHaveBeenCalled();
+        expect(prisma.projectQuote.update).not.toHaveBeenCalled();
       });
     });
   });
@@ -777,6 +1120,27 @@ describe('ProjectsService', () => {
       expect(first.items[1]).toMatchObject({ unitPrice: 125, totalPrice: 250 });
       expect(first.commissionAmount).toBeUndefined();
       expect(first.commissionRate).toBeUndefined();
+      // The awarded supplier never reaches the customer.
+      expect(first.trader).toBeUndefined();
+      expect(first.traderId).toBeUndefined();
+    });
+
+    it('never reveals the awarded supplier on the returned orders', async () => {
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        projectOrders: [
+          {
+            id: 'po-1',
+            orderNumber: 'PRJ-2026-000001',
+            traderId: 'trader-1',
+            trader: { id: 'trader-1', companyName: 'Trader One' },
+          },
+        ],
+      });
+      const result = await service.getProjectOrders('proj-1', 'user-1');
+      expect(result[0].trader).toBeUndefined();
+      expect(result[0].traderId).toBeUndefined();
+      expect(result[0].id).toBe('po-1');
     });
   });
 

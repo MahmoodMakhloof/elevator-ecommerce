@@ -165,10 +165,7 @@ export class DeliveryNotesController {
       }
     }
 
-    const note = await this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId);
-    if (user.role === "TRADER") return this.deliveryNotesService.toTraderDeliveryNoteView(note);
-    if (user.role === "CUSTOMER") return this.deliveryNotesService.toCustomerDeliveryNoteView(note);
-    return note;
+    return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId, user.role);
   }
 
   @Get(":id")

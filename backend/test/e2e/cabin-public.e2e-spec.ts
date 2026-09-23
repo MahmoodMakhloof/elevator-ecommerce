@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import {
   seedCabinManufacturer,
@@ -13,19 +14,27 @@ const NIL = '00000000-0000-0000-0000-000000000000';
 
 /**
  * Public Design-Your-Cabin endpoints (src/cabin/cabin-public.controller.ts,
- * @Controller('cabin'), NO auth guards).
+ * @Controller('cabin')).
  *
- *   GET  /cabin/manufacturers
- *   GET  /cabin/manufacturers/:id
- *   GET  /cabin/manufacturers/:id/catalog   (materials/floors/door-styles lists)
- *   POST /cabin/manufacturers/:id/quote     (authoritative price)
+ *   GET  /cabin/manufacturers               (admin only, 2026-09-21 — was public)
+ *   GET  /cabin/manufacturers/:id           (admin only, 2026-09-21 — was public)
+ *   GET  /cabin/manufacturers/:id/catalog   (admin only, 2026-09-22 — was public)
+ *   POST /cabin/manufacturers/:id/quote     (authoritative price, still public)
  *
- * Catalog/quote require NO token. We seed minimal Cabin* rows via prisma
- * directly (NOT the full seed-cabin.ts).
+ * The GET-manufacturer routes returned the manufacturer's full identity
+ * (companyName, logo, city, governorate) to anyone, unauthenticated — the
+ * same disintermediation leak Task 1 closed on GET /traders. Locked to
+ * ADMIN the same way (see supplier-anonymity.e2e-spec.ts). The catalog
+ * route embeds that same identity block beside the materials, so it was
+ * locked down with them (2026-09-22). Only the quote route is identity-free
+ * and stays public. We seed minimal Cabin* rows via prisma directly (NOT
+ * the full seed-cabin.ts).
  */
 describe('Cabin public (e2e)', () => {
   let app: INestApplication;
   let prisma: ReturnType<typeof getPrisma>;
+  let admin: TestActor;
+  let customer: TestActor;
   let mfg: SeededCabinManufacturer;
   let inactiveMfgId: string;
 
@@ -33,6 +42,8 @@ describe('Cabin public (e2e)', () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
+    admin = await createActor(app, 'ADMIN');
+    customer = await createActor(app, 'CUSTOMER');
     mfg = await seedCabinManufacturer(prisma, { companyName: 'Cairo Cabins' });
 
     // An inactive (or non-cabin) manufacturer must be invisible to the public.
@@ -49,11 +60,22 @@ describe('Cabin public (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
-  // ---------------- No-auth reads ----------------
+  // ---------------- GET /cabin/manufacturers* (admin only, 2026-09-21) ----------------
 
   describe('GET /cabin/manufacturers', () => {
-    it('lists active cabin manufacturers WITHOUT a token', async () => {
-      const res = await http().get(`${P}/cabin/manufacturers`).expect(200);
+    it('401: rejects an anonymous listing (used to be public)', async () => {
+      await http().get(`${P}/cabin/manufacturers`).expect(401);
+    });
+
+    it('403: rejects a customer listing', async () => {
+      await http().get(`${P}/cabin/manufacturers`).set(auth(customer)).expect(403);
+    });
+
+    it('200: admin lists active cabin manufacturers', async () => {
+      const res = await http()
+        .get(`${P}/cabin/manufacturers`)
+        .set(auth(admin))
+        .expect(200);
       expect(Array.isArray(res.body)).toBe(true);
       const ids = res.body.map((m: any) => m.id);
       expect(ids).toContain(mfg.manufacturerId);
@@ -66,18 +88,36 @@ describe('Cabin public (e2e)', () => {
   });
 
   describe('GET /cabin/manufacturers/:id', () => {
+    it('401: rejects an anonymous read (used to be public)', async () => {
+      await http().get(`${P}/cabin/manufacturers/${mfg.manufacturerId}`).expect(401);
+    });
+
+    it('403: rejects a customer read', async () => {
+      await http()
+        .get(`${P}/cabin/manufacturers/${mfg.manufacturerId}`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
     it('400: id not a UUID', async () => {
-      await http().get(`${P}/cabin/manufacturers/not-a-uuid`).expect(400);
+      await http()
+        .get(`${P}/cabin/manufacturers/not-a-uuid`)
+        .set(auth(admin))
+        .expect(400);
     });
 
     it('404: unknown / inactive manufacturer', async () => {
-      await http().get(`${P}/cabin/manufacturers/${NIL}`).expect(404);
-      await http().get(`${P}/cabin/manufacturers/${inactiveMfgId}`).expect(404);
+      await http().get(`${P}/cabin/manufacturers/${NIL}`).set(auth(admin)).expect(404);
+      await http()
+        .get(`${P}/cabin/manufacturers/${inactiveMfgId}`)
+        .set(auth(admin))
+        .expect(404);
     });
 
-    it('returns the manufacturer with its pricing profile (no token)', async () => {
+    it('200: admin gets the manufacturer with its pricing profile', async () => {
       const res = await http()
         .get(`${P}/cabin/manufacturers/${mfg.manufacturerId}`)
+        .set(auth(admin))
         .expect(200);
       expect(res.body.id).toBe(mfg.manufacturerId);
       expect(res.body.cabinPricingProfile.basePrice).toBe(10000);
@@ -85,13 +125,25 @@ describe('Cabin public (e2e)', () => {
   });
 
   describe('GET /cabin/manufacturers/:id/catalog', () => {
-    it('404: unknown manufacturer', async () => {
-      await http().get(`${P}/cabin/manufacturers/${NIL}/catalog`).expect(404);
+    it('401: anonymous — the response embeds the manufacturer identity block', async () => {
+      await http().get(`${P}/cabin/manufacturers/${mfg.manufacturerId}/catalog`).expect(401);
     });
 
-    it('reads materials/floors/door-styles lists WITHOUT a token', async () => {
+    it('403: a customer may not read it', async () => {
+      await http()
+        .get(`${P}/cabin/manufacturers/${mfg.manufacturerId}/catalog`)
+        .set(auth(customer))
+        .expect(403);
+    });
+
+    it('404: unknown manufacturer', async () => {
+      await http().get(`${P}/cabin/manufacturers/${NIL}/catalog`).set(auth(admin)).expect(404);
+    });
+
+    it('reads materials/floors/door-styles lists for admin', async () => {
       const res = await http()
         .get(`${P}/cabin/manufacturers/${mfg.manufacturerId}/catalog`)
+        .set(auth(admin))
         .expect(200);
 
       // Wall vs ceiling split

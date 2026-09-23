@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
 import { fetchFromApi } from "@/lib/api/server";
 import { SITE_URL } from "@/lib/seo/site";
-import type { Item, TraderProfile } from "@/lib/types";
+import type { Item } from "@/lib/types";
 
 /**
  * The homepage was force-dynamic and read the locale cookie, so it was
@@ -42,7 +42,7 @@ interface BannerData {
 /**
  * Fetch a homepage section, degrading to a fallback if the API fails.
  * The homepage is composed of independent widgets — one failing endpoint
- * (e.g. a 500 from /traders) must never blank the whole page.
+ * must never blank the whole page.
  */
 async function safeFetch<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -54,14 +54,13 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse, tradersResponse] =
+  const [bannersResponse, featuredItemsResponse] =
     await Promise.all([
       safeFetch<{ data?: BannerData[] } | BannerData[]>("/banners", []),
       safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
         "/client/items?limit=8&featured=true",
         { items: [], total: 0, page: 1, limit: 8 },
       ),
-      safeFetch<TraderProfile[]>("/traders?sortBy=rating&limit=6", []),
     ]);
 
   return {
@@ -69,9 +68,6 @@ async function getData() {
       ? bannersResponse
       : bannersResponse.data ?? [],
     featuredItems: featuredItemsResponse.items ?? [],
-    featuredTraders: Array.isArray(tradersResponse)
-      ? tradersResponse
-      : [],
   };
 }
 
@@ -83,7 +79,6 @@ export default async function HomePage() {
       <HomeContent
         banners={data.banners}
         featuredItems={data.featuredItems}
-        featuredTraders={data.featuredTraders}
       />
     </div>
   );

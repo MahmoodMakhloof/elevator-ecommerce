@@ -397,6 +397,12 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       (await tx.projectOrder.deleteMany({ where: { id: { in: s.projectOrderIds } } })).count,
     );
 
+    // A published Montra quotation points at the offer it was built from
+    // (no cascade), so it has to go before the offer does.
+    add(
+      'projectQuotes',
+      (await tx.projectQuote.deleteMany({ where: { offerId: { in: s.supplierOfferIds } } })).count,
+    );
     add(
       'supplierOfferItems',
       (await tx.supplierOfferItem.deleteMany({ where: { offerId: { in: s.supplierOfferIds } } }))

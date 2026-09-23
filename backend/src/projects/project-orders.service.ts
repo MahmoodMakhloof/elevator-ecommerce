@@ -2,7 +2,7 @@ import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, ProjectQuoteStatus } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { DeliveryNotesService } from '../delivery-notes/delivery-notes.service';
 import { SettingsService } from '../settings/settings.service';
@@ -478,10 +478,30 @@ export class ProjectOrdersService {
           },
         });
         if (remainingActive === 0) {
-          await tx.project.updateMany({
+          const reverted = await tx.project.updateMany({
             where: { id: projectOrder.projectId, status: "ORDERED" },
-            data: { status: "QUOTED", assignedTraderId: null },
+            // PENDING_QUOTES, not QUOTED: under the quotation model QUOTED
+            // means "a live ProjectQuote is waiting for the customer", and
+            // the quote this award came from is superseded just below.
+            // Landing on QUOTED left the project invisible in admin's queue
+            // while the customer stared at an empty quote card — exactly the
+            // state 20260921130000_backfill_pending_quotes migrates away.
+            data: { status: "PENDING_QUOTES", assignedTraderId: null },
           });
+          if (reverted.count > 0) {
+            // The accepted quote is what the award was built on. Leaving it
+            // ACCEPTED told the customer "طلبك دخل التنفيذ" for an order that
+            // no longer exists, and broke the one-active-quote invariant the
+            // moment admin published a replacement. Supersede it with the
+            // award, so the project is genuinely back to "awaiting a quote".
+            await tx.projectQuote.updateMany({
+              where: {
+                projectId: projectOrder.projectId,
+                status: ProjectQuoteStatus.ACCEPTED,
+              },
+              data: { status: ProjectQuoteStatus.SUPERSEDED },
+            });
+          }
         }
       }
 

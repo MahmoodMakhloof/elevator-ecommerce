@@ -14,8 +14,9 @@ const P = '/api/v1';
  * - brand/model/specs of the catalog items resolved for BOM lines,
  * - supplier identities (or ids) behind offers,
  * - per-line offer prices or the platform's internal supplier costs.
- * Everything except internal supplier costs unlocks once the customer
- * accepts an offer. Admin endpoints are never masked, and the admin gets a
+ * Awarding the project unlocks BOM detail and per-line prices, but never the
+ * awarded supplier's identity (2026-09-20 — customers only ever see Montra).
+ * Admin endpoints are never masked, and the admin gets a
  * circumvention-signals report.
  */
 describe('BOM privacy / disintermediation guard (e2e)', () => {
@@ -25,6 +26,8 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
   let admin: TestActor;
   let trader1: TestActor; // cheaper — rank 1
   let trader2: TestActor;
+  let trader1CompanyName: string;
+  let trader2CompanyName: string;
 
   let itemDoorId: string;
   let itemMachineId: string;
@@ -46,7 +49,12 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
-  /** create project + BOM (generic roles) + confirm + generate offers */
+  /**
+   * Create project + BOM (generic roles) + confirm. Confirming the BOM
+   * generates offers internally (Task 12), so this is the whole setup;
+   * offers are fetched back via the admin-only offers route since the
+   * confirm-bom response carries no offer data.
+   */
   const setupQuotedProject = async () => {
     const created = await http()
       .post(`${P}/projects`)
@@ -78,11 +86,11 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       .post(`${P}/projects/${projectId}/confirm-bom`)
       .set(auth(customer))
       .expect(201);
-    const gen = await http()
-      .post(`${P}/projects/${projectId}/generate-offers`)
-      .set(auth(customer))
-      .expect(201);
-    return { projectId, offers: gen.body.offers };
+    const adminOffers = await http()
+      .get(`${P}/projects/${projectId}/offers`)
+      .set(auth(admin))
+      .expect(200);
+    return { projectId, offers: adminOffers.body };
   };
 
   beforeAll(async () => {
@@ -94,6 +102,16 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     trader1 = await createActor(app, 'TRADER');
     trader2 = await createActor(app, 'TRADER');
+    trader1CompanyName = (
+      await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: trader1.traderProfileId! },
+      })
+    ).companyName;
+    trader2CompanyName = (
+      await prisma.traderProfile.findUniqueOrThrow({
+        where: { id: trader2.traderProfileId! },
+      })
+    ).companyName;
 
     await prisma.systemSetting.create({
       data: { key: 'platform_commission_rate', value: '0.25', category: 'pricing' },
@@ -174,35 +192,26 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       expect(names).toContain('Montanari');
     });
 
-    it('GET /projects/:id and /offers anonymize supplier identity and per-line prices', async () => {
-      for (const url of [
-        `${P}/projects/${projectId}`,
-        `${P}/projects/${projectId}/offers`,
-      ]) {
-        const res = await http().get(url).set(auth(customer)).expect(200);
-        const offers = Array.isArray(res.body) ? res.body : res.body.offers;
-        expect(offers.length).toBeGreaterThan(0);
+    it('GET /projects/:id carries no offers at all for the customer (2026-09-21)', async () => {
+      // Offers are Montra's internal working material now — not even an
+      // anonymized view reaches the customer. They read
+      // GET /projects/:id/quote for the one published Montra quotation
+      // instead (ProjectQuotesService); admin reads the internal offers via
+      // the admin-only route, asserted below.
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+      expect(res.body.offers).toEqual([]);
+      // No trader company name anywhere in the payload
+      expect(JSON.stringify(res.body)).not.toContain('Test Co');
+    });
 
-        for (const offer of offers) {
-          expect(offer.supplier).toBeNull();
-          expect(offer.supplierId).toBeNull();
-          expect(offer.supplierAlias).toBeTruthy();
-          expect(offer.supplierTotalPrice).toBeUndefined();
-          expect(offer.totalPrice).toBeGreaterThan(0);
-          for (const line of offer.items) {
-            expect(line.supplierId).toBeNull();
-            expect(line.itemId).toBeNull();
-            expect(line.unitPrice).toBeUndefined();
-            expect(line.totalPrice).toBeUndefined();
-            expect(line.supplierUnitPrice).toBeUndefined();
-            expect(line.supplierTotalPrice).toBeUndefined();
-            expect(line.supplier?.companyName).toBeUndefined();
-            if (line.item) expect(line.item.masked).toBe(false);
-          }
-        }
-        // No trader company name anywhere in the payload
-        expect(JSON.stringify(offers)).not.toContain('Test Co');
-      }
+    it('GET /projects/:id/offers is admin-only (2026-09-21): a customer gets 403, even pre-award', async () => {
+      await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(customer))
+        .expect(403);
     });
 
     it('admin reads the same offers unmasked', async () => {
@@ -223,15 +232,31 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
     let projectId: string;
     let offerId: string;
 
-    it('accepting the offer reveals item identity and supplier identity', async () => {
+    it('accepting the offer reveals item identity but never the awarded supplier', async () => {
       const setup = await setupQuotedProject();
       projectId = setup.projectId;
       offerId = setup.offers[0].id;
 
+      // Admin picks and publishes the Montra quote; the customer accepts
+      // that quote, not a caller-chosen offerId (2026-09-20 rewrite).
+      const adminOffers = await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(admin))
+        .expect(200);
+      const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
+      await http()
+        .post(`${P}/admin/projects/${projectId}/quote`)
+        .set(auth(admin))
+        .send({
+          offerId,
+          customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
+          deliveryDays: 10,
+        })
+        .expect(201);
+
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
-        .send({ offerId })
         .expect(201);
 
       const res = await http()
@@ -247,17 +272,78 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       expect(machineLine.item.name).toBe('Montanari MGX25 6.3kW');
       expect(machineLine.item.brand).toBe('Montanari');
 
-      // Orders expose the awarded supplier
+      // Orders exist, but the awarded supplier is never revealed — identity
+      // never unlocks, even once the project is awarded.
       expect(res.body.projectOrders.length).toBeGreaterThan(0);
-      expect(res.body.projectOrders[0].trader.companyName).toContain(
-        'Test Co',
-      );
+      expect(res.body.assignedTrader).toBeUndefined();
+      expect(res.body.assignedTraderId).toBeUndefined();
+      for (const order of res.body.projectOrders) {
+        expect(order.trader).toBeUndefined();
+        expect(order.traderId).toBeUndefined();
+      }
     });
 
-    it('offers reveal supplier identity and line prices but never internal supplier costs', async () => {
+    it('still unlocks BOM detail and per-line prices after award', async () => {
       const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      const line = res.body.projectOrders?.[0]?.items?.[0];
+      expect(line?.unitPrice).toBeDefined();
+      expect(line?.supplierUnitPrice).toBeUndefined();
+    });
+
+    it('GET /projects/:id/orders never reveals the awarded supplier either', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/orders`)
+        .set(auth(customer))
+        .expect(200);
+
+      expect(res.body.length).toBeGreaterThan(0);
+      for (const order of res.body) {
+        expect(order.trader).toBeUndefined();
+        expect(order.traderId).toBeUndefined();
+      }
+    });
+
+    it('GET /projects/:id never names any trader anywhere in the body, and still carries no offers post-award', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}`)
+        .set(auth(customer))
+        .expect(200);
+
+      // Whole-body string search, not just a key check: no seeded trader's
+      // real company name may appear anywhere in a revealed project payload.
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain(trader1CompanyName);
+      expect(body).not.toContain(trader2CompanyName);
+
+      // Offers stay empty for the customer even after award — per-line
+      // price visibility post-award is carried by projectOrders instead
+      // (asserted in 'still unlocks BOM detail and per-line prices after
+      // award' above), never by the raw internal offers.
+      expect(res.body.offers).toEqual([]);
+    });
+
+    it('GET /projects/:id/offers stays admin-only after award too (2026-09-21): customer gets 403', async () => {
+      // Before this fix, this exact route returned `offer.supplier.companyName`
+      // to the customer post-award via stripInternalOfferCosts (which strips
+      // costs but keeps `offer.supplier`) — the one embedded-offers path
+      // (GET /projects/:id) had already been fixed to null it out, but this
+      // standalone endpoint had not. Closing it is simpler and safer than
+      // teaching it a third masking function: admin already has full,
+      // unmasked access below, and no customer-safe use of this route exists.
+      await http()
         .get(`${P}/projects/${projectId}/offers`)
         .set(auth(customer))
+        .expect(403);
+    });
+
+    it('admin still reads full supplier identity, line prices, and internal costs on GET /offers after award', async () => {
+      const res = await http()
+        .get(`${P}/projects/${projectId}/offers`)
+        .set(auth(admin))
         .expect(200);
 
       const offer = res.body.find((o: any) => o.id === offerId);
@@ -265,9 +351,10 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       // public-safe supplier shape only
       expect(offer.supplier.commissionBalance).toBeUndefined();
       expect(offer.items[0].unitPrice).toBeGreaterThan(0);
-      // the platform margin trail stays internal even post-award
-      expect(offer.supplierTotalPrice).toBeUndefined();
-      expect(offer.items[0].supplierUnitPrice).toBeUndefined();
+      // admin keeps the internal cost trail too (unlike the closed-off
+      // customer path, which never gets supplierTotalPrice/supplierUnitPrice)
+      expect(offer.supplierTotalPrice).toBeGreaterThan(0);
+      expect(offer.items[0].supplierUnitPrice).toBeGreaterThan(0);
     });
   });
 

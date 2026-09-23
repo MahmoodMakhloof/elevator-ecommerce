@@ -21,6 +21,7 @@ import {
   ManufacturerOrderRow,
   toManufacturerOrderView,
 } from './cabin-manufacturer-view';
+import { stripSupplierIdentity, stripInternalCostFields } from '../common/supplier-privacy';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -54,7 +55,8 @@ const ORDER_INCLUDE = {
  * A cabin order as its customer may see it. The raw row carries the factory
  * chain (manufacturer ids + their frozen costs), the accepted factory's price,
  * the platform markup and the commission fields — none of which the customer
- * may see. Keeps every field the customer order pages read.
+ * may see (factory identity included — see supplier-privacy.ts). Keeps every
+ * field the customer order pages read.
  */
 export function toCustomerCabinOrderView(order: any) {
   if (!order) return order;
@@ -74,11 +76,19 @@ export function toCustomerCabinOrderView(order: any) {
   } = order;
   const { commissionRate: _rate, baseAmount: _base, hasFallback: _fallback, ...snapshot } =
     (order.configSnapshot ?? {}) as Record<string, any>;
-  return {
-    ...safe,
-    configSnapshot: snapshot,
-    user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
-  };
+  // Supplier anonymity: no factory identity and no internal cost field ever
+  // reaches the customer, whatever the row happened to include.
+  return stripInternalCostFields(
+    stripSupplierIdentity({
+      ...safe,
+      configSnapshot: snapshot,
+      user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+    }),
+  );
+}
+
+function toCustomerOrder(order: any) {
+  return toCustomerCabinOrderView(order);
 }
 
 @Injectable()
@@ -226,7 +236,7 @@ export class CabinOrdersService {
     }
 
     this.logger.log(`Cabin order ${order.orderNumber} created (total ${toNumber(order.total)} ${order.currency})`);
-    return order;
+    return toCustomerOrder(order);
   }
 
   /** Tell the customer (their portal) and the admin inbox (userId + traderId null). */
@@ -415,12 +425,13 @@ export class CabinOrdersService {
 
   // ───────────────────── Client order views ─────────────────────
 
-  listMyOrders(userId: string) {
-    return this.prisma.cabinOrder.findMany({
+  async listMyOrders(userId: string) {
+    const orders = await this.prisma.cabinOrder.findMany({
       where: { userId },
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
+    return orders.map((order) => toCustomerOrder(order));
   }
 
   async getMyOrder(userId: string, id: string) {
@@ -428,7 +439,7 @@ export class CabinOrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
-    return order;
+    return toCustomerOrder(order);
   }
 
   // ───────────────────────── Admin views ─────────────────────────

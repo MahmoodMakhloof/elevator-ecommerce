@@ -47,8 +47,34 @@ export default defineConfig({
 
   projects: [
     {
+      // Everything except the specs that navigate a browser page to the
+      // ADMIN app (those live in "chromium-admin" below, which is the only
+      // project that needs httpCredentials).
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: /admin-(smoke|localization)\.spec\.ts$/,
+    },
+    {
+      // A `next start` (prod) admin build enforces the ADMIN_BASIC_AUTH_USER/
+      // PASS gate (401/503) that the shared dev-mode admin at :3003 never
+      // hits. Only set when both env vars are present, so the default
+      // shared-stack run (dev-mode admin, no gate) is unaffected. Scoped to
+      // just the specs that actually navigate a page to ADMIN_URL — no other
+      // spec (including supplier-anonymity.spec.ts, whose admin calls are a
+      // pure API request context, never a page navigation) needs it.
+      name: "chromium-admin",
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(process.env.ADMIN_BASIC_AUTH_USER && process.env.ADMIN_BASIC_AUTH_PASS
+          ? {
+              httpCredentials: {
+                username: process.env.ADMIN_BASIC_AUTH_USER,
+                password: process.env.ADMIN_BASIC_AUTH_PASS,
+              },
+            }
+          : {}),
+      },
+      testMatch: /admin-(smoke|localization)\.spec\.ts$/,
     },
   ],
 });

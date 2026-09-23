@@ -17,7 +17,6 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
-import { Public } from "../common/decorators/public.decorator";
 import { SectionsService } from "../sections/sections.service";
 
 @ApiTags("traders")
@@ -29,8 +28,11 @@ export class TradersController {
     private readonly sectionsService: SectionsService,
   ) {}
 
-  @Public()
+  // The supplier directory is internal: customers only ever see Montra.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
   @Get()
+  @ApiBearerAuth()
   @ApiOperation({ summary: "Get all traders" })
   findAll(@Query('sortBy') sortBy?: string, @Query('limit') limit?: string) {
     return this.tradersService.findAll(sortBy, limit ? parseInt(limit, 10) : undefined);
@@ -118,15 +120,19 @@ export class TradersController {
     };
   }
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
   @Get(":id")
+  @ApiBearerAuth()
   @ApiOperation({ summary: "Get trader by ID" })
   findOne(@Param("id") id: string) {
     return this.tradersService.findOne(id);
   }
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
   @Get("slug/:slug")
+  @ApiBearerAuth()
   @ApiOperation({ summary: "Get trader by slug" })
   findBySlug(@Param("slug") slug: string) {
     return this.tradersService.findBySlug(slug);

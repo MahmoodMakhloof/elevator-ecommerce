@@ -25,6 +25,9 @@ describe('ProjectOrder Integration Tests', () => {
     project: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    projectQuote: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
     commissionRecord: {
       findFirst: jest.fn(),
       create: jest.fn(),

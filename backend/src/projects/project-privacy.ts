@@ -8,9 +8,23 @@
  * - BOM lines show catalog material names, category and quantity/specs.
  * - Offers show the total, delivery and trust signals only — no supplier
  *   identity, no supplier ids, no per-line prices.
- * Everything unlocks once the project is awarded. Admin payloads are never
- * masked. Masking cannot stop a determined leaker (the catalog is public);
- * the goal is friction, not perfection.
+ * Awarding the project (`isProjectRevealed`) unlocks BOM detail and per-line
+ * prices only — never supplier identity. Since 2026-09-20 the awarded
+ * supplier is never revealed to the customer, at any stage: `findOne` uses
+ * `stripAwardedSupplier` for the project/projectOrders shape and returns no
+ * offers at all (the customer's view of pricing is the one published
+ * ProjectQuote). Admin payloads are never masked. Masking cannot stop a
+ * determined leaker (the catalog is public); the goal is friction, not
+ * perfection.
+ *
+ * This file holds project-specific privacy logic (offer aliases, item
+ * tokens, per-line price masking, the awarded-supplier strip). The generic,
+ * payload-shaped rule that supplier identity never reaches a customer-bound
+ * payload lives separately in `common/supplier-privacy.ts`
+ * (`stripSupplierIdentity`) — privacy logic spans both files by design; they
+ * are not merged because this file needs fine-grained control (masked
+ * placeholders, partial trust-signal retention) that a blunt recursive
+ * stripper would break.
  */
 
 import { sealItemToken } from "./item-token.util";
@@ -32,7 +46,11 @@ export const SUPPLIER_PROFILE_SELECT = {
   description: true,
 } as const;
 
-/** A project is "revealed" once the customer has committed to an order. */
+/**
+ * A project is "revealed" once the customer has committed to an order.
+ * This unlocks BOM item detail and per-line prices only — it never
+ * unlocks the awarded supplier's identity (see `stripAwardedSupplier`).
+ */
 export function isProjectRevealed(project: {
   status?: string | null;
   projectOrders?: unknown[] | null;
@@ -106,6 +124,22 @@ export function stripInternalOfferCosts(offer: any) {
 }
 
 /**
+ * Per-offer anonymous supplier numbering ("supplier 1", "supplier 2", ...)
+ * so composite-offer lines still show grouping without naming anyone.
+ * Each call returns a fresh numbering scoped to one offer.
+ */
+function offerSupplierNumberer() {
+  const supplierNumberById = new Map<string, number>();
+  return (supplierId?: string | null) => {
+    if (!supplierId) return null;
+    if (!supplierNumberById.has(supplierId)) {
+      supplierNumberById.set(supplierId, supplierNumberById.size + 1);
+    }
+    return supplierNumberById.get(supplierId)!;
+  };
+}
+
+/**
  * Pre-award customer view of an offer: "Offer A — 185,000 EGP — 10 days".
  * No supplier identity or ids, no per-line prices, masked items. Composite
  * lines keep an anonymous per-offer supplier number so grouping stays visible.
@@ -113,14 +147,7 @@ export function stripInternalOfferCosts(offer: any) {
 export function anonymizeOfferForClient(offer: any) {
   if (!offer) return offer;
   const stripped = stripInternalOfferCosts(offer);
-  const supplierNumberById = new Map<string, number>();
-  const numberFor = (supplierId?: string | null) => {
-    if (!supplierId) return null;
-    if (!supplierNumberById.has(supplierId)) {
-      supplierNumberById.set(supplierId, supplierNumberById.size + 1);
-    }
-    return supplierNumberById.get(supplierId)!;
-  };
+  const numberFor = offerSupplierNumberer();
 
   return {
     ...stripped,
@@ -261,6 +288,24 @@ export function customerProjectOrderView(projectOrder: any) {
         unitPrice: Math.round((subtotal / quantity) * 100) / 100,
         totalPrice: subtotal,
       };
+    }),
+  };
+}
+
+/**
+ * Remove the awarded supplier from a customer-bound project payload.
+ * Unlike the pre-award masking above, this applies at every stage: identity
+ * never unlocks (2026-09-20 — customers only ever see Montra), even once the
+ * project is awarded and BOM detail / per-line prices unlock.
+ */
+export function stripAwardedSupplier(project: any) {
+  if (!project) return project;
+  const { assignedTrader, assignedTraderId, ...rest } = project;
+  return {
+    ...rest,
+    projectOrders: (project.projectOrders ?? []).map((order: any) => {
+      const { trader, traderId, ...orderRest } = order;
+      return orderRest;
     }),
   };
 }

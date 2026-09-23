@@ -11,16 +11,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { Star, ChevronRight, Store, PackageX } from "lucide-react";
+import { Star, ChevronRight, PackageX } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export default function ReviewOrderPage() {
@@ -35,7 +28,6 @@ export default function ReviewOrderPage() {
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [comment, setComment] = useState("");
-  const [selectedTrader, setSelectedTrader] = useState<any>(null);
 
   useEffect(() => {
     loadOrder();
@@ -57,11 +49,6 @@ export default function ReviewOrderPage() {
       }
 
       setOrder(data);
-
-      // Set first trader as default
-      if (data.subOrders && data.subOrders.length > 0) {
-        setSelectedTrader(data.subOrders[0].trader);
-      }
     } catch (error: any) {
       console.error("Error loading order:", error);
       toast.error(
@@ -81,16 +68,14 @@ export default function ReviewOrderPage() {
       return;
     }
 
-    if (!selectedTrader) {
-      toast.error(locale === "ar" ? "الرجاء اختيار التاجر" : "Please select a supplier");
-      return;
-    }
-
     try {
       setSubmitting(true);
+      // One Montra review per order — never per trader. The customer
+      // never names or picks a supplier (POST /reviews rejects a
+      // traderId outright: the global ValidationPipe has
+      // forbidNonWhitelisted).
       await apiClient.createReview({
         orderId,
-        traderId: selectedTrader.id,
         rating,
         comment: comment.trim() || undefined,
       });
@@ -100,6 +85,9 @@ export default function ReviewOrderPage() {
     } catch (error: any) {
       console.error("Error submitting review:", error);
       toast.error(
+        // A second submit on the same order gets a 400 with an Arabic
+        // message ("لقد قيّمت هذا الطلب بالفعل") straight from the
+        // backend — surface it as-is rather than the generic fallback.
         error.response?.data?.message ||
           (locale === "ar" ? "فشل إرسال التقييم" : "Failed to submit review")
       );
@@ -168,7 +156,7 @@ export default function ReviewOrderPage() {
             {locale === "ar" ? "العودة للطلب" : "Back to order"}
           </Link>
         }
-        title={locale === "ar" ? "تقييم الطلب" : "Rate your order"}
+        title={t.reviews.montraTitle}
         description={
           <>
             {t.orders.orderNumber}:{" "}
@@ -183,54 +171,6 @@ export default function ReviewOrderPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Trader selection */}
-            {order.subOrders && order.subOrders.length > 1 && (
-              <div className="space-y-2">
-                <Label>
-                  {locale === "ar" ? "اختر التاجر للتقييم" : "Select supplier to review"}
-                </Label>
-                <Select
-                  value={selectedTrader?.id || ""}
-                  onValueChange={(value) => {
-                    const trader = order.subOrders.find(
-                      (so: any) => so.trader.id === value
-                    )?.trader;
-                    setSelectedTrader(trader);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {order.subOrders.map((subOrder: any) => (
-                      <SelectItem key={subOrder.trader.id} value={subOrder.trader.id}>
-                        {subOrder.trader.user.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {/* Selected trader card */}
-            {selectedTrader && (
-              <div className="flex items-center gap-3 rounded-md border border-border bg-surface p-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                  <Store className="size-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-foreground">
-                    {selectedTrader.user.name}
-                  </p>
-                  {selectedTrader.companyName && (
-                    <p className="truncate text-sm text-muted-foreground">
-                      {selectedTrader.companyName}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
             {/* Rating */}
             <div className="space-y-3 rounded-md border border-border bg-surface/40 p-5 text-center">
               <Label className="block">
@@ -280,8 +220,8 @@ export default function ReviewOrderPage() {
                 onChange={(e) => setComment(e.target.value)}
                 placeholder={
                   locale === "ar"
-                    ? "شارك تجربتك مع هذا التاجر..."
-                    : "Share your experience with this supplier..."
+                    ? "شارك تجربتك مع Montra..."
+                    : "Share your experience with Montra..."
                 }
                 rows={4}
               />

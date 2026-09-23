@@ -14,11 +14,14 @@ import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { CreateBomItemDto, UpdateBomItemDto } from './dto/bom-item.dto';
-import { AcceptOfferDto } from './dto/accept-offer.dto';
+import { RejectQuoteDto } from './dto/reject-quote.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OffersService } from './offers.service';
 import { BomPatternsService } from './bom-patterns.service';
+import { ProjectQuotesService } from './project-quotes.service';
 
 @ApiTags('projects')
 @Controller('projects')
@@ -29,6 +32,7 @@ export class ProjectsController {
     private readonly projectsService: ProjectsService,
     private readonly offersService: OffersService,
     private readonly bomPatternsService: BomPatternsService,
+    private readonly projectQuotesService: ProjectQuotesService,
   ) {}
 
   @Post()
@@ -62,6 +66,24 @@ export class ProjectsController {
     return this.projectsService.getProjectOrders(id, user.id);
   }
 
+  @Get(':id/quote')
+  @ApiOperation({ summary: 'The Montra quotation for this project, or null' })
+  async getQuote(@Param('id') id: string, @CurrentUser() user: any) {
+    return (await this.projectQuotesService.getActiveQuote(id, user.id)) ?? {};
+  }
+
+  @Post(':id/quote/accept')
+  @ApiOperation({ summary: 'Accept the Montra quotation' })
+  acceptQuote(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.acceptOffer(id, user.id);
+  }
+
+  @Post(':id/quote/reject')
+  @ApiOperation({ summary: 'Reject the Montra quotation' })
+  rejectQuote(@Param('id') id: string, @CurrentUser() user: any, @Body() dto: RejectQuoteDto) {
+    return this.projectQuotesService.reject(id, user.id, dto.reason);
+  }
+
   @Patch(':id')
   @ApiOperation({ summary: 'Update project and its main specification' })
   update(
@@ -78,15 +100,32 @@ export class ProjectsController {
     return this.projectsService.remove(id, user.id);
   }
 
+  // Admin-only (2026-09-21): offers are Montra's internal working material,
+  // generated automatically when the customer confirms the BOM
+  // (ProjectsService.confirmBom). This route is now only the manual retry
+  // path for admin — e.g. to regenerate after supplier listings changed.
   @Post(':id/generate-offers')
-  @ApiOperation({ summary: 'Generate supplier offers for a project' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Regenerate supplier offers for a project (admin only)' })
   generateOffers(@Param('id') id: string, @CurrentUser() user: any) {
-    // Ownership is verified inside the offers service (404 for non-owners)
+    // Ownership is verified inside the offers service (404 for non-owners);
+    // the ADMIN role bypasses that check so admin can act on any project.
     return this.offersService.generateOffers(id, user.id, user.role);
   }
 
+  // Admin-only (2026-09-21): this returned the awarded/ranked offers with the
+  // full supplier identity and internal cost trail attached
+  // (offers.service.ts::getOffers -> stripInternalOfferCosts, which keeps
+  // `offer.supplier`). It has no customer-safe use — a customer's view of a
+  // project's pricing is the one published ProjectQuote (GET
+  // /projects/:id/quote), and GET /projects/:id returns no offers at all —
+  // so getOffers now refuses any non-admin caller outright rather than
+  // carrying a customer branch nobody reaches.
   @Get(':id/offers')
-  @ApiOperation({ summary: 'Get ranked supplier offers for a project' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get ranked supplier offers for a project (admin only)' })
   getOffers(@Param('id') id: string, @CurrentUser() user: any) {
     return this.offersService.getOffers(id, user.id, user.role);
   }
@@ -141,13 +180,12 @@ export class ProjectsController {
   }
 
   @Post(':id/accept-offer')
-  @ApiOperation({ summary: 'Accept a supplier offer and create an order' })
-  acceptOffer(
-    @Param('id') id: string,
-    @CurrentUser() user: any,
-    @Body() dto: AcceptOfferDto,
-  ) {
-    return this.projectsService.acceptOffer(id, user.id, dto.offerId);
+  @ApiOperation({
+    summary:
+      'Accept the Montra quotation and create the order (legacy path; any body offerId is ignored — which supplier fulfils it is admin-decided, see :id/quote/accept)',
+  })
+  acceptOffer(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.projectsService.acceptOffer(id, user.id);
   }
 }
 

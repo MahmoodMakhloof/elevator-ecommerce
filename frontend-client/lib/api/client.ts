@@ -4,7 +4,6 @@ import type {
   CartLineAvailability,
   Project,
   SupplierOffer,
-  GenerateOffersResult,
   CreateProjectPayload,
   LoyaltyProfile,
 } from "@/lib/types";
@@ -217,22 +216,6 @@ class ApiClient {
     return response.data;
   }
 
-  // Trader methods
-  async getTraders() {
-    const response = await this.client.get("/traders");
-    return response.data;
-  }
-
-  async getTrader(id: string) {
-    const response = await this.client.get(`/traders/${id}`);
-    return response.data;
-  }
-
-  async getTraderBySlug(slug: string) {
-    const response = await this.client.get(`/traders/slug/${slug}`);
-    return response.data;
-  }
-
   // Order methods
   async createOrder(data: {
     items: Array<{ itemId: string; quantity: number }>;
@@ -342,16 +325,20 @@ class ApiClient {
     await this.client.delete(`/projects/${id}`);
   }
 
-  async generateProjectOffers(id: string): Promise<GenerateOffersResult> {
-    const response = await this.client.post(
-      `/projects/${id}/generate-offers`,
-      {}
-    );
+  async getProjectQuote(projectId: string) {
+    const response = await this.client.get(`/projects/${projectId}/quote`);
     return response.data;
   }
 
-  async getProjectOffers(id: string): Promise<SupplierOffer[]> {
-    const response = await this.client.get(`/projects/${id}/offers`);
+  async acceptProjectQuote(projectId: string) {
+    const response = await this.client.post(`/projects/${projectId}/quote/accept`);
+    return response.data;
+  }
+
+  async rejectProjectQuote(projectId: string, reason: string) {
+    const response = await this.client.post(`/projects/${projectId}/quote/reject`, {
+      reason,
+    });
     return response.data;
   }
 
@@ -401,13 +388,6 @@ class ApiClient {
 
   async unconfirmBom(projectId: string) {
     const response = await this.client.post(`/projects/${projectId}/unconfirm-bom`);
-    return response.data;
-  }
-
-  async acceptOffer(projectId: string, offerId: string) {
-    const response = await this.client.post(`/projects/${projectId}/accept-offer`, {
-      offerId,
-    });
     return response.data;
   }
 
@@ -581,10 +561,12 @@ class ApiClient {
   }
 
   // Review methods
+  // One Montra review per order — never per trader. POST /reviews rejects
+  // a client-supplied traderId (forbidNonWhitelisted), so it's not part of
+  // this type.
   async createReview(data: {
     orderId?: string;
     itemId?: string;
-    traderId?: string;
     rating: number;
     comment?: string;
   }) {

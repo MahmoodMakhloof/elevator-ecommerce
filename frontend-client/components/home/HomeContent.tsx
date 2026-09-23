@@ -17,10 +17,9 @@ import { ProductGrid } from "@/components/product/ProductGrid";
 import { HeroBannerSlider } from "@/components/home/HeroBannerSlider";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
-import { localizeCity, localizeAttributeValue } from "@/lib/i18n/labels";
+import { localizeAttributeValue } from "@/lib/i18n/labels";
 import {
   ArrowRight,
-  Star,
   Users,
   Package,
   FileText,
@@ -32,13 +31,12 @@ import {
   Check,
   Search,
   Layers,
-  BadgeCheck,
   Boxes,
   Tag,
   ShieldCheck,
   RotateCcw,
 } from "lucide-react";
-import type { Item, TraderProfile, Category } from "@/lib/types";
+import type { Item, Category } from "@/lib/types";
 import { categoryPath } from "@/lib/seo/site";
 
 interface HomeContentProps {
@@ -50,7 +48,6 @@ interface HomeContentProps {
     link?: string;
   }>;
   featuredItems: Item[];
-  featuredTraders: TraderProfile[];
 }
 
 const fadeUp = {
@@ -63,7 +60,6 @@ const fadeUp = {
 export function HomeContent({
   banners,
   featuredItems,
-  featuredTraders,
 }: HomeContentProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -685,105 +681,6 @@ export function HomeContent({
         </div>
       </section>
 
-      {/* ============================ TRUSTED SUPPLIERS ============================ */}
-      {featuredTraders.length > 0 && (
-        <section className="py-16 md:py-20">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <SectionHeader
-              align="center"
-              eyebrow={t.home.suppliers.badge}
-              title={t.home.suppliers.title}
-              description={t.home.suppliers.description}
-              className="mx-auto mb-10 max-w-2xl"
-            />
-
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {featuredTraders.slice(0, 6).map((trader, index) => {
-                const traderDesc =
-                  locale === "ar"
-                    ? trader.descriptionAr || trader.description
-                    : trader.description;
-                return (
-                  <motion.div
-                    key={trader.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4, ease: "easeOut" }}
-                    viewport={{ once: true }}
-                  >
-                    <Card className="hover-lift group flex h-full flex-col p-6">
-                      <div className="flex items-center gap-4">
-                        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-surface">
-                          {trader.logo ? (
-                            <img
-                              src={trader.logo}
-                              alt={trader.companyName}
-                              className="h-full w-full object-contain"
-                            />
-                          ) : (
-                            <span className="text-xl font-bold text-accent-foreground">
-                              {trader.companyName.charAt(0)}
-                            </span>
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="line-clamp-1 text-base font-semibold tracking-tight">
-                              {trader.companyName}
-                            </h3>
-                            {trader.isVerified && (
-                              <BadgeCheck className="h-4 w-4 shrink-0 text-electric" />
-                            )}
-                          </div>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                            {Array.from(
-                              new Set(
-                                [
-                                  localizeCity(trader.city, locale),
-                                  localizeCity(trader.governorate, locale),
-                                ].filter(Boolean)
-                              )
-                            ).join(locale === "ar" ? "، " : ", ") ||
-                              t.home.suppliers.specialized}
-                          </p>
-                        </div>
-                      </div>
-
-                      {traderDesc && (
-                        <p className="mt-4 line-clamp-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-                          {traderDesc}
-                        </p>
-                      )}
-
-                      {/* credibility cues */}
-                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                        {trader.rating != null && trader.rating > 0 ? (
-                          <Badge variant="warning">
-                            <Star className="h-3 w-3 fill-current" />
-                            {trader.rating.toFixed(1)}
-                          </Badge>
-                        ) : null}
-                        {trader.totalReviews != null && trader.totalReviews > 0 ? (
-                          <Badge variant="secondary">
-                            {trader.totalReviews}{" "}
-                            {locale === "ar" ? "تقييم" : "reviews"}
-                          </Badge>
-                        ) : null}
-                        {trader.isVerified && (
-                          <Badge variant="success">
-                            <BadgeCheck className="h-3 w-3" />
-                            {locale === "ar" ? "معتمد" : "Verified"}
-                          </Badge>
-                        )}
-                      </div>
-                    </Card>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* ============================ WHY MONTRA ============================ */}
       <section className="border-t border-border bg-surface py-16 md:py-20">

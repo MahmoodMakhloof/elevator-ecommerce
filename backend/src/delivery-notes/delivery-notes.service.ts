@@ -16,6 +16,7 @@ import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
+import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
@@ -107,6 +108,85 @@ export class DeliveryNotesService {
     }
 
     throw new ForbiddenException('Unsupported role for delivery note access');
+  }
+
+  /**
+   * The JSON delivery-note reads (`GET /delivery-notes/:id`,
+   * `GET /delivery-notes/sub-orders/:subOrderId`) used to return the raw
+   * Prisma row straight through for every role, including CUSTOMER — full
+   * `vendor`/`subOrder.trader` (companyName, city, governorate, email/phone
+   * via their nested `user`) and the `deliveredBy` scalar (the supplier's
+   * TraderProfile id). Only the HTML render (`renderSupplierBlock`) had ever
+   * been taught to redact for the customer audience. Apply the same rule
+   * here: a customer gets Montra's name via the HTML template, never the
+   * real supplier, so the JSON view must not hand it back either. The
+   * embedded `subOrder`/`commissionRecord` also carry internal cost fields
+   * (internalPrice/adminMargin/commission margin) that get the same
+   * treatment via `stripInternalCostFields`. `commissionRecord` (the
+   * platform's accrued margin on this delivery — id/margin/status) has no
+   * customer use at all, so rather than chase its `margin` field by name
+   * (too generic a key to add to the shared cost-field list without risking
+   * an unrelated, unintentionally-safe `margin` elsewhere getting stripped
+   * too), the whole relation is dropped for the customer view.
+   */
+  private redactDeliveryNoteForCustomer<T extends { deliveredBy?: string | null; commissionRecord?: unknown }>(
+    note: T
+  ): Omit<T, "deliveredBy" | "commissionRecord"> {
+    const {
+      deliveredBy: _deliveredBy,
+      commissionRecord: _commissionRecord,
+      ...rest
+    } = stripInternalCostFields(stripSupplierIdentity(note)) as T;
+    return rest;
+  }
+
+  /**
+   * The customer's copy names Montra, never the supplier — a delivery note
+   * that carries the supplier's company name and email is a direct
+   * disintermediation channel around the platform. Trader/admin copies keep
+   * showing the real supplier.
+   */
+  private renderSupplierBlock(
+    trader:
+      | {
+          companyName?: string | null;
+          user?: { name?: string | null; email?: string | null } | null;
+        }
+      | null
+      | undefined,
+    audience: "CUSTOMER" | "INTERNAL",
+    company: { name?: string | null; email?: string | null; phone?: string | null }
+  ): string {
+    if (audience === "CUSTOMER") {
+      const companyName = company?.name || "Montra";
+      return `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content">
+          <p><strong>${escapeHtml(companyName)}</strong></p>
+          ${company?.phone ? `<p class="info-sub">${escapeHtml(company.phone)}</p>` : ""}
+          ${company?.email ? `<p class="info-sub">${escapeHtml(company.email)}</p>` : ""}
+        </div>
+      </div>`;
+    }
+
+    if (!trader) {
+      return `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
+      </div>`;
+    }
+
+    return `
+      <div class="info-box">
+        <h3>معلومات المورد</h3>
+        <div class="info-content">
+          <p><strong>${escapeHtml(trader.companyName || trader.user?.name || "مورد")}</strong></p>
+          ${trader.user?.name && trader.user.name !== trader.companyName ? `<p class="info-sub">${escapeHtml(trader.user.name)}</p>` : ''}
+          <p class="info-sub">${escapeHtml(trader.user?.email || '')}</p>
+        </div>
+      </div>`;
   }
 
   /**
@@ -850,7 +930,9 @@ export class DeliveryNotesService {
     const so = note.subOrder;
     const strip = (obj: any, keys: string[]) =>
       obj ? Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k))) : obj;
-    return {
+    // Customers only ever see Montra: the supplier identity and every
+    // internal cost field go too (redactDeliveryNoteForCustomer).
+    return this.redactDeliveryNoteForCustomer({
       ...note,
       subOrder: so
         ? {
@@ -858,9 +940,7 @@ export class DeliveryNotesService {
             order: strip(so.order, ["internalSupplierPrice", "adminMargin"]),
           }
         : so,
-      vendor: note.vendor ? { id: note.vendor.id, companyName: note.vendor.companyName } : note.vendor,
-      commissionRecord: null,
-    };
+    });
   }
 
   /**
@@ -942,13 +1022,17 @@ export class DeliveryNotesService {
     if (userId && userRole) {
       await this.assertDeliveryNoteAccess(note, { id: userId, role: userRole });
     }
-    return this.generateDeliveryNoteHTML(id);
+    // Only the customer's own role gets the redacted, Montra-branded copy —
+    // trader/admin (and any undefined/legacy caller) keep the real supplier.
+    const audience: "CUSTOMER" | "INTERNAL" =
+      userRole === "CUSTOMER" ? "CUSTOMER" : "INTERNAL";
+    return this.generateDeliveryNoteHTML(id, audience);
   }
 
   /**
    * Get delivery note by SubOrder ID
    */
-  async getDeliveryNoteBySubOrder(subOrderId: string) {
+  async getDeliveryNoteBySubOrder(subOrderId: string, userRole?: string) {
     const deliveryNote = await this.prisma.deliveryNote.findFirst({
       where: { subOrderId },
       include: {
@@ -986,6 +1070,8 @@ export class DeliveryNotesService {
       throw new NotFoundException("Delivery note not found for this SubOrder");
     }
 
+    if (userRole === "TRADER") return this.toTraderDeliveryNoteView(deliveryNote);
+    if (userRole === "CUSTOMER") return this.toCustomerDeliveryNoteView(deliveryNote);
     return deliveryNote;
   }
 
@@ -1213,14 +1299,23 @@ export class DeliveryNotesService {
   }
 
   /**
-   * Generate HTML for delivery note
+   * Generate HTML for delivery note.
+   *
+   * `audience` defaults to "CUSTOMER" (the redacted, Montra-branded supplier
+   * block) — the fail-safe direction. A caller that forgets to pass it degrades
+   * to hiding the supplier from whoever it renders for, never to leaking the
+   * supplier's identity to a customer. Every internal (trader/admin) call site
+   * passes "INTERNAL" explicitly.
    */
-  async generateDeliveryNoteHTML(id: string): Promise<string> {
+  async generateDeliveryNoteHTML(
+    id: string,
+    audience: "CUSTOMER" | "INTERNAL" = "CUSTOMER"
+  ): Promise<string> {
     const deliveryNote = await this.getDeliveryNote(id);
-    
+
     // Check if this is a ProjectOrder delivery note
     if (deliveryNote.projectOrderId) {
-      return this.generateProjectOrderDeliveryNoteHTML(deliveryNote.projectOrderId);
+      return this.generateProjectOrderDeliveryNoteHTML(deliveryNote.projectOrderId, audience);
     }
     
     // Handle SubOrder delivery note
@@ -1634,21 +1729,7 @@ export class DeliveryNotesService {
         </div>
       </div>
 
-      ${subOrder.trader ? `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content">
-          <p><strong>${escapeHtml(subOrder.trader.companyName || subOrder.trader.user?.name || "مورد")}</strong></p>
-          ${subOrder.trader.user?.name && subOrder.trader.user.name !== subOrder.trader.companyName ? `<p class="info-sub">${escapeHtml(subOrder.trader.user.name)}</p>` : ''}
-          <p class="info-sub">${escapeHtml(subOrder.trader.user?.email || '')}</p>
-        </div>
-      </div>
-      ` : `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
-      </div>
-      `}
+      ${this.renderSupplierBlock(subOrder.trader, audience, companyInfo)}
 
     </div>
 
@@ -1738,7 +1819,10 @@ export class DeliveryNotesService {
   /**
    * Generate HTML for ProjectOrder delivery note
    */
-  async generateProjectOrderDeliveryNoteHTML(projectOrderId: string): Promise<string> {
+  async generateProjectOrderDeliveryNoteHTML(
+    projectOrderId: string,
+    audience: "CUSTOMER" | "INTERNAL" = "CUSTOMER"
+  ): Promise<string> {
     // Get delivery note for project order
     const deliveryNote = await this.prisma.deliveryNote.findFirst({
       where: { projectOrderId },
@@ -2121,21 +2205,7 @@ export class DeliveryNotesService {
         </div>
       </div>
 
-      ${projectOrder.trader ? `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content">
-          <p><strong>${escapeHtml(projectOrder.trader.companyName || projectOrder.trader.user?.name || "مورد")}</strong></p>
-          ${projectOrder.trader.user?.name && projectOrder.trader.user.name !== projectOrder.trader.companyName ? `<p class="info-sub">${escapeHtml(projectOrder.trader.user.name)}</p>` : ''}
-          <p class="info-sub">${escapeHtml(projectOrder.trader.user?.email || '')}</p>
-        </div>
-      </div>
-      ` : `
-      <div class="info-box">
-        <h3>معلومات المورد</h3>
-        <div class="info-content"><p class="info-sub">غير متوفر</p></div>
-      </div>
-      `}
+      ${this.renderSupplierBlock(projectOrder.trader, audience, companyInfo)}
 
     </div>
 

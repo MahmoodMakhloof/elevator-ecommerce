@@ -96,8 +96,10 @@ describe('CabinOrdersService', () => {
       // Nobody is assigned yet, so nothing is owed to anyone.
       expect(order.manufacturerId).toBeUndefined();
       expect(order.assignmentState).toBe('NOT_STARTED');
-      // The chain is frozen here and never recomputed.
-      expect(order.chainSnapshot).toEqual(quote.chain);
+      // The chain is internal assignment machinery — every factory tried, with
+      // Montra's internal cost and ranking score per attempt — and is dropped
+      // entirely from the customer-facing return, not merely de-identified.
+      expect(order.chainSnapshot).toBeUndefined();
       // Order number now uses a random suffix to avoid count-based collisions.
       expect(order.orderNumber).toMatch(/^CAB-\d{4}-\d+-[A-Z0-9]{9}$/);
 
@@ -107,8 +109,11 @@ describe('CabinOrdersService', () => {
         'd1',
       );
 
-      // Snapshot persisted + design flipped to SUBMITTED inside the txn.
+      // Snapshot persisted + design flipped to SUBMITTED inside the txn. The
+      // persisted row keeps the full chain (manufacturer, cost, score) — only
+      // the customer-facing return above hides it.
       const createData = prisma.cabinOrder.create.mock.calls[0][0].data;
+      expect(createData.chainSnapshot).toEqual(quote.chain);
       expect(createData.configSnapshot.lines).toEqual(quote.lines);
       expect(createData.configSnapshot.baseAmount).toEqual(quote.baseAmount);
       expect(prisma.cabinDesign.update).toHaveBeenCalledWith({

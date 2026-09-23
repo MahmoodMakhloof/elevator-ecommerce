@@ -345,7 +345,8 @@ export class SubOrdersController {
       }
     }
 
-    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
+    // TRADER/ADMIN only route — always the internal copy naming the supplier.
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id, "INTERNAL");
     return { html };
   }
 
@@ -379,9 +380,10 @@ export class SubOrdersController {
       { subOrderId: id, traderId: trader.id }
     );
     
-    // Also generate and return HTML for immediate printing
-    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
-    
+    // Also generate and return HTML for immediate printing — TRADER-only
+    // route, always the internal copy naming the supplier.
+    const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id, "INTERNAL");
+
     return {
       deliveryNote: this.deliveryNotesService.toTraderDeliveryNoteView(deliveryNote),
       html

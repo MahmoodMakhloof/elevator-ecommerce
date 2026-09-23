@@ -93,6 +93,7 @@ export class AdminProjectsService {
             },
           },
           offers: {
+            where: { isCurrent: true },
             include: {
               supplier: {
                 select: {
@@ -206,22 +207,27 @@ export class AdminProjectsService {
     const cutoff = new Date(Date.now() - staleDays * 24 * 60 * 60 * 1000);
 
     // 1) Offers generated, never converted, oldest offer past the window.
+    // "Offers" here means the current generation only — a project whose
+    // current offers are fresh but happens to carry an old superseded-but-
+    // still-referenced offer (OffersService.clearCurrentOffers keeps those
+    // around for a quote's priced trail) must not be flagged as abandoned.
     const staleProjects = await this.prisma.project.findMany({
       where: {
         status: { notIn: ['ORDERED', 'CANCELLED'] },
         projectOrders: { none: {} },
-        offers: { some: { createdAt: { lt: cutoff } } },
+        offers: { some: { createdAt: { lt: cutoff }, isCurrent: true } },
       },
       include: {
         installer: {
           select: { id: true, name: true, email: true, phone: true },
         },
         offers: {
+          where: { isCurrent: true },
           orderBy: { rank: 'asc' },
           take: 1,
           select: { totalPrice: true, currency: true, createdAt: true },
         },
-        _count: { select: { offers: true } },
+        _count: { select: { offers: { where: { isCurrent: true } } } },
       },
       orderBy: { updatedAt: 'asc' },
       take: 200,
@@ -353,6 +359,7 @@ export class AdminProjectsService {
           },
         },
         offers: {
+          where: { isCurrent: true },
           orderBy: { rank: 'asc' },
           include: {
             supplier: {
@@ -377,6 +384,17 @@ export class AdminProjectsService {
           },
         },
         specifications: true,
+        // Task 19: the admin needs the full quote history (especially the
+        // customer's rejection reason) to re-quote sensibly after a reject.
+        // Admin-only projection — never exposed on the customer-facing
+        // routes (ProjectQuotesService.toCustomerView is the only thing
+        // customers ever see).
+        quotes: {
+          orderBy: { publishedAt: 'desc' },
+          include: {
+            publishedBy: { select: { name: true } },
+          },
+        },
       },
     });
 
@@ -402,8 +420,29 @@ export class AdminProjectsService {
       order: this.mapOrderDetails(project.projectOrders[0]),
       orders: project.projectOrders.map((order) => this.mapOrderDetails(order)),
       offers: project.offers,
+      quotes: project.quotes.map((quote) => this.mapQuoteDetails(quote)),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
+    };
+  }
+
+  /**
+   * Admin-only projection of a ProjectQuote: everything the customer-safe
+   * view (ProjectQuotesService.toCustomerView) withholds, so admin can see
+   * why a quote was rejected and re-price against the same offer.
+   */
+  private mapQuoteDetails(quote: any) {
+    return {
+      id: quote.id,
+      offerId: quote.offerId,
+      status: quote.status,
+      customerPrice: quote.customerPrice,
+      supplierCost: quote.supplierCost,
+      deliveryDays: quote.deliveryDays,
+      note: quote.note,
+      rejectionReason: quote.rejectionReason,
+      publishedAt: quote.publishedAt,
+      publishedBy: quote.publishedBy ? { name: quote.publishedBy.name } : null,
     };
   }
 

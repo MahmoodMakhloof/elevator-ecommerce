@@ -62,6 +62,23 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       supplier: { isActive: true, isVerified: true },
     };
 
+    // The customer now accepts Montra's published quotation rather than a
+    // caller-supplied offerId; acceptOffer resolves it via a PUBLISHED
+    // ProjectQuote (see project-quotes.service.ts for the publish/reject
+    // lock-then-re-check idiom this mirrors).
+    const publishedQuote = {
+      id: "pq-1",
+      projectId: "proj-1",
+      offerId: "offer-1",
+      // Matches the offer's own totalPrice (2000) below so this fixture
+      // isn't exercising the fix-round-1 published-price billing — see
+      // "bills the published quote price" in projects.service.spec.ts for
+      // that. Here it's just enough for acceptOffer's line-scaling to run
+      // as a no-op ratio while the race assertions stay the point.
+      customerPrice: 2000,
+      status: "PUBLISHED",
+    };
+
     prisma = {
       project: {
         findFirst: jest.fn().mockResolvedValue(project),
@@ -76,6 +93,10 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       },
       supplierOffer: {
         findFirst: jest.fn().mockResolvedValue(offer),
+      },
+      projectQuote: {
+        findFirst: jest.fn().mockResolvedValue(publishedQuote),
+        update: jest.fn().mockResolvedValue({ ...publishedQuote, status: "ACCEPTED" }),
       },
       supplierListing: {
         findMany: jest.fn().mockResolvedValue([listing]),
@@ -97,7 +118,8 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     };
 
     const matchingService = {} as any;
-    service = new ProjectsService(prisma, matchingService);
+    const offersService = { generateOffers: jest.fn() } as any;
+    service = new ProjectsService(prisma, matchingService, offersService);
   });
 
   it("CRITICAL: a retry after a successful acceptOffer is rejected", async () => {
@@ -105,12 +127,12 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     // transaction now re-reads projectOrders after locking the project row, the
     // second call sees the existing order and rejects instead of creating a
     // duplicate.
-    const res1 = await service.acceptOffer("proj-1", "installer-1", "offer-1");
+    const res1 = await service.acceptOffer("proj-1", "installer-1");
     expect(res1.success).toBe(true);
     expect(createdProjectOrders.length).toBe(1);
 
     await expect(
-      service.acceptOffer("proj-1", "installer-1", "offer-1")
+      service.acceptOffer("proj-1", "installer-1")
     ).rejects.toThrow(/Project already has an accepted offer/);
 
     expect(createdProjectOrders.length).toBe(1);
@@ -121,7 +143,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     // an order number.
     prisma.project.findUnique.mockResolvedValue({ projectOrders: [] });
 
-    const res1 = await service.acceptOffer("proj-1", "installer-1", "offer-1");
+    const res1 = await service.acceptOffer("proj-1", "installer-1");
 
     // Reset state for a second project award.
     createdProjectOrders = [];
@@ -134,7 +156,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       bomItems: [{ id: "bom-1", item: { id: "item-1", name: "Motor" }, quantity: 2 }],
     });
 
-    const res2 = await service.acceptOffer("proj-2", "installer-1", "offer-1");
+    const res2 = await service.acceptOffer("proj-2", "installer-1");
 
     const numbers = [
       ...res1.orders.map((o: any) => o.orderNumber),

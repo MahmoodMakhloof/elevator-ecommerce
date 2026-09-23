@@ -17,6 +17,7 @@ describe('OffersService - Commission Markup', () => {
       findMany: jest.fn(),
     },
     supplierOffer: {
+      updateMany: jest.fn(),
       deleteMany: jest.fn(),
       create: jest.fn(),
       findMany: jest.fn(),
@@ -27,6 +28,9 @@ describe('OffersService - Commission Markup', () => {
     systemSetting: {
       findUnique: jest.fn(),
     },
+    $transaction: jest.fn((arg: any) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(mockPrismaService),
+    ),
   };
 
   const mockMatchingService = {};

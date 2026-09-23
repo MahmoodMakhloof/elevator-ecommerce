@@ -207,14 +207,14 @@ export class NotificationsService {
         order: {
           select: { orderNumber: true, userId: true },
         },
-        trader: {
-          select: { companyName: true },
-        },
+        // Admin-only message: naming the supplier here is fine.
+        trader: { select: { companyName: true } },
       },
     });
 
     if (subOrder && subOrder.order) {
-      // Notify admin
+      // Notify admin. Customers only ever see Montra: the fulfilling
+      // supplier's name never appears in this message.
       await this.create({
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'المورد قبل الطلب',

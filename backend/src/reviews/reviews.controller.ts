@@ -27,8 +27,8 @@ export class ReviewsController {
 
   @Get('order/:orderId')
   @ApiOperation({ summary: 'Get reviews for an order' })
-  getOrderReviews(@Param('orderId') orderId: string) {
-    return this.reviewsService.getOrderReviews(orderId);
+  getOrderReviews(@CurrentUser() user: any, @Param('orderId') orderId: string) {
+    return this.reviewsService.getOrderReviews(orderId, user.id, user.role);
   }
 }
 

@@ -38,6 +38,7 @@ import {
   StockShortfall,
   insufficientStockException,
 } from "./stock-error.util";
+import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -558,9 +559,14 @@ export class OrdersService {
       console.error("Failed to log activity:", error);
     }
 
-    // Return order
+    // Return order. This is the checkout response for the customer who just
+    // placed it: the assigned supplier's identity (Order.traderId, a plain
+    // scalar column `include` cannot omit) and the internal cost trail
+    // (Order/OrderItem.internalSupplierPrice/adminMargin) were never stripped
+    // here — the same category of leak fixed on findAll/findOne, just caught
+    // later, on the create path.
     return {
-      order,
+      order: stripInternalCostFields(stripSupplierIdentity(order)),
       paymentMethod: paymentMethod,
       depositRequired,
       deposit: depositRequired
@@ -1487,7 +1493,7 @@ export class OrdersService {
       return [];
     }
 
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where,
       include: {
         user: {
@@ -1501,19 +1507,28 @@ export class OrdersService {
           include: {
             item: {
               include: {
-                supplierListings: {
-                  include: {
-                    supplier: {
-                      include: {
-                        user: {
-                          select: {
-                            name: true,
+                // Customers only ever see Montra: the order list never needs
+                // to know which suppliers stock an item, let alone reveal
+                // them, and no customer-facing screen reads this field — so
+                // it is skipped entirely rather than loaded and stripped.
+                // Admin still needs it for the marketplace order list.
+                ...(userRole === "CUSTOMER"
+                  ? {}
+                  : {
+                      supplierListings: {
+                        include: {
+                          supplier: {
+                            include: {
+                              user: {
+                                select: {
+                                  name: true,
+                                },
+                              },
+                            },
                           },
                         },
                       },
-                    },
-                  },
-                },
+                    }),
               },
             },
           },
@@ -1521,6 +1536,19 @@ export class OrdersService {
       },
       orderBy: { createdAt: "desc" },
     });
+
+    if (userRole === "CUSTOMER") {
+      // Order.traderId ("the selected supplier") is a plain scalar column,
+      // not a relation — `include` can't omit it, so it has to be dropped
+      // from the result explicitly. `OrderItem.reservedSupplierId` gets the
+      // same identity treatment (stripSupplierIdentity), and internal cost
+      // fields (what the supplier is paid, and the platform's margin) get
+      // the cost treatment (stripInternalCostFields) — both are recursive,
+      // so a single pass over the whole order covers orderItems too.
+      return orders.map((o) => stripInternalCostFields(stripSupplierIdentity(o as any)));
+    }
+
+    return orders;
   }
 
   /** The caller's supplier profile id, or null when they have none. */
@@ -1568,22 +1596,32 @@ export class OrdersService {
             item: {
               include: {
                 category: true,
-                supplierListings: {
-                  where: { status: "ACTIVE" },
-                  include: {
-                    supplier: {
-                      include: {
-                        user: {
-                          select: {
-                            name: true,
-                            email: true,
-                            phone: true,
+                // Customers only ever see Montra: this lists every supplier
+                // currently stocking the item — not just the one fulfilling
+                // this order — so it would hand the customer a directory of
+                // competing suppliers. No customer-facing screen reads this
+                // field, so it is skipped entirely rather than loaded and
+                // stripped. Admin and the assigned trader still need it.
+                ...(userRole === "CUSTOMER"
+                  ? {}
+                  : {
+                      supplierListings: {
+                        where: { status: "ACTIVE" },
+                        include: {
+                          supplier: {
+                            include: {
+                              user: {
+                                select: {
+                                  name: true,
+                                  email: true,
+                                  phone: true,
+                                },
+                              },
+                            },
                           },
                         },
                       },
-                    },
-                  },
-                },
+                    }),
               },
             },
           },
@@ -1603,15 +1641,22 @@ export class OrdersService {
                 },
               },
             },
-            trader: {
-              include: {
-                user: {
-                  select: {
-                    name: true,
+            // Customers only ever see Montra: the fulfilling supplier's
+            // identity never enters this payload. Admin and the assigned
+            // trader still need it, so it is only skipped for CUSTOMER.
+            ...(userRole === "CUSTOMER"
+              ? {}
+              : {
+                  trader: {
+                    include: {
+                      user: {
+                        select: {
+                          name: true,
+                        },
+                      },
+                    },
                   },
-                },
-              },
-            },
+                }),
           },
           orderBy: {
             createdAt: "asc",
@@ -1656,21 +1701,27 @@ export class OrdersService {
                   },
                 },
               },
-              trader: {
-                include: {
-                  user: {
-                    select: {
-                      name: true,
+              // Customers only ever see Montra: the fulfilling supplier's
+              // identity never enters this payload.
+              ...(userRole === "CUSTOMER"
+                ? {}
+                : {
+                    trader: {
+                      include: {
+                        user: {
+                          select: {
+                            name: true,
+                          },
+                        },
+                      },
                     },
-                  },
-                },
-              },
+                  }),
             },
             orderBy: {
               createdAt: "asc",
             },
           }).catch(() => []);
-          
+
           if (subOrders && subOrders.length > 0) {
             (order as any).subOrders = subOrders;
           }
@@ -1679,6 +1730,17 @@ export class OrdersService {
     } catch (error) {
       // Silently fail - don't crash the server
       this.logger.error(`Error processing suborders for order ${id}:`, error);
+    }
+
+    let customerSafeOrder: any = order;
+    if (userRole === "CUSTOMER") {
+      // Order.traderId ("the selected supplier") and SubOrder.traderId are
+      // plain scalar columns, not relations — `include` can't omit them, so
+      // they survive every `include` change above. `OrderItem.
+      // reservedSupplierId` is the same shape of leak. A single recursive
+      // pass over the whole order strips all of them, plus internal cost
+      // fields on the order, its items and its sub-orders.
+      customerSafeOrder = stripInternalCostFields(stripSupplierIdentity(order as any));
     }
 
     // Money still owed (no receipt yet, or one awaiting review) → the order
@@ -1690,7 +1752,7 @@ export class OrdersService {
         ? await getPlatformBankDetails(this.prisma)
         : null;
 
-    return { ...order, companyAccount };
+    return { ...customerSafeOrder, companyAccount };
   }
 
   // Explicit order-status state machine. Forward progress + cancellation from

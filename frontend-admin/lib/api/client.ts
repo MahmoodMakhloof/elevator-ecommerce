@@ -1,6 +1,8 @@
 import { arabicErrorCode, arabicErrorMessage } from "@/lib/i18n";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
+  AdminProjectOffer,
+  AdminProjectQuote,
   ApiError,
   Brand,
   BulkItemAction,
@@ -10,6 +12,7 @@ import {
   Item,
   ItemSearchParams,
   Paged,
+  PublishQuotePayload,
 } from "../types/index";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
@@ -343,6 +346,25 @@ class ApiClient {
     return response.data;
   }
 
+
+  // Project quotations (admin) — Task 19, supplier anonymity plan.
+  // Admin reviews the internal supplier offers (identity + cost included)
+  // and publishes the single Montra-branded quote the customer sees.
+  async getProjectOffers(projectId: string): Promise<AdminProjectOffer[]> {
+    const response = await this.client.get(`/admin/projects/${projectId}/offers`);
+    return response.data;
+  }
+
+  async publishProjectQuote(projectId: string, payload: PublishQuotePayload): Promise<AdminProjectQuote> {
+    const response = await this.client.post(`/admin/projects/${projectId}/quote`, payload);
+    return response.data;
+  }
+
+  /** Manual retry when the offer list is empty or stale (offers superseded by a newer BOM). */
+  async regenerateProjectOffers(projectId: string) {
+    const response = await this.client.post(`/projects/${projectId}/generate-offers`);
+    return response.data;
+  }
   async getSystemSettings() {
     const response = await this.client.get("/admin/settings");
     return response.data;

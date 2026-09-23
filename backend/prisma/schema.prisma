@@ -175,6 +175,13 @@ enum ProjectStatus {
   CANCELLED
 }
 
+enum ProjectQuoteStatus {
+  PUBLISHED
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+}
+
 enum DoorType {
   SEMI_AUTOMATIC
   AUTOMATIC
@@ -328,6 +335,8 @@ model User {
   wallet            CustomerWallet?
   // Purges this user performed (SetNull, so the audit outlives the performer)
   purgesPerformed   PurgeAudit[]       @relation("PurgesPerformed")
+  // Admin-published quotations (supplier anonymity)
+  publishedQuotes   ProjectQuote[]     @relation("ProjectQuotePublisher")
 
   @@map("users")
 }
@@ -505,6 +514,7 @@ model Project {
   specifications ProjectSpecification[]
   bomItems       BillOfMaterialItem[]
   offers         SupplierOffer[]
+  quotes         ProjectQuote[]
 
   @@index([installerId])
   @@index([patternId])
@@ -638,14 +648,25 @@ model SupplierOffer {
   coverageRatio        Float // 0-1
   deliveryEstimateDays Int
   rank                 Int
+  // False once superseded by a newer generateOffers() run for the same
+  // project. Regeneration can't delete an offer a ProjectQuote still
+  // references (project_quotes.offerId is ON DELETE RESTRICT — it's the
+  // priced trail for a Montra quotation), so stale-but-referenced offers
+  // stay in the table with isCurrent: false instead. Every "current offers"
+  // read (OffersService.getOffers, used by both the admin and — pre-2026-
+  // 09-21 — customer routes) filters on this; direct by-id lookups
+  // (accept-offer, ProjectQuotesService.publish) intentionally ignore it.
+  isCurrent            Boolean   @default(true)
   createdAt            DateTime  @default(now())
 
   // Relations
   project  Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   supplier TraderProfile?      @relation(fields: [supplierId], references: [id])
   items    SupplierOfferItem[]
+  quotes   ProjectQuote[]
 
   @@index([projectId])
+  @@index([projectId, isCurrent])
   @@index([supplierId])
   @@index([rank])
   @@map("supplier_offers")
@@ -676,6 +697,33 @@ model SupplierOfferItem {
   @@index([itemId])
   @@index([supplierId])
   @@map("supplier_offer_items")
+}
+
+/// The single Montra-branded quotation shown to the customer. Admin picks the
+/// supplier and may set a customer price that differs from the offer's
+/// computed markup, so each publish is a row, not a field — re-quoting
+/// supersedes rather than edits, keeping the trail.
+model ProjectQuote {
+  id              String             @id @default(uuid())
+  projectId       String
+  offerId         String
+  supplierCost    Decimal            @db.Decimal(19, 4)
+  customerPrice   Decimal            @db.Decimal(19, 4)
+  deliveryDays    Int
+  status          ProjectQuoteStatus @default(PUBLISHED)
+  note            String?            @db.Text
+  rejectionReason String?            @db.Text
+  publishedById   String
+  publishedAt     DateTime           @default(now())
+
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  offer       SupplierOffer @relation(fields: [offerId], references: [id])
+  publishedBy User          @relation("ProjectQuotePublisher", fields: [publishedById], references: [id])
+
+  @@index([projectId])
+  @@index([offerId])
+  @@index([publishedById])
+  @@map("project_quotes")
 }
 
 // Order Model
