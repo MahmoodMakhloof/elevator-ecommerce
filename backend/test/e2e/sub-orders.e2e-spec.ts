@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import {
+import { createSection,
   createItem,
   createListing,
   createOrder,
@@ -37,6 +37,8 @@ describe('SubOrders (e2e)', () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
+    // Orders must resolve a destination section (governorate coverage).
+    await createSection(prisma, { name: 'Cairo' });
     admin = await createActor(app, 'ADMIN');
     customerA = await createActor(app, 'CUSTOMER');
     customerB = await createActor(app, 'CUSTOMER');
@@ -196,7 +198,7 @@ describe('SubOrders (e2e)', () => {
             { itemId: itemX.id, quantity: 2 },
             { itemId: itemY.id, quantity: 1 },
           ],
-          shippingAddress: { street: '1 St', city: 'Cairo' },
+          shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' },
         })
         .expect(201);
 
@@ -224,7 +226,8 @@ describe('SubOrders (e2e)', () => {
       // Money sums: sub-order totals/margins add up to the parent totals.
       const sum = (k: 'total' | 'internalPrice' | 'adminMargin') =>
         subOrders.reduce((acc, s) => acc + toNumber((s as any)[k] ?? 0), 0);
-      expect(sum('total')).toBe(toNumber(dbOrder.total));
+      // Sub-order totals are item money; the order adds the shipping on top.
+      expect(sum('total') + toNumber(dbOrder.shippingCost)).toBe(toNumber(dbOrder.total));
       const itemsSubtotal = dbOrder.orderItems.reduce(
         (acc, oi) => acc + toNumber(oi.subtotal),
         0,
@@ -261,7 +264,7 @@ describe('SubOrders (e2e)', () => {
             { itemId: itemX.id, quantity: 1 },
             { itemId: itemY.id, quantity: 1 },
           ],
-          shippingAddress: { street: '1 St', city: 'Cairo' },
+          shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' },
         })
         .expect(201);
 

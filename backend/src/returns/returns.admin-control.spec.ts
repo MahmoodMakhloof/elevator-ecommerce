@@ -190,7 +190,7 @@ describe("ReturnsService admin control", () => {
 
       await expect(
         service.cancelReturnByCustomer("ret-1", customerId),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.returnRequest.updateMany).not.toHaveBeenCalled();
     });
   });

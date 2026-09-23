@@ -975,6 +975,13 @@ export class ReturnsService {
         );
       }
       const actorNext = this.allowedTransitionsFor(actor, returnRequest.status);
+      // A customer withdrawing too late is a state problem, not a permission
+      // one: say what the window is.
+      if (actor.role === "CUSTOMER" && !actorNext.includes(dto.status)) {
+        throw new BadRequestException(
+          `A return can only be withdrawn while it is ${CUSTOMER_CANCELLABLE_STATUSES.join(" or ")} (this one is ${returnRequest.status}). Contact support.`
+        );
+      }
       if (!actorNext.includes(dto.status)) {
         throw new ForbiddenException(
           dto.status === ReturnStatus.COMPLETED

@@ -409,7 +409,8 @@ describe('Trader ProjectOrders (e2e)', () => {
       const restored = await prisma.supplierListing.findUnique({ where: { id: listingBefore!.id } });
       expect(restored!.stock).toBe(afterConfirm!.stock + 2);
       const project = await prisma.project.findUnique({ where: { id: po.projectId } });
-      expect(project!.status).toBe('QUOTED');
+      // Back in admin's quotation queue (supplier-anonymity quotation model).
+      expect(project!.status).toBe('PENDING_QUOTES');
     });
 
     it('400: unknown failure reason', async () => {

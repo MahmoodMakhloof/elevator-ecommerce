@@ -235,18 +235,21 @@ describe('Trader order access & delivery guards (e2e)', () => {
       expect(JSON.stringify(res.body)).not.toContain(traderB.email);
     });
 
-    it('GET /orders/:id and GET /orders: cabin manufacturer is refused (403)', async () => {
+    // Default-deny, shaped like a missing order: 404 on a read, an empty list.
+    it('GET /orders/:id and GET /orders: cabin manufacturer sees nothing (404 / [])', async () => {
       const { order } = await seedSplitOrder();
-      await http().get(`${P}/orders/${order.id}`).set(auth(manufacturer)).expect(403);
-      await http().get(`${P}/orders`).set(auth(manufacturer)).expect(403);
+      await http().get(`${P}/orders/${order.id}`).set(auth(manufacturer)).expect(404);
+      const res = await http().get(`${P}/orders`).set(auth(manufacturer)).expect(200);
+      expect(res.body).toEqual([]);
     });
 
-    it('GET /orders/:id and GET /orders: a TRADER account without a trader profile is refused (403)', async () => {
+    it('GET /orders/:id and GET /orders: a TRADER account without a trader profile sees nothing (404 / [])', async () => {
       const orphan = await createActor(app, 'TRADER');
       await prisma.traderProfile.delete({ where: { id: orphan.traderProfileId! } });
       const { order } = await seedSplitOrder();
-      await http().get(`${P}/orders/${order.id}`).set(auth(orphan)).expect(403);
-      await http().get(`${P}/orders`).set(auth(orphan)).expect(403);
+      await http().get(`${P}/orders/${order.id}`).set(auth(orphan)).expect(404);
+      const res = await http().get(`${P}/orders`).set(auth(orphan)).expect(200);
+      expect(res.body).toEqual([]);
     });
 
     it('GET /orders: trader lists only orders they fulfil, trimmed to their part', async () => {

@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createItem, createListing } from '../helpers/fixtures';
+import { createItem, createListing, createSection } from '../helpers/fixtures';
 
 const P = '/api/v1';
 
@@ -29,6 +29,9 @@ describe('Order payment receipts (e2e)', () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
+    // Orders must resolve a destination section (governorate coverage); this
+    // name-matches the shippingAddress.governorate used below.
+    await createSection(prisma, { name: 'Cairo' });
     admin = await createActor(app, 'ADMIN');
     trader = await createActor(app, 'TRADER');
   });

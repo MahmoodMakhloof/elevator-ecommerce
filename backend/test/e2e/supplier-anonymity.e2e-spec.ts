@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createCategory, createSubCategory, createItem, createListing, createTrader } from '../helpers/fixtures';
+import { createCategory, createSubCategory, createItem, createListing, createSection, createTrader } from '../helpers/fixtures';
 
 const P = '/api/v1';
 
@@ -30,6 +30,8 @@ describe('Supplier anonymity (e2e)', () => {
 
   beforeEach(async () => {
     await truncateAll(prisma);
+    // Orders must resolve a destination section (governorate coverage).
+    await createSection(prisma, { name: 'Cairo' });
     customer = await createActor(app, 'CUSTOMER');
     admin = await createActor(app, 'ADMIN');
   });

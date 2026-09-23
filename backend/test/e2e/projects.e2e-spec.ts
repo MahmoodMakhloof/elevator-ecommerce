@@ -750,7 +750,7 @@ describe('Projects (e2e)', () => {
         .post(`${P}/projects/${p.id}/generate-offers`)
         .set(auth(admin))
         .expect(400);
-      expect(res.body.message).toMatch(/don't have an item selected/);
+      expect(res.body.message).toMatch(/من غير صنف محدد/);
     });
 
     it('generate-offers is admin-only regardless of project ownership', async () => {
@@ -1042,10 +1042,11 @@ describe('Projects (e2e)', () => {
      * are unchanged.
      */
     describe('customer project-order lines add up and hide supplier cost', () => {
-      // Fixture arithmetic: supplier 2x100 + 1x200 = 400, markup 25% -> 500.
-      // Customer lines: door 250, machine 250. Sum = 500 = order total.
+      // Fixture arithmetic: supplier 2x100 + 1x200 = 400; admin published the
+      // Montra quote at 650. Customer lines split 650 by supplier value
+      // (200 : 200): door 325, machine 325. Sum = 650 = order total.
       const assertCustomerOrderShape = (order: any) => {
-        expect(toNumber(order.total)).toBe(500);
+        expect(toNumber(order.total)).toBe(650);
 
         const lineSum = order.items.reduce(
           (acc: number, item: any) => acc + toNumber(item.totalPrice),
@@ -1055,11 +1056,11 @@ describe('Projects (e2e)', () => {
 
         const doorLine = order.items.find((i: any) => i.itemId === itemDoorId);
         expect(toNumber(doorLine.quantity)).toBe(2);
-        expect(toNumber(doorLine.unitPrice)).toBe(125); // 100 supplier + 25%
-        expect(toNumber(doorLine.totalPrice)).toBe(250);
+        expect(toNumber(doorLine.unitPrice)).toBe(162.5);
+        expect(toNumber(doorLine.totalPrice)).toBe(325);
         const machineLine = order.items.find((i: any) => i.itemId === itemMachineId);
-        expect(toNumber(machineLine.unitPrice)).toBe(250);
-        expect(toNumber(machineLine.totalPrice)).toBe(250);
+        expect(toNumber(machineLine.unitPrice)).toBe(325);
+        expect(toNumber(machineLine.totalPrice)).toBe(325);
 
         // Nothing that reveals what the platform pays or earns.
         expect(order.commissionAmount).toBeUndefined();
@@ -1116,9 +1117,9 @@ describe('Projects (e2e)', () => {
 
         const order = res.body.orders?.[0] ?? res.body.projectOrders?.[0];
         expect(order).toBeDefined();
-        expect(toNumber(order.total)).toBeCloseTo(500, 6);
-        expect(toNumber(order.commissionAmount)).toBeCloseTo(100, 6);
-        expect(toNumber(order.commissionRate)).toBeCloseTo(25, 6);
+        expect(toNumber(order.total)).toBeCloseTo(650, 6);
+        expect(toNumber(order.commissionAmount)).toBeCloseTo(250, 6);
+        expect(toNumber(order.commissionRate)).toBeCloseTo(62.5, 6);
         const doorLine = order.items.find((i: any) => i.itemId === itemDoorId);
         expect(toNumber(doorLine.unitPrice)).toBeCloseTo(100, 6);
         expect(toNumber(doorLine.totalPrice)).toBeCloseTo(200, 6);

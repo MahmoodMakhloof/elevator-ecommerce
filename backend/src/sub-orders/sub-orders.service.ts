@@ -1876,9 +1876,13 @@ export class SubOrdersService {
     const sourceSectionId =
       traderWithSections?.pickupSectionId || traderWithSections?.sections?.[0]?.sectionId || undefined;
 
-    // Calculate shipping cost for this suborder
+    // Calculate shipping cost for this suborder. The source section is
+    // optional (the class-based rate still applies without it): gating on it
+    // priced a supplier with no pickup section at 0, and since assignment
+    // re-prices the customer's total from these numbers, that silently
+    // turned the checkout shipping charge into free shipping.
     let shippingCost = toDecimal(0);
-    if (sourceSectionId && subOrder.order.destinationSectionId) {
+    if (subOrder.order?.destinationSectionId) {
       try {
         shippingCost = toDecimal(await this.shippingCostService.calculateSubOrderShippingCost(
           subOrderId,

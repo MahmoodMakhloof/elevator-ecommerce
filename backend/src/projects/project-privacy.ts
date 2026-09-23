@@ -192,7 +192,7 @@ export function offerAlias(rank?: number | null): string {
 }
 
 /**
- * Split `target` whole pounds across `values` in proportion to each value,
+ * Split `target` whole units across `values` in proportion to each value,
  * largest-remainder style, so the parts add up to `target` exactly. Falls back
  * to an even split when there is nothing to weigh by.
  */
@@ -237,8 +237,11 @@ function allocateWholePounds(
  *
  * No per-line customer price is stored anywhere on the order, so the
  * order-level markup is allocated back over the lines in proportion to their
- * value, in whole Egyptian pounds (the platform's money rule), using the
- * largest-remainder method so the lines sum to the order total exactly.
+ * value, in piastres, using the largest-remainder method so the lines sum
+ * to the order total exactly. The total itself is the billed figure: a
+ * composite award splits one published price across suppliers (e.g. 187.5 +
+ * 312.5 = 500), so rounding each order to whole pounds would show the
+ * customer 501 for a 500 quote.
  *
  * Stored values are never touched: commission accrual and the trader payout
  * still read `unitPrice` as the supplier price.
@@ -261,17 +264,17 @@ export function customerProjectOrderView(projectOrder: any) {
     return Number(line.unitPrice ?? 0) * Number(line.quantity ?? 0);
   });
   const supplierTotal = supplierLineValues.reduce((acc, v) => acc + v, 0);
-  const customerTotal = Math.round(Number(projectOrder.total ?? 0));
+  const customerTotalPiastres = Math.round(Number(projectOrder.total ?? 0) * 100);
+  const customerTotal = customerTotalPiastres / 100;
   const allocated = allocateWholePounds(
     supplierLineValues,
     supplierTotal,
-    customerTotal,
-  );
+    customerTotalPiastres,
+  ).map((piastres) => piastres / 100);
 
   return {
     ...rest,
-    // Whole pounds so the lines below add up to it exactly; the stored
-    // ProjectOrder.total (the billing figure) is untouched.
+    // What the customer is billed; the lines below add up to it exactly.
     total: customerTotal,
     items: lines.map((line, index) => {
       const {

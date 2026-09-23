@@ -794,14 +794,14 @@ describe('Returns (e2e)', () => {
       expect(res.body.traderId).toBeUndefined();
     });
 
-    it('403: cannot cancel once APPROVED', async () => {
+    it('400: cannot cancel once APPROVED (too late to withdraw)', async () => {
       const ret = await seedReturn(customerA, traderA, 'APPROVED');
-      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(customerA)).send({}).expect(403);
+      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(customerA)).send({}).expect(400);
     });
 
-    it('403: another customer cannot cancel it; trader cannot use the route', async () => {
+    it('404 for another customer (no existence leak); 403 for a trader on the route', async () => {
       const ret = await seedReturn(customerA, traderA, 'REQUESTED');
-      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(customerB)).send({}).expect(403);
+      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(customerB)).send({}).expect(404);
       await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(traderA)).send({}).expect(403);
     });
   });
