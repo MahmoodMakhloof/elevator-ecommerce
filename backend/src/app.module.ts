@@ -48,6 +48,7 @@ import { CabinModule } from "./cabin/cabin.module";
 import { ChatModule } from "./chat/chat.module";
 import { WalletModule } from "./wallet/wallet.module";
 import { WhatsAppModule } from "./whatsapp/whatsapp.module";
+import { ServiceRequestsModule } from "./service-requests/service-requests.module";
 
 @Module({
   imports: [
@@ -106,6 +107,7 @@ import { WhatsAppModule } from "./whatsapp/whatsapp.module";
     ChatModule,
     WalletModule,
     WhatsAppModule,
+    ServiceRequestsModule,
   ],
   providers: [
     {

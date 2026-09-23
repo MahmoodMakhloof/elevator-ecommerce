@@ -14,6 +14,15 @@ import {
   Paged,
   PublishQuotePayload,
 } from "../types/index";
+import {
+  AdminCoverageRow,
+  RecordServiceReportInput,
+  ScheduleServiceVisitInput,
+  ServiceRequest,
+  ServiceRequestListParams,
+  UpsertCoverageEntry,
+  UpsertServiceQuoteInput,
+} from "../service-requests";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -1864,6 +1873,126 @@ class ApiClient {
 
   async debitWallet(userId: string, data: { amount: number; reason: string; note: string; reference?: string }) {
     return (await this.client.post(`/admin/wallet/${userId}/debit`, data)).data;
+  }
+
+  // --- Service requests (admin) ---------------------------------------------
+
+  async getServiceRequests(
+    params: ServiceRequestListParams = {},
+  ): Promise<Paged<ServiceRequest>> {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        qs.set(key, String(value));
+      }
+    });
+    const response = await this.client.get(
+      `/admin/service-requests?${qs.toString()}`,
+    );
+    return response.data;
+  }
+
+  async getServiceRequest(id: string): Promise<ServiceRequest> {
+    return (await this.client.get(`/admin/service-requests/${id}`)).data;
+  }
+
+  /** What the sidebar badge counts: receipts waiting for a human. */
+  async getServiceRequestActionCount(): Promise<{ count: number }> {
+    return (await this.client.get(`/admin/service-requests/action-count`)).data;
+  }
+
+  async confirmServicePayment(id: string): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/confirm-payment`)
+    ).data;
+  }
+
+  async rejectServiceReceipt(id: string, reason: string): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/reject-receipt`, {
+        reason,
+      })
+    ).data;
+  }
+
+  async scheduleServiceVisit(
+    id: string,
+    dto: ScheduleServiceVisitInput,
+  ): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/schedule`, dto)
+    ).data;
+  }
+
+  async recordServiceReport(
+    id: string,
+    dto: RecordServiceReportInput,
+  ): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/report`, dto)
+    ).data;
+  }
+
+  async upsertServiceQuote(
+    id: string,
+    dto: UpsertServiceQuoteInput,
+  ): Promise<ServiceRequest> {
+    return (await this.client.put(`/admin/service-requests/${id}/quote`, dto))
+      .data;
+  }
+
+  async confirmServiceDeposit(id: string): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/confirm-deposit`)
+    ).data;
+  }
+
+  async rejectServiceDeposit(id: string, reason: string): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/reject-deposit`, {
+        reason,
+      })
+    ).data;
+  }
+
+  async completeServiceRequest(id: string): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/complete`)
+    ).data;
+  }
+
+  async cancelServiceRequest(id: string, reason: string): Promise<ServiceRequest> {
+    return (
+      await this.client.patch(`/admin/service-requests/${id}/cancel`, {
+        reason,
+      })
+    ).data;
+  }
+
+  // --- Service coverage (governorates × service types, admin) --------------
+
+  async getServiceCoverage(): Promise<AdminCoverageRow[]> {
+    return (await this.client.get(`/admin/service-requests/coverage`)).data;
+  }
+
+  async upsertServiceCoverage(
+    entries: UpsertCoverageEntry[],
+  ): Promise<AdminCoverageRow[]> {
+    return (
+      await this.client.put(`/admin/service-requests/coverage`, { entries })
+    ).data;
+  }
+
+  async setServiceCoverageOrdersEnabled(
+    sectionId: string,
+    ordersEnabled: boolean,
+  ): Promise<AdminCoverageRow[]> {
+    return (
+      await this.client.patch(`/admin/service-requests/coverage/orders`, {
+        sectionId,
+        ordersEnabled,
+      })
+    ).data;
   }
 
   // Generic HTTP methods for flexibility

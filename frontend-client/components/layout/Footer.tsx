@@ -30,6 +30,15 @@ export function Footer() {
     { label: t.nav.projects, href: "/projects" },
   ];
 
+  // Mirrors the "خدماتنا" dropdown in the header — supply, installation and
+  // maintenance are the platform's three pillars now, not just parts.
+  const servicesLinks = [
+    { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
+    { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
+    { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
+    { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
+  ];
+
   const companyLinks = [
     { label: t.nav.blog, href: "/blog" },
     { label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", href: "/guides" },
@@ -71,7 +80,7 @@ export function Footer() {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* brand */}
-          <div className="space-y-4 lg:col-span-3">
+          <div className="space-y-4 lg:col-span-2">
             <MontraLogo size="lg" />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               {t.footer.description}
@@ -90,6 +99,26 @@ export function Footer() {
             <ul className="space-y-3 text-sm">
               {marketplaceLinks.map((link) => (
                 <li key={link.label}>
+                  <Link
+                    href={link.href}
+                    className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+                  >
+                    <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* services links */}
+          <div className="lg:col-span-2">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
+              {locale === "ar" ? "خدماتنا" : "Our services"}
+            </p>
+            <ul className="space-y-3 text-sm">
+              {servicesLinks.map((link) => (
+                <li key={link.href + link.label}>
                   <Link
                     href={link.href}
                     className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
@@ -143,7 +172,7 @@ export function Footer() {
           </div>
 
           {/* contact */}
-          <div className="space-y-4 lg:col-span-3">
+          <div className="space-y-4 lg:col-span-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
               {t.footer.contactInfo}
             </p>

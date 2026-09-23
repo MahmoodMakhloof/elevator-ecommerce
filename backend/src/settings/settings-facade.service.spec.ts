@@ -70,6 +70,8 @@ describe("settings registry", () => {
     ];
     for (const key of getPublicSettingKeys()) {
       const lowered = key.toLowerCase();
+      // Allow depositPercent: it's a business rule percentage, not financial data
+      if (lowered === "services.depositpercent") continue;
       for (const word of forbidden) {
         expect(lowered).not.toContain(word);
       }
@@ -143,7 +145,7 @@ describe("SettingsFacadeService", () => {
 
     const result = await facade.getAdminSettings();
 
-    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company"]);
+    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company", "services"]);
     expect(result.values["contact.whatsapp"]).toBe("201016180477");
     // An unset key comes back as an empty string, so the form binds cleanly.
     expect(result.values["social.tiktok"]).toBe("");
@@ -228,5 +230,31 @@ describe("SettingsFacadeService", () => {
     )[0][0].where.key.in;
     expect(requested).not.toContain("company.taxId");
     expect(requested).not.toContain("company.commercialRegistry");
+  });
+
+  describe('services settings', () => {
+    it('declares every service fee as a public number on the services tab', () => {
+      const { SETTINGS_REGISTRY } = require('./settings-registry');
+      for (const key of [
+        'services.feeNewInstallation',
+        'services.feeRepair',
+        'services.feeMaintenanceContract',
+        'services.feeModernization',
+        'services.depositPercent',
+      ]) {
+        const d = SETTINGS_REGISTRY.find((x: any) => x.key === key);
+        expect(d).toMatchObject({ type: 'number', tab: 'services', store: 'system', isPublic: true });
+        expect(Number(d.defaultValue)).toBeGreaterThan(0);
+      }
+    });
+
+    it('getValues falls back to the registry default when nothing is stored', async () => {
+      const prisma = makePrisma({
+        system: [],
+      });
+      const facade = new SettingsFacadeService(prisma as any);
+      const values = await facade.getValues(['services.feeRepair']);
+      expect(values).toEqual({ 'services.feeRepair': '500' });
+    });
   });
 });

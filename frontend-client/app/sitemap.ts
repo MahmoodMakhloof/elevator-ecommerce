@@ -8,6 +8,15 @@ const SITE = 'https://montralift.com'
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPaths = ['', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/guides', '/blog', '/design-cabin', '/terms', '/privacy']
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))
+
+  // Service landing pages — the platform is supply + installation + maintenance,
+  // not just a parts store.
+  const servicePaths = ['/services', '/services/installation', '/services/maintenance']
+  const serviceEntries = servicePaths.map((p) => ({
+    url: `${SITE}${p}`,
+    changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }))
   const guideEntries = ALL_GUIDES.map((g) => ({
     url: `${SITE}/guides/${encodeURIComponent(g.slug)}`,
     lastModified: g.updatedAt,
@@ -43,5 +52,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
-  return [...staticEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...itemEntries]
+  return [...staticEntries, ...serviceEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...itemEntries]
 }

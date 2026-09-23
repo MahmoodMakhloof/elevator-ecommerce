@@ -1,0 +1,151 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { ServiceRequestsService } from './service-requests.service';
+
+const REQ = {
+  id: 'r1',
+  customerId: 'u1',
+  referenceCode: 'SRV-ABC',
+  status: 'PENDING_PAYMENT',
+  depositStatus: 'NOT_DUE',
+  inspectionFee: new Prisma.Decimal(500),
+  quote: null as any,
+};
+
+function build(overrides: Partial<typeof REQ> = {}) {
+  const row = { ...REQ, ...overrides };
+  const prisma: any = {
+    serviceRequest: {
+      create: jest.fn(async ({ data }) => ({ ...row, ...data, id: 'r1' })),
+      findUnique: jest.fn(async () => row),
+      findMany: jest.fn(async () => [row]),
+      updateMany: jest.fn(async () => ({ count: 1 })),
+    },
+    serviceQuote: {
+      update: jest.fn(async () => ({})),
+      findUnique: jest.fn(async () => row.quote),
+    },
+    $transaction: jest.fn(async (fn: any) => fn(prisma)),
+    $queryRaw: jest.fn(async () => [{ id: 'r1' }]),
+    systemSetting: { findUnique: jest.fn(async () => null) },
+  };
+  const facade: any = {
+    getValues: jest.fn(async () => ({
+      'services.feeNewInstallation': '1500',
+      'services.feeRepair': '650',
+      'services.feeMaintenanceContract': '750',
+      'services.feeModernization': '1000',
+      'services.depositPercent': '30',
+      'services.emergencyPhone': '',
+      'contact.phonePrimary': '+201000000000',
+    })),
+  };
+  const coverage: any = {
+    resolveFee: jest.fn(async () => ({
+      section: { id: 'sec-1', name: 'Cairo', nameAr: 'القاهرة' },
+      fee: 650,
+    })),
+  };
+  const notifier: any = { toCustomer: jest.fn(), toAdmin: jest.fn() };
+  return { svc: new ServiceRequestsService(prisma, facade, coverage, notifier), prisma, coverage, notifier, row };
+}
+
+const dto: any = {
+  type: 'REPAIR', buildingType: 'RESIDENTIAL', floors: 6, sectionId: 'sec-1', city: 'مدينة نصر',
+  street: '12 شارع مكرم عبيد', contactName: 'أحمد', contactPhone: '01000000000',
+};
+
+describe('ServiceRequestsService (customer)', () => {
+  it('create snapshots the fee resolved by coverage for the section/type, and the section\'s Arabic name', async () => {
+    const { svc, prisma, coverage, notifier } = build();
+    await svc.create('u1', dto);
+    expect(coverage.resolveFee).toHaveBeenCalledWith('sec-1', 'REPAIR');
+    const data = prisma.serviceRequest.create.mock.calls[0][0].data;
+    expect(data.inspectionFee).toBe(650);
+    expect(data.sectionId).toBe('sec-1');
+    expect(data.governorate).toBe('القاهرة');
+    expect(data.customerId).toBe('u1');
+    expect(data.status).toBe('PENDING_PAYMENT');
+    expect(data.referenceCode).toMatch(/^SRV-[A-Z0-9]{8}$/);
+    expect(notifier.toAdmin).toHaveBeenCalled();
+  });
+
+  it('create refuses a governorate that is not covered for the service type', async () => {
+    const { BadRequestException } = require('@nestjs/common');
+    const { svc, coverage } = build();
+    coverage.resolveFee.mockRejectedValueOnce(new BadRequestException('المحافظة دي مش متاحة للخدمة دي حالياً'));
+    await expect(svc.create('u1', dto)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('getMine hides other customers\' requests behind 404', async () => {
+    const { svc } = build({ customerId: 'someone-else' });
+    await expect(svc.getMine('u1', 'r1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('submitReceipt is a guarded write from the current status', async () => {
+    const { svc, prisma } = build();
+    await svc.submitReceipt('u1', 'r1', { receiptUrl: 'https://x/r.png' } as any);
+    const call = prisma.serviceRequest.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'r1', status: 'PENDING_PAYMENT' });
+    expect(call.data.status).toBe('RECEIPT_SUBMITTED');
+    expect(call.data.receiptRejectedReason).toBeNull();
+  });
+
+  it('a lost race surfaces as a conflict', async () => {
+    const { svc, prisma } = build();
+    prisma.serviceRequest.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(svc.submitReceipt('u1', 'r1', { receiptUrl: 'https://x/r.png' } as any)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('refuses to accept an expired quote', async () => {
+    const { svc } = build({
+      status: 'QUOTED',
+      quote: { id: 'q1', validUntil: new Date(Date.now() - 1000), depositAmount: new Prisma.Decimal(100) },
+    });
+    await expect(svc.acceptQuote('u1', 'r1')).rejects.toThrow(/expired/i);
+  });
+
+  it('accepting a quote with a deposit waits for the deposit', async () => {
+    const { svc, prisma } = build({
+      status: 'QUOTED',
+      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
+    });
+    await svc.acceptQuote('u1', 'r1');
+    const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
+    expect(data).toMatchObject({ status: 'ACCEPTED', depositStatus: 'PENDING' });
+  });
+
+  it('accepting a zero-deposit quote starts the work immediately', async () => {
+    const { svc, prisma } = build({
+      status: 'QUOTED',
+      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(0) },
+    });
+    await svc.acceptQuote('u1', 'r1');
+    const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
+    expect(data).toMatchObject({ status: 'IN_PROGRESS', depositStatus: 'CONFIRMED' });
+  });
+
+  it('deposit receipt only while ACCEPTED with a deposit due', async () => {
+    const { svc } = build({ status: 'QUOTED' });
+    await expect(svc.submitDepositReceipt('u1', 'r1', { receiptUrl: 'https://x/r.png' } as any)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('customer cannot cancel once the fee is confirmed', async () => {
+    const { svc } = build({ status: 'PAID' });
+    await expect(svc.cancel('u1', 'r1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('acceptQuote uses the fresh in-transaction quote, not the stale getMine() quote', async () => {
+    const { svc, prisma } = build({
+      status: 'QUOTED',
+      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
+    });
+    // Simulate admin revising the quote: getMine() saw depositAmount 100, but tx will see 250
+    const freshQuote = { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(250) };
+    prisma.serviceQuote.findUnique.mockResolvedValueOnce(freshQuote);
+
+    await svc.acceptQuote('u1', 'r1');
+    const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
+    expect(data.depositAmount).toStrictEqual(new Prisma.Decimal(250)); // Fresh value, not 100
+  });
+});

@@ -21,6 +21,7 @@ export interface UserOwned {
   invoiceIds: string[];
   reviewIds: string[];
   returnRequestIds: string[];
+  serviceRequestIds: string[];
   /**
    * Commission records reachable from this user's orders. They belong to the
    * SUPPLYING trader, not to this user — deleting the user's orders destroys
@@ -93,6 +94,9 @@ export async function collectUserOwned(tx: PurgeTx, userId: string): Promise<Use
     returnRequestIds: ids(
       await tx.returnRequest.findMany({ where: { userId }, select: { id: true } }),
     ),
+    serviceRequestIds: ids(
+      await tx.serviceRequest.findMany({ where: { customerId: userId }, select: { id: true } }),
+    ),
     actorAuditTrailCount:
       (await tx.walletTransaction.count({ where: { createdById: userId } })) +
       (await tx.depositTransaction.count({ where: { performedById: userId } })),
@@ -131,6 +135,10 @@ export async function snapshotUserOwned(
       : null,
     addresses: await tx.address.findMany({ where: { userId: o.userId } }),
     supportTickets: await tx.supportTicket.findMany({ where: { userId: o.userId } }),
+    serviceRequests: await tx.serviceRequest.findMany({
+      where: { id: { in: o.serviceRequestIds } },
+      include: { quote: true },
+    }),
   };
 }
 
@@ -245,6 +253,14 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
   );
   add('reviews', (await tx.review.deleteMany({ where: { id: { in: o.reviewIds } } })).count);
   add('invoices', (await tx.invoice.deleteMany({ where: { id: { in: o.invoiceIds } } })).count);
+  add(
+    'serviceQuotes',
+    (await tx.serviceQuote.deleteMany({ where: { requestId: { in: o.serviceRequestIds } } })).count,
+  );
+  add(
+    'serviceRequests',
+    (await tx.serviceRequest.deleteMany({ where: { id: { in: o.serviceRequestIds } } })).count,
+  );
 
   if (o.walletId) {
     add(
@@ -270,6 +286,13 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
     (await tx.walletTopup.updateMany({
       where: { reviewedById: o.userId },
       data: { reviewedById: null },
+    })).count,
+  );
+  add(
+    'serviceRequestConfirmerCleared',
+    (await tx.serviceRequest.updateMany({
+      where: { OR: [{ paidConfirmedById: o.userId }, { depositConfirmedById: o.userId }] },
+      data: { paidConfirmedById: null, depositConfirmedById: null },
     })).count,
   );
 

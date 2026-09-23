@@ -27,6 +27,8 @@ import {
   Wallet,
   BookOpen,
   Newspaper,
+  Wrench,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,12 +60,23 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  const navLinks = [
+  const navLinksPrimary = [
     { href: "/", label: t.nav.home, icon: LayoutGrid },
     { href: "/items", label: t.nav.items, icon: Package },
+  ];
+
+  const navLinksSecondary = [
     { href: "/design-cabin", label: locale === "ar" ? "صمّم كابينتك" : "Design your cabin", icon: Boxes },
     { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
     ...(user ? [{ href: "/projects", label: t.nav.projects, icon: FileText }] : []),
+  ];
+
+  // The platform is supply + installation + maintenance, not just a parts
+  // store — "خدماتنا" groups all three under one dropdown right after /items.
+  const servicesLinks = [
+    { href: "/items", label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", icon: Package },
+    { href: "/services/installation", label: locale === "ar" ? "تركيب أسانسير" : "New installation", icon: Building2 },
+    { href: "/services/maintenance", label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", icon: Wrench },
   ];
 
   const companyLinks = [
@@ -85,12 +98,14 @@ export function Header() {
         { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
       ],
     },
+    { label: locale === "ar" ? "خدماتنا" : "Our services", links: servicesLinks },
     {
       label: locale === "ar" ? "أعمالي" : "My work",
       links: user
         ? [
             { href: "/projects", label: t.nav.projects, icon: FileText },
             { href: "/orders", label: t.nav.orders, icon: Package },
+            { href: "/service-requests", label: locale === "ar" ? "طلبات الخدمة" : "Service requests", icon: ClipboardList },
             { href: "/wallet", label: t.nav.wallet, icon: Wallet },
             { href: "/favorites", label: t.nav.favorites, icon: Heart },
           ]
@@ -185,7 +200,50 @@ export function Header() {
 
           {/* desktop nav */}
           <nav className="hidden items-center gap-0.5 md:flex lg:ms-auto">
-            {navLinks.map((link) => (
+            {navLinksPrimary.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
+                  isActive(link.href)
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {link.label}
+                {isActive(link.href) && (
+                  <motion.span
+                    layoutId="nav-active"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-electric"
+                  />
+                )}
+              </Link>
+            ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className={cn(
+                    "flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
+                    servicesLinks.some((l) => isActive(l.href))
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  {locale === "ar" ? "خدماتنا" : "Our services"}
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {servicesLinks.map((link) => (
+                  <DropdownMenuItem key={link.href} asChild>
+                    <Link href={link.href}>{link.label}</Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {navLinksSecondary.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -304,6 +362,11 @@ export function Header() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link href="/orders">{t.nav.orders}</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/service-requests">
+                      {locale === "ar" ? "طلبات الخدمة" : "Service requests"}
+                    </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/wallet">{t.nav.wallet}</Link>

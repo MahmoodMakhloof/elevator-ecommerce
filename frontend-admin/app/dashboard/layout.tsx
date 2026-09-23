@@ -43,6 +43,8 @@ import {
   ShieldCheck,
   ShieldX,
   MessageCircle,
+  Wrench,
+  MapPinned,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -88,6 +90,12 @@ const navigation = [
     href: "/dashboard/orders",
     icon: ShoppingBag,
     key: "orders",
+  },
+  {
+    name: "طلبات الخدمة",
+    href: "/dashboard/service-requests",
+    icon: Wrench,
+    key: "service-requests",
   },
   {
     name: "طلبات الكبائن",
@@ -209,6 +217,12 @@ const navigation = [
     icon: MapPin,
     key: "sections",
   },
+  {
+    name: "تغطية المحافظات",
+    href: "/dashboard/service-coverage",
+    icon: MapPinned,
+    key: "service-coverage",
+  },
   { name: "البانرات", href: "/dashboard/banners", icon: Image, key: "banners" },
   { name: "المدونة", href: "/dashboard/blogs", icon: BookOpen, key: "blogs" },
   {
@@ -273,6 +287,7 @@ const navigation = [
       { name: "العمولات والتسعير", href: "/dashboard/settings?tab=pricing", icon: TrendingUp, key: "settings-pricing" },
       { name: "العربون", href: "/dashboard/settings?tab=deposits", icon: Receipt, key: "settings-deposits" },
       { name: "الشحن", href: "/dashboard/settings?tab=shipping", icon: MapPin, key: "settings-shipping" },
+      { name: "الخدمات", href: "/dashboard/settings?tab=services", icon: Wrench, key: "settings-services" },
       { name: "النظام", href: "/dashboard/settings?tab=system", icon: Settings, key: "settings-system" },
     ],
   },
@@ -288,15 +303,8 @@ export default function DashboardLayout({
   const { isAuthenticated, isAdmin, isSuperAdmin, logout, user } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [serviceActionCount, setServiceActionCount] = useState(0);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isAuthenticated && isAdmin()) {
-      loadUnreadCount();
-      const interval = setInterval(loadUnreadCount, 44220); // Refresh every 30 seconds
-      return () => clearInterval(interval);
-    }
-  }, [isAuthenticated, isAdmin]);
 
   const loadUnreadCount = async () => {
     try {
@@ -306,6 +314,27 @@ export default function DashboardLayout({
       console.error("Error loading unread count:", error);
     }
   };
+
+  const loadServiceActionCount = async () => {
+    try {
+      const data = await apiClient.getServiceRequestActionCount();
+      setServiceActionCount(data.count || 0);
+    } catch (error) {
+      console.error("Error loading service request action count:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin()) {
+      loadUnreadCount();
+      loadServiceActionCount();
+      const interval = setInterval(() => {
+        loadUnreadCount();
+        loadServiceActionCount();
+      }, 44220); // Refresh every 30 seconds
+      return () => clearInterval(interval);
+    }
+  }, [isAuthenticated, isAdmin]);
 
   if (!isAuthenticated || !isAdmin()) {
     return null;
@@ -401,6 +430,11 @@ export default function DashboardLayout({
                 >
                   <Icon className="h-5 w-5" />
                   {item.name}
+                  {item.key === "service-requests" && serviceActionCount > 0 && (
+                    <Badge className="ms-auto h-5 min-w-5 justify-center px-1 text-xs">
+                      {serviceActionCount > 9 ? "9+" : serviceActionCount}
+                    </Badge>
+                  )}
                 </Link>
               );
             })}
@@ -514,6 +548,11 @@ export default function DashboardLayout({
                   >
                     <Icon className="h-5 w-5" />
                     {item.name}
+                    {item.key === "service-requests" && serviceActionCount > 0 && (
+                      <Badge className="ms-auto h-5 min-w-5 justify-center px-1 text-xs">
+                        {serviceActionCount > 9 ? "9+" : serviceActionCount}
+                      </Badge>
+                    )}
                   </Link>
                 );
               })}

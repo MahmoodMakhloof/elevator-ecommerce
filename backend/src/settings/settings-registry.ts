@@ -35,7 +35,7 @@ export interface SettingDefinition {
   defaultValue?: string;
 }
 
-export type SettingTabId = "contact" | "company";
+export type SettingTabId = "contact" | "company" | "services";
 
 export interface SettingTabDefinition {
   id: SettingTabId;
@@ -55,6 +55,12 @@ export const SETTING_TABS: SettingTabDefinition[] = [
     label: "بيانات الشركة",
     description:
       "اسم الشركة وشعارها وبياناتها الرسمية — بتظهر على الفواتير وأذون التسليم وفي نتائج البحث.",
+  },
+  {
+    id: "services",
+    label: "الخدمات والمعاينات",
+    description:
+      "أسعار المعاينة لكل نوع خدمة (بتظهر للعملاء وقت الحجز)، ونسبة المقدم المطلوبة لبدء التنفيذ، ورقم الطوارئ.",
   },
 ];
 
@@ -306,6 +312,65 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     description:
       "بيظهر في الصفحات القانونية فقط — الفواتير مصممة من غير بيانات ضريبية.",
     isPublic: false,
+  },
+
+  // --------------------------------------------------------------- services
+  {
+    key: "services.feeNewInstallation",
+    store: "system",
+    type: "number",
+    tab: "services",
+    label: "سعر معاينة التركيب الجديد (ج.م)",
+    description: "بيدفعه العميل عشان يأكد حجز معاينة لتركيب أسانسير جديد، وبيتخصم من قيمة التنفيذ لو كمّل.",
+    isPublic: true,
+    defaultValue: "1500",
+  },
+  {
+    key: "services.feeRepair",
+    store: "system",
+    type: "number",
+    tab: "services",
+    label: "سعر معاينة إصلاح عطل (ج.م)",
+    isPublic: true,
+    defaultValue: "500",
+  },
+  {
+    key: "services.feeMaintenanceContract",
+    store: "system",
+    type: "number",
+    tab: "services",
+    label: "سعر معاينة عقد الصيانة الدورية (ج.م)",
+    isPublic: true,
+    defaultValue: "750",
+  },
+  {
+    key: "services.feeModernization",
+    store: "system",
+    type: "number",
+    tab: "services",
+    label: "سعر معاينة التحديث والتجديد (ج.م)",
+    isPublic: true,
+    defaultValue: "1000",
+  },
+  {
+    key: "services.depositPercent",
+    store: "system",
+    type: "number",
+    tab: "services",
+    label: "نسبة مقدم التنفيذ (%)",
+    description: "النسبة الافتراضية من صافي عرض السعر اللي العميل بيدفعها عشان التنفيذ يبدأ. ممكن تتغير في كل عرض.",
+    isPublic: true,
+    defaultValue: "30",
+  },
+  {
+    key: "services.emergencyPhone",
+    store: "system",
+    type: "phone",
+    tab: "services",
+    label: "رقم طوارئ الصيانة",
+    description: "لو فاضي، الموقع بيستخدم تليفون المبيعات.",
+    placeholder: "+20 100 000 0000",
+    isPublic: true,
   },
 ];
 

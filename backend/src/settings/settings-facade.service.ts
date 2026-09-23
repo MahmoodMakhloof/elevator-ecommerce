@@ -115,6 +115,14 @@ export class SettingsFacadeService {
     return this.getAdminSettings();
   }
 
+  /** Values for specific registry keys (stored value, else registry default). */
+  async getValues(keys: string[]): Promise<Record<string, string>> {
+    const definitions = keys
+      .map((key) => getSettingDefinition(key))
+      .filter((d): d is SettingDefinition => Boolean(d));
+    return this.readValues(definitions);
+  }
+
   /**
    * The storefront's view: public settings only, grouped by key prefix.
    *

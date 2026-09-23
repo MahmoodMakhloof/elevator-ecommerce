@@ -368,6 +368,7 @@ describe("OrdersService.create — fake-order protection", () => {
     },
     systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
     customerWallet: { findUnique: jest.fn().mockResolvedValue(null) },
+    section: { findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true }) },
     $transaction: jest.fn((fn: any) => fn(mockPrisma)),
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
@@ -380,7 +381,16 @@ describe("OrdersService.create — fake-order protection", () => {
     create: jest.fn(),
   };
   const mockActivityLogs = { logOrderCreated: jest.fn() };
-  const mockSections = { findAll: jest.fn().mockResolvedValue([]) };
+  // The default itemDto ships to shippingAddress.governorate "Cairo" — this
+  // must name-match so destinationSectionId resolves (an order with no
+  // resolvable destination is now rejected outright; see the "rejects an
+  // order with no resolvable destination" test below for that path).
+  const mockSections = {
+    findAll: jest.fn().mockResolvedValue([{ id: 'section-cairo', name: 'Cairo', nameAr: 'القاهرة' }]),
+  };
+  const mockShippingCost = {
+    calculateClassShippingCost: jest.fn().mockResolvedValue({ cost: 0 }),
+  };
 
   const itemDto = {
     items: [{ itemId: "item-1", quantity: 1 }],
@@ -404,7 +414,7 @@ describe("OrdersService.create — fake-order protection", () => {
         { provide: PricingEngineService, useValue: mockPricingEngine },
         { provide: SupplierAssignService, useValue: {} },
         { provide: SubOrdersService, useValue: mockSubOrders },
-        { provide: ShippingCostService, useValue: {} },
+        { provide: ShippingCostService, useValue: mockShippingCost },
         { provide: SectionsService, useValue: mockSections },
         { provide: InvoiceService, useValue: mockInvoice },
         {
@@ -443,7 +453,9 @@ describe("OrdersService.create — fake-order protection", () => {
     mockPrisma.systemSetting.findMany.mockResolvedValue([]); // -> POLICY_DEFAULTS
     mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
     mockPrisma.customerWallet.findUnique.mockResolvedValue(null); // no debt by default
-    mockSections.findAll.mockResolvedValue([]);
+    // itemDto's shippingAddress.governorate "Cairo" must name-match by default —
+    // an unresolved destination is now rejected outright (see the dedicated test).
+    mockSections.findAll.mockResolvedValue([{ id: 'section-cairo', name: 'Cairo', nameAr: 'القاهرة' }]);
     mockPrisma.supplierListing.findMany.mockResolvedValue([
       {
         id: "listing-1",
@@ -508,6 +520,39 @@ describe("OrdersService.create — fake-order protection", () => {
     // fulfillment is held until the deposit is confirmed
     expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
     expect(mockNotifications.notifyOrderCreated).not.toHaveBeenCalled();
+  });
+
+  it("rejects an order into a governorate closed for parts orders", async () => {
+    setItemPrice(10000);
+    mockPrisma.section.findUnique.mockResolvedValueOnce({ ordersEnabled: false });
+
+    await expect(
+      service.create("user-1", { ...itemDto, destinationSectionId: "closed-section" }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("allows an order into a governorate open for parts orders", async () => {
+    setItemPrice(10000);
+    mockPrisma.section.findUnique.mockResolvedValueOnce({ ordersEnabled: true });
+
+    await service.create("user-1", { ...itemDto, destinationSectionId: "open-section" });
+
+    expect(mockPrisma.order.create).toHaveBeenCalled();
+  });
+
+  it("rejects an order whose shippingAddress.governorate matches no known section, instead of silently giving free shipping", async () => {
+    setItemPrice(10000);
+
+    await expect(
+      service.create("user-1", {
+        items: itemDto.items,
+        shippingAddress: { governorate: "Atlantis" }, // matches nothing in mockSections
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    // Never reached shipping-cost calculation with a 0-cost fallback.
+    expect(mockShippingCost.calculateClassShippingCost).not.toHaveBeenCalled();
   });
 
   it("grows the cap with each delivered order (no deposit once history earns it)", async () => {

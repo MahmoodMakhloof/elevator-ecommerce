@@ -60,6 +60,7 @@ const labels: Record<string, string> = {
   RETURN_REQUESTED: "طلب إرجاع", RETURN_STATUS_UPDATED: "تحديث حالة الإرجاع",
   ITEM_REQUEST_SUBMITTED: "طلب إضافة صنف", ITEM_REQUEST_REVIEWED: "مراجعة طلب صنف",
   LISTING_PRICE_FLAGGED: "عرض يحتاج مراجعة السعر", LOGIN: "تسجيل الدخول", LOGOUT: "تسجيل الخروج",
+  SERVICE_REQUEST_CREATED: "طلب خدمة جديد", SERVICE_REQUEST_UPDATED: "تحديث طلب خدمة",
   credit: "الائتمان", payment: "الدفع", returns: "المرتجعات", loyalty: "الولاء", notifications: "الإشعارات", security: "الأمان",
   pricing: "التسعير", assignment: "الإسناد", shipping: "الشحن", general: "عام", company: "الشركة",
   email: "البريد الإلكتروني", password: "كلمة المرور", name: "الاسم", phone: "رقم الهاتف",

@@ -257,6 +257,22 @@ export class OrdersService {
       }
     }
 
+    // This method only ever handles item-based (parts) orders — see the
+    // itemBasedOrders guard above — and every one of them ships somewhere.
+    // An unresolved destination (no destinationSectionId, and no section
+    // name-matches shippingAddress.governorate) must not fall through to
+    // free (0-cost) shipping: reject it outright.
+    if (!destinationSectionId) {
+      throw new BadRequestException(
+        "اختار محافظة صحيحة — مابنشحنش من غير محافظة معروفة.",
+      );
+    }
+
+    // A governorate closed for parts orders ships nothing at all — hidden at
+    // checkout (SectionsService.findAll ordersEnabled filter) and rejected
+    // here as a defense-in-depth server-side gate.
+    await this.assertOrdersEnabled(destinationSectionId);
+
     // SECURITY: Never trust a client-supplied shipping cost — a buyer could send
     // 0 (or a negative value) to zero out / reduce their order total. Real
     // shipping is computed server-side. Never trust a client-supplied fee.
@@ -2367,6 +2383,7 @@ export class OrdersService {
    * Estimate shipping cost for items before order creation (for checkout)
    */
   async estimateShippingCost(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string) {
+    await this.assertOrdersEnabled(destinationSectionId);
     try {
       const result = await this.shippingCostService.calculateClassShippingCost({
         items,
@@ -2378,6 +2395,24 @@ export class OrdersService {
     } catch (error) {
       this.logger.error(`Error estimating shipping cost: ${error.message}`);
       throw new BadRequestException(`Could not estimate shipping cost: ${error.message}`);
+    }
+  }
+
+  /**
+   * A governorate with `ordersEnabled === false` ships no parts orders at
+   * all. An unknown destinationSectionId is rejected here too, rather than
+   * silently passing through to fail later (or not fail at all).
+   */
+  private async assertOrdersEnabled(destinationSectionId: string): Promise<void> {
+    const section = await this.prisma.section.findUnique({
+      where: { id: destinationSectionId },
+      select: { ordersEnabled: true },
+    });
+    if (!section) {
+      throw new BadRequestException('المحافظة دي مش موجودة');
+    }
+    if (section.ordersEnabled === false) {
+      throw new BadRequestException('مابنشحنش للمحافظة دي حالياً');
     }
   }
 }

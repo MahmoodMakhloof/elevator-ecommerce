@@ -25,24 +25,12 @@ import {
 } from "@/lib/cabin/status";
 import type { CabinOrder, CabinPaymentDetails } from "@/lib/cabin/types";
 import { formatCurrency } from "@/lib/utils";
+import { BankDetailsRows } from "@/components/services/booking/PaymentDetailsCard";
 
 interface Props {
   order: CabinOrder;
   /** Called with the updated order after a receipt is submitted. */
   onUpdated?: (order: CabinOrder) => void;
-}
-
-/** Read-only row in the platform bank-details block. */
-function DetailRow({ label, value }: { label: string; value?: string | null }) {
-  if (!value) return null;
-  return (
-    <div className="flex items-start justify-between gap-3 py-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-mono text-sm font-medium text-foreground" dir="ltr">
-        {value}
-      </span>
-    </div>
-  );
 }
 
 /** Happy-path deposit timeline (PENDING → RECEIPT_SUBMITTED → CONFIRMED → SETTLED). */
@@ -235,16 +223,15 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
           {!paymentLoaded ? (
             <p className="text-sm text-muted-foreground">…</p>
           ) : paymentDetails ? (
-            <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-              <DetailRow label={t.cabinDeposit.bankName} value={paymentDetails.bankName} />
-              <DetailRow label={t.cabinDeposit.accountName} value={paymentDetails.accountName} />
-              <DetailRow
-                label={t.cabinDeposit.accountNumber}
-                value={paymentDetails.accountNumber}
-              />
-              <DetailRow label={t.cabinDeposit.iban} value={paymentDetails.iban} />
-              <DetailRow label={t.cabinDeposit.instapay} value={paymentDetails.instapay} />
-            </div>
+            <BankDetailsRows
+              rows={[
+                { label: t.cabinDeposit.bankName, value: paymentDetails.bankName },
+                { label: t.cabinDeposit.accountName, value: paymentDetails.accountName },
+                { label: t.cabinDeposit.accountNumber, value: paymentDetails.accountNumber },
+                { label: t.cabinDeposit.iban, value: paymentDetails.iban },
+                { label: t.cabinDeposit.instapay, value: paymentDetails.instapay },
+              ]}
+            />
           ) : (
             <Alert variant="warning">
               <AlertDescription>{t.cabinDeposit.noBankDetails}</AlertDescription>

@@ -36,6 +36,9 @@ describe('Superadmin purge — user (e2e)', () => {
     expect(res.body.targetLabel).toContain('purge-buyer-');
     expect(res.body.counts.orders).toBe(1);
     expect(res.body.counts.wallets).toBe(1);
+    // The customer's service request (and its money/PII) must be visible on
+    // the preview the superadmin confirms before an irreversible purge.
+    expect(res.body.counts.serviceRequests).toBe(1);
 
     // Deleting this customer's order destroys the supplying trader's
     // commission record and its ledger entry. That is somebody else's

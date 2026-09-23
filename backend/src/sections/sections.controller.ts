@@ -38,11 +38,16 @@ export class SectionsController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'Get all sections (filterable by countryId and isActive)' })
-  findAll(@Query('countryId') countryId?: string, @Query('isActive') isActive?: string) {
+  @ApiOperation({ summary: 'Get all sections (filterable by countryId, isActive and ordersEnabled)' })
+  findAll(
+    @Query('countryId') countryId?: string,
+    @Query('isActive') isActive?: string,
+    @Query('ordersEnabled') ordersEnabled?: string,
+  ) {
     return this.sectionsService.findAll(
       countryId,
-      isActive ? isActive === 'true' : undefined
+      isActive ? isActive === 'true' : undefined,
+      ordersEnabled !== undefined ? ordersEnabled === 'true' : undefined,
     );
   }
 

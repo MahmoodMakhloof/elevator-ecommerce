@@ -17,6 +17,13 @@ import type {
   CabinPaymentDetails,
 } from "@/lib/cabin/types";
 import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
+import type {
+  ServicesConfig,
+  ServiceRequest,
+  ServiceCoverageRow,
+  ServiceType,
+  CreateServiceRequestInput,
+} from "@/lib/services/types";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -422,6 +429,71 @@ class ApiClient {
     return response.data;
   }
 
+  // Services (installation / maintenance inspections)
+  /** Fees, deposit percent and emergency phone. Anonymous — no payment details here. */
+  async getServicesConfig(): Promise<ServicesConfig> {
+    const response = await this.client.get("/public/services/config");
+    return response.data;
+  }
+
+  /** Governorates Montra serves for `type`, each with its resolved fee. Anonymous. */
+  async getServiceCoverage(type: ServiceType): Promise<ServiceCoverageRow[]> {
+    const response = await this.client.get("/public/services/coverage", { params: { type } });
+    return response.data;
+  }
+
+  /** Platform bank / InstaPay details for the inspection/deposit transfer. Customer login required. */
+  async getServicePaymentDetails(): Promise<CabinPaymentDetails | null> {
+    const response = await this.client.get("/service-requests/payment-details");
+    return response.data;
+  }
+
+  async createServiceRequest(input: CreateServiceRequestInput): Promise<ServiceRequest> {
+    const response = await this.client.post("/service-requests", input);
+    return response.data;
+  }
+
+  async getMyServiceRequests(): Promise<ServiceRequest[]> {
+    const response = await this.client.get("/service-requests");
+    return response.data;
+  }
+
+  async getServiceRequest(id: string): Promise<ServiceRequest> {
+    const response = await this.client.get(`/service-requests/${id}`);
+    return response.data;
+  }
+
+  async submitServiceReceipt(
+    id: string,
+    payload: { receiptUrl: string; reference?: string },
+  ): Promise<ServiceRequest> {
+    const response = await this.client.post(`/service-requests/${id}/receipt`, payload);
+    return response.data;
+  }
+
+  async acceptServiceQuote(id: string): Promise<ServiceRequest> {
+    const response = await this.client.post(`/service-requests/${id}/quote/accept`);
+    return response.data;
+  }
+
+  async declineServiceQuote(id: string, reason?: string): Promise<ServiceRequest> {
+    const response = await this.client.post(`/service-requests/${id}/quote/decline`, { reason });
+    return response.data;
+  }
+
+  async submitServiceDepositReceipt(
+    id: string,
+    payload: { receiptUrl: string; reference?: string },
+  ): Promise<ServiceRequest> {
+    const response = await this.client.post(`/service-requests/${id}/deposit-receipt`, payload);
+    return response.data;
+  }
+
+  async cancelServiceRequest(id: string): Promise<ServiceRequest> {
+    const response = await this.client.post(`/service-requests/${id}/cancel`);
+    return response.data;
+  }
+
   // Support ticket methods
   async createTicket(data: {
     title: string;
@@ -532,8 +604,11 @@ class ApiClient {
   }
 
   // Sections methods
-  async getSections(countryId?: string) {
-    const params = countryId ? { countryId } : {};
+  /** `ordersEnabled: true` restricts to governorates Montra ships parts orders to (checkout). */
+  async getSections(countryId?: string, ordersEnabled?: boolean) {
+    const params: Record<string, string> = {};
+    if (countryId) params.countryId = countryId;
+    if (ordersEnabled !== undefined) params.ordersEnabled = String(ordersEnabled);
     const response = await this.client.get("/sections", { params });
     return response.data;
   }
