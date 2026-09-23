@@ -26,7 +26,10 @@ export const balance = {
   settledNetted: "حسابك متسوّي دلوقتي",
   settledNettedHint:
     "عليك {dues} مستحقات للمنصة، والمنصة ماسكة لك {held} من فلوس العملاء. الاتنين بيقاصّوا بعض، فمش مطلوب منك تدفع حاجة دلوقتي.",
-  nettedNote: "بعد المقاصّة مع {held} المنصة ماسكاهم لك",
+  nettedNote: "الصفر ده بعد مقاصّة مستحقات المنصة مع {held} المنصة ماسكاهم لك",
+  /** Platform owes them, but dues are still open — they are netted, not forgiven. */
+  platformOwesNettedHint:
+    "ده اللي ليك عند المنصة بعد خصم {dues} مستحقات على طلبات اتسلّمت. المستحقات دي هتتقاصّ من المبلغ لما فريق المنصة يحوّله لك، فمش هتدفعها من جيبك.",
   creditBlockedHint: "استقبال الطلبات الجديدة واقف لحد ما تسدّد.",
 
   // Stat cards

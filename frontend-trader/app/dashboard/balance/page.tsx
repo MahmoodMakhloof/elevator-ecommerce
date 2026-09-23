@@ -266,16 +266,13 @@ export default function BalancePage() {
 }
 
 /**
- * A settled account is not always an empty one: held customer money can cancel
- * the dues out exactly. Reading «عليك للمنصة ٠» next to «الفاتورة الجاية
- * تقريبًا ٩٠٠» looks like a bug, so when the zero is the result of netting we
- * say so and name both halves.
+ * «عليك للمنصة ٠» is not always the whole story: `youOwePlatform` is the net,
+ * so it reads zero whenever held customer money covers the dues — next to
+ * «الفاتورة الجاية تقريبًا ٩٠٠» that looks like a bug. True whenever the zero
+ * is the result of a netting rather than of an empty account.
  */
 function isNettedOut(position: TraderPosition) {
-  return (
-    position.netDirection === "SETTLED" &&
-    (position.duesOutstanding > 0 || position.heldForYou > 0)
-  );
+  return position.youOwePlatform === 0 && position.duesOutstanding > 0;
 }
 
 function PositionHero({ position, isFactory }: { position: TraderPosition; isFactory: boolean }) {
@@ -295,9 +292,18 @@ function PositionHero({ position, isFactory }: { position: TraderPosition; isFac
     netDirection === "YOU_OWE_PLATFORM"
       ? t.balance.youOweHint
       : netDirection === "PLATFORM_OWES_YOU"
-        ? isFactory
-          ? t.balance.platformOwesHintFactory
-          : t.balance.platformOwesHint
+        ? // Money is owed to them, but dues are still open — netted off at
+          // payout time, not forgiven. Say so instead of leaving the next
+          // invoice estimate looking like a bill they will have to find cash for.
+          netted
+          ? fill(
+              t.balance.platformOwesNettedHint,
+              "dues",
+              <Money amount={position.duesOutstanding} />,
+            )
+          : isFactory
+            ? t.balance.platformOwesHintFactory
+            : t.balance.platformOwesHint
         : netted
           ? fillAll(t.balance.settledNettedHint, {
               dues: <Money amount={position.duesOutstanding} />,

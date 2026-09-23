@@ -16,7 +16,9 @@ export const balance: typeof Ar = {
   settledNetted: "Your account is square right now",
   settledNettedHint:
     "You owe the platform {dues} in dues, and the platform is holding {held} of customer money for you. They cancel each other out, so there is nothing to pay right now.",
-  nettedNote: "after netting against {held} the platform holds for you",
+  nettedNote: "this zero is after netting the platform's dues against {held} it holds for you",
+  platformOwesNettedHint:
+    "This is what the platform owes you after {dues} of dues on delivered orders. Those dues are netted off when the Montra team transfers the money, so you never pay them out of pocket.",
   creditBlockedHint: "New orders are paused until you pay.",
 
   statYouOwe: "You owe the platform",
