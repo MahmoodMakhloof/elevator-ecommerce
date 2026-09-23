@@ -248,7 +248,11 @@ export class CabinStandardCatalogService {
           selectionMode: group.selectionMode,
           isRequired: group.isRequired,
           options,
-          pricedCount: options.filter((o) => o.isOffered && o.price !== null).length,
+          // A price of 0 is not a price: saveMyPrices() refuses an offered
+          // option at 0, and the chain skips it. Counting it as priced made the
+          // factory dashboard claim "100% priced" while the price book (which
+          // requires > 0) showed a gap on the very option costing them offers.
+          pricedCount: options.filter((o) => o.isOffered && o.price !== null && o.price > 0).length,
           totalCount: options.length,
         };
       }),
@@ -263,6 +267,14 @@ export class CabinStandardCatalogService {
     const negative = rows.find((r) => r.price < 0);
     if (negative) {
       throw new BadRequestException('A price cannot be negative');
+    }
+    // An offered option priced at 0 is almost always a blank field saved by
+    // mistake — and it would make this factory win every comparison for free.
+    const unpriced = rows.find((r) => (r.isOffered ?? true) && !(r.price > 0));
+    if (unpriced) {
+      throw new BadRequestException(
+        'Every option you offer needs a price above 0 — turn the option off instead of leaving it blank',
+      );
     }
 
     const optionIds = rows.map((r) => r.optionId);

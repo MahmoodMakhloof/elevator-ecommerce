@@ -302,7 +302,7 @@ describe('DeliveryNotes (e2e)', () => {
   });
 
   // ============================================================
-  // POST :id/reject  @Roles TRADER, ADMIN
+  // POST :id/reject  @Roles ADMIN
   // ============================================================
   describe('POST /delivery-notes/:id/reject', () => {
     it('401: no token', async () => {
@@ -322,28 +322,29 @@ describe('DeliveryNotes (e2e)', () => {
         .expect(403);
     });
 
-    it('404: trader B does not own the note', async () => {
+    it('403: traders cannot reject (admin-only route)', async () => {
       const { note } = await seedSubOrderNote(traderA, customer);
-      await http()
-        .post(`${P}/delivery-notes/${note.id}/reject`)
-        .set(auth(traderB))
-        .send({ reason: 'damaged' })
-        .expect(404);
+      for (const t of [traderA, traderB]) {
+        await http()
+          .post(`${P}/delivery-notes/${note.id}/reject`)
+          .set(auth(t))
+          .send({ reason: 'damaged' })
+          .expect(403);
+      }
     });
 
-    it('201: owner trader rejects — note + sub-order move to REJECTED', async () => {
+    it('201: admin rejects — note moves to REJECTED, sub-order status is left for the sub-order flows', async () => {
       const { subOrder, note } = await seedSubOrderNote(traderA, customer);
       const res = await http()
         .post(`${P}/delivery-notes/${note.id}/reject`)
-        .set(auth(traderA))
+        .set(auth(admin))
         .send({ reason: 'items damaged in transit' })
         .expect(201);
 
       expect(res.body.status).toBe('REJECTED');
       expect(res.body.notes).toContain('REJECTED: items damaged in transit');
       const so = await prisma.subOrder.findUnique({ where: { id: subOrder.id } });
-      expect(so!.status).toBe('REJECTED');
-      expect(so!.rejectionReason).toBe('items damaged in transit');
+      expect(so!.status).toBe('SHIPPED');
     });
 
     it('201: admin can reject any note', async () => {

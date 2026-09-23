@@ -43,7 +43,7 @@ describe("CommissionInvoiceService consistency regressions", () => {
     };
 
     const traderLedgerService = { updateLedgerForPeriod: jest.fn() } as any;
-    const commissionService = { checkCreditLimit: jest.fn() } as any;
+    const commissionService = { checkCreditLimit: jest.fn(), notifyTrader: jest.fn() } as any;
     const settingsService = {} as any;
 
     service = new CommissionInvoiceService(

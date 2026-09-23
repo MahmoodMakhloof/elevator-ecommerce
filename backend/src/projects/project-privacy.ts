@@ -163,3 +163,104 @@ export function offerAlias(rank?: number | null): string {
   const n = Math.min(Math.max(rank ?? 1, 1), 26);
   return String.fromCharCode(64 + n);
 }
+
+/**
+ * Split `target` whole pounds across `values` in proportion to each value,
+ * largest-remainder style, so the parts add up to `target` exactly. Falls back
+ * to an even split when there is nothing to weigh by.
+ */
+function allocateWholePounds(
+  values: number[],
+  weightTotal: number,
+  target: number,
+): number[] {
+  const n = values.length;
+  if (n === 0) return [];
+
+  if (!(weightTotal > 0)) {
+    const base = Math.floor(target / n);
+    const out = new Array<number>(n).fill(base);
+    for (let i = 0; i < target - base * n; i++) out[i] += 1;
+    return out;
+  }
+
+  const raw = values.map((value) => (value / weightTotal) * target);
+  const out = raw.map((value) => Math.floor(value));
+  const remainder = Math.max(
+    0,
+    Math.round(target - out.reduce((acc, v) => acc + v, 0)),
+  );
+  const byFraction = raw
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let k = 0; k < remainder; k++) {
+    out[byFraction[k % n].index] += 1;
+  }
+  return out;
+}
+
+/**
+ * Customer view of an awarded project order.
+ *
+ * `ProjectOrderItem.unitPrice` / `.totalPrice` are stored at the SUPPLIER
+ * price (the trader's payout basis) while `ProjectOrder.total` is the
+ * marked-up price the customer actually pays. Returning the rows as they are
+ * showed the customer a list of supplier costs under a larger total — i.e. the
+ * platform's margin, line by line, and lines that never added up.
+ *
+ * No per-line customer price is stored anywhere on the order, so the
+ * order-level markup is allocated back over the lines in proportion to their
+ * value, in whole Egyptian pounds (the platform's money rule), using the
+ * largest-remainder method so the lines sum to the order total exactly.
+ *
+ * Stored values are never touched: commission accrual and the trader payout
+ * still read `unitPrice` as the supplier price.
+ */
+export function customerProjectOrderView(projectOrder: any) {
+  if (!projectOrder) return projectOrder;
+
+  const {
+    commissionRate: _commissionRate,
+    commissionAmount: _commissionAmount,
+    commissionAccrued: _commissionAccrued,
+    commissionRecords: _commissionRecords,
+    ...rest
+  } = projectOrder;
+
+  const lines: any[] = projectOrder.items ?? [];
+  const supplierLineValues = lines.map((line) => {
+    const stored = Number(line.totalPrice ?? 0);
+    if (Number.isFinite(stored) && stored > 0) return stored;
+    return Number(line.unitPrice ?? 0) * Number(line.quantity ?? 0);
+  });
+  const supplierTotal = supplierLineValues.reduce((acc, v) => acc + v, 0);
+  const customerTotal = Math.round(Number(projectOrder.total ?? 0));
+  const allocated = allocateWholePounds(
+    supplierLineValues,
+    supplierTotal,
+    customerTotal,
+  );
+
+  return {
+    ...rest,
+    // Whole pounds so the lines below add up to it exactly; the stored
+    // ProjectOrder.total (the billing figure) is untouched.
+    total: customerTotal,
+    items: lines.map((line, index) => {
+      const {
+        unitPrice: _supplierUnitPrice,
+        totalPrice: _supplierTotalPrice,
+        ...lineRest
+      } = line;
+      const quantity = Number(line.quantity ?? 0) || 1;
+      const subtotal = allocated[index] ?? 0;
+      return {
+        ...lineRest,
+        // Customer-facing prices. Same keys as before so clients keep working,
+        // but they now carry what the customer pays, not what we pay.
+        unitPrice: Math.round((subtotal / quantity) * 100) / 100,
+        totalPrice: subtotal,
+      };
+    }),
+  };
+}

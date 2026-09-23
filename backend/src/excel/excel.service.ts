@@ -57,24 +57,21 @@ export class ExcelService {
         range: 1, // Skip header row
       }) as any[];
 
-      // Validate and transform data
+      // Transform only. Rows with a bad price or stock are kept so the import
+      // can report them per row (with a stable code) instead of silently
+      // dropping them. A blank stock cell means 0.
       const listings: ListingRow[] = rawData
-        .filter((row) => row.item_id && row.item_name)
-        .map((row) => ({
-          item_id: String(row.item_id || '').trim(),
-          item_name: String(row.item_name || '').trim(),
-          supplier_price: parseFloat(row.supplier_price) || 0,
-          stock: parseInt(row.stock, 10) || 0,
-        }))
-        .filter(
-          (row) =>
-            row.item_id &&
-            row.item_name &&
-            Number.isFinite(row.supplier_price) &&
-            row.supplier_price >= 0 &&
-            Number.isFinite(row.stock) &&
-            row.stock >= 0,
-        );
+        .filter((row) => row.item_id !== undefined && String(row.item_id).trim() !== '')
+        .map((row) => {
+          const rawStock = row.stock;
+          const blankStock = rawStock === undefined || rawStock === null || String(rawStock).trim() === '';
+          return {
+            item_id: String(row.item_id).trim(),
+            item_name: String(row.item_name ?? '').trim(),
+            supplier_price: parseFloat(row.supplier_price),
+            stock: blankStock ? 0 : Number(rawStock),
+          };
+        });
 
       return listings;
     } catch (error) {

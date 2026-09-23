@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PUBLIC_MANUFACTURER_WHERE } from './cabin-visibility';
 import {
@@ -163,7 +163,23 @@ export class CabinCatalogService {
     return this.prisma.cabinPricingProfile.findUnique({ where: { manufacturerId } });
   }
 
-  upsertPricing(manufacturerId: string, dto: UpsertCabinPricingDto) {
+  async upsertPricing(manufacturerId: string, dto: UpsertCabinPricingDto) {
+    // A partial update is checked against what is already saved, so sending only
+    // maxWidthMm cannot leave it below the stored minWidthMm.
+    const current = await this.prisma.cabinPricingProfile.findUnique({ where: { manufacturerId } });
+    const bounds: Array<[string, keyof UpsertCabinPricingDto, keyof UpsertCabinPricingDto]> = [
+      ['width', 'minWidthMm', 'maxWidthMm'],
+      ['depth', 'minDepthMm', 'maxDepthMm'],
+      ['height', 'minHeightMm', 'maxHeightMm'],
+    ];
+    for (const [label, minKey, maxKey] of bounds) {
+      const min = (dto[minKey] ?? (current as any)?.[minKey]) as number | undefined;
+      const max = (dto[maxKey] ?? (current as any)?.[maxKey]) as number | undefined;
+      if (min != null && max != null && min > max) {
+        throw new BadRequestException(`Minimum ${label} (${min} mm) cannot exceed maximum ${label} (${max} mm)`);
+      }
+    }
+
     return this.prisma.cabinPricingProfile.upsert({
       where: { manufacturerId },
       update: dto,

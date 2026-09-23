@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SubOrderStatus, OrderStatus } from "@prisma/client";
@@ -14,11 +15,34 @@ import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
 
+/**
+ * Stable per-row import error codes. The portal localizes these; `message`
+ * stays as an English fallback for API consumers.
+ */
+export type ImportRowErrorCode =
+  | "PRICE_NOT_POSITIVE"
+  | "INVALID_STOCK"
+  | "DUPLICATE_ROW"
+  | "ITEM_NOT_FOUND"
+  | "STOCK_CHANGED"
+  | "PROCESSING_FAILED";
+
+export interface ImportRowError {
+  /** 1-based position among the file's data rows (the header is not counted). */
+  row: number;
+  itemId: string;
+  itemName: string;
+  code: ImportRowErrorCode;
+  message: string;
+}
+
 export interface ImportResults {
   created: number;
   updated: number;
   flagged: number;
+  /** Human-readable (English) messages, one per failed row. */
   errors: string[];
+  rowErrors: ImportRowError[];
 }
 
 export type ImportPreviewRow = ListingRow & {
@@ -28,6 +52,7 @@ export type ImportPreviewRow = ListingRow & {
   referencePrice?: number | null;
   basis?: string;
   error?: string;
+  errorCode?: ImportRowErrorCode;
 };
 
 export interface ImportPreview {
@@ -86,8 +111,8 @@ export class SupplierListingsService {
     // Admin notification: neither userId nor traderId set
     await this.notifications.create({
       type: "LISTING_PRICE_FLAGGED",
-      title: "Listing price needs review",
-      message: `Price ${params.price} for "${params.itemName}" deviates ${deviation} from the reference (${params.guard.referencePrice}). Listing is on hold.`,
+      title: "سعر منتج محتاج مراجعة",
+      message: `سعر ${params.price} للصنف "${params.itemName}" يبعد ${deviation} عن السعر المرجعي (${params.guard.referencePrice}). المنتج متوقف لحد المراجعة.`,
       link: "/dashboard/listings/pending-review",
       metadata: { listingId: params.listingId, ...params.guard },
     });
@@ -95,8 +120,8 @@ export class SupplierListingsService {
     await this.notifications.create({
       traderId: params.supplierId,
       type: "LISTING_PRICE_FLAGGED",
-      title: "Your listing price is under review",
-      message: `Your price ${params.price} for "${params.itemName}" deviates ${deviation} from the market reference. The listing is paused until an admin reviews it.`,
+      title: "سعر منتجك تحت المراجعة",
+      message: `سعرك ${params.price} للصنف "${params.itemName}" بعيد ${deviation} عن سعر السوق. المنتج متوقف لحد ما فريق المنصة يراجعه.`,
       link: "/dashboard/listings",
       metadata: { listingId: params.listingId, ...params.guard },
     });
@@ -272,12 +297,32 @@ export class SupplierListingsService {
   async update(userId: string, id: string, dto: UpdateSupplierListingDto) {
     const listing = await this.findOne(userId, id);
 
+    // A listing held for admin price review stays held: the supplier may fix
+    // price/stock/lead time, but only an admin can release it.
+    if (listing.status === "PENDING_REVIEW" && dto.status !== undefined) {
+      throw new BadRequestException(
+        "This listing is on hold pending admin price review. Its status cannot be changed until an admin reviews it; you can still update price, stock and lead time."
+      );
+    }
+
+    if (dto.supplierPrice !== undefined && !(Number(dto.supplierPrice) > 0)) {
+      throw new BadRequestException("supplierPrice must be greater than 0");
+    }
+
+    if (dto.expectedStock !== undefined && dto.expectedStock !== listing.stock) {
+      throw new ConflictException(
+        `Stock was changed to ${listing.stock} since you loaded this listing (you expected ${dto.expectedStock}). Reload and try again.`
+      );
+    }
+
     // Build update data - only include fields that are provided
     const updateData: any = {};
     if (dto.supplierPrice !== undefined) updateData.supplierPrice = dto.supplierPrice;
     if (dto.stock !== undefined) updateData.stock = dto.stock;
     if (dto.leadTimeDays !== undefined) updateData.leadTimeDays = dto.leadTimeDays;
-    if (dto.status !== undefined) updateData.status = dto.status;
+    if (dto.status !== undefined && listing.status !== "PENDING_REVIEW") {
+      updateData.status = dto.status;
+    }
 
     // If no fields to update, return the listing as-is
     if (Object.keys(updateData).length === 0) {
@@ -301,9 +346,25 @@ export class SupplierListingsService {
       }
     }
 
-    const updated = await this.prisma.supplierListing.update({
-      where: { id },
+    // Guarded write: the status (and, when the client sent expectedStock, the
+    // stock) must still be what we validated against — a concurrent admin
+    // review or order reservation turns this into a 409 instead of a silent
+    // overwrite (or a release of a listing that was just put on hold).
+    const guardedWrite = await this.prisma.supplierListing.updateMany({
+      where: {
+        id,
+        status: listing.status,
+        ...(dto.expectedStock !== undefined ? { stock: dto.expectedStock } : {}),
+      },
       data: updateData,
+    });
+    if (guardedWrite.count === 0) {
+      throw new ConflictException(
+        "This listing was changed by someone else since you loaded it. Reload and try again."
+      );
+    }
+    const updated = await this.prisma.supplierListing.findUniqueOrThrow({
+      where: { id },
       include: {
         item: {
           include: {
@@ -458,20 +519,25 @@ export class SupplierListingsService {
       return this.previewImport(rows, supplierId);
     }
 
-    const results = {
+    const results: ImportResults = {
       created: 0,
       updated: 0,
       flagged: 0,
-      errors: [] as string[],
+      errors: [],
+      rowErrors: [],
     };
+    const fail = (index: number, row: ListingRow, code: ImportRowErrorCode, message: string) => {
+      results.errors.push(message);
+      results.rowErrors.push({ row: index + 1, itemId: row.item_id, itemName: row.item_name, code, message });
+    };
+    const seen = new Set<string>();
 
     // Process each row
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       try {
-        if (toDecimal(row.supplier_price).lt(0) || row.stock < 0) {
-          results.errors.push(
-            `Invalid row: ${row.item_name} — supplier price and stock must be non-negative`
-          );
+        const invalid = this.validateImportRow(row, seen);
+        if (invalid) {
+          fail(index, row, invalid.code, invalid.message);
           continue;
         }
 
@@ -481,9 +547,7 @@ export class SupplierListingsService {
         });
 
         if (!item) {
-          results.errors.push(
-            `Item not found: ${row.item_id} (${row.item_name})`
-          );
+          fail(index, row, "ITEM_NOT_FOUND", `Item not found: ${row.item_id} (${row.item_name})`);
           continue;
         }
 
@@ -507,8 +571,11 @@ export class SupplierListingsService {
 
         let listingId: string;
         if (existing) {
-          await this.prisma.supplierListing.update({
-            where: { id: existing.id },
+          // Never touches status except to put a listing ON hold, so an import
+          // cannot release a PENDING_REVIEW listing. Guarded on the stock we
+          // just read so a concurrent change is reported, not overwritten.
+          const written = await this.prisma.supplierListing.updateMany({
+            where: { id: existing.id, stock: existing.stock },
             data: {
               supplierPrice: row.supplier_price,
               stock: row.stock,
@@ -517,6 +584,16 @@ export class SupplierListingsService {
                 : {}),
             },
           });
+          if (written.count === 0) {
+            if (guard.verdict === "REVIEW") results.flagged--;
+            fail(
+              index,
+              row,
+              "STOCK_CHANGED",
+              `Stock for ${row.item_name} changed while importing — row skipped, re-export and try again`
+            );
+            continue;
+          }
           listingId = existing.id;
           results.updated++;
         } else {
@@ -545,9 +622,7 @@ export class SupplierListingsService {
           guard,
         });
       } catch (error) {
-        results.errors.push(
-          `Error processing ${row.item_name}: ${error.message}`
-        );
+        fail(index, row, "PROCESSING_FAILED", `Error processing ${row.item_name}: ${error.message}`);
       }
     }
 
@@ -555,16 +630,16 @@ export class SupplierListingsService {
     if (results.flagged > 0) {
       await this.notifications.create({
         type: "LISTING_PRICE_FLAGGED",
-        title: "Excel import prices need review",
-        message: `${results.flagged} listing price(s) from an Excel import deviate strongly from the market and are on hold pending review.`,
+        title: "أسعار من ملف Excel محتاجة مراجعة",
+        message: `${results.flagged} سعر من ملف Excel بعيد جدًا عن سعر السوق ومتوقف لحد المراجعة.`,
         link: "/dashboard/listings/pending-review",
         metadata: { supplierId, flagged: results.flagged, source: "EXCEL" },
       });
       await this.notifications.create({
         traderId: supplierId,
         type: "LISTING_PRICE_FLAGGED",
-        title: "Some imported prices are under review",
-        message: `${results.flagged} price(s) from your Excel import deviate strongly from the market reference. Those listings are paused until an admin reviews them.`,
+        title: "بعض أسعار ملفك تحت المراجعة",
+        message: `${results.flagged} سعر من ملف Excel اللي رفعته بعيد جدًا عن سعر السوق. المنتجات دي متوقفة لحد ما فريق المنصة يراجعها.`,
         link: "/dashboard/listings",
         metadata: { flagged: results.flagged, source: "EXCEL" },
       });
@@ -573,14 +648,52 @@ export class SupplierListingsService {
     return results;
   }
 
+  /**
+   * Checks that need no database: a price above 0, a whole non-negative stock,
+   * and each item at most once per file (the first occurrence wins).
+   */
+  private validateImportRow(
+    row: ListingRow,
+    seen: Set<string>
+  ): { code: ImportRowErrorCode; message: string } | null {
+    if (!Number.isFinite(row.supplier_price) || !toDecimal(row.supplier_price).gt(0)) {
+      return {
+        code: "PRICE_NOT_POSITIVE",
+        message: `Invalid row: ${row.item_name} — supplier price must be greater than 0`,
+      };
+    }
+    if (!Number.isInteger(row.stock) || row.stock < 0) {
+      return {
+        code: "INVALID_STOCK",
+        message: `Invalid row: ${row.item_name} — stock must be a whole number, 0 or more`,
+      };
+    }
+    if (seen.has(row.item_id)) {
+      return {
+        code: "DUPLICATE_ROW",
+        message: `Duplicate row: ${row.item_id} (${row.item_name}) appears more than once — only the first row is used`,
+      };
+    }
+    seen.add(row.item_id);
+    return null;
+  }
+
   private async previewImport(
     rows: ListingRow[],
     supplierId: string
   ): Promise<ImportPreview> {
     const previewRows: ImportPreviewRow[] = [];
     const summary = { ok: 0, warn: 0, review: 0, errors: 0 };
+    const seen = new Set<string>();
 
     for (const row of rows) {
+      const invalid = this.validateImportRow(row, seen);
+      if (invalid) {
+        previewRows.push({ ...row, error: invalid.message, errorCode: invalid.code });
+        summary.errors++;
+        continue;
+      }
+
       const item = await this.prisma.item.findUnique({
         where: { id: row.item_id },
       });
@@ -589,6 +702,7 @@ export class SupplierListingsService {
         previewRows.push({
           ...row,
           error: `Item not found: ${row.item_id}`,
+          errorCode: "ITEM_NOT_FOUND",
         });
         summary.errors++;
         continue;

@@ -1,254 +1,263 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Clock, MessageSquareReply, PackageCheck, PackageX } from "lucide-react";
+
+import { RoleGate } from "@/components/RoleGate";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+  type FilterOption,
+  type ResponsiveColumn,
+} from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
-import { toast } from "react-hot-toast";
-import { Loader2, PackageX, User, Calendar, Filter } from "lucide-react";
-import Link from "next/link";
+import { localizedName } from "@/lib/catalog";
+import { interpolate, useI18n } from "@/lib/i18n";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useI18n } from "@/lib/i18n";
+  RETURN_BUCKET_ORDER,
+  countReturnBuckets,
+  matchesReturnSearch,
+  returnBucket,
+  returnValue,
+  returnedUnits,
+  type ReturnBucket,
+} from "@/lib/returns";
+import type { TraderReturn } from "@/lib/types/returns";
+import { formatNumber } from "@/lib/utils";
 
-const statusColors: Record<string, string> = {
-  REQUESTED: "bg-orange-500",
-  UNDER_REVIEW: "bg-blue-500",
-  APPROVED: "bg-green-500",
-  REJECTED: "bg-red-500",
-  PROCESSING: "bg-purple-500",
-  COMPLETED: "bg-green-600",
-  CANCELLED: "bg-gray-500",
-};
+type Filter = "all" | ReturnBucket;
 
 export default function ReturnsPage() {
+  return (
+    <RoleGate allow={["TRADER"]}>
+      <ReturnsList />
+    </RoleGate>
+  );
+}
+
+function ReturnsList() {
   const { t, locale } = useI18n();
-  const [returns, setReturns] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [returns, setReturns] = useState<TraderReturn[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
 
-  const getStatusLabel = (status: string) => {
-    const statusMap: Record<string, string> = {
-      'REQUESTED': t.returns.status.pending,
-      'UNDER_REVIEW': t.returns.status.pending,
-      'APPROVED': t.returns.status.approved,
-      'REJECTED': t.returns.status.rejected,
-      'PROCESSING': t.returns.status.received,
-      'COMPLETED': t.returns.status.refunded,
-      'CANCELLED': t.common.cancel,
-    };
-    return statusMap[status] || status;
-  };
-
-  const fetchReturns = async () => {
-    try {
-      setLoading(true);
-      const data = await apiClient.getTraderReturns(statusFilter === "all" ? undefined : statusFilter);
-      setReturns(Array.isArray(data) ? data : data.data || []);
-    } catch (error) {
-      console.error("Error fetching returns:", error);
-      toast.error(t.returns.loadError || t.common.error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    fetchReturns();
-  }, [statusFilter]);
+    let cancelled = false;
+    // Always the full list: stat cards and tab counts must not depend on the filter.
+    apiClient.getTraderReturns().then(
+      (data) => {
+        if (cancelled) return;
+        setReturns(data);
+        setError(null);
+      },
+      (err: unknown) => {
+        if (!cancelled) setError(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
 
-  const stats = {
-    total: returns.length,
-    requested: returns.filter((r) => r.status === "REQUESTED").length,
-    approved: returns.filter((r) => r.status === "APPROVED").length,
-    completed: returns.filter((r) => r.status === "COMPLETED").length,
+  const counts = useMemo(() => countReturnBuckets(returns ?? []), [returns]);
+
+  const visible = useMemo(
+    () =>
+      (returns ?? []).filter(
+        (r) => (filter === "all" || returnBucket(r.status) === filter) && matchesReturnSearch(r, search),
+      ),
+    [returns, filter, search],
+  );
+
+  const bucketLabel: Record<ReturnBucket, string> = {
+    needsReply: t.returns.stats.needsReply,
+    awaitingReceipt: t.returns.stats.awaitingReceipt,
+    awaitingPlatform: t.returns.stats.awaitingPlatform,
+    closed: t.returns.stats.closed,
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const filterOptions: FilterOption<Filter>[] = [
+    { value: "all", label: t.returns.filterAll, count: returns?.length ?? 0 },
+    ...RETURN_BUCKET_ORDER.map((b) => ({ value: b, label: bucketLabel[b], count: counts[b] })),
+  ];
+
+  const columns: ResponsiveColumn<TraderReturn>[] = [
+    {
+      key: "order",
+      header: t.returns.orderNumber,
+      mobile: "title",
+      cell: (r) => <bdi dir="ltr">{r.order?.orderNumber ?? r.returnNumber}</bdi>,
+    },
+    {
+      key: "status",
+      header: t.returns.status,
+      mobile: "badge",
+      cell: (r) => <StatusBadge kind="return" status={r.status} />,
+    },
+    {
+      key: "type",
+      header: t.returns.type,
+      cell: (r) => <StatusBadge kind="returnType" status={r.returnType} />,
+    },
+    {
+      key: "items",
+      header: t.returns.items,
+      mobile: "subtitle",
+      cell: (r) => <ItemsSummary r={r} />,
+    },
+    {
+      key: "value",
+      header: t.returns.valueAtYourPrices,
+      className: "text-end",
+      cell: (r) => {
+        const v = returnValue(r);
+        return v === null ? <span className="text-muted-foreground">{t.common.notAvailable}</span> : <Money amount={v} />;
+      },
+    },
+    {
+      key: "date",
+      header: t.returns.requestedAt,
+      cell: (r) => <DateText value={r.requestedAt} className="text-muted-foreground" />,
+    },
+  ];
+
+  const hasAny = (returns?.length ?? 0) > 0;
+  const filtering = filter !== "all" || search.trim() !== "";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{t.returns.title}</h1>
-        <p className="text-muted-foreground mt-2">
-          {t.returns.manageReturns || t.returns.myReturns}
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t.returns.title} description={t.returns.description} className="mb-0 md:mb-0" />
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t.returns.totalReturns || t.returns.title}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.total}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t.returns.newRequests || t.returns.status.pending}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-orange-500">{stats.requested}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t.returns.status.approved}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-500">{stats.approved}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t.returns.completed || t.returns.status.refunded}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">{stats.completed}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Filter */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>{t.returns.returnsList || t.returns.myReturns}</CardTitle>
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder={t.returns.allStatuses || t.common.filter} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t.returns.allStatuses || t.common.filter}</SelectItem>
-                  <SelectItem value="REQUESTED">{t.returns.status.pending}</SelectItem>
-                  <SelectItem value="UNDER_REVIEW">{t.returns.status.pending}</SelectItem>
-                  <SelectItem value="APPROVED">{t.returns.status.approved}</SelectItem>
-                  <SelectItem value="REJECTED">{t.returns.status.rejected}</SelectItem>
-                  <SelectItem value="PROCESSING">{t.returns.status.received}</SelectItem>
-                  <SelectItem value="COMPLETED">{t.returns.status.refunded}</SelectItem>
-                  <SelectItem value="CANCELLED">{t.common.cancel}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+      {error && !returns ? (
+        <ErrorState
+          title={t.returns.loadError}
+          error={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : !returns ? (
+        <LoadingState variant="page" />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard
+              label={t.returns.stats.needsReply}
+              value={formatNumber(counts.needsReply, locale)}
+              hint={t.returns.stats.needsReplyHint}
+              icon={<MessageSquareReply />}
+              tone="warning"
+              emphasis={counts.needsReply > 0}
+            />
+            <StatCard
+              label={t.returns.stats.awaitingReceipt}
+              value={formatNumber(counts.awaitingReceipt, locale)}
+              hint={t.returns.stats.awaitingReceiptHint}
+              icon={<PackageCheck />}
+              tone="primary"
+            />
+            <StatCard
+              label={t.returns.stats.awaitingPlatform}
+              value={formatNumber(counts.awaitingPlatform, locale)}
+              hint={t.returns.stats.awaitingPlatformHint}
+              icon={<Clock />}
+              tone="info"
+            />
+            <StatCard
+              label={t.returns.stats.closed}
+              value={formatNumber(counts.closed, locale)}
+              hint={t.returns.stats.closedHint}
+              icon={<CheckCircle2 />}
+              tone="neutral"
+            />
           </div>
-        </CardHeader>
-        <CardContent>
-          {returns.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12">
-              <PackageX className="h-12 w-12 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium text-muted-foreground">
-                {t.returns.noReturns}
-              </p>
+
+          {hasAny ? (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+                <FilterTabs
+                  value={filter}
+                  onChange={setFilter}
+                  options={filterOptions}
+                  ariaLabel={t.returns.filterLabel}
+                />
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder={t.returns.searchPlaceholder}
+                  aria-label={t.returns.searchPlaceholder}
+                />
+              </div>
+
+              <ResponsiveTable
+                data={visible}
+                columns={columns}
+                getRowKey={(r) => r.id}
+                rowHref={(r) => `/dashboard/returns/${r.id}`}
+                empty={
+                  <EmptyState
+                    icon={<PackageX />}
+                    title={t.returns.noMatchesTitle}
+                    description={t.returns.noMatchesDescription}
+                    action={
+                      filtering ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setFilter("all");
+                            setSearch("");
+                          }}
+                        >
+                          {t.returns.clearFilters}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                }
+              />
             </div>
           ) : (
-            <div className="space-y-4">
-              {returns.map((returnRequest) => (
-                <Card key={returnRequest.id} className="hover:shadow-lg transition-shadow">
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <CardTitle className="text-xl">
-                            {returnRequest.returnNumber}
-                          </CardTitle>
-                          {returnRequest.returnGroupId && (
-                            <Badge variant="outline" className="text-xs">
-                              {t.returns.splitOrder || (locale === 'ar' ? 'جزء من طلب مقسّم' : 'Part of split order')}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {returnRequest.subOrder 
-                            ? `${t.orders.subOrder || (locale === 'ar' ? 'طلب فرعي' : 'Sub Order')}: ${returnRequest.subOrder.subOrderNumber || returnRequest.subOrder.id.slice(-6)}`
-                            : `${t.orders.order || (locale === 'ar' ? 'طلب' : 'Order')}: ${returnRequest.order?.orderNumber || returnRequest.orderId.slice(-6)}`}
-                        </p>
-                      </div>
-                      <Badge className={statusColors[returnRequest.status]}>
-                        {getStatusLabel(returnRequest.status)}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">
-                            {returnRequest.user?.name || (locale === 'ar' ? 'عميل' : 'Customer')}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {returnRequest.user?.email || returnRequest.user?.phone}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <PackageX className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">
-                            {returnRequest.returnItems?.length || 0} {t.common.items}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {returnRequest.returnType === "EXCHANGE" 
-                              ? (locale === 'ar' ? 'استبدال' : 'Exchange')
-                              : (locale === 'ar' ? 'إرجاع' : 'Return')}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">
-                            {new Date(returnRequest.requestedAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {t.returns.requestDate || t.common.date}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    {returnRequest.reason && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {returnRequest.reason}
-                      </p>
-                    )}
-                    <div className="flex justify-end">
-                      <Button asChild variant="outline">
-                        <Link href={`/dashboard/returns/${returnRequest.id}`}>
-                          {t.returns.viewDetails || t.common.view}
-                        </Link>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <EmptyState
+              icon={<PackageX />}
+              title={t.returns.noReturnsTitle}
+              description={t.returns.noReturnsDescription}
+            />
           )}
-        </CardContent>
-      </Card>
+        </>
+      )}
     </div>
+  );
+}
+
+function ItemsSummary({ r }: { r: TraderReturn }) {
+  const { t, locale } = useI18n();
+  const lines = r.returnItems ?? [];
+  const first = lines[0]?.orderItem?.item;
+  const firstName = first ? localizedName(first, locale) : t.returns.unnamedItem;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate">{firstName}</span>
+      <span className="text-xs text-muted-foreground">
+        {interpolate(t.returns.itemsSummary, { count: formatNumber(returnedUnits(r), locale) })}
+        {lines.length > 1
+          ? ` · ${interpolate(t.returns.moreItems, { count: formatNumber(lines.length - 1, locale) })}`
+          : null}
+      </span>
+    </span>
   );
 }

@@ -1,253 +1,325 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter, useParams } from "next/navigation";
+import * as React from "react";
 import Link from "next/link";
-import { SupplierListing } from "@/lib/types";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useParams, useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
+import { AlertTriangle, Clock, SearchX } from "lucide-react";
+
+import { RoleGate } from "@/components/RoleGate";
+import { ItemThumb } from "@/components/listings/item-thumb";
+import {
+  ListingFields,
+  validateListingNumbers,
+  type ListingNumberErrors,
+  type ListingNumbers,
+} from "@/components/listings/listing-fields";
+import {
+  EmptyState,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  LoadingState,
+  PageHeader,
+  Section,
+  StatusBadge,
+} from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { ButtonLoading } from "@/components/ui/loading";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
+import { localizedBrand, localizedName, secondaryName } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
 import { notifyPriceGuard } from "@/lib/price-guard";
+import type { SupplierListing } from "@/lib/types";
+
+type NamedRef = { name?: string | null; nameAr?: string | null };
+
+type Listing = Omit<SupplierListing, "item"> & {
+  item: SupplierListing["item"] & {
+    nameAr?: string | null;
+    brandAr?: string | null;
+    brandRef?: NamedRef | null;
+    category?: { id: string; name: string; nameAr?: string | null } | null;
+  };
+};
+
+type EditableStatus = "ACTIVE" | "INACTIVE";
+
+function toNumbers(listing: Listing): ListingNumbers {
+  return {
+    supplierPrice: String(Math.round(Number(listing.supplierPrice))),
+    stock: String(listing.stock),
+    leadTimeDays: String(listing.leadTimeDays),
+  };
+}
 
 export default function EditListingPage() {
+  return (
+    <RoleGate allow={["TRADER"]}>
+      <EditListingContent />
+    </RoleGate>
+  );
+}
+
+function EditListingContent() {
   const router = useRouter();
   const params = useParams();
-  const { t, locale } = useI18n();
   const listingId = params.id as string;
+  const { t, locale } = useI18n();
 
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [listing, setListing] = useState<SupplierListing | null>(null);
+  const [listing, setListing] = React.useState<Listing | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<unknown>(null);
 
-  const [formData, setFormData] = useState({
-    supplierPrice: "",
-    stock: "",
-    leadTimeDays: "",
-    status: "ACTIVE" as "ACTIVE" | "INACTIVE",
-  });
+  const [numbers, setNumbers] = React.useState<ListingNumbers>({ supplierPrice: "", stock: "", leadTimeDays: "" });
+  const [errors, setErrors] = React.useState<ListingNumberErrors>({});
+  const [status, setStatus] = React.useState<EditableStatus>("ACTIVE");
+  /** Stock as loaded; sent as expectedStock so concurrent order changes are detected. */
+  const [loadedStock, setLoadedStock] = React.useState<number>(0);
+  const [stockConflict, setStockConflict] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
 
-  useEffect(() => {
-    loadListing();
-  }, [listingId]);
+  const stockRef = React.useRef<HTMLInputElement>(null);
+  const statusId = React.useId();
 
-  const loadListing = async () => {
+  const loadListing = React.useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await apiClient.getListing(listingId);
+      const data: Listing = await apiClient.getListing(listingId);
       setListing(data);
-      setFormData({
-        supplierPrice: data.supplierPrice.toString(),
-        stock: data.stock.toString(),
-        leadTimeDays: data.leadTimeDays.toString(),
-        status: data.status,
-      });
-    } catch (error: any) {
-      console.error("Error loading listing:", error);
-      toast.error(error?.response?.data?.message || t.listings.failedToLoadListing);
-      router.push("/dashboard/listings");
+      setNumbers(toNumbers(data));
+      setLoadedStock(data.stock);
+      setStatus(data.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
+      setErrors({});
+    } catch (error) {
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
+  }, [listingId]);
+
+  React.useEffect(() => {
+    loadListing();
+  }, [loadListing]);
+
+  const underReview = listing?.status === "PENDING_REVIEW";
+
+  const handleNumberChange = (field: keyof ListingNumbers, value: string) => {
+    setNumbers((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+    if (field === "stock") setStockConflict(false);
+  };
+
+  /** After a 409: take the fresh stock (and status) but keep the supplier's other edits. */
+  const refreshStock = async () => {
+    try {
+      const fresh: Listing = await apiClient.getListing(listingId);
+      setListing(fresh);
+      setLoadedStock(fresh.stock);
+      setNumbers((current) => ({ ...current, stock: String(fresh.stock) }));
+    } catch {
+      /* keep the form as is; the supplier can reload */
+    }
+    setStockConflict(true);
+    stockRef.current?.focus();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!listing) return;
+    const parsed = validateListingNumbers(numbers, t);
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
+      toast.error(t.listings.fixErrors);
+      return;
+    }
+
+    const payload: {
+      supplierPrice?: number;
+      stock?: number;
+      leadTimeDays?: number;
+      status?: string;
+      expectedStock?: number;
+    } = {};
+    if (parsed.value.supplierPrice !== Math.round(Number(listing.supplierPrice))) {
+      payload.supplierPrice = parsed.value.supplierPrice;
+    }
+    if (parsed.value.stock !== listing.stock) {
+      payload.stock = parsed.value.stock;
+      payload.expectedStock = loadedStock;
+    }
+    if (parsed.value.leadTimeDays !== listing.leadTimeDays) {
+      payload.leadTimeDays = parsed.value.leadTimeDays;
+    }
+    // Status is only sent when the supplier changed it, and never while under review.
+    if (!underReview && status !== listing.status) {
+      payload.status = status;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      toast(t.listings.noChanges);
+      return;
+    }
 
     setSaving(true);
     try {
-      const updated = await apiClient.updateListing(listingId, {
-        supplierPrice: parseFloat(formData.supplierPrice),
-        stock: parseInt(formData.stock, 10),
-        leadTimeDays: parseInt(formData.leadTimeDays, 10),
-        status: formData.status,
-      });
-
-      notifyPriceGuard(updated?.priceGuard, t, t.listings.listingUpdated);
+      const updated = await apiClient.updateListing(listingId, payload);
+      notifyPriceGuard(updated?.priceGuard, t, locale, t.listings.listingUpdated);
       router.push("/dashboard/listings");
-    } catch (error: any) {
-      console.error("Error updating listing:", error);
-      toast.error(error?.response?.data?.message || t.listings.failedToUpdateListing);
+    } catch (error) {
+      if (getErrorStatus(error) === 409 && payload.stock !== undefined) {
+        toast.error(t.listings.stockConflict, { duration: 7000 });
+        await refreshStock();
+      } else {
+        toast.error(getErrorMessage(error, t, t.listings.failedToUpdateListing));
+      }
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
+  const header = (meta?: React.ReactNode) => (
+    <PageHeader
+      title={t.listings.editListing}
+      description={t.listings.updatePricingDescription}
+      backHref="/dashboard/listings"
+      backLabel={t.listings.backToListings}
+      meta={meta}
+    />
+  );
+
+  if (loading && !listing) {
+    return <LoadingState variant="detail" />;
+  }
+
+  if (loadError || !listing) {
+    const notFound = getErrorStatus(loadError) === 404;
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        {header()}
+        {notFound ? (
+          <EmptyState
+            icon={<SearchX />}
+            title={t.listings.listingNotFound}
+            action={
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/listings">{t.listings.backToListings}</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <ErrorState title={t.listings.failedToLoadListing} error={loadError} onRetry={loadListing} />
+        )}
       </div>
     );
   }
 
-  if (!listing) {
-    return null;
-  }
-
-  // Helper to get localized item name
-  const getItemName = () => {
-    return locale === 'ar' && listing.item.nameAr ? listing.item.nameAr : listing.item.name;
-  };
-
-  // Helper to get localized category name
-  const getCategoryName = () => {
-    if (!listing.item.category) return '';
-    return locale === 'ar' && (listing.item.category as any).nameAr 
-      ? (listing.item.category as any).nameAr 
-      : listing.item.category.name;
-  };
-
-  // Helper to get localized brand
-  const getBrand = () => {
-    if (!listing.item.brand) return null;
-    return locale === 'ar' && (listing.item as any).brandAr ? (listing.item as any).brandAr : listing.item.brand;
-  };
+  const itemName = localizedName(listing.item, locale);
+  const otherName = secondaryName(listing.item, locale);
+  const brand = localizedBrand(listing.item, locale);
+  const category = localizedName(listing.item.category, locale);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/listings">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold">{t.listings.editListing}</h1>
-          <p className="text-muted-foreground mt-1">
-            {t.listings.updatePricingDescription}
-          </p>
-        </div>
-      </div>
+    <div>
+      {header(<StatusBadge kind="listing" status={listing.status} />)}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.listings.itemInformation}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <p className="font-semibold">{getItemName()}</p>
-            {locale === 'en' && listing.item.nameAr && (
-              <p className="text-sm text-muted-foreground">{listing.item.nameAr}</p>
-            )}
-            {locale === 'ar' && listing.item.name !== listing.item.nameAr && (
-              <p className="text-sm text-muted-foreground">{listing.item.name}</p>
-            )}
-            <div className="flex gap-2 mt-2">
-              <span className="text-sm text-muted-foreground">
-                {t.listings.category}: {getCategoryName()}
-              </span>
-              {getBrand() && (
-                <span className="text-sm text-muted-foreground">
-                  {t.listings.brand}: {getBrand()}
-                </span>
-              )}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="order-2 flex flex-col gap-5 lg:order-1 lg:col-span-2">
+          {underReview ? (
+            <div
+              role="status"
+              className="flex items-start gap-3 rounded-md border border-info/30 bg-info-soft p-4 text-sm"
+            >
+              <Clock className="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true" />
+              <div className="flex flex-col gap-1">
+                <p className="font-semibold text-info">{t.listings.underReviewTitle}</p>
+                <p className="leading-relaxed text-foreground/80">{t.listings.underReviewBanner}</p>
+              </div>
             </div>
+          ) : null}
+
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+            <Section title={t.listings.pricingAndStock}>
+              <div className="flex flex-col gap-5">
+                {stockConflict ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded border border-warning/30 bg-warning-soft px-3 py-2.5 text-sm text-warning"
+                  >
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{t.listings.stockConflict}</span>
+                  </div>
+                ) : null}
+
+                <ListingFields
+                  values={numbers}
+                  errors={errors}
+                  disabled={saving}
+                  onChange={handleNumberChange}
+                  stockRef={stockRef}
+                />
+
+                {!underReview ? (
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={statusId}>{t.listings.status}</Label>
+                    <Select
+                      value={status}
+                      onValueChange={(v) => setStatus(v as EditableStatus)}
+                      disabled={saving}
+                    >
+                      <SelectTrigger
+                        id={statusId}
+                        className="w-full sm:w-72"
+                        aria-describedby={`${statusId}-hint`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ACTIVE">{t.status.listing.ACTIVE}</SelectItem>
+                        <SelectItem value="INACTIVE">{t.status.listing.INACTIVE}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p id={`${statusId}-hint`} className="text-xs text-muted-foreground">
+                      {t.listings.statusHint}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </Section>
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" type="button" asChild>
+                <Link href="/dashboard/listings">{t.common.cancel}</Link>
+              </Button>
+              <Button type="submit" variant="electric" disabled={saving}>
+                {saving ? <ButtonLoading /> : null}
+                {saving ? t.listings.saving : t.listings.saveChanges}
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        <Section title={t.listings.itemInformation} className="order-1 h-fit lg:order-2">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <ItemThumb images={listing.item.images} alt={itemName} fit="contain" className="size-20 bg-card" />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-semibold text-foreground">{itemName}</span>
+                {otherName ? <span className="text-sm text-muted-foreground">{otherName}</span> : null}
+              </div>
+            </div>
+            <InfoList>
+              <InfoRow label={t.listings.category} value={category} />
+              <InfoRow label={t.listings.brand} value={brand} />
+              <InfoRow label={t.listings.status} value={<StatusBadge kind="listing" status={listing.status} />} />
+            </InfoList>
           </div>
-        </CardContent>
-      </Card>
-
-      <form onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.listings.pricingAndStock}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="supplierPrice">{t.listings.supplierPriceRequired}</Label>
-              <Input
-                id="supplierPrice"
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.supplierPrice}
-                onChange={(e) =>
-                  setFormData({ ...formData, supplierPrice: e.target.value })
-                }
-                required
-              />
-              <p className="text-xs text-muted-foreground">
-                {t.listings.supplierPriceDescription}
-              </p>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="stock">{t.listings.stockRequired}</Label>
-                <Input
-                  id="stock"
-                  type="number"
-                  min="0"
-                  value={formData.stock}
-                  onChange={(e) =>
-                    setFormData({ ...formData, stock: e.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="leadTimeDays">{t.listings.leadTimeDaysRequired}</Label>
-                <Input
-                  id="leadTimeDays"
-                  type="number"
-                  min="0"
-                  value={formData.leadTimeDays}
-                  onChange={(e) =>
-                    setFormData({ ...formData, leadTimeDays: e.target.value })
-                  }
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="status">{t.listings.status}</Label>
-              <Select
-                value={formData.status}
-                onValueChange={(value: "ACTIVE" | "INACTIVE") =>
-                  setFormData({ ...formData, status: value })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ACTIVE">{t.listings.active}</SelectItem>
-                  <SelectItem value="INACTIVE">{t.listings.inactive}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/listings">{t.common.cancel}</Link>
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                {t.listings.saving}
-              </>
-            ) : (
-              t.listings.saveChanges
-            )}
-          </Button>
-        </div>
-      </form>
+        </Section>
+      </div>
     </div>
   );
 }
-

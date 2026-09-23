@@ -26,49 +26,32 @@ describe('FinancialService', () => {
   });
 
   describe('getTraderBalance', () => {
-    it('receivable = commission-record dues (margin net of reversals), falling back to adminMargin for un-accrued suborders', async () => {
-      // Dual revenue: margin already includes priceMargin + supplierCommission.
-      // so-1 has an accrued record (800 - 50); so-2 has none yet, so its
-      // SubOrder.adminMargin (200) is used instead.
-      prisma.subOrder.findMany.mockResolvedValue([
-        { id: 'so-1', adminMargin: 100 },
-        { id: 'so-2', adminMargin: 200 },
-      ]);
-      prisma.commissionRecord.findMany.mockResolvedValue([
-        { subOrderId: 'so-1', margin: 800, reversedAmount: 50 },
-      ]);
+    it('derives from traderProfile.commissionBalance: positive = trader owes the platform', async () => {
+      prisma.traderProfile.findUnique.mockResolvedValue({ commissionBalance: 950 });
       const res = await service.getTraderBalance('trader-1');
       expect(res.receivable).toBe(950);
       expect(res.payable).toBe(0);
       expect(res.netBalance).toBe(-950);
-      // Only DELIVERED + COD suborders may contribute to the balance.
-      expect(prisma.subOrder.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            traderId: 'trader-1',
-            status: 'DELIVERED',
-            order: { paymentMethod: 'CASH_ON_DELIVERY' },
-          }),
-        }),
-      );
-      // Must exclude waived/reversed records and scope to the found suborders.
-      expect(prisma.commissionRecord.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            traderId: 'trader-1',
-            status: { notIn: ['WAIVED', 'REVERSED'] },
-            subOrderId: { in: ['so-1', 'so-2'] },
-          }),
-        }),
-      );
     });
 
-    it('treats no delivered suborders as a 0 balance', async () => {
-      prisma.subOrder.findMany.mockResolvedValue([]);
-      prisma.commissionRecord.findMany.mockResolvedValue([]);
+    it('a negative balance is money the platform owes the trader (held deposits/prepayments)', async () => {
+      prisma.traderProfile.findUnique.mockResolvedValue({ commissionBalance: -400 });
+      const res = await service.getTraderBalance('trader-1');
+      expect(res.receivable).toBe(0);
+      expect(res.payable).toBe(400);
+      expect(res.netBalance).toBe(400);
+    });
+
+    it('treats a zero balance as settled', async () => {
+      prisma.traderProfile.findUnique.mockResolvedValue({ commissionBalance: 0 });
       const res = await service.getTraderBalance('trader-2');
       expect(res.receivable).toBe(0);
       expect(res.netBalance).toBe(0);
+    });
+
+    it('an unknown trader has zero balances', async () => {
+      prisma.traderProfile.findUnique.mockResolvedValue(null);
+      expect(await service.getTraderBalance('nope')).toEqual({ payable: 0, receivable: 0, netBalance: 0 });
     });
   });
 
@@ -140,13 +123,24 @@ describe('FinancialService', () => {
       ]);
       // so-1 accrued with dual revenue (dues 100); so-2 has no record yet.
       prisma.commissionRecord.findMany.mockResolvedValue([
-        { subOrderId: 'so-1', margin: 100, reversedAmount: 0 },
+        { subOrderId: 'so-1', margin: 100, reversedAmount: 0, status: 'ACCRUED' },
       ]);
 
       const rows = await service.getTraderBalanceBreakdown('trader-1');
 
       expect(rows.find((r) => r.subOrderId === 'so-1')!.adminMargin).toBe(100);
       expect(rows.find((r) => r.subOrderId === 'so-2')!.adminMargin).toBe(20);
+    });
+
+    it('a waived record owes nothing — never falls back to the spread', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([
+        { id: 'so-1', orderId: 'o-1', total: 1050, adminMargin: 50, status: 'DELIVERED', deliveredAt: null, order: { id: 'o-1', orderNumber: 'ORD-1' } },
+      ]);
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 'so-1', margin: 50, reversedAmount: 0, status: 'WAIVED' },
+      ]);
+      const rows = await service.getTraderBalanceBreakdown('trader-1');
+      expect(rows[0].adminMargin).toBe(0);
     });
   });
 

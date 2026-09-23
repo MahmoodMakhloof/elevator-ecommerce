@@ -316,10 +316,16 @@ describe('Orders (e2e)', () => {
       expect(userIds.has(customerB.id)).toBe(true);
     });
 
-    it('trader sees only orders assigned to them', async () => {
+    it('trader sees only orders they fulfil a sub-order of, trimmed to their part', async () => {
       const res = await http().get(`${P}/orders`).set(auth(traderA)).expect(200);
+      expect(res.body.length).toBeGreaterThan(0);
       for (const order of res.body) {
-        expect(order.traderId).toBe(traderA.traderProfileId);
+        expect(order).not.toHaveProperty('orderItems');
+        expect(order.subOrders.length).toBeGreaterThan(0);
+        for (const so of order.subOrders) {
+          expect(so.traderId).toBe(traderA.traderProfileId);
+          expect(so).not.toHaveProperty('adminMargin');
+        }
       }
     });
 
@@ -428,7 +434,7 @@ describe('Orders (e2e)', () => {
       expect(db.status).toBe('CONFIRMED');
     });
 
-    it('403 IDOR: customer B cannot touch customer A’s order', async () => {
+    it('403 IDOR: customer B cannot touch customer A’s order (status is admin-only)', async () => {
       const order = await makeOrder('CONFIRMED');
       // 403, not 404: the route is @Roles("ADMIN"), so a customer is refused
       // before the order is ever looked up. The answer no longer varies with

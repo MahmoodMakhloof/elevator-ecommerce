@@ -9,7 +9,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
-import { POLICY_KEYS, getJsonSetting } from '../common/platform-settings.util';
+import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from '../commissions/ledger-lock.util';
+import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
 
 /**
@@ -23,16 +24,32 @@ import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
  *
  *   PENDING → RECEIPT_SUBMITTED → CONFIRMED → SETTLED
  *                              ↘ (reject) PENDING
- *   CONFIRMED + cancel(before mfg) → REFUNDED   (full refund to customer)
- *   CONFIRMED + cancel(after  mfg) → FORFEITED  (full deposit to manufacturer)
+ *   CONFIRMED + cancel, outcome REFUND  → REFUNDED  (full refund to customer)
+ *   CONFIRMED + cancel, outcome FORFEIT → FORFEITED (full deposit to manufacturer)
+ *
+ * The outcome is fixed when the order is cancelled (see resolveOutcome): a factory
+ * cancelling, or any cancel before a factory took the job, is always REFUND.
+ * FORFEIT exists only when an admin cancelled a taken job with the customer at fault.
+ *
+ * Settlement is admin-only (CabinAdminController is @Roles('ADMIN')). A factory
+ * marking its own order DELIVERED unlocks settlement, so the admin confirms with
+ * the customer that the cabin really arrived before settling — cabin orders have
+ * no customer dispute flow of their own.
  *   PENDING | RECEIPT_SUBMITTED → WAIVED        (admin, exceptional)
  */
 @Injectable()
 export class DepositEscrowService {
   private readonly logger = new Logger(DepositEscrowService.name);
 
-  /** Order statuses that mean manufacturing had already started at cancellation. */
-  private static readonly MANUFACTURING_STARTED = ['CONFIRMED', 'PROCESSING', 'SHIPPED'];
+  /**
+   * What a cancelled order's held deposit is owed to. Orders cancelled before the
+   * outcome was recorded were cancelled either before assignment (PENDING) or by
+   * the factory itself — the only party that could cancel a taken job then — so
+   * both are refunds.
+   */
+  static resolveOutcome(order: { cancellationOutcome?: string | null }): 'REFUND' | 'FORFEIT' {
+    return order.cancellationOutcome === 'FORFEIT' ? 'FORFEIT' : 'REFUND';
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -253,6 +270,12 @@ export class DepositEscrowService {
         );
       }
 
+      // Trader ledger lock before the record lock (same order as every other
+      // ledger writer), so the ledger chain below cannot fork.
+      if (traderId) {
+        await lockTraderLedger(tx, traderId);
+      }
+
       // Re-read and lock the commission record inside the transaction so an
       // invoice created concurrently cannot be missed. The monthly invoice run
       // keys off trader/period (it never takes the cabin-order lock), so the
@@ -300,11 +323,8 @@ export class DepositEscrowService {
       });
 
       if (payableBooked || freshCollectFromDeposit) {
-        const previousEntry = await tx.commissionLedgerEntry.findFirst({
-          where: { traderId },
-          orderBy: { createdAt: 'desc' },
-        });
-        const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
+        const balanceBefore = await latestLedgerBalance(tx, traderId);
+        const entryAt = await nextLedgerTimestamp(tx, traderId);
 
         if (payableBooked) {
           // Paying the factory clears what the ledger says it is owed. Written
@@ -324,6 +344,8 @@ export class DepositEscrowService {
               balanceAfter,
               commissionRecordId: freshRecord.id,
               description: `Deposit paid out to the factory for CabinOrder ${order.orderNumber} (ref ${reference})`,
+              metadata: { kind: 'CABIN_DEPOSIT_SETTLEMENT', reference, cabinOrderId: orderId },
+              createdAt: entryAt,
             },
           });
         } else {
@@ -344,6 +366,7 @@ export class DepositEscrowService {
               balanceAfter,
               commissionRecordId: freshRecord.id,
               description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
+              createdAt: entryAt,
             },
           });
         }
@@ -389,8 +412,8 @@ export class DepositEscrowService {
     await this.notifyManufacturer(
       traderId,
       'تمت تسوية العربون',
-      `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ج إليك` +
-        (gt(dues, 0) ? ` بعد خصم مستحقات المنصة (${toNumber(dues)} ج).` : '.'),
+      // The platform's cut is deliberately not shown to the factory.
+      `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ج إليك.`,
       `/dashboard/cabin-orders/${order.id}`,
     );
     this.logger.log(
@@ -401,15 +424,15 @@ export class DepositEscrowService {
 
   // ─────────────────────────── Admin: refund / forfeit ───────────────────────────
 
-  /** Cancel before manufacturing: full refund to customer. */
+  /** Full refund to the customer — any cancellation not decided as FORFEIT. */
   async refundDeposit(orderId: string, adminUserId: string, reference: string) {
     const order = await this.requireCancelledWithEscrow(orderId, 'REFUNDED');
     if (order.depositStatus === 'REFUNDED') {
       return order; // idempotent — already refunded, no duplicate transactions
     }
-    if (order.cancelledFromStatus !== 'PENDING') {
+    if (DepositEscrowService.resolveOutcome(order) !== 'REFUND') {
       throw new BadRequestException(
-        'Manufacturing had already started — the deposit is forfeited, not refundable.',
+        'This order was cancelled with the customer at fault — the deposit is forfeited to the factory, not refundable.',
       );
     }
     const updated = await this.recordTerminalMovement(order, 'REFUNDED', adminUserId, reference);
@@ -423,20 +446,21 @@ export class DepositEscrowService {
     return updated;
   }
 
-  /** Cancel after manufacturing started: full deposit forfeited to the manufacturer. */
+  /** Full deposit to the manufacturer — only for an admin cancel with outcome FORFEIT. */
   async forfeitDeposit(orderId: string, adminUserId: string, reference: string) {
     const order = await this.requireCancelledWithEscrow(orderId, 'FORFEITED');
     if (order.depositStatus === 'FORFEITED') {
       return order; // idempotent — already forfeited, no duplicate transactions
     }
-    if (!DepositEscrowService.MANUFACTURING_STARTED.includes(order.cancelledFromStatus ?? '')) {
+    if (DepositEscrowService.resolveOutcome(order) !== 'FORFEIT' || !order.manufacturerId) {
       throw new BadRequestException(
-        'Manufacturing had not started — refund the customer, do not forfeit.',
+        'The deposit on this order is owed back to the customer — refund it. Only an admin ' +
+          'cancelling a taken order with the customer at fault can forfeit it to the factory.',
       );
     }
     const updated = await this.recordTerminalMovement(order, 'FORFEITED', adminUserId, reference);
     await this.notifyManufacturer(
-      order.manufacturerId,
+      order.manufacturerId!,
       'تعويض إلغاء طلب كابينة',
       `تم تحويل عربون طلب الكابينة الملغى ${order.orderNumber} (${order.depositAmount} ج) إليك كتعويض عن بدء التصنيع.`,
       `/dashboard/cabin-orders/${order.id}`,
@@ -461,7 +485,7 @@ export class DepositEscrowService {
 
   /** Platform bank/InstaPay details for the customer pay-deposit screen. */
   getPaymentDetails() {
-    return getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
+    return getPlatformBankDetails(this.prisma);
   }
 
   // ─────────────────────────── helpers ───────────────────────────
@@ -537,7 +561,6 @@ export class DepositEscrowService {
     });
   }
 
-  /** Notify a manufacturer's owning user (TraderProfile → userId). */
   /**
    * The order is funded, so it can now be offered to manufacturers.
    *
@@ -555,13 +578,14 @@ export class DepositEscrowService {
     }
   }
 
-  private async notifyManufacturer(manufacturerId: string, title: string, message: string, link: string) {
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { id: manufacturerId },
-      select: { userId: true },
+  /**
+   * Notify a manufacturer. The trader portal reads notifications by traderId
+   * (TraderProfile id), not by the owning user's id.
+   */
+  private async notifyManufacturer(manufacturerId: string | null, title: string, message: string, link: string) {
+    if (!manufacturerId) return;
+    await this.prisma.notification.create({
+      data: { traderId: manufacturerId, type: 'ORDER_STATUS_CHANGED', title, message, link },
     });
-    if (trader?.userId) {
-      await this.notify(trader.userId, title, message, link);
-    }
   }
 }

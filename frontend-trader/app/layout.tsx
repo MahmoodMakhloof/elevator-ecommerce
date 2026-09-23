@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Inter, Tajawal } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { I18nProvider } from "@/lib/i18n";
+import { LOCALE_COOKIE, dirFor, isLocale, type Locale } from "@/lib/i18n/types";
+import { THEME_INIT_SCRIPT } from "@/lib/theme-constants";
 import "./globals.css";
 
+// Same font pairing as frontend-client (Tajawal for Arabic, Inter for Latin).
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
@@ -13,31 +17,46 @@ const inter = Inter({
 const tajawal = Tajawal({
   variable: "--font-tajawal",
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "700"]
+  weight: ["400", "500", "700"],
 });
 
-export const metadata: Metadata = {
-  // Private dashboard — never indexable.
-  robots: { index: false, follow: false },
-  title: "Trader Dashboard - Montra",
-  description: "Manage your products, orders, and grow your business",
-};
+async function getServerLocale(): Promise<Locale> {
+  const value = (await cookies()).get(LOCALE_COOKIE)?.value;
+  return isLocale(value) ? value : "ar";
+}
 
-export default function RootLayout({
+export async function generateMetadata(): Promise<Metadata> {
+  const isEn = (await getServerLocale()) === "en";
+  return {
+    title: isEn ? "Montra — Supplier portal" : "مونترا — بوابة الموردين",
+    description: isEn
+      ? "Follow your orders, prices and your account with the platform."
+      : "تابع طلباتك وأسعارك وحسابك مع المنصة.",
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getServerLocale();
+
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <body
-        className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}
-      >
-        <I18nProvider>
-          <AuthProvider>
-            {children}
-          </AuthProvider>
-          <Toaster position="top-center" />
+    <html lang={locale} dir={dirFor(locale)} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}>
+        <I18nProvider initialLocale={locale}>
+          <AuthProvider>{children}</AuthProvider>
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              className: "!bg-popover !text-popover-foreground !border !border-border !shadow-lg !rounded-md !text-sm",
+            }}
+          />
         </I18nProvider>
       </body>
     </html>

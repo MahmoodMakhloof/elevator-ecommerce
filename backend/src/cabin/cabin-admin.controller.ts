@@ -148,16 +148,18 @@ export class CabinAdminController {
 
   @Post('orders/:id/cancel')
   @ApiOperation({
-    summary: 'Cancel a cabin order no factory has taken yet',
+    summary: 'Cancel a cabin order, before or after a factory has taken it',
     description:
-      'The only way to cancel an order between payment and assignment — until a ' +
-      'factory accepts, there is nobody else who can. The deposit stays refundable.',
+      'Before a factory accepts, the deposit is always refundable and outcome may be ' +
+      'omitted. Once a factory has taken the job, outcome is required: REFUND the ' +
+      'customer, or FORFEIT the deposit to the factory when the customer is at fault. ' +
+      'The transfer itself is then recorded via refund-deposit / forfeit-deposit.',
   })
-  cancelUnassignedOrder(
+  cancelOrder(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelCabinOrderDto,
   ) {
-    return this.assignment.cancelUnassigned(id, dto.reason);
+    return this.assignment.adminCancel(id, dto.reason, dto.outcome);
   }
 
   // ── Cabin factories ──
@@ -241,7 +243,13 @@ export class CabinAdminController {
   }
 
   @Patch('orders/:id/settle-deposit')
-  @ApiOperation({ summary: 'Settle deposit to manufacturer after delivery (deposit − dues)' })
+  @ApiOperation({
+    summary: 'Settle deposit to manufacturer after delivery (deposit − dues)',
+    description:
+      'Admin only. DELIVERED is set by the factory itself, so confirm with the customer ' +
+      'that the cabin arrived as ordered before settling — there is no automatic ' +
+      'customer-dispute hold on cabin orders.',
+  })
   settleDeposit(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
@@ -251,7 +259,7 @@ export class CabinAdminController {
   }
 
   @Patch('orders/:id/refund-deposit')
-  @ApiOperation({ summary: 'Refund deposit to customer (cancelled before manufacturing)' })
+  @ApiOperation({ summary: 'Refund deposit to customer (any cancellation whose outcome is REFUND)' })
   refundDeposit(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
@@ -261,7 +269,7 @@ export class CabinAdminController {
   }
 
   @Patch('orders/:id/forfeit-deposit')
-  @ApiOperation({ summary: 'Forfeit deposit to manufacturer (cancelled after manufacturing started)' })
+  @ApiOperation({ summary: 'Forfeit deposit to manufacturer (admin cancelled with outcome FORFEIT)' })
   forfeitDeposit(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,

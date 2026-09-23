@@ -11,8 +11,10 @@ import { ForbiddenException, BadRequestException } from '@nestjs/common';
 describe('DeliveryNotesService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let service: DeliveryNotesService;
+  let subOrdersService: { updateSubOrderStatus: jest.Mock };
 
   beforeEach(() => {
+    subOrdersService = { updateSubOrderStatus: jest.fn().mockResolvedValue({}) };
     prisma = createMockPrisma([
       'deliveryNote',
       'subOrder',
@@ -23,8 +25,9 @@ describe('DeliveryNotesService', () => {
     ]);
     service = new DeliveryNotesService(
       prisma as any,
-      {} as any, // CommissionService — unused on these paths
+      { checkCreditLimit: jest.fn() } as any, // CommissionService — only the post-commit credit check
       {} as any, // SettingsService — unused on these paths
+      { get: jest.fn(() => subOrdersService) } as any, // ModuleRef -> SubOrdersService
     );
   });
 
@@ -305,6 +308,24 @@ describe('DeliveryNotesService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
+    it('refuses to confirm a note whose SubOrder is not out for delivery (ASSIGNED)', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'PENDING',
+        subOrderId: 'so-1',
+        deliveredBy: 'trader-1',
+        subOrder: { id: 'so-1', trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
+      });
+      prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-1', userId: 'user-trader-1' });
+      prisma.subOrder.findUnique.mockResolvedValueOnce({ status: 'ASSIGNED', traderId: 'trader-1' });
+
+      await expect(
+        service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-trader-1', role: 'TRADER' }),
+      ).rejects.toThrow(/must be SHIPPED/i);
+      expect(subOrdersService.updateSubOrderStatus).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('confirms a SubOrder note: one transaction, links the existing commission, no duplicate accrual', async () => {
       prisma.deliveryNote.findUnique.mockResolvedValue({
         id: 'dn-1',
@@ -316,7 +337,9 @@ describe('DeliveryNotesService', () => {
         subOrder: { id: 'so-1', trader: {} },
       });
       prisma.deliveryNote.update.mockResolvedValue({ id: 'dn-1', status: 'CONFIRMED' });
-      prisma.subOrder.update.mockResolvedValue({});
+      prisma.subOrder.findUnique
+        .mockResolvedValueOnce({ status: 'SHIPPED', traderId: 'trader-1' })
+        .mockResolvedValueOnce({ status: 'DELIVERED' });
       // A commission already exists -> takes the link/backfill branch, never accrues.
       prisma.commissionRecord.findFirst.mockResolvedValue({
         id: 'cr-1',
@@ -331,13 +354,15 @@ describe('DeliveryNotesService', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.commissionRecord.create).not.toHaveBeenCalled();
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
-      // SubOrder note -> sub-order marked DELIVERED.
-      expect(prisma.subOrder.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'so-1' },
-          data: { status: 'DELIVERED' },
-        }),
+      // SubOrder note -> delivered through the sub-orders delivery path, never
+      // by a raw status flip.
+      expect(subOrdersService.updateSubOrderStatus).toHaveBeenCalledWith(
+        'so-1',
+        'trader-1',
+        'DELIVERED',
+        'user-1',
       );
+      expect(prisma.subOrder.update).not.toHaveBeenCalled();
       expect(result.commissionRecord.id).toBe('cr-1');
     });
   });

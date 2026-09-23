@@ -1,20 +1,42 @@
 "use client";
 
-import { printHtmlDocument } from "@/lib/print";
-
-import { useState, useEffect, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import * as React from "react";
+import { useParams } from "next/navigation";
+import { toast } from "react-hot-toast";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  AlertCircle,
+  Ban,
+  Check,
+  CheckCircle2,
+  FileText,
+  History,
+  Package,
+  PackageCheck,
+  Printer,
+  Truck,
+  TriangleAlert,
+  User,
+  Wallet,
+} from "lucide-react";
+
+import { RoleGate } from "@/components/RoleGate";
+import {
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  Interpolated,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  StatusBadge,
+  getStatusLabel,
+  type ResponsiveColumn,
+} from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -23,672 +45,611 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { apiClient } from "@/lib/api/client";
-import { toast } from "react-hot-toast";
+import { Label } from "@/components/ui/label";
+import { ButtonLoading } from "@/components/ui/loading";
 import {
-  Loader2,
-  Package,
-  User,
-  DollarSign,
-  ArrowLeft,
-  CheckCircle,
-  FileText,
-  Printer,
-  Phone,
-  Mail,
-  MapPin,
-  StickyNote,
-  AlertTriangle,
-  Calendar,
-} from "lucide-react";
-import Link from "next/link";
-import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
+import { interpolate, useI18n } from "@/lib/i18n";
+import { printHtmlDocument } from "@/lib/print";
+import {
+  DELIVERY_FAILURE_CODES,
+  PROJECT_ORDER_STEPS,
+  canCancelProjectOrder,
+  canPrintDeliveryNote,
+  canReportDeliveryFailure,
+  enumLabel,
+  formatAddress,
+  getNextProjectOrderStatus,
+  getProjectOrderProgress,
+  isDeliveryFailureValid,
+  lineSupplierPrice,
+  lineSupplierSubtotal,
+  localizedName,
+  orderAmountOwed,
+  orderAmountToCollect,
+  parseDeliveryFailure,
+  readableCancellationReason,
+} from "@/lib/projects";
+import type {
+  DeliveryFailureCode,
+  ProjectOrderDetail,
+  ProjectOrderLine,
+  ProjectOrderStatus,
+} from "@/lib/types/projects";
+import { cn, formatNumber } from "@/lib/utils";
 
-// --- Configuration Maps ---
-const statusColors: Record<string, string> = {
-  PENDING: "bg-yellow-500",
-  CONFIRMED: "bg-blue-500",
-  ASSIGNED: "bg-orange-500",
-  SHIPPED: "bg-purple-500",
-  DELIVERED: "bg-indigo-500",
-  DELIVERY_FAILED: "bg-red-600",
-  CANCELLED: "bg-gray-500",
-};
+import { OrderTimeline } from "../../projects/_components/order-timeline";
 
-const getStatusLabels = (locale: 'ar' | 'en'): Record<string, string> => ({
-  PENDING: locale === 'ar' ? "قيد الانتظار" : "Pending",
-  CONFIRMED: locale === 'ar' ? "مؤكد" : "Confirmed",
-  ASSIGNED: locale === 'ar' ? "مُسند" : "Assigned",
-  SHIPPED: locale === 'ar' ? "تم الشحن" : "Shipped",
-  DELIVERED: locale === 'ar' ? "تم التوصيل" : "Delivered",
-  DELIVERY_FAILED: locale === 'ar' ? "فشل التسليم" : "Delivery Failed",
-  CANCELLED: locale === 'ar' ? "ملغي" : "Cancelled",
-});
-
-const nextStatusOptions: Record<string, string[]> = {
-  PENDING: ["CONFIRMED"],
-  CONFIRMED: ["SHIPPED"],
-  ASSIGNED: ["SHIPPED"],
-  SHIPPED: ["DELIVERED"],
-};
-
-// Visual Stepper Order
-const orderSteps = ["PENDING", "CONFIRMED", "ASSIGNED", "SHIPPED", "DELIVERED"];
+type StatusAction = "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
 export default function ProjectOrderDetailsPage() {
-  const params = useParams();
-  const router = useRouter();
-  const { locale, t: i18nT } = useI18n();
-  const t = i18nT.projects;
-  const tOrders = i18nT.orders;
-  const tCommon = i18nT.common;
-  const statusLabels = getStatusLabels(locale);
-  const [projectOrder, setProjectOrder] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState<string>("");
-  const [showStatusDialog, setShowStatusDialog] = useState(false);
-  const [showDeliveryFailureDialog, setShowDeliveryFailureDialog] = useState(false);
-  const [deliveryFailureReason, setDeliveryFailureReason] = useState<string>("");
-  const [deliveryFailureNotes, setDeliveryFailureNotes] = useState<string>("");
-  const [generatingInvoice, setGeneratingInvoice] = useState(false);
-  const [generatingDeliveryNote, setGeneratingDeliveryNote] = useState(false);
+  return (
+    <RoleGate allow={["TRADER"]}>
+      <ProjectOrderDetail />
+    </RoleGate>
+  );
+}
 
-  const fetchProjectOrder = async () => {
+function ProjectOrderDetail() {
+  const { t } = useI18n();
+  const p = t.projects;
+  const params = useParams<{ id: string }>();
+  const id = params?.id;
+
+  const [order, setOrder] = React.useState<ProjectOrderDetail | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [action, setAction] = React.useState<StatusAction | null>(null);
+  const [failureOpen, setFailureOpen] = React.useState(false);
+  const [printing, setPrinting] = React.useState<"invoice" | "deliveryNote" | null>(null);
+
+  const load = React.useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      const data = await apiClient.getProjectOrder(params.id as string);
-      setProjectOrder(data);
-      setSelectedStatus(data.status);
-    } catch (error: any) {
-      console.error("Error fetching ProjectOrder:", error);
-      toast.error(t.loadOrderError);
-      router.push("/dashboard/projects");
+      setOrder(await apiClient.getProjectOrder(id));
+    } catch (err) {
+      setError(err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
-  useEffect(() => {
-    if (params.id) {
-      fetchProjectOrder();
-    }
-  }, [params.id]);
+  React.useEffect(() => {
+    void load();
+  }, [load]);
 
-  // --- Calculations (Memoized) ---
-  const orderFinancials = useMemo(() => {
-    if (!projectOrder?.items) return { totalSupplier: 0, totalMargin: 0, totalFinal: 0, shippingCost: 0 };
+  if (loading && !order) return <LoadingState variant="detail" />;
 
-    const totals = projectOrder.items.reduce(
-      (acc: any, item: any) => {
-        const quantity = item.quantity || 0;
-        const unitPrice = item.unitPrice || 0;
-        const sellingPrice = item.sellingPrice || unitPrice;
-        
-        const itemSupplierTotal = unitPrice * quantity;
-        const itemSellingTotal = sellingPrice * quantity;
-        const itemMargin = itemSellingTotal - itemSupplierTotal;
-
-        acc.totalSupplier += itemSupplierTotal;
-        acc.totalMargin += itemMargin;
-        acc.totalFinal += itemSellingTotal;
-        return acc;
-      },
-      { totalSupplier: 0, totalMargin: 0, totalFinal: 0 }
-    );
-
-    totals.shippingCost = projectOrder.shippingCost || 0;
-    totals.totalFinal += totals.shippingCost;
-
-    return totals;
-  }, [projectOrder]);
-
-  // --- Handlers ---
-
-  const handleStatusUpdate = async () => {
-    if (!projectOrder || !selectedStatus) return;
-    setUpdating(true);
-    try {
-      await apiClient.updateProjectOrderStatus(projectOrder.id, selectedStatus);
-      toast.success(t.statusUpdated);
-      setShowStatusDialog(false);
-      await fetchProjectOrder();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || t.statusUpdateError);
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  const handleReportDeliveryFailure = async () => {
-    if (!projectOrder || !deliveryFailureReason) return;
-    setUpdating(true);
-    try {
-      await apiClient.reportProjectOrderDeliveryFailure(
-        projectOrder.id,
-        deliveryFailureReason,
-        deliveryFailureNotes || undefined
-      );
-      toast.success(t.failureReportSuccess);
-      setShowDeliveryFailureDialog(false);
-      setDeliveryFailureReason("");
-      setDeliveryFailureNotes("");
-      await fetchProjectOrder();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || t.failureReportError);
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  const handlePrintOrderDetails = async () => {
-    if (!projectOrder) return;
-    setGeneratingInvoice(true);
-    try {
-      const html = await apiClient.getProjectOrderInvoiceHTML(projectOrder.id);
-      printHtml(html);
-    } catch (error) {
-      toast.error(t.printInvoiceError);
-    } finally {
-      setGeneratingInvoice(false);
-    }
-  };
-
-  const handlePrintDeliveryNote = async () => {
-    if (!projectOrder) return;
-    setGeneratingDeliveryNote(true);
-    try {
-      // Logic: Try generate first, then fetch HTML
-      try {
-        const res = await apiClient.generateProjectOrderDeliveryNote(projectOrder.id);
-        if (res.html) printHtml(res.html);
-        else {
-          const html = await apiClient.getProjectOrderDeliveryNoteHTML(projectOrder.id);
-          printHtml(html);
-        }
-      } catch (e) {
-        // If generate fails, try direct fetch
-        const html = await apiClient.getProjectOrderDeliveryNoteHTML(projectOrder.id);
-        printHtml(html);
-      }
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || t.printDeliveryNoteError;
-      toast.error(msg);
-    } finally {
-      setGeneratingDeliveryNote(false);
-    }
-  };
-
-  const printHtml = printHtmlDocument;
-
-  const formatAddress = (address: any): string => {
-    if (!address) return "";
-    if (typeof address === "string") return address;
-    if (typeof address === "object") {
-      return [address.street, address.city, address.governorate, address.postalCode]
-        .filter(Boolean)
-        .join(", ");
-    }
-    return "";
-  };
-
-  // --- Render Helpers ---
-
-  if (loading) {
+  if (error || !order) {
+    const notFound = getErrorStatus(error) === 404 || getErrorStatus(error) === 403;
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-muted-foreground">{t.loadingOrderData}</p>
+      <div>
+        <PageHeader title={p.projectLabel} backHref="/dashboard/projects" backLabel={p.backToProjects} />
+        <ErrorState
+          error={error}
+          description={notFound ? p.orderNotFound : p.loadOrderError}
+          onRetry={notFound ? undefined : load}
+        />
       </div>
     );
   }
 
-  if (!projectOrder) return null;
+  const next = getNextProjectOrderStatus(order.status);
+  const projectId = order.project?.id ?? order.projectId;
+  const backHref = projectId ? `/dashboard/projects/${projectId}` : "/dashboard/projects";
+  // The project name is customer-typed and often Latin — isolate it so the
+  // Arabic label around it keeps its direction.
+  const backLabel = order.project?.name ? (
+    <Interpolated template={p.backToProject} values={{ name: order.project.name }} />
+  ) : (
+    p.backToProjects
+  );
 
-  const nextStatus = nextStatusOptions[projectOrder.status]?.[0];
-  const canUpdateStatus = !!nextStatus;
-  const currentStepIndex = orderSteps.indexOf(projectOrder.status);
-  const isFailed = ["DELIVERY_FAILED", "CANCELLED"].includes(projectOrder.status);
+  const runStatusChange = async (status: StatusAction, reason?: string) => {
+    await apiClient.updateProjectOrderStatus(order.id, status as ProjectOrderStatus, reason);
+    toast.success(p.statusUpdated[status]);
+    await load();
+  };
+
+  const print = async (kind: "invoice" | "deliveryNote") => {
+    setPrinting(kind);
+    const fallback = kind === "invoice" ? p.printInvoiceError : p.printDeliveryNoteError;
+    try {
+      const html =
+        kind === "invoice"
+          ? await apiClient.getProjectOrderInvoiceHTML(order.id)
+          : await apiClient.getProjectOrderDeliveryNoteHTML(order.id);
+      if (typeof html !== "string" || !html) {
+        toast.error(fallback);
+        return;
+      }
+      const opened = await printHtmlDocument(html);
+      if (!opened) toast.error(p.printBlocked);
+      if (kind === "deliveryNote" && !order.deliveryNote) void load();
+    } catch (err) {
+      toast.error(getErrorMessage(err, t, fallback));
+    } finally {
+      setPrinting(null);
+    }
+  };
+
+  const nextActionMeta: Record<Exclude<StatusAction, "CANCELLED">, { label: string; icon: React.ReactNode }> = {
+    CONFIRMED: { label: p.actions.confirm, icon: <Check /> },
+    SHIPPED: { label: p.actions.ship, icon: <Truck /> },
+    DELIVERED: { label: p.actions.deliver, icon: <PackageCheck /> },
+  };
+  const nextAction = next as Exclude<StatusAction, "CANCELLED"> | null;
+
+  const dialogCopy: Record<StatusAction, { title: string; description: string; confirm: string }> = {
+    CONFIRMED: { title: p.confirmDialog.confirmTitle, description: p.confirmDialog.confirmDescription, confirm: p.actions.confirm },
+    SHIPPED: { title: p.confirmDialog.shipTitle, description: p.confirmDialog.shipDescription, confirm: p.actions.ship },
+    DELIVERED: { title: p.confirmDialog.deliverTitle, description: p.confirmDialog.deliverDescription, confirm: p.actions.deliver },
+    CANCELLED: { title: p.confirmDialog.cancelTitle, description: p.confirmDialog.cancelDescription, confirm: p.actions.cancel },
+  };
+
+  const actions = (
+    <>
+      {canCancelProjectOrder(order.status) ? (
+        <Button
+          variant="outline"
+          className="text-destructive hover:border-destructive/40 hover:text-destructive"
+          onClick={() => setAction("CANCELLED")}
+        >
+          <Ban aria-hidden="true" />
+          {p.actions.cancel}
+        </Button>
+      ) : null}
+      {canReportDeliveryFailure(order.status) ? (
+        <Button variant="outline" onClick={() => setFailureOpen(true)}>
+          <TriangleAlert aria-hidden="true" />
+          {p.actions.reportFailure}
+        </Button>
+      ) : null}
+      {nextAction ? (
+        <Button variant="electric" onClick={() => setAction(nextAction)}>
+          {nextActionMeta[nextAction].icon}
+          {nextActionMeta[nextAction].label}
+        </Button>
+      ) : null}
+    </>
+  );
+
+  const hasActions = Boolean(nextAction) || canCancelProjectOrder(order.status);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-10">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between bg-white p-6 rounded-xl border shadow-sm">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Button variant="ghost" size="icon" asChild className="h-8 w-8 -mr-2">
-              <Link href="/dashboard/projects">
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Badge variant="outline" className="text-muted-foreground">
-              {t.projectOrderNumber} #{projectOrder.id.slice(0, 8)}
-            </Badge>
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader
+        title={
+          <>
+            {p.orderTitle}{" "}
+            <bdi dir="ltr" className="numeric">
+              {order.orderNumber}
+            </bdi>
+          </>
+        }
+        description={
+          order.project?.name ? (
+            <>
+              {p.projectLabel}: <bdi>{order.project.name}</bdi>
+            </>
+          ) : undefined
+        }
+        backHref={backHref}
+        backLabel={backLabel}
+        meta={<StatusBadge kind="projectOrder" status={order.status} />}
+        actions={hasActions ? actions : undefined}
+      />
+
+      <div className="flex flex-col gap-4">
+        <Section>
+          <ProgressStepper order={order} />
+        </Section>
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+            <ItemsSection order={order} />
+            <CustomerSection order={order} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t.orderNumber}: <span className="text-primary">{projectOrder.orderNumber}</span>
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
-            <Calendar className="h-3.5 w-3.5" />
-            {t.orderCreated}: {new Date(projectOrder.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <Badge className={cn("px-4 py-1.5 text-sm font-medium", statusColors[projectOrder.status])}>
-            {statusLabels[projectOrder.status] || projectOrder.status}
-          </Badge>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <MoneySection order={order} />
+
+            <Section title={p.timelineTitle} icon={<History />}>
+              <OrderTimeline order={order} />
+            </Section>
+
+            <Section title={p.documentsTitle} icon={<FileText />}>
+              <div className="flex flex-col gap-2">
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => print("invoice")}
+                  disabled={printing !== null}
+                >
+                  {printing === "invoice" ? <ButtonLoading /> : <Printer aria-hidden="true" />}
+                  {p.printInvoice}
+                </Button>
+                {canPrintDeliveryNote(order.status) ? (
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => print("deliveryNote")}
+                    disabled={printing !== null}
+                  >
+                    {printing === "deliveryNote" ? <ButtonLoading /> : <Printer aria-hidden="true" />}
+                    {p.printDeliveryNote}
+                  </Button>
+                ) : order.status === "PENDING" ? (
+                  <p className="text-xs text-muted-foreground">{p.deliveryNoteAfterConfirm}</p>
+                ) : null}
+                {order.deliveryNote?.deliveryNoteNumber ? (
+                  <p className="text-xs text-muted-foreground">
+                    {p.deliveryNoteLabel}{" "}
+                    <bdi dir="ltr">{order.deliveryNote.deliveryNoteNumber}</bdi>
+                  </p>
+                ) : null}
+              </div>
+            </Section>
+          </div>
         </div>
       </div>
 
-      {/* Progress Stepper (Only show if not failed/cancelled) */}
-      {!isFailed && currentStepIndex !== -1 && (
-        <Card>
-          <CardContent className="pt-6">
-            <div className="relative flex items-center justify-between w-full">
-              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-gray-100 -z-0" />
-              <div 
-                className="absolute right-0 top-1/2 -translate-y-1/2 h-1 bg-green-500 transition-all duration-500 -z-0"
-                style={{ width: `${(currentStepIndex / (orderSteps.length - 1)) * 100}%` }}
-              />
-              
-              {orderSteps.map((step, index) => {
-                const isCompleted = index <= currentStepIndex;
-                return (
-                  <div key={step} className="flex flex-col items-center gap-2 z-10 bg-white px-2">
-                    <div className={cn(
-                      "w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors",
-                      isCompleted ? "bg-green-500 border-green-500 text-white" : "bg-white border-gray-300 text-gray-300"
-                    )}>
-                      {isCompleted ? <CheckCircle className="h-5 w-5" /> : <div className="h-2.5 w-2.5 rounded-full bg-gray-300" />}
-                    </div>
-                    <span className={cn("text-xs font-medium", isCompleted ? "text-foreground" : "text-muted-foreground")}>
-                      {statusLabels[step]}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {action ? (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setAction(null);
+          }}
+          title={dialogCopy[action].title}
+          description={dialogCopy[action].description}
+          confirmLabel={dialogCopy[action].confirm}
+          cancelLabel={t.common.close}
+          tone={action === "CANCELLED" ? "destructive" : "default"}
+          reasonRequired={action === "CANCELLED"}
+          reasonLabel={p.confirmDialog.cancelReasonLabel}
+          reasonPlaceholder={p.confirmDialog.cancelReasonPlaceholder}
+          onConfirm={(reason) => runStatusChange(action, reason)}
+        />
+      ) : null}
 
-      {/* Action Bar */}
-      <Card className="bg-slate-50 border-slate-200">
-        <CardContent className="p-4 flex flex-wrap gap-3 items-center justify-end">
-          <span className="text-sm font-medium text-muted-foreground ml-auto">{t.quickActionsLabel}:</span>
-          
-          <Button 
-            variant="outline" 
-            onClick={handlePrintOrderDetails}
-            disabled={generatingInvoice}
-            className="bg-white"
-          >
-            {generatingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4 ml-2" />}
-            {t.printInvoiceBtn}
-          </Button>
-
-          <Button 
-            variant="outline"
-            onClick={handlePrintDeliveryNote}
-            disabled={generatingDeliveryNote || !["SHIPPED", "DELIVERED"].includes(projectOrder.status)}
-            className="bg-white"
-          >
-            {generatingDeliveryNote ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4 ml-2" />}
-            {t.deliveryNoteBtn}
-          </Button>
-
-          {canUpdateStatus && (
-            <Button 
-              onClick={() => {
-                setSelectedStatus(nextStatus);
-                setShowStatusDialog(true);
-              }}
-              className="bg-primary hover:bg-primary/90"
-            >
-              {t.updateStatusBtn}: {statusLabels[nextStatus]}
-            </Button>
-          )}
-
-          {projectOrder.status === "SHIPPED" && (
-            <Button 
-              variant="destructive"
-              onClick={() => setShowDeliveryFailureDialog(true)}
-            >
-              <AlertTriangle className="h-4 w-4 ml-2" />
-              {t.reportFailureBtn}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        
-        {/* Financial Details */}
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5 text-green-600" />
-              {t.financialSummary}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 gap-4">
-              <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-lg border border-blue-100">
-                <div>
-                  <p className="text-sm text-muted-foreground">{t.supplierDues}</p>
-                  <p className="text-xs text-blue-600 mt-1">{t.amountTransferred}</p>
-                </div>
-                <p className="text-2xl font-bold text-blue-700">
-                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(orderFinancials.totalSupplier)}
-                </p>
-              </div>
-
-              {projectOrder.status === "DELIVERED" && projectOrder.commissionAmount && (
-                <div className="flex items-center justify-between p-4 bg-purple-50/50 rounded-lg border border-purple-100">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm text-muted-foreground">{t.platformCommission}</p>
-                      {projectOrder.commissionAccrued && (
-                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                          {t.accrued}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-purple-600 mt-1">{t.totalMargin}</p>
-                  </div>
-                  <p className="text-2xl font-bold text-purple-700">
-                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(projectOrder.commissionAmount)}
-                  </p>
-                </div>
-              )}
-
-              {projectOrder.shippingCost > 0 && (
-                <div className="flex items-center justify-between p-4 bg-orange-50/50 rounded-lg border border-orange-100">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t.shippingCostLabel}</p>
-                    <p className="text-xs text-orange-600 mt-1">{t.deliveryExpenses}</p>
-                  </div>
-                  <p className="text-2xl font-bold text-orange-700">
-                    {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(projectOrder.shippingCost)}
-                  </p>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-lg border border-green-100 shadow-sm">
-                <div>
-                  <p className="text-sm font-medium text-gray-700">{t.orderTotalLabel}</p>
-                  <p className="text-xs text-green-600 mt-1">{t.customerPrice}</p>
-                </div>
-                <p className="text-3xl font-extrabold text-green-700">
-                  {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(projectOrder.total)}
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t pt-4">
-              <h4 className="text-sm font-medium mb-3">{t.trackingHistory}</h4>
-              <div className="space-y-2 text-sm">
-                {projectOrder.shippedAt && (
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>{t.shippedOn}</span>
-                    <span>{new Date(projectOrder.shippedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span>
-                  </div>
-                )}
-                {projectOrder.deliveredAt && (
-                  <div className="flex justify-between text-green-600 font-medium">
-                    <span>{t.deliveredOn}</span>
-                    <span>{new Date(projectOrder.deliveredAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span>
-                  </div>
-                )}
-                {projectOrder.deliveryFailedAt && (
-                  <div className="flex justify-between text-red-600 font-medium">
-                    <span>{t.deliveryFailedOn}</span>
-                    <span>{new Date(projectOrder.deliveryFailedAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US')}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Customer Info */}
-        <Card className="h-full">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center">
-                <User className="h-5 w-5 text-blue-600" />
-              </div>
-              {t.customerData}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-100">
-              <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center shadow-sm">
-                <User className="h-6 w-6 text-white" />
-              </div>
-              <div className="flex-1">
-                <p className="font-bold text-lg text-gray-900">{projectOrder.user?.name || t.notAvailable}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{t.customerInformation}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {projectOrder.user?.phone && (
-                <div className="p-3 bg-green-50 rounded-lg border border-green-100 hover:bg-green-100/50 transition-colors">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Phone className="h-4 w-4 text-green-600" />
-                    <span className="text-xs font-semibold text-green-800">{t.phoneNumber}</span>
-                  </div>
-                  <a 
-                    href={`tel:${projectOrder.user.phone}`}
-                    dir="ltr" 
-                    className="text-base font-bold text-green-700 hover:text-green-800 hover:underline block"
-                  >
-                    {projectOrder.user.phone}
-                  </a>
-                  <p className="text-xs text-green-600 mt-1">{tOrders.clickToCall}</p>
-                </div>
-              )}
-              {projectOrder.user?.email && (
-                <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100/50 transition-colors">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Mail className="h-4 w-4 text-blue-600" />
-                    <span className="text-xs font-semibold text-blue-800">{t.emailAddress}</span>
-                  </div>
-                  <a 
-                    href={`mailto:${projectOrder.user.email}`}
-                    className="text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline block truncate"
-                  >
-                    {projectOrder.user.email}
-                  </a>
-                  <p className="text-xs text-blue-600 mt-1">{tOrders.clickToEmail}</p>
-                </div>
-              )}
-            </div>
-
-            {formatAddress(projectOrder.shippingAddress) && (
-              <div className="p-4 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg border-2 border-orange-200 shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 rounded-full bg-orange-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <MapPin className="h-5 w-5 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-orange-900 mb-2 flex items-center gap-2">
-                      <span>{t.deliveryAddressLabel}</span>
-                      <a 
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(projectOrder.shippingAddress))}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-orange-600 hover:text-orange-700 hover:underline flex items-center gap-1"
-                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                      >
-                        <MapPin className="h-3 w-3" />
-                        {t.openMaps}
-                      </a>
-                    </p>
-                    <p className="text-sm text-gray-800 leading-relaxed font-medium">
-                      {formatAddress(projectOrder.shippingAddress)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {projectOrder.notes && (
-              <div className="p-4 bg-gradient-to-br from-yellow-50 to-amber-50 rounded-lg border-2 border-yellow-200 shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 rounded-full bg-yellow-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <StickyNote className="h-5 w-5 text-white" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-yellow-900 mb-2">{t.customerNotesLabel}</p>
-                    <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">{projectOrder.notes}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            {projectOrder.paymentMethod && (
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-slate-600" />
-                    <span className="text-sm font-medium text-slate-700">{t.paymentMethodLabel}</span>
-                  </div>
-                  <Badge variant="outline" className="font-semibold">
-                    {projectOrder.paymentMethod === "CASH_ON_DELIVERY" ? t.cashOnDelivery : t.electronicPayment}
-                  </Badge>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Items List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Package className="h-5 w-5 text-primary" />
-            {t.productDetailsLabel}
-          </CardTitle>
-          <CardDescription>{t.productsCount}: {projectOrder.items?.length || 0}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border overflow-hidden">
-            <table className="w-full text-sm text-right">
-              <thead className="bg-gray-50 border-b">
-                <tr>
-                  <th className="p-3 font-medium text-muted-foreground">{t.productName}</th>
-                  <th className="p-3 font-medium text-muted-foreground">{t.quantityLabel}</th>
-                  <th className="p-3 font-medium text-muted-foreground">{t.supplierPriceUnit}</th>
-                  <th className="p-3 font-medium text-muted-foreground">{t.sellingPriceUnit}</th>
-                  <th className="p-3 font-medium text-muted-foreground">{t.totalAmount}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {projectOrder.items?.map((item: any, i: number) => {
-                  const qty = item.quantity || 0;
-                  const supplierPrice = item.unitPrice || 0;
-                  const sellPrice = item.sellingPrice || supplierPrice;
-                  const total = sellPrice * qty;
-
-                  return (
-                    <tr key={item.id || i} className="hover:bg-gray-50/50">
-                      <td className="p-3">
-                        <p className="font-medium text-gray-900">{item.item?.name || item.item?.nameAr || item.name}</p>
-                        <p className="text-xs text-muted-foreground">{t.skuLabel}: {item.item?.sku || "N/A"}</p>
-                      </td>
-                      <td className="p-3 font-medium">{qty}</td>
-                      <td className="p-3 text-blue-600">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(supplierPrice)}
-                      </td>
-                      <td className="p-3">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(sellPrice)}
-                      </td>
-                      <td className="p-3 font-bold text-green-600">
-                        {new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(total)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* --- Dialogs --- */}
-
-      {/* Status Update Dialog */}
-      <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t.updateStatusTitle}</DialogTitle>
-            <DialogDescription>
-              {t.statusChangeConfirm} <span className="font-bold text-primary">{statusLabels[selectedStatus]}</span>.
-              {t.areSure}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setShowStatusDialog(false)}>{tCommon.cancel}</Button>
-            <Button onClick={handleStatusUpdate} disabled={updating} className="bg-primary">
-              {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
-              {t.confirmUpdateBtn}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delivery Failure Dialog */}
-      <Dialog open={showDeliveryFailureDialog} onOpenChange={setShowDeliveryFailureDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="text-red-600 flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              {t.reportFailureTitle}
-            </DialogTitle>
-            <DialogDescription>
-              {t.reportFailureDesc}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t.mainReasonLabel}</label>
-              <Select value={deliveryFailureReason} onValueChange={setDeliveryFailureReason}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t.selectFailureReason} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="CUSTOMER_UNREACHABLE">{tOrders.customerUnreachable}</SelectItem>
-                  <SelectItem value="CUSTOMER_REFUSED">{tOrders.customerRefused}</SelectItem>
-                  <SelectItem value="WRONG_ADDRESS">{tOrders.wrongAddress}</SelectItem>
-                  <SelectItem value="DAMAGED_ITEMS">{tOrders.damagedItems}</SelectItem>
-                  <SelectItem value="OTHER">{tOrders.otherReason}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t.additionalNotesLabel}</label>
-              <Textarea 
-                placeholder={t.writeMoreDetails}
-                value={deliveryFailureNotes}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDeliveryFailureNotes(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeliveryFailureDialog(false)}>{tCommon.cancel}</Button>
-            <Button variant="destructive" onClick={handleReportDeliveryFailure} disabled={updating || !deliveryFailureReason}>
-              {updating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
-              {t.confirmFailureBtn}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      <DeliveryFailureDialog
+        open={failureOpen}
+        onOpenChange={setFailureOpen}
+        onSubmit={async (code, notes) => {
+          await apiClient.reportProjectOrderDeliveryFailure(order.id, code, notes || undefined);
+          toast.success(p.failureDialog.success);
+          await load();
+        }}
+      />
     </div>
+  );
+}
+
+function ProgressStepper({ order }: { order: ProjectOrderDetail }) {
+  const { t } = useI18n();
+  const p = t.projects;
+  const { currentIndex, cancelled } = getProjectOrderProgress(order);
+  const failure = parseDeliveryFailure(order.deliveryFailureReason);
+  const failed = Boolean(order.deliveryFailedAt || failure);
+  const cancelReason = readableCancellationReason(order.cancellationReason);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ol aria-label={p.progressLabel} className="grid grid-cols-4 gap-1">
+        {PROJECT_ORDER_STEPS.map((step, index) => {
+          const done = index < currentIndex || (!cancelled && index === currentIndex && step === "DELIVERED");
+          const current = !cancelled && index === currentIndex && step !== "DELIVERED";
+          const reached = index <= currentIndex;
+          return (
+            <li
+              key={step}
+              aria-current={current ? "step" : undefined}
+              className="relative flex flex-col items-center gap-2 text-center"
+            >
+              {index > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute top-4 h-0.5 -translate-y-1/2",
+                    reached && !cancelled ? "bg-primary" : reached ? "bg-muted-foreground/40" : "bg-border",
+                  )}
+                  style={{ insetInlineEnd: "calc(50% + 1rem)", width: "calc(100% - 1.75rem)" }}
+                />
+              ) : null}
+              <span
+                className={cn(
+                  "relative z-10 flex size-8 items-center justify-center rounded-full border-2 text-xs font-semibold [&_svg]:size-4",
+                  done && !cancelled && "border-primary bg-primary text-primary-foreground",
+                  current && "border-primary bg-accent text-accent-foreground",
+                  cancelled && reached && "border-muted-foreground/40 bg-muted text-muted-foreground",
+                  !reached && "border-border bg-card text-muted-foreground",
+                )}
+              >
+                {done && !cancelled ? <Check aria-hidden="true" /> : <span className="numeric">{index + 1}</span>}
+              </span>
+              <span
+                className={cn(
+                  "text-xs font-medium sm:text-sm",
+                  current || (done && !cancelled) ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {p.steps[step]}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {cancelled ? (
+        <div
+          role="status"
+          className={cn(
+            "flex items-start gap-2.5 rounded border px-3 py-2.5 text-sm",
+            failed
+              ? "border-destructive/30 bg-destructive-soft text-destructive"
+              : "border-border bg-muted text-foreground",
+          )}
+        >
+          {failed ? (
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          )}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-semibold">{failed ? p.deliveryFailedTitle : p.cancelledTitle}</span>
+            {failed && failure ? (
+              <span className="break-words text-foreground">
+                {[failure.code ? enumLabel(p.failureReasons, failure.code) : "", failure.notes]
+                  .filter(Boolean)
+                  .join(" — ")}
+              </span>
+            ) : !failed && cancelReason ? (
+              <span className="break-words">{cancelReason}</span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ItemsSection({ order }: { order: ProjectOrderDetail }) {
+  const { t, locale } = useI18n();
+  const p = t.projects;
+
+  const columns: ResponsiveColumn<ProjectOrderLine>[] = [
+    {
+      key: "item",
+      header: p.item,
+      cell: (line) => localizedName(line.item, locale) || t.common.notAvailable,
+      mobile: "title",
+    },
+    {
+      key: "quantity",
+      header: p.quantity,
+      cell: (line) => <span className="numeric">{formatNumber(line.quantity, locale)}</span>,
+    },
+    {
+      key: "price",
+      header: p.unitPrice,
+      cell: (line) => {
+        const price = lineSupplierPrice(line);
+        return price === null ? t.common.notAvailable : <Money amount={price} />;
+      },
+      className: "text-end",
+    },
+    {
+      key: "subtotal",
+      header: p.subtotal,
+      cell: (line) => {
+        const subtotal = lineSupplierSubtotal(line);
+        return subtotal === null ? t.common.notAvailable : <Money amount={subtotal} />;
+      },
+      className: "text-end",
+    },
+  ];
+
+  return (
+    <Section
+      title={p.itemsTitle}
+      description={interpolate(p.linesCount, { count: formatNumber(order.items?.length ?? 0, locale) })}
+      icon={<Package />}
+    >
+      <ResponsiveTable
+        data={order.items ?? []}
+        columns={columns}
+        getRowKey={(line) => line.id}
+        empty={<EmptyState icon={<Package />} title={p.noItems} compact />}
+      />
+    </Section>
+  );
+}
+
+function CustomerSection({ order }: { order: ProjectOrderDetail }) {
+  const { t } = useI18n();
+  const p = t.projects;
+  const address = formatAddress(order.shippingAddress);
+  const user = order.user;
+  const rows = [
+    user?.name ? <InfoRow key="name" label={p.customerName} value={user.name} /> : null,
+    user?.phone ? <InfoRow key="phone" label={p.phone} value={user.phone} ltr copyable /> : null,
+    user?.email ? <InfoRow key="email" label={p.email} value={user.email} ltr copyable /> : null,
+    address ? <InfoRow key="address" label={p.deliveryAddress} value={address} stacked copyable /> : null,
+    order.paymentMethod ? (
+      <InfoRow
+        key="payment"
+        label={p.paymentMethod}
+        value={getStatusLabel(t, "paymentMethod", order.paymentMethod)}
+      />
+    ) : null,
+    order.notes ? <InfoRow key="notes" label={p.customerNotes} value={order.notes} stacked /> : null,
+  ].filter(Boolean);
+
+  return (
+    <Section title={p.customerTitle} icon={<User />}>
+      {rows.length > 0 ? (
+        <InfoList>{rows}</InfoList>
+      ) : (
+        <p className="text-sm text-muted-foreground">{p.noCustomerInfo}</p>
+      )}
+    </Section>
+  );
+}
+
+function MoneySection({ order }: { order: ProjectOrderDetail }) {
+  const { t } = useI18n();
+  const p = t.projects;
+  const owed = orderAmountOwed(order);
+  const collect = orderAmountToCollect(order);
+
+  return (
+    <Section title={p.moneyTitle} icon={<Wallet />}>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1 rounded-md bg-success-soft p-4">
+          <span className="flex items-center gap-1.5 text-sm font-medium text-success">
+            <CheckCircle2 className="size-4" aria-hidden="true" />
+            {p.amountOwed}
+          </span>
+          <Money amount={owed} className="text-2xl font-bold text-foreground" />
+          <span className="text-xs text-muted-foreground">{p.amountOwedHint}</span>
+        </div>
+        {collect !== null ? (
+          <div className="flex flex-col gap-1 rounded-md border border-border p-4">
+            <span className="text-sm font-medium text-muted-foreground">{p.amountToCollect}</span>
+            <Money amount={collect} className="text-xl font-bold text-foreground" />
+            <span className="text-xs text-muted-foreground">{p.amountToCollectHint}</span>
+          </div>
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
+function DeliveryFailureDialog({
+  open,
+  onOpenChange,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (code: DeliveryFailureCode, notes: string) => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const f = t.projects.failureDialog;
+  const [code, setCode] = React.useState<DeliveryFailureCode | "">("");
+  const [notes, setNotes] = React.useState("");
+  const [touched, setTouched] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const notesId = React.useId();
+  const reasonId = React.useId();
+
+  React.useEffect(() => {
+    if (open) {
+      setCode("");
+      setNotes("");
+      setTouched(false);
+      setPending(false);
+      setError(null);
+    }
+  }, [open]);
+
+  const valid = isDeliveryFailureValid(code, notes);
+  const notesMissing = code === "OTHER" && !notes.trim();
+
+  const submit = async () => {
+    setTouched(true);
+    if (!valid || !code) return;
+    setPending(true);
+    setError(null);
+    try {
+      await onSubmit(code, notes.trim());
+      onOpenChange(false);
+    } catch (err) {
+      setError(getErrorMessage(err, t, f.error));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (!pending ? onOpenChange(next) : undefined)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{f.title}</DialogTitle>
+          <DialogDescription>{f.description}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={reasonId}>{f.reasonLabel}</Label>
+            <Select value={code} onValueChange={(v) => setCode(v as DeliveryFailureCode)} disabled={pending}>
+              <SelectTrigger id={reasonId} className="w-full" aria-invalid={touched && !code}>
+                <SelectValue placeholder={f.reasonPlaceholder} />
+              </SelectTrigger>
+              <SelectContent>
+                {DELIVERY_FAILURE_CODES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {t.projects.failureReasons[c]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {touched && !code ? <p className="text-xs font-medium text-destructive">{f.reasonRequired}</p> : null}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={notesId}>
+              {f.notesLabel}
+              {code !== "OTHER" ? (
+                <span className="text-xs font-normal text-muted-foreground">({t.common.optional})</span>
+              ) : null}
+            </Label>
+            <Textarea
+              id={notesId}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={f.notesPlaceholder}
+              rows={3}
+              disabled={pending}
+              aria-invalid={touched && notesMissing}
+            />
+            {touched && notesMissing ? (
+              <p className="text-xs font-medium text-destructive">{f.notesRequired}</p>
+            ) : null}
+          </div>
+
+          {error ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
+            {t.common.close}
+          </Button>
+          <Button variant="destructive" onClick={submit} disabled={pending || (touched && !valid)}>
+            {pending ? <ButtonLoading /> : null}
+            {f.submit}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

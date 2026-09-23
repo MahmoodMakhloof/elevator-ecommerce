@@ -51,18 +51,22 @@ describe("ReturnsService admin control", () => {
           orderItem: { id: "oi-1", itemId: "item-1", price: 100 },
         },
       ],
+      // Refunds only return money the customer actually paid.
+      order: { id: "order-1", paymentStatus: "PAID" },
       ...overrides,
     };
 
     prisma = {
       returnRequest: {
         findUnique: jest.fn().mockResolvedValue(row),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn().mockImplementation(({ data }: any) =>
           Promise.resolve({ ...row, ...data }),
         ),
       },
       supplierListing: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      subOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       customerWallet: {
         upsert: jest.fn().mockResolvedValue({ id: "wallet-1", userId: customerId }),
       },
@@ -74,6 +78,7 @@ describe("ReturnsService admin control", () => {
       applyEntryTx: jest
         .fn()
         .mockResolvedValue({ transactionId: "wtx-1", balanceAfter: 200 }),
+      recordWalletAudit: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -86,6 +91,7 @@ describe("ReturnsService admin control", () => {
           provide: CommissionService,
           useValue: {
             reverseCommissionForReturn: jest.fn().mockResolvedValue({ reversed: 50 }),
+            reverseHeldCreditForReturn: jest.fn().mockResolvedValue({ reversed: 0 }),
             checkCreditLimit: jest.fn(),
           },
         },
@@ -101,12 +107,7 @@ describe("ReturnsService admin control", () => {
       await build();
 
       await expect(
-        service.updateReturnStatus(
-          "ret-1",
-          traderId,
-          { status: ReturnStatus.COMPLETED },
-          "trader-user-1",
-        ),
+        service.updateReturnStatus("ret-1", traderId, { status: ReturnStatus.COMPLETED }),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       // No money moved and no stock restored on the refused call.
@@ -117,11 +118,7 @@ describe("ReturnsService admin control", () => {
     it("lets an admin complete it, refunding the buyer", async () => {
       await build();
 
-      await service.adminUpdateReturnStatus(
-        "ret-1",
-        { status: ReturnStatus.COMPLETED },
-        "admin-1",
-      );
+      await service.adminUpdateReturnStatus("ret-1", "admin-1", { status: ReturnStatus.COMPLETED });
 
       expect(wallet.applyEntryTx).toHaveBeenCalledTimes(1);
       expect(wallet.applyEntryTx.mock.calls[0][2]).toEqual(
@@ -132,14 +129,10 @@ describe("ReturnsService admin control", () => {
     it("still lets the supplier drive the non-financial steps", async () => {
       await build({ status: ReturnStatus.REQUESTED });
 
-      await service.updateReturnStatus(
-        "ret-1",
-        traderId,
-        { status: ReturnStatus.APPROVED },
-        "trader-user-1",
-      );
+      await service.updateReturnStatus("ret-1", traderId, { status: ReturnStatus.APPROVED });
 
-      expect(prisma.returnRequest.update).toHaveBeenCalledWith(
+      // A guarded write: only lands if nobody moved the return meanwhile.
+      expect(prisma.returnRequest.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: ReturnStatus.APPROVED }),
         }),
@@ -150,11 +143,7 @@ describe("ReturnsService admin control", () => {
       await build({ status: ReturnStatus.REQUESTED });
 
       await expect(
-        service.adminUpdateReturnStatus(
-          "ret-1",
-          { status: ReturnStatus.REJECTED },
-          "admin-1",
-        ),
+        service.adminUpdateReturnStatus("ret-1", "admin-1", { status: ReturnStatus.REJECTED }),
       ).resolves.toBeDefined();
     });
 
@@ -162,12 +151,7 @@ describe("ReturnsService admin control", () => {
       await build({ status: ReturnStatus.REQUESTED });
 
       await expect(
-        service.updateReturnStatus(
-          "ret-1",
-          "trader-other",
-          { status: ReturnStatus.APPROVED },
-          "trader-user-2",
-        ),
+        service.updateReturnStatus("ret-1", "trader-other", { status: ReturnStatus.APPROVED }),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
@@ -175,11 +159,7 @@ describe("ReturnsService admin control", () => {
       await build({ status: ReturnStatus.REQUESTED });
 
       await expect(
-        service.adminUpdateReturnStatus(
-          "ret-1",
-          { status: ReturnStatus.COMPLETED },
-          "admin-1",
-        ),
+        service.adminUpdateReturnStatus("ret-1", "admin-1", { status: ReturnStatus.COMPLETED }),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
@@ -190,7 +170,7 @@ describe("ReturnsService admin control", () => {
 
       await service.cancelReturnByCustomer("ret-1", customerId);
 
-      expect(prisma.returnRequest.update).toHaveBeenCalledWith(
+      expect(prisma.returnRequest.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: ReturnStatus.CANCELLED }),
         }),
@@ -210,8 +190,8 @@ describe("ReturnsService admin control", () => {
 
       await expect(
         service.cancelReturnByCustomer("ret-1", customerId),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.returnRequest.update).not.toHaveBeenCalled();
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.returnRequest.updateMany).not.toHaveBeenCalled();
     });
   });
 });

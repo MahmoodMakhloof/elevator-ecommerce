@@ -1,5 +1,7 @@
 "use client";
 
+import { arabicName } from "@/lib/i18n";
+
 import { useState, useEffect, useMemo } from "react";
 import { apiClient } from "@/lib/api/client";
 import { StockSummaryItem, Category } from "@/lib/types";
@@ -401,7 +403,7 @@ export default function StockPage() {
                 <SelectItem value="all">جميع التصنيفات</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
-                    {category.name}
+                    {arabicName(category)}
                   </SelectItem>
                 ))}
               </SelectContent>

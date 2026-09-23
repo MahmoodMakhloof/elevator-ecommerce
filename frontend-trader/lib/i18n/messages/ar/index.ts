@@ -1,0 +1,45 @@
+// Barrel: one module per namespace. To add a namespace create ar/<ns>.ts and
+// en/<ns>.ts (en typed `typeof Ar`), then import + list it here in BOTH locales.
+import { analytics } from "./analytics";
+import { auth } from "./auth";
+import { balance } from "./balance";
+import { cabin } from "./cabin";
+import { common } from "./common";
+import { dashboard } from "./dashboard";
+import { errors } from "./errors";
+import { itemRequests } from "./itemRequests";
+import { listings } from "./listings";
+import { nav } from "./nav";
+import { notifications } from "./notifications";
+import { orders } from "./orders";
+import { projects } from "./projects";
+import { returns } from "./returns";
+import { settings } from "./settings";
+import { shell } from "./shell";
+import { status } from "./status";
+import { support } from "./support";
+import { ui } from "./ui";
+import { validation } from "./validation";
+
+export const ar = {
+  analytics,
+  auth,
+  balance,
+  cabin,
+  common,
+  dashboard,
+  errors,
+  itemRequests,
+  listings,
+  nav,
+  notifications,
+  orders,
+  projects,
+  returns,
+  settings,
+  shell,
+  status,
+  support,
+  ui,
+  validation,
+};

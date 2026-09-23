@@ -11,9 +11,10 @@ import { ProjectOrdersController } from './project-orders.controller';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
 import { SettingsModule } from '../settings/settings.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, SettingsModule],
+  imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, SettingsModule, NotificationsModule],
   controllers: [ProjectsController, BomPatternsController, ProjectOrdersController],
   providers: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],
   exports: [ProjectsService, MatchingService, OffersService, BomPatternsService, ProjectOrdersService],

@@ -53,12 +53,14 @@ describe("ReturnsService customer refund", () => {
   };
 
   const build = async (overrides: Record<string, any> = {}) => {
-    const returnRow = { ...baseReturn, ...overrides };
+    // Refunds only return money the customer actually paid.
+    const returnRow: any = { ...baseReturn, order: { id: "order-1", paymentStatus: "PAID" }, ...overrides };
     const updated: any = { ...returnRow, status: ReturnStatus.COMPLETED };
 
     prisma = {
       returnRequest: {
         findUnique: jest.fn().mockResolvedValue(returnRow),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn().mockResolvedValue(updated),
       },
       supplierListing: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
@@ -73,6 +75,7 @@ describe("ReturnsService customer refund", () => {
       applyEntryTx: jest
         .fn()
         .mockResolvedValue({ transactionId: "wtx-1", balanceAfter: 200 }),
+      recordWalletAudit: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -85,6 +88,7 @@ describe("ReturnsService customer refund", () => {
           provide: CommissionService,
           useValue: {
             reverseCommissionForReturn: jest.fn().mockResolvedValue({ reversed: 50 }),
+            reverseHeldCreditForReturn: jest.fn().mockResolvedValue({ reversed: 0 }),
             checkCreditLimit: jest.fn(),
           },
         },
@@ -98,11 +102,7 @@ describe("ReturnsService customer refund", () => {
   it("credits the buyer's wallet with the refunded value on REFUND_ONLY", async () => {
     await build();
 
-    await service.adminUpdateReturnStatus(
-        returnId,
-        { status: ReturnStatus.COMPLETED },
-        actorUserId,
-      );
+    await service.adminUpdateReturnStatus(returnId, actorUserId, { status: ReturnStatus.COMPLETED });
 
     expect(wallet.applyEntryTx).toHaveBeenCalledTimes(1);
     const [tx, walletId, params] = wallet.applyEntryTx.mock.calls[0];
@@ -123,11 +123,7 @@ describe("ReturnsService customer refund", () => {
   it("keys the credit on the return so a replayed completion cannot double-pay", async () => {
     await build();
 
-    await service.adminUpdateReturnStatus(
-        returnId,
-        { status: ReturnStatus.COMPLETED },
-        actorUserId,
-      );
+    await service.adminUpdateReturnStatus(returnId, actorUserId, { status: ReturnStatus.COMPLETED });
 
     const { idempotencyKey } = wallet.applyEntryTx.mock.calls[0][2];
     expect(idempotencyKey).toEqual(expect.stringContaining(returnId));
@@ -136,11 +132,7 @@ describe("ReturnsService customer refund", () => {
   it("credits nothing on an EXCHANGE — the sale still stands", async () => {
     await build({ returnType: ReturnType.EXCHANGE });
 
-    await service.adminUpdateReturnStatus(
-        returnId,
-        { status: ReturnStatus.COMPLETED },
-        actorUserId,
-      );
+    await service.adminUpdateReturnStatus(returnId, actorUserId, { status: ReturnStatus.COMPLETED });
 
     expect(wallet.applyEntryTx).not.toHaveBeenCalled();
   });
@@ -150,11 +142,7 @@ describe("ReturnsService customer refund", () => {
     wallet.applyEntryTx.mockRejectedValue(new Error("wallet locked"));
 
     await expect(
-      service.adminUpdateReturnStatus(
-        returnId,
-        { status: ReturnStatus.COMPLETED },
-        actorUserId,
-      ),
+      service.adminUpdateReturnStatus(returnId, actorUserId, { status: ReturnStatus.COMPLETED }),
     ).rejects.toThrow("wallet locked");
   });
 });

@@ -450,6 +450,11 @@ export interface CabinOrder {
   orderNumber: string;
   status: CabinOrderStatus | string;
   cancelledFromStatus?: CabinOrderStatus | string | null;
+  cancelledBy?: "MANUFACTURER" | "ADMIN" | string | null;
+  cancellationOutcome?: "REFUND" | "FORFEIT" | string | null;
+  cancellationReason?: string | null;
+  assignmentState?: string | null;
+  manufacturerId?: string | null;
   currency: string;
   total?: number;
   manufacturerPrice?: number;

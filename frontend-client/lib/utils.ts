@@ -18,15 +18,49 @@ export function isUnpriced(item: { finalPrice?: number | null }): boolean {
   return !item.finalPrice;
 }
 
-export function formatCurrency(amount: number, currency = "EGP") {
-  // Whole pounds everywhere. maximumFractionDigits alone kept EGP's default
-  // two-digit minimum, so prices still showed "75.00" (owner request).
-  return new Intl.NumberFormat("en-EG", {
+/** Locales the storefront formats money and numbers in. */
+export type AppLocale = "ar" | "en";
+
+/** BCP-47 tags used for formatting. Arabic uses Egyptian conventions. */
+const INTL_LOCALE: Record<AppLocale, string> = { ar: "ar-EG", en: "en-EG" };
+
+/**
+ * The language the storefront is currently showing, registered by the I18n
+ * provider on the client. Money is formatted in dozens of components that
+ * don't take a locale prop; without this they'd all silently fall back to one
+ * hard-coded language and the app would mix "EGP 6,300" with "٦٬٣٠٠ ج.م".
+ * Arabic-first is the default, which is also what SSR renders.
+ */
+let activeLocale: AppLocale = "ar";
+
+export function setActiveLocale(locale: AppLocale) {
+  // Client only: module state is per-process on the server and would leak
+  // one visitor's language into another's request.
+  if (typeof window === "undefined") return;
+  activeLocale = locale;
+}
+
+function toNumber(amount: number | string | null | undefined): number {
+  const n = typeof amount === "string" ? Number(amount) : amount ?? 0;
+  return Number.isFinite(n) ? (n as number) : 0;
+}
+
+/**
+ * Money in whole Egyptian pounds everywhere: "٦٬٣٠٠ ج.م" in Arabic,
+ * "EGP 6,300" in English — never "6,300.00" (owner request). Mirrors
+ * frontend-trader/lib/utils.ts so the three apps read the same.
+ */
+export function formatCurrency(
+  amount: number | string | null | undefined,
+  locale: AppLocale = activeLocale,
+  currency = "EGP"
+) {
+  return new Intl.NumberFormat(INTL_LOCALE[locale] ?? INTL_LOCALE.ar, {
     style: "currency",
-    currency,
+    currency: currency || "EGP",
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(toNumber(amount));
 }
 
 /** Replace {placeholders} in a translation template: tFmt("Hi {name}", { name: "Ali" }) */

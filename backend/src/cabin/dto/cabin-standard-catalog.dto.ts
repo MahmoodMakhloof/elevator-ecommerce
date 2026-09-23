@@ -2,7 +2,9 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
@@ -352,7 +354,18 @@ export class RejectCabinOrderDto {
 export class CancelCabinOrderDto {
   @ApiProperty({ description: 'Why the order is being cancelled — shown to the customer' })
   @IsString()
+  @IsNotEmpty()
   reason: string;
+
+  @ApiPropertyOptional({
+    enum: ['REFUND', 'FORFEIT'],
+    description:
+      'Required once a factory has taken the order. FORFEIT pays the deposit to the ' +
+      'factory and is only for a customer at fault.',
+  })
+  @IsOptional()
+  @IsIn(['REFUND', 'FORFEIT'])
+  outcome?: 'REFUND' | 'FORFEIT';
 }
 
 export class AdminAssignCabinOrderDto {

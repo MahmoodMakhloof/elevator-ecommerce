@@ -35,6 +35,7 @@ describe('ItemRequestsService', () => {
     prisma = createMockPrisma(['user', 'item', 'category', 'itemRequest']);
     notifications = { create: jest.fn() };
     service = new ItemRequestsService(prisma as any, notifications as any);
+    prisma.itemRequest.updateMany.mockResolvedValue({ count: 1 }); // guarded claim wins by default
   });
 
   describe('create', () => {
@@ -120,12 +121,22 @@ describe('ItemRequestsService', () => {
     it('marks a PENDING own request CANCELLED', async () => {
       prisma.user.findUnique.mockResolvedValue(TRADER_USER);
       prisma.itemRequest.findUnique.mockResolvedValue({ ...PENDING_REQ });
-      prisma.itemRequest.update.mockResolvedValue({ ...PENDING_REQ, status: 'CANCELLED' });
+      prisma.itemRequest.findUniqueOrThrow.mockResolvedValue({ ...PENDING_REQ, status: 'CANCELLED' });
       const result = await service.cancel('u1', 'r1');
-      expect(prisma.itemRequest.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'r1' }, data: { status: 'CANCELLED' } }),
-      );
+      expect(prisma.itemRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 'r1', status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
       expect(result.status).toBe('CANCELLED');
+    });
+
+    it('409s when a concurrent review already moved the request (guarded write loses)', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      prisma.itemRequest.findUnique
+        .mockResolvedValueOnce({ ...PENDING_REQ })
+        .mockResolvedValueOnce({ ...PENDING_REQ, status: 'APPROVED' });
+      prisma.itemRequest.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.cancel('u1', 'r1')).rejects.toThrow(/already approved/);
     });
   });
 
@@ -207,20 +218,31 @@ describe('ItemRequestsService', () => {
           data: expect.objectContaining({ name: 'Gearless Machine', categoryId: 'c1' }),
         }),
       );
+      expect(prisma.itemRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 'r1', status: 'PENDING' },
+        data: expect.objectContaining({ status: 'APPROVED', reviewedById: 'admin1' }),
+      });
       expect(prisma.itemRequest.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'r1' },
-          data: expect.objectContaining({
-            status: 'APPROVED',
-            resultingItemId: 'item9',
-            reviewedById: 'admin1',
-          }),
+          data: { resultingItemId: 'item9' },
         }),
       );
       expect(notifications.create).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'ITEM_REQUEST_REVIEWED', traderId: 'tp1' }),
       );
       expect(result.status).toBe('APPROVED');
+    });
+
+    it('409s and creates no Item when a concurrent approval already claimed the request', async () => {
+      prisma.itemRequest.findUnique
+        .mockResolvedValueOnce({ ...PENDING_REQ })
+        .mockResolvedValueOnce({ ...PENDING_REQ, status: 'APPROVED' });
+      prisma.category.findUnique.mockResolvedValue({ id: 'c1', parentId: 'main' });
+      prisma.itemRequest.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.approve('admin1', 'r1', {})).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.item.create).not.toHaveBeenCalled();
+      expect(notifications.create).not.toHaveBeenCalled();
     });
 
     it('applies admin overrides (and validates an overridden category)', async () => {
@@ -281,7 +303,7 @@ describe('ItemRequestsService', () => {
     it('links the request to the existing item and notifies the supplier', async () => {
       prisma.itemRequest.findUnique.mockResolvedValue({ ...PENDING_REQ });
       prisma.item.findUnique.mockResolvedValue({ id: 'i1', name: 'Existing' });
-      prisma.itemRequest.update.mockResolvedValue({
+      prisma.itemRequest.findUniqueOrThrow.mockResolvedValue({
         ...PENDING_REQ,
         status: 'MERGED',
         resultingItemId: 'i1',
@@ -289,16 +311,14 @@ describe('ItemRequestsService', () => {
 
       const result = await service.merge('admin1', 'r1', { itemId: 'i1' });
 
-      expect(prisma.itemRequest.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'r1' },
-          data: expect.objectContaining({
-            status: 'MERGED',
-            resultingItemId: 'i1',
-            reviewedById: 'admin1',
-          }),
+      expect(prisma.itemRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 'r1', status: 'PENDING' },
+        data: expect.objectContaining({
+          status: 'MERGED',
+          resultingItemId: 'i1',
+          reviewedById: 'admin1',
         }),
-      );
+      });
       expect(notifications.create).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'ITEM_REQUEST_REVIEWED', traderId: 'tp1' }),
       );
@@ -316,7 +336,7 @@ describe('ItemRequestsService', () => {
 
     it('stores the reason and notifies the supplier', async () => {
       prisma.itemRequest.findUnique.mockResolvedValue({ ...PENDING_REQ });
-      prisma.itemRequest.update.mockResolvedValue({
+      prisma.itemRequest.findUniqueOrThrow.mockResolvedValue({
         ...PENDING_REQ,
         status: 'REJECTED',
         rejectionReason: 'No demand',
@@ -324,16 +344,14 @@ describe('ItemRequestsService', () => {
 
       const result = await service.reject('admin1', 'r1', { reason: 'No demand' });
 
-      expect(prisma.itemRequest.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'r1' },
-          data: expect.objectContaining({
-            status: 'REJECTED',
-            rejectionReason: 'No demand',
-            reviewedById: 'admin1',
-          }),
+      expect(prisma.itemRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 'r1', status: 'PENDING' },
+        data: expect.objectContaining({
+          status: 'REJECTED',
+          rejectionReason: 'No demand',
+          reviewedById: 'admin1',
         }),
-      );
+      });
       expect(notifications.create).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'ITEM_REQUEST_REVIEWED', traderId: 'tp1' }),
       );

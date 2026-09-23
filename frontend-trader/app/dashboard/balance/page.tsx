@@ -1,546 +1,891 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import * as React from "react";
 import Link from "next/link";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Loader2, ArrowRight, DollarSign, Wallet, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { useI18n } from "@/lib/i18n";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CalendarClock,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Download,
+  FileText,
+  HandCoins,
+  History,
+  LifeBuoy,
+  ReceiptText,
+  Wallet,
+} from "lucide-react";
+
 import { CreditStatusBanner } from "@/components/dashboard/CreditStatusBanner";
-import { cn } from "@/lib/utils";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  Interpolated,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  SegmentedControl,
+  StatCard,
+  StatusBadge,
+  type ResponsiveColumn,
+} from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage } from "@/lib/api/errors";
+import { interpolate, useI18n } from "@/lib/i18n";
+import { useAuthStore } from "@/lib/store/auth.store";
+import type {
+  PlatformPaymentDetails,
+  Statement,
+  StatementEntry,
+  TraderInvoiceDetail,
+  TraderInvoiceLine,
+  TraderInvoiceSummary,
+  TraderPosition,
+  UnpaidInvoice,
+} from "@/lib/types/balance";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 
-interface CommissionRecord {
+const STATEMENT_PAGE_SIZE = 20;
+
+/** Invoice row shape shared by the unpaid list (position) and the full list. */
+interface InvoiceRow {
   id: string;
-  subOrderId: string | null;
-  projectOrderId: string | null;
-  cabinOrderId: string | null;
-  orderId: string | null;
-  supplierPrice: number;
-  sellingPrice: number;
-  margin: number;
-  status: string;
-  accruedAt: Date;
-  subOrder?: {
-    id: string;
-    orderId: string;
-    total: number;
-    deliveredAt: Date | null;
-  } | null;
-  projectOrder?: {
-    id: string;
-    orderNumber: string;
-    total: number;
-    deliveredAt: Date | null;
-  } | null;
-  cabinOrder?: {
-    id: string;
-    orderNumber: string;
-    total: number;
-    deliveredAt: Date | null;
-  } | null;
-}
-
-interface CommissionSummary {
-  totalAccrued: number;
-  totalInvoiced: number;
-  totalPaid: number;
-  totalWaived: number;
-  countAccrued: number;
-  countInvoiced: number;
-  countPaid: number;
-  countWaived: number;
-  records: CommissionRecord[];
-}
-
-interface UnpaidInvoice {
-  id: string;
-  invoiceNumber: string;
-  totalCommission: number;
-  dueDate: string;
-  status: string;
-}
-
-interface BalanceInfo {
-  /** Signed: positive = the trader owes the platform, negative = the platform owes the trader. */
-  currentBalance: number;
-  unpaidInvoices: UnpaidInvoice[];
-  totalUnpaid: number;
-}
-
-interface LedgerEntry {
-  id: string;
-  entryType: string;
+  number: string;
   amount: number;
-  balanceAfter: number;
-  description: string | null;
-  createdAt: string;
+  dueDate: string | null;
+  status: UnpaidInvoice["status"];
 }
 
-/** Below half a pound a balance is rounding noise, not money owed either way. */
-const SETTLED_EPSILON = 0.5;
+/** Fill one `{key}` placeholder with a React node (e.g. «عليك للمنصة {amount}» → <Money>). */
+function fill(template: string, key: string, node: React.ReactNode) {
+  const [before, after = ""] = template.split(`{${key}}`);
+  return (
+    <>
+      {before}
+      {node}
+      {after}
+    </>
+  );
+}
+
+/**
+ * Fill several `{key}` placeholders with React nodes, keeping the Arabic text
+ * around them intact (e.g. «عليك {dues} … والمنصة ماسكة لك {held} …»).
+ */
+function fillAll(template: string, nodes: Record<string, React.ReactNode>) {
+  const keys = Object.keys(nodes);
+  const parts = template.split(new RegExp(`\\{(${keys.join("|")})\\}`, "g"));
+  return (
+    <>
+      {parts.map((part, index) =>
+        // Odd indices are the captured placeholder names.
+        index % 2 === 1 ? (
+          <React.Fragment key={index}>{nodes[part]}</React.Fragment>
+        ) : (
+          <React.Fragment key={index}>{part}</React.Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+function isOverdue(row: InvoiceRow) {
+  if (row.status === "OVERDUE") return true;
+  if (row.status !== "ISSUED" || !row.dueDate) return false;
+  return new Date(row.dueDate).getTime() < Date.now();
+}
+
+async function saveBlob(blob: Blob, filename: string) {
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+}
 
 export default function BalancePage() {
-  const { t } = useI18n();
-  const [commissionData, setCommissionData] = useState<CommissionSummary | null>(null);
-  const [balanceInfo, setBalanceInfo] = useState<BalanceInfo | null>(null);
-  const [entries, setEntries] = useState<LedgerEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { t, locale } = useI18n();
+  const isFactory = useAuthStore((s) => s.user?.role === "CABIN_MANUFACTURER");
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const [position, setPosition] = React.useState<TraderPosition | null>(null);
+  const [positionError, setPositionError] = React.useState<unknown>(null);
+  const [attempt, setAttempt] = React.useState(0);
 
-  const loadData = async () => {
-    setLoading(true);
+  const [openInvoiceId, setOpenInvoiceId] = React.useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    apiClient.getMyPosition().then(
+      (data) => {
+        if (cancelled) return;
+        setPosition(data);
+        setPositionError(null);
+      },
+      (err: unknown) => {
+        if (!cancelled) setPositionError(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  const downloadPdf = async (id: string, number: string) => {
+    setDownloadingId(id);
     try {
-      // The balance and activity explain the records; if they fail the page
-      // still shows the records rather than an error.
-      const [records, balance, ledger] = await Promise.all([
-        apiClient.getMyCommissionRecords(),
-        apiClient.getMyCommissionBalance().catch(() => null),
-        apiClient.getMyLedgerEntries(50).catch(() => []),
-      ]);
-      setCommissionData(records);
-      setBalanceInfo(balance);
-      setEntries(Array.isArray(ledger) ? ledger : []);
-    } catch (error: any) {
-      console.error("Error loading commission data:", error);
-      toast.error(error?.response?.data?.message || t.common.error);
+      const blob = await apiClient.downloadMyCommissionInvoicePdf(id);
+      await saveBlob(blob, `${number}.pdf`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.balance.downloadFailed));
     } finally {
-      setLoading(false);
+      setDownloadingId(null);
     }
   };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("ar-EG", {
-      style: "currency",
-      currency: "EGP",
-      minimumFractionDigits: 0, maximumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  const formatDate = (date: Date | string | null) => {
-    if (!date) return "-";
-    return new Date(date).toLocaleDateString("ar-EG", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
-
-  const getOrderType = (record: CommissionRecord) => {
-    if (record.subOrderId) return "SubOrder";
-    if (record.projectOrderId) return "ProjectOrder";
-    if (record.cabinOrderId) return "CabinOrder";
-    return "Unknown";
-  };
-
-  const getOrderNumber = (record: CommissionRecord) => {
-    if (record.subOrder) {
-      return record.subOrder.orderId || record.subOrder.id.substring(0, 8);
-    }
-    if (record.projectOrder) {
-      return record.projectOrder.orderNumber;
-    }
-    if (record.cabinOrder) {
-      return record.cabinOrder.orderNumber;
-    }
-    return record.orderId || "-";
-  };
-
-  const getDeliveryDate = (record: CommissionRecord) => {
-    if (record.subOrder?.deliveredAt) {
-      return formatDate(record.subOrder.deliveredAt);
-    }
-    if (record.projectOrder?.deliveredAt) {
-      return formatDate(record.projectOrder.deliveredAt);
-    }
-    if (record.cabinOrder?.deliveredAt) {
-      return formatDate(record.cabinOrder.deliveredAt);
-    }
-    return formatDate(record.accruedAt);
-  };
-
-  const getStatusBadgeVariant = (status: string) => {
-    switch (status) {
-      case "ACCRUED":
-        return "default";
-      case "INVOICED":
-        return "secondary";
-      case "PAID":
-        return "outline";
-      case "WAIVED":
-        return "destructive";
-      default:
-        return "default";
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    const statusMap: Record<string, string> = {
-      ACCRUED: t.balance.accruedCommission,
-      INVOICED: t.balance.invoicedCommission,
-      PAID: t.balance.paidCommission,
-      WAIVED: t.balance.waivedCommission,
-    };
-    return statusMap[status] || status;
-  };
-
-  const getEntryLabel = (entry: LedgerEntry) => {
-    const labels: Record<string, string> = {
-      ACCRUED: t.balance.entryAccrued,
-      PAID: t.balance.entryPaid,
-      DEPOSIT_PAYABLE: t.balance.entryDepositPayable,
-      PAYOUT: t.balance.entryPayout,
-      REVERSED: t.balance.entryReversed,
-      WAIVED: t.balance.entryWaived,
-    };
-    return labels[entry.entryType] || entry.description || entry.entryType;
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (!commissionData) {
-    return (
-      <div className="container mx-auto py-6">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-center text-muted-foreground">{t.common.error}</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const balance = Number(balanceInfo?.currentBalance ?? 0);
-  const owesPlatform = balance > SETTLED_EPSILON;
-  const owedByPlatform = balance < -SETTLED_EPSILON;
-  const unpaidInvoices = balanceInfo?.unpaidInvoices ?? [];
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Credit usage / block status */}
-      <CreditStatusBanner />
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t.balance.title} description={t.balance.description} className="mb-0 md:mb-0" />
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="sm" className="flex items-center gap-2">
-              <ArrowRight className="h-4 w-4" />
-              {t.common.back}
-            </Button>
-          </Link>
-          <h1 className="text-3xl font-bold">{t.balance.title}</h1>
-        </div>
-      </div>
+      {positionError && !position ? (
+        <ErrorState
+          title={t.balance.loadError}
+          error={positionError}
+          onRetry={() => {
+            setPositionError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : !position ? (
+        <LoadingState variant="page" />
+      ) : (
+        <>
+          <PositionHero position={position} isFactory={isFactory} />
 
-      {/* Where the trader stands, in one colour-coded answer. The ledger balance
-          is signed: positive means they owe the platform, negative means the
-          platform owes them (e.g. a cabin deposit held for a factory that has
-          delivered). */}
-      {balanceInfo && (
-        <Card
-          className={cn(
-            "border-2",
-            owesPlatform && "border-red-300 bg-red-50 dark:bg-red-950/20",
-            owedByPlatform && "border-green-300 bg-green-50 dark:bg-green-950/20",
-            !owesPlatform && !owedByPlatform && "border-muted"
-          )}
-        >
-          <CardContent className="flex flex-col gap-2 p-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              {owesPlatform ? (
-                <AlertCircle className="h-8 w-8 text-red-600" />
-              ) : owedByPlatform ? (
-                <Wallet className="h-8 w-8 text-green-600" />
-              ) : (
-                <CheckCircle2 className="h-8 w-8 text-muted-foreground" />
-              )}
-              <div>
-                <p className="text-sm text-muted-foreground">{t.balance.positionTitle}</p>
-                <p
-                  className={cn(
-                    "text-lg font-semibold",
-                    owesPlatform && "text-red-700",
-                    owedByPlatform && "text-green-700"
-                  )}
-                >
-                  {owesPlatform
-                    ? t.balance.positionOwedToPlatform
-                    : owedByPlatform
-                      ? t.balance.positionOwedToYou
-                      : t.balance.positionSettled}
-                </p>
-                {(owesPlatform || owedByPlatform) && (
-                  <p className="text-xs text-muted-foreground">
-                    {owesPlatform
-                      ? t.balance.positionOwedToPlatformHint
-                      : t.balance.positionOwedToYouHint}
-                  </p>
-                )}
-              </div>
-            </div>
-            {(owesPlatform || owedByPlatform) && (
-              <div
-                className={cn(
-                  "text-3xl font-bold",
-                  owesPlatform ? "text-red-700" : "text-green-700"
-                )}
-              >
-                {formatCurrency(Math.abs(balance))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard
+              label={t.balance.statYouOwe}
+              value={<Money amount={position.youOwePlatform} />}
+              // A zero here is only the whole story when nothing was netted out.
+              hint={
+                isNettedOut(position)
+                  ? interpolate(t.balance.nettedNote, {
+                      held: formatCurrency(position.heldForYou, locale),
+                    })
+                  : t.balance.statYouOweHint
+              }
+              icon={<ArrowUpRight />}
+              tone={position.youOwePlatform > 0 ? "warning" : "neutral"}
+              emphasis={position.youOwePlatform > 0}
+            />
+            <StatCard
+              label={t.balance.statOwedToYou}
+              value={<Money amount={position.platformOwesYou} />}
+              hint={t.balance.statOwedToYouHint}
+              icon={<ArrowDownLeft />}
+              tone={position.platformOwesYou > 0 ? "success" : "neutral"}
+              emphasis={position.platformOwesYou > 0}
+            />
+            <StatCard
+              label={t.balance.statLastPayment}
+              value={position.lastPayment ? <Money amount={position.lastPayment.amount} /> : t.balance.statNoPayment}
+              hint={
+                position.lastPayment
+                  ? interpolate(t.balance.statLastPaymentHint, {
+                      date: formatDate(position.lastPayment.date, { locale }),
+                    })
+                  : t.balance.statNoPaymentHint
+              }
+              icon={<CircleCheck />}
+              tone="info"
+            />
+            <StatCard
+              label={t.balance.statNextInvoice}
+              value={<Money amount={position.nextInvoiceEstimate} />}
+              hint={t.balance.statNextInvoiceHint}
+              icon={<CalendarClock />}
+              tone="primary"
+            />
+          </div>
+
+          {position.creditLimit !== null || position.creditBlocked ? (
+            <CreditStatusBanner
+              hideAccountLink
+              trader={{
+                commissionBalance: position.youOwePlatform,
+                effectiveCreditLimit: position.creditLimit,
+                creditBlocked: position.creditBlocked,
+              }}
+            />
+          ) : null}
+
+          <InvoicesSection
+            unpaid={position.unpaidInvoices}
+            downloadingId={downloadingId}
+            onOpen={setOpenInvoiceId}
+            onDownload={downloadPdf}
+          />
+
+          <HowToPay />
+
+          <StatementSection isFactory={isFactory} />
+
+          <HowItWorks isFactory={isFactory} />
+        </>
       )}
 
-      {unpaidInvoices.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.balance.unpaidInvoices}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-right p-3 font-semibold">{t.balance.invoiceNumber}</th>
-                    <th className="text-right p-3 font-semibold">{t.balance.amount}</th>
-                    <th className="text-right p-3 font-semibold">{t.balance.dueDate}</th>
-                    <th className="text-right p-3 font-semibold">{t.common.status}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {unpaidInvoices.map((invoice) => (
-                    <tr key={invoice.id} className="border-b">
-                      <td className="p-3 font-medium">{invoice.invoiceNumber}</td>
-                      <td className="p-3">{formatCurrency(Number(invoice.totalCommission))}</td>
-                      <td className="p-3">{formatDate(invoice.dueDate)}</td>
-                      <td className="p-3">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            invoice.status === "OVERDUE"
-                              ? "border-red-400 bg-red-50 text-red-700"
-                              : "border-amber-400 bg-amber-50 text-amber-700"
-                          )}
-                        >
-                          {invoice.status === "OVERDUE"
-                            ? t.balance.invoiceOverdue
-                            : t.balance.invoiceIssued}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Commission Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{t.balance.accruedCommission}</CardTitle>
-            <DollarSign className="h-4 w-4 text-yellow-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">
-              {formatCurrency(commissionData.totalAccrued)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {commissionData.countAccrued} {t.common.items}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{t.balance.invoicedCommission}</CardTitle>
-            <DollarSign className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatCurrency(commissionData.totalInvoiced)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {commissionData.countInvoiced} {t.common.items}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{t.balance.paidCommission}</CardTitle>
-            <DollarSign className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {formatCurrency(commissionData.totalPaid)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {commissionData.countPaid} {t.common.items}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{t.balance.waivedCommission}</CardTitle>
-            <DollarSign className="h-4 w-4 text-gray-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-gray-600">
-              {formatCurrency(commissionData.totalWaived)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {commissionData.countWaived} {t.common.items}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Account activity: every ledger movement, signed. Red raises what the
-          trader owes; green lowers it or is money owed to them. */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.balance.ledgerTitle}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-right p-3 font-semibold">{t.common.date}</th>
-                  <th className="text-right p-3 font-semibold">{t.common.status}</th>
-                  <th className="text-right p-3 font-semibold">{t.balance.amount}</th>
-                  <th className="text-right p-3 font-semibold">{t.balance.ledgerBalanceAfter}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="text-center p-8 text-muted-foreground">
-                      {t.balance.ledgerEmpty}
-                    </td>
-                  </tr>
-                ) : (
-                  entries.map((entry) => {
-                    const amount = Number(entry.amount);
-                    return (
-                      <tr key={entry.id} className="border-b hover:bg-muted/50">
-                        <td className="p-3">{formatDate(entry.createdAt)}</td>
-                        <td className="p-3">{getEntryLabel(entry)}</td>
-                        <td
-                          className={cn(
-                            "p-3 font-semibold",
-                            amount > 0 ? "text-red-700" : "text-green-700"
-                          )}
-                          dir="ltr"
-                        >
-                          {amount > 0 ? "+" : "−"}
-                          {formatCurrency(Math.abs(amount))}
-                        </td>
-                        <td className="p-3" dir="ltr">
-                          {formatCurrency(Number(entry.balanceAfter))}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Commission Records */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.balance.title}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-right p-3 font-semibold">{t.balance.orderType}</th>
-                  <th className="text-right p-3 font-semibold">{t.orders.orderNumber}</th>
-                  <th className="text-right p-3 font-semibold">{t.common.date}</th>
-                  <th className="text-right p-3 font-semibold">{t.balance.commissionOwed}</th>
-                  <th className="text-right p-3 font-semibold">{t.common.status}</th>
-                  <th className="text-right p-3 font-semibold">{t.common.actions}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {commissionData.records.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center p-8 text-muted-foreground">
-                      {t.orders.noOrders}
-                    </td>
-                  </tr>
-                ) : (
-                  commissionData.records.map((record) => (
-                    <tr key={record.id} className="border-b hover:bg-muted/50">
-                      <td className="p-3">
-                        <Badge variant="outline">
-                          {getOrderType(record)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">{getOrderNumber(record)}</td>
-                      <td className="p-3">{getDeliveryDate(record)}</td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="bg-red-50 text-red-700">
-                          {formatCurrency(record.margin)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">
-                        <Badge variant={getStatusBadgeVariant(record.status)}>
-                          {getStatusLabel(record.status)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">
-                        {record.subOrderId && (
-                          <Link href={`/dashboard/sub-orders/${record.subOrderId}`}>
-                            <Button variant="outline" size="sm">
-                              {t.common.view}
-                            </Button>
-                          </Link>
-                        )}
-                        {record.projectOrderId && (
-                          <Link href={`/dashboard/project-orders/${record.projectOrderId}`}>
-                            <Button variant="outline" size="sm">
-                              {t.common.view}
-                            </Button>
-                          </Link>
-                        )}
-                        {record.cabinOrderId && (
-                          <Link href={`/dashboard/cabin-orders/${record.cabinOrderId}`}>
-                            <Button variant="outline" size="sm">
-                              {t.common.view}
-                            </Button>
-                          </Link>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+      <InvoiceDialog
+        invoiceId={openInvoiceId}
+        onClose={() => setOpenInvoiceId(null)}
+        downloading={openInvoiceId !== null && downloadingId === openInvoiceId}
+        onDownload={downloadPdf}
+      />
     </div>
+  );
+}
+
+/**
+ * «عليك للمنصة ٠» is not always the whole story: `youOwePlatform` is the net,
+ * so it reads zero whenever held customer money covers the dues — next to
+ * «الفاتورة الجاية تقريبًا ٩٠٠» that looks like a bug. True whenever the zero
+ * is the result of a netting rather than of an empty account.
+ */
+function isNettedOut(position: TraderPosition) {
+  return position.youOwePlatform === 0 && position.duesOutstanding > 0;
+}
+
+function PositionHero({ position, isFactory }: { position: TraderPosition; isFactory: boolean }) {
+  const { t } = useI18n();
+  const { netDirection } = position;
+  const netted = isNettedOut(position);
+
+  const sentence =
+    netDirection === "YOU_OWE_PLATFORM"
+      ? fill(t.balance.youOwe, "amount", <Money amount={position.youOwePlatform} />)
+      : netDirection === "PLATFORM_OWES_YOU"
+        ? fill(t.balance.platformOwes, "amount", <Money amount={position.platformOwesYou} />)
+        : netted
+          ? t.balance.settledNetted
+          : t.balance.settled;
+  const hint =
+    netDirection === "YOU_OWE_PLATFORM"
+      ? t.balance.youOweHint
+      : netDirection === "PLATFORM_OWES_YOU"
+        ? // Money is owed to them, but dues are still open — netted off at
+          // payout time, not forgiven. Say so instead of leaving the next
+          // invoice estimate looking like a bill they will have to find cash for.
+          netted
+          ? fill(
+              t.balance.platformOwesNettedHint,
+              "dues",
+              <Money amount={position.duesOutstanding} />,
+            )
+          : isFactory
+            ? t.balance.platformOwesHintFactory
+            : t.balance.platformOwesHint
+        : netted
+          ? fillAll(t.balance.settledNettedHint, {
+              dues: <Money amount={position.duesOutstanding} />,
+              held: <Money amount={position.heldForYou} />,
+            })
+          : t.balance.settledHint;
+
+  const tone =
+    netDirection === "YOU_OWE_PLATFORM"
+      ? "border-warning/30 bg-warning-soft text-warning"
+      : netDirection === "PLATFORM_OWES_YOU"
+        ? "border-success/30 bg-success-soft text-success"
+        : "border-border bg-card text-muted-foreground";
+
+  return (
+    <section
+      aria-live="polite"
+      className={cn("flex flex-col gap-4 rounded-md border p-5 shadow-sm sm:flex-row sm:items-center sm:p-6", tone)}
+    >
+      <span
+        className="flex size-12 shrink-0 items-center justify-center rounded-md bg-card [&_svg]:size-6"
+        aria-hidden="true"
+      >
+        {netDirection === "SETTLED" ? <CircleCheck /> : <Wallet />}
+      </span>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="text-sm font-medium text-muted-foreground">{t.balance.positionLabel}</p>
+        <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{sentence}</h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-foreground/80">{hint}</p>
+        {position.creditBlocked ? (
+          <p className="text-sm font-semibold text-destructive">{t.balance.creditBlockedHint}</p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+type InvoiceFilter = "unpaid" | "all";
+
+function InvoicesSection({
+  unpaid,
+  downloadingId,
+  onOpen,
+  onDownload,
+}: {
+  unpaid: UnpaidInvoice[];
+  downloadingId: string | null;
+  onOpen: (id: string) => void;
+  onDownload: (id: string, number: string) => void;
+}) {
+  const { t } = useI18n();
+  const [filter, setFilter] = React.useState<InvoiceFilter>("unpaid");
+  const [all, setAll] = React.useState<TraderInvoiceSummary[] | null>(null);
+  const [allError, setAllError] = React.useState<unknown>(null);
+  const [allAttempt, setAllAttempt] = React.useState(0);
+
+  React.useEffect(() => {
+    if (filter !== "all") return;
+    let cancelled = false;
+    apiClient.getMyCommissionInvoices().then(
+      (data) => {
+        if (cancelled) return;
+        setAll(data);
+        setAllError(null);
+      },
+      (err: unknown) => {
+        if (!cancelled) setAllError(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [filter, allAttempt]);
+
+  const rows: InvoiceRow[] | null =
+    filter === "unpaid"
+      ? unpaid.map((inv) => ({ ...inv }))
+      : all?.map((inv) => ({
+          id: inv.id,
+          number: inv.number ?? inv.invoiceNumber,
+          amount: inv.amount,
+          dueDate: inv.dueDate,
+          status: inv.status,
+        })) ?? null;
+
+  const columns: ResponsiveColumn<InvoiceRow>[] = [
+    {
+      key: "number",
+      header: t.balance.invoiceNumber,
+      mobile: "title",
+      cell: (r) => <bdi dir="ltr">{r.number}</bdi>,
+    },
+    {
+      key: "status",
+      header: t.balance.status,
+      mobile: "badge",
+      cell: (r) => <StatusBadge kind="invoice" status={isOverdue(r) ? "OVERDUE" : r.status} />,
+    },
+    {
+      key: "amount",
+      header: t.balance.amount,
+      className: "text-end",
+      cell: (r) => <Money amount={r.amount} className="font-semibold" />,
+    },
+    {
+      key: "due",
+      header: t.balance.dueDate,
+      cell: (r) => {
+        const late = isOverdue(r);
+        return (
+          <span className={cn("inline-flex items-center gap-1.5", late ? "font-semibold text-destructive" : "text-muted-foreground")}>
+            <DateText value={r.dueDate} />
+            {late ? <span className="text-xs">({t.balance.overdue})</span> : null}
+          </span>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">{t.common.actions}</span>,
+      className: "text-end",
+      cell: (r) => (
+        <span className="inline-flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => onOpen(r.id)}>
+            <FileText aria-hidden="true" />
+            {t.balance.openInvoice}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onDownload(r.id, r.number)}
+            disabled={downloadingId === r.id}
+          >
+            <Download aria-hidden="true" />
+            {downloadingId === r.id ? t.balance.downloading : t.balance.downloadPdf}
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <Section
+      title={t.balance.invoicesTitle}
+      description={t.balance.invoicesDescription}
+      icon={<ReceiptText />}
+      actions={
+        <SegmentedControl
+          value={filter}
+          onChange={setFilter}
+          ariaLabel={t.balance.invoicesFilterLabel}
+          options={[
+            { value: "unpaid", label: t.balance.invoicesUnpaid, count: unpaid.length },
+            { value: "all", label: t.balance.invoicesAll },
+          ]}
+        />
+      }
+    >
+      {filter === "all" && allError && !all ? (
+        <ErrorState
+          compact
+          title={t.balance.invoicesLoadError}
+          error={allError}
+          onRetry={() => {
+            setAllError(null);
+            setAllAttempt((n) => n + 1);
+          }}
+        />
+      ) : !rows ? (
+        <LoadingState variant="table" />
+      ) : (
+        <ResponsiveTable
+          data={rows}
+          columns={columns}
+          getRowKey={(r) => r.id}
+          empty={
+            <EmptyState
+              compact
+              icon={<ReceiptText />}
+              title={filter === "unpaid" ? t.balance.invoicesEmpty : t.balance.invoicesAllEmpty}
+              description={filter === "unpaid" ? t.balance.invoicesEmptyHint : undefined}
+            />
+          }
+        />
+      )}
+    </Section>
+  );
+}
+
+/**
+ * Where to transfer. The platform account is one admin-owned record; until it
+ * is filled in we say "ask support" rather than show half a bank account.
+ */
+function HowToPay() {
+  const { t } = useI18n();
+  const [account, setAccount] = React.useState<PlatformPaymentDetails | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    apiClient.getPlatformPaymentDetails().then(
+      (data) => {
+        if (!cancelled) setAccount(data);
+      },
+      // A missing account is not an error worth a red box here: the copy below
+      // already tells the supplier to ask support for the transfer details.
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const configured = account?.isConfigured ?? false;
+
+  return (
+    <Section
+      title={t.balance.howToPayTitle}
+      icon={<HandCoins />}
+      actions={
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/dashboard/support/new">
+            <LifeBuoy aria-hidden="true" />
+            {t.balance.howToPayAction}
+          </Link>
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          {configured ? t.balance.howToPayBody : t.balance.howToPayNoAccount}
+        </p>
+        {configured && account ? (
+          <InfoList className="max-w-3xl">
+            <InfoRow label={t.balance.accountBank} value={account.bankName} />
+            <InfoRow label={t.balance.accountName} value={account.accountName} />
+            <InfoRow label={t.balance.accountNumber} value={account.accountNumber} ltr copyable />
+            {account.iban ? <InfoRow label={t.balance.accountIban} value={account.iban} ltr copyable /> : null}
+            {account.instapay ? (
+              <InfoRow label={t.balance.accountInstapay} value={account.instapay} ltr copyable />
+            ) : null}
+            {account.notes ? <InfoRow label={t.balance.accountNotes} value={account.notes} stacked /> : null}
+          </InfoList>
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
+function StatementSection({ isFactory }: { isFactory: boolean }) {
+  const { t, locale } = useI18n();
+  const [page, setPage] = React.useState(1);
+  const [statement, setStatement] = React.useState<Statement | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [attempt, setAttempt] = React.useState(0);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    apiClient.getMyStatement(page, STATEMENT_PAGE_SIZE).then(
+      (data) => {
+        if (cancelled) return;
+        setStatement(data);
+        setError(null);
+        setLoading(false);
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        setError(err);
+        setLoading(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [page, attempt]);
+
+  const detailFor = (entry: StatementEntry) => {
+    const ref = entry.reference ?? entry.orderNumber ?? entry.invoiceNumber;
+    const factoryDetail = isFactory
+      ? (t.balance.entryDetailFactory as Partial<Record<string, string>>)[entry.type]
+      : undefined;
+    const factoryHint = isFactory
+      ? (t.balance.entryHintFactory as Partial<Record<string, string>>)[entry.type]
+      : undefined;
+    const hint = factoryHint ?? t.balance.entryHint[entry.type];
+    // The reference is an order/invoice number — Latin inside Arabic, so it is
+    // isolated rather than left to drag the sentence's punctuation around.
+    const detail: React.ReactNode = ref ? (
+      <Interpolated template={factoryDetail ?? t.balance.entryDetail[entry.type]} values={{ ref }} />
+    ) : (
+      hint
+    );
+    return { detail, hint };
+  };
+
+  const columns: ResponsiveColumn<StatementEntry>[] = [
+    {
+      key: "date",
+      header: t.balance.colDate,
+      mobile: "subtitle",
+      cell: (e) => <DateText value={e.date} className="text-muted-foreground" />,
+    },
+    {
+      key: "movement",
+      header: t.balance.colMovement,
+      mobile: "title",
+      cell: (e) => {
+        const { detail, hint } = detailFor(e);
+        return (
+          <span className="flex min-w-0 flex-col gap-0.5" title={hint}>
+            <span className="font-medium text-foreground">{t.balance.entry[e.type]}</span>
+            <span className="whitespace-normal text-xs font-normal text-muted-foreground">{detail}</span>
+          </span>
+        );
+      },
+    },
+    {
+      key: "amount",
+      header: t.balance.colAmount,
+      className: "text-end",
+      cell: (e) => (
+        <Money
+          amount={e.amount}
+          signed
+          className={cn("font-semibold", e.amount > 0 ? "text-warning" : e.amount < 0 ? "text-success" : undefined)}
+        />
+      ),
+    },
+    {
+      key: "after",
+      header: t.balance.colBalanceAfter,
+      className: "text-end",
+      cell: (e) => <BalanceAfter value={e.balanceAfter} />,
+    },
+  ];
+
+  const totalPages = statement?.totalPages ?? 0;
+
+  return (
+    <Section title={t.balance.statementTitle} description={t.balance.statementDescription} icon={<History />}>
+      {error && !statement ? (
+        <ErrorState
+          compact
+          title={t.balance.statementLoadError}
+          error={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : !statement ? (
+        <LoadingState variant="table" />
+      ) : (
+        <div className={cn("flex flex-col gap-4", loading && "opacity-60 transition-opacity")} aria-busy={loading}>
+          <ResponsiveTable
+            data={statement.entries}
+            columns={columns}
+            getRowKey={(e) => e.id}
+            empty={
+              <EmptyState
+                compact
+                icon={<History />}
+                title={t.balance.statementEmpty}
+                description={t.balance.statementEmptyHint}
+              />
+            }
+          />
+          {totalPages > 1 ? (
+            <nav aria-label={t.balance.pagination} className="flex items-center justify-between gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1 || loading}
+              >
+                <ChevronRight className="ltr:rotate-180" aria-hidden="true" />
+                {t.common.previous}
+              </Button>
+              <span className="numeric text-sm text-muted-foreground">
+                {interpolate(t.balance.pageOf, {
+                  page: formatNumber(page, locale),
+                  total: formatNumber(totalPages, locale),
+                })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages || loading}
+              >
+                {t.common.next}
+                <ChevronLeft className="ltr:rotate-180" aria-hidden="true" />
+              </Button>
+            </nav>
+          ) : null}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function BalanceAfter({ value }: { value: number }) {
+  const { t } = useI18n();
+  if (Math.abs(value) < 0.5) return <span className="text-muted-foreground">{t.balance.balanceSettled}</span>;
+  const template = value > 0 ? t.balance.balanceYouOwe : t.balance.balanceOwedToYou;
+  return (
+    <span className="whitespace-nowrap text-sm text-foreground">
+      {fill(template, "amount", <Money amount={Math.abs(value)} className="font-medium" />)}
+    </span>
+  );
+}
+
+function HowItWorks({ isFactory }: { isFactory: boolean }) {
+  const { t } = useI18n();
+  const [open, setOpen] = React.useState(false);
+  const steps = isFactory ? t.balance.howItWorksFactory : t.balance.howItWorksSupplier;
+  const panelId = React.useId();
+  return (
+    <section className="overflow-hidden rounded-md border border-border bg-card shadow-sm">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-start text-base font-semibold text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+      >
+        {t.balance.howItWorksTitle}
+        <ChevronDown
+          className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <ol id={panelId} className="flex list-decimal flex-col gap-2 border-t border-border py-4 pe-4 ps-9 text-sm leading-relaxed text-muted-foreground sm:pe-5 sm:ps-10">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      ) : null}
+    </section>
+  );
+}
+
+function InvoiceDialog({
+  invoiceId,
+  onClose,
+  downloading,
+  onDownload,
+}: {
+  invoiceId: string | null;
+  onClose: () => void;
+  downloading: boolean;
+  onDownload: (id: string, number: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [invoice, setInvoice] = React.useState<TraderInvoiceDetail | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [attempt, setAttempt] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!invoiceId) return;
+    let cancelled = false;
+    setInvoice(null);
+    setError(null);
+    apiClient.getMyCommissionInvoice(invoiceId).then(
+      (data) => {
+        if (!cancelled) setInvoice(data);
+      },
+      (err: unknown) => {
+        if (!cancelled) setError(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [invoiceId, attempt]);
+
+  const lineColumns: ResponsiveColumn<TraderInvoiceLine>[] = [
+    {
+      key: "order",
+      header: t.balance.lineOrder,
+      mobile: "title",
+      cell: (l) => (l.orderNumber ? <bdi dir="ltr">{l.orderNumber}</bdi> : t.common.notAvailable),
+    },
+    {
+      key: "status",
+      header: t.balance.lineStatus,
+      mobile: "badge",
+      cell: (l) => <StatusBadge kind="commission" status={l.status} />,
+    },
+    {
+      key: "delivered",
+      header: t.balance.lineDeliveredAt,
+      cell: (l) => <DateText value={l.deliveredAt} className="text-muted-foreground" />,
+    },
+    {
+      key: "owed",
+      header: t.balance.lineOwedToYou,
+      className: "text-end",
+      cell: (l) => <Money amount={l.amountOwedToSupplier} />,
+    },
+    {
+      key: "dues",
+      header: t.balance.lineDues,
+      className: "text-end",
+      cell: (l) => <Money amount={l.duesAmount} className="font-semibold" />,
+    },
+  ];
+
+  const number = invoice?.number ?? invoice?.invoiceNumber ?? "";
+  const periodText =
+    invoice?.periodStart && invoice?.periodEnd
+      ? interpolate(t.balance.invoicePeriodRange, {
+          from: formatDate(invoice.periodStart, { locale }),
+          to: formatDate(invoice.periodEnd, { locale }),
+        })
+      : null;
+
+  return (
+    <Dialog open={invoiceId !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>
+            {invoice ? (
+              <>
+                {fill(t.balance.invoiceDialogTitle, "number", <bdi dir="ltr">{number}</bdi>)}
+              </>
+            ) : (
+              t.balance.invoicesTitle
+            )}
+          </DialogTitle>
+          <DialogDescription>{t.balance.invoiceDialogDescription}</DialogDescription>
+        </DialogHeader>
+
+        {error && !invoice ? (
+          <ErrorState
+            compact
+            title={t.balance.invoiceLoadError}
+            error={error}
+            onRetry={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+          />
+        ) : !invoice ? (
+          <LoadingState variant="detail" />
+        ) : (
+          <div className="flex flex-col gap-5">
+            <InfoList>
+              <InfoRow label={t.balance.status} value={<StatusBadge kind="invoice" status={invoice.status} />} />
+              <InfoRow label={t.balance.invoiceTotal} value={<Money amount={invoice.amount} className="font-semibold" />} />
+              <InfoRow label={t.balance.invoiceIssuedAt} value={invoice.issuedAt ? <DateText value={invoice.issuedAt} /> : null} />
+              <InfoRow label={t.balance.dueDate} value={invoice.dueDate ? <DateText value={invoice.dueDate} /> : null} />
+              {invoice.paidAt ? <InfoRow label={t.balance.invoicePaidAt} value={<DateText value={invoice.paidAt} />} /> : null}
+              {periodText ? <InfoRow label={t.balance.invoicePeriod} value={periodText} /> : null}
+            </InfoList>
+
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold text-foreground">{t.balance.invoiceLines}</h3>
+              <ResponsiveTable
+                data={invoice.lines}
+                columns={lineColumns}
+                getRowKey={(l) => `${l.orderNumber ?? ""}-${l.deliveredAt ?? ""}-${l.duesAmount}`}
+                empty={<EmptyState compact icon={<ReceiptText />} title={t.balance.invoiceNoLines} />}
+              />
+            </div>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {t.common.close}
+          </Button>
+          {invoice ? (
+            <Button onClick={() => onDownload(invoice.id, number)} disabled={downloading}>
+              <Download aria-hidden="true" />
+              {downloading ? t.balance.downloading : t.balance.downloadPdf}
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

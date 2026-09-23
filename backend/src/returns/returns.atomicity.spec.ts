@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException } from "@nestjs/common";
 import { ReturnsService } from "./returns.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -22,6 +22,8 @@ describe("ReturnsService completion atomicity", () => {
   let service: ReturnsService;
   let prisma: any;
   let commissionService: any;
+  let walletServiceMock: any;
+  const adminUserId = "admin-1";
 
   const returnId = "ret-1";
   const traderId = "trader-1";
@@ -52,7 +54,13 @@ describe("ReturnsService completion atomicity", () => {
   beforeEach(() => {
     commissionService = {
       reverseCommissionForReturn: jest.fn().mockResolvedValue({ reversed: 50 }),
+      reverseHeldCreditForReturn: jest.fn().mockResolvedValue({ reversed: 0 }),
       checkCreditLimit: jest.fn(),
+    };
+
+    walletServiceMock = {
+      applyEntryTx: jest.fn().mockResolvedValue({ transactionId: "wtx-1", balanceAfter: 200 }),
+      recordWalletAudit: jest.fn(),
     };
 
     const updatedReturn: any = { ...baseReturn, status: ReturnStatus.COMPLETED };
@@ -62,19 +70,22 @@ describe("ReturnsService completion atomicity", () => {
       returnRequest: {
         findUnique: jest.fn().mockResolvedValue(baseReturn),
         update: jest.fn().mockResolvedValue(updatedReturn),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      customerWallet: {
+        upsert: jest.fn().mockResolvedValue({ id: "wallet-1" }),
       },
       supplierListing: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      },
-      // Completion now credits the buyer's wallet in the same transaction.
-      customerWallet: {
-        upsert: jest.fn().mockResolvedValue({ id: "wallet-1", userId: "user-1" }),
       },
       $queryRaw: jest.fn(),
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
     };
 
-    prisma.returnRequest.findUnique.mockResolvedValue(baseReturn);
+    prisma.returnRequest.findUnique.mockResolvedValue({
+      ...baseReturn,
+      order: { id: "order-1", paymentStatus: "PAID" },
+    });
   });
 
   beforeEach(async () => {
@@ -85,14 +96,7 @@ describe("ReturnsService completion atomicity", () => {
         { provide: NotificationsService, useValue: { create: jest.fn() } },
         { provide: OrdersService, useValue: {} },
         { provide: CommissionService, useValue: commissionService },
-        {
-          provide: WalletService,
-          useValue: {
-            applyEntryTx: jest
-              .fn()
-              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
-          },
-        },
+        { provide: WalletService, useValue: walletServiceMock },
       ],
     }).compile();
 
@@ -100,11 +104,9 @@ describe("ReturnsService completion atomicity", () => {
   });
 
   it("CRITICAL: completion reverses commission inside the transaction", async () => {
-    await service.adminUpdateReturnStatus(
-      returnId,
-      { status: ReturnStatus.COMPLETED },
-      'admin-1',
-    );
+    await service.adminUpdateReturnStatus(returnId, adminUserId, {
+      status: ReturnStatus.COMPLETED,
+    });
 
     expect(commissionService.reverseCommissionForReturn).toHaveBeenCalledTimes(1);
     expect(commissionService.reverseCommissionForReturn).toHaveBeenCalledWith(
@@ -114,11 +116,9 @@ describe("ReturnsService completion atomicity", () => {
   });
 
   it("CRITICAL: completion restores stock inside the transaction", async () => {
-    await service.adminUpdateReturnStatus(
-      returnId,
-      { status: ReturnStatus.COMPLETED },
-      'admin-1',
-    );
+    await service.adminUpdateReturnStatus(returnId, adminUserId, {
+      status: ReturnStatus.COMPLETED,
+    });
 
     expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -130,11 +130,9 @@ describe("ReturnsService completion atomicity", () => {
 
   it("CRITICAL: second concurrent completion is idempotent and skips reversal/stock", async () => {
     // First call sees APPROVED and completes normally.
-    await service.adminUpdateReturnStatus(
-      returnId,
-      { status: ReturnStatus.COMPLETED },
-      'admin-1',
-    );
+    await service.adminUpdateReturnStatus(returnId, adminUserId, {
+      status: ReturnStatus.COMPLETED,
+    });
 
     // Simulate retry: the row is now COMPLETED.
     const completedReturn = {
@@ -145,11 +143,9 @@ describe("ReturnsService completion atomicity", () => {
     };
     prisma.returnRequest.findUnique.mockResolvedValue(completedReturn);
 
-    const result = await service.adminUpdateReturnStatus(
-      returnId,
-      { status: ReturnStatus.COMPLETED },
-      'admin-1',
-    );
+    const result = await service.adminUpdateReturnStatus(returnId, adminUserId, {
+      status: ReturnStatus.COMPLETED,
+    });
 
     expect(result.status).toBe(ReturnStatus.COMPLETED);
     // Only the first call performed side effects.
@@ -158,11 +154,9 @@ describe("ReturnsService completion atomicity", () => {
   });
 
   it("CRITICAL: locks return row with FOR UPDATE during completion", async () => {
-    await service.adminUpdateReturnStatus(
-      returnId,
-      { status: ReturnStatus.COMPLETED },
-      'admin-1',
-    );
+    await service.adminUpdateReturnStatus(returnId, adminUserId, {
+      status: ReturnStatus.COMPLETED,
+    });
 
     const rawCalls = prisma.$queryRaw.mock.calls;
     const hasLock = rawCalls.some((call: any) => {
@@ -172,7 +166,70 @@ describe("ReturnsService completion atomicity", () => {
     expect(hasLock).toBe(true);
   });
 
+  it("HIGH: a trader can never complete a return (403) — no money moves", async () => {
+    await expect(
+      service.updateReturnStatus(returnId, traderId, { status: ReturnStatus.COMPLETED })
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(commissionService.reverseCommissionForReturn).not.toHaveBeenCalled();
+    expect(walletServiceMock.applyEntryTx).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("CRITICAL: a failed commission reversal aborts the completion (no half-commit)", async () => {
+    commissionService.reverseCommissionForReturn.mockRejectedValue(new Error("ledger down"));
+    await expect(
+      service.adminUpdateReturnStatus(returnId, adminUserId, { status: ReturnStatus.COMPLETED })
+    ).rejects.toThrow("ledger down");
+    expect(prisma.returnRequest.update).not.toHaveBeenCalled();
+    expect(walletServiceMock.recordWalletAudit).not.toHaveBeenCalled();
+  });
+
+  it("CRITICAL: REFUND_ONLY completion credits the customer wallet once, in the transaction", async () => {
+    await service.adminUpdateReturnStatus(returnId, adminUserId, { status: ReturnStatus.COMPLETED });
+    expect(walletServiceMock.applyEntryTx).toHaveBeenCalledWith(
+      prisma,
+      "wallet-1",
+      expect.objectContaining({
+        type: "CREDIT",
+        reason: "REFUND",
+        amount: 200,
+        idempotencyKey: `return-refund:${returnId}`,
+        createdById: adminUserId,
+      })
+    );
+    expect(prisma.returnRequest.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          refundMethod: "WALLET",
+          refundReference: "wtx-1",
+          refundAmount: 200,
+        }),
+      })
+    );
+  });
+
+  it("HIGH: EXCHANGE completion neither refunds nor reverses commission", async () => {
+    prisma.returnRequest.findUnique.mockResolvedValue({
+      ...baseReturn,
+      returnType: ReturnType.EXCHANGE,
+      order: { id: "order-1", paymentStatus: "PAID" },
+    });
+    await service.adminUpdateReturnStatus(returnId, adminUserId, { status: ReturnStatus.COMPLETED });
+    expect(commissionService.reverseCommissionForReturn).not.toHaveBeenCalled();
+    expect(walletServiceMock.applyEntryTx).not.toHaveBeenCalled();
+  });
+
+  it("HIGH: a concurrent non-completion change is rejected with 409", async () => {
+    prisma.returnRequest.findUnique.mockResolvedValue({ ...baseReturn, status: ReturnStatus.APPROVED });
+    prisma.returnRequest.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      service.updateReturnStatus(returnId, traderId, { status: ReturnStatus.PROCESSING })
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it("HIGH: non-completion transitions do not reverse commission or restore stock", async () => {
+    prisma.returnRequest.findUnique.mockResolvedValue({ ...baseReturn, status: ReturnStatus.APPROVED });
+    prisma.subOrder = { findFirst: jest.fn().mockResolvedValue(null) };
     await service.updateReturnStatus(returnId, traderId, {
       status: ReturnStatus.PROCESSING,
     });

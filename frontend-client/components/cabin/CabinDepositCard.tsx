@@ -24,6 +24,7 @@ import {
   CABIN_DEPOSIT_TIMELINE,
 } from "@/lib/cabin/status";
 import type { CabinOrder, CabinPaymentDetails } from "@/lib/cabin/types";
+import { formatCurrency } from "@/lib/utils";
 
 interface Props {
   order: CabinOrder;
@@ -189,9 +190,11 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
   }
 
   const canSubmit = !!receiptUrl && !!reference.trim() && !uploading && !submitting;
+  // depositPercent is a fraction (0.4 = 40%), and the copy already carries the
+  // "%" sign — printing it raw showed a 40% deposit as "0.4% of the order".
   const percentText = t.cabinDeposit.percentNote.replace(
     "{percent}",
-    String(order.depositPercent),
+    String(Math.round(order.depositPercent * 100)),
   );
 
   return (
@@ -211,8 +214,8 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
         <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg bg-accent/60 p-4">
           <div>
             <p className="text-xs text-muted-foreground">{t.cabinDeposit.amountLabel}</p>
-            <p className="text-2xl font-bold tabular-nums text-foreground" dir="ltr">
-              {order.depositAmount.toLocaleString()} {order.currency}
+            <p className="text-2xl font-bold tabular-nums text-foreground">
+              {formatCurrency(order.depositAmount, locale, order.currency)}
             </p>
           </div>
           {order.depositPercent > 0 && (

@@ -50,9 +50,14 @@ export const POLICY_KEYS = {
   /** Deposit fraction required on orders above the COD cap, e.g. 0.25 = 25%. */
   ORDER_DEPOSIT_PERCENT: "order_deposit_percent",
   /**
-   * Platform bank/InstaPay details shown to customers paying a cabin deposit.
-   * JSON value: { bankName, accountName, accountNumber, iban, instapay }.
-   * Read with getJsonSetting (not numeric).
+   * Platform bank/InstaPay details shown to anyone who has to transfer money to
+   * the platform: a customer paying a cabin or order deposit, a customer topping
+   * up their wallet, a supplier settling a commission invoice.
+   *
+   * JSON value, see PlatformBankDetails:
+   *   { bankName, accountName, accountNumber, iban, instapay, notes }
+   * Read with getPlatformBankDetails (never raw — it normalises and reports
+   * whether the account is actually usable).
    */
   PLATFORM_BANK_DETAILS: "platform_bank_details",
   /** EGP penalty deducted from wallet when a delivery fails due to customer fault. 0 = auto-penalty disabled. */
@@ -132,6 +137,118 @@ export async function getJsonSetting<T = any>(
   } catch {
     return null;
   }
+}
+
+// ───────────────────────── Platform bank details ─────────────────────────
+
+/**
+ * Where money is transferred to the platform. One record, edited by an admin in
+ * system settings, read by every "pay us" screen (cabin deposit, order deposit
+ * / full bank transfer, wallet top-up, supplier settling a commission invoice).
+ */
+export interface PlatformBankDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  iban: string;
+  instapay: string;
+  /** Free-text instructions, e.g. "اكتب رقم الطلب في خانة الملاحظات". */
+  notes: string;
+  /**
+   * True when the three fields a customer cannot transfer without are filled.
+   * Screens show the empty state instead of half a bank account when false.
+   */
+  isConfigured: boolean;
+}
+
+/** Every field an admin can fill, in display order. */
+export const PLATFORM_BANK_FIELDS = [
+  "bankName",
+  "accountName",
+  "accountNumber",
+  "iban",
+  "instapay",
+  "notes",
+] as const;
+
+/**
+ * Without these three nobody can make a transfer, so a record missing any of
+ * them counts as "not configured" and the screens keep their empty state
+ * rather than showing a half-filled account someone might try to pay into.
+ */
+export const PLATFORM_BANK_REQUIRED_FIELDS = [
+  "bankName",
+  "accountName",
+  "accountNumber",
+] as const;
+
+const asTrimmedString = (value: unknown): string =>
+  typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+
+/**
+ * Normalise whatever is stored into the shape every screen expects: all fields
+ * present as strings, unknown keys dropped, and `isConfigured` telling the
+ * caller whether it is safe to show. Returns null when nothing is filled at
+ * all, which is the honest empty state — «بيانات الدفع غير متوفرة حاليًا».
+ */
+export function normalizePlatformBankDetails(raw: unknown): PlatformBankDetails | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+  const details = {} as PlatformBankDetails;
+  let anyFilled = false;
+  for (const field of PLATFORM_BANK_FIELDS) {
+    const value = asTrimmedString(source[field]);
+    details[field] = value;
+    if (value !== "") anyFilled = true;
+  }
+  if (!anyFilled) return null;
+  details.isConfigured = PLATFORM_BANK_REQUIRED_FIELDS.every((field) => details[field] !== "");
+  return details;
+}
+
+/**
+ * Validate an admin's `platform_bank_details` value before it is stored.
+ * Returns the JSON string to persist ("" clears the setting).
+ * Throws a plain Error with an Arabic message the settings screen can show.
+ */
+export function validatePlatformBankDetailsValue(value: string): string {
+  const trimmed = (value ?? "").trim();
+  if (trimmed === "" || trimmed === "{}" || trimmed === "null") return "";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new Error("بيانات حساب المنصة لازم تتبعت كـ JSON صالح");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("بيانات حساب المنصة لازم تكون كائن JSON");
+  }
+  const source = parsed as Record<string, unknown>;
+  for (const key of Object.keys(source)) {
+    if (!(PLATFORM_BANK_FIELDS as readonly string[]).includes(key)) {
+      throw new Error(
+        `حقل غير معروف في بيانات حساب المنصة: ${key}. المسموح: ${PLATFORM_BANK_FIELDS.join(", ")}`
+      );
+    }
+    const raw = source[key];
+    if (raw !== null && raw !== undefined && typeof raw !== "string" && typeof raw !== "number") {
+      throw new Error(`حقل ${key} في بيانات حساب المنصة لازم يكون نص`);
+    }
+  }
+  const normalized = normalizePlatformBankDetails(source);
+  if (!normalized) return "";
+  const { isConfigured: _ignored, ...fields } = normalized;
+  return JSON.stringify(fields);
+}
+
+/**
+ * The platform's payment details, normalised. Null when no admin has filled
+ * them in yet — callers must render an empty state, never a blank account.
+ */
+export async function getPlatformBankDetails(
+  prisma: PrismaService
+): Promise<PlatformBankDetails | null> {
+  return normalizePlatformBankDetails(await getJsonSetting(prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS));
 }
 
 /**

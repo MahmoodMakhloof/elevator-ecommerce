@@ -299,7 +299,10 @@ export class SubOrdersController {
       }
     }
 
-    return this.deliveryNotesService.getDeliveryNoteBySubOrder(id);
+    const note = await this.deliveryNotesService.getDeliveryNoteBySubOrder(id);
+    return user.role === "TRADER"
+      ? this.deliveryNotesService.toTraderDeliveryNoteView(note)
+      : note;
   }
 
   @Get(":id/delivery-note/html")
@@ -379,9 +382,9 @@ export class SubOrdersController {
     // Also generate and return HTML for immediate printing
     const html = await this.deliveryNotesService.generateDeliveryNoteHTML(deliveryNote.id);
     
-    return { 
-      deliveryNote,
-      html 
+    return {
+      deliveryNote: this.deliveryNotesService.toTraderDeliveryNoteView(deliveryNote),
+      html
     };
   }
 
@@ -409,7 +412,9 @@ export class SubOrdersController {
       }
     }
 
-    const html = await this.orderDetailsService.generateOrderDetailsHTML(id);
+    const html = await this.orderDetailsService.generateOrderDetailsHTML(id, {
+      forTrader: user.role === "TRADER",
+    });
     return { html };
   }
 }

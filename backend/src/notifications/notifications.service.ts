@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationType } from '@prisma/client';
+import { orderStatusAr } from '../common/status-ar';
 
 @Injectable()
 export class NotificationsService {
@@ -60,27 +61,49 @@ export class NotificationsService {
   }
 
   // Helper methods for creating specific notification types
-  async notifyOrderCreated(orderId: string, orderNumber: string, customerName: string, traderIds: string[]) {
-    // Notify admin
+  /**
+   * A new order landed — admin-only.
+   *
+   * Suppliers are deliberately NOT notified here. A candidate supplier at
+   * checkout is not yet responsible for anything: the actionable notification
+   * is `notifySubOrderAssigned`, which fires once the sub-order is really
+   * theirs and links straight to it. Sending both gave one supplier two
+   * notifications («وصلك طلب جديد» + «طلب جديد مُسند إليك») for the same order,
+   * the first of which linked to a list instead of the work.
+   */
+  async notifyOrderCreated(orderId: string, orderNumber: string, customerName: string) {
     await this.create({
       type: NotificationType.ORDER_CREATED,
-      title: 'New Order',
-      message: `Order #${orderNumber} from ${customerName}`,
+      title: 'طلب جديد',
+      message: `طلب رقم ${orderNumber} من ${customerName}`,
       link: `/dashboard/orders/${orderId}`,
       metadata: { orderId, orderNumber },
     });
+  }
 
-    // Notify traders
-    for (const traderId of traderIds) {
-      await this.create({
-        traderId,
-        type: NotificationType.ORDER_CREATED,
-        title: 'New Order',
-        message: `You have a new order #${orderNumber} from ${customerName}`,
-        link: `/dashboard/orders/${orderId}`,
-        metadata: { orderId, orderNumber },
-      });
-    }
+  /**
+   * The customer's order total moved after checkout (a supplier's real pickup
+   * point re-priced the shipping). Only sent when the total actually moved —
+   * see SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP.
+   */
+  async notifyOrderTotalAdjusted(
+    orderId: string,
+    orderNumber: string,
+    customerId: string,
+    previousTotal: number,
+    newTotal: number
+  ) {
+    const wentUp = newTotal > previousTotal;
+    await this.create({
+      userId: customerId,
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: 'اتعدّل إجمالي طلبك',
+      message: wentUp
+        ? `بعد ما حدّدنا مكان الشحن الحقيقي لطلبك رقم ${orderNumber}، الإجمالي بقى ${newTotal.toLocaleString('ar-EG')} ج.م بدل ${previousTotal.toLocaleString('ar-EG')} ج.م. ده المبلغ اللي هتدفعه عند الاستلام.`
+        : `بعد ما حدّدنا مكان الشحن الحقيقي لطلبك رقم ${orderNumber}، الإجمالي قلّ وبقى ${newTotal.toLocaleString('ar-EG')} ج.م بدل ${previousTotal.toLocaleString('ar-EG')} ج.م.`,
+      link: `/orders/${orderId}`,
+      metadata: { orderId, orderNumber, previousTotal, newTotal },
+    });
   }
 
   async notifyOrderStatusChanged(
@@ -94,8 +117,8 @@ export class NotificationsService {
     await this.create({
       userId: customerId,
       type: NotificationType.ORDER_STATUS_CHANGED,
-      title: 'Order Status Updated',
-      message: `Your order #${orderNumber} status has been changed to ${newStatus}`,
+      title: 'تحديث حالة طلبك',
+      message: `حالة طلبك رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
       link: `/orders/${orderId}`,
       metadata: { orderId, orderNumber, status: newStatus },
     });
@@ -105,9 +128,10 @@ export class NotificationsService {
       await this.create({
         traderId,
         type: NotificationType.ORDER_STATUS_CHANGED,
-        title: 'Order Status Updated',
-        message: `Order #${orderNumber} status changed to ${newStatus}`,
-        link: `/dashboard/orders/${orderId}`,
+        title: 'تحديث حالة الطلب',
+        message: `حالة الطلب رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
+        // The trader portal routes orders by sub-order id, not order id.
+        link: `/dashboard/orders`,
         metadata: { orderId, orderNumber, status: newStatus },
       });
     }
@@ -116,8 +140,8 @@ export class NotificationsService {
   async notifySupportTicketCreated(ticketId: string, userId: string, userName: string) {
     await this.create({
       type: NotificationType.SUPPORT_TICKET_CREATED,
-      title: 'New Support Ticket',
-      message: `New support ticket from ${userName}`,
+      title: 'تذكرة دعم جديدة',
+      message: `تذكرة دعم جديدة من ${userName}`,
       link: `/dashboard/support/${ticketId}`,
       metadata: { ticketId, userId },
     });
@@ -137,12 +161,43 @@ export class NotificationsService {
       await this.create({
         traderId,
         type: NotificationType.ORDER_CREATED,
-        title: 'New SubOrder Assigned',
-        message: `You have been assigned a new SubOrder for order #${subOrder.order.orderNumber}`,
+        title: 'طلب جديد مُسند إليك',
+        message: `تم إسناد طلب جديد إليك ضمن الطلب رقم ${subOrder.order.orderNumber}. جهّز الشحنة.`,
         link: `/dashboard/sub-orders/${subOrderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId },
       });
     }
+  }
+
+  /** The supplier learns an admin rescheduled their failed delivery and it is back on their list. */
+  async notifySubOrderRescheduled(subOrderId: string, traderId: string, orderNumber: string) {
+    await this.create({
+      traderId,
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: 'تمت إعادة جدولة التوصيل',
+      message: `أعادت الإدارة جدولة توصيل الطلب رقم ${orderNumber}. برجاء إعادة الشحن للعميل.`,
+      link: `/dashboard/sub-orders/${subOrderId}`,
+      metadata: { subOrderId, orderNumber, status: 'RE_SCHEDULED' },
+    });
+  }
+
+  /** Admin-scoped (userId and traderId null) alert that a delivery failed. */
+  async notifyAdminsSubOrderDeliveryFailed(
+    subOrderId: string,
+    orderId: string,
+    orderNumber: string,
+    reason: string,
+    cancelled: boolean
+  ) {
+    await this.create({
+      type: NotificationType.ORDER_STATUS_CHANGED,
+      title: cancelled ? 'إلغاء بعد فشل التوصيل مرتين' : 'فشل توصيل طلب',
+      message: cancelled
+        ? `فشل توصيل جزء من الطلب رقم ${orderNumber} بعد إعادة الجدولة وتم إلغاؤه. السبب: ${reason}`
+        : `أبلغ المورد عن فشل توصيل جزء من الطلب رقم ${orderNumber}. السبب: ${reason}. يمكن إعادة الجدولة من لوحة الإدارة.`,
+      link: `/dashboard/orders/${orderId}`,
+      metadata: { subOrderId, orderId, orderNumber, reason, status: cancelled ? 'CANCELLED' : 'DELIVERY_FAILED' },
+    });
   }
 
   async notifySubOrderAccepted(subOrderId: string, traderId: string) {
@@ -162,8 +217,8 @@ export class NotificationsService {
       // Notify admin
       await this.create({
         type: NotificationType.ORDER_STATUS_CHANGED,
-        title: 'SubOrder Accepted',
-        message: `SubOrder for order #${subOrder.order.orderNumber} has been accepted by ${subOrder.trader?.companyName || 'trader'}`,
+        title: 'المورد قبل الطلب',
+        message: `قبل ${subOrder.trader?.companyName || 'المورد'} الطلب الفرعي ضمن الطلب رقم ${subOrder.order.orderNumber}`,
         link: `/dashboard/orders/${subOrder.orderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId, traderId },
       });
@@ -178,32 +233,32 @@ export class NotificationsService {
   ) {
     const statusMessages: Record<string, { title: string; message: string }> = {
       SHIPPED: {
-        title: "SubOrder Shipped",
-        message: `Your SubOrder has been shipped. Order: ${orderNumber || subOrderId}`,
+        title: "طلبك في الطريق",
+        message: `اتشحن جزء من طلبك وهو في الطريق إليك. الطلب: ${orderNumber || subOrderId}`,
       },
       DELIVERED: {
-        title: "SubOrder Delivered",
-        message: `Your SubOrder has been delivered. Order: ${orderNumber || subOrderId}`,
+        title: "تم تسليم طلبك",
+        message: `اتسلّم جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
       },
       CASH_RECEIVED: {
-        title: "Payment Received",
-        message: `Cash payment has been received for your SubOrder. Order: ${orderNumber || subOrderId}`,
+        title: "تم استلام المبلغ",
+        message: `استلمنا مبلغ طلبك نقدًا. الطلب: ${orderNumber || subOrderId}`,
       },
       // A failed delivery or cancellation is exactly when the customer must
       // hear from us — these used to fall through `if (!statusInfo) return`.
       DELIVERY_FAILED: {
-        title: "Delivery Failed",
-        message: `We could not deliver part of your order. We will contact you to arrange a new delivery. Order: ${orderNumber || subOrderId}`,
+        title: "تعذّر توصيل طلبك",
+        message: `معرفناش نوصّل جزء من طلبك. هنتواصل معك لتحديد ميعاد توصيل جديد. الطلب: ${orderNumber || subOrderId}`,
       },
       CANCELLED: {
-        title: "Order Part Cancelled",
-        message: `Part of your order has been cancelled. Order: ${orderNumber || subOrderId}`,
+        title: "اتلغى جزء من طلبك",
+        message: `اتلغى جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
       },
       // Keyed on RE_SCHEDULED, not ASSIGNED: the generic status updater also
       // forwards ASSIGNED, and a first assignment is not a reschedule.
       RE_SCHEDULED: {
-        title: "Delivery Rescheduled",
-        message: `Your delivery has been rescheduled and is being prepared again. Order: ${orderNumber || subOrderId}`,
+        title: "اتحدد ميعاد توصيل جديد",
+        message: `اتحدد ميعاد توصيل جديد لطلبك وجاري تجهيزه تاني. الطلب: ${orderNumber || subOrderId}`,
       },
     };
 
@@ -237,8 +292,8 @@ export class NotificationsService {
       // Notify admin
       await this.create({
         type: NotificationType.ORDER_STATUS_CHANGED,
-        title: 'SubOrder Rejected',
-        message: `SubOrder for order #${subOrder.order.orderNumber} has been rejected. Reason: ${reason}`,
+        title: 'المورد رفض الطلب',
+        message: `اترفض الطلب الفرعي ضمن الطلب رقم ${subOrder.order.orderNumber}. السبب: ${reason}`,
         link: `/dashboard/orders/${subOrder.orderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId, traderId, reason },
       });

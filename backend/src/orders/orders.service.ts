@@ -19,7 +19,7 @@ import {
 import {
   POLICY_KEYS,
   getNumericSettings,
-  getJsonSetting,
+  getPlatformBankDetails,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
@@ -31,6 +31,7 @@ import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
+import { loadTraderOrders } from "./trader-order-view.util";
 import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
 import { WalletService } from "../wallet/wallet.service";
 import {
@@ -100,7 +101,6 @@ export class OrdersService {
     let selectedSupplierId: string | null = null;
     let totalInternalSupplierPrice = toDecimal(0);
     const orderItemsData: any[] = [];
-    const supplierIds = new Set<string>();
 
     // Build a grouped supplier plan to minimize number of suppliers and cost
     const itemsForPlan = itemBasedOrders.map((i) => ({
@@ -164,7 +164,6 @@ export class OrdersService {
       const internalPrice = toDecimal(chosen.internalSupplierPrice ?? 0);
       const subtotal = round2(finalPrice.times(item.quantity));
       total = total.plus(subtotal);
-      supplierIds.add(chosen.supplierId);
       if (!selectedSupplierId) {
         selectedSupplierId = chosen.supplierId;
       }
@@ -525,11 +524,12 @@ export class OrdersService {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
       } else {
         const userName = (order as any).user?.name || "Customer";
+        // Admin-only: the supplier hears about it once the sub-order is
+        // actually assigned to them (notifySubOrderAssigned).
         await this.notificationsService.notifyOrderCreated(
           order.id,
           order.orderNumber,
-          userName,
-          Array.from(supplierIds)
+          userName
         );
       }
     } catch (error) {
@@ -577,7 +577,7 @@ export class OrdersService {
           }
         : null,
       companyAccount: depositRequired
-        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        ? await getPlatformBankDetails(this.prisma)
         : null,
     };
   }
@@ -1475,14 +1475,11 @@ export class OrdersService {
     } else if (userRole === "CUSTOMER") {
       where.userId = userId;
     } else if (userRole === "TRADER") {
-      // Get trader's assigned orders
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId },
-      });
-
+      // Only orders the supplier fulfils part of, trimmed to their own part.
       // No profile means no assignments, not "no filter".
-      if (!trader) return [];
-      where.traderId = trader.id;
+      const traderId = await this.findTraderProfileId(userId);
+      if (!traderId) return [];
+      return loadTraderOrders(this.prisma, traderId);
     } else {
       // FINANCE, CABIN_MANUFACTURER, and anything added to UserRole later:
       // marketplace orders are not theirs to read. They reach their own work
@@ -1526,7 +1523,35 @@ export class OrdersService {
     });
   }
 
+  /** The caller's supplier profile id, or null when they have none. */
+  private async findTraderProfileId(userId: string): Promise<string | null> {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    return trader?.id ?? null;
+  }
+
   async findOne(id: string, userId: string, userRole: string) {
+    if (userRole === "TRADER") {
+      // A supplier may read an order only if they own a sub-order of it, and
+      // only their own part of it.
+      // A missing profile is a deny, not a skip.
+      const traderId = await this.findTraderProfileId(userId);
+      const [own] = traderId
+        ? await loadTraderOrders(this.prisma, traderId, id)
+        : [];
+      if (!own) {
+        throw new NotFoundException("Order not found");
+      }
+      return own;
+    }
+    // Default-deny, same shape as findAll: FINANCE, CABIN_MANUFACTURER and any
+    // future role get the same 404 as a missing order, never full access.
+    if (userRole !== "CUSTOMER" && userRole !== "ADMIN") {
+      throw new NotFoundException("Order not found");
+    }
+
     const order = await this.prisma.order.findUnique({
       where: { id },
       include: {
@@ -1599,39 +1624,9 @@ export class OrdersService {
       throw new NotFoundException("Order not found");
     }
 
-    // Check permissions. Default-deny, same shape as findAll: an unlisted role
-    // must never fall through to full access.
-    if (userRole === "ADMIN") {
-      // Full access.
-    } else if (userRole === "CUSTOMER") {
-      if (order.userId !== userId) {
-        throw new NotFoundException("Order not found");
-      }
-    } else if (userRole === "TRADER") {
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId },
-        select: { id: true },
-      });
-
-      // Assignment, not catalogue overlap. This used to authorize any supplier
-      // holding an ACTIVE listing for ANY item in the order, so whoever stocked
-      // a commonly-carried part could read every order in the platform that
-      // contained it — customer name, phone, address, and every competing
-      // supplier's sub-order and prices. Only the suppliers actually working
-      // the order may see it. A missing profile is a deny, not a skip.
-      const assignedSubOrders = trader
-        ? await this.prisma.subOrder.count({
-            where: { orderId: id, traderId: trader.id },
-          })
-        : 0;
-      const isAssigned =
-        !!trader && (order.traderId === trader.id || assignedSubOrders > 0);
-
-      if (!isAssigned) {
-        throw new NotFoundException("Order not found");
-      }
-    } else {
-      // FINANCE, CABIN_MANUFACTURER, and any future role.
+    // Suppliers were answered above; ADMIN reads anything; a CUSTOMER reads
+    // only their own. Unlisted roles never got this far.
+    if (userRole === "CUSTOMER" && order.userId !== userId) {
       throw new NotFoundException("Order not found");
     }
 
@@ -1692,7 +1687,7 @@ export class OrdersService {
     const companyAccount =
       order.depositStatus === DepositStatus.PENDING ||
       order.depositStatus === DepositStatus.RECEIPT_SUBMITTED
-        ? await getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS)
+        ? await getPlatformBankDetails(this.prisma)
         : null;
 
     return { ...order, companyAccount };
@@ -1738,6 +1733,8 @@ export class OrdersService {
         "You are not allowed to change the order status."
       );
     }
+    const order = await this.findOne(id, userId, userRole);
+    const oldStatus = order.status;
 
     return this.applyStatusChange(id, status, userId, "ADMIN", "admin");
   }

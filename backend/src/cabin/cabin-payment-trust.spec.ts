@@ -32,6 +32,9 @@ describe("CabinOrdersService payment trust", () => {
     paymentStatus: "PENDING",
     depositStatus: "CONFIRMED",
     total: 50000,
+    depositAmount: 10000,
+    depositPercent: 20,
+    manufacturerPrice: 45000,
     currency: "EGP",
   };
 

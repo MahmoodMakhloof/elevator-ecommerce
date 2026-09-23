@@ -26,6 +26,7 @@ import {
   FileText,
   StickyNote,
   Truck,
+  Wallet,
 } from "lucide-react";
 
 type StatusVariant = NonNullable<BadgeProps["variant"]>;
@@ -49,6 +50,24 @@ const statusMeta = (status: string) => {
     default:
       return { variant: "info" as StatusVariant, icon: Package };
   }
+};
+
+/** How the customer actually received the money back (set by admin on completion). */
+const refundMethodLabel = (method: string | null | undefined, locale: string) => {
+  const ar: Record<string, string> = {
+    WALLET: "رصيد في محفظتك على المنصة",
+    BANK_TRANSFER: "تحويل بنكي",
+    INSTAPAY: "إنستاباي",
+    CASH: "نقدًا",
+  };
+  const en: Record<string, string> = {
+    WALLET: "Credited to your Montra wallet",
+    BANK_TRANSFER: "Bank transfer",
+    INSTAPAY: "InstaPay",
+    CASH: "Cash",
+  };
+  if (!method) return locale === "ar" ? "لم تُحدد بعد" : "Not set yet";
+  return (locale === "ar" ? ar : en)[method] || method;
 };
 
 const statusLabel = (status: string, locale: string) => {
@@ -411,11 +430,11 @@ export default function ReturnDetailsPage() {
                   )}
                   {isExchange
                     ? locale === "ar"
-                      ? "استبدال"
+                      ? "استبدال بصنف تاني"
                       : "Exchange"
                     : locale === "ar"
-                      ? "إرجاع"
-                      : "Return"}
+                      ? "استرداد فلوسي"
+                      : "Refund"}
                 </dd>
               </div>
             </dl>
@@ -429,6 +448,71 @@ export default function ReturnDetailsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Money back — only for REFUND_ONLY requests */}
+        {!isExchange && (
+          <Card className={completed ? "border-success/30" : undefined}>
+            <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+              <Wallet className="size-5 text-muted-foreground" />
+              <CardTitle>{locale === "ar" ? "رد المبلغ" : "Your money back"}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {returnRequest.refundedAt ? (
+                <dl className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3 bg-card p-4">
+                    <dt className="text-sm text-muted-foreground">
+                      {locale === "ar" ? "المبلغ المسترد" : "Amount refunded"}
+                    </dt>
+                    <dd className="font-semibold tabular-nums text-success">
+                      {formatCurrency(returnRequest.refundAmount ?? 0, locale)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-card p-4">
+                    <dt className="text-sm text-muted-foreground">
+                      {locale === "ar" ? "طريقة الرد" : "Refund method"}
+                    </dt>
+                    <dd className="text-sm font-medium">
+                      {refundMethodLabel(returnRequest.refundMethod, locale)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-card p-4">
+                    <dt className="text-sm text-muted-foreground">
+                      {locale === "ar" ? "تاريخ الرد" : "Refunded on"}
+                    </dt>
+                    <dd className="text-sm font-medium">
+                      {formatDate(returnRequest.refundedAt, locale)}
+                    </dd>
+                  </div>
+                  {returnRequest.refundReference && (
+                    <div className="flex items-center justify-between gap-3 bg-card p-4">
+                      <dt className="text-sm text-muted-foreground">
+                        {locale === "ar" ? "رقم العملية" : "Reference"}
+                      </dt>
+                      <dd className="truncate text-sm font-medium tabular-nums">
+                        {returnRequest.refundReference}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {locale === "ar"
+                    ? "لسه المبلغ مترجعش. بعد ما المورد يستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول — أو تحويل بنكي/إنستاباي لو الإدارة اختارت كده — وهيظهر هنا المبلغ وطريقة الرد ورقم العملية."
+                    : "No money has been returned yet. Once the supplier receives the item and an admin approves it, the amount is credited to your Montra wallet straight away — or sent by bank transfer / InstaPay if an admin chooses that — and the amount, method and reference will appear here."}
+                </p>
+              )}
+              {returnRequest.refundMethod === "WALLET" && returnRequest.refundedAt && (
+                <Link
+                  href="/wallet"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                >
+                  {locale === "ar" ? "افتح محفظتي" : "Open my wallet"}
+                  <ChevronRight className="size-4 rtl:rotate-180" />
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Reason & Notes */}
         <div className="grid gap-6 md:grid-cols-2">
@@ -565,9 +649,17 @@ export default function ReturnDetailsPage() {
                     )}
                   </div>
                 </div>
-                <p className="shrink-0 text-sm font-semibold tabular-nums">
-                  {formatCurrency(item.orderItem?.price || 0)}
-                </p>
+                <div className="shrink-0 text-end">
+                  <p className="text-sm font-semibold tabular-nums">
+                    {formatCurrency(
+                      Number(item.orderItem?.price || 0) * Number(item.quantity || 0),
+                      locale
+                    )}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {locale === "ar" ? "قيمة السطر" : "Line value"}
+                  </p>
+                </div>
               </div>
             ))}
           </CardContent>

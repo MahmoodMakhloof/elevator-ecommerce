@@ -1,6 +1,7 @@
 "use client";
 
 import { arabicLabel } from "@/lib/i18n";
+import { orderPlatformDues, subOrderPlatformDues } from "@/lib/orders/sub-order-dues";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -233,8 +234,9 @@ export default function OrderDetailsPage() {
   const awaitingAssignment = subOrders.filter(
     (so: any) => !so.traderId && so.status === "CONFIRMED"
   );
-  const totalCommission = subOrders.reduce((sum, so: any) => sum + (so.commissionAmount || 0), 0);
-  const totalSubOrderValue = subOrders.reduce((sum, so: any) => sum + (so.total || 0), 0);
+  // Sum of exactly what each sub-order card shows, so the two can never disagree.
+  const totalCommission = orderPlatformDues(subOrders);
+  const totalSubOrderValue = subOrders.reduce((sum, so: any) => sum + Number(so.total ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -560,12 +562,12 @@ export default function OrderDetailsPage() {
                             {arabicLabel(subOrder.status)}
                           </span>
                         </Badge>
-                        {subOrder.commissionAmount && (
+                        {subOrderPlatformDues(subOrder) > 0 && (
                           <Badge variant="outline" className="text-xs">
                             العمولة: {new Intl.NumberFormat("ar-EG", {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
-                            }).format(subOrder.commissionAmount)}
+                            }).format(subOrderPlatformDues(subOrder))}
                           </Badge>
                         )}
                         {subOrder.status === "DELIVERY_FAILED" && !subOrder.reScheduledAt && (

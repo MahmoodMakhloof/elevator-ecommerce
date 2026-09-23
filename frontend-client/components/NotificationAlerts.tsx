@@ -76,7 +76,10 @@ export function NotificationAlerts() {
   if (!userId) return null;
   return (
     <div
-      className="fixed bottom-4 end-4 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-2"
+      // Stacked above the chat launcher on the inline-START side. The inline
+      // END bottom corner is left free because that is where data tables (the
+      // project BOM) put their row action buttons.
+      className="fixed bottom-24 start-6 z-40 w-80 max-w-[calc(100vw-3rem)] space-y-2"
       dir="rtl"
     >
       <button

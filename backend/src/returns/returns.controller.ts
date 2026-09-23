@@ -13,6 +13,8 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { ReturnsService } from "./returns.service";
 import { CreateReturnDto } from "./dto/create-return.dto";
 import { UpdateReturnStatusDto } from "./dto/update-return-status.dto";
+import { AdminUpdateReturnStatusDto } from "./dto/admin-update-return-status.dto";
+import { CancelReturnDto } from "./dto/cancel-return.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -67,6 +69,25 @@ export class ReturnsController {
     return this.returnsService.getTraderReturns(trader.id, { status });
   }
 
+  @Get("admin")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "List returns, paginated, one row per supplier return (ADMIN)" })
+  async getAdminReturns(
+    @Query("status") status?: ReturnStatus,
+    @Query("traderId") traderId?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.returnsService.getAdminReturns({
+      status,
+      traderId,
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+    });
+  }
+
   @Get("admin/all")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("ADMIN")
@@ -103,6 +124,44 @@ export class ReturnsController {
     });
   }
 
+  @Get("admin/:id")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get one return with refund details (ADMIN)" })
+  async getAdminReturn(@Param("id") id: string) {
+    return this.returnsService.getAdminReturnById(id);
+  }
+
+  @Patch("admin/:id/status")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Update return status (ADMIN) — the only way to COMPLETE a return (records refund, reverses commission)",
+  })
+  async adminUpdateReturnStatus(
+    @Param("id") id: string,
+    @Req() req: any,
+    @Body() dto: AdminUpdateReturnStatusDto
+  ) {
+    return this.returnsService.adminUpdateReturnStatus(id, req.user?.id, dto);
+  }
+
+  @Patch(":id/cancel")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("CUSTOMER")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cancel my return while it is REQUESTED/UNDER_REVIEW (CUSTOMER)" })
+  async cancelMyReturn(
+    @Param("id") id: string,
+    @Req() req: any,
+    @Body() dto: CancelReturnDto
+  ) {
+    return this.returnsService.cancelReturnByCustomer(id, req.user?.id, dto?.notes);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -112,40 +171,14 @@ export class ReturnsController {
     return this.returnsService.getReturnById(id, userId);
   }
 
-  // Declared before :id/status so "admin" is never swallowed by the :id param.
-  @Patch("admin/:id/status")
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("ADMIN")
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Drive any return, including completing it (ADMIN). COMPLETED is the money step: it reverses commission, restores stock and refunds the buyer.",
-  })
-  async adminUpdateReturnStatus(
-    @Param("id") id: string,
-    @Req() req: any,
-    @Body() dto: UpdateReturnStatusDto
-  ) {
-    return this.returnsService.adminUpdateReturnStatus(id, dto, req.user?.id);
-  }
-
-  @Patch(":id/cancel")
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("CUSTOMER")
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Withdraw your own return request (CUSTOMER), while it is still REQUESTED or UNDER_REVIEW",
-  })
-  async cancelReturn(@Param("id") id: string, @Req() req: any) {
-    return this.returnsService.cancelReturnByCustomer(id, req.user?.id);
-  }
-
   @Patch(":id/status")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Update return status (TRADER)" })
+  @ApiOperation({
+    summary:
+      "Update return status (TRADER): REQUESTED→UNDER_REVIEW/APPROVED/REJECTED, UNDER_REVIEW→APPROVED/REJECTED, APPROVED→PROCESSING (goods received)",
+  })
   async updateReturnStatus(
     @Param("id") id: string,
     @Req() req: any,
@@ -160,12 +193,7 @@ export class ReturnsController {
       throw new NotFoundException("Trader profile not found");
     }
 
-    return this.returnsService.updateReturnStatus(
-      id,
-      trader.id,
-      dto,
-      req.user?.id,
-    );
+    return this.returnsService.updateReturnStatus(id, trader.id, dto);
   }
 
   @Get("order/:orderId")

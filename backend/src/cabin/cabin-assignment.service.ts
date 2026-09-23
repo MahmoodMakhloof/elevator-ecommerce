@@ -2,6 +2,7 @@ import {
   Injectable,
   Logger,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -24,6 +25,17 @@ import type { CabinChainMember } from './cabin-market-pricing.service';
 
 /** Reliability points lost for refusing or ignoring an offer. Matches the supplier path. */
 const REJECTION_PENALTY = 5;
+
+/**
+ * Reliability points lost for cancelling a job after accepting it. Worse than a
+ * refusal: the customer's order was stalled and has to start over.
+ */
+export const CANCELLATION_PENALTY = 10;
+
+/** Cabin orders a factory is still working on — what its capacity ceiling counts. */
+const OPEN_ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'];
+
+export type CabinCancellationOutcome = 'REFUND' | 'FORFEIT';
 
 /** Deposit states that mean the money is in hand and production may be committed. */
 const FUNDED_DEPOSIT_STATES = ['CONFIRMED', 'WAIVED', 'NOT_REQUIRED'];
@@ -55,11 +67,24 @@ export class CabinAssignmentService {
 
   /** A manufacturer takes the job. */
   async accept(manufacturerId: string, cabinOrderId: string) {
-    const order = await this.requireOrder(cabinOrderId);
+    await this.requireOrder(cabinOrderId);
     const assignment = await this.liveOfferFor(manufacturerId, cabinOrderId);
 
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOffer(tx, assignment.id);
+      // Lock the order before the offer — the same order cancel and admin-assign
+      // take — so an accept cannot interleave with either of them.
+      const order = await this.lockOrder(tx, cabinOrderId);
+      if (order.status === 'CANCELLED' || order.assignmentState === 'ASSIGNED') {
+        throw new ConflictException('This order is no longer available');
+      }
+      const locked = await this.lockOffer(tx, assignment.id);
+      if (locked?.timeoutAt && new Date(locked.timeoutAt).getTime() < Date.now()) {
+        throw new BadRequestException('This offer has expired and moved on to another manufacturer');
+      }
+      // Eligibility can change between the offer and the answer: the factory may
+      // have been blocked, deactivated, or filled up with other work since.
+      const blocker = await this.acceptBlocker(tx, manufacturerId);
+      if (blocker) throw new ConflictException(blocker);
 
       await tx.cabinOrderAssignment.update({
         where: { id: assignment.id },
@@ -86,6 +111,7 @@ export class CabinAssignmentService {
           type: 'ORDER_STATUS_CHANGED',
           title: 'تم إسناد تصنيع الكابينة',
           message: `طلبك ${order.orderNumber} اتأكد ودخل مرحلة التصنيع.`,
+          link: `/cabin-orders/${cabinOrderId}`,
           metadata: { cabinOrderId },
         },
       });
@@ -157,12 +183,15 @@ export class CabinAssignmentService {
    * beforehand, so assigning at a loss is a deliberate act rather than an accident.
    */
   async adminAssign(cabinOrderId: string, manufacturerId: string, quotedCost: number) {
-    const order = await this.requireOrder(cabinOrderId);
-    if (order.assignmentState === 'ASSIGNED') {
-      throw new BadRequestException('This order already has a manufacturer');
-    }
+    const pre = await this.requireOrder(cabinOrderId);
+    this.assertAssignable(pre);
 
     return this.prisma.$transaction(async (tx) => {
+      // Re-check under the row lock: a factory may have accepted, or the order
+      // been cancelled, between the read above and here.
+      const order = await this.lockOrder(tx, cabinOrderId);
+      this.assertAssignable(order);
+
       await tx.cabinOrderAssignment.updateMany({
         where: { cabinOrderId, status: 'PENDING' },
         data: { status: 'SKIPPED', respondedAt: new Date() },
@@ -209,21 +238,31 @@ export class CabinAssignmentService {
    * Deferring assignment left these orders with nobody able to cancel them: the
    * customer's money is held, but a cancellation normally comes from the assigned
    * manufacturer and there is none. Without this the deposit could never be
-   * refunded. Once a factory HAS taken the job, cancelling is theirs to do.
+   * refunded.
    */
   async cancelUnassigned(cabinOrderId: string, reason: string) {
-    const order = await this.requireOrder(cabinOrderId);
+    return this.adminCancel(cabinOrderId, reason);
+  }
 
-    if (order.manufacturerId || order.assignmentState === 'ASSIGNED') {
-      throw new BadRequestException(
-        'A factory has already taken this order — it must be cancelled through them',
-      );
-    }
-    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
-      throw new BadRequestException(`Cannot cancel an order that is ${order.status}`);
-    }
+  /**
+   * Admin cancellation, before or after a factory has taken the job.
+   *
+   * Before assignment nothing was built, so the deposit is always refunded. After
+   * assignment the admin must decide: REFUND the customer, or — only when the
+   * customer is at fault — FORFEIT the deposit to the factory as compensation for
+   * work started. The money itself moves later, when the admin records the bank
+   * transfer through refund-deposit / forfeit-deposit, which enforce this choice.
+   */
+  async adminCancel(cabinOrderId: string, reason: string, outcome?: CabinCancellationOutcome) {
+    const pre = await this.requireOrder(cabinOrderId);
+    this.assertAdminCancellable(pre, outcome);
 
-    return this.prisma.$transaction(async (tx) => {
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      // Re-check under the row lock so a concurrent accept cannot slip between
+      // the check and the cancel (and leave an unassigned-style cancel on a taken job).
+      const order = await this.lockOrder(tx, cabinOrderId);
+      const assigned = this.assertAdminCancellable(order, outcome);
+
       // Withdraw any live offer first, so a manufacturer cannot accept a job that
       // no longer exists.
       await tx.cabinOrderAssignment.updateMany({
@@ -235,13 +274,77 @@ export class CabinAssignmentService {
         where: { id: cabinOrderId },
         data: {
           status: 'CANCELLED',
-          // Nothing was ever built, so the deposit is refundable — the refund path
-          // reads exactly this field to decide refund vs forfeit.
-          cancelledFromStatus: 'PENDING',
+          // An order no factory took was never in production, whatever its status.
+          cancelledFromStatus: assigned ? order.status : 'PENDING',
+          cancelledBy: 'ADMIN',
+          cancellationOutcome: assigned ? outcome : 'REFUND',
           cancellationReason: reason,
         },
       });
     });
+
+    await this.notifyCancellation(cancelled, reason);
+    return cancelled;
+  }
+
+  /** Returns whether a factory holds the order; throws when it cannot be cancelled this way. */
+  private assertAdminCancellable(order: any, outcome?: CabinCancellationOutcome): boolean {
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
+      throw new BadRequestException(`Cannot cancel an order that is ${order.status}`);
+    }
+    const assigned = !!order.manufacturerId || order.assignmentState === 'ASSIGNED';
+    if (assigned && !outcome) {
+      throw new BadRequestException(
+        'A factory has already taken this order — choose whether the deposit is refunded to the customer (REFUND) or forfeited to the factory (FORFEIT)',
+      );
+    }
+    if (!assigned && outcome === 'FORFEIT') {
+      throw new BadRequestException(
+        'No factory has taken this order, so there is nobody to forfeit the deposit to',
+      );
+    }
+    return assigned;
+  }
+
+  private assertAssignable(order: any) {
+    if (order.assignmentState === 'ASSIGNED' || order.manufacturerId) {
+      throw new BadRequestException('This order already has a manufacturer');
+    }
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
+      throw new BadRequestException(`Cannot assign an order that is ${order.status}`);
+    }
+  }
+
+  private async notifyCancellation(order: any, reason: string) {
+    try {
+      const refund = order.cancellationOutcome !== 'FORFEIT';
+      await this.prisma.notification.create({
+        data: {
+          userId: order.userId,
+          type: 'ORDER_STATUS_CHANGED',
+          title: 'تم إلغاء طلب الكابينة',
+          message:
+            `تم إلغاء طلب الكابينة ${order.orderNumber}. السبب: ${reason}.` +
+            (refund ? ' سيتم رد العربون المدفوع بالكامل.' : ''),
+          link: `/cabin-orders/${order.id}`,
+          metadata: { cabinOrderId: order.id },
+        },
+      });
+      if (order.manufacturerId) {
+        await this.prisma.notification.create({
+          data: {
+            traderId: order.manufacturerId,
+            type: 'ORDER_STATUS_CHANGED',
+            title: 'تم إلغاء طلب كابينة من الإدارة',
+            message: `تم إلغاء طلب الكابينة ${order.orderNumber} من الإدارة. أوقف أي تصنيع لهذا الطلب.`,
+            link: `/dashboard/cabin-orders/${order.id}`,
+            metadata: { cabinOrderId: order.id },
+          },
+        });
+      }
+    } catch (error) {
+      this.logger.error(`Cabin cancellation notification failed: ${(error as Error).message}`);
+    }
   }
 
   // ───────────────────────── chain walking ─────────────────────────
@@ -321,6 +424,7 @@ export class CabinAssignmentService {
           type: 'ORDER_STATUS_CHANGED',
           title: 'طلب تصنيع كابينة جديد',
           message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
+          link: `/dashboard/cabin-orders/${order.id}`,
           metadata: { cabinOrderId: order.id, timeoutAt },
         },
       });
@@ -341,6 +445,7 @@ export class CabinAssignmentService {
         type: 'SYSTEM_ALERT',
         title: 'طلب كابينة محتاج إسناد يدوي',
         message: `الطلب ${order.orderNumber} اترفض من كل المصانع المرشحة. محتاج إسناد يدوي.`,
+        link: `/dashboard/cabin-orders/${order.id}`,
         metadata: { cabinOrderId: order.id },
       },
     });
@@ -379,8 +484,8 @@ export class CabinAssignmentService {
    * reject and timeout cannot all resolve the same offer.
    */
   private async lockOffer(tx: any, assignmentId: string, opts?: { throwOnResolved?: boolean }) {
-    const rows: { id: string; status: string }[] = await tx.$queryRaw`
-      SELECT id, status FROM cabin_order_assignments WHERE id = ${assignmentId} FOR UPDATE`;
+    const rows: { id: string; status: string; timeoutAt: Date | null }[] = await tx.$queryRaw`
+      SELECT id, status, timeoutAt FROM cabin_order_assignments WHERE id = ${assignmentId} FOR UPDATE`;
     const locked = rows?.[0];
     const stillPending = !!locked && locked.status === 'PENDING';
 
@@ -388,6 +493,50 @@ export class CabinAssignmentService {
       throw new BadRequestException('This offer has already been answered');
     }
     return stillPending ? locked : null;
+  }
+
+  /** Lock the cabin_orders row and return a fresh read of it. */
+  private async lockOrder(tx: any, cabinOrderId: string) {
+    await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${cabinOrderId} FOR UPDATE`;
+    const order = await tx.cabinOrder.findUnique({ where: { id: cabinOrderId } });
+    if (!order) throw new NotFoundException('Cabin order not found');
+    return order;
+  }
+
+  /** Why this factory cannot take a job right now, or null when it can. */
+  private async acceptBlocker(tx: any, manufacturerId: string): Promise<string | null> {
+    const row = await tx.traderProfile.findUnique({
+      where: { id: manufacturerId },
+      select: {
+        isActive: true,
+        isCabinManufacturer: true,
+        creditBlocked: true,
+        cabinPricingProfile: { select: { isActive: true, maxOpenOrders: true } },
+      },
+    });
+    if (!row || !row.isActive || !row.isCabinManufacturer) {
+      return 'Your factory account is not active, so it cannot take new orders';
+    }
+    if (row.creditBlocked) {
+      return 'Your account is blocked for unpaid platform dues — settle them to take new orders';
+    }
+    if (!row.cabinPricingProfile?.isActive) {
+      return 'Your cabin pricing is switched off, so you cannot take new orders';
+    }
+    const max = row.cabinPricingProfile.maxOpenOrders;
+    if (await this.atCapacity(tx, manufacturerId, max)) {
+      return `You already have ${max} open cabin orders, your capacity — finish one or raise your capacity to take more`;
+    }
+    return null;
+  }
+
+  /** A factory at its maxOpenOrders ceiling is not offered, and cannot accept, new work. */
+  private async atCapacity(db: any, manufacturerId: string, maxOpenOrders?: number | null) {
+    if (!maxOpenOrders || maxOpenOrders <= 0) return false;
+    const open = await db.cabinOrder.count({
+      where: { manufacturerId, status: { in: OPEN_ORDER_STATUSES } },
+    });
+    return (open ?? 0) >= maxOpenOrders;
   }
 
   /** Which of these manufacturers can still take work right now. */
@@ -409,14 +558,15 @@ export class CabinAssignmentService {
         row.isActive &&
         row.isCabinManufacturer &&
         !row.creditBlocked &&
-        !!row.cabinPricingProfile?.isActive;
+        !!row.cabinPricingProfile?.isActive &&
+        !(await this.atCapacity(this.prisma, row.id, row.cabinPricingProfile?.maxOpenOrders));
       result.set(row.id, ok);
     }
     return result;
   }
 
   /** Refusing or ignoring an offer costs reliability, exactly as it does for suppliers. */
-  private async penaliseReliability(manufacturerId: string): Promise<void> {
+  async penaliseReliability(manufacturerId: string, points = REJECTION_PENALTY): Promise<void> {
     try {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { id: manufacturerId },
@@ -425,7 +575,7 @@ export class CabinAssignmentService {
       if (!trader) return;
 
       const before = trader.reliabilityScore ?? 100;
-      const after = Math.max(0, Math.min(100, before - REJECTION_PENALTY));
+      const after = Math.max(0, Math.min(100, before - points));
       if (after === before) return;
 
       await this.prisma.traderProfile.update({

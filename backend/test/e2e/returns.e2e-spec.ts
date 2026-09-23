@@ -17,7 +17,11 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  *   GET    /returns/admin/all       Roles(ADMIN)
  *   GET    /returns/admin/analytics Roles(ADMIN)
  *   GET    /returns/:id             JwtAuthGuard          — owner/trader/admin
- *   PATCH  /returns/:id/status      Roles(TRADER)         — update status
+ *   PATCH  /returns/:id/status      Roles(TRADER)         — review/receive (never COMPLETED)
+ *   GET    /returns/admin           Roles(ADMIN)          — paginated {data,total,page,limit}
+ *   GET    /returns/admin/:id       Roles(ADMIN)
+ *   PATCH  /returns/admin/:id/status Roles(ADMIN)         — only path to COMPLETED (refund)
+ *   PATCH  /returns/:id/cancel      Roles(CUSTOMER)       — withdraw while REQUESTED/UNDER_REVIEW
  *   GET    /returns/order/:orderId  JwtAuthGuard          — by order (IDOR-fixed)
  *
  * ReturnStatus enum: REQUESTED, UNDER_REVIEW, APPROVED, REJECTED, PROCESSING,
@@ -282,7 +286,7 @@ describe('Returns (e2e)', () => {
       expect(row!.approvedAt).not.toBeNull();
     });
 
-    it('200: APPROVED -> PROCESSING -> COMPLETED sets completedAt', async () => {
+    it('200: APPROVED -> PROCESSING (trader) -> COMPLETED (admin) sets completedAt', async () => {
       const ret = await seedReturn(customerA, traderA, 'APPROVED');
       await http()
         .patch(`${P}/returns/${ret.id}/status`)
@@ -527,6 +531,390 @@ describe('Returns (e2e)', () => {
       for (const r of list) {
         expect(r.userId === undefined || r.userId === customerB.id).toBe(true);
       }
+    });
+  });
+
+  // ---------------- admin-owned completion + refund (2026-09 hardening) ----------------
+
+  describe('admin-owned completion, refunds, notifications', () => {
+    /** Seeds a REFUND_ONLY/EXCHANGE return at a status on a fresh paid order. */
+    const seedTypedReturn = async (
+      status: string,
+      returnType: 'REFUND_ONLY' | 'EXCHANGE',
+      quantity = 2,
+    ) => {
+      const item = await createItem(prisma);
+      const { order, orderItem } = await createReturnableOrder(prisma, {
+        userId: customerA.id,
+        traderId: traderA.traderProfileId!,
+        itemId: item.id,
+        quantity,
+      });
+      const n = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const ret = await prisma.returnRequest.create({
+        data: {
+          returnNumber: `RET-ADM-${n}`,
+          orderId: order.id,
+          traderId: traderA.traderProfileId!,
+          userId: customerA.id,
+          returnType,
+          status: status as any,
+          reason: 'defective',
+          returnItems: { create: [{ orderItemId: orderItem.id, quantity }] },
+        },
+      });
+      return { ret, order, orderItem, item };
+    };
+
+    const walletBalance = async (userId: string) => {
+      const w = await prisma.customerWallet.findUnique({ where: { userId } });
+      return w ? Number(w.balance) : 0;
+    };
+
+    it('403: a trader can no longer complete a return; nothing moves', async () => {
+      const { ret } = await seedTypedReturn('PROCESSING', 'REFUND_ONLY');
+      const before = await walletBalance(customerA.id);
+      const res = await http()
+        .patch(`${P}/returns/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'COMPLETED' })
+        .expect(403);
+      expect(res.body.message).toMatch(/admin/i);
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.status).toBe('PROCESSING');
+      expect(row!.commissionReversedAt).toBeNull();
+      expect(await walletBalance(customerA.id)).toBe(before);
+    });
+
+    it('403: a trader cannot cancel, and cannot reject after receiving the goods', async () => {
+      const { ret } = await seedTypedReturn('REQUESTED', 'EXCHANGE');
+      await http()
+        .patch(`${P}/returns/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'CANCELLED' })
+        .expect(403);
+      const { ret: processing } = await seedTypedReturn('PROCESSING', 'EXCHANGE');
+      await http()
+        .patch(`${P}/returns/${processing.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'REJECTED' })
+        .expect(403);
+    });
+
+    it('403: admin routes reject traders and customers', async () => {
+      const { ret } = await seedTypedReturn('PROCESSING', 'REFUND_ONLY');
+      await http().get(`${P}/returns/admin`).set(auth(traderA)).expect(403);
+      await http().get(`${P}/returns/admin/${ret.id}`).set(auth(customerA)).expect(403);
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'COMPLETED' })
+        .expect(403);
+    });
+
+    it('400: admin cannot complete a return that is not PROCESSING', async () => {
+      const { ret } = await seedTypedReturn('APPROVED', 'REFUND_ONLY');
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED' })
+        .expect(400);
+    });
+
+    it('REFUND_ONLY completion by admin credits the customer wallet (default WALLET) exactly once', async () => {
+      const { ret } = await seedTypedReturn('PROCESSING', 'REFUND_ONLY', 2);
+      const before = await walletBalance(customerA.id);
+
+      const res = await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED', notes: 'goods inspected' })
+        .expect(200);
+      expect(res.body.status).toBe('COMPLETED');
+
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.refundMethod).toBe('WALLET');
+      expect(Number(row!.refundAmount)).toBe(200); // 2 x customer price 100
+      expect(row!.refundedAt).not.toBeNull();
+      expect(row!.commissionReversedAt).not.toBeNull();
+      expect(await walletBalance(customerA.id)).toBe(before + 200);
+
+      const txn = await prisma.walletTransaction.findUnique({ where: { id: row!.refundReference! } });
+      expect(txn!.reason).toBe('REFUND');
+      expect(txn!.idempotencyKey).toBe(`return-refund:${ret.id}`);
+
+      // Repeating the completion is a no-op — no second credit.
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED' })
+        .expect(200);
+      expect(await walletBalance(customerA.id)).toBe(before + 200);
+
+      // Customer + trader are told.
+      const customerNote = await prisma.notification.findFirst({
+        where: { userId: customerA.id, type: 'RETURN_STATUS_UPDATED', metadata: { path: '$.returnId', equals: ret.id } },
+      });
+      expect(customerNote).not.toBeNull();
+      const traderNote = await prisma.notification.findFirst({
+        where: { traderId: traderA.traderProfileId!, link: `/dashboard/returns/${ret.id}` },
+      });
+      expect(traderNote).not.toBeNull();
+    });
+
+    it('BANK_TRANSFER refund requires a reference; with one it is recorded and no wallet credit is made', async () => {
+      const { ret } = await seedTypedReturn('PROCESSING', 'REFUND_ONLY', 1);
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED', refundMethod: 'BANK_TRANSFER' })
+        .expect(400);
+      const before = await walletBalance(customerA.id);
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED', refundMethod: 'BANK_TRANSFER', refundReference: 'BNK-778899' })
+        .expect(200);
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.refundMethod).toBe('BANK_TRANSFER');
+      expect(row!.refundReference).toBe('BNK-778899');
+      expect(Number(row!.refundAmount)).toBe(100);
+      expect(await walletBalance(customerA.id)).toBe(before);
+    });
+
+    it('EXCHANGE completion = replacement delivered: no refund, no commission reversal', async () => {
+      const { ret } = await seedTypedReturn('PROCESSING', 'EXCHANGE', 1);
+      const before = await walletBalance(customerA.id);
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED' })
+        .expect(200);
+      const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+      expect(row!.status).toBe('COMPLETED');
+      expect(row!.refundMethod).toBeNull();
+      expect(row!.refundAmount).toBeNull();
+      expect(row!.commissionReversedAt).toBeNull();
+      expect(await walletBalance(customerA.id)).toBe(before);
+
+      // refund details on an exchange are refused
+      const { ret: other } = await seedTypedReturn('PROCESSING', 'EXCHANGE', 1);
+      await http()
+        .patch(`${P}/returns/admin/${other.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'COMPLETED', refundMethod: 'CASH' })
+        .expect(400);
+    });
+
+    it('a failed commission reversal rolls the whole completion back', async () => {
+      const { CommissionService } = await import('../../src/commissions/commission.service');
+      const commission = app.get(CommissionService);
+      const spy = jest
+        .spyOn(commission, 'reverseCommissionForReturn')
+        .mockRejectedValueOnce(new Error('ledger unavailable'));
+      try {
+        const { ret, item } = await seedTypedReturn('PROCESSING', 'REFUND_ONLY', 1);
+        const listing = await prisma.supplierListing.create({
+          data: { itemId: item.id, supplierId: traderA.traderProfileId!, supplierPrice: 80, stock: 5, leadTimeDays: 1, status: 'ACTIVE' },
+        });
+        const before = await walletBalance(customerA.id);
+        await http()
+          .patch(`${P}/returns/admin/${ret.id}/status`)
+          .set(auth(admin))
+          .send({ status: 'COMPLETED' })
+          .expect(500);
+        const row = await prisma.returnRequest.findUnique({ where: { id: ret.id } });
+        expect(row!.status).toBe('PROCESSING');
+        expect(row!.refundedAt).toBeNull();
+        expect(await walletBalance(customerA.id)).toBe(before);
+        const l = await prisma.supplierListing.findUnique({ where: { id: listing.id } });
+        expect(l!.stock).toBe(5);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('admin may reject or cancel at any non-terminal state (incl. PROCESSING)', async () => {
+      const { ret } = await seedTypedReturn('PROCESSING', 'REFUND_ONLY');
+      await http()
+        .patch(`${P}/returns/admin/${ret.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'REJECTED', notes: 'damaged by customer' })
+        .expect(200);
+      expect((await prisma.returnRequest.findUnique({ where: { id: ret.id } }))!.status).toBe('REJECTED');
+      const traderNote = await prisma.notification.findFirst({
+        where: { traderId: traderA.traderProfileId!, link: `/dashboard/returns/${ret.id}` },
+      });
+      expect(traderNote).not.toBeNull();
+
+      const { ret: r2 } = await seedTypedReturn('APPROVED', 'EXCHANGE');
+      await http()
+        .patch(`${P}/returns/admin/${r2.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'CANCELLED' })
+        .expect(200);
+    });
+
+    it('trader marking PROCESSING notifies admins that completion is needed', async () => {
+      const { ret } = await seedTypedReturn('APPROVED', 'REFUND_ONLY');
+      await http()
+        .patch(`${P}/returns/${ret.id}/status`)
+        .set(auth(traderA))
+        .send({ status: 'PROCESSING' })
+        .expect(200);
+      const adminNote = await prisma.notification.findFirst({
+        where: { userId: null, traderId: null, link: `/dashboard/returns/${ret.id}` },
+      });
+      expect(adminNote).not.toBeNull();
+    });
+
+    it('creating a return notifies the responsible trader', async () => {
+      const { order, orderItem } = await seedOrder();
+      const res = await http()
+        .post(`${P}/returns`)
+        .set(auth(customerA))
+        .send({ orderId: order.id, reason: 'broken', items: [{ orderItemId: orderItem.id, quantity: 1 }] })
+        .expect(201);
+      const note = await prisma.notification.findFirst({
+        where: { traderId: traderA.traderProfileId!, type: 'RETURN_REQUESTED', link: `/dashboard/returns/${res.body.id}` },
+      });
+      expect(note).not.toBeNull();
+    });
+  });
+
+  describe('PATCH /returns/:id/cancel (customer)', () => {
+    it.each(['REQUESTED', 'UNDER_REVIEW'])('200: owner cancels while %s', async (status) => {
+      const ret = await seedReturn(customerA, traderA, status);
+      const res = await http()
+        .patch(`${P}/returns/${ret.id}/cancel`)
+        .set(auth(customerA))
+        .send({ notes: 'changed my mind' })
+        .expect(200);
+      expect(res.body.status).toBe('CANCELLED');
+      expect(res.body.traderId).toBeUndefined();
+    });
+
+    it('403: cannot cancel once APPROVED', async () => {
+      const ret = await seedReturn(customerA, traderA, 'APPROVED');
+      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(customerA)).send({}).expect(403);
+    });
+
+    it('403: another customer cannot cancel it; trader cannot use the route', async () => {
+      const ret = await seedReturn(customerA, traderA, 'REQUESTED');
+      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(customerB)).send({}).expect(403);
+      await http().patch(`${P}/returns/${ret.id}/cancel`).set(auth(traderA)).send({}).expect(403);
+    });
+  });
+
+  describe('GET /returns/admin + /returns/admin/:id', () => {
+    it('200: paginated {data,total,page,limit} with status filter', async () => {
+      await seedReturn(customerA, traderA, 'PROCESSING');
+      await seedReturn(customerA, traderA, 'PROCESSING');
+      const res = await http()
+        .get(`${P}/returns/admin?status=PROCESSING&page=1&limit=1`)
+        .set(auth(admin))
+        .expect(200);
+      expect(res.body.page).toBe(1);
+      expect(res.body.limit).toBe(1);
+      expect(res.body.total).toBeGreaterThanOrEqual(2);
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0].status).toBe('PROCESSING');
+      expect(typeof res.body.data[0].refundableAmount).toBe('number');
+    });
+
+    it('400: invalid status filter', async () => {
+      await http().get(`${P}/returns/admin?status=NOPE`).set(auth(admin)).expect(400);
+    });
+
+    it('200: detail carries refundableAmount + allowedTransitions; 404 unknown', async () => {
+      const ret = await seedReturn(customerA, traderA, 'PROCESSING');
+      const res = await http().get(`${P}/returns/admin/${ret.id}`).set(auth(admin)).expect(200);
+      expect(res.body.id).toBe(ret.id);
+      expect(res.body.refundableAmount).toBe(100);
+      expect(res.body.allowedTransitions).toEqual(expect.arrayContaining(['COMPLETED', 'REJECTED', 'CANCELLED']));
+      await http().get(`${P}/returns/admin/${NIL}`).set(auth(admin)).expect(404);
+    });
+  });
+
+  describe('trader views are scoped to their own lines at supplier prices', () => {
+    it('GET /returns/trader and /returns/:id hide other suppliers’ lines and customer prices', async () => {
+      const { order, orderItem } = await createReturnableOrder(prisma, {
+        userId: customerA.id,
+        traderId: traderA.traderProfileId!,
+      });
+      await prisma.orderItem.update({ where: { id: orderItem.id }, data: { internalSupplierPrice: 80, adminMargin: 20 } });
+      // A second supplier's line on the same order.
+      const otherItem = await createItem(prisma);
+      const otherLine = await prisma.orderItem.create({
+        data: { orderId: order.id, itemId: otherItem.id, quantity: 1, price: 500, subtotal: 500, internalSupplierPrice: 400 },
+      });
+      const otherSub = await prisma.subOrder.create({
+        data: { orderId: order.id, traderId: traderB.traderProfileId!, status: 'DELIVERED', total: 500 },
+      });
+      await prisma.subOrderItem.create({ data: { subOrderId: otherSub.id, orderItemId: otherLine.id } });
+
+      const n = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const ret = await prisma.returnRequest.create({
+        data: {
+          returnNumber: `RET-SCOPE-${n}`,
+          orderId: order.id,
+          traderId: traderA.traderProfileId!,
+          userId: customerA.id,
+          returnType: 'REFUND_ONLY',
+          status: 'REQUESTED',
+          reason: 'x',
+          returnItems: { create: [{ orderItemId: orderItem.id, quantity: 1 }] },
+        },
+      });
+
+      const list = await http().get(`${P}/returns/trader`).set(auth(traderA)).expect(200);
+      const row = list.body.find((r: any) => r.id === ret.id);
+      expect(row).toBeDefined();
+      const detail = await http().get(`${P}/returns/${ret.id}`).set(auth(traderA)).expect(200);
+
+      for (const view of [row, detail.body]) {
+        const ids = view.order.orderItems.map((oi: any) => oi.id);
+        expect(ids).toEqual([orderItem.id]);
+        expect(view.order.total).toBeUndefined();
+        const line = view.returnItems[0].orderItem;
+        expect(line.price).toBeUndefined();
+        expect(line.subtotal).toBeUndefined();
+        expect(line.adminMargin).toBeUndefined();
+        expect(Number(line.supplierPrice)).toBe(80);
+        expect(view.splitReturns).toBeUndefined();
+        expect(view.refundAmount).toBeUndefined();
+        for (const soi of view.subOrder?.subOrderItems ?? []) {
+          expect(soi.orderItem.price).toBeUndefined();
+        }
+      }
+    });
+  });
+
+  describe('stuck-return escalation cron', () => {
+    it('escalates REQUESTED returns older than 3 days to admins, once', async () => {
+      const { ReturnsService } = await import('../../src/returns/returns.service');
+      const service = app.get(ReturnsService);
+      const old = await seedReturn(customerA, traderA, 'REQUESTED');
+      await prisma.returnRequest.update({
+        where: { id: old.id },
+        data: { requestedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000) },
+      });
+      const fresh = await seedReturn(customerA, traderA, 'REQUESTED');
+
+      const first = await service.escalateStuckReturns(3);
+      expect(first).toBeGreaterThanOrEqual(1);
+      const adminNote = await prisma.notification.findFirst({
+        where: { userId: null, traderId: null, link: `/dashboard/returns/${old.id}` },
+      });
+      expect(adminNote).not.toBeNull();
+      expect((await prisma.returnRequest.findUnique({ where: { id: old.id } }))!.escalatedAt).not.toBeNull();
+      expect((await prisma.returnRequest.findUnique({ where: { id: fresh.id } }))!.escalatedAt).toBeNull();
+
+      await service.escalateStuckReturns(3);
+      const count = await prisma.notification.count({
+        where: { userId: null, traderId: null, link: `/dashboard/returns/${old.id}` },
+      });
+      expect(count).toBe(1);
     });
   });
 });

@@ -109,11 +109,13 @@ describe("OrdersService authorization", () => {
       );
     });
 
-    it("scopes a TRADER to orders assigned to their profile", async () => {
+    it("scopes a TRADER to orders holding one of their sub-orders", async () => {
       mockPrisma.traderProfile.findUnique.mockResolvedValue({ id: "trader-1" });
       await service.findAll("trader-user-1", "TRADER");
       expect(mockPrisma.order.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { traderId: "trader-1" } }),
+        expect.objectContaining({
+          where: { subOrders: { some: { traderId: "trader-1" } } },
+        }),
       );
     });
 
@@ -166,33 +168,42 @@ describe("OrdersService authorization", () => {
 
     it("404s a TRADER who merely stocks the item but was never assigned it", async () => {
       mockPrisma.traderProfile.findUnique.mockResolvedValue({ id: "trader-outsider" });
-      mockPrisma.subOrder.count.mockResolvedValue(0);
+      mockPrisma.order.findMany.mockResolvedValue([]);
 
       await expect(
         service.findOne("order-1", "trader-user-1", "TRADER"),
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "order-1", subOrders: { some: { traderId: "trader-outsider" } } },
+        }),
+      );
     });
 
-    it("lets a TRADER holding a sub-order on the order read it", async () => {
+    it("lets a TRADER holding a sub-order on the order read their part of it", async () => {
       mockPrisma.traderProfile.findUnique.mockResolvedValue({ id: "trader-assigned" });
-      mockPrisma.subOrder.count.mockResolvedValue(1);
+      mockPrisma.order.findMany.mockResolvedValue([
+        { ...orderListedByOutsider, user: { name: "C", phone: "1" }, subOrders: [] },
+      ]);
 
       await expect(
         service.findOne("order-1", "trader-user-1", "TRADER"),
       ).resolves.toMatchObject({ id: "order-1" });
     });
 
-    it("lets the legacy Order.traderId supplier read it", async () => {
+    // The checkout-time Order.traderId is only a pre-selection; the work goes
+    // out through sub-orders, possibly to someone else. It grants nothing.
+    it("404s the checkout pre-selected supplier who holds no sub-order", async () => {
       mockPrisma.order.findUnique.mockResolvedValue({
         ...orderListedByOutsider,
         traderId: "trader-legacy",
       });
       mockPrisma.traderProfile.findUnique.mockResolvedValue({ id: "trader-legacy" });
-      mockPrisma.subOrder.count.mockResolvedValue(0);
+      mockPrisma.order.findMany.mockResolvedValue([]);
 
       await expect(
         service.findOne("order-1", "trader-user-1", "TRADER"),
-      ).resolves.toMatchObject({ id: "order-1" });
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it("404s a TRADER with no profile row", async () => {

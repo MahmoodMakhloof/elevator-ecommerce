@@ -1,7 +1,7 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useCallback, useEffect, useState } from "react";
+import { arabicLabel, arabicName } from "@/lib/i18n";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   CheckCircle,
@@ -25,7 +25,22 @@ import { apiClient } from "@/lib/api/client";
 interface Category {
   id: string;
   name: string;
+  nameAr?: string | null;
   children?: Category[];
+}
+
+/**
+ * Only leaves may be approved onto: the API rejects a main category, because a
+ * product hanging off one is unbrowsable. Mains stay as <optgroup> headings so
+ * the admin still sees where each sub-category sits. A main with no children at
+ * all is dropped — it offers nothing to choose.
+ */
+function leafGroups(categories: Category[]): Array<{ main: Category; leaves: Category[] }> {
+  const walk = (nodes: Category[]): Category[] =>
+    nodes.flatMap((node) => (node.children?.length ? walk(node.children) : [node]));
+  return categories
+    .map((main) => ({ main, leaves: main.children?.length ? walk(main.children) : [] }))
+    .filter((group) => group.leaves.length > 0);
 }
 
 interface CatalogItem {
@@ -48,7 +63,7 @@ interface ItemRequest {
   images?: string[] | null;
   resultingItemId?: string | null;
   createdAt: string;
-  category?: { id: string; name: string };
+  category?: { id: string; name: string; nameAr?: string | null };
   supplier?: {
     id: string;
     companyName?: string | null;
@@ -87,6 +102,7 @@ export default function AdminItemRequestsPage() {
   // merge-mode picker
   const [mergeItemId, setMergeItemId] = useState("");
   const [itemFilter, setItemFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   // reject-mode reason
   const [reason, setReason] = useState("");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -115,16 +131,40 @@ export default function AdminItemRequestsPage() {
     load();
   }, [load]);
 
+  const groupedCategories = useMemo(() => leafGroups(categories), [categories]);
+  const leafIds = useMemo(
+    () => new Set(groupedCategories.flatMap((g) => g.leaves.map((l) => l.id))),
+    [groupedCategories]
+  );
+  const categoryQuery = categoryFilter.trim().toLowerCase();
+  const filteredCategories = categoryQuery
+    ? groupedCategories
+        .map((group) => ({
+          ...group,
+          leaves: group.leaves.filter((leaf) =>
+            `${leaf.name} ${leaf.nameAr ?? ""} ${group.main.name} ${group.main.nameAr ?? ""}`
+              .toLowerCase()
+              .includes(categoryQuery)
+          ),
+        }))
+        .filter((group) => group.leaves.length > 0)
+    : groupedCategories;
+  /** Anything that is not an offerable leaf: a main, or a main with no children. */
+  const isMainCategory = (id?: string | null) => !!id && !leafIds.has(id);
+
   const openAction = (type: "approve" | "merge" | "reject", request: ItemRequest) => {
     setMode({ type, request });
     setEdit({
       name: request.name,
       nameAr: request.nameAr || "",
       brand: request.brand || "",
-      categoryId: request.categoryId,
+      // The supplier may have picked a main category, which can never be
+      // approved onto — leave the picker empty so the admin chooses a leaf.
+      categoryId: leafIds.has(request.categoryId) ? request.categoryId : "",
     });
     setMergeItemId("");
     setItemFilter("");
+    setCategoryFilter("");
     setReason("");
   };
 
@@ -133,6 +173,11 @@ export default function AdminItemRequestsPage() {
     setActing(true);
     try {
       if (mode.type === "approve") {
+        if (!leafIds.has(edit.categoryId)) {
+          toast.error("القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي");
+          setActing(false);
+          return;
+        }
         await apiClient.approveItemRequest(mode.request.id, {
           name: edit.name.trim() || undefined,
           nameAr: edit.nameAr.trim() || undefined,
@@ -166,10 +211,6 @@ export default function AdminItemRequestsPage() {
     }
   };
 
-  const flatCategories: Category[] = categories.flatMap((c) => [
-    c,
-    ...(c.children || []),
-  ]);
   const filteredItems = itemFilter.trim()
     ? items.filter((i) =>
         `${i.name} ${i.brand || ""}`
@@ -203,7 +244,7 @@ export default function AdminItemRequestsPage() {
           <option value="">جميع الحالات</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {arabicLabel(s)}
             </option>
           ))}
         </select>
@@ -229,7 +270,7 @@ export default function AdminItemRequestsPage() {
                       {req.brand ? ` — ${req.brand}` : ""}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {req.category?.name} ·{" "}
+                      {arabicName(req.category)} ·{" "}
                       {req.supplier?.companyName || req.supplier?.user?.name} ·{" "}
                       {new Date(req.createdAt).toLocaleString("ar-EG")}
                     </p>
@@ -351,21 +392,37 @@ export default function AdminItemRequestsPage() {
                             }
                           />
                         </div>
-                        <div>
-                          <label className="text-sm font-medium">التصنيف</label>
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">القسم</label>
+                          <Input
+                            placeholder="ابحث في الأقسام..."
+                            value={categoryFilter}
+                            onChange={(e) => setCategoryFilter(e.target.value)}
+                          />
                           <select
                             className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                            value={edit.categoryId}
+                            value={leafIds.has(edit.categoryId) ? edit.categoryId : ""}
                             onChange={(e) =>
                               setEdit((s) => ({ ...s, categoryId: e.target.value }))
                             }
                           >
-                            {flatCategories.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
+                            <option value="">— اختر قسمًا فرعيًا —</option>
+                            {filteredCategories.map((group) => (
+                              <optgroup key={group.main.id} label={arabicName(group.main)}>
+                                {group.leaves.map((leaf) => (
+                                  <option key={leaf.id} value={leaf.id}>
+                                    {"\u00a0\u00a0"}
+                                    {arabicName(leaf)}
+                                  </option>
+                                ))}
+                              </optgroup>
                             ))}
                           </select>
+                          {isMainCategory(mode.request.categoryId) && (
+                            <p className="text-sm text-amber-700">
+                              القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي
+                            </p>
+                          )}
                         </div>
                       </div>
                     )}

@@ -103,11 +103,11 @@ describe('InvoiceService', () => {
       );
     });
 
-    it('TRADER is scoped to invoices on their own orders', async () => {
+    it('TRADER is scoped to invoices of their own sub-orders (never whole-order client invoices)', async () => {
       prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-99' });
       await service.listInvoices('trader-user', 'TRADER');
       expect(prisma.invoice.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { order: { traderId: 'trader-99' } } }),
+        expect.objectContaining({ where: { subOrder: { traderId: 'trader-99' } } }),
       );
     });
 

@@ -32,6 +32,7 @@ describe('ProjectOrdersController', () => {
     getDeliveryNoteByProjectOrder: jest.fn(),
     createDeliveryNote: jest.fn(),
     generateDeliveryNoteHTML: jest.fn(),
+    toTraderDeliveryNoteView: jest.fn((note) => note),
   };
 
   const mockUser = {
@@ -151,7 +152,8 @@ describe('ProjectOrdersController', () => {
       expect(mockProjectOrdersService.updateStatus).toHaveBeenCalledWith(
         mockProjectOrder.id,
         OrderStatus.SHIPPED,
-        mockTrader.id
+        mockTrader.id,
+        undefined
       );
       expect(result).toEqual({ message: 'Project order status updated successfully' });
     });

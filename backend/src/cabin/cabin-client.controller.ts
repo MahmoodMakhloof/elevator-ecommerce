@@ -15,7 +15,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CabinDesignsService } from './cabin-designs.service';
-import { CabinOrdersService } from './cabin-orders.service';
+import { CabinOrdersService, toCustomerCabinOrderView } from './cabin-orders.service';
 import { DepositEscrowService } from './deposit-escrow.service';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { SubmitDepositReceiptDto } from './dto/deposit.dto';
@@ -79,20 +79,20 @@ export class CabinClientController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SubmitCabinOrderDto,
   ) {
-    return this.ordersService.createFromDesign(user.id, id, dto);
+    return this.ordersService.createFromDesign(user.id, id, dto).then(toCustomerCabinOrderView);
   }
 
   // ── Orders ──
   @Get('orders')
   @ApiOperation({ summary: 'List my cabin orders' })
   listOrders(@CurrentUser() user: any) {
-    return this.ordersService.listMyOrders(user.id);
+    return this.ordersService.listMyOrders(user.id).then((orders) => orders.map(toCustomerCabinOrderView));
   }
 
   @Get('orders/:id')
   @ApiOperation({ summary: 'Get one of my cabin orders' })
   getOrder(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.ordersService.getMyOrder(user.id, id);
+    return this.ordersService.getMyOrder(user.id, id).then(toCustomerCabinOrderView);
   }
 
   // ── Deposit (paid to the platform account, held in escrow) ──

@@ -1,55 +1,62 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { apiClient } from "@/lib/api/client";
+import { ArrowLeft } from "lucide-react";
+import { useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
-import { CheckCircle2 } from "lucide-react";
+import * as z from "zod";
 
-const schema = z
-  .object({
-    password: z.string().min(6, "Password must be at least 6 characters"),
-    confirmPassword: z.string().min(6, "Password must be at least 6 characters"),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  });
+import { AuthAlert, AuthCard, FieldError } from "@/components/auth/AuthCard";
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { ButtonLoading } from "@/components/ui/loading";
+import { apiClient } from "@/lib/api/client";
+import { getErrorMessage } from "@/lib/api/errors";
+import { interpolate, useI18n } from "@/lib/i18n";
 
-type FormData = z.infer<typeof schema>;
+const PASSWORD_MIN = 6;
 
 function ResetPasswordForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const token = useSearchParams().get("token");
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const schema = useMemo(() => {
+    const password = z
+      .string()
+      .min(1, t.validation.required)
+      .min(PASSWORD_MIN, interpolate(t.validation.passwordMin, { min: PASSWORD_MIN }));
+    return z
+      .object({ password, confirmPassword: z.string().min(1, t.validation.required) })
+      .refine((d) => d.password === d.confirmPassword, {
+        message: t.validation.passwordsMismatch,
+        path: ["confirmPassword"],
+      });
+  }, [t]);
+  type FormData = z.infer<typeof schema>;
+
+  // Validate on submit, not on blur. The first field is autofocused, so
+  // blurring it to click something else (e.g. "forgot password") used to insert
+  // a "required" message and push the rest of the form down BETWEEN mousedown
+  // and mouseup — the browser then fired the click on the <form>, not the link,
+  // and the first click on those controls did nothing.
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({ resolver: zodResolver(schema), mode: "onSubmit", reValidateMode: "onChange" });
 
   useEffect(() => {
-    if (!token) {
-      setError("Invalid reset link");
-    }
-  }, [token]);
+    if (!success) return;
+    const timer = setTimeout(() => router.push("/login"), 2000);
+    return () => clearTimeout(timer);
+  }, [success, router]);
 
   const onSubmit = async (data: FormData) => {
     if (!token) return;
@@ -57,81 +64,77 @@ function ResetPasswordForm() {
     try {
       await apiClient.resetPassword(token, data.password);
       setSuccess(true);
-      toast.success("Password reset successfully");
-      setTimeout(() => router.push("/login"), 2000);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Could not reset password");
+      toast.success(t.auth.resetPassword.successToast);
+    } catch (err) {
+      setError(getErrorMessage(err, t));
     }
   };
 
+  const backLink = (
+    <Link href="/login" className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline">
+      <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+      {t.auth.resetPassword.backToLogin}
+    </Link>
+  );
+
+  if (!token) {
+    return (
+      <AuthCard title={t.auth.resetPassword.title} footer={backLink}>
+        <div className="flex flex-col gap-4">
+          <AuthAlert>{t.auth.resetPassword.invalidLink}</AuthAlert>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/forgot-password">{t.auth.resetPassword.requestNewLink}</Link>
+          </Button>
+        </div>
+      </AuthCard>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-muted/20 via-background to-primary/5 py-12 px-4">
-      <Card className="w-full max-w-md shadow-xl border-2">
-        <CardHeader className="space-y-2 pb-4">
-          <CardTitle className="text-2xl font-bold">Reset password</CardTitle>
-          <CardDescription className="text-base">
-            Enter your new password below.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {success ? (
-            <div className="rounded-md border border-success/30 bg-success-soft px-4 py-6 text-center text-sm text-success">
-              <CheckCircle2 className="mx-auto mb-2 size-6" />
-              <p className="font-medium">Reset successful</p>
-              <p className="mt-1">Redirecting to login…</p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              {error && (
-                <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="password">New password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="new-password"
-                  {...register("password")}
-                />
-                {errors.password && (
-                  <p className="text-sm text-destructive">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  {...register("confirmPassword")}
-                />
-                {errors.confirmPassword && (
-                  <p className="text-sm text-destructive">
-                    {errors.confirmPassword.message}
-                  </p>
-                )}
-              </div>
-
-              <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || !token}>
-                {isSubmitting ? "Saving…" : "Reset password"}
-              </Button>
-
-              <div className="text-center text-sm">
-                <Link href="/login" className="text-primary hover:underline font-medium">
-                  Back to login
-                </Link>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard title={t.auth.resetPassword.title} subtitle={t.auth.resetPassword.subtitle} footer={backLink}>
+      {success ? (
+        <AuthAlert tone="success" title={t.auth.resetPassword.successTitle}>
+          {t.auth.resetPassword.successBody}
+        </AuthAlert>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+          {error ? <AuthAlert>{error}</AuthAlert> : null}
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="password">{t.auth.resetPassword.newPassword}</Label>
+            <PasswordInput
+              id="password"
+              autoComplete="new-password"
+              autoFocus
+              aria-invalid={!!errors.password}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              {...register("password")}
+            />
+            <FieldError id="password-error">{errors.password?.message}</FieldError>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="confirmPassword">{t.auth.resetPassword.confirmPassword}</Label>
+            <PasswordInput
+              id="confirmPassword"
+              autoComplete="new-password"
+              aria-invalid={!!errors.confirmPassword}
+              aria-describedby={errors.confirmPassword ? "confirm-error" : undefined}
+              {...register("confirmPassword")}
+            />
+            <FieldError id="confirm-error">{errors.confirmPassword?.message}</FieldError>
+          </div>
+          <Button type="submit" variant="electric" size="lg" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <ButtonLoading />
+                {t.auth.resetPassword.submitting}
+              </>
+            ) : (
+              t.auth.resetPassword.submit
+            )}
+          </Button>
+        </form>
+      )}
+    </AuthCard>
   );
 }
 

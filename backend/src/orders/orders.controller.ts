@@ -151,6 +151,11 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser() user: any
   ) {
+    // Suppliers and manufacturers move their own sub-orders; customers never
+    // move status. Only an admin may drive the order-level status.
+    if (user.role !== "ADMIN") {
+      throw new ForbiddenException("Only admins can change the order status");
+    }
     return this.ordersService.updateStatus(
       id,
       dto.status as any,

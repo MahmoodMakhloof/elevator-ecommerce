@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { CategoryTreeNode } from "@/lib/types";
+import { arabicName } from "@/lib/i18n";
 
 interface MainSubCategorySelectProps {
   /** The SUB-category id. The main is derived from it. */
@@ -47,8 +48,10 @@ export function MainSubCategorySelect({
     [tree, selectedMainId]
   );
 
+  // Arabic UI: lead with the Arabic name and keep the English one as context
+  // (the scraped catalog has rows with no Arabic name at all).
   const label = (category: { name: string; nameAr?: string }) =>
-    category.nameAr ? `${category.name} — ${category.nameAr}` : category.name;
+    category.nameAr?.trim() ? `${arabicName(category)} — ${category.name}` : category.name;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">

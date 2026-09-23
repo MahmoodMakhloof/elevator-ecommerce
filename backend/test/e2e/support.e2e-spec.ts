@@ -235,4 +235,116 @@ describe('Support (e2e)', () => {
         .expect(404);
     });
   });
+
+  describe('ticket message thread', () => {
+    let ticketId: string;
+    let trader: TestActor;
+    let traderTicketId: string;
+
+    beforeAll(async () => {
+      const res = await http()
+        .post(`${P}/support/tickets`)
+        .set(auth(customerA))
+        .send({ title: 'Thread ticket', message: 'first' })
+        .expect(201);
+      ticketId = res.body.id;
+      trader = await createActor(app, 'TRADER');
+      const t = await http()
+        .post(`${P}/support/tickets`)
+        .set(auth(trader))
+        .send({ title: 'Supplier ticket', message: 'payout question' })
+        .expect(201);
+      traderTicketId = t.body.id;
+    });
+
+    it('401 without token; 403 for a non-owner', async () => {
+      await http().get(`${P}/support/tickets/${ticketId}/messages`).expect(401);
+      await http().get(`${P}/support/tickets/${ticketId}/messages`).set(auth(customerB)).expect(403);
+      await http()
+        .post(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(customerB))
+        .send({ body: 'intrude' })
+        .expect(403);
+    });
+
+    it('400 for an empty body; 404 unknown ticket', async () => {
+      await http()
+        .post(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(customerA))
+        .send({ body: '   ' })
+        .expect(400);
+      await http()
+        .get(`${P}/support/tickets/00000000-0000-0000-0000-000000000000/messages`)
+        .set(auth(admin))
+        .expect(404);
+    });
+
+    it('owner replies -> admins notified; admin replies -> customer notified; thread ordered', async () => {
+      const prisma = getPrisma(app);
+      const own = await http()
+        .post(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(customerA))
+        .send({ body: 'any update?' })
+        .expect(201);
+      expect(own.body).toMatchObject({ authorRole: 'CUSTOMER', isMine: true, body: 'any update?' });
+      const adminNote = await prisma.notification.findFirst({
+        where: { userId: null, traderId: null, type: 'SUPPORT_TICKET_UPDATED', link: `/dashboard/support/${ticketId}` },
+      });
+      expect(adminNote).not.toBeNull();
+
+      await http()
+        .post(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(admin))
+        .send({ body: 'we are on it' })
+        .expect(201);
+      const customerNote = await prisma.notification.findFirst({
+        where: { userId: customerA.id, type: 'SUPPORT_TICKET_UPDATED', link: `/support/${ticketId}` },
+      });
+      expect(customerNote).not.toBeNull();
+
+      const thread = await http()
+        .get(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(customerA))
+        .expect(200);
+      expect(thread.body.map((m: any) => m.body)).toEqual(['any update?', 'we are on it']);
+      expect(thread.body[1].authorName).toBe('فريق الدعم');
+
+      const adminView = await http()
+        .get(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(admin))
+        .expect(200);
+      expect(adminView.body).toHaveLength(2);
+    });
+
+    it('trader-owned ticket: admin reply and status change notify via traderId', async () => {
+      const prisma = getPrisma(app);
+      await http()
+        .post(`${P}/support/tickets/${traderTicketId}/messages`)
+        .set(auth(admin))
+        .send({ body: 'payout is scheduled' })
+        .expect(201);
+      await http()
+        .patch(`${P}/support/tickets/${traderTicketId}/status`)
+        .set(auth(admin))
+        .send({ status: 'RESOLVED' })
+        .expect(200);
+      const notes = await prisma.notification.findMany({
+        where: { traderId: trader.traderProfileId!, link: `/dashboard/support/${traderTicketId}` },
+      });
+      expect(notes).toHaveLength(2);
+    });
+
+    it('400: cannot reply on a CLOSED ticket', async () => {
+      await http()
+        .patch(`${P}/support/tickets/${ticketId}/status`)
+        .set(auth(admin))
+        .send({ status: 'CLOSED' })
+        .expect(200);
+      await http()
+        .post(`${P}/support/tickets/${ticketId}/messages`)
+        .set(auth(customerA))
+        .send({ body: 'hello?' })
+        .expect(400);
+    });
+  });
 });

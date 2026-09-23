@@ -205,6 +205,15 @@ export class UpsertCabinPricingDto {
   @Min(0)
   leadTimeDays?: number;
 
+  @ApiPropertyOptional({
+    default: 10,
+    description: 'Most cabin orders I can have open at once; beyond it I am not offered new ones',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxOpenOrders?: number;
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @ToBoolean()

@@ -1,0 +1,191 @@
+import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
+
+/**
+ * What a supplier (or cabin manufacturer) is allowed to see about the money on
+ * one sub-order. Owner decision: suppliers never see the platform's margin or
+ * margin %. They see what they are owed (their own listing price) and how much
+ * cash to collect from the customer at the door.
+ */
+export interface SupplierView {
+  /** Supplier price total for this sub-order — what the platform owes them. */
+  amountOwedToSupplier: number;
+  /** Cash the supplier must collect from the customer on delivery. */
+  amountToCollectFromCustomer: number;
+  /** Share of the customer's platform-held deposit/prepayment allocated here. */
+  depositHeldByPlatform: number;
+}
+
+export interface SupplierViewInput {
+  subOrder: {
+    /** Customer-facing items total of the sub-order (excludes shipping). */
+    total: DecimalLike | null | undefined;
+    shippingCost: DecimalLike | null | undefined;
+    internalPrice: DecimalLike | null | undefined;
+  };
+  order: {
+    /** Customer-facing order total (items + shipping, after discounts). */
+    total: DecimalLike | null | undefined;
+    paymentMethod: string | null | undefined;
+    paymentStatus?: string | null;
+    depositStatus?: string | null;
+    depositAmount?: DecimalLike | null;
+  };
+}
+
+/** Deposit statuses meaning the money is actually sitting in the platform account. */
+const HELD_DEPOSIT_STATUSES = new Set(["CONFIRMED", "SETTLED"]);
+
+/** Gateway methods that were always fully prepaid (historical orders only). */
+const PREPAID_METHODS = new Set(["CARD", "MOBILE_WALLET"]);
+
+const dec = (v: DecimalLike | null | undefined): Decimal => toDecimal(v ?? 0);
+
+/**
+ * Allocate an order-level deposit to one sub-order proportionally to that
+ * sub-order's customer-facing total (items + shipping) over the order total.
+ *
+ *   share = deposit × subOrderCustomerTotal / orderTotal, clamped to [0, subOrderCustomerTotal]
+ *
+ * The order total is the denominator (not the sum of the sibling sub-orders)
+ * because sub-orders can be created one at a time; dividing by a partial sum
+ * would over-allocate the deposit to the first ones.
+ */
+export function allocateDepositShare(
+  depositAmount: DecimalLike | null | undefined,
+  subOrderCustomerTotal: DecimalLike | null | undefined,
+  orderTotal: DecimalLike | null | undefined
+): Decimal {
+  const deposit = dec(depositAmount);
+  const part = dec(subOrderCustomerTotal);
+  const whole = dec(orderTotal);
+  if (deposit.lte(0) || part.lte(0) || whole.lte(0)) return toDecimal(0);
+  const share = deposit.times(part).div(whole);
+  return round2(Decimal.min(share, part));
+}
+
+export function computeSupplierView({ subOrder, order }: SupplierViewInput): SupplierView {
+  const customerTotal = dec(subOrder.total).plus(dec(subOrder.shippingCost));
+  const held = HELD_DEPOSIT_STATUSES.has(String(order.depositStatus ?? ""))
+    ? dec(order.depositAmount)
+    : toDecimal(0);
+  const depositShare = allocateDepositShare(held, customerTotal, order.total);
+
+  const method = String(order.paymentMethod ?? "");
+  const fullyPrepaid =
+    PREPAID_METHODS.has(method) ||
+    // An order with no recorded method is never treated as prepaid: the platform
+    // only holds money it can point to (a gateway method or a confirmed transfer).
+    (method !== "" && method !== "CASH_ON_DELIVERY" && order.paymentStatus === "PAID");
+
+  const toCollect = fullyPrepaid
+    ? toDecimal(0)
+    : Decimal.max(customerTotal.minus(depositShare), 0);
+
+  return {
+    amountOwedToSupplier: round2(dec(subOrder.internalPrice)).toNumber(),
+    amountToCollectFromCustomer: round2(toCollect).toNumber(),
+    depositHeldByPlatform: (fullyPrepaid ? round2(customerTotal) : depositShare).toNumber(),
+  };
+}
+
+/** Prisma select for the order fields a supplier may see on their sub-order. */
+export const TRADER_ORDER_SELECT = {
+  id: true,
+  orderNumber: true,
+  createdAt: true,
+  status: true,
+  paymentMethod: true,
+  paymentStatus: true,
+  total: true, // used only to allocate the deposit; stripped before responding
+  depositStatus: true,
+  depositAmount: true,
+  notes: true,
+  shippingAddress: true,
+  user: { select: { name: true, phone: true } },
+} as const;
+
+/** Prisma include for a sub-order as shown to its supplier. */
+export const TRADER_SUB_ORDER_INCLUDE = {
+  order: { select: TRADER_ORDER_SELECT },
+  subOrderItems: {
+    select: {
+      id: true,
+      orderItemId: true,
+      orderItem: {
+        select: {
+          id: true,
+          itemId: true,
+          quantity: true,
+          internalSupplierPrice: true,
+          item: {
+            select: { id: true, name: true, nameAr: true, images: true },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+/**
+ * Shape a sub-order (loaded with TRADER_SUB_ORDER_INCLUDE) for its supplier:
+ * no customer-facing prices, no platform margin, no customer email, no
+ * payment receipts, no assignment history naming other suppliers.
+ */
+export function toTraderSubOrderView(subOrder: any): any {
+  const order = subOrder.order ?? {};
+  const supplierView = computeSupplierView({ subOrder, order });
+  return {
+    id: subOrder.id,
+    orderId: subOrder.orderId,
+    traderId: subOrder.traderId,
+    status: subOrder.status,
+    internalPrice: subOrder.internalPrice,
+    shippingCost: subOrder.shippingCost,
+    shippingClass: subOrder.shippingClass,
+    assignedAt: subOrder.assignedAt,
+    acceptedAt: subOrder.acceptedAt,
+    shippedAt: subOrder.shippedAt,
+    deliveredAt: subOrder.deliveredAt,
+    deliveryFailedAt: subOrder.deliveryFailedAt,
+    deliveryFailureReason: subOrder.deliveryFailureReason,
+    reScheduledAt: subOrder.reScheduledAt,
+    cancellationReason: subOrder.cancellationReason,
+    createdAt: subOrder.createdAt,
+    updatedAt: subOrder.updatedAt,
+    order: {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      createdAt: order.createdAt,
+      status: order.status,
+      paymentMethod: order.paymentMethod,
+      depositStatus: order.depositStatus,
+      notes: order.notes,
+      shippingAddress: order.shippingAddress,
+      user: order.user ? { name: order.user.name, phone: order.user.phone } : null,
+    },
+    subOrderItems: (subOrder.subOrderItems ?? []).map((soi: any) => {
+      const oi = soi.orderItem ?? {};
+      return {
+        id: soi.id,
+        orderItemId: soi.orderItemId,
+        orderItem: {
+          id: oi.id,
+          itemId: oi.itemId,
+          quantity: oi.quantity,
+          unitSupplierPrice: oi.internalSupplierPrice ?? null,
+          // Same value, kept under the old name the trader portal reads.
+          internalSupplierPrice: oi.internalSupplierPrice ?? null,
+          item: oi.item
+            ? {
+                id: oi.item.id,
+                name: oi.item.name,
+                nameAr: oi.item.nameAr,
+                image: Array.isArray(oi.item.images) ? oi.item.images[0] ?? null : null,
+              }
+            : null,
+        },
+      };
+    }),
+    supplierView,
+  };
+}

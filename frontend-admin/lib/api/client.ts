@@ -1,4 +1,4 @@
-import { arabicErrorMessage } from "@/lib/i18n";
+import { arabicErrorCode, arabicErrorMessage } from "@/lib/i18n";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
   ApiError,
@@ -142,7 +142,11 @@ class ApiClient {
           }
         }
         const originalMessage = error.response?.data?.message ?? error.message;
-        const message = arabicErrorMessage(originalMessage, error.response?.status);
+        // A machine-readable `error` code wins over the prose: the API can
+        // reword the message without the UI falling back to a generic failure.
+        const message =
+          arabicErrorCode(error.response?.data?.error) ??
+          arabicErrorMessage(originalMessage, error.response?.status);
         // Retain the server detail for diagnostics while displaying Arabic errors.
         Object.assign(error, { originalMessage });
         error.message = message;
@@ -711,6 +715,16 @@ class ApiClient {
     return response.data;
   }
 
+  async getSupportTicketMessages(id: string) {
+    const response = await this.client.get(`/support/tickets/${id}/messages`);
+    return response.data;
+  }
+
+  async addSupportTicketMessage(id: string, body: string) {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
+    return response.data;
+  }
+
   // Notifications methods
   async getNotifications(unreadOnly?: boolean) {
     const params = unreadOnly ? { unreadOnly: "true" } : {};
@@ -1244,6 +1258,31 @@ class ApiClient {
     return response.data;
   }
 
+  /** Paginated per-supplier returns: { data, total, page, limit }. */
+  async getAdminReturns(filters?: { status?: string; traderId?: string; page?: number; limit?: number }) {
+    const params: Record<string, string> = {};
+    if (filters?.status) params.status = filters.status;
+    if (filters?.traderId) params.traderId = filters.traderId;
+    if (filters?.page) params.page = String(filters.page);
+    if (filters?.limit) params.limit = String(filters.limit);
+    const response = await this.client.get("/returns/admin", { params });
+    return response.data as { data: any[]; total: number; page: number; limit: number };
+  }
+
+  async getAdminReturn(id: string) {
+    const response = await this.client.get(`/returns/admin/${id}`);
+    return response.data;
+  }
+
+  /** Admin-only status change; COMPLETED records the customer refund. */
+  async adminUpdateReturnStatus(
+    id: string,
+    data: { status: string; notes?: string; refundMethod?: string; refundReference?: string }
+  ) {
+    const response = await this.client.patch(`/returns/admin/${id}/status`, data);
+    return response.data;
+  }
+
   // Trader Payout methods
   async getTraderBalance(traderId: string) {
     const response = await this.client.get(`/payments/traders/${traderId}/balance`);
@@ -1541,6 +1580,24 @@ class ApiClient {
     return response.data;
   }
 
+  /** Suppliers the platform owes (held deposits/prepayments net of dues). */
+  async getSupplierPayables(): Promise<SupplierPayable[]> {
+    const response = await this.client.get("/admin/commissions/supplier-payables");
+    return response.data;
+  }
+
+  /** Record a transfer to a supplier; idempotent on the transfer reference. */
+  async recordSupplierPayout(
+    traderId: string,
+    data: { amount?: number; reference: string; method: string; notes?: string }
+  ) {
+    const response = await this.client.post(
+      `/admin/commissions/traders/${traderId}/payouts`,
+      data
+    );
+    return response.data;
+  }
+
   async settleCabinOrderDeposit(
     id: string,
     data: { reference: string; notes?: string }
@@ -1609,6 +1666,14 @@ class ApiClient {
   }
   async deleteCabinModel(id: string) {
     return (await this.client.delete(`/admin/cabin/models/${id}`)).data;
+  }
+
+  /**
+   * Cancel a cabin order. outcome is required once a factory has taken it:
+   * REFUND the customer, or FORFEIT the deposit to the factory (customer at fault).
+   */
+  async cancelCabinOrder(id: string, data: { reason: string; outcome?: "REFUND" | "FORFEIT" }) {
+    return (await this.client.post(`/admin/cabin/orders/${id}/cancel`, data)).data;
   }
 
   /** Rescue an escalated order: quotedCost is what the factory gets paid. */
@@ -1768,3 +1833,16 @@ class ApiClient {
 
 export const apiClient = new ApiClient();
 
+export interface SupplierPayable {
+  traderId: string;
+  companyName: string;
+  phone: string | null;
+  email: string | null;
+  isCabinManufacturer: boolean;
+  /** Signed ledger balance: negative = the platform owes the supplier. */
+  balance: number;
+  /** Cabin deposits still held in escrow — settled per order, not here. */
+  cabinEscrowPending: number;
+  payableNow: number;
+  lastPayout: { amount: number; date: string; reference: string | null } | null;
+}

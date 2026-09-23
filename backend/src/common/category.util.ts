@@ -14,8 +14,26 @@ import { BadRequestException } from '@nestjs/common';
  * create/update, bulk recategorize, spreadsheet import, and item-request
  * approval. Missing one of them reopens the hole.
  */
-export function assertIsSubCategory(category: { parentId: string | null }): void {
+/**
+ * Thrown as the `error` code so clients can translate the reason instead of
+ * pattern-matching English prose. The admin portal maps it to
+ * «القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي».
+ */
+export const CATEGORY_NOT_LEAF = 'CATEGORY_NOT_LEAF';
+
+export function assertIsSubCategory(category: {
+  parentId: string | null;
+  name?: string;
+  nameAr?: string | null;
+}): void {
   if (!category.parentId) {
-    throw new BadRequestException('Items must be assigned to a sub-category');
+    const label = category.nameAr || category.name;
+    throw new BadRequestException({
+      statusCode: 400,
+      error: CATEGORY_NOT_LEAF,
+      message: label
+        ? `"${label}" is a main category. Items must be assigned to a sub-category (a category with no children).`
+        : 'Items must be assigned to a sub-category (a category with no children), not a main category.',
+    });
   }
 }

@@ -30,6 +30,17 @@ describe('CommissionService', () => {
       findFirst: jest.fn(),
       create: jest.fn(),
     },
+    commissionInvoice: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    notification: {
+      create: jest.fn(),
+      createMany: jest.fn(),
+    },
+    user: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     deliveryNote: {
       findFirst: jest.fn(),
     },
@@ -289,33 +300,6 @@ describe('CommissionService', () => {
     });
   });
 
-  describe('quoteSupplierCommission', () => {
-    it('should quote banded commission and net amount for a supplier price', async () => {
-      const quote = await service.quoteSupplierCommission(1000);
-
-      expect(quote.supplierPrice).toBe(1000);
-      expect(quote.commission).toBe(50);
-      expect(quote.netAmount).toBe(950);
-      expect(quote.effectiveRate).toBeCloseTo(0.05);
-    });
-
-    it('should apply marginal bands in the quote', async () => {
-      // 300000 → 1250 + 2250 + 3000 = 6500 (effective ≈ 2.17%)
-      const quote = await service.quoteSupplierCommission(300000);
-
-      expect(quote.commission).toBe(6500);
-      expect(quote.netAmount).toBe(293500);
-      expect(quote.effectiveRate).toBeCloseTo(6500 / 300000);
-    });
-
-    it('should return zero commission for non-positive prices', async () => {
-      const quote = await service.quoteSupplierCommission(0);
-
-      expect(quote.commission).toBe(0);
-      expect(quote.netAmount).toBe(0);
-    });
-  });
-
   describe('calculateCommissionRate', () => {
     it('should return custom rate if available', async () => {
       mockPrismaService.traderProfile.findUnique.mockResolvedValue({
@@ -365,6 +349,7 @@ describe('CommissionService', () => {
       subOrderId: 'suborder-1',
       traderId: 'trader-1',
       margin: 1000,
+      reversedAmount: 0,
       status: CommissionStatus.ACCRUED,
       trader: { companyName: 'Test Trader' },
     };
@@ -407,12 +392,21 @@ describe('CommissionService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should not adjust balance if already invoiced', async () => {
+    it('waiving an INVOICED record lowers the balance and the unpaid invoice total', async () => {
       const invoicedRecord = {
         ...mockCommissionRecord,
         status: CommissionStatus.INVOICED,
+        invoiceId: 'invoice-1',
+        reversedAmount: 200,
       };
       mockPrismaService.commissionRecord.findUnique.mockResolvedValue(invoicedRecord);
+      mockPrismaService.commissionInvoice.findUnique.mockResolvedValue({
+        id: 'invoice-1',
+        invoiceNumber: 'COMM-1',
+        status: 'ISSUED',
+        totalCommission: 1500,
+      });
+      mockPrismaService.commissionRecord.count.mockResolvedValue(1);
       mockPrismaService.commissionRecord.update.mockResolvedValue({
         ...invoicedRecord,
         status: CommissionStatus.WAIVED,
@@ -420,6 +414,29 @@ describe('CommissionService', () => {
 
       await service.waiveCommission('commission-1', 'Test reason', 'admin-1');
 
+      // margin 1000 − already reversed 200 = 800 still owed and waived.
+      expect(mockPrismaService.commissionInvoice.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'invoice-1' }, data: { totalCommission: expect.anything() } })
+      );
+      expect(Number(mockPrismaService.commissionInvoice.update.mock.calls[0][0].data.totalCommission)).toBe(700);
+      expect(mockPrismaService.traderProfile.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { commissionBalance: { decrement: 800 } } })
+      );
+    });
+
+    it('refuses to waive a record whose invoice is already paid', async () => {
+      const invoicedRecord = { ...mockCommissionRecord, status: CommissionStatus.INVOICED, invoiceId: 'invoice-1', reversedAmount: 0 };
+      mockPrismaService.commissionRecord.findUnique.mockResolvedValue(invoicedRecord);
+      mockPrismaService.commissionInvoice.findUnique.mockResolvedValue({
+        id: 'invoice-1',
+        invoiceNumber: 'COMM-1',
+        status: 'PAID',
+        totalCommission: 1000,
+      });
+
+      await expect(
+        service.waiveCommission('commission-1', 'Test reason', 'admin-1')
+      ).rejects.toThrow(/already paid/);
       expect(mockPrismaService.traderProfile.update).not.toHaveBeenCalled();
     });
   });

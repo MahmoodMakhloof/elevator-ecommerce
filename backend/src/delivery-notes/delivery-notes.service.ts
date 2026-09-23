@@ -6,9 +6,12 @@ import {
   BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { PrismaService } from "../prisma/prisma.service";
+import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { CommissionService } from "../commissions/commission.service";
-import { computePlatformDues } from "../commissions/platform-dues";
+import { lockTraderLedger, nextLedgerTimestamp } from "../commissions/ledger-lock.util";
+import { computeSupplierView } from "../sub-orders/supplier-view.util";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
@@ -33,8 +36,17 @@ export class DeliveryNotesService {
   constructor(
     private prisma: PrismaService,
     private commissionService: CommissionService,
-    private settingsService: SettingsService
+    private settingsService: SettingsService,
+    private moduleRef: ModuleRef
   ) {}
+
+  /**
+   * SubOrdersModule imports this module, so SubOrdersService is resolved
+   * lazily rather than injected (no module cycle).
+   */
+  private subOrdersService(): SubOrdersService {
+    return this.moduleRef.get(SubOrdersService, { strict: false });
+  }
 
   /**
    * Enforce object-level access control for a delivery note.
@@ -461,6 +473,29 @@ export class DeliveryNotesService {
       );
     }
 
+    // A delivery note can only confirm goods that are actually out for
+    // delivery. A SHIPPED sub-order is delivered through the one real delivery
+    // path (conditional status write, deliveredAt, order status, COD paid,
+    // supplier reliability, commission) — never by flipping the status here.
+    if (deliveryNote.subOrderId) {
+      const current = await this.prisma.subOrder.findUnique({
+        where: { id: deliveryNote.subOrderId },
+        select: { status: true, traderId: true },
+      });
+      if (current?.status === SubOrderStatus.SHIPPED && current.traderId) {
+        await this.subOrdersService().updateSubOrderStatus(
+          deliveryNote.subOrderId,
+          current.traderId,
+          "DELIVERED",
+          caller.id === "system" ? undefined : caller.id
+        );
+      } else if (current?.status !== SubOrderStatus.DELIVERED) {
+        throw new BadRequestException(
+          `Cannot confirm delivery: SubOrder must be SHIPPED (current: ${current?.status ?? "missing"})`
+        );
+      }
+    }
+
     // Deferred ProjectOrder commission accrual flag (see branch below): the
     // project-order accrual opens its own transaction, so it runs after this one.
     let needsProjectOrderAccrual = false;
@@ -479,23 +514,18 @@ export class DeliveryNotesService {
         },
       });
 
-      // 2. Update SubOrder or ProjectOrder status, but never resurrect a
+      // 2. The sub-order was delivered above; re-check it stayed that way.
+      // ProjectOrders keep their own status flip, never resurrecting a
       // cancelled or already-delivered order.
       if (deliveryNote.subOrderId) {
         const subOrder = await tx.subOrder.findUnique({
           where: { id: deliveryNote.subOrderId },
           select: { status: true },
         });
-        if (subOrder?.status === SubOrderStatus.CANCELLED) {
-          throw new BadRequestException(
-            `Cannot confirm delivery: SubOrder is ${subOrder.status}`
-          );
-        }
         if (subOrder?.status !== SubOrderStatus.DELIVERED) {
-          await tx.subOrder.update({
-            where: { id: deliveryNote.subOrderId },
-            data: { status: SubOrderStatus.DELIVERED },
-          });
+          throw new BadRequestException(
+            `Cannot confirm delivery: SubOrder is ${subOrder?.status}`
+          );
         }
       } else if (deliveryNote.projectOrderId) {
         const projectOrder = await tx.projectOrder.findUnique({
@@ -574,7 +604,9 @@ export class DeliveryNotesService {
             select: { commissionBalance: true },
           });
 
-          // Get the last ledger entry to determine balance before
+          // Get the last ledger entry to determine balance before — under the
+          // trader row lock so a concurrent ledger writer cannot fork the chain.
+          await lockTraderLedger(tx, commissionRecord.traderId);
           const lastEntry = await tx.commissionLedgerEntry.findFirst({
             where: { traderId: commissionRecord.traderId },
             orderBy: { createdAt: 'desc' },
@@ -610,6 +642,7 @@ export class DeliveryNotesService {
               balanceAfter,
               commissionRecordId: commissionRecord.id,
               description: `Commission accrued for ${orderRef}`,
+              createdAt: await nextLedgerTimestamp(tx, commissionRecord.traderId),
             },
           });
 
@@ -643,6 +676,10 @@ export class DeliveryNotesService {
       }
     }
 
+    if (result.commissionRecord?.traderId) {
+      await this.commissionService.checkCreditLimit(result.commissionRecord.traderId);
+    }
+
     this.logger.log(
       `Delivery note ${deliveryNote.deliveryNoteNumber} confirmed by ${caller.id}`
     );
@@ -652,108 +689,19 @@ export class DeliveryNotesService {
 
   /**
    * Accrue commission for a SubOrder
-   * Internal method called during delivery confirmation
+   * Internal method called during delivery confirmation. Delegates to the one
+   * shared sub-order accrual (CommissionService.accrueSubOrderInTx): same row
+   * lock + accrual flag, same single-margin dues, same held-money payable and
+   * trader ledger lock — so this path can never drift from the DELIVERED one.
    */
   private async accrueCommission(tx: any, subOrder: any) {
-    // Same guard as CommissionService.accrueCommission: lock the SubOrder row
-    // and re-check the accrual flag, so the two accrual paths can never both
-    // run for the same SubOrder (the caller's record-existence check alone
-    // would miss a record created without the flag, or vice versa).
-    await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrder.id} FOR UPDATE`;
-    const freshSubOrder = await tx.subOrder.findUnique({
-      where: { id: subOrder.id },
-      select: { commissionAccrued: true },
-    });
-    if (freshSubOrder?.commissionAccrued) {
-      const existing = await tx.commissionRecord.findFirst({
-        where: { subOrderId: subOrder.id },
-      });
-      if (existing) return existing;
+    const { record } = await this.commissionService.accrueSubOrderInTx(tx, subOrder.id);
+    if (!record) {
       throw new BadRequestException(
         `SubOrder ${subOrder.id} is flagged commissionAccrued but has no commission record — investigate before re-accruing`
       );
     }
-
-    // Get prices from SubOrder
-    const supplierPrice = toDecimal(subOrder.internalPrice ?? 0);
-    const sellingPrice = toDecimal(subOrder.total);
-
-    // adminMargin may legitimately be 0 (sold at supplier price — dues are commission-only)
-    if (!subOrder.internalPrice || subOrder.adminMargin == null) {
-      throw new BadRequestException(
-        `SubOrder ${subOrder.id} is missing required pricing information (internalPrice or adminMargin)`
-      );
-    }
-
-    // Single margin — shared with CommissionService.accrueCommission so the two
-    // accrual paths can never diverge (this copy is how the dual charge hid).
-    const { priceMargin, supplierCommission, margin } = computePlatformDues(
-      subOrder.adminMargin
-    );
-
-    // Create commission record
-    const commissionRecord = await tx.commissionRecord.create({
-      data: {
-        subOrderId: subOrder.id,
-        traderId: subOrder.traderId,
-        orderId: subOrder.orderId,
-        supplierPrice,
-        sellingPrice,
-        margin,
-        priceMargin,
-        supplierCommission,
-        status: "ACCRUED",
-        accruedAt: new Date(),
-      },
-    });
-
-    // Update SubOrder commission fields
-    await tx.subOrder.update({
-      where: { id: subOrder.id },
-      data: {
-        commissionAccrued: true,
-      },
-    });
-
-    // Ledger entries chain off the previous entry's balanceAfter (the ledger
-    // is the source of truth) — mirrors CommissionService.accrueCommission.
-    const previousEntry = await tx.commissionLedgerEntry.findFirst({
-      where: { traderId: subOrder.traderId },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const balanceBefore = toDecimal(previousEntry?.balanceAfter ?? 0);
-
-    // Use margin from CommissionRecord to ensure consistency
-    const commissionMargin = toDecimal(commissionRecord.margin);
-    const balanceAfter = round2(balanceBefore.plus(commissionMargin));
-
-    // Update trader balance. Atomic increment — an absolute balanceAfter
-    // write would erase any concurrent accrual/payment between our read of
-    // the balance and this update.
-    await tx.traderProfile.update({
-      where: { id: subOrder.traderId },
-      data: {
-        commissionBalance: { increment: commissionMargin },
-      },
-    });
-
-    // Create ledger entry for ACCRUED commission (+) - use margin from CommissionRecord
-    await tx.commissionLedgerEntry.create({
-      data: {
-        traderId: subOrder.traderId,
-        entryType: "ACCRUED",
-        amount: commissionMargin,
-        balanceBefore,
-        balanceAfter,
-        commissionRecordId: commissionRecord.id,
-        description: `Commission accrued for SubOrder ${subOrder.id.slice(0, 8)}...`,
-      },
-    });
-
-    // Commission tracking is now handled via CommissionRecord, TraderLedger, and CommissionLedgerEntry
-
-    return commissionRecord;
+    return record;
   }
 
   /**
@@ -803,17 +751,11 @@ export class DeliveryNotesService {
       },
     });
 
-    // Update SubOrder status if present
-    if (deliveryNote.subOrderId) {
-      await this.prisma.subOrder.update({
-        where: { id: deliveryNote.subOrderId },
-        data: {
-          status: SubOrderStatus.REJECTED,
-          rejectionReason: reason,
-          rejectedAt: new Date(),
-        },
-      });
-    }
+    // Deliberately does NOT touch the sub-order. Flipping it to REJECTED here
+    // (the old behaviour) skipped stock restore, reassignment and order-status
+    // recomputation, stranding the goods. A disputed delivery is resolved by an
+    // admin through the sub-order flows (reschedule / cancel), which do all of
+    // that. Suppliers can no longer reach this route (admin-only).
 
     this.logger.log(
       `Delivery note ${deliveryNote.deliveryNoteNumber} rejected: ${reason}`
@@ -897,7 +839,97 @@ export class DeliveryNotesService {
     if (userId && userRole) {
       await this.assertDeliveryNoteAccess(note, { id: userId, role: userRole });
     }
+    if (userRole === "TRADER") return this.toTraderDeliveryNoteView(note);
+    if (userRole === "CUSTOMER") return this.toCustomerDeliveryNoteView(note);
     return note;
+  }
+
+  /** A delivery note as the customer may see it: no supplier prices or platform margin. */
+  toCustomerDeliveryNoteView(note: any) {
+    if (!note) return note;
+    const so = note.subOrder;
+    const strip = (obj: any, keys: string[]) =>
+      obj ? Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k))) : obj;
+    return {
+      ...note,
+      subOrder: so
+        ? {
+            ...strip(so, ["internalPrice", "adminMargin", "commissionRate", "commissionAmount", "commissionAccrued", "trader"]),
+            order: strip(so.order, ["internalSupplierPrice", "adminMargin"]),
+          }
+        : so,
+      vendor: note.vendor ? { id: note.vendor.id, companyName: note.vendor.companyName } : note.vendor,
+      commissionRecord: null,
+    };
+  }
+
+  /**
+   * A delivery note as its supplier may see it: no customer-facing totals, no
+   * platform margin (sub-order adminMargin, order margins, commission margin),
+   * no customer email. Money is expressed as supplierView — what the supplier
+   * is owed and what to collect at the door. Admins get the full note.
+   */
+  toTraderDeliveryNoteView(note: any) {
+    if (!note) return note;
+    const so = note.subOrder;
+    const order = so?.order;
+    const { email: _customerEmail, ...customerDetails } =
+      note.customerDetails && typeof note.customerDetails === "object" ? note.customerDetails : ({} as any);
+    return {
+      ...note,
+      customerDetails: note.customerDetails && typeof note.customerDetails === "object" ? customerDetails : note.customerDetails,
+      subOrder: so
+        ? {
+            id: so.id,
+            orderId: so.orderId,
+            traderId: so.traderId,
+            status: so.status,
+            internalPrice: so.internalPrice,
+            shippingCost: so.shippingCost,
+            assignedAt: so.assignedAt,
+            shippedAt: so.shippedAt,
+            deliveredAt: so.deliveredAt,
+            createdAt: so.createdAt,
+            updatedAt: so.updatedAt,
+            order: order
+              ? {
+                  id: order.id,
+                  orderNumber: order.orderNumber,
+                  status: order.status,
+                  paymentMethod: order.paymentMethod,
+                  depositStatus: order.depositStatus,
+                  notes: order.notes,
+                  shippingAddress: order.shippingAddress,
+                  createdAt: order.createdAt,
+                  user: order.user ? { name: order.user.name, phone: order.user.phone } : null,
+                }
+              : null,
+            trader: so.trader
+              ? { id: so.trader.id, companyName: so.trader.companyName }
+              : undefined,
+            supplierView: order ? computeSupplierView({ subOrder: so, order }) : null,
+          }
+        : so,
+      projectOrder: note.projectOrder
+        ? {
+            id: note.projectOrder.id,
+            orderNumber: note.projectOrder.orderNumber,
+            status: note.projectOrder.status,
+            userId: note.projectOrder.userId,
+            traderId: note.projectOrder.traderId,
+            shippingAddress: note.projectOrder.shippingAddress,
+            user: note.projectOrder.user
+              ? { name: note.projectOrder.user.name, phone: note.projectOrder.user.phone }
+              : undefined,
+          }
+        : note.projectOrder,
+      vendor: note.vendor
+        ? { id: note.vendor.id, companyName: note.vendor.companyName }
+        : note.vendor,
+      commissionRecord: note.commissionRecord
+        ? { id: note.commissionRecord.id, status: note.commissionRecord.status }
+        : null,
+    };
   }
 
   /** Authorized HTML render — enforces ownership before generating the document. */

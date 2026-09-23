@@ -17,6 +17,13 @@ describe('ProjectOrder Integration Tests', () => {
     projectOrder: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    supplierListing: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    project: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     commissionRecord: {
       findFirst: jest.fn(),
@@ -488,7 +495,7 @@ describe('ProjectOrder Integration Tests', () => {
       expect(shippedProjectOrder.commissionAccrued).toBe(false);
 
       // Step 2: Report delivery failure
-      mockPrisma.projectOrder.findUnique.mockResolvedValueOnce(shippedProjectOrder);
+      mockPrisma.projectOrder.findUnique.mockResolvedValue(shippedProjectOrder); // read by report + shared cancel path
 
       const failureReason = 'CUSTOMER_UNREACHABLE';
       const failureNotes = 'Customer phone was switched off after multiple attempts';
@@ -588,7 +595,7 @@ describe('ProjectOrder Integration Tests', () => {
       };
 
       // First failure attempt
-      mockPrisma.projectOrder.findUnique.mockResolvedValueOnce(shippedProjectOrder);
+      mockPrisma.projectOrder.findUnique.mockResolvedValue(shippedProjectOrder); // read by report + shared cancel path
 
       const firstFailureReason = 'CUSTOMER_UNREACHABLE';
       const firstFailureNotes = 'Phone switched off';
@@ -641,7 +648,7 @@ describe('ProjectOrder Integration Tests', () => {
         shippingAddress: { street: 'St', city: 'City', governorate: 'Gov' },
       };
 
-      mockPrisma.projectOrder.findUnique.mockResolvedValueOnce(shippedProjectOrder);
+      mockPrisma.projectOrder.findUnique.mockResolvedValue(shippedProjectOrder); // read by report + shared cancel path
 
       const detailedFailureReason = {
         reason: 'CUSTOMER_UNREACHABLE',

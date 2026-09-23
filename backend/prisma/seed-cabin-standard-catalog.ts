@@ -147,17 +147,37 @@ export const seedStandardCabinCatalog = async (
       return option.id;
     };
 
+    /**
+     * A price of 0 is not a price. `saveMyPrices()` refuses an offered option
+     * priced at 0 ("turn the option off instead of leaving it blank") and the
+     * assignment chain skips it, so seeding `price: 0, isOffered: true` created
+     * rows the factory could not even re-save — their own price book refused to
+     * submit until they hunted the zero down.
+     *
+     * Such a row is still written (the option is part of their catalog) but
+     * explicitly NOT offered, and it is reported so somebody tells the
+     * manufacturer to enter a real price.
+     */
     const savePrice = async (
       manufacturerId: string,
       optionId: string,
       price: number,
       isActive: boolean,
+      label: string,
     ) => {
+      const priced = Number.isFinite(price) && price > 0;
+      const isOffered = isActive && priced;
       await prisma.cabinManufacturerOptionPrice.upsert({
         where: { manufacturerId_optionId: { manufacturerId, optionId } },
-        create: { manufacturerId, optionId, price, isOffered: isActive },
-        update: { price, isOffered: isActive },
+        create: { manufacturerId, optionId, price: priced ? price : 0, isOffered },
+        update: { price: priced ? price : 0, isOffered },
       });
+      if (!priced) {
+        summary.skipped.push(
+          `${label} (${manufacturerId}): no price to convert — seeded as not offered until they enter one`,
+        );
+        return;
+      }
       summary.pricesCreated++;
     };
 
@@ -176,7 +196,7 @@ export const seedStandardCabinCatalog = async (
         );
         continue;
       }
-      await savePrice(m.manufacturerId, optionId, rate, m.isActive);
+      await savePrice(m.manufacturerId, optionId, rate, m.isActive, m.name);
     }
 
     // Floor / marble
@@ -190,14 +210,14 @@ export const seedStandardCabinCatalog = async (
         );
         continue;
       }
-      await savePrice(f.manufacturerId, optionId, rate, f.isActive);
+      await savePrice(f.manufacturerId, optionId, rate, f.isActive, f.name);
     }
 
     // Door styles — already priced per door, so these convert exactly.
     const doorStyles = await prisma.cabinDoorStyle.findMany();
     for (const d of doorStyles) {
       const optionId = await resolveOption('DOOR_STYLE', d.name, d.nameAr, d.swatchImage);
-      await savePrice(d.manufacturerId, optionId, Number(d.priceModifier), d.isActive);
+      await savePrice(d.manufacturerId, optionId, Number(d.priceModifier), d.isActive, d.name);
     }
 
     return summary;

@@ -1,153 +1,135 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { toast } from "react-hot-toast";
 import * as z from "zod";
+
+import { AuthAlert, AuthCard, FieldError } from "@/components/auth/AuthCard";
+import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { useAuthStore } from "@/lib/store/auth.store";
-import { canUsePortal } from "@/lib/portal-access";
-import { useI18n } from "@/lib/i18n";
 import { ButtonLoading } from "@/components/ui/loading";
-import { toast } from "react-hot-toast";
+import { getErrorMessage } from "@/lib/api/errors";
+import { interpolate, useI18n } from "@/lib/i18n";
+import { canUsePortal } from "@/lib/portal-access";
+import { useAuthStore } from "@/lib/store/auth.store";
 
-const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
+const PASSWORD_MIN = 6;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isLoading } = useAuthStore();
+  const login = useAuthStore((s) => s.login);
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
 
+  const schema = useMemo(
+    () =>
+      z.object({
+        email: z.string().trim().min(1, t.validation.required).email(t.validation.invalidEmail),
+        password: z
+          .string()
+          .min(1, t.validation.required)
+          .min(PASSWORD_MIN, interpolate(t.validation.passwordMin, { min: PASSWORD_MIN })),
+      }),
+    [t],
+  );
+  type LoginForm = z.infer<typeof schema>;
+
+  // Validate on submit, not on blur. The first field is autofocused, so
+  // blurring it to click something else (e.g. "forgot password") used to insert
+  // a "required" message and push the rest of the form down BETWEEN mousedown
+  // and mouseup — the browser then fired the click on the <form>, not the link,
+  // and the first click on those controls did nothing.
   const {
     register,
     handleSubmit,
-    formState: { errors },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-  });
+    formState: { errors, isSubmitting },
+  } = useForm<LoginForm>({ resolver: zodResolver(schema), mode: "onSubmit", reValidateMode: "onChange" });
 
-  const onSubmit = async (data: LoginFormData) => {
+  const onSubmit = async (data: LoginForm) => {
     setError(null);
     try {
       await login(data.email, data.password);
+      const { user } = useAuthStore.getState();
 
-      const { user: loggedInUser } = useAuthStore.getState();
-
-      // Cabin manufacturers belong here too. A bare `!== "TRADER"` signed them
-      // straight back out after a successful login, which read as "wrong
-      // password" from the outside.
-      if (!canUsePortal(loggedInUser?.role)) {
-        toast.error(t.auth.login.onlyTraders);
+      // canUsePortal, not a TRADER check: cabin factories sign in here too.
+      if (!canUsePortal(user?.role)) {
         useAuthStore.getState().logout();
+        setError(t.auth.login.onlyTraders);
         return;
       }
 
-      const welcomeMsg = t.auth.login.loginSuccess.replace('{name}', loggedInUser?.name || 'User');
-      toast.success(welcomeMsg);
-
-      // login() already put the authenticated user in the store, which is not
-      // persisted — a hard navigation would throw that state away and land on
-      // /dashboard unauthenticated, bouncing straight back to /login.
+      toast.success(interpolate(t.auth.login.loginSuccess, { name: user?.name ?? "" }));
+      // Client navigation: the authenticated user lives in (non-persisted) store state.
       router.push("/dashboard");
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : t.auth.login.loginError;
-      toast.error(errorMessage);
-      setError(errorMessage);
+    } catch (err) {
+      setError(getErrorMessage(err, t, t.auth.login.loginError));
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-muted/20 via-background to-primary/5 py-12 px-4">
-      <Card className="w-full max-w-md shadow-xl border-2">
-        <CardHeader className="space-y-2 pb-4">
-          <CardTitle className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            {t.auth.login.title}
-          </CardTitle>
-          <CardDescription className="text-base">
-            {t.auth.login.subtitle}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {error && (
-              <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                {error}
-              </div>
-            )}
+    <AuthCard
+      title={t.auth.login.title}
+      subtitle={t.auth.login.subtitle}
+      footer={t.auth.login.noAccount}
+    >
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+        {error ? <AuthAlert>{error}</AuthAlert> : null}
 
-            <div className="space-y-2">
-              <Label htmlFor="email">{t.auth.login.email}</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder={t.auth.login.emailPlaceholder}
-                {...register("email")}
-              />
-              {errors.email && (
-                <p className="text-sm text-destructive">
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">{t.auth.login.email}</Label>
+          <Input
+            id="email"
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            autoFocus
+            className="text-start"
+            placeholder={t.auth.login.emailPlaceholder}
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            {...register("email")}
+          />
+          <FieldError id="email-error">{errors.email?.message}</FieldError>
+        </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">{t.auth.login.password}</Label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-primary hover:underline font-medium"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id="password"
-                type="password"
-                placeholder={t.auth.login.passwordPlaceholder}
-                {...register("password")}
-              />
-              {errors.password && (
-                <p className="text-sm text-destructive">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-              size="lg"
-              disabled={isLoading}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="password">{t.auth.login.password}</Label>
+            <Link
+              href="/forgot-password"
+              className="rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {isLoading ? <ButtonLoading /> : t.auth.login.loginBtn}
-            </Button>
-          </form>
-
-          {/* No self-signup: supplier and manufacturer accounts are created by
-              an admin, so point people at that instead of a dead register link. */}
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            {t.auth.login.noAccount}
+              {t.auth.login.forgotPassword}
+            </Link>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <PasswordInput
+            id="password"
+            autoComplete="current-password"
+            placeholder={t.auth.login.passwordPlaceholder}
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "password-error" : undefined}
+            {...register("password")}
+          />
+          <FieldError id="password-error">{errors.password?.message}</FieldError>
+        </div>
+
+        <Button type="submit" variant="electric" size="lg" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <ButtonLoading />
+              {t.auth.login.loggingIn}
+            </>
+          ) : (
+            t.auth.login.loginBtn
+          )}
+        </Button>
+      </form>
+    </AuthCard>
   );
 }

@@ -1,3 +1,4 @@
+import { paymentMethodLabelAr } from '../common/payment-method-label';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProjectOrdersService } from './project-orders.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -606,7 +607,11 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
 
             // Financial totals
             expect(html).toMatch(/مجموع الأصناف/);
-            expect(html).toMatch(/المبلغ الإجمالي/);
+            // Supplier copy: what they are owed and what to collect — no
+            // customer total line and never the platform commission.
+            expect(html).toMatch(/مستحقك/);
+            expect(html).toMatch(/المطلوب تحصيله من العميل/);
+            expect(html).not.toContain('عمولة المنصة');
 
             // Shipping cost (if present)
             if (projectOrder.shippingCost && projectOrder.shippingCost > 0) {
@@ -618,14 +623,9 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
               expect(html).toContain('الضريبة');
             }
 
-            // Commission (if order is delivered and commission exists)
-            if (projectOrder.status === OrderStatus.DELIVERED && projectOrder.commissionAmount) {
-              expect(html).toContain('عمولة المنصة');
-            }
-
             // Payment method renders as Arabic text, never the raw enum value
             if (projectOrder.paymentMethod) {
-              expect(html).toMatch(/الدفع عند الاستلام|دفع إلكتروني/);
+              expect(html).toContain(escapeHtml(paymentMethodLabelAr(projectOrder.paymentMethod)));
             }
 
             // Notes (if present)
@@ -763,7 +763,7 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
       expect(html).not.toContain('عمولة المنصة');
     });
 
-    it('should include commission only for DELIVERED orders', async () => {
+    it('never prints the platform commission or the customer total on the supplier copy', async () => {
       const deliveredOrder = {
         id: 'test-id',
         orderNumber: 'PO-001',
@@ -794,8 +794,10 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
 
       const html = await service.generateInvoiceHTML(deliveredOrder.id, deliveredOrder.traderId);
 
-      // Should contain commission section
-      expect(html).toContain('عمولة المنصة');
+      // Supplier copy: what they are owed (their prices) and what to collect.
+      expect(html).not.toContain('عمولة المنصة');
+      expect(html).toContain('مستحقك');
+      expect(html).toContain('المطلوب تحصيله من العميل');
 
       // Now test with non-delivered order
       const shippedOrder = { ...deliveredOrder, status: OrderStatus.SHIPPED };
@@ -803,7 +805,6 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
 
       const htmlShipped = await service.generateInvoiceHTML(shippedOrder.id, shippedOrder.traderId);
 
-      // Should NOT contain commission section
       expect(htmlShipped).not.toContain('عمولة المنصة');
     });
   });

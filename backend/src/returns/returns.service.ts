@@ -1,37 +1,74 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
+import { returnStatusAr } from "../common/status-ar";
 import {
   Injectable,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ConflictException,
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateReturnDto } from "./dto/create-return.dto";
 import { UpdateReturnStatusDto } from "./dto/update-return-status.dto";
-import { ReturnStatus, ReturnType, OrderStatus } from "@prisma/client";
+import { AdminUpdateReturnStatusDto } from "./dto/admin-update-return-status.dto";
+import {
+  Prisma,
+  ReturnStatus,
+  ReturnType,
+  ReturnRefundMethod,
+  OrderStatus,
+} from "@prisma/client";
+import { WalletService } from "../wallet/wallet.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrdersService } from "../orders/orders.service";
 import { CommissionService } from "../commissions/commission.service";
 import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import { toNumber, toDecimal } from "../common/money.util";
-import { WalletService } from "../wallet/wallet.service";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
  * rejected — previously only terminal states were guarded, which allowed
  * nonsense like COMPLETED-without-APPROVED or APPROVED→REQUESTED.
+ *
+ * This is the full machine (what an ADMIN may do). Admins may also reject or
+ * cancel at any non-terminal state and push stuck returns forward.
  */
 const RETURN_TRANSITIONS: Record<ReturnStatus, ReturnStatus[]> = {
   REQUESTED: [ReturnStatus.UNDER_REVIEW, ReturnStatus.APPROVED, ReturnStatus.REJECTED, ReturnStatus.CANCELLED],
   UNDER_REVIEW: [ReturnStatus.APPROVED, ReturnStatus.REJECTED, ReturnStatus.CANCELLED],
-  APPROVED: [ReturnStatus.PROCESSING, ReturnStatus.CANCELLED],
-  PROCESSING: [ReturnStatus.COMPLETED, ReturnStatus.CANCELLED],
+  APPROVED: [ReturnStatus.PROCESSING, ReturnStatus.REJECTED, ReturnStatus.CANCELLED],
+  PROCESSING: [ReturnStatus.COMPLETED, ReturnStatus.REJECTED, ReturnStatus.CANCELLED],
   REJECTED: [],
   COMPLETED: [],
   CANCELLED: [],
 };
+
+/**
+ * What the supplier may do: review (approve/reject) and confirm the goods
+ * arrived (PROCESSING). Completion moves money, so it is ADMIN-only.
+ */
+const TRADER_RETURN_TRANSITIONS: Record<ReturnStatus, ReturnStatus[]> = {
+  REQUESTED: [ReturnStatus.UNDER_REVIEW, ReturnStatus.APPROVED, ReturnStatus.REJECTED],
+  UNDER_REVIEW: [ReturnStatus.APPROVED, ReturnStatus.REJECTED],
+  APPROVED: [ReturnStatus.PROCESSING],
+  PROCESSING: [],
+  REJECTED: [],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+/** A customer may withdraw a request only before the supplier approved it. */
+const CUSTOMER_CANCELLABLE_STATUSES: ReturnStatus[] = [
+  ReturnStatus.REQUESTED,
+  ReturnStatus.UNDER_REVIEW,
+];
+
+type ReturnActor =
+  | { role: "TRADER"; traderId: string; userId?: string }
+  | { role: "ADMIN"; userId: string; traderId?: undefined }
+  | { role: "CUSTOMER"; userId: string; traderId?: undefined };
 
 @Injectable()
 export class ReturnsService {
@@ -342,6 +379,27 @@ export class ReturnsService {
       throw new BadRequestException("No valid return items found");
     }
 
+    // The replacement is chosen by the customer, so an unknown id would blow up
+    // as a foreign-key error (500) at insert time instead of a readable 400.
+    const exchangeItemIds = Array.from(
+      new Set(
+        dto.items
+          .map((item) => item.exchangeItemId)
+          .filter((id): id is string => !!id)
+      )
+    );
+    if (exchangeItemIds.length > 0) {
+      const found = await this.prisma.item.findMany({
+        where: { id: { in: exchangeItemIds } },
+        select: { id: true },
+      });
+      const foundIds = new Set(found.map((item) => item.id));
+      const missing = exchangeItemIds.find((id) => !foundIds.has(id));
+      if (missing) {
+        throw new BadRequestException(`Replacement item ${missing} not found`);
+      }
+    }
+
     // Determine return type. The client flow requests same-item exchanges
     // (every line carries exchangeItemId; the trader ships the replacement) —
     // but a request without any exchange line is a money-back return and must
@@ -516,32 +574,16 @@ export class ReturnsService {
         orderBy: { requestedAt: "desc" },
       });
 
-      // For each return, find the associated suborder and add it to the response
+      // For each return, attach this trader's suborder and scope the view to
+      // their own lines at supplier prices (never other suppliers' lines or
+      // customer prices).
       const returnsWithSubOrders = await Promise.all(
         returns.map(async (returnRequest) => {
-          // Find suborder for this trader and order
-          const subOrder = await this.prisma.subOrder.findFirst({
-            where: {
-              orderId: returnRequest.orderId,
-              traderId: returnRequest.traderId,
-            },
-            include: {
-              subOrderItems: {
-                include: {
-                  orderItem: {
-                    include: { item: true },
-                  },
-                },
-              },
-            },
-          });
-
-          return {
-            ...returnRequest,
-            subOrder, // Add suborder information
-            // Only show returnItems for THIS return, not from the group
-            returnItems: returnRequest.returnItems,
-          };
+          const subOrder = await this.findTraderSubOrder(
+            returnRequest.orderId,
+            returnRequest.traderId
+          );
+          return this.toTraderView(returnRequest, subOrder);
         })
       );
 
@@ -823,87 +865,75 @@ export class ReturnsService {
   }
 
   /**
-   * Update return status (Trader)
-   */
-  /**
-   * The supplier's own view of a return: they may review, approve, reject and
-   * process the one assigned to them, but not finish it.
+   * Update return status (Trader). Suppliers review the request and receive
+   * the goods; they can never complete (money-moving) a return.
    */
   async updateReturnStatus(
     returnId: string,
     traderId: string,
-    dto: UpdateReturnStatusDto,
-    /**
-     * The user performing the transition. Recorded as the author of the
-     * customer's refund ledger entry — `traderId` is a TraderProfile id, not a
-     * User id, so it cannot stand in for it. Optional so existing callers and
-     * fixtures keep working; falls back to a system marker.
-     */
-    actorUserId?: string
+    dto: UpdateReturnStatusDto
   ) {
-    return this.applyStatusTransition(returnId, dto, {
-      asAdmin: false,
-      traderId,
-      actorUserId,
-    });
+    return this.changeReturnStatus(returnId, { role: "TRADER", traderId }, dto);
   }
 
   /**
-   * Staff override. Admins can drive any return, including the COMPLETED step
-   * the supplier is not allowed to take, and are not tied to the owning
-   * trader — without this a stalled return had no resolver at all.
+   * Update return status (Admin). The only path that can COMPLETE a return —
+   * completion records the customer refund and reverses the commission.
    */
   async adminUpdateReturnStatus(
     returnId: string,
-    dto: UpdateReturnStatusDto,
-    adminUserId: string
+    adminUserId: string,
+    dto: AdminUpdateReturnStatusDto
   ) {
-    return this.applyStatusTransition(returnId, dto, {
-      asAdmin: true,
-      actorUserId: adminUserId,
-    });
+    return this.changeReturnStatus(returnId, { role: "ADMIN", userId: adminUserId }, dto);
   }
 
-  /**
-   * The requester withdrawing their own return, while it is still only a
-   * request. Once a supplier has started processing it, only staff can call it
-   * off — otherwise a customer could cancel out from under work already done.
-   */
-  async cancelReturnByCustomer(returnId: string, userId: string) {
-    const existing = await this.prisma.returnRequest.findUnique({
-      where: { id: returnId },
-      select: { id: true, userId: true, status: true },
-    });
-
-    // 404, not 403: never confirm another customer's return exists.
-    if (!existing || existing.userId !== userId) {
-      throw new NotFoundException("Return request not found");
-    }
-
-    const withdrawable: ReturnStatus[] = [
-      ReturnStatus.REQUESTED,
-      ReturnStatus.UNDER_REVIEW,
-    ];
-    if (!withdrawable.includes(existing.status)) {
-      throw new BadRequestException(
-        `A return can only be withdrawn while it is ${withdrawable.join(" or ")} (this one is ${existing.status}). Contact support.`
-      );
-    }
-
-    return this.applyStatusTransition(
+  /** Customer withdraws their own request while it is still being reviewed. */
+  async cancelReturnByCustomer(returnId: string, userId: string, notes?: string) {
+    return this.changeReturnStatus(
       returnId,
-      { status: ReturnStatus.CANCELLED },
-      { asAdmin: true, actorUserId: userId }
+      { role: "CUSTOMER", userId },
+      { status: ReturnStatus.CANCELLED, notes }
     );
   }
 
-  private async applyStatusTransition(
+  private allowedTransitionsFor(actor: ReturnActor, current: ReturnStatus): ReturnStatus[] {
+    if (actor.role === "ADMIN") return RETURN_TRANSITIONS[current] ?? [];
+    if (actor.role === "TRADER") return TRADER_RETURN_TRANSITIONS[current] ?? [];
+    return CUSTOMER_CANCELLABLE_STATUSES.includes(current) ? [ReturnStatus.CANCELLED] : [];
+  }
+
+  private static readonly FULL_RETURN_INCLUDE = {
+    order: {
+      include: {
+        orderItems: { include: { item: true } },
+        user: { select: SAFE_USER_SELECT },
+      },
+    },
+    returnItems: {
+      include: {
+        orderItem: { include: { item: true } },
+        exchangeItem: true,
+      },
+    },
+    trader: {
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+    },
+    user: { select: SAFE_USER_SELECT },
+    exchangeOrder: {
+      include: {
+        orderItems: { include: { item: true } },
+      },
+    },
+  } as const;
+
+  private async changeReturnStatus(
     returnId: string,
-    dto: UpdateReturnStatusDto,
-    actor: { asAdmin: boolean; traderId?: string; actorUserId?: string }
+    actor: ReturnActor,
+    dto: AdminUpdateReturnStatusDto
   ) {
-    const traderId = actor.traderId;
-    const actorUserId = actor.actorUserId;
     const returnRequest = await this.prisma.returnRequest.findUnique({
       where: { id: returnId },
       include: {
@@ -924,75 +954,75 @@ export class ReturnsService {
       throw new NotFoundException("Return request not found");
     }
 
-    // Verify trader owns this return. Admins are deliberately exempt: a return
-    // stuck with an unresponsive supplier needs someone able to resolve it.
-    if (!actor.asAdmin) {
-      if (returnRequest.traderId !== traderId) {
-        throw new ForbiddenException(
-          "You are not authorized to update this return"
+    if (actor.role === "TRADER" && returnRequest.traderId !== actor.traderId) {
+      throw new ForbiddenException(
+        "You are not authorized to update this return"
+      );
+    }
+    // 404, not 403: never confirm another customer's return exists.
+    if (actor.role === "CUSTOMER" && returnRequest.userId !== actor.userId) {
+      throw new NotFoundException("Return request not found");
+    }
+
+    // Validate against the state machine first (400 for impossible moves),
+    // then against what this actor may do (403 for moves reserved to admins).
+    // A no-op self-transition is allowed (idempotent notes update).
+    if (dto.status !== returnRequest.status) {
+      const machineNext = RETURN_TRANSITIONS[returnRequest.status] ?? [];
+      if (!machineNext.includes(dto.status)) {
+        throw new BadRequestException(
+          `Invalid return transition from ${returnRequest.status} to ${dto.status}. Allowed: ${machineNext.join(", ") || "none (final status)"}`
         );
       }
-
-      // COMPLETED reverses the platform's commission, restores stock AND
-      // refunds the buyer. A supplier must not execute that on themselves —
-      // it is the one step that moves money (owner decision, 2026-09-16).
-      if (dto.status === ReturnStatus.COMPLETED) {
+      const actorNext = this.allowedTransitionsFor(actor, returnRequest.status);
+      if (!actorNext.includes(dto.status)) {
         throw new ForbiddenException(
-          "Only an admin can complete a return. Move it to PROCESSING once you have the goods back, and the platform will settle it."
+          dto.status === ReturnStatus.COMPLETED
+            ? "Only an admin can complete a return (completion records the customer refund)"
+            : `You cannot move this return from ${returnRequest.status} to ${dto.status}. Allowed: ${actorNext.join(", ") || "none"}`
         );
       }
     }
 
-    // Validate status transition against the enforced state machine
-    // (RETURN_TRANSITIONS, defined at module top). Terminal states
-    // (REJECTED/COMPLETED/CANCELLED) allow no further moves; illegal jumps
-    // (e.g. REQUESTED -> COMPLETED, REJECTED -> APPROVED) are rejected with 400.
-    // A no-op self-transition is allowed (idempotent notes update).
-    const allowedNext = RETURN_TRANSITIONS[returnRequest.status] ?? [];
-    if (dto.status !== returnRequest.status && !allowedNext.includes(dto.status)) {
+    if (dto.refundMethod || dto.refundReference) {
+      if (actor.role !== "ADMIN" || dto.status !== ReturnStatus.COMPLETED) {
+        throw new BadRequestException(
+          "Refund details can only be recorded by an admin when completing a return"
+        );
+      }
+      if (returnRequest.returnType !== ReturnType.REFUND_ONLY) {
+        throw new BadRequestException(
+          "Exchange returns are not refunded — the replacement is delivered instead"
+        );
+      }
+    }
+    if (
+      (dto.refundMethod === ReturnRefundMethod.BANK_TRANSFER ||
+        dto.refundMethod === ReturnRefundMethod.INSTAPAY) &&
+      !dto.refundReference?.trim()
+    ) {
       throw new BadRequestException(
-        `Invalid return transition from ${returnRequest.status} to ${dto.status}. Allowed: ${allowedNext.join(", ") || "none (final status)"}`
+        `refundReference is required for a ${dto.refundMethod} refund`
       );
     }
 
     // Idempotent no-op: same status with a notes update only.
     if (dto.status === returnRequest.status) {
-      return this.prisma.returnRequest.update({
+      const noop = await this.prisma.returnRequest.update({
         where: { id: returnId },
         data: { notes: dto.notes || returnRequest.notes },
-        include: {
-          order: {
-            include: {
-              orderItems: { include: { item: true } },
-              user: { select: SAFE_USER_SELECT },
-            },
-          },
-          returnItems: {
-            include: {
-              orderItem: { include: { item: true } },
-              exchangeItem: true,
-            },
-          },
-          trader: {
-            include: {
-              user: { select: { id: true, name: true, email: true } },
-            },
-          },
-          user: { select: SAFE_USER_SELECT },
-          exchangeOrder: {
-            include: {
-              orderItems: { include: { item: true } },
-            },
-          },
-        },
+        include: ReturnsService.FULL_RETURN_INCLUDE,
       });
+      return this.shapeForActor(noop, actor);
     }
 
     let updatedReturn: any;
+    let walletAudit: Parameters<WalletService["recordWalletAudit"]>[0] | null = null;
 
-    // COMPLETED is the only financially-impactful transition: it reverses
-    // commission and restores stock. Wrap it in a locked transaction so
-    // concurrent completions cannot duplicate either side effect.
+    // COMPLETED is the only financially-impactful transition: it records the
+    // customer refund, reverses commission and restores stock. It runs in one
+    // locked transaction — any failure (including the commission reversal)
+    // rolls the whole completion back so nothing is half-committed.
     if (dto.status === ReturnStatus.COMPLETED) {
       const completionResult = await this.prisma.$transaction(async (tx) => {
         // Lock the return row so concurrent status updates serialize.
@@ -1001,6 +1031,7 @@ export class ReturnsService {
         const freshReturn = await tx.returnRequest.findUnique({
           where: { id: returnId },
           include: {
+            order: { select: { id: true, paymentStatus: true } },
             returnItems: {
               include: {
                 orderItem: { include: { item: true } },
@@ -1016,25 +1047,26 @@ export class ReturnsService {
 
         // Another concurrent call already completed this return.
         if (freshReturn.status === ReturnStatus.COMPLETED) {
-          return { updatedReturn: freshReturn, reversed: 0, alreadyCompleted: true };
+          return { updatedReturn: freshReturn, reversed: 0, heldReversed: 0, alreadyCompleted: true, audit: null };
         }
 
         // The row was modified by another process before we acquired the lock.
         if (freshReturn.status !== returnRequest.status) {
-          throw new BadRequestException(
+          throw new ConflictException(
             `Return status changed to ${freshReturn.status} by another process`
           );
         }
 
         let reversed = 0;
+        let heldReversed = 0;
         let commissionReversedAt = freshReturn.commissionReversedAt;
+        const refundData: Record<string, any> = {};
+        let audit: typeof walletAudit = null;
 
-        // Money-back returns undo the sale, so the platform commission gets
-        // reversed proportionally in the trader's ledger. Exchanges keep the sale.
-        if (
-          freshReturn.returnType === ReturnType.REFUND_ONLY &&
-          !commissionReversedAt
-        ) {
+        // Money-back returns undo the sale: refund the customer and reverse
+        // the platform commission proportionally. Exchanges keep the sale —
+        // COMPLETED there means the replacement was delivered.
+        if (freshReturn.returnType === ReturnType.REFUND_ONLY) {
           const refundedValue = toNumber(
             freshReturn.returnItems.reduce(
               (acc, ri) => acc.plus(toDecimal(ri.orderItem?.price ?? 0).mul(ri.quantity)),
@@ -1042,35 +1074,8 @@ export class ReturnsService {
             )
           );
 
-          // Give the buyer their money back. Completion used to reverse the
-          // platform's commission and restore the supplier's stock while
-          // moving nothing to the customer, so a "refund" return refunded
-          // nobody.
-          //
-          // Inside the transaction and deliberately fatal: a refund return
-          // must never be readable as COMPLETED while the money stayed put.
-          // (The commission reversal below is non-fatal by contrast — it is
-          // replayable, and it is the platform's own ledger.) The idempotency
-          // key is the return itself, so a replayed completion re-reads the
-          // existing entry instead of paying twice.
-          if (refundedValue > 0) {
-            const wallet = await tx.customerWallet.upsert({
-              where: { userId: freshReturn.userId },
-              create: { userId: freshReturn.userId },
-              update: {},
-            });
-            await this.walletService.applyEntryTx(tx, wallet.id, {
-              type: "CREDIT",
-              reason: "REFUND",
-              amount: refundedValue,
-              reference: freshReturn.returnNumber,
-              idempotencyKey: `return-refund:${freshReturn.id}`,
-              description: `استرداد قيمة المرتجع ${freshReturn.returnNumber}`,
-              createdById: actorUserId ?? "system",
-            });
-          }
-
-          try {
+          if (!commissionReversedAt) {
+            // No try/catch: a failed reversal must abort the completion.
             const reversalResult = await this.commissionService.reverseCommissionForReturn(
               {
                 returnRequestId: freshReturn.id,
@@ -1083,11 +1088,62 @@ export class ReturnsService {
             );
             reversed = reversalResult?.reversed || 0;
             commissionReversedAt = new Date();
-          } catch (error) {
-            // Reversal failure must not block the return completion; it can be replayed.
-            this.logger.error(
-              `Commission reversal failed for return ${freshReturn.returnNumber}: ${(error as Error).message}`
+          }
+
+          // Only money the customer actually paid is refunded.
+          const customerPaid = freshReturn.order?.paymentStatus === "PAID";
+          // The customer is refunded out of the money the platform held for
+          // this sub-order (prepayment / deposit), so that share is no longer
+          // owed to the supplier. Idempotent per return.
+          if (customerPaid && refundedValue > 0) {
+            const heldResult = await this.commissionService.reverseHeldCreditForReturn(
+              {
+                returnRequestId: freshReturn.id,
+                returnNumber: freshReturn.returnNumber,
+                orderId: freshReturn.orderId,
+                traderId: freshReturn.traderId,
+              },
+              tx
             );
+            heldReversed = heldResult?.reversed ?? 0;
+          }
+
+          if (customerPaid && refundedValue > 0 && !freshReturn.refundedAt) {
+            const method = dto.refundMethod ?? ReturnRefundMethod.WALLET;
+            let reference = dto.refundReference?.trim() || null;
+            if (method === ReturnRefundMethod.WALLET) {
+              const wallet = await tx.customerWallet.upsert({
+                where: { userId: freshReturn.userId },
+                create: { userId: freshReturn.userId },
+                update: {},
+              });
+              const entry = await this.walletService.applyEntryTx(tx, wallet.id, {
+                type: "CREDIT",
+                reason: "REFUND",
+                amount: refundedValue,
+                reference: freshReturn.returnNumber,
+                idempotencyKey: `return-refund:${freshReturn.id}`,
+                description: `رد مبلغ مرتجع ${freshReturn.returnNumber}`,
+                createdById: actor.userId!,
+              });
+              reference = entry.transactionId;
+              audit = {
+                userId: freshReturn.userId,
+                actorId: actor.userId!,
+                type: "CREDIT",
+                reason: "REFUND",
+                amount: refundedValue,
+                transactionId: entry.transactionId,
+                balanceAfter: entry.balanceAfter,
+                description: `رد مبلغ مرتجع ${freshReturn.returnNumber}`,
+              };
+            }
+            Object.assign(refundData, {
+              refundMethod: method,
+              refundReference: reference,
+              refundAmount: refundedValue,
+              refundedAt: new Date(),
+            });
           }
         }
 
@@ -1096,23 +1152,16 @@ export class ReturnsService {
           const itemId = ri.orderItem?.itemId;
           const qty = ri.quantity || 0;
           if (!itemId || qty <= 0) continue;
-          try {
-            const restored = await tx.supplierListing.updateMany({
-              where: { itemId, supplierId: freshReturn.traderId },
-              data: { stock: { increment: qty } },
-            });
-            if (restored.count === 0) {
-              // The supplier no longer has a listing for this item — the
-              // return still completes, but the unrestorable stock must be
-              // visible, not silently dropped.
-              this.logger.warn(
-                `Return ${freshReturn.returnNumber}: no listing found for item ${itemId} / supplier ${freshReturn.traderId} — ${qty} unit(s) not restored to stock`
-              );
-            }
-          } catch (err) {
-            this.logger.error(
-              `Failed to restore stock for return ${freshReturn.returnNumber} (item ${itemId}):`,
-              err
+          const restored = await tx.supplierListing.updateMany({
+            where: { itemId, supplierId: freshReturn.traderId },
+            data: { stock: { increment: qty } },
+          });
+          if (restored.count === 0) {
+            // The supplier no longer has a listing for this item — the
+            // return still completes, but the unrestorable stock must be
+            // visible, not silently dropped.
+            this.logger.warn(
+              `Return ${freshReturn.returnNumber}: no listing found for item ${itemId} / supplier ${freshReturn.traderId} — ${qty} unit(s) not restored to stock`
             );
           }
         }
@@ -1124,41 +1173,21 @@ export class ReturnsService {
             completedAt: new Date(),
             notes: dto.notes || freshReturn.notes,
             commissionReversedAt,
+            ...refundData,
           },
-          include: {
-            order: {
-              include: {
-                orderItems: { include: { item: true } },
-                user: { select: SAFE_USER_SELECT },
-              },
-            },
-            returnItems: {
-              include: {
-                orderItem: { include: { item: true } },
-                exchangeItem: true,
-              },
-            },
-            trader: {
-              include: {
-                user: { select: { id: true, name: true, email: true } },
-              },
-            },
-            user: { select: SAFE_USER_SELECT },
-            exchangeOrder: {
-              include: {
-                orderItems: { include: { item: true } },
-              },
-            },
-          },
+          include: ReturnsService.FULL_RETURN_INCLUDE,
         });
 
-        return { updatedReturn: afterUpdate, reversed, alreadyCompleted: false };
-      });
+        return { updatedReturn: afterUpdate, reversed, heldReversed, alreadyCompleted: false, audit };
+        // Completion takes several row locks (return, trader ledger, commission
+        // records, wallet) and may queue behind other ledger writers; the 5s
+        // default is too tight under load.
+      }, { timeout: 20000, maxWait: 10000 });
 
-      if (completionResult.reversed > 0) {
+      if (completionResult.reversed > 0 || completionResult.heldReversed > 0) {
         await this.commissionService.checkCreditLimit(returnRequest.traderId);
       }
-
+      walletAudit = completionResult.audit;
       updatedReturn = completionResult.updatedReturn;
     } else {
       // Non-completion transitions only set audit timestamps; no financial side effects.
@@ -1174,41 +1203,112 @@ export class ReturnsService {
         updateData.reviewedAt = new Date();
       }
 
-      updatedReturn = await this.prisma.returnRequest.update({
-        where: { id: returnId },
+      // Guarded write: only applies if nobody moved the return meanwhile.
+      const guarded = await this.prisma.returnRequest.updateMany({
+        where: { id: returnId, status: returnRequest.status },
         data: updateData,
-        include: {
-          order: {
-            include: {
-              orderItems: { include: { item: true } },
-              user: { select: SAFE_USER_SELECT },
-            },
-          },
-          returnItems: {
-            include: {
-              orderItem: { include: { item: true } },
-              exchangeItem: true,
-            },
-          },
-          trader: {
-            include: {
-              user: { select: { id: true, name: true, email: true } },
-            },
-          },
-          user: { select: SAFE_USER_SELECT },
-          exchangeOrder: {
-            include: {
-              orderItems: { include: { item: true } },
-            },
-          },
-        },
+      });
+      if (guarded.count === 0) {
+        throw new ConflictException(
+          "Return status was changed by another process — reload and try again"
+        );
+      }
+
+      updatedReturn = await this.prisma.returnRequest.findUnique({
+        where: { id: returnId },
+        include: ReturnsService.FULL_RETURN_INCLUDE,
       });
     }
 
-    // If this return is part of a group, get all returns in the group and calculate aggregate status
-    let aggregateStatus = updatedReturn.status;
-    let splitReturns = null;
-    
+    if (walletAudit) {
+      await this.walletService.recordWalletAudit(walletAudit);
+    }
+
+    await this.notifyReturnStatusChange(returnRequest, dto.status, actor);
+
+    this.logger.log(
+      `Return ${returnRequest.returnNumber} status updated to ${dto.status} by ${actor.role.toLowerCase()} ${actor.traderId ?? actor.userId}`
+    );
+
+    return this.shapeForActor(updatedReturn, actor);
+  }
+
+  /** Notifications fan-out for a status change; never blocks the change itself. */
+  private async notifyReturnStatusChange(
+    returnRequest: { id: string; returnNumber: string; userId: string; traderId: string },
+    status: ReturnStatus,
+    actor: ReturnActor
+  ) {
+    const statusMessages: Partial<Record<ReturnStatus, string>> = {
+      [ReturnStatus.UNDER_REVIEW]: "طلب المرتجع قيد المراجعة",
+      [ReturnStatus.APPROVED]: "تمت الموافقة على طلب المرتجع",
+      [ReturnStatus.REJECTED]: "تم رفض طلب المرتجع",
+      [ReturnStatus.PROCESSING]: "تم استلام المنتجات المرتجعة",
+      [ReturnStatus.COMPLETED]: "تم إكمال المرتجع",
+      [ReturnStatus.CANCELLED]: "تم إلغاء طلب المرتجع",
+    };
+
+    const safely = async (label: string, fn: () => Promise<unknown>) => {
+      try {
+        await fn();
+      } catch (error) {
+        this.logger.error(`Failed to send return notification to ${label}:`, error);
+      }
+    };
+
+    await safely("customer", () =>
+      this.notificationsService.create({
+        userId: returnRequest.userId,
+        type: "RETURN_STATUS_UPDATED",
+        title: statusMessages[status] || "تحديث حالة المرتجع",
+        message: `تم تحديث حالة المرتجع ${returnRequest.returnNumber} إلى: ${returnStatusAr(status)}`,
+        link: `/returns/${returnRequest.id}`,
+        metadata: { returnId: returnRequest.id, status },
+      })
+    );
+
+    // The supplier hears about decisions taken over their head.
+    if (actor.role !== "TRADER") {
+      await safely("trader", () =>
+        this.notificationsService.create({
+          traderId: returnRequest.traderId,
+          type: "RETURN_STATUS_UPDATED",
+          title: statusMessages[status] || "تحديث حالة المرتجع",
+          message:
+            actor.role === "CUSTOMER"
+              ? `ألغى العميل طلب المرتجع ${returnRequest.returnNumber}`
+              : `قامت الإدارة بتحديث حالة المرتجع ${returnRequest.returnNumber} إلى: ${returnStatusAr(status)}`,
+          link: `/dashboard/returns/${returnRequest.id}`,
+          metadata: { returnId: returnRequest.id, status },
+        })
+      );
+    }
+
+    // Goods received by the supplier → an admin must complete (refund) it.
+    if (actor.role === "TRADER" && status === ReturnStatus.PROCESSING) {
+      await safely("admins", () =>
+        this.notificationsService.create({
+          type: "RETURN_STATUS_UPDATED",
+          title: "مرتجع في انتظار الإقفال",
+          message: `المورد استلم بضاعة المرتجع ${returnRequest.returnNumber}. راجعه وأكمل رد المبلغ للعميل.`,
+          link: `/dashboard/returns/${returnRequest.id}`,
+          metadata: { returnId: returnRequest.id, status },
+        })
+      );
+    }
+  }
+
+  /** Response shaping per audience (customer: no supplier data; trader: no customer prices). */
+  private async shapeForActor(updatedReturn: any, actor: ReturnActor) {
+    if (actor.role === "CUSTOMER") {
+      return this.sanitizeReturnForClient(updatedReturn);
+    }
+    if (actor.role === "TRADER") {
+      const subOrder = await this.findTraderSubOrder(updatedReturn.orderId, updatedReturn.traderId);
+      return this.toTraderView(updatedReturn, subOrder);
+    }
+
+    // Admin: attach aggregate group info.
     if (updatedReturn.returnGroupId) {
       const groupReturns = await this.prisma.returnRequest.findMany({
         where: { returnGroupId: updatedReturn.returnGroupId },
@@ -1230,60 +1330,260 @@ export class ReturnsService {
         },
       });
 
-      aggregateStatus = this.calculateAggregateStatus(groupReturns) as any;
-      splitReturns = groupReturns.map((r) => ({
-        id: r.id,
-        returnNumber: r.returnNumber,
-        traderId: r.traderId,
-        traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
-        status: r.status,
-        returnItems: r.returnItems,
-        notes: r.notes,
-        reviewedAt: r.reviewedAt,
-        approvedAt: r.approvedAt,
-        completedAt: r.completedAt,
-      }));
-    }
-
-    // Send notification to customer
-    try {
-      const statusMessages = {
-        [ReturnStatus.APPROVED]: "تمت الموافقة على طلب المرتجع",
-        [ReturnStatus.REJECTED]: "تم رفض طلب المرتجع",
-        [ReturnStatus.PROCESSING]: "جاري معالجة المرتجع",
-        [ReturnStatus.COMPLETED]: "تم إكمال المرتجع",
-      };
-
-      await this.notificationsService.create({
-        userId: returnRequest.userId,
-        type: "RETURN_STATUS_UPDATED",
-        title: statusMessages[dto.status] || "تحديث حالة المرتجع",
-        message: `تم تحديث حالة المرتجع ${returnRequest.returnNumber} إلى ${dto.status}`,
-        link: `/returns/${returnRequest.id}`,
-        metadata: {
-          returnId: returnRequest.id,
-          status: dto.status,
-        },
-      });
-    } catch (error) {
-      this.logger.error("Failed to send notification to customer:", error);
-    }
-
-    this.logger.log(
-      `Return ${returnRequest.returnNumber} status updated to ${dto.status} by trader ${traderId}`
-    );
-
-    // Return updated return with aggregate info if part of a group
-    if (updatedReturn.returnGroupId && splitReturns) {
       return {
         ...updatedReturn,
-        aggregateStatus,
-        splitCount: splitReturns.length,
-        splitReturns,
+        aggregateStatus: this.calculateAggregateStatus(groupReturns),
+        splitCount: groupReturns.length,
+        splitReturns: groupReturns.map((r) => ({
+          id: r.id,
+          returnNumber: r.returnNumber,
+          traderId: r.traderId,
+          traderName: r.trader?.user?.name || r.trader?.companyName || "Unknown",
+          status: r.status,
+          returnItems: r.returnItems,
+          notes: r.notes,
+          reviewedAt: r.reviewedAt,
+          approvedAt: r.approvedAt,
+          completedAt: r.completedAt,
+        })),
       };
     }
 
     return updatedReturn;
+  }
+
+  /** Value of the returned lines at customer prices (what a refund pays back). */
+  private refundableAmount(returnRequest: any): number {
+    return toNumber(
+      (returnRequest.returnItems || []).reduce(
+        (acc: any, ri: any) => acc.plus(toDecimal(ri.orderItem?.price ?? 0).mul(ri.quantity)),
+        toDecimal(0)
+      )
+    );
+  }
+
+  /**
+   * Admin: paginated per-supplier returns (not grouped — every row is
+   * actionable on its own).
+   */
+  async getAdminReturns(filters: {
+    status?: ReturnStatus;
+    traderId?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 20));
+    const where: Prisma.ReturnRequestWhereInput = {};
+    if (filters.status) {
+      if (!Object.values(ReturnStatus).includes(filters.status)) {
+        throw new BadRequestException(`Invalid status filter: ${filters.status}`);
+      }
+      where.status = filters.status;
+    }
+    if (filters.traderId) where.traderId = filters.traderId;
+
+    const [rows, total] = await Promise.all([
+      this.prisma.returnRequest.findMany({
+        where,
+        include: {
+          order: {
+            select: { id: true, orderNumber: true, status: true, paymentStatus: true, paymentMethod: true },
+          },
+          trader: {
+            select: { id: true, companyName: true, user: { select: { id: true, name: true, email: true } } },
+          },
+          user: { select: { id: true, name: true, email: true, phone: true } },
+          returnItems: {
+            include: {
+              orderItem: { include: { item: true } },
+              exchangeItem: true,
+            },
+          },
+        },
+        orderBy: { requestedAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.returnRequest.count({ where }),
+    ]);
+
+    return {
+      data: rows.map((r) => ({ ...r, refundableAmount: this.refundableAmount(r) })),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  /** Admin: one return with everything needed to decide and complete it. */
+  async getAdminReturnById(returnId: string) {
+    const returnRequest = await this.prisma.returnRequest.findUnique({
+      where: { id: returnId },
+      include: {
+        ...ReturnsService.FULL_RETURN_INCLUDE,
+        trader: {
+          select: { id: true, companyName: true, phone: true, user: { select: { id: true, name: true, email: true } } },
+        },
+      },
+    });
+    if (!returnRequest) {
+      throw new NotFoundException("Return request not found");
+    }
+
+    const siblings = returnRequest.returnGroupId
+      ? await this.prisma.returnRequest.findMany({
+          where: { returnGroupId: returnRequest.returnGroupId, id: { not: returnId } },
+          select: {
+            id: true,
+            returnNumber: true,
+            status: true,
+            traderId: true,
+            trader: { select: { companyName: true } },
+          },
+        })
+      : [];
+
+    const allowedTransitions = RETURN_TRANSITIONS[returnRequest.status] ?? [];
+    return {
+      ...returnRequest,
+      refundableAmount: this.refundableAmount(returnRequest),
+      allowedTransitions,
+      siblingReturns: siblings.map((s) => ({
+        id: s.id,
+        returnNumber: s.returnNumber,
+        status: s.status,
+        traderId: s.traderId,
+        traderName: s.trader?.companyName ?? null,
+      })),
+    };
+  }
+
+  /**
+   * Escalate returns that suppliers left untouched in REQUESTED for more than
+   * `olderThanDays` days. Each return is escalated once (escalatedAt marker).
+   */
+  async escalateStuckReturns(olderThanDays = 3, now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - olderThanDays * 24 * 60 * 60 * 1000);
+    const stuck = await this.prisma.returnRequest.findMany({
+      where: { status: ReturnStatus.REQUESTED, requestedAt: { lt: cutoff }, escalatedAt: null },
+      select: { id: true, returnNumber: true, traderId: true, requestedAt: true },
+      take: 500,
+    });
+
+    let escalated = 0;
+    for (const r of stuck) {
+      const claimed = await this.prisma.returnRequest.updateMany({
+        where: { id: r.id, escalatedAt: null, status: ReturnStatus.REQUESTED },
+        data: { escalatedAt: now },
+      });
+      if (claimed.count === 0) continue;
+      escalated++;
+      try {
+        await this.notificationsService.create({
+          type: "RETURN_STATUS_UPDATED",
+          title: "مرتجع متأخر عند المورد",
+          message: `المرتجع ${r.returnNumber} مستني رد المورد من أكتر من ${olderThanDays} يوم.`,
+          link: `/dashboard/returns/${r.id}`,
+          metadata: { returnId: r.id, traderId: r.traderId, requestedAt: r.requestedAt, escalation: true },
+        });
+      } catch (error) {
+        this.logger.error(`Failed to escalate return ${r.returnNumber}:`, error);
+      }
+    }
+    return escalated;
+  }
+
+  private findTraderSubOrder(orderId: string, traderId: string) {
+    return this.prisma.subOrder.findFirst({
+      where: { orderId, traderId },
+      include: {
+        subOrderItems: {
+          include: {
+            orderItem: {
+              include: { item: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /** Order line as a supplier may see it: their own price, never the customer price or margin. */
+  private toTraderOrderItem(orderItem: any) {
+    if (!orderItem) return orderItem;
+    const { price, subtotal, adminMargin, internalSupplierPrice, ...rest } = orderItem;
+    const supplierPrice = internalSupplierPrice ?? null;
+    return {
+      ...rest,
+      supplierPrice,
+      supplierSubtotal:
+        supplierPrice !== null
+          ? toNumber(toDecimal(supplierPrice).mul(orderItem.quantity ?? 0))
+          : null,
+    };
+  }
+
+  /**
+   * Trader view of a return: only the lines of this supplier's sub-order, at
+   * supplier prices; no customer totals, refund amounts or other suppliers.
+   */
+  private toTraderView(returnRequest: any, subOrder: any) {
+    const ownOrderItemIds = new Set<string>(
+      subOrder?.subOrderItems?.map((soi: any) => soi.orderItemId) ??
+        (returnRequest.returnItems || []).map((ri: any) => ri.orderItemId)
+    );
+
+    const {
+      splitReturns,
+      aggregateStatus,
+      splitCount,
+      refundAmount,
+      refundReference,
+      exchangeOrder,
+      order,
+      ...rest
+    } = returnRequest;
+
+    return {
+      ...rest,
+      order: order
+        ? {
+            id: order.id,
+            orderNumber: order.orderNumber,
+            status: order.status,
+            paymentMethod: order.paymentMethod,
+            shippingAddress: order.shippingAddress,
+            createdAt: order.createdAt,
+            ...(order.user ? { user: order.user } : {}),
+            orderItems: (order.orderItems || [])
+              .filter((oi: any) => ownOrderItemIds.has(oi.id))
+              .map((oi: any) => this.toTraderOrderItem(oi)),
+          }
+        : order,
+      returnItems: (returnRequest.returnItems || []).map((ri: any) => ({
+        ...ri,
+        orderItem: this.toTraderOrderItem(ri.orderItem),
+      })),
+      ...(subOrder
+        ? {
+            subOrder: {
+              id: subOrder.id,
+              orderId: subOrder.orderId,
+              traderId: subOrder.traderId,
+              status: subOrder.status,
+              assignedAt: subOrder.assignedAt,
+              shippedAt: subOrder.shippedAt,
+              deliveredAt: subOrder.deliveredAt,
+              createdAt: subOrder.createdAt,
+              subOrderItems: (subOrder.subOrderItems || []).map((soi: any) => ({
+                ...soi,
+                orderItem: this.toTraderOrderItem(soi.orderItem),
+              })),
+            },
+          }
+        : {}),
+    };
   }
 
   /**
@@ -1570,6 +1870,9 @@ export class ReturnsService {
         ...(isTrader && subOrder ? { subOrder } : {}),
       };
 
+      if (isTrader) {
+        return this.toTraderView(returnRequest, subOrder);
+      }
       // Sanitize for customers
       return isCustomer ? this.sanitizeReturnForClient(result) : result;
     }
@@ -1599,6 +1902,10 @@ export class ReturnsService {
       // Add suborder for traders
       ...(isTrader && subOrder ? { subOrder } : {}),
     };
+
+    if (isTrader) {
+      return this.toTraderView(returnRequest, subOrder);
+    }
 
     // Sanitize for customers
     return isCustomer ? this.sanitizeReturnForClient(result) : result;

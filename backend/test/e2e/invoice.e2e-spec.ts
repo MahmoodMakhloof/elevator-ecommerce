@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createOrder } from '../helpers/fixtures';
+import { createOrder, createSubOrder } from '../helpers/fixtures';
 import { InvoiceService } from '../../src/payments/invoice.service';
 import { toNumber } from '../../src/common/money.util';
 
@@ -24,7 +24,7 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  *   GET  /invoices              JwtAuthGuard           — role-filtered list
  *   GET  /invoices/:id          JwtAuthGuard           — getInvoice (NO owner check)
  *   GET  /invoices/:id/html     JwtAuthGuard           — rendered HTML
- *   POST /invoices/:id/send     JwtAuthGuard+Roles(TRADER,ADMIN)
+ *   POST /invoices/:id/send     JwtAuthGuard+Roles(CUSTOMER,TRADER,ADMIN) + ownership
  *   GET  /invoices/public/:id   NO GUARD               — public invoice + html
  *
  * EXTRA-DEPTH findings (known-open hardening items):
@@ -44,6 +44,8 @@ describe('Invoices (e2e)', () => {
   let customerA: TestActor;
   let customerB: TestActor;
   let admin: TestActor;
+  let traderA: TestActor;
+  let traderB: TestActor;
 
   // Helper: insert an Invoice row owned by `user`, backed by a real Order so
   // the HTML/public/send paths (which re-fetch the order + user) work.
@@ -80,6 +82,8 @@ describe('Invoices (e2e)', () => {
     customerA = await createActor(app, 'CUSTOMER');
     customerB = await createActor(app, 'CUSTOMER');
     admin = await createActor(app, 'ADMIN');
+    traderA = await createActor(app, 'TRADER');
+    traderB = await createActor(app, 'TRADER');
   });
 
   afterAll(async () => {
@@ -103,11 +107,73 @@ describe('Invoices (e2e)', () => {
       await http().post(`${P}/invoices/${NIL}/send`).expect(401);
     });
 
-    it('POST /invoices/:id/send -> 403 as CUSTOMER (TRADER/ADMIN only)', async () => {
+    it('POST /invoices/:id/send -> 404 for a non-existent invoice', async () => {
       await http()
         .post(`${P}/invoices/${NIL}/send`)
         .set(auth(customerA))
+        .expect(404);
+    });
+  });
+
+  // ---------------- POST /invoices/:id/send (ownership) ----------------
+
+  describe('POST /invoices/:id/send — ownership (IDOR fix)', () => {
+    it('403: another customer cannot send (and read) someone else’s invoice', async () => {
+      const inv = await makeInvoice(customerA);
+      const res = await http()
+        .post(`${P}/invoices/${inv.id}/send`)
+        .set(auth(customerB))
         .expect(403);
+      expect(JSON.stringify(res.body)).not.toContain('Secret Client');
+    });
+
+    it('403: a trader unrelated to the invoice cannot send it', async () => {
+      const inv = await makeInvoice(customerA);
+      const res = await http()
+        .post(`${P}/invoices/${inv.id}/send`)
+        .set(auth(traderA))
+        .expect(403);
+      expect(JSON.stringify(res.body)).not.toContain('Secret Client');
+    });
+
+    it('201: the order owner can send their own invoice', async () => {
+      const inv = await makeInvoice(customerA);
+      const res = await http()
+        .post(`${P}/invoices/${inv.id}/send`)
+        .set(auth(customerA))
+        .expect(201);
+      expect(res.body.invoiceId).toBe(inv.id);
+    });
+
+    it('201: admin can send any invoice', async () => {
+      const inv = await makeInvoice(customerA);
+      await http().post(`${P}/invoices/${inv.id}/send`).set(auth(admin)).expect(201);
+    });
+
+    it('trader of the invoice’s sub-order may send it; another trader may not', async () => {
+      const inv = await makeInvoice(customerA, { invoiceType: 'SUPPLIER_INTERNAL' });
+      const sub = await createSubOrder(prisma, {
+        orderId: inv.orderId!,
+        traderId: traderA.traderProfileId!,
+      });
+      await prisma.invoice.update({ where: { id: inv.id }, data: { subOrderId: sub.id } });
+
+      await http().post(`${P}/invoices/${inv.id}/send`).set(auth(traderA)).expect(201);
+      await http().get(`${P}/invoices/${inv.id}`).set(auth(traderA)).expect(200);
+      await http().post(`${P}/invoices/${inv.id}/send`).set(auth(traderB)).expect(403);
+
+      // Trader list only carries their own sub-order invoices.
+      const listA = await http().get(`${P}/invoices`).set(auth(traderA)).expect(200);
+      expect(listA.body.map((i: any) => i.id)).toContain(inv.id);
+      const listB = await http().get(`${P}/invoices`).set(auth(traderB)).expect(200);
+      expect(listB.body.map((i: any) => i.id)).not.toContain(inv.id);
+    });
+
+    it('trader list excludes whole-order client invoices even when order.traderId points at them', async () => {
+      const inv = await makeInvoice(customerA);
+      await prisma.order.update({ where: { id: inv.orderId! }, data: { traderId: traderA.traderProfileId! } });
+      const res = await http().get(`${P}/invoices`).set(auth(traderA)).expect(200);
+      expect(res.body.map((i: any) => i.id)).not.toContain(inv.id);
     });
   });
 

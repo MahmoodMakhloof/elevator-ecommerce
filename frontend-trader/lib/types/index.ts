@@ -54,25 +54,159 @@ export type DepositStatus =
   | "FORFEITED"
   | "WAIVED";
 
-// Cabin order as seen by the manufacturer/trader dashboard.
+// ─────────────── Cabin factory (CABIN_MANUFACTURER) ───────────────
+// Shapes mirror backend/src/cabin/cabin-manufacturer-view.ts and
+// cabin-standard-catalog.service.ts. A factory never receives the platform
+// margin, the commission or the customer total.
+
+export interface CabinDoorPlacement {
+  /** FRONT | BACK | LEFT | RIGHT */
+  wall: string;
+  offsetMm: number;
+  widthMm: number;
+}
+
+export interface CabinDesignLine {
+  groupCode: string | null;
+  groupName: string | null;
+  groupNameAr: string | null;
+  optionName: string | null;
+  optionNameAr: string | null;
+}
+
+export interface CabinOrderDesign {
+  model: { name: string; nameAr: string | null } | null;
+  dimensions: { widthMm: number; depthMm: number; heightMm: number };
+  doorPlacements: CabinDoorPlacement[];
+  doorCount: number;
+  lines: CabinDesignLine[];
+  estimatedLeadTimeDays: number | null;
+}
+
+/** Who cancelled a cabin order (backend stores MANUFACTURER | ADMIN). */
+export type CabinCancelledBy = "MANUFACTURER" | "ADMIN" | "CUSTOMER" | string;
+
+/** OrderStatus as used by CabinOrder (includes PROCESSING, unlike marketplace orders). */
+export type CabinOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+/** A cabin order as the factory may see it (GET /cabin/manufacturer/orders[/:id]). */
 export interface CabinOrder {
   id: string;
   orderNumber: string;
-  status: OrderStatus;
+  status: CabinOrderStatus;
+  paymentStatus: string;
   currency: string;
-  total: number;
-  manufacturerPrice?: number;
-  commissionAmount?: number;
-  // Deposit escrow (read-only for the manufacturer)
-  depositStatus?: DepositStatus;
-  depositAmount?: number;
-  depositPercent?: number;
-  depositSettledAt?: string | null;
-  notes?: string;
-  user?: Pick<User, "name" | "email" | "phone">;
-  configSnapshot?: any;
-  createdAt?: string;
-  updatedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  cancellationReason: string | null;
+  cancelledBy: CabinCancelledBy | null;
+  design: CabinOrderDesign;
+  /** What this factory is owed for the job. */
+  manufacturerPrice: number;
+  /** Held by the platform, never by the factory. */
+  depositAmount: number;
+  depositStatus: DepositStatus;
+  depositPercent: number;
+  depositSettledAt: string | null;
+  /** Cash the factory collects from the customer on delivery. */
+  amountToCollectFromCustomer: number;
+  /** What the platform transfers from the held deposit at settlement. */
+  depositPayoutAmount: number;
+  /** null until this factory accepts. */
+  notes: string | null;
+  customer: { name: string | null; phone: string | null } | null;
+  /** Free-form JSON from checkout: a string or { name, phone, street, city, governorate, … }. */
+  shippingAddress: string | Record<string, unknown> | null;
+  deliveryArea: { city: string | null; governorate: string | null } | null;
+}
+
+export interface CabinOfferRef {
+  offerId: string;
+  offeredAt: string;
+  respondBy: string | null;
+}
+
+/** GET /cabin/manufacturer/orders/:id — `offer` is set while it is only offered to you. */
+export interface CabinOrderDetail extends CabinOrder {
+  offer: CabinOfferRef | null;
+}
+
+/** GET /cabin/manufacturer/orders/offered */
+export interface CabinOffer extends CabinOfferRef {
+  yourPrice: number;
+  order: CabinOrder;
+}
+
+export type CabinPricingBasis =
+  | "FLAT"
+  | "PER_SQM_WALL"
+  | "PER_SQM_CEILING"
+  | "PER_SQM_FLOOR"
+  | "PER_DOOR"
+  | "PER_CBM";
+
+export interface CabinPriceBookOption {
+  optionId: string;
+  name: string;
+  nameAr: string | null;
+  image: string | null;
+  price: number | null;
+  isOffered: boolean;
+  leadTimeDaysDelta: number;
+}
+
+export interface CabinPriceBookGroup {
+  groupId: string;
+  code: string;
+  name: string;
+  nameAr: string | null;
+  pricingBasis: CabinPricingBasis;
+  selectionMode?: string;
+  isRequired: boolean;
+  options: CabinPriceBookOption[];
+  pricedCount: number;
+  totalCount: number;
+}
+
+export interface CabinPriceBook {
+  groups: CabinPriceBookGroup[];
+}
+
+/** PUT /cabin/manufacturer/price-book row. `price` must be > 0 when offered. */
+export interface CabinOptionPriceInput {
+  optionId: string;
+  price: number;
+  isOffered: boolean;
+  leadTimeDaysDelta?: number;
+}
+
+/** Editable fields of the factory's pricing profile (PUT /cabin/manufacturer/pricing). */
+export interface CabinPricingInput {
+  basePrice?: number;
+  pricePerCubicMeter?: number;
+  pricePerExtraDoor?: number;
+  minWidthMm?: number;
+  maxWidthMm?: number;
+  minDepthMm?: number;
+  maxDepthMm?: number;
+  minHeightMm?: number;
+  maxHeightMm?: number;
+  leadTimeDays?: number;
+  maxOpenOrders?: number;
+  isActive?: boolean;
+}
+
+export interface CabinPricingProfile extends Required<CabinPricingInput> {
+  id: string;
+  currency: string;
 }
 
 // Category types
@@ -99,7 +233,7 @@ export interface Item {
   category?: Category;
   brand?: string;
   brandAr?: string;
-  specifications?: Record<string, any>;
+  specifications?: Record<string, unknown>;
   images?: string[];
   isActive: boolean;
   createdAt: string;
@@ -123,7 +257,9 @@ export type OrderStatus =
 export type PaymentMethod =
   | "CASH_ON_DELIVERY"
   | "BANK_TRANSFER"
-  | "MOBILE_WALLET";
+  | "MOBILE_WALLET"
+  | "CARD"
+  | "MANUAL";
 
 export interface Address {
   street: string;
@@ -221,4 +357,137 @@ export interface SupplierListing {
     brand?: string;
     images?: string[];
   };
+}
+
+// Notifications (backend Notification model)
+export type NotificationType =
+  | "ORDER_CREATED"
+  | "ORDER_STATUS_CHANGED"
+  | "ORDER_CANCELLED"
+  | "SUPPORT_TICKET_CREATED"
+  | "SUPPORT_TICKET_UPDATED"
+  | "PRODUCT_LOW_STOCK"
+  | "PAYMENT_RECEIVED"
+  | "SYSTEM_ALERT"
+  | "RETURN_REQUESTED"
+  | "RETURN_STATUS_UPDATED"
+  | "ITEM_REQUEST_SUBMITTED"
+  | "ITEM_REQUEST_REVIEWED"
+  | "LISTING_PRICE_FLAGGED";
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType | string;
+  title: string;
+  message: string;
+  /** In-portal path to the related resource (may be absent). */
+  link?: string | null;
+  read: boolean;
+  readAt?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Supplier orders (backend SubOrder, trimmed trader view —
+// backend/src/sub-orders/supplier-view.util.ts toTraderSubOrderView()).
+// Suppliers never receive customer prices, totals or the platform margin.
+// ---------------------------------------------------------------------------
+
+export type SubOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "ASSIGNED"
+  | "ACCEPTED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "DELIVERY_FAILED"
+  | "RE_SCHEDULED"
+  | "CASH_RECEIVED"
+  | "REJECTED"
+  | "CANCELLED";
+
+/** Shipment size chosen when shipping (UpdateSubOrderStatusDto.shippingClass). */
+export type ShippingClass = "SMALL" | "MEDIUM" | "LARGE" | "VERY_LARGE";
+
+/** backend DeliveryFailureReason (report-delivery-failure.dto.ts). */
+export type DeliveryFailureReason =
+  | "CLIENT_NOT_AVAILABLE"
+  | "CLIENT_REFUSED"
+  | "PAYMENT_NOT_READY"
+  | "SITE_NOT_READY"
+  | "OTHER";
+
+/** Stored JSON on SubOrder.deliveryFailureReason (legacy rows may be a plain string). */
+export interface DeliveryFailureDetails {
+  reason: DeliveryFailureReason | string;
+  notes?: string | null;
+  customerFault?: boolean;
+  reportedAt?: string;
+}
+
+/** Money is a number or a Prisma Decimal string. */
+export type MoneyValue = number | string;
+
+export interface SupplierView {
+  /** What the platform owes the supplier for this order (their own prices). */
+  amountOwedToSupplier: number;
+  /** Cash to collect from the customer at the door (0 = nothing to collect). */
+  amountToCollectFromCustomer: number;
+  /** Customer money the platform already holds for this order. */
+  depositHeldByPlatform: number;
+}
+
+export interface TraderSubOrderItem {
+  id: string;
+  orderItemId: string;
+  orderItem: {
+    id: string;
+    itemId: string;
+    quantity: number;
+    /** The supplier's own unit price. */
+    unitSupplierPrice: MoneyValue | null;
+    /** Same value as unitSupplierPrice (legacy name). */
+    internalSupplierPrice?: MoneyValue | null;
+    item: {
+      id: string;
+      name: string;
+      nameAr?: string | null;
+      image?: string | null;
+    } | null;
+  };
+}
+
+export interface TraderSubOrder {
+  id: string;
+  orderId: string;
+  traderId: string | null;
+  status: SubOrderStatus;
+  internalPrice: MoneyValue | null;
+  shippingCost: MoneyValue | null;
+  shippingClass: ShippingClass | null;
+  assignedAt: string | null;
+  acceptedAt: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  deliveryFailedAt: string | null;
+  deliveryFailureReason: DeliveryFailureDetails | string | null;
+  reScheduledAt: string | null;
+  cancellationReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  order: {
+    id: string;
+    orderNumber: string;
+    createdAt: string;
+    status: string;
+    paymentMethod: PaymentMethod | string | null;
+    depositStatus: DepositStatus | null;
+    notes: string | null;
+    /** Checkout form JSON (fullName, phone, street, city, governorate, postalCode) or a string. */
+    shippingAddress: Record<string, unknown> | string | null;
+    user: { name: string; phone: string | null } | null;
+  };
+  subOrderItems: TraderSubOrderItem[];
+  supplierView: SupplierView;
 }

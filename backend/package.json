@@ -30,6 +30,7 @@
     "prisma:seed:cabin": "npx ts-node prisma/seed-cabin.ts",
     "prisma:seed:catalog": "npx ts-node prisma/seed-catalog.ts",
     "prisma:seed:brands": "npx ts-node prisma/seed-brands.ts",
+    "prisma:seed:subcategories": "npx ts-node prisma/seed-subcategories.ts",
     "prisma:seed:cabin-standard": "npx ts-node prisma/seed-cabin-standard-catalog.ts",
     "prisma:backfill:item-brands": "npx ts-node prisma/backfill-item-brands.ts",
     "prisma:bootstrap:production": "npx ts-node prisma/bootstrap-production.ts",

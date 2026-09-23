@@ -1,148 +1,260 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import * as React from "react";
 import Link from "next/link";
-import { SupplierListing, TraderProfile } from "@/lib/types";
-import { apiClient, ImportPreview } from "@/lib/api/client";
+import { toast } from "react-hot-toast";
+import {
+  AlertTriangle,
+  Boxes,
+  Clock,
+  Download,
+  Eye,
+  Package,
+  PackagePlus,
+  Pause,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  PauseCircle,
+  SearchX,
+} from "lucide-react";
+
+import { RoleGate } from "@/components/RoleGate";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
-import { Card, CardContent } from "@/components/ui/card";
+import { ItemThumb } from "@/components/listings/item-thumb";
+import {
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+  useConfirm,
+  type ResponsiveColumn,
+} from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
 import {
-  Loader2,
-  Search,
-  Package,
-  Edit,
-  Trash2,
-  Plus,
-  Download,
-  Upload,
-  AlertTriangle,
-  EyeOff,
-  X,
-} from "lucide-react";
-import Image from "next/image";
-import { toast } from "react-hot-toast";
-import { useI18n } from "@/lib/i18n";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ButtonLoading } from "@/components/ui/loading";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiClient, type ImportPreview, type ImportPreviewRow } from "@/lib/api/client";
+import { getErrorMessage } from "@/lib/api/errors";
+import {
+  LOW_STOCK_THRESHOLD,
+  localizedBrand,
+  localizedName,
+  pluralize,
+  secondaryName,
+  stockLevel,
+} from "@/lib/catalog";
+import { interpolate, useI18n } from "@/lib/i18n";
+import type { SupplierListing, TraderProfile } from "@/lib/types";
+import { cn, formatNumber } from "@/lib/utils";
+
+type NamedRef = { name?: string | null; nameAr?: string | null };
+
+/** Listing as returned by GET /supplier/listings (item includes its category). */
+type Listing = Omit<SupplierListing, "item"> & {
+  item: SupplierListing["item"] & {
+    nameAr?: string | null;
+    brandAr?: string | null;
+    brandRef?: NamedRef | null;
+    category: { id: string; name: string; nameAr?: string | null };
+  };
+};
+
+type StatusFilter = "ALL" | Listing["status"];
+type StockFilter = "ALL" | "LOW" | "OUT";
+const ALL = "ALL";
+
+/** Language-independent brand identity, used as the brand filter value. */
+function brandKey(listing: Listing): string {
+  return listing.item.brandRef?.name?.trim() || listing.item.brand?.trim() || "";
+}
 
 export default function ListingsPage() {
-  const { t, locale } = useI18n();
-  const [listings, setListings] = useState<SupplierListing[]>([]);
-  const [traderProfile, setTraderProfile] = useState<TraderProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [stockFilter, setStockFilter] = useState("ALL");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [importing, setImporting] = useState(false);
-  // Excel import dry-run preview before committing
-  const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [previewFile, setPreviewFile] = useState<File | null>(null);
+  return (
+    <RoleGate allow={["TRADER"]}>
+      <ListingsContent />
+    </RoleGate>
+  );
+}
 
-  useEffect(() => {
+function ListingsContent() {
+  const { t, locale } = useI18n();
+  const { confirm, confirmDialog } = useConfirm();
+
+  const [listings, setListings] = React.useState<Listing[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<unknown>(null);
+  const [traderProfile, setTraderProfile] = React.useState<TraderProfile | null>(null);
+
+  const [search, setSearch] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>(ALL);
+  const [categoryFilter, setCategoryFilter] = React.useState<string>(ALL);
+  const [brandFilter, setBrandFilter] = React.useState<string>(ALL);
+  const [stockFilter, setStockFilter] = React.useState<StockFilter>(ALL);
+
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [exporting, setExporting] = React.useState(false);
+  const [previewing, setPreviewing] = React.useState(false);
+  const [applying, setApplying] = React.useState(false);
+  const [preview, setPreview] = React.useState<ImportPreview | null>(null);
+  const [previewFile, setPreviewFile] = React.useState<File | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const loadListings = React.useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await apiClient.getListings();
+      setListings(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
     loadListings();
-    // Fetched here rather than inside the banner so the per-listing "hidden
-    // from customers" badges can share the one request.
+    // Fetched here so the per-row "hidden until verified" note shares the request.
     apiClient
       .getMyTraderProfile()
       .then((data: TraderProfile) => setTraderProfile(data))
       .catch(() => {
-        /* non-critical: the page still renders without the verification hint */
+        /* non-critical: the page still works without the verification hint */
       });
-  }, []);
+  }, [loadListings]);
 
-  const loadListings = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getListings();
-      setListings(data || []);
-    } catch (error: any) {
-      console.error("Error loading listings:", error);
-      toast.error(error?.response?.data?.message || t.listings.noListings);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const hiddenFromCustomers = traderProfile !== null && !traderProfile.isVerified;
 
-  const getLocalizedName = (item: any) => {
-    if (locale === 'ar' && item.nameAr) {
-      return item.nameAr;
-    }
-    return item.name;
-  };
+  // ---- derived data -------------------------------------------------------
+  const stats = React.useMemo(() => {
+    const count = (status: Listing["status"]) => listings.filter((l) => l.status === status).length;
+    return {
+      total: listings.length,
+      live: count("ACTIVE"),
+      paused: count("INACTIVE"),
+      review: count("PENDING_REVIEW"),
+      low: listings.filter((l) => stockLevel(l.stock) !== "ok").length,
+    };
+  }, [listings]);
 
-  const getLocalizedDescription = (item: any) => {
-    if (locale === 'ar' && item.descriptionAr) {
-      return item.descriptionAr;
-    }
-    return item.description;
-  };
-
-  const getLocalizedCategoryName = (category: any) => {
-    if (locale === 'ar' && category.nameAr) {
-      return category.nameAr;
-    }
-    return category.name;
-  };
-
-  const filteredListings = listings.filter((listing) => {
-    if (statusFilter !== "ALL" && listing.status !== statusFilter) return false;
-    if (categoryFilter !== "ALL" && listing.item.category.id !== categoryFilter) return false;
-    if (stockFilter === "IN_STOCK" && listing.stock <= 0) return false;
-    if (stockFilter === "OUT_OF_STOCK" && listing.stock > 0) return false;
-    if (!search.trim()) return true;
-    const searchLower = search.trim().toLowerCase();
-    const itemName = [listing.item.name, listing.item.nameAr].filter(Boolean).join(" ").toLowerCase();
-    const itemBrand = listing.item.brand?.toLowerCase() || '';
-    const itemDescription = getLocalizedDescription(listing.item)?.toLowerCase() || '';
-    
-    return (
-      itemName.includes(searchLower) ||
-      itemBrand.includes(searchLower) ||
-      itemDescription.includes(searchLower)
+  const categories = React.useMemo(() => {
+    const map = new Map<string, Listing["item"]["category"]>();
+    listings.forEach((l) => l.item.category && map.set(l.item.category.id, l.item.category));
+    return Array.from(map.values()).sort((a, b) =>
+      localizedName(a, locale).localeCompare(localizedName(b, locale), locale),
     );
-  });
+  }, [listings, locale]);
 
-  const categories = Array.from(new Map(listings.map((listing) => [listing.item.category.id, listing.item.category])).values());
+  const brands = React.useMemo(() => {
+    const map = new Map<string, string>();
+    listings.forEach((l) => {
+      const key = brandKey(l);
+      if (key && !map.has(key)) map.set(key, localizedBrand(l.item, locale));
+    });
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1], locale));
+  }, [listings, locale]);
 
-  const toggleStatus = async (listing: SupplierListing) => {
-    setUpdatingId(listing.id);
+  const filtersActive =
+    search.trim() !== "" ||
+    statusFilter !== ALL ||
+    categoryFilter !== ALL ||
+    brandFilter !== ALL ||
+    stockFilter !== ALL;
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return listings.filter((l) => {
+      if (statusFilter !== ALL && l.status !== statusFilter) return false;
+      if (categoryFilter !== ALL && l.item.category?.id !== categoryFilter) return false;
+      if (brandFilter !== ALL && brandKey(l) !== brandFilter) return false;
+      const level = stockLevel(l.stock);
+      if (stockFilter === "LOW" && level === "ok") return false;
+      if (stockFilter === "OUT" && level !== "out") return false;
+      if (!q) return true;
+      return [
+        l.item.name,
+        l.item.nameAr,
+        l.item.brand,
+        l.item.brandAr,
+        l.item.brandRef?.name,
+        l.item.brandRef?.nameAr,
+        l.item.category?.name,
+        l.item.category?.nameAr,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [listings, search, statusFilter, categoryFilter, brandFilter, stockFilter]);
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter(ALL);
+    setCategoryFilter(ALL);
+    setBrandFilter(ALL);
+    setStockFilter(ALL);
+  };
+
+  // ---- actions ------------------------------------------------------------
+  const toggleStatus = async (listing: Listing) => {
+    if (listing.status === "PENDING_REVIEW") return;
+    const next = listing.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    setBusyId(listing.id);
     try {
-      const updated = await apiClient.updateListing(listing.id, { status: listing.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" });
-      setListings((current) => current.map((entry) => entry.id === listing.id ? { ...entry, ...updated } : entry));
-      toast.success(t.common.success);
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || t.common.error);
+      const updated = await apiClient.updateListing(listing.id, { status: next });
+      setListings((current) =>
+        current.map((entry) =>
+          entry.id === listing.id
+            ? { ...entry, status: (updated?.status as Listing["status"]) ?? next }
+            : entry,
+        ),
+      );
+      toast.success(next === "ACTIVE" ? t.listings.activated : t.listings.paused);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.statusChangeFailed));
     } finally {
-      setUpdatingId(null);
+      setBusyId(null);
     }
   };
 
-  // Until an admin verifies the supplier, the pricing engine drops their
-  // listings, so even an ACTIVE one never reaches a customer.
-  const hiddenFromCustomers =
-    traderProfile !== null && !traderProfile.isVerified;
-
-  const handleDelete = async (id: string) => {
-    if (!confirm(t.listings.confirmDelete)) {
-      return;
-    }
-
-    setDeletingId(id);
+  const handleDelete = async (listing: Listing) => {
+    const { confirmed } = await confirm({
+      title: t.listings.deleteListing,
+      description: t.listings.confirmDelete,
+      confirmLabel: t.listings.deleteConfirm,
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    setBusyId(listing.id);
     try {
-      await apiClient.deleteListing(id);
+      await apiClient.deleteListing(listing.id);
+      setListings((current) => current.filter((entry) => entry.id !== listing.id));
       toast.success(t.listings.listingDeleted);
-      loadListings();
-    } catch (error: any) {
-      console.error("Error deleting listing:", error);
-      toast.error(error?.response?.data?.message || t.common.error);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.deleteFailed));
     } finally {
-      setDeletingId(null);
+      setBusyId(null);
     }
   };
 
@@ -156,494 +268,596 @@ export default function ListingsPage() {
       a.download = `listings-${new Date().toISOString().split("T")[0]}.xlsx`;
       document.body.appendChild(a);
       a.click();
-      window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success(t.analytics.exportData);
-    } catch (error: any) {
-      console.error("Error exporting listings:", error);
-      toast.error(error?.response?.data?.message || t.common.error);
+      window.URL.revokeObjectURL(url);
+      toast.success(t.listings.exportDone);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.exportFailed));
     } finally {
       setExporting(false);
     }
   };
 
-  // Step 1: upload as a dry run and show the preview modal — nothing is written yet
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // Step 1: dry run -> preview dialog. Nothing is written yet.
+  const handleFileChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-
-    setImporting(true);
+    setPreviewing(true);
     try {
       const result = await apiClient.previewListingsImport(file);
       setPreview(result);
       setPreviewFile(file);
-    } catch (error: any) {
-      console.error("Error previewing import:", error);
-      toast.error(error?.response?.data?.message || t.common.error);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.importFailed));
     } finally {
-      setImporting(false);
-      // Reset input so re-selecting the same file fires onChange again
-      e.target.value = "";
+      setPreviewing(false);
+      // Reset so choosing the same file again fires onChange.
+      input.value = "";
     }
   };
 
-  // Step 2: the supplier confirmed the preview — actually write the rows
+  // Step 2: the supplier confirmed the preview.
   const handleConfirmImport = async () => {
     if (!previewFile) return;
-
-    setImporting(true);
+    setApplying(true);
     try {
       const result = await apiClient.importListingsFromExcel(previewFile);
-      const flaggedNote =
-        result.flagged > 0
-          ? `, ${t.listings.importFlaggedNote.replace(
-              "{n}",
-              String(result.flagged)
-            )}`
-          : "";
-      const errorNote =
-        result.errors.length > 0 ? `, ${result.errors.length} errors` : "";
-      toast.success(
-        `${t.listings.importCompleted}: ${result.created} created, ${result.updated} updated${flaggedNote}${errorNote}`
-      );
-      if (result.errors.length > 0) {
-        console.error("Import errors:", result.errors);
+      let message = interpolate(t.listings.importResult, {
+        created: formatNumber(result.created, locale),
+        updated: formatNumber(result.updated, locale),
+      });
+      if (result.flagged > 0) {
+        message += interpolate(t.listings.importResultFlagged, { n: formatNumber(result.flagged, locale) });
+      }
+      const errorCount = Array.isArray(result.errors) ? result.errors.length : 0;
+      if (errorCount > 0) {
+        message += interpolate(t.listings.importResultErrors, { n: formatNumber(errorCount, locale) });
+        toast(message, {
+          duration: 8000,
+          icon: <AlertTriangle className="size-5 shrink-0 text-warning" aria-hidden="true" />,
+        });
+      } else {
+        toast.success(message, { duration: 6000 });
       }
       setPreview(null);
       setPreviewFile(null);
       loadListings();
-    } catch (error: any) {
-      console.error("Error importing listings:", error);
-      toast.error(error?.response?.data?.message || t.common.error);
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.importApplyFailed));
     } finally {
-      setImporting(false);
+      setApplying(false);
     }
   };
 
-  const cancelPreview = () => {
+  const closePreview = () => {
+    if (applying) return;
     setPreview(null);
     setPreviewFile(null);
   };
 
-  if (loading) {
+  // ---- rendering helpers --------------------------------------------------
+  const leadTimeText = (days: number) =>
+    pluralize(Number(days) || 0, t.listings.leadTime, locale, (n) => formatNumber(n, locale));
+
+  const stockCell = (listing: Listing) => {
+    const level = stockLevel(listing.stock);
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <span className="inline-flex items-center gap-2">
+        <span
+          className={cn(
+            "numeric font-semibold",
+            level === "out" && "text-destructive",
+            level === "low" && "text-warning",
+          )}
+        >
+          {formatNumber(listing.stock, locale)}
+        </span>
+        {level !== "ok" ? (
+          <Badge variant={level === "out" ? "danger" : "warning"}>
+            {level === "out" ? t.listings.outOfStock : t.listings.lowStock}
+          </Badge>
+        ) : null}
+      </span>
+    );
+  };
+
+  const statusCell = (listing: Listing) => (
+    <span className="inline-flex flex-col items-start gap-1">
+      <StatusBadge kind="listing" status={listing.status} />
+      {hiddenFromCustomers && listing.status === "ACTIVE" ? (
+        <span className="text-xs text-warning">{t.listings.hiddenUnverified}</span>
+      ) : null}
+    </span>
+  );
+
+  const itemCell = (listing: Listing) => {
+    const name = localizedName(listing.item, locale);
+    const other = secondaryName(listing.item, locale);
+    const brand = localizedBrand(listing.item, locale);
+    return (
+      <span className="flex min-w-0 items-center gap-3">
+        <ItemThumb images={listing.item.images} className="size-11" />
+        <span className="flex min-w-0 flex-col">
+          <span className="line-clamp-2 font-medium text-foreground">{name}</span>
+          {brand || other ? (
+            <span className="truncate text-xs text-muted-foreground">
+              {[brand, other].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    );
+  };
+
+  const rowActions = (listing: Listing, withLabels = false) => {
+    const name = localizedName(listing.item, locale);
+    const busy = busyId === listing.id;
+    const isLive = listing.status === "ACTIVE";
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          variant="outline"
+          size={withLabels ? "sm" : "icon-sm"}
+          asChild
+          title={t.listings.edit}
+        >
+          <Link
+            href={`/dashboard/listings/${listing.id}/edit`}
+            aria-label={interpolate(t.listings.editAria, { name })}
+          >
+            <Pencil aria-hidden="true" />
+            {withLabels ? t.listings.edit : null}
+          </Link>
+        </Button>
+        {listing.status !== "PENDING_REVIEW" ? (
+          <Button
+            variant="outline"
+            size={withLabels ? "sm" : "icon-sm"}
+            onClick={() => toggleStatus(listing)}
+            disabled={busy}
+            title={isLive ? t.listings.pause : t.listings.activate}
+            aria-label={interpolate(isLive ? t.listings.pauseAria : t.listings.activateAria, { name })}
+          >
+            {busy ? <ButtonLoading /> : isLive ? <Pause aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            {withLabels ? (isLive ? t.listings.pause : t.listings.activate) : null}
+          </Button>
+        ) : null}
+        <Button
+          variant="ghost"
+          size={withLabels ? "sm" : "icon-sm"}
+          onClick={() => handleDelete(listing)}
+          disabled={busy}
+          title={t.listings.delete}
+          aria-label={interpolate(t.listings.deleteAria, { name })}
+          className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+        >
+          <Trash2 aria-hidden="true" />
+          {withLabels ? t.listings.delete : null}
+        </Button>
       </div>
+    );
+  };
+
+  const columns: ResponsiveColumn<Listing>[] = [
+    { key: "item", header: t.listings.colItem, cell: itemCell, className: "min-w-56" },
+    {
+      key: "category",
+      header: t.listings.colCategory,
+      cell: (l) => <span className="text-muted-foreground">{localizedName(l.item.category, locale)}</span>,
+    },
+    {
+      key: "price",
+      header: t.listings.colPrice,
+      cell: (l) => <Money amount={l.supplierPrice} className="font-semibold" />,
+      className: "text-end",
+    },
+    { key: "stock", header: t.listings.colStock, cell: stockCell },
+    {
+      key: "lead",
+      header: t.listings.colLeadTime,
+      cell: (l) => <span className="whitespace-nowrap">{leadTimeText(l.leadTimeDays)}</span>,
+    },
+    { key: "status", header: t.listings.colStatus, cell: statusCell },
+    {
+      key: "actions",
+      header: <span className="sr-only">{t.listings.colActions}</span>,
+      cell: (l) => rowActions(l),
+      className: "w-px",
+    },
+  ];
+
+  const renderMobileCard = (listing: Listing) => (
+    <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">{itemCell(listing)}</div>
+        <div className="shrink-0">{statusCell(listing)}</div>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">{t.listings.colPrice}</dt>
+          <dd className="font-semibold">
+            <Money amount={listing.supplierPrice} />
+          </dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">{t.listings.colStock}</dt>
+          <dd>{stockCell(listing)}</dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">{t.listings.colLeadTime}</dt>
+          <dd className="font-medium">{leadTimeText(listing.leadTimeDays)}</dd>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">{t.listings.colCategory}</dt>
+          <dd className="truncate font-medium">{localizedName(listing.item.category, locale)}</dd>
+        </div>
+      </dl>
+      <div className="border-t border-border pt-3">{rowActions(listing, true)}</div>
+    </div>
+  );
+
+  // ---- page ---------------------------------------------------------------
+  const headerActions = (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleFileChosen}
+      />
+      <Button
+        variant="secondary"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={previewing || applying}
+      >
+        {previewing ? <ButtonLoading /> : <Upload aria-hidden="true" />}
+        {previewing ? t.listings.importing : t.listings.importExcel}
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={handleExport}
+        disabled={exporting || loading || listings.length === 0}
+      >
+        {exporting ? <ButtonLoading /> : <Download aria-hidden="true" />}
+        {exporting ? t.listings.exporting : t.listings.exportExcel}
+      </Button>
+      <Button variant="electric" asChild>
+        <Link href="/dashboard/listings/new">
+          <Plus aria-hidden="true" />
+          {t.listings.addNew}
+        </Link>
+      </Button>
+    </>
+  );
+
+  const statusOptions = [
+    { value: ALL as StatusFilter, label: t.listings.filterAll, count: stats.total },
+    { value: "ACTIVE" as StatusFilter, label: t.status.listing.ACTIVE, count: stats.live },
+    { value: "INACTIVE" as StatusFilter, label: t.status.listing.INACTIVE, count: stats.paused },
+    { value: "PENDING_REVIEW" as StatusFilter, label: t.status.listing.PENDING_REVIEW, count: stats.review },
+  ];
+
+  let body: React.ReactNode;
+  if (loading && listings.length === 0) {
+    body = <LoadingState variant="table" />;
+  } else if (loadError) {
+    body = <ErrorState title={t.listings.loadFailed} error={loadError} onRetry={loadListings} />;
+  } else if (listings.length === 0) {
+    body = (
+      <EmptyState
+        icon={<PackagePlus />}
+        title={t.listings.noListings}
+        description={t.listings.noListingsDescription}
+        action={
+          <>
+            <Button variant="electric" asChild>
+              <Link href="/dashboard/listings/new">
+                <Plus aria-hidden="true" />
+                {t.listings.addNew}
+              </Link>
+            </Button>
+            <Button variant="link" asChild>
+              <Link href="/dashboard/item-requests">{t.listings.cantFindItem}</Link>
+            </Button>
+          </>
+        }
+      />
+    );
+  } else {
+    body = (
+      <ResponsiveTable
+        data={filtered}
+        columns={columns}
+        getRowKey={(l) => l.id}
+        renderMobileCard={renderMobileCard}
+        empty={
+          <EmptyState
+            icon={<SearchX />}
+            title={t.listings.noMatches}
+            description={t.listings.noMatchesDescription}
+            action={
+              <Button variant="outline" onClick={clearFilters}>
+                {t.listings.clearFilters}
+              </Button>
+            }
+          />
+        }
+      />
     );
   }
 
+  const showStatsAndFilters = !loadError && (listings.length > 0 || loading);
+
   return (
-    <div className="space-y-6">
-      {/* An unverified supplier's listings are ACTIVE here but invisible on the
-          storefront — the badges below would otherwise imply they are live. */}
+    <div className="flex flex-col gap-6">
+      {confirmDialog}
       <VerificationStatusBanner trader={traderProfile} />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">{t.listings.myListings}</h1>
-          <p className="text-muted-foreground mt-1">
-            {t.listings.noListingsDescription}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400" onClick={handleExport} disabled={exporting}>
-            {exporting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4 mr-2" />
-            )}
-            {t.analytics.exportExcel}
-          </Button>
-          <label className="cursor-pointer">
-            <span className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-blue-600 text-blue-700 dark:text-blue-400 bg-background shadow-sm hover:bg-blue-50 h-9 px-4 py-2">
-              {importing ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4 mr-2" />
-              )}
-              {locale === "ar" ? "استيراد Excel" : "Import Excel"}
-            </span>
-            <input
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={handleImport}
-              disabled={importing}
-            />
-          </label>
-          <Button asChild>
-            <Link href="/dashboard/listings/new">
-              <Plus className="h-4 w-4 mr-2" />
-              {t.listings.addNew}
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        className="mb-0 md:mb-0"
+        title={t.listings.title}
+        description={t.listings.description}
+        actions={headerActions}
+      />
 
-      {/* Search */}
-      <Card>
-        <CardContent className="pt-6 space-y-4">
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.listings.status}>
-            {[["ALL", locale === "ar" ? "الكل" : "All"], ["ACTIVE", t.listings.active], ["INACTIVE", t.listings.inactive], ["PENDING_REVIEW", t.listings.pendingReview]].map(([value, label]) => (
-              <Button key={value} role="tab" aria-selected={statusFilter === value} variant={statusFilter === value ? "default" : "outline"} onClick={() => setStatusFilter(value)} className={value === "ACTIVE" ? "border-emerald-600" : value === "INACTIVE" ? "border-slate-400" : ""}>
-                {label} ({listings.filter((listing) => value === "ALL" || listing.status === value).length})
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <select aria-label={locale === "ar" ? "القسم" : "Category"} className="h-10 rounded-md border bg-background px-3" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-              <option value="ALL">{locale === "ar" ? "كل الأقسام" : "All categories"}</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{getLocalizedCategoryName(category)}</option>)}
-            </select>
-            <select aria-label={t.listings.stock} className="h-10 rounded-md border bg-background px-3" value={stockFilter} onChange={(e) => setStockFilter(e.target.value)}>
-              <option value="ALL">{locale === "ar" ? "كل المخزون" : "All stock"}</option>
-              <option value="IN_STOCK">{locale === "ar" ? "متوفر" : "In stock"}</option>
-              <option value="OUT_OF_STOCK">{locale === "ar" ? "نفد المخزون" : "Out of stock"}</option>
-            </select>
-            <Button variant="ghost" onClick={() => { setSearch(""); setStatusFilter("ALL"); setCategoryFilter("ALL"); setStockFilter("ALL"); }}>{locale === "ar" ? "مسح الفلاتر" : "Clear filters"}</Button>
-          </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t.common.search}
+      {showStatsAndFilters ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <StatCard
+            label={t.listings.statTotal}
+            value={formatNumber(stats.total, locale)}
+            icon={<Boxes />}
+            loading={loading}
+            className="col-span-2 sm:col-span-1"
+          />
+          <StatCard
+            label={t.listings.statLive}
+            value={formatNumber(stats.live, locale)}
+            icon={<Eye />}
+            tone="success"
+            loading={loading}
+          />
+          <StatCard
+            label={t.listings.statPaused}
+            value={formatNumber(stats.paused, locale)}
+            icon={<PauseCircle />}
+            loading={loading}
+          />
+          <StatCard
+            label={t.listings.statUnderReview}
+            value={formatNumber(stats.review, locale)}
+            icon={<Clock />}
+            tone="info"
+            loading={loading}
+          />
+          <StatCard
+            label={t.listings.statLowStock}
+            value={formatNumber(stats.low, locale)}
+            hint={interpolate(t.listings.statLowStockHint, { n: formatNumber(LOW_STOCK_THRESHOLD, locale) })}
+            icon={<Package />}
+            tone={stats.low > 0 ? "warning" : "neutral"}
+            emphasis={stats.low > 0}
+            loading={loading}
+          />
+        </div>
+      ) : null}
+
+      {showStatsAndFilters && listings.length > 0 ? (
+        <div className="flex flex-col gap-4">
+          <FilterTabs
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+            ariaLabel={t.listings.filterStatusLabel}
+          />
+          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+            <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-10"
+              onChange={setSearch}
+              placeholder={t.listings.searchPlaceholder}
+              className="lg:max-w-sm"
             />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Listings List */}
-      {filteredListings.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">{t.listings.noListings}</h3>
-            <p className="text-muted-foreground mb-4">
-              {search
-                ? t.common.search
-                : t.listings.noListingsDescription}
-            </p>
-            {!search && (
-              <Button asChild>
-                <Link href="/dashboard/listings/new">
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t.listings.createListing}
-                </Link>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-wrap">
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-full lg:w-48" aria-label={t.listings.filterCategory}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t.listings.allCategories}</SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {localizedName(c, locale)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={brandFilter} onValueChange={setBrandFilter} disabled={brands.length === 0}>
+                <SelectTrigger className="w-full lg:w-44" aria-label={t.listings.filterBrand}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t.listings.allBrands}</SelectItem>
+                  {brands.map(([key, label]) => (
+                    <SelectItem key={key} value={key}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as StockFilter)}>
+                <SelectTrigger className="w-full lg:w-40" aria-label={t.listings.filterStock}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t.listings.allStock}</SelectItem>
+                  <SelectItem value="LOW">{t.listings.stockLowOnly}</SelectItem>
+                  <SelectItem value="OUT">{t.listings.stockOutOnly}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {filtersActive ? (
+              <Button variant="ghost" onClick={clearFilters} className="w-fit">
+                {t.listings.clearFilters}
               </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {filteredListings.map((listing) => (
-            <Card key={listing.id}>
-              <CardContent className="p-6">
-                <div className="flex gap-6">
-                  <div className="relative w-24 h-24 bg-muted rounded-lg overflow-hidden flex-shrink-0">
-                    {listing.item.images && listing.item.images.length > 0 ? (
-                      <Image
-                        src={
-                          Array.isArray(listing.item.images)
-                            ? listing.item.images[0]
-                            : listing.item.images
-                        }
-                        alt={getLocalizedName(listing.item)}
-                        fill
-                        sizes="96px"
-                        className="object-cover"
-                      />
-                    ) : (
-                      <div className="flex items-center justify-center h-full">
-                        <Package className="h-8 w-8 text-muted-foreground" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-lg">
-                          {getLocalizedName(listing.item)}
-                        </h3>
-                        {locale === 'ar' && listing.item.name && listing.item.nameAr && (
-                          <p className="text-sm text-muted-foreground">
-                            {listing.item.name}
-                          </p>
-                        )}
-                        {locale === 'en' && listing.item.nameAr && (
-                          <p className="text-sm text-muted-foreground">
-                            {listing.item.nameAr}
-                          </p>
-                        )}
-                        {getLocalizedDescription(listing.item) && (
-                          <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                            {getLocalizedDescription(listing.item)}
-                          </p>
-                        )}
-                      </div>
-                      <div className="ml-2 flex flex-wrap items-start justify-end gap-1">
-                        {listing.status === "PENDING_REVIEW" ? (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500 text-amber-600 dark:text-amber-400"
-                          >
-                            <AlertTriangle className="h-3 w-3 mr-1" />
-                            {t.listings.pendingReview}
-                          </Badge>
-                        ) : (
-                          <Badge
-                            className={listing.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}
-                            variant={
-                              listing.status === "ACTIVE"
-                                ? "default"
-                                : "secondary"
-                            }
-                          >
-                            {listing.status === "ACTIVE"
-                              ? t.listings.active
-                              : t.listings.inactive}
-                          </Badge>
-                        )}
-                        {hiddenFromCustomers && listing.status === "ACTIVE" && (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500 text-amber-600 dark:text-amber-400"
-                          >
-                            <EyeOff className="h-3 w-3 mr-1" />
-                            {t.dashboard.verificationListingHidden}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      <Badge variant="outline">
-                        {getLocalizedCategoryName(listing.item.category)}
-                      </Badge>
-                      {listing.item.brand && (
-                        <Badge variant="secondary">{listing.item.brand}</Badge>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">{t.listings.price}</p>
-                        <p className="font-semibold">{formatCurrency(Number(listing.supplierPrice))}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">{t.listings.stock}</p>
-                        <p className="font-semibold">{listing.stock}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">{t.projects.deliveryTime}</p>
-                        <p className="font-semibold">
-                          {listing.leadTimeDays} {t.projects.days}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 mt-4">
-                      {listing.status !== "PENDING_REVIEW" && <Button variant="outline" size="sm" onClick={() => toggleStatus(listing)} disabled={updatingId === listing.id}>
-                        {updatingId === listing.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                        {listing.status === "ACTIVE" ? (locale === "ar" ? "إيقاف مؤقت" : "Deactivate") : (locale === "ar" ? "تنشيط" : "Activate")}
-                      </Button>}
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/dashboard/listings/${listing.id}/edit`}>
-                          <Edit className="h-4 w-4 mr-2" />
-                          {t.common.edit}
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleDelete(listing.id)}
-                        disabled={deletingId === listing.id}
-                      >
-                        {deletingId === listing.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+            ) : null}
+          </div>
         </div>
-      )}
+      ) : null}
 
-      {preview && (
-        <ImportPreviewModal
-          preview={preview}
-          importing={importing}
-          onConfirm={handleConfirmImport}
-          onCancel={cancelPreview}
-          t={t}
-        />
-      )}
+      {body}
+
+      {listings.length > 0 && !loadError ? (
+        <p className="text-sm text-muted-foreground">
+          <Link
+            href="/dashboard/item-requests"
+            className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t.listings.cantFindItem}
+          </Link>
+        </p>
+      ) : null}
+
+      <ImportPreviewDialog
+        preview={preview}
+        applying={applying}
+        onConfirm={handleConfirmImport}
+        onClose={closePreview}
+      />
     </div>
   );
 }
 
-function ImportPreviewModal({
+function ImportPreviewDialog({
   preview,
-  importing,
+  applying,
   onConfirm,
-  onCancel,
-  t,
+  onClose,
 }: {
-  preview: ImportPreview;
-  importing: boolean;
+  preview: ImportPreview | null;
+  applying: boolean;
   onConfirm: () => void;
-  onCancel: () => void;
-  t: any;
+  onClose: () => void;
 }) {
-  const verdictBadge = (row: ImportPreview["rows"][number]) => {
-    if (row.error) {
-      return (
-        <Badge variant="destructive">{t.listings.importVerdictError}</Badge>
-      );
-    }
-    if (row.verdict === "REVIEW") {
-      return (
-        <Badge
-          variant="outline"
-          className="border-amber-500 text-amber-600 dark:text-amber-400"
-        >
-          {t.listings.importVerdictReview}
-        </Badge>
-      );
-    }
-    if (row.verdict === "WARN") {
-      return (
-        <Badge
-          variant="outline"
-          className="border-yellow-500 text-yellow-600 dark:text-yellow-400"
-        >
-          {t.listings.importVerdictWarn}
-        </Badge>
-      );
-    }
-    return <Badge variant="secondary">{t.listings.importVerdictOk}</Badge>;
+  const { t, locale } = useI18n();
+  const summary = preview?.summary ?? { ok: 0, warn: 0, review: 0, errors: 0 };
+  const validRows = summary.ok + summary.warn + summary.review;
+
+  const verdictBadge = (row: ImportPreviewRow) => {
+    if (row.error || row.errorCode) return <Badge variant="danger">{t.listings.importVerdictError}</Badge>;
+    if (row.verdict === "REVIEW") return <Badge variant="info">{t.listings.importVerdictReview}</Badge>;
+    if (row.verdict === "WARN") return <Badge variant="warning">{t.listings.importVerdictWarn}</Badge>;
+    return <Badge variant="success">{t.listings.importVerdictOk}</Badge>;
   };
 
-  const validRows = preview.summary.ok + preview.summary.warn + preview.summary.review;
+  const deviation = (row: ImportPreviewRow) => {
+    const pct = row.deviationPct;
+    if (pct === null || pct === undefined || !Number.isFinite(pct)) {
+      return <span className="text-muted-foreground">{t.common.notAvailable}</span>;
+    }
+    return (
+      <bdi className="numeric">
+        {formatNumber(pct / 100, locale, { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 0 })}
+      </bdi>
+    );
+  };
+
+  type Row = ImportPreviewRow & { rowKey: string };
+  const rows: Row[] = (preview?.rows ?? []).map((row, i) => ({ ...row, rowKey: `${i}-${row.item_id}` }));
+
+  const columns: ResponsiveColumn<Row>[] = [
+    {
+      key: "item",
+      header: t.listings.importColItem,
+      mobile: "title",
+      cell: (row) => (
+        <span className="flex flex-col gap-0.5">
+          <bdi className="font-medium">{row.item_name}</bdi>
+          {row.error || row.errorCode ? (
+            <bdi dir="auto" className="whitespace-normal text-xs text-destructive">
+              {(row.errorCode && t.listings.importErrors[row.errorCode]) || row.error}
+            </bdi>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: "current",
+      header: t.listings.importColCurrent,
+      className: "text-end",
+      cell: (row) =>
+        row.current_price === null || row.current_price === undefined ? (
+          <span className="text-muted-foreground">{t.common.notAvailable}</span>
+        ) : (
+          <Money amount={row.current_price} />
+        ),
+    },
+    {
+      key: "new",
+      header: t.listings.importColNew,
+      className: "text-end",
+      cell: (row) => <Money amount={row.supplier_price} className="font-semibold" />,
+    },
+    { key: "deviation", header: t.listings.importColDeviation, className: "text-end", cell: deviation },
+    { key: "verdict", header: t.listings.importColVerdict, mobile: "badge", cell: verdictBadge },
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <Card className="w-full max-w-3xl max-h-[85vh] flex flex-col">
-        <CardContent className="p-6 flex flex-col gap-4 overflow-hidden">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-xl font-bold">{t.listings.importPreviewTitle}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t.listings.importPreviewSubtitle}
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={onCancel}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+    <Dialog open={preview !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{t.listings.importPreviewTitle}</DialogTitle>
+          <DialogDescription>{t.listings.importPreviewSubtitle}</DialogDescription>
+        </DialogHeader>
 
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Badge variant="secondary">
-              {t.listings.importVerdictOk}: {preview.summary.ok}
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="success">
+            {t.listings.importVerdictOk}: {formatNumber(summary.ok, locale)}
+          </Badge>
+          <Badge variant="warning">
+            {t.listings.importVerdictWarn}: {formatNumber(summary.warn, locale)}
+          </Badge>
+          <Badge variant="info">
+            {t.listings.importVerdictReview}: {formatNumber(summary.review, locale)}
+          </Badge>
+          {summary.errors > 0 ? (
+            <Badge variant="danger">
+              {t.listings.importVerdictError}: {formatNumber(summary.errors, locale)}
             </Badge>
-            <Badge
-              variant="outline"
-              className="border-yellow-500 text-yellow-600 dark:text-yellow-400"
-            >
-              {t.listings.importVerdictWarn}: {preview.summary.warn}
-            </Badge>
-            <Badge
-              variant="outline"
-              className="border-amber-500 text-amber-600 dark:text-amber-400"
-            >
-              {t.listings.importVerdictReview}: {preview.summary.review}
-            </Badge>
-            {preview.summary.errors > 0 && (
-              <Badge variant="destructive">
-                {t.listings.importVerdictError}: {preview.summary.errors}
-              </Badge>
-            )}
+          ) : null}
+        </div>
+
+        {summary.review > 0 ? (
+          <div className="flex items-start gap-2 rounded border border-info/30 bg-info-soft px-3 py-2.5 text-sm text-info">
+            <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{interpolate(t.listings.importSummaryFlagged, { n: formatNumber(summary.review, locale) })}</span>
           </div>
+        ) : null}
 
-          {preview.summary.review > 0 && (
-            <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-              <span>
-                {preview.summary.review} {t.listings.importSummaryFlagged}
-              </span>
-            </div>
-          )}
+        <div className="max-h-[50dvh] overflow-y-auto">
+          <ResponsiveTable
+            data={rows}
+            columns={columns}
+            getRowKey={(row) => row.rowKey}
+          />
+        </div>
 
-          <div className="overflow-auto rounded-md border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 text-start font-medium">
-                    {t.listings.itemName ?? "Item"}
-                  </th>
-                  <th className="px-3 py-2 text-end font-medium">
-                    {t.listings.importColCurrent}
-                  </th>
-                  <th className="px-3 py-2 text-end font-medium">
-                    {t.listings.importColNew}
-                  </th>
-                  <th className="px-3 py-2 text-end font-medium">
-                    {t.listings.priceHistoryDeviation}
-                  </th>
-                  <th className="px-3 py-2 text-end font-medium">
-                    {t.listings.importColVerdict}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((row, i) => (
-                  <tr key={`${row.item_id}-${i}`} className="border-t">
-                    <td className="px-3 py-2">
-                      <div className="font-medium">{row.item_name}</div>
-                      {row.error && (
-                        <div className="text-xs text-destructive">{row.error}</div>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-end">
-                      {row.current_price ?? "—"}
-                    </td>
-                    <td className="px-3 py-2 text-end font-semibold">
-                      {row.supplier_price}
-                    </td>
-                    <td className="px-3 py-2 text-end">
-                      {row.deviationPct !== null && row.deviationPct !== undefined
-                        ? `${row.deviationPct > 0 ? "+" : ""}${Math.round(
-                            row.deviationPct
-                          )}%`
-                        : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-end">{verdictBadge(row)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onCancel} disabled={importing}>
-              {t.listings.importPreviewCancel}
-            </Button>
-            <Button onClick={onConfirm} disabled={importing || validRows === 0}>
-              {importing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {validRows === 0
-                ? t.listings.importNothingToApply
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={applying}>
+            {t.listings.importPreviewCancel}
+          </Button>
+          <Button onClick={onConfirm} disabled={applying || validRows === 0}>
+            {applying ? <ButtonLoading /> : null}
+            {validRows === 0
+              ? t.listings.importNothingToApply
+              : applying
+                ? t.listings.importApplying
                 : t.listings.importPreviewConfirm}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

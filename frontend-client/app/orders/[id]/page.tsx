@@ -606,7 +606,7 @@ export default function OrderDetailsPage() {
                     </CardTitle>
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/returns/new/${order.id}`}>
-                        {locale === "ar" ? "طلب استبدال" : "Request return"}
+                        {locale === "ar" ? "طلب إرجاع أو استبدال" : "Request a return or exchange"}
                         <ArrowRight className="size-4 rtl:rotate-180" />
                       </Link>
                     </Button>

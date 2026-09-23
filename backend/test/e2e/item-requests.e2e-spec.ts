@@ -77,6 +77,32 @@ describe('Item Requests (e2e)', () => {
         .expect(400);
     });
 
+    it('400 when both names are blank', async () => {
+      await http()
+        .post(`${P}/item-requests`)
+        .set(auth(traderA))
+        .send({ categoryId, name: '', nameAr: '   ' })
+        .expect(400);
+    });
+
+    it('201 with an Arabic name only: the Arabic text is kept as-is (never romanised)', async () => {
+      const res = await http()
+        .post(`${P}/item-requests`)
+        .set(auth(traderA))
+        .send({ categoryId, name: '', nameAr: 'ماكينة جر بدون تروس' })
+        .expect(201);
+      expect(res.body.nameAr).toBe('ماكينة جر بدون تروس');
+      expect(res.body.name).toBe('ماكينة جر بدون تروس');
+
+      const englishOnly = await http()
+        .post(`${P}/item-requests`)
+        .set(auth(traderA))
+        .send({ categoryId, name: 'Door operator' })
+        .expect(201);
+      expect(englishOnly.body.name).toBe('Door operator');
+      expect(englishOnly.body.nameAr).toBeNull();
+    });
+
     it('404 for a non-existent category', async () => {
       await http()
         .post(`${P}/item-requests`)
@@ -202,6 +228,9 @@ describe('Item Requests (e2e)', () => {
         .send({ categoryId: mainCategoryId })
         .expect(400);
       expect(res.body.message).toMatch(/sub-category/i);
+      // A stable code so the admin portal can show the real reason instead of a
+      // generic "action failed".
+      expect(res.body.error).toBe('CATEGORY_NOT_LEAF');
 
       // The request must stay PENDING so the admin can retry with a real sub.
       const prisma = getPrisma(app);
@@ -235,6 +264,24 @@ describe('Item Requests (e2e)', () => {
         .set(auth(admin))
         .send({ reason: 'late' })
         .expect(409);
+    });
+
+    it('race: concurrent approve + reject + cancel — exactly one wins, others 409, one Item at most', async () => {
+      const id = await submit('Contended Part');
+      const prisma = getPrisma(app);
+      const itemsBefore = await prisma.item.count();
+      const results = await Promise.all([
+        http().patch(`${P}/item-requests/${id}/approve`).set(auth(admin)).send({}),
+        http().patch(`${P}/item-requests/${id}/approve`).set(auth(admin)).send({}),
+        http().patch(`${P}/item-requests/${id}/reject`).set(auth(admin)).send({ reason: 'dup' }),
+        http().patch(`${P}/item-requests/${id}/cancel`).set(auth(traderA)),
+      ]);
+      const codes = results.map((r) => r.status);
+      expect(codes.filter((c) => c === 200)).toHaveLength(1);
+      expect(codes.filter((c) => c === 409)).toHaveLength(3);
+      const final = await prisma.itemRequest.findUnique({ where: { id } });
+      const created = (await prisma.item.count()) - itemsBefore;
+      expect(created).toBe(final!.status === 'APPROVED' ? 1 : 0);
     });
 
     it('merge: links to an existing item; 404 for a ghost item', async () => {

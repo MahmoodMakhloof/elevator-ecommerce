@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
+import { formatCurrency } from "@/lib/utils";
 
 type ProjectOrderItem = {
   id: string;
@@ -38,8 +39,6 @@ type ProjectOrder = {
   status: string;
   total: number;
   currency: string;
-  commissionRate: number;
-  commissionAmount: number;
   createdAt: string;
   items?: ProjectOrderItem[];
   trader?: {
@@ -341,7 +340,7 @@ export default function ProjectOrderDetailsPage() {
                       {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
                     </p>
                     <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                      {projectOrder.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
+                      {formatCurrency(projectOrder.total, locale, projectOrder.currency)}
                     </p>
                   </div>
                   <Badge variant="electric">{projectOrder.currency}</Badge>
@@ -385,10 +384,10 @@ export default function ProjectOrderDetailsPage() {
                                 {item.quantity}
                               </td>
                               <td className="px-4 py-4 text-end tabular-nums text-muted-foreground">
-                                {item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {projectOrder.currency}
+                                {formatCurrency(item.unitPrice, locale, projectOrder.currency)}
                               </td>
                               <td className="px-6 py-4 text-end font-semibold tabular-nums text-foreground">
-                                {item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {projectOrder.currency}
+                                {formatCurrency(item.totalPrice, locale, projectOrder.currency)}
                               </td>
                             </tr>
                           ))}

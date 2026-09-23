@@ -27,15 +27,8 @@ describe("ReturnsService.getReturnsByOrder", () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },
         { provide: OrdersService, useValue: {} },
-        { provide: CommissionService, useValue: { reverseCommissionForReturn: jest.fn() } },
-        {
-          provide: WalletService,
-          useValue: {
-            applyEntryTx: jest
-              .fn()
-              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
-          },
-        },
+        { provide: CommissionService, useValue: { reverseCommissionForReturn: jest.fn(), reverseHeldCreditForReturn: jest.fn().mockResolvedValue({ reversed: 0 }) } },
+        { provide: WalletService, useValue: {} },
       ],
     }).compile();
 

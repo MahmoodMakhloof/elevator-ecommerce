@@ -6,6 +6,7 @@ import {
   BadRequestException,
   Logger,
   ForbiddenException,
+  ConflictException,
   Inject,
   forwardRef,
 } from "@nestjs/common";
@@ -25,6 +26,7 @@ import {
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
 import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
+import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -1893,7 +1895,16 @@ export class SubOrdersService {
 
     // FORCED ASSIGNMENT: Since stock is available, automatically accept the suborder
     // Stock was already verified above, so we can safely accept immediately
+    // Filled inside the transaction when re-pricing actually moved the total,
+    // so the customer can be told once the write is committed.
+    let repriced: { previousTotal: Decimal; total: Decimal } | null = null;
+
     const commitAssignment = async (client: any) => {
+      // Lock the parent before touching this sub-order's shipping: the total is
+      // rebuilt from every sibling below, and two assignments landing at once
+      // must not both read a stale parent.
+      await client.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
+
       // Create assignment history record (forced assignment - stock available means auto-acceptance)
       await client.subOrderAssignment.create({
         data: {
@@ -1932,6 +1943,17 @@ export class SubOrdersService {
       await this.decrementSubOrderStock(client, subOrder, traderId, {
         releaseReservation: true,
       });
+
+      // The order was quoted with a class-based shipping estimate; this
+      // sub-order has just been re-priced from the supplier's real pickup
+      // point. Rebuild the customer's total from the same numbers the
+      // suppliers are told to collect, in this very transaction, so the two
+      // can never disagree (they used to until the supplier picked a shipment
+      // size — customer 12,715 vs supplier 12,700).
+      if (await this.orderFullyCoveredBySubOrders(client, subOrder.orderId)) {
+        const result = await this.repriceOrderFromSubOrders(client, subOrder.orderId);
+        repriced = { previousTotal: result.previousTotal, total: result.total };
+      }
     };
 
     if (tx) {
@@ -1944,7 +1966,19 @@ export class SubOrdersService {
       `Assigned SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ASSIGNED (forced assignment - stock available) | Stock decremented`
     );
 
-    // Notify trader (suborder accepted, not just assigned)
+    // Tell the customer their total moved — but only when it really moved.
+    // Every assignment re-prices the order, and most of them land on the same
+    // number (or a few piastres off through rounding); notifying on those would
+    // be pure noise, so the threshold below is the rule.
+    await this.notifyCustomerOfTotalChange(subOrder, repriced);
+
+    // Tell the newly assigned supplier they have work (scoped by traderId so it
+    // shows in their portal), then tell admins it was taken.
+    try {
+      await this.notificationsService.notifySubOrderAssigned(subOrderId, traderId);
+    } catch (error) {
+      this.logger.error(`Failed to notify trader ${traderId} about SubOrder ${subOrderId} assignment:`, error);
+    }
     try {
       await this.notificationsService.notifySubOrderAccepted(subOrderId, traderId);
     } catch (error) {
@@ -2652,6 +2686,29 @@ export class SubOrdersService {
    * Get SubOrder by ID with full details
    */
   async getSubOrderById(subOrderId: string, userId?: string, userRole?: string): Promise<any> {
+    // A supplier only ever gets the trimmed view of a sub-order assigned to
+    // them: no platform margin, no payment receipt, no billing, no customer
+    // email, no assignment history naming other suppliers.
+    if (userRole === "TRADER") {
+      const trader = userId
+        ? await this.prisma.traderProfile.findUnique({ where: { userId } })
+        : null;
+      if (!trader) {
+        throw new ForbiddenException("You do not have access to this SubOrder");
+      }
+      const own = await this.prisma.subOrder.findUnique({
+        where: { id: subOrderId },
+        include: TRADER_SUB_ORDER_INCLUDE,
+      });
+      if (!own) {
+        throw new NotFoundException("SubOrder not found");
+      }
+      if (own.traderId !== trader.id) {
+        throw new ForbiddenException("You do not have access to this SubOrder");
+      }
+      return toTraderSubOrderView(own);
+    }
+
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
       include: {
@@ -2701,17 +2758,8 @@ export class SubOrdersService {
       throw new NotFoundException("SubOrder not found");
     }
 
-    // Ownership checks. ADMIN sees everything.
-    if (userRole === "TRADER" && userId) {
-      // A trader may only read a sub-order assigned to them.
-      const trader = await this.prisma.traderProfile.findUnique({
-        where: { userId },
-      });
-
-      if (trader && subOrder.traderId !== trader.id) {
-        throw new ForbiddenException("You do not have access to this SubOrder");
-      }
-    } else if (userRole === "CUSTOMER" && userId) {
+    // Ownership checks. ADMIN sees everything; TRADER was handled above.
+    if (userRole === "CUSTOMER" && userId) {
       // A customer may only read a sub-order that belongs to their own order.
       if (subOrder.order?.userId !== userId) {
         throw new ForbiddenException("You do not have access to this SubOrder");
@@ -2749,7 +2797,12 @@ export class SubOrdersService {
       if (!trader) {
         throw new NotFoundException("Trader profile not found");
       }
-      where.traderId = trader.id;
+      const own = await this.prisma.subOrder.findMany({
+        where: { orderId, traderId: trader.id },
+        include: TRADER_SUB_ORDER_INCLUDE,
+        orderBy: { createdAt: "asc" },
+      });
+      return own.map(toTraderSubOrderView);
     }
     // ADMIN: no additional constraint
 
@@ -2869,22 +2922,28 @@ export class SubOrdersService {
     }
 
     // Update SubOrder status
-    const persist = (db: any) => db.subOrder.update({
-      where: { id: subOrderId, ...(options?.shippingClass ? { status: subOrder.status } : {}) },
-      data: updateData,
-      include: {
-        order: {
-          include: {
-            user: { select: SAFE_USER_SELECT },
+    // Conditional on the status we validated against: a concurrent write (a
+    // late failure report, a second delivery click, an admin cancel) must never
+    // be silently overwritten.
+    const persist = async (db: any) => {
+      await this.claimSubOrderStatus(db, subOrderId, subOrder.status, newStatus);
+      return db.subOrder.update({
+        where: { id: subOrderId },
+        data: updateData,
+        include: {
+          order: {
+            include: {
+              user: { select: SAFE_USER_SELECT },
+            },
+          },
+          trader: {
+            include: {
+              user: { select: SAFE_USER_SELECT },
+            },
           },
         },
-        trader: {
-          include: {
-            user: { select: SAFE_USER_SELECT },
-          },
-        },
-      },
-    });
+      });
+    };
 
     // Captured inside the shipping transaction, acted on after it commits.
     let totalChange:
@@ -2893,25 +2952,14 @@ export class SubOrdersService {
     const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
       const updated = await persist(tx);
-      const all = await tx.subOrder.findMany({ where: { orderId: subOrder.orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } }, select: { shippingCost: true } });
-      const shippingCost = all.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
-      const parent = await tx.order.findUniqueOrThrow({ where: { id: subOrder.orderId } });
-      const total = round2(toDecimal(parent.total).minus(parent.shippingCost).plus(shippingCost));
-      await tx.order.update({ where: { id: parent.id }, data: { shippingCost: shippingCost.toNumber(), total: total.toNumber() } });
-      const vat = splitVatInclusive(total);
-      await tx.invoice.updateMany({ where: { orderId: parent.id, status: 'ISSUED' }, data: { total: total.toNumber(), subtotal: vat.subtotal.toNumber(), vatAmount: vat.vatAmount.toNumber() } });
-      const invoices = await tx.invoice.findMany({ where: { orderId: parent.id, status: 'ISSUED' }, select: { id: true, items: true } });
-      for (const invoice of invoices) {
-        const items = (Array.isArray(invoice.items) ? invoice.items : []).filter((line: any) => line.name !== 'الشحن');
-        items.push({ name: 'الشحن', quantity: 1, unitPrice: shippingCost.toNumber(), lineTotal: shippingCost.toNumber() });
-        await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
-      }
-      updated.order.total = total; updated.order.shippingCost = shippingCost;
+      const repriced = await this.repriceOrderFromSubOrders(tx, subOrder.orderId);
+      updated.order.total = repriced.total; updated.order.shippingCost = repriced.shippingCost;
+      const parent = await tx.order.findUniqueOrThrow({ where: { id: subOrder.orderId }, select: { orderNumber: true, userId: true } });
       // Surfaced after the transaction commits so the customer is only told
       // about a change that actually stuck.
-      totalChange = { previous: toDecimal(parent.total), next: total, orderNumber: parent.orderNumber, userId: parent.userId };
+      totalChange = { previous: repriced.previousTotal, next: repriced.total, orderNumber: parent.orderNumber, userId: parent.userId };
       return updated;
-    }) : await persist(this.prisma);
+    }) : await this.prisma.$transaction((tx) => persist(tx));
 
     // Finalising the shipment replaces the checkout estimate with the real
     // figure, which rewrites the issued invoice and moves what the customer
@@ -3047,6 +3095,138 @@ export class SubOrdersService {
   }
 
   /**
+   * Notify the customer that re-pricing moved their order total — but only
+   * when the move is worth an interruption.
+   *
+   * RULE: one notification per assignment, and only when |new − old| ≥ 1 EGP.
+   * Re-pricing runs on every assignment and usually confirms the number the
+   * customer already saw; sub-pound rounding drift is not news, and a customer
+   * whose order is split across three suppliers would otherwise collect three
+   * near-identical alerts. A change of a pound or more is money they will be
+   * asked for at the door, so it is always announced.
+   */
+  private static readonly TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP = 1;
+
+  private async notifyCustomerOfTotalChange(
+    subOrder: { orderId: string; order: { orderNumber: string; userId: string } },
+    repriced: { previousTotal: Decimal; total: Decimal } | null
+  ): Promise<void> {
+    if (!repriced) return;
+    const delta = repriced.total.minus(repriced.previousTotal).abs();
+    if (delta.lt(SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP)) return;
+    try {
+      await this.notificationsService.notifyOrderTotalAdjusted(
+        subOrder.orderId,
+        subOrder.order.orderNumber,
+        subOrder.order.userId,
+        repriced.previousTotal.toNumber(),
+        repriced.total.toNumber()
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to notify customer that order ${subOrder.orderId} total changed:`,
+        error
+      );
+    }
+  }
+
+  /**
+   * Re-price the parent order from its live sub-orders and persist the result:
+   * the order's shipping becomes the sum of what each live sub-order actually
+   * costs to ship, the customer total is rebuilt on top of it, and the issued
+   * invoice (total, VAT split, «الشحن» line) is dragged along.
+   *
+   * This is the single source of the "what does the customer owe" maths. It is
+   * called from every place a sub-order's shipping is written — assignment,
+   * re-assignment after a rejection, and the supplier's shipment-size
+   * finalization — so the customer's page and the amount a supplier is told to
+   * collect can never drift apart.
+   *
+   * Runs on the caller's transaction, which must already hold the parent order
+   * row lock (`SELECT … FOR UPDATE`) so two sub-orders moving at once cannot
+   * both compute the total from a stale snapshot.
+   */
+  private async repriceOrderFromSubOrders(
+    tx: Prisma.TransactionClient,
+    orderId: string
+  ): Promise<{ previousTotal: Decimal; total: Decimal; shippingCost: Decimal }> {
+    const all = await tx.subOrder.findMany({
+      where: { orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+      select: { shippingCost: true },
+    });
+    const shippingCost = all.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
+    const parent = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+    const previousTotal = round2(toDecimal(parent.total));
+    const total = round2(toDecimal(parent.total).minus(parent.shippingCost).plus(shippingCost));
+    await tx.order.update({
+      where: { id: parent.id },
+      data: { shippingCost: shippingCost.toNumber(), total: total.toNumber() },
+    });
+    const vat = splitVatInclusive(total);
+    await tx.invoice.updateMany({
+      where: { orderId: parent.id, status: 'ISSUED' },
+      data: { total: total.toNumber(), subtotal: vat.subtotal.toNumber(), vatAmount: vat.vatAmount.toNumber() },
+    });
+    const invoices = await tx.invoice.findMany({
+      where: { orderId: parent.id, status: 'ISSUED' },
+      select: { id: true, items: true },
+    });
+    for (const invoice of invoices) {
+      const items = (Array.isArray(invoice.items) ? invoice.items : []).filter((line: any) => line.name !== 'الشحن');
+      items.push({ name: 'الشحن', quantity: 1, unitPrice: shippingCost.toNumber(), lineTotal: shippingCost.toNumber() });
+      await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
+    }
+    return { previousTotal, total, shippingCost };
+  }
+
+  /**
+   * True once every line of the order sits in a live (non-cancelled,
+   * non-rejected) sub-order.
+   *
+   * Sub-orders are created one at a time, so until the last one exists the sum
+   * of their shipping is only a partial: re-pricing the order then would make
+   * the customer's total dip and bounce back on every assignment. We wait for
+   * full coverage, and until then the order keeps its checkout estimate.
+   */
+  private async orderFullyCoveredBySubOrders(
+    tx: Prisma.TransactionClient,
+    orderId: string
+  ): Promise<boolean> {
+    const [lines, covered] = await Promise.all([
+      tx.orderItem.count({ where: { orderId } }),
+      tx.subOrderItem.count({
+        where: { subOrder: { orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } } },
+      }),
+    ]);
+    return lines > 0 && covered >= lines;
+  }
+
+  /**
+   * Atomically move a sub-order out of `expected` into `next`: a single
+   * `UPDATE … WHERE id = ? AND status = ?`. Zero rows means someone else moved
+   * it first (a late failure report, a second delivery click, an admin
+   * cancel), so fail with 409 instead of overwriting their outcome.
+   * (Prisma's `update` with a non-unique filter is read-then-write on MySQL,
+   * so it is NOT a safe guard — this must stay `updateMany`.)
+   */
+  private async claimSubOrderStatus(
+    db: any,
+    subOrderId: string,
+    expected: SubOrderStatus | string,
+    next: SubOrderStatus | string
+  ): Promise<void> {
+    const { count } = await db.subOrder.updateMany({
+      where: { id: subOrderId, status: expected },
+      data: { status: next },
+    });
+    if (count === 0) {
+      throw new ConflictException(
+        `SubOrder ${subOrderId} is no longer ${expected}; reload and try again`
+      );
+    }
+  }
+
+  /**
    * Log payment for COD order when DELIVERED (internal helper)
    * Commission tracking is now handled via CommissionRecord and TraderLedger
    * IMPORTANT: Updates Order.paymentStatus to PAID for COD orders
@@ -3172,6 +3352,25 @@ export class SubOrdersService {
    * Report delivery failure (TRADER only)
    * Updates SubOrder status to DELIVERY_FAILED with mandatory reason
    */
+  /** Admins must hear about every failed delivery — they own the reschedule decision. */
+  private async notifyAdminsOfDeliveryFailure(
+    subOrder: { id: string; orderId: string; order: { orderNumber: string } },
+    reason: string,
+    cancelled: boolean
+  ): Promise<void> {
+    try {
+      await this.notificationsService.notifyAdminsSubOrderDeliveryFailed(
+        subOrder.id,
+        subOrder.orderId,
+        subOrder.order.orderNumber,
+        reason,
+        cancelled
+      );
+    } catch (error) {
+      this.logger.error(`Failed to notify admins about delivery failure of SubOrder ${subOrder.id}:`, error);
+    }
+  }
+
   /** Debit a customer's wallet by the configured penalty for a customer-fault delivery failure. */
   async applyFailedDeliveryPenalty(userId: string, subOrderId: string): Promise<void> {
     try {
@@ -3242,36 +3441,60 @@ export class SubOrdersService {
 
     // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
     if (subOrder.reScheduledAt) {
+      // Status-guarded so a report racing a DELIVERED confirmation cannot
+      // cancel a delivered sub-order; the goods go back to the supplier, so
+      // their stock is restored in the same transaction.
+      const cancelledSubOrder = await this.prisma.$transaction(async (tx) => {
+        await this.claimSubOrderStatus(tx, subOrderId, SubOrderStatus.SHIPPED, SubOrderStatus.CANCELLED);
+        const cancelled = await tx.subOrder.update({
+          where: { id: subOrderId },
+          data: {
+            status: SubOrderStatus.CANCELLED,
+            cancellationReason: `Cancelled due to customer: Delivery failed after reschedule. Reason: ${reason}${notes ? ` - ${notes}` : ""}`,
+            deliveryFailureReason: {
+              reason,
+              notes: notes || null,
+              customerFault,
+              reportedAt: new Date().toISOString(),
+            },
+          },
+          include: {
+            order: {
+              include: {
+                user: { select: SAFE_USER_SELECT },
+              },
+            },
+            trader: {
+              include: {
+                user: { select: SAFE_USER_SELECT },
+              },
+            },
+          },
+        });
+        // Same restore as every other cancel/reject path; the flag flip is
+        // guarded so the stock can only ever be given back once.
+        const flipped = cancelled.traderId
+          ? await tx.subOrder.updateMany({
+              where: { id: subOrderId, stockDecremented: true },
+              data: { stockDecremented: false },
+            })
+          : { count: 0 };
+        if (flipped.count === 1) {
+          const lines = await tx.subOrderItem.findMany({
+            where: { subOrderId },
+            include: { orderItem: true },
+          });
+          await this.restoreSubOrderStock(tx, { subOrderItems: lines }, cancelled.traderId!);
+        }
+        return cancelled;
+      });
+
       if (customerFault) {
         await this.applyCustomerTrustEvent(subOrder.order.userId);
         await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
       }
 
-      const cancelledSubOrder = await this.prisma.subOrder.update({
-        where: { id: subOrderId },
-        data: {
-          status: SubOrderStatus.CANCELLED,
-          cancellationReason: `Cancelled due to customer: Delivery failed after reschedule. Reason: ${reason}${notes ? ` - ${notes}` : ""}`,
-          deliveryFailureReason: {
-            reason,
-            notes: notes || null,
-            customerFault,
-            reportedAt: new Date().toISOString(),
-          },
-        },
-        include: {
-          order: {
-            include: {
-              user: { select: SAFE_USER_SELECT },
-            },
-          },
-          trader: {
-            include: {
-              user: { select: SAFE_USER_SELECT },
-            },
-          },
-        },
-      });
+      await this.notifyAdminsOfDeliveryFailure(subOrder, reason, true);
 
       // Log activity
       try {
@@ -3313,9 +3536,41 @@ export class SubOrdersService {
       return cancelledSubOrder;
     }
 
+    // Update SubOrder to DELIVERY_FAILED (first failure - can be rescheduled).
+    // Status-guarded: a late report must never overwrite DELIVERED.
+    const updatedSubOrder = await this.prisma.$transaction(async (tx) => {
+      await this.claimSubOrderStatus(tx, subOrderId, SubOrderStatus.SHIPPED, SubOrderStatus.DELIVERY_FAILED);
+      return tx.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          status: SubOrderStatus.DELIVERY_FAILED,
+          deliveryFailedAt: new Date(),
+          deliveryFailureReason: {
+            reason,
+            notes: notes || null,
+            customerFault,
+            reportedAt: new Date().toISOString(),
+          },
+        },
+        include: {
+          order: {
+            include: {
+              user: { select: SAFE_USER_SELECT },
+            },
+          },
+          trader: {
+            include: {
+              user: { select: SAFE_USER_SELECT },
+            },
+          },
+        },
+      });
+    });
+
     // Attribution decides who pays for the failed trip: a customer-fault
     // failure feeds the customer's trust counter; anything else is a supplier
-    // reliability penalty (the pre-existing behavior).
+    // reliability penalty (the pre-existing behavior). Applied only once the
+    // guarded write above has actually happened.
     if (customerFault) {
       await this.applyCustomerTrustEvent(subOrder.order.userId);
       await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
@@ -3323,32 +3578,7 @@ export class SubOrdersService {
       await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
     }
 
-    // Update SubOrder to DELIVERY_FAILED (first failure - can be rescheduled)
-    const updatedSubOrder = await this.prisma.subOrder.update({
-      where: { id: subOrderId },
-      data: {
-        status: SubOrderStatus.DELIVERY_FAILED,
-        deliveryFailedAt: new Date(),
-        deliveryFailureReason: {
-          reason,
-          notes: notes || null,
-          customerFault,
-          reportedAt: new Date().toISOString(),
-        },
-      },
-      include: {
-        order: {
-          include: {
-            user: { select: SAFE_USER_SELECT },
-          },
-        },
-        trader: {
-          include: {
-            user: { select: SAFE_USER_SELECT },
-          },
-        },
-      },
-    });
+    await this.notifyAdminsOfDeliveryFailure(subOrder, reason, false);
 
     // Log activity
     try {
@@ -3432,7 +3662,8 @@ export class SubOrdersService {
 
     // Update SubOrder to RE_SCHEDULED, then to ASSIGNED for retry
     const updatedSubOrder = await this.prisma.$transaction(async (tx) => {
-      // First, mark as RE_SCHEDULED
+      // First, mark as RE_SCHEDULED (guarded: only from DELIVERY_FAILED)
+      await this.claimSubOrderStatus(tx, subOrderId, SubOrderStatus.DELIVERY_FAILED, SubOrderStatus.RE_SCHEDULED);
       const reScheduled = await tx.subOrder.update({
         where: { id: subOrderId },
         data: {
@@ -3491,6 +3722,18 @@ export class SubOrdersService {
       this.logger.error("Failed to send notification:", error);
     }
 
+    if (subOrder.traderId) {
+      try {
+        await this.notificationsService.notifySubOrderRescheduled(
+          subOrderId,
+          subOrder.traderId,
+          subOrder.order.orderNumber
+        );
+      } catch (error) {
+        this.logger.error("Failed to notify trader about reschedule:", error);
+      }
+    }
+
     this.logger.log(
       `SubOrder ${subOrderId} rescheduled from DELIVERY_FAILED to ASSIGNED by admin ${adminId}`
     );
@@ -3510,53 +3753,17 @@ export class SubOrdersService {
    * Returns ASSIGNED SubOrders (forced assignment means they're accepted)
    */
   async getAcceptedSubOrdersForTrader(traderId: string): Promise<any[]> {
-    return this.prisma.subOrder.findMany({
+    const subOrders = await this.prisma.subOrder.findMany({
       where: {
         traderId,
         status: {
           in: ["ASSIGNED", "ACCEPTED"], // ASSIGNED (new flow) or ACCEPTED (backward compatibility)
         },
       },
-      include: {
-        order: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-        subOrderItems: {
-          include: {
-            orderItem: {
-              include: {
-                item: {
-                  include: {
-                    category: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        assignmentHistory: {
-          where: {
-            status: "ACCEPTED",
-          },
-          include: {
-            trader: {
-              include: {
-                user: {
-                  select: { id: true, name: true, email: true },
-                },
-              },
-            },
-          },
-          orderBy: { assignedAt: "desc" },
-          take: 1,
-        },
-      },
+      include: TRADER_SUB_ORDER_INCLUDE,
       orderBy: { acceptedAt: "desc" },
     });
+    return subOrders.map(toTraderSubOrderView);
   }
 
   /**
@@ -3570,6 +3777,9 @@ export class SubOrdersService {
     // If status is provided, filter by it; otherwise get all suborders assigned to this trader
     // (excluding PENDING and CONFIRMED as they're not yet assigned)
     if (status) {
+      if (!Object.values(SubOrderStatus).includes(status)) {
+        throw new BadRequestException(`Unknown sub-order status: ${status}`);
+      }
       where.status = status;
     } else {
       // Get all suborders that have been assigned to the trader (not just accepted)
@@ -3581,49 +3791,19 @@ export class SubOrdersService {
           SubOrderStatus.DELIVERED,
           SubOrderStatus.CASH_RECEIVED,
           SubOrderStatus.REJECTED,
+          SubOrderStatus.DELIVERY_FAILED,
+          SubOrderStatus.RE_SCHEDULED,
+          SubOrderStatus.CANCELLED,
         ],
       };
     }
 
-    return this.prisma.subOrder.findMany({
+    const subOrders = await this.prisma.subOrder.findMany({
       where,
-      include: {
-        order: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-        subOrderItems: {
-          include: {
-            orderItem: {
-              include: {
-                item: {
-                  include: {
-                    category: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        assignmentHistory: {
-          orderBy: { assignedAt: "desc" },
-          take: 1,
-          include: {
-            trader: {
-              include: {
-                user: {
-                  select: { id: true, name: true, email: true },
-                },
-              },
-            },
-          },
-        },
-      },
+      include: TRADER_SUB_ORDER_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
+    return subOrders.map(toTraderSubOrderView);
   }
 
   /**

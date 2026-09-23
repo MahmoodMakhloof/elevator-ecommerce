@@ -13,7 +13,7 @@ const labels: Record<string, string> = {
   PAID: "مدفوع", FAILED: "فشل", REFUNDED: "تم رد المبلغ",
   CARD: "بطاقة بنكية", MOBILE_WALLET: "محفظة إلكترونية",
   CASH_ON_DELIVERY: "الدفع عند الاستلام", BANK_TRANSFER: "تحويل بنكي",
-  MANUAL: "يدوي", INSTAPAY: "إنستاباي",
+  MANUAL: "يدوي", INSTAPAY: "إنستاباي", WALLET: "محفظة العميل", CASH: "نقدًا",
   REQUESTED: "تم الطلب", UNDER_REVIEW: "قيد المراجعة", APPROVED: "مقبول",
   REJECTED: "مرفوض", COMPLETED: "مكتمل", EXCHANGE: "استبدال",
   REFUND_ONLY: "إرجاع واسترداد المبلغ", ACCRUED: "مستحقة", INVOICED: "تمت فوترتها",
@@ -78,6 +78,19 @@ export function arabicLabel(value?: string | null): string {
   return labels[value] ?? labels[value.toUpperCase()] ?? value;
 }
 
+/**
+ * Catalog rows carry both names. The admin UI is Arabic, so show `nameAr` and
+ * fall back to the English name only when the row has none — a scraped product
+ * with no Arabic name must still be readable, not blank.
+ */
+export function arabicName(
+  entity?: { name?: string | null; nameAr?: string | null } | null
+): string {
+  const ar = entity?.nameAr?.trim();
+  const en = entity?.name?.trim();
+  return ar || en || "غير متاح";
+}
+
 const errorMessages: Record<string, string> = {
   "Invalid credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
   "Unauthorized": "يرجى تسجيل الدخول مرة أخرى",
@@ -94,7 +107,27 @@ const errorMessages: Record<string, string> = {
   "Action must be APPROVE or REJECT": "يجب اختيار القبول أو الرفض",
   "categoryId is required for recategorize": "اختر التصنيف الجديد أولًا",
   "Provide either ids or filter": "حدد المنتجات أو شروط التصفية أولًا",
+  "Return request not found": "طلب المرتجع غير موجود",
+  "Exchange returns are not refunded — the replacement is delivered instead": "مرتجعات الاستبدال لا يُرد مبلغها؛ يتم تسليم البديل بدلًا من ذلك",
+  "refundReference is required for a BANK_TRANSFER refund": "أدخل مرجع التحويل البنكي",
+  "refundReference is required for a INSTAPAY refund": "أدخل مرجع تحويل إنستاباي",
+  "Return status was changed by another process — reload and try again": "تم تغيير حالة المرتجع من مستخدم آخر. حدّث الصفحة وحاول مرة أخرى",
+  "This ticket is closed. Open a new ticket to continue.": "هذه التذكرة مغلقة. غيّر حالتها أولًا للرد عليها",
+  "body must not be empty": "اكتب نص الرد أولًا",
 };
+
+/**
+ * Error codes the API returns in the `error` field. Preferred over the prose
+ * message: the wording can change without the UI going back to a generic
+ * "action failed".
+ */
+const errorCodes: Record<string, string> = {
+  CATEGORY_NOT_LEAF: "القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي",
+};
+
+export function arabicErrorCode(code?: string | null): string | undefined {
+  return code ? errorCodes[code] : undefined;
+}
 
 /** Keeps Arabic server messages and translates validation errors for the admin UI. */
 export function arabicErrorMessage(message: unknown, status?: number): string {
@@ -162,6 +195,7 @@ const settings: Record<string, { label: string; description: string }> = {
   shipping_per_volume_rate: { label: "تكلفة الشحن لكل سم³ (ج.م)", description: "تكلفة كل سنتيمتر مكعب في حساب الشحن حسب الحجم." },
   shipping_per_weight_rate: { label: "تكلفة الشحن لكل كجم (ج.م)", description: "تكلفة كل كيلوجرام في حساب الشحن حسب الوزن." },
   shipping_max_cost: { label: "الحد الأقصى للشحن (ج.م)", description: "سقف تكلفة الشحن لمنع الرسوم المفرطة." },
+  platform_bank_details: { label: "حساب المنصة البنكي / إنستاباي", description: "بيانات الحساب بصيغة JSON ‏{bankName, accountName, accountNumber, iban, instapay, notes}. يجب ملؤه قبل التشغيل: إليه تُحوَّل عرابين العملاء وشحن المحافظ وسداد فواتير عمولات الموردين." },
   support_email: { label: "بريد الدعم", description: "بريد دعم العملاء المستخدم في الفواتير والتواصل." },
   supplier_accept_timeout_minutes: { label: "مهلة قبول المورد (دقائق)", description: "مهلة قبول الطلب قبل انتقال النظام إلى المورد التالي تلقائيًا." },
   shipping_class_rates: { label: "أسعار فئات الشحن", description: "أسعار الشحن حسب فئة الصنف والمحافظة." },

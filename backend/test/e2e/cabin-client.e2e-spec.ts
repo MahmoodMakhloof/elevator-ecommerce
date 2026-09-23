@@ -241,8 +241,11 @@ describe('Cabin client (e2e)', () => {
       // Nobody is assigned yet, so nothing is owed to anyone.
       expect(res.body.manufacturerId).toBeNull();
       expect(res.body.assignmentState).toBe('NOT_STARTED');
-      expect(Number(res.body.manufacturerPrice)).toBe(0);
-      expect(Number(res.body.platformMarkup)).toBe(0);
+      // Customer-safe: the factory price and platform markup are never returned.
+      expect(res.body).not.toHaveProperty('manufacturerPrice');
+      expect(res.body).not.toHaveProperty('platformMarkup');
+      expect(res.body).not.toHaveProperty('chainSnapshot');
+      expect(res.body.configSnapshot).not.toHaveProperty('commissionRate');
 
       // DB-verified order + frozen chain + design flipped to SUBMITTED.
       const order = await prisma.cabinOrder.findUnique({ where: { id: res.body.id } });
@@ -302,7 +305,10 @@ describe('Cabin client (e2e)', () => {
       ).body;
 
       await http().get(`${P}/cabin/orders/${order.id}`).set(auth(customerB)).expect(404);
-      await http().get(`${P}/cabin/orders/${order.id}`).set(auth(customerA)).expect(200);
+      const mine = await http().get(`${P}/cabin/orders/${order.id}`).set(auth(customerA)).expect(200);
+      for (const key of ['manufacturerPrice', 'platformMarkup', 'chainSnapshot', 'commissionRate', 'commissionAmount']) {
+        expect(mine.body).not.toHaveProperty(key);
+      }
 
       // listMyOrders scoping
       const listB = await http().get(`${P}/cabin/orders`).set(auth(customerB)).expect(200);

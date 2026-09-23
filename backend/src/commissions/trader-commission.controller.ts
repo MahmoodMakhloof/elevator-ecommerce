@@ -14,7 +14,6 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
-import { CommissionService } from './commission.service';
 import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionInvoiceStatus } from '@prisma/client';
@@ -25,7 +24,6 @@ import { CommissionInvoiceStatus } from '@prisma/client';
 export class TraderCommissionController {
   constructor(
     private prisma: PrismaService,
-    private commissionService: CommissionService,
     private commissionInvoiceService: CommissionInvoiceService,
     private traderLedgerService: TraderLedgerService
   ) {}
@@ -46,59 +44,6 @@ export class TraderCommissionController {
   }
 
   // ============================================
-  // COMMISSION RECORDS ENDPOINTS
-  // ============================================
-
-  /**
-   * Quote the banded platform commission for a supplier price.
-   * Lets the listing form show "سعرك / عمولة المنصة / صافيك" live.
-   */
-  @Get('quote')
-  async quoteCommission(@Query('price') price?: string) {
-    const supplierPrice = Number(price);
-    return this.commissionService.quoteSupplierCommission(
-      Number.isFinite(supplierPrice) ? supplierPrice : 0
-    );
-  }
-
-  /**
-   * Get my commission records
-   */
-  @Get('records')
-  async getMyCommissions(
-    @CurrentUser() user: any,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
-  ) {
-    const traderId = await this.getTraderIdFromUser(user.id);
-
-    return this.commissionService.getTraderCommissionSummary(
-      traderId,
-      startDate ? new Date(startDate) : undefined,
-      endDate ? new Date(endDate) : undefined
-    );
-  }
-
-  /**
-   * Get specific commission record
-   */
-  @Get('records/:id')
-  async getCommissionRecord(
-    @CurrentUser() user: any,
-    @Param('id', ParseUUIDPipe) id: string
-  ) {
-    const traderId = await this.getTraderIdFromUser(user.id);
-    const record = await this.commissionService.getCommissionRecord(id);
-
-    // Ensure trader owns this commission record
-    if (record.traderId !== traderId) {
-      throw new NotFoundException('Commission record not found');
-    }
-
-    return record;
-  }
-
-  // ============================================
   // INVOICES ENDPOINTS
   // ============================================
 
@@ -111,7 +56,10 @@ export class TraderCommissionController {
     @Query('status') status?: CommissionInvoiceStatus
   ) {
     const traderId = await this.getTraderIdFromUser(user.id);
-    return this.commissionInvoiceService.getTraderInvoices(traderId, status);
+    const invoices = await this.commissionInvoiceService.getTraderInvoices(traderId, status);
+    // Supplier-safe: the stored per-order summary carries selling prices and
+    // margin, so the list only exposes what is owed and when.
+    return invoices.map((inv) => this.commissionInvoiceService.toTraderInvoiceSummary(inv));
   }
 
   /**
@@ -127,7 +75,7 @@ export class TraderCommissionController {
       throw new NotFoundException('Invoice not found');
     }
 
-    return invoice;
+    return this.commissionInvoiceService.toTraderInvoiceDetail(invoice);
   }
 
   /**
@@ -147,7 +95,7 @@ export class TraderCommissionController {
       throw new NotFoundException('Invoice not found');
     }
 
-    const pdf = await this.commissionInvoiceService.exportInvoicePDF(id);
+    const pdf = await this.commissionInvoiceService.exportInvoicePDF(id, { forTrader: true });
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${invoice.invoiceNumber}.pdf"`,
@@ -187,33 +135,34 @@ export class TraderCommissionController {
   }
 
   /**
-   * Get my current balance
+   * Where I stand with the platform: what I owe, what I am owed, credit usage,
+   * unpaid invoices and the latest statement lines. No margin or rates.
    */
-  @Get('balance')
-  async getMyBalance(@CurrentUser() user: any) {
+  @Get('position')
+  async getMyPosition(@CurrentUser() user: any) {
     const traderId = await this.getTraderIdFromUser(user.id);
-    return this.traderLedgerService.getTraderBalance(traderId);
+    return this.traderLedgerService.getTraderPosition(traderId);
   }
 
   /**
-   * Get my ledger entries
+   * My statement in neutral wording (DUES_ADDED, DUES_REVERSED, DUES_WAIVED,
+   * INVOICE_PAID, HELD_MONEY_CREDITED, PAYOUT), newest first, paginated.
    */
-  @Get('ledger-entries')
-  async getMyLedgerEntries(
+  @Get('statement')
+  async getMyStatement(
     @CurrentUser() user: any,
     @Query('page') page?: string,
     @Query('limit') limit?: string
   ) {
     const traderId = await this.getTraderIdFromUser(user.id);
-    
-    if (page && limit) {
-      return this.traderLedgerService.getLedgerEntriesPaginated(
-        traderId,
-        parseInt(page),
-        parseInt(limit)
-      );
-    }
-    const limitNum = limit ? parseInt(limit) : 100;
-    return this.traderLedgerService.getLedgerEntries(traderId, limitNum);
+    return this.traderLedgerService.getTraderStatement(
+      traderId,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 50
+    );
   }
+
+  // The old /records, /records/:id, /balance and /ledger-entries routes were
+  // removed: they carried selling prices and margin, and the portal now reads
+  // /position and /statement instead.
 }

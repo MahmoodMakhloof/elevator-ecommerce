@@ -10,6 +10,7 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { SupportService } from "./support.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
+import { CreateTicketMessageDto } from "./dto/create-ticket-message.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -42,6 +43,26 @@ export class SupportController {
   @ApiOperation({ summary: "Get ticket by id" })
   getTicket(@Param("id") id: string, @CurrentUser() user: any) {
     return this.supportService.getTicket(id, user.id, user.role);
+  }
+
+  @Get("tickets/:id/messages")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Ticket conversation, oldest first (owner or admin)" })
+  getMessages(@Param("id") id: string, @CurrentUser() user: any) {
+    return this.supportService.getMessages(id, user.id, user.role);
+  }
+
+  @Post("tickets/:id/messages")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Reply on a ticket (owner or admin); notifies the other side" })
+  addMessage(
+    @Param("id") id: string,
+    @CurrentUser() user: any,
+    @Body() dto: CreateTicketMessageDto,
+  ) {
+    return this.supportService.addMessage(id, user.id, user.role, dto.body);
   }
 
   @Patch("tickets/:id/status")

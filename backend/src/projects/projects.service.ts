@@ -3,8 +3,11 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Logger,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { Prisma } from "@prisma/client";
 import { toDecimal, toNumber, sum } from "../common/money.util";
 import {
@@ -25,6 +28,7 @@ import { evaluateSafeExpression } from "../common/safe-expression";
 import {
   SUPPLIER_PROFILE_SELECT,
   anonymizeOfferForClient,
+  customerProjectOrderView,
   isProjectRevealed,
   maskBomItemForClient,
   maskItemForClient,
@@ -34,9 +38,12 @@ import { resolveItemRef } from "./item-token.util";
 
 @Injectable()
 export class ProjectsService {
+  private readonly logger = new Logger(ProjectsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly matchingService: MatchingService
+    private readonly matchingService: MatchingService,
+    @Optional() private readonly notificationsService?: NotificationsService
   ) {}
 
   /**
@@ -148,6 +155,9 @@ export class ProjectsService {
       offers: project.offers?.map((offer) =>
         revealed ? stripInternalOfferCosts(offer) : anonymizeOfferForClient(offer)
       ),
+      // Order lines are stored at supplier prices; the customer gets the
+      // prices they actually pay, which add up to the order total.
+      projectOrders: project.projectOrders?.map(customerProjectOrderView),
     };
   }
 
@@ -1039,6 +1049,26 @@ export class ProjectsService {
       }
     );
 
+    // Each awarded supplier hears about their new project order.
+    if (this.notificationsService) {
+      for (const projectOrder of createdOrders) {
+        try {
+          await this.notificationsService.create({
+            traderId: projectOrder.traderId,
+            type: "ORDER_CREATED",
+            title: "تمت ترسية مشروع جديد عليك",
+            message: `تم إنشاء طلب المشروع ${projectOrder.orderNumber} لمشروع "${project.name}". برجاء مراجعته وتأكيده.`,
+            link: `/dashboard/project-orders/${projectOrder.id}`,
+            metadata: { projectOrderId: projectOrder.id, projectId: project.id },
+          });
+        } catch (error) {
+          this.logger.error(
+            `Failed to notify trader ${projectOrder.traderId} about project order ${projectOrder.orderNumber}: ${(error as Error).message}`
+          );
+        }
+      }
+    }
+
     const orders = createdOrders.map((projectOrder) => ({
       id: projectOrder.id,
       orderNumber: projectOrder.orderNumber,
@@ -1106,6 +1136,7 @@ export class ProjectsService {
       throw new NotFoundException("Project order not found");
     }
 
-    return project.projectOrders;
+    // Customer-facing: supplier prices and the platform margin never leave here.
+    return project.projectOrders.map(customerProjectOrderView);
   }
 }

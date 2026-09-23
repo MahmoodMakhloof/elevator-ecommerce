@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Category } from "@/lib/types";
+import { arabicName } from "@/lib/i18n";
 
 interface CategorySelectProps {
   value?: string;
@@ -44,7 +45,7 @@ export function CategorySelect({
         <SelectItem value={category.id}>
           {indent}
           {prefix}
-          {category.name}
+          {arabicName(category)}
         </SelectItem>
         {includeSubcategories &&
           category.children &&

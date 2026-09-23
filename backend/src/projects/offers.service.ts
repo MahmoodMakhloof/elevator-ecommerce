@@ -46,27 +46,28 @@ export class OffersService {
     // offer's pricing trail.
     if (project.status === ProjectStatus.ORDERED || project.projectOrders.length > 0) {
       throw new BadRequestException(
-        "Offers cannot be regenerated after the project has been awarded"
+        "مش ممكن إعادة إنشاء العروض بعد ما المشروع اترسّى على مورد."
       );
     }
 
     // Check if BOM is confirmed
     if (!project.bomConfirmedAt) {
       throw new BadRequestException(
-        "BOM must be confirmed before generating offers. Please confirm the BOM first."
+        "أكّد قائمة المواد الأول قبل إنشاء العروض."
       );
     }
 
     const bomItems = project.bomItems;
     if (!bomItems.length) {
-      throw new BadRequestException("Project must have at least one BOM item");
+      throw new BadRequestException("لازم يكون في مادة واحدة على الأقل في قائمة المواد.");
     }
 
     // Check if all BOM items have itemId (new system requirement)
     const itemsWithoutItemId = bomItems.filter(item => !item.itemId);
     if (itemsWithoutItemId.length > 0) {
+      // Arabic: this message is shown to the customer as-is by the projects page.
       throw new BadRequestException(
-        `${itemsWithoutItemId.length} BOM item(s) don't have an item selected. Please select items for all BOM entries.`
+        `في ${itemsWithoutItemId.length} بند في قائمة المواد لسه من غير صنف محدد. اختار صنف من الكتالوج لكل بند قبل إنشاء العروض.`
       );
     }
 

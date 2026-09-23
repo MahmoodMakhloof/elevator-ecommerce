@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formatCurrency } from '../utils'
+import { formatCurrency, formatDate, formatNumber, formatRelativeTime } from '../utils'
 
 // Owner request: "75 ج" not "75.00 ج" anywhere in the system. Intl inserts
 // locale digits and a currency sign, so assert on the digits rather than the
@@ -18,4 +18,44 @@ test('a fractional amount is rounded to a whole pound', () => {
   const out = digits(formatCurrency(1574.6))
   assert.match(out, /1[,٬]?575/)
   assert.doesNotMatch(out, /[.٫]\d/)
+})
+
+test('English money is whole pounds too, with Latin digits', () => {
+  const out = formatCurrency(1574.6, 'en')
+  assert.match(out, /1,575/)
+  assert.match(out, /EGP/)
+  assert.doesNotMatch(out, /\.\d/)
+})
+
+test('Arabic money uses Arabic digits', () => {
+  assert.match(formatCurrency(75, 'ar'), /[٠-٩]/)
+})
+
+test('Prisma Decimal strings and junk are handled', () => {
+  assert.match(formatCurrency('1200.40', 'en'), /1,200/)
+  assert.match(formatCurrency(undefined, 'en'), /0/)
+  assert.match(formatCurrency('not-a-number', 'en'), /0/)
+})
+
+test('formatNumber groups without decimals', () => {
+  assert.equal(formatNumber(12345, 'en'), '12,345')
+})
+
+test('formatDate follows the locale and never prints Invalid Date', () => {
+  const d = '2026-09-16T10:30:00Z'
+  assert.match(formatDate(d, { locale: 'en' }), /2026/)
+  assert.match(digits(formatDate(d, { locale: 'ar' })), /2026/)
+  assert.equal(formatDate('garbage', { locale: 'en' }), '')
+  assert.equal(formatDate(null), '')
+  assert.ok(
+    formatDate(d, { locale: 'en', withTime: true }).length >
+      formatDate(d, { locale: 'en' }).length,
+  )
+})
+
+test('formatRelativeTime uses relative units for recent dates', () => {
+  const now = new Date('2026-09-16T12:00:00Z')
+  assert.match(formatRelativeTime('2026-09-16T11:55:00Z', 'en', now), /5 minutes ago/)
+  assert.match(formatRelativeTime('2026-09-16T09:00:00Z', 'en', now), /3 hours ago/)
+  assert.match(formatRelativeTime('2026-08-01T09:00:00Z', 'en', now), /2026/)
 })

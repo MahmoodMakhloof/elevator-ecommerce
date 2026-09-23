@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { arabicLabel, arabicErrorMessage, arabicSetting, arabicDeletionReason, arabicSystemText } from "../index";
+import { arabicLabel, arabicName, arabicErrorCode, arabicErrorMessage, arabicSetting, arabicDeletionReason, arabicSystemText } from "../index";
 import { formatCurrency, formatDate } from "../../utils";
 
 test("all persisted API enum values have Arabic display labels", () => {
@@ -60,4 +60,19 @@ test("seeded and managed system settings have Arabic titles and descriptions", (
     assert.match(setting.label, /[\u0600-\u06ff]/, key);
     assert.match(setting.description, /[\u0600-\u06ff]/, key);
   }
+});
+
+test("catalog names prefer Arabic and fall back to English", () => {
+  assert.equal(arabicName({ name: "Safety Equipment", nameAr: "معدات السلامة" }), "معدات السلامة");
+  assert.equal(arabicName({ name: "Motors", nameAr: "  " }), "Motors");
+  assert.equal(arabicName(null), "غير متاح");
+});
+
+test("API error codes carry a reason the admin can act on", () => {
+  assert.equal(
+    arabicErrorCode("CATEGORY_NOT_LEAF"),
+    "القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي",
+  );
+  assert.equal(arabicErrorCode("SOMETHING_ELSE"), undefined);
+  assert.equal(arabicErrorCode(undefined), undefined);
 });

@@ -34,6 +34,14 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
+import { formatCurrency } from "@/lib/utils";
+import {
+  capacityLabel,
+  controlTypeLabel,
+  doorTypeLabel,
+  machineTypeLabel,
+  speedLabel,
+} from "@/lib/projects/spec-labels";
 
 type ProjectOrder = {
   id: string;
@@ -41,8 +49,6 @@ type ProjectOrder = {
   status: string;
   total: number;
   currency: string;
-  commissionRate: number;
-  commissionAmount: number;
   createdAt: string;
   items?: Array<{
     id: string;
@@ -292,14 +298,17 @@ export default function ProjectDetailsPage() {
     },
   ];
 
+  // Localized labels, not the stored enum: this page used to print
+  // "Semi_automatic" / "Geared" / "Plc" (capitalize on the raw value) inside an
+  // Arabic page, and the units were English-only.
   const specRows = spec
     ? [
-        { label: t.projectDetails.capacity, value: `${spec.capacityKg} kg` },
-        { label: t.projectDetails.speed, value: `${spec.speedMps} m/s` },
+        { label: t.projectDetails.capacity, value: capacityLabel(spec.capacityKg, locale) },
+        { label: t.projectDetails.speed, value: speedLabel(spec.speedMps, locale) },
         { label: t.projectDetails.stops, value: spec.stops },
-        { label: t.projectDetails.door, value: spec.doorType.toLowerCase() },
-        { label: t.projectDetails.machine, value: spec.machineType.toLowerCase() },
-        { label: t.projectDetails.control, value: spec.controlType.toLowerCase() },
+        { label: t.projectDetails.door, value: doorTypeLabel(spec.doorType, locale) },
+        { label: t.projectDetails.machine, value: machineTypeLabel(spec.machineType, locale) },
+        { label: t.projectDetails.control, value: controlTypeLabel(spec.controlType, locale) },
       ]
     : [];
 
@@ -374,7 +383,7 @@ export default function ProjectDetailsPage() {
                       <p className="text-xs text-ink-foreground/65">
                         {row.label}
                       </p>
-                      <p className="text-sm font-semibold capitalize">
+                      <p className="text-sm font-semibold">
                         {row.value}
                       </p>
                     </div>
@@ -417,7 +426,7 @@ export default function ProjectDetailsPage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {order.orderNumber} •{" "}
-                          {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
+                          {formatCurrency(order.total, locale, order.currency)}
                         </p>
                       </div>
                     </div>
@@ -552,7 +561,7 @@ export default function ProjectDetailsPage() {
                       {t.projectDetails.projectOrder.totalAmount}
                     </p>
                     <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-primary">
-                      {order.total.toLocaleString("en-EG", { maximumFractionDigits: 0 })}
+                      {formatCurrency(order.total, locale, order.currency)}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {order.currency}
@@ -597,10 +606,10 @@ export default function ProjectDetailsPage() {
                                   {item.quantity}
                                 </td>
                                 <td className="px-6 py-4 text-end tabular-nums">
-                                  {item.unitPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
+                                  {formatCurrency(item.unitPrice, locale, order.currency)}
                                 </td>
                                 <td className="px-6 py-4 text-end font-semibold tabular-nums">
-                                  {item.totalPrice.toLocaleString("en-EG", { maximumFractionDigits: 0 })} {order.currency}
+                                  {formatCurrency(item.totalPrice, locale, order.currency)}
                                 </td>
                               </tr>
                             ))}

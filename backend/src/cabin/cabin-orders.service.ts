@@ -12,10 +12,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
-import { CabinAssignmentService } from './cabin-assignment.service';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { gt, round2, toDecimal, toNumber } from '../common/money.util';
+import { CabinAssignmentService, CANCELLATION_PENALTY } from './cabin-assignment.service';
+import {
+  MANUFACTURER_ORDER_INCLUDE,
+  ManufacturerOrderRow,
+  toManufacturerOrderView,
+} from './cabin-manufacturer-view';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -44,6 +49,37 @@ const ORDER_INCLUDE = {
   user: { select: { id: true, name: true, email: true, phone: true } },
   cabinDesign: true,
 } satisfies Prisma.CabinOrderInclude;
+
+/**
+ * A cabin order as its customer may see it. The raw row carries the factory
+ * chain (manufacturer ids + their frozen costs), the accepted factory's price,
+ * the platform markup and the commission fields — none of which the customer
+ * may see. Keeps every field the customer order pages read.
+ */
+export function toCustomerCabinOrderView(order: any) {
+  if (!order) return order;
+  const {
+    manufacturerPrice,
+    platformMarkup,
+    chainSnapshot,
+    commissionRate,
+    commissionAmount,
+    commissionAccrued,
+    depositConfirmedBy,
+    cancelledBy,
+    cancellationOutcome,
+    escalatedAt,
+    user,
+    ...safe
+  } = order;
+  const { commissionRate: _rate, baseAmount: _base, hasFallback: _fallback, ...snapshot } =
+    (order.configSnapshot ?? {}) as Record<string, any>;
+  return {
+    ...safe,
+    configSnapshot: snapshot,
+    user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+  };
+}
 
 @Injectable()
 export class CabinOrdersService {
@@ -193,11 +229,12 @@ export class CabinOrdersService {
     return order;
   }
 
-  private async notifyOrder(order: any, title: string) {
+  /** Tell the customer (their portal) and the admin inbox (userId + traderId null). */
+  private async notifyOrder(order: any, title: string, customerMessage?: string) {
     try {
       const message = `${title} — رقم الطلب ${order.orderNumber}`;
       await Promise.all([
-        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message, link: `/cabin-orders/${order.id}` } }),
+        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}` } }),
         this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}` } }),
       ]);
     } catch (error) {
@@ -206,13 +243,17 @@ export class CabinOrdersService {
   }
 
   // ───────────────── Manufacturer order management ─────────────────
+  //
+  // Every manufacturer read returns toManufacturerOrderView, never the raw row:
+  // the row carries the platform margin and the other chain members' costs.
 
-  listManufacturerOrders(manufacturerId: string, status?: OrderStatus) {
-    return this.prisma.cabinOrder.findMany({
+  async listManufacturerOrders(manufacturerId: string, status?: OrderStatus) {
+    const orders = await this.prisma.cabinOrder.findMany({
       where: { manufacturerId, ...(status ? { status } : {}) },
-      include: ORDER_INCLUDE,
+      include: MANUFACTURER_ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
+    return orders.map((o) => this.assignedView(o));
   }
 
   /**
@@ -226,36 +267,52 @@ export class CabinOrdersService {
     const offers = await this.prisma.cabinOrderAssignment.findMany({
       where: { manufacturerId, status: 'PENDING' },
       orderBy: { assignedAt: 'desc' },
-      include: {
-        cabinOrder: {
-          include: {
-            user: { select: { id: true, name: true, phone: true } },
-            cabinDesign: {
-              include: { selections: { include: { option: { include: { group: true } } } } },
-            },
-          },
-        },
-      },
+      include: { cabinOrder: { include: MANUFACTURER_ORDER_INCLUDE } },
     });
 
-    // The offered price is what THEY are paid, not the customer total — showing
-    // the customer total here would misrepresent the job's value to them.
+    // The offered price is what THEY are paid, not the customer total. Who the
+    // customer is stays hidden until they accept.
     return offers.map((offer) => ({
       offerId: offer.id,
       offeredAt: offer.assignedAt,
       respondBy: offer.timeoutAt,
-      attemptOrder: offer.attemptOrder,
       yourPrice: toNumber(offer.quotedCost),
-      order: offer.cabinOrder,
+      order: toManufacturerOrderView(offer.cabinOrder, {
+        yourPrice: offer.quotedCost,
+        revealCustomer: false,
+      }),
     }));
   }
 
+  /**
+   * One order, as this manufacturer may see it: in full once they have taken it,
+   * or — while it is still only offered to them — without the customer's identity.
+   */
   async getManufacturerOrder(manufacturerId: string, id: string) {
-    const order = await this.prisma.cabinOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
-    if (!order || order.manufacturerId !== manufacturerId) {
-      throw new NotFoundException('Cabin order not found');
+    const order = await this.prisma.cabinOrder.findUnique({ where: { id }, include: MANUFACTURER_ORDER_INCLUDE });
+    if (!order) throw new NotFoundException('Cabin order not found');
+    if (order.manufacturerId === manufacturerId) {
+      return { ...this.assignedView(order), offer: null };
     }
-    return order;
+    if (!order.manufacturerId) {
+      const offer = await this.prisma.cabinOrderAssignment.findFirst({
+        where: { cabinOrderId: id, manufacturerId, status: 'PENDING' },
+      });
+      if (offer) {
+        return {
+          ...toManufacturerOrderView(order, { yourPrice: offer.quotedCost, revealCustomer: false }),
+          offer: { offerId: offer.id, offeredAt: offer.assignedAt, respondBy: offer.timeoutAt },
+        };
+      }
+    }
+    throw new NotFoundException('Cabin order not found');
+  }
+
+  private assignedView(order: ManufacturerOrderRow) {
+    return toManufacturerOrderView(order, {
+      yourPrice: order.manufacturerPrice,
+      revealCustomer: true,
+    });
   }
 
   /** Manufacturer-driven status transition; accrues commission on DELIVERED. */
@@ -293,9 +350,12 @@ export class CabinOrdersService {
     if (next === 'SHIPPED') data.shippedAt = new Date();
     if (next === 'CANCELLED') {
       data.cancellationReason = cancellationReason ?? 'Cancelled by manufacturer';
-      // Record the status we cancelled from — drives the refund vs forfeit policy
-      // for any deposit held in escrow.
       data.cancelledFromStatus = order.status;
+      // A factory walking away from a job it accepted is never the customer's
+      // fault: the deposit always goes back to the customer, and the cancelling
+      // factory can never be paid it. Only an admin can decide on a forfeit.
+      data.cancelledBy = 'MANUFACTURER';
+      data.cancellationOutcome = 'REFUND';
     }
     if (next === 'DELIVERED') {
       data.deliveredAt = new Date();
@@ -311,7 +371,7 @@ export class CabinOrdersService {
     const updated = await this.prisma.cabinOrder.update({
       where: { id },
       data,
-      include: ORDER_INCLUDE,
+      include: MANUFACTURER_ORDER_INCLUDE,
     });
 
     if (next === 'DELIVERED') {
@@ -323,9 +383,34 @@ export class CabinOrdersService {
       }
     }
 
-    const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة', CANCELLED: 'تم إلغاء طلب الكابينة' }[next] || 'تم تحديث طلب الكابينة';
-    await this.notifyOrder(updated, statusLabel);
-    return updated;
+    if (next === 'CANCELLED') {
+      await this.assignmentService.penaliseReliability(manufacturerId, CANCELLATION_PENALTY);
+      const hasDeposit = order.depositStatus === 'CONFIRMED';
+      await this.notifyOrder(
+        updated,
+        'تم إلغاء طلب الكابينة',
+        `اعتذر المصنع عن تنفيذ طلب الكابينة ${order.orderNumber} وتم إلغاؤه.` +
+          (hasDeposit ? ' سيتم رد العربون المدفوع لك بالكامل.' : ''),
+      );
+      if (hasDeposit) {
+        await this.prisma.notification
+          .create({
+            data: {
+              type: 'SYSTEM_ALERT',
+              title: 'مطلوب رد عربون طلب كابينة',
+              message: `المصنع ألغى طلب الكابينة ${order.orderNumber} بعد قبوله. رد العربون (${toNumber(order.depositAmount)} ج) للعميل.`,
+              link: `/dashboard/cabin-orders/${order.id}`,
+            },
+          })
+          .catch((error) =>
+            this.logger.error(`Cabin refund alert failed: ${(error as Error).message}`),
+          );
+      }
+    } else {
+      const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة' }[next as string] || 'تم تحديث طلب الكابينة';
+      await this.notifyOrder(updated, statusLabel);
+    }
+    return this.assignedView(updated);
   }
 
   // ───────────────────── Client order views ─────────────────────
