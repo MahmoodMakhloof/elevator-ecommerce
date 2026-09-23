@@ -7,10 +7,19 @@ describe('elevator faults KB', () => {
     );
   });
 
-  it('maps fault phrasings to categories as a non-empty Arabic string', () => {
+  // The KB is scope guidance only; diagnostic detail lives in the generated guide registry.
+  it('states the scope as a non-empty Arabic string', () => {
     expect(typeof ELEVATOR_FAULTS_KB).toBe('string');
-    expect(ELEVATOR_FAULTS_KB).toContain('صوت عالي');
-    expect(ELEVATOR_FAULTS_KB).toContain('الباب');
+    expect(ELEVATOR_FAULTS_KB).toContain('أدلة الصيانة');
     expect(ELEVATOR_FAULTS_KB.length).toBeGreaterThan(200);
+  });
+
+  it('refuses to turn a single description into a failed part', () => {
+    expect(ELEVATOR_FAULTS_KB).toContain('لا تستنتج قطعة تالفة من وصف واحد');
+  });
+
+  it('puts occupant safety ahead of recommending a product', () => {
+    expect(ELEVATOR_FAULTS_KB).toContain('الاحتجاز');
+    expect(ELEVATOR_FAULTS_KB).toContain('وليست ترشيح منتج');
   });
 });

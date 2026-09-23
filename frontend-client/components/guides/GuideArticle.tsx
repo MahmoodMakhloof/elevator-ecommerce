@@ -1,170 +1,274 @@
 import Link from 'next/link'
-import { Activity, Zap, Cog, GraduationCap, ChevronLeft, ShoppingCart } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import type { MaintenanceGuide, GuideCategory } from '@/content/guides/types'
+import {
+  ChevronLeft,
+  BookOpen,
+  Users,
+  AlertTriangle,
+  ArrowUpRight,
+  Wrench,
+} from 'lucide-react'
+import type { MaintenanceGuide } from '@/content/guides/types'
 import { STEP_TITLES_AR } from '@/content/guides/types'
 import { guideBySlug } from '@/content/guides'
-import { Badge } from '@/components/ui/badge'
-import { toArabicDigits } from '@/lib/utils'
 import { GuideSteps } from './GuideSteps'
 import { SafetyCallout } from './SafetyCallout'
 import { GuideFaq } from './GuideFaq'
 import { RelatedParts } from './RelatedParts'
 import { GuideJsonLd } from './GuideJsonLd'
-import { GuideFlowDiagram } from './GuideFlowDiagram'
-
-const CATEGORY_META: Record<GuideCategory, { label: string; icon: LucideIcon }> = {
-  symptom: { label: 'حسب العَرَض', icon: Activity },
-  electrical: { label: 'عطل كهربائي', icon: Zap },
-  mechanical: { label: 'عطل ميكانيكي', icon: Cog },
-  foundational: { label: 'أساسيات ومرجع', icon: GraduationCap },
+import { GuideConceptDiagram } from './GuideConceptDiagram'
+import { GuideChecklist } from './GuideChecklist'
+import { GuideLocationMap } from './GuideLocationMap'
+const CATEGORIES = {
+  symptom: 'من العَرَض إلى الفحص',
+  electrical: 'الكهرباء والتحكم',
+  mechanical: 'الميكانيكا والسلامة',
+  foundational: 'الاستخدام والمعرفة الأساسية',
 }
 
 export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
-  const related = (guide.relatedGuides ?? []).map(guideBySlug).filter(Boolean) as MaintenanceGuide[]
+  const related = (guide.relatedGuides ?? [])
+    .map(guideBySlug)
+    .filter(Boolean) as MaintenanceGuide[]
   const foundational = guide.category === 'foundational'
-  const cat = CATEGORY_META[guide.category]
-  const CatIcon = cat.icon
-
+  const minutes = Math.max(
+    3,
+    Math.ceil(
+      JSON.stringify([
+        guide.summaryAr,
+        guide.steps,
+        guide.faq,
+        guide.safetyWarnings,
+      ]).split(/\s+/).length / 150,
+    ),
+  )
   return (
-    <div dir="rtl" className="min-h-screen pb-20">
+    <div dir="rtl" className="pb-20">
       <GuideJsonLd guide={guide} />
-
-      {/* ── HEADER BAND ─────────────────────────────────────── */}
-      <header className="relative overflow-hidden bg-ink pb-12 pt-8 text-ink-foreground md:pb-14">
-        <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent to-ink"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -top-24 left-1/3 size-[26rem] rounded-full bg-electric/15 blur-3xl"
-          aria-hidden
-        />
-        <div className="container relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <nav className="mb-5 flex items-center gap-1.5 text-sm text-ink-foreground/55">
-            <Link href="/" className="hover:text-ink-foreground">الرئيسية</Link>
-            <ChevronLeft className="size-3.5" />
-            <Link href="/guides" className="hover:text-ink-foreground">دليل الصيانة</Link>
-            <ChevronLeft className="size-3.5" />
-            <span className="line-clamp-1 text-ink-foreground/85">{cat.label}</span>
-          </nav>
-
-          <Badge variant="electric" className="mb-4 bg-electric/15">
-            <CatIcon className="size-3.5" />
-            {cat.label}
-          </Badge>
-
-          <h1 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight md:text-4xl">
-            {guide.titleAr}
-          </h1>
-
-          <div className="mt-4 max-w-3xl space-y-2">
-            {guide.summaryAr.map((p, i) => (
-              <p key={i} className="leading-8 text-ink-foreground/75">{p}</p>
-            ))}
+      <header className="border-b border-border bg-ink">
+        <div className="container mx-auto grid max-w-6xl items-center gap-7 px-5 py-8 md:grid-cols-[1fr_230px] md:py-12 lg:px-8">
+          <div>
+            <nav
+              aria-label="مسار التنقل"
+              className="mb-7 flex items-center gap-1 text-xs text-muted-foreground"
+            >
+              <Link href="/">الرئيسية</Link>
+              <ChevronLeft className="size-3" />
+              <Link href="/guides" className="text-primary">
+                دليل الصيانة
+              </Link>
+              <ChevronLeft className="size-3" />
+              <span>{CATEGORIES[guide.category]}</span>
+            </nav>
+            <p className="mb-3 text-sm font-semibold text-primary">
+              {CATEGORIES[guide.category]}
+            </p>
+            <h1 className="text-3xl font-bold leading-[1.5] md:text-4xl">
+              {guide.titleAr}
+            </h1>
+            <div className="mt-4 space-y-2">
+              {guide.summaryAr.map((p) => (
+                <p
+                  key={p}
+                  className="text-base leading-8 text-muted-foreground"
+                >
+                  {p}
+                </p>
+              ))}
+            </div>
+            <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted-foreground">
+              <span>{minutes.toLocaleString('ar-EG')} دقائق قراءة</span>
+              <span>
+                تحديث المحتوى:{' '}
+                <time dateTime={guide.updatedAt}>
+                  {new Date(guide.updatedAt + 'T00:00:00Z').toLocaleDateString(
+                    'ar-EG',
+                    {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      timeZone: 'UTC',
+                    },
+                  )}
+                </time>
+              </span>
+              <a
+                href="#guide-sources"
+                className="text-primary underline underline-offset-4"
+              >
+                {guide.sources.length.toLocaleString('ar-EG')} مراجع ونطاق
+                استخدامها
+              </a>
+            </div>
           </div>
+          <GuideLocationMap
+            zone={guide.zone}
+            className="mx-auto w-full max-w-[210px] md:max-w-none"
+          />
         </div>
       </header>
-
-      {/* ── BODY ────────────────────────────────────────────── */}
-      <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* diagnostic-flow diagram (overlaps the header) */}
-        <div className="-mt-6">
-          <GuideFlowDiagram steps={guide.steps} foundational={foundational} />
-        </div>
-
-        <div className="mt-10 grid gap-8 lg:grid-cols-3">
-          {/* main column */}
-          <div className="space-y-10 lg:col-span-2">
-            {!foundational && guide.symptoms.length > 0 && (
+      <div className="container mx-auto max-w-6xl px-5 pt-8 lg:px-8">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_290px]">
+          <article className="min-w-0 space-y-8">
+            <section
+              id="for-owner"
+              className="scroll-mt-28 rounded-2xl border border-primary/20 bg-accent/40 p-6"
+            >
+              <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
+                <Users className="size-5 text-primary" />
+                للعميل والمالك: ماذا تفعل؟
+              </h2>
+              {guide.ownerActions.map((p) => (
+                <p key={p} className="leading-8">
+                  {p}
+                </p>
+              ))}
+            </section>
+            <section className="rounded-2xl border border-destructive/20 bg-destructive-soft p-5">
+              <h2 className="mb-2 flex items-center gap-2 font-bold text-destructive">
+                <AlertTriangle className="size-5" />
+                متى تتوقف عن الاستخدام؟
+              </h2>
+              {guide.stopConditions.map((p) => (
+                <p key={p} className="text-sm leading-8">
+                  {p}
+                </p>
+              ))}
+            </section>
+            {guide.symptoms.length > 0 && (
               <section>
-                <h2 className="mb-3 text-xl font-bold">أعراض العطل</h2>
-                <div className="flex flex-wrap gap-2">
-                  {guide.symptoms.map((s, i) => (
-                    <span
-                      key={i}
-                      className="rounded-lg border border-border bg-card px-3 py-2 text-sm leading-6 text-foreground/90"
+                <h2 className="mb-4 text-xl font-bold">ما الذي قد تلاحظه؟</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {guide.symptoms.map((s) => (
+                    <div
+                      key={s}
+                      className="rounded-xl border border-border bg-card px-4 py-3 text-sm leading-7"
                     >
                       {s}
-                    </span>
+                    </div>
                   ))}
                 </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  الأعراض تساعد في توجيه الفحص؛ لا تثبت تلف مكوّن بعينه.
+                </p>
               </section>
             )}
-
-            <SafetyCallout warnings={guide.safetyWarnings} />
-
-            <section>
-              <h2 className="mb-4 text-xl font-bold">
-                {foundational ? 'الشرح بالتفصيل' : 'خطوات التشخيص والإصلاح'}
+            <GuideConceptDiagram category={guide.category} />
+            <section className="rounded-2xl border border-border bg-card p-6">
+              <h2 className="mb-3 flex items-center gap-2 font-bold">
+                <BookOpen className="size-5 text-primary" />
+                معلومة تستحق التصحيح
               </h2>
+              <p className="leading-8 text-muted-foreground">
+                {guide.correctionAr}
+              </p>
+            </section>
+            <section id="technical-guide" className="scroll-mt-28">
+              <h2 className="flex items-center gap-2 text-xl font-bold">
+                <Wrench className="size-5 text-primary" />
+                {foundational
+                  ? 'الدليل بالتفصيل'
+                  : 'للفني المؤهل: مسار الفحص والمعالجة'}
+              </h2>
+              <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                {foundational
+                  ? 'افهم المسؤوليات وحدود التدخل قبل اتخاذ أي إجراء.'
+                  : 'هذه محاور مراجعة وليست تعليمات تنفيذ مستقلة. قيم الضبط وإجراءات الاختبار مرجعها دليل الطراز والمخطط والكود المحلي.'}
+              </p>
+              <SafetyCallout warnings={guide.safetyWarnings} />
               <GuideSteps steps={guide.steps} />
             </section>
-
-            <RelatedParts keywords={guide.relatedPartKeywords ?? guide.keywords} />
             <GuideFaq faq={guide.faq} />
-          </div>
-
-          {/* sticky sidebar */}
-          <aside className="lg:col-span-1">
-            <div className="space-y-5 lg:sticky lg:top-24">
-              <nav className="rounded-xl border border-border bg-card p-4">
-                <div className="mb-2 text-sm font-bold">محتويات الدليل</div>
-                <ul className="space-y-0.5 text-sm">
-                  {guide.steps.map((s, i) => (
-                    <li key={s.key}>
-                      <a
-                        href={`#step-${s.key}`}
-                        className="flex items-center gap-2 rounded px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            <section
+              id="guide-sources"
+              className="scroll-mt-28 rounded-2xl border border-border bg-card p-6"
+            >
+              <h2 className="mb-3 text-xl font-bold">
+                المراجع وحدود هذا الدليل
+              </h2>
+              <p className="mb-5 text-sm leading-7 text-muted-foreground">
+                مراجعة مكتبية للمعلومات العامة؛ لا تمثل اعتماداً هندسياً للموقع.
+                المصادر الخاصة بطراز معين أمثلة مرجعية، ولا تُنقل إعداداتها إلى
+                طراز آخر. تعليمات المصنع والجهة المختصة مقدّمة عند التطبيق.
+              </p>
+              <ul className="space-y-5">
+                {guide.sources.map((s) => (
+                  <li key={s.url}>
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                    >
+                      {s.title}
+                      <ArrowUpRight className="size-4 shrink-0" />
+                      <span className="sr-only">يفتح في نافذة جديدة</span>
+                    </a>
+                    <p className="mt-1 text-xs leading-6 text-muted-foreground">
+                      {s.scope}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            {guide.relatedPartCategories.length > 0 && (
+              <RelatedParts
+                keywords={guide.relatedPartKeywords ?? guide.keywords}
+              />
+            )}
+          </article>
+          <aside className="space-y-5 lg:sticky lg:top-24 print:hidden">
+            <nav
+              aria-label="محتويات المقال"
+              className="rounded-2xl border border-border bg-card p-5"
+            >
+              <h2 className="mb-3 font-bold">في هذا الدليل</h2>
+              <a href="#for-owner" className="block py-2 text-sm text-primary">
+                التصرف الآمن للعميل
+              </a>
+              {guide.steps.map((s, i) => (
+                <a
+                  key={s.key}
+                  href={`#step-${s.key}`}
+                  className="flex gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground hover:bg-muted"
+                >
+                  <span className="text-primary">
+                    {(i + 1).toLocaleString('ar-EG')}
+                  </span>
+                  {s.titleAr ?? STEP_TITLES_AR[s.key]}
+                </a>
+              ))}
+              <a
+                href="#guide-sources"
+                className="block py-2 text-sm text-primary"
+              >
+                المراجع وحدود التطبيق
+              </a>
+            </nav>
+            {!foundational && <GuideChecklist />}
+            {related.length > 0 && (
+              <section className="rounded-2xl border border-border bg-card p-5">
+                <h2 className="mb-3 font-bold">أكمل الصورة</h2>
+                <ul className="space-y-3">
+                  {related.map((g) => (
+                    <li key={g.slug}>
+                      <Link
+                        className="flex items-start gap-1 text-sm leading-6 text-primary hover:underline"
+                        href={`/guides/${encodeURIComponent(g.slug)}`}
                       >
-                        <span className="font-bold text-electric">{toArabicDigits(i + 1)}</span>
-                        {s.titleAr ?? STEP_TITLES_AR[s.key]}
-                      </a>
+                        <ChevronLeft className="mt-1 size-4 shrink-0" />
+                        {g.titleAr}
+                      </Link>
                     </li>
                   ))}
                 </ul>
-              </nav>
-
-              {related.length > 0 && (
-                <div className="rounded-xl border border-border bg-card p-4">
-                  <div className="mb-2 text-sm font-bold">أدلّة مرتبطة</div>
-                  <ul className="space-y-1.5 text-sm">
-                    {related.map((g) => (
-                      <li key={g.slug}>
-                        <Link
-                          href={`/guides/${encodeURIComponent(g.slug)}`}
-                          className="flex items-start gap-1 text-electric hover:underline"
-                        >
-                          <ChevronLeft className="mt-1 size-3.5 shrink-0" />
-                          <span className="line-clamp-1">{g.titleAr}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <Link
-                href="/items"
-                className="group relative block overflow-hidden rounded-xl border border-border bg-ink p-4 text-ink-foreground"
-              >
-                <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
-                <div className="relative z-10">
-                  <div className="flex items-center gap-2 font-bold">
-                    <ShoppingCart className="size-4 text-electric" />
-                    قطع غيار المصاعد
-                  </div>
-                  <p className="mt-1 text-xs leading-6 text-ink-foreground/65">
-                    من موردين معتمدين — بسعر وتوفّر واضح.
-                  </p>
-                  <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-electric">
-                    تصفّح المتجر
-                    <ChevronLeft className="size-4 transition-transform group-hover:-translate-x-1" />
-                  </span>
-                </div>
-              </Link>
-            </div>
+              </section>
+            )}
+            <Link
+              href="/guides"
+              className="block rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground"
+            >
+              العودة إلى مكتبة الأدلة
+            </Link>
           </aside>
         </div>
       </div>

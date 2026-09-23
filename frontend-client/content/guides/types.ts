@@ -8,15 +8,28 @@ export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number]
 
 export type GuideCategory = 'electrical' | 'mechanical' | 'foundational' | 'symptom'
 
+// Where the subject of the guide physically lives. Drives the location diagram.
+export const GUIDE_ZONES = ['machine', 'controller', 'shaft', 'cabin', 'landing', 'system'] as const
+export type GuideZone = (typeof GUIDE_ZONES)[number]
+
+export const ZONE_LABELS_AR: Record<GuideZone, string> = {
+  machine: 'حيّز الماكينة',
+  controller: 'لوحة التحكم',
+  shaft: 'البئر ومسار الحركة',
+  cabin: 'الكابينة',
+  landing: 'باب الدور',
+  system: 'المنظومة كاملة',
+}
+
 export const STEP_KEYS = ['identify', 'isolate', 'cause', 'repair', 'follow_up'] as const
 export type StepKey = (typeof STEP_KEYS)[number]
 
 export const STEP_TITLES_AR: Record<StepKey, string> = {
-  identify: 'تحديد العطل',
-  isolate: 'حصر العطل',
-  cause: 'سبب العطل',
-  repair: 'إصلاح العطل',
-  follow_up: 'متابعة العطل',
+  identify: 'وصف الحالة',
+  isolate: 'محاور الفحص',
+  cause: 'الأسباب المحتملة',
+  repair: 'مسار المعالجة',
+  follow_up: 'التحقق والتوثيق',
 }
 
 export type GuideList = { intro?: string; ordered?: boolean; items: string[] }
@@ -33,6 +46,7 @@ export type FaqItem = { q: string; a: string }
 export type MaintenanceGuide = {
   slug: string                          // Arabic, URL segment, e.g. 'الأوفرلود'
   category: GuideCategory
+  zone: GuideZone                       // where it sits in the elevator
   titleAr: string                       // H1
   metaTitleAr: string                   // <title>
   metaDescriptionAr: string             // 150–160 chars
@@ -42,6 +56,10 @@ export type MaintenanceGuide = {
   symptoms: string[]                    // أعراض العطل (feeds chatbot + FAQ)
   steps: GuideStep[]                    // exactly the 5 STEP_KEYS, in order
   safetyWarnings: string[]              // rendered as callouts; ALWAYS >= 1
+  ownerActions: string[]
+  stopConditions: string[]
+  correctionAr: string
+  sources: { title: string; url: string; scope: string }[]
   relatedPartCategories: CatalogCategory[]
   relatedPartKeywords?: string[]        // search terms to surface parts
   faq: FaqItem[]
@@ -72,10 +90,19 @@ export function validateGuides(guides: MaintenanceGuide[]): void {
       if (!(s.body?.length) && !s.list) throw new Error(`${g.slug}: step ${s.key} is empty`)
     })
     if (g.safetyWarnings.length < 1) throw new Error(`${g.slug}: needs >=1 safety warning`)
+    if (!g.ownerActions?.length || !g.stopConditions?.length || !g.correctionAr?.trim())
+      throw new Error(`${g.slug}: missing audience guidance or review note`)
+    if (!g.sources?.length || g.sources.some(s => !s.title.trim() || !s.scope.trim() || !s.url.startsWith('https://')))
+      throw new Error(`${g.slug}: needs scoped HTTPS sources`)
+    if (!(GUIDE_ZONES as readonly string[]).includes(g.zone))
+      throw new Error(`${g.slug}: invalid zone "${g.zone}"`)
     if (g.metaDescriptionAr.length < 80 || g.metaDescriptionAr.length > 180)
       throw new Error(`${g.slug}: metaDescriptionAr length ${g.metaDescriptionAr.length} out of 80–180`)
     for (const c of g.relatedPartCategories)
       if (!(CATALOG_CATEGORIES as readonly string[]).includes(c))
         throw new Error(`${g.slug}: invalid category "${c}"`)
   }
+  for (const g of guides)
+    for (const related of g.relatedGuides ?? [])
+      if (!slugs.has(related)) throw new Error(`${g.slug}: unknown related guide ${related}`)
 }

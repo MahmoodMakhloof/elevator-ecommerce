@@ -150,6 +150,12 @@ describe('ChatToolsService', () => {
   });
 
   describe('getMaintenanceGuide', () => {
+    it('returns passenger-first entrapment advice with the reviewed sources', () => {
+      const guide = service.getMaintenanceGuide({ slug: 'المصعد-يقف-بين-الأدوار' });
+      expect(guide?.ownerActions.join(' ')).toContain('دون محاولة خروج ذاتي');
+      expect(guide?.steps[0].body?.join(' ')).toContain('ابدأ بالتواصل مع الركاب');
+      expect(guide?.sources.length).toBeGreaterThan(0);
+    });
     it('returns full guide entry by slug', () => {
       const res = service.getMaintenanceGuide({ slug: 'الأوفرلود' });
       expect(res).toBeTruthy();
