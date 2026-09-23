@@ -12,6 +12,11 @@ import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { getSiteConfig } from "@/lib/site-config";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
 import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
+import { Analytics, AnalyticsNoScript } from "@/components/analytics/Analytics";
+import {
+  BING_SITE_VERIFICATION,
+  GOOGLE_SITE_VERIFICATION,
+} from "@/lib/analytics/config";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const tajawal = Tajawal({
@@ -67,6 +72,20 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
+  // Search Console / Bing ownership proof. Both are env-driven and omitted
+  // entirely when unset, so no empty <meta> is ever rendered.
+  ...(GOOGLE_SITE_VERIFICATION || BING_SITE_VERIFICATION
+    ? {
+        verification: {
+          ...(GOOGLE_SITE_VERIFICATION
+            ? { google: GOOGLE_SITE_VERIFICATION }
+            : {}),
+          ...(BING_SITE_VERIFICATION
+            ? { other: { "msvalidate.01": BING_SITE_VERIFICATION } }
+            : {}),
+        },
+      }
+    : {}),
 };
 
 export default async function RootLayout({
@@ -103,8 +122,10 @@ export default async function RootLayout({
               "(function(){try{var raw=localStorage.getItem('montra-theme');if(!raw)return;var dark=raw==='dark';try{var p=JSON.parse(raw);dark=!!(p&&p.state&&p.state.theme==='dark');}catch(e){}if(dark)document.documentElement.classList.add('dark');}catch(e){}})();",
           }}
         />
+        <Analytics />
       </head>
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
+        <AnalyticsNoScript />
         <SiteJsonLd config={siteConfig} />
         <SiteConfigProvider config={siteConfig}>
         <AppProvider>

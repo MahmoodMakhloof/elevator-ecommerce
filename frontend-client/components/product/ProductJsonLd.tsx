@@ -23,6 +23,28 @@ export function ProductJsonLd({ item }: { item: Item }) {
   const priced = !isUnpriced(item);
   const inStock = item.stockAvailability?.isAvailable;
 
+  /**
+   * Real specification data, surfaced to Google as PropertyValue pairs.
+   *
+   * `specifications` is already on the Item model but was never marked up, so
+   * whatever spec data the catalogue holds was invisible to search. This is
+   * the schema half of the thin-content fix: as the catalogue gains real
+   * specs, the structured data gets richer without further code changes.
+   *
+   * Nothing is invented — an item with no specifications emits no
+   * additionalProperty at all.
+   */
+  const specs = item.specifications ?? {};
+  const additionalProperty = Object.entries(specs)
+    .filter(([name, value]) =>
+      Boolean(name?.trim()) && value !== null && value !== undefined && String(value).trim() !== "",
+    )
+    .map(([name, value]) => ({
+      "@type": "PropertyValue",
+      name,
+      value: String(value),
+    }));
+
   const product: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -35,13 +57,27 @@ export function ProductJsonLd({ item }: { item: Item }) {
     ...(images.length ? { image: images } : {}),
     ...(item.brand ? { brand: { "@type": "Brand", name: item.brand } } : {}),
     ...(categoryName ? { category: categoryName } : {}),
+    ...(additionalProperty.length ? { additionalProperty } : {}),
   };
 
   if (priced) {
+    /**
+     * Google drops an offer whose price has no stated validity, so quote a
+     * rolling 30-day window. Prices are recomputed by the pricing engine on
+     * every request; this is a crawl-freshness hint, not a price guarantee.
+     */
+    const priceValidUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
     product.offers = {
       "@type": "Offer",
       priceCurrency: "EGP",
       price: Number(item.finalPrice || 0).toFixed(2),
+      priceValidUntil,
+      // Spare parts are sold new; Google treats a missing condition as
+      // ambiguous and suppresses the merchant listing.
+      itemCondition: "https://schema.org/NewCondition",
       availability: inStock
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
