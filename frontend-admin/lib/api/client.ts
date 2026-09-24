@@ -894,6 +894,9 @@ class ApiClient {
     titleAr?: string;
     description?: string;
     descriptionAr?: string;
+    eyebrow?: string;
+    eyebrowAr?: string;
+    services?: string[];
     image: string;
     link?: string;
     order?: number;
@@ -910,6 +913,9 @@ class ApiClient {
       titleAr?: string;
       description?: string;
       descriptionAr?: string;
+      eyebrow?: string;
+      eyebrowAr?: string;
+      services?: string[];
       image?: string;
       link?: string;
       order?: number;

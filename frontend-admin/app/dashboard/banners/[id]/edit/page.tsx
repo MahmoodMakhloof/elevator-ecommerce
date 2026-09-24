@@ -12,6 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  BANNER_SERVICES,
+  BannerEyebrowFields,
+  BannerHeroPreview,
+  BannerServicesPicker,
+  toBannerServices,
+} from "@/components/banners/BannerHeroFields";
 import { apiClient } from "@/lib/api/client";
 import { Banner } from "@/lib/types";
 import { toast } from "react-hot-toast";
@@ -22,6 +29,9 @@ const bannerSchema = z.object({
   titleAr: z.string().optional(),
   description: z.string().optional(),
   descriptionAr: z.string().optional(),
+  eyebrow: z.string().optional(),
+  eyebrowAr: z.string().optional(),
+  services: z.array(z.enum(BANNER_SERVICES)),
   image: z.string().min(1, "الصورة مطلوبة"),
   link: z.string().url("الرابط غير صالح").optional().or(z.literal("")),
   order: z.number().int().min(0).optional(),
@@ -60,6 +70,7 @@ export default function EditBannerPage() {
   });
 
   const isActive = watch("isActive");
+  const services = watch("services") ?? [];
 
   useEffect(() => {
     if (id) {
@@ -76,6 +87,9 @@ export default function EditBannerPage() {
       setValue("titleAr", data.titleAr || "");
       setValue("description", data.description || "");
       setValue("descriptionAr", data.descriptionAr || "");
+      setValue("eyebrow", data.eyebrow || "");
+      setValue("eyebrowAr", data.eyebrowAr || "");
+      setValue("services", toBannerServices(data.services));
       setValue("link", data.link || "");
       setValue("order", data.order || 0);
       setValue("isActive", data.isActive);
@@ -167,6 +181,9 @@ export default function EditBannerPage() {
         titleAr: data.titleAr,
         description: data.description,
         descriptionAr: data.descriptionAr,
+        eyebrow: data.eyebrow,
+        eyebrowAr: data.eyebrowAr,
+        services: data.services,
         image: imageUrl,
         link: data.link || undefined,
         order: data.order,
@@ -218,6 +235,11 @@ export default function EditBannerPage() {
               <CardTitle>بيانات البانر</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <BannerEyebrowFields
+                eyebrow={register("eyebrow")}
+                eyebrowAr={register("eyebrowAr")}
+              />
+
               <div className="space-y-2">
                 <Label htmlFor="title">العنوان *</Label>
                 <Input
@@ -275,6 +297,11 @@ export default function EditBannerPage() {
                   </p>
                 )}
               </div>
+
+              <BannerServicesPicker
+                value={services}
+                onChange={(next) => setValue("services", next, { shouldDirty: true })}
+              />
 
               <div className="space-y-2">
                 <Label htmlFor="link">رابط الوجهة</Label>
@@ -392,6 +419,21 @@ export default function EditBannerPage() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>معاينة البانر</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <BannerHeroPreview
+              image={imagePreview}
+              eyebrow={watch("eyebrowAr") || watch("eyebrow")}
+              title={watch("titleAr") || watch("title")}
+              description={watch("descriptionAr") || watch("description")}
+              services={services}
+            />
+          </CardContent>
+        </Card>
 
         <div className="flex items-center justify-end gap-4 mt-6">
           <Button type="button" variant="outline" asChild>

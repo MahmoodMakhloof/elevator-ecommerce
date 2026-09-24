@@ -1,7 +1,6 @@
 "use client";
 
-import { HeroBannerSlider } from "@/components/home/HeroBannerSlider";
-import { HeroSection } from "@/components/home/sections/HeroSection";
+import { HomeHero, type HeroBanner } from "@/components/home/HomeHero";
 import { CategoriesSection } from "@/components/home/sections/CategoriesSection";
 import { InstallationSection } from "@/components/home/sections/InstallationSection";
 import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSection";
@@ -11,13 +10,7 @@ import { FinalCtaSection } from "@/components/home/sections/FinalCtaSection";
 import type { Item } from "@/lib/types";
 
 interface HomeContentProps {
-  banners: Array<{
-    id: string;
-    title: string;
-    description?: string;
-    image: string;
-    link?: string;
-  }>;
+  banners: HeroBanner[];
   featuredItems: Item[];
 }
 
@@ -32,8 +25,7 @@ interface HomeContentProps {
 export function HomeContent({ banners, featuredItems }: HomeContentProps) {
   return (
     <div className="bg-background">
-      {banners.length > 0 && <HeroBannerSlider banners={banners} />}
-      <HeroSection />
+      <HomeHero banners={banners} />
       <CategoriesSection />
       <InstallationSection />
       <CabinShowcaseSection />

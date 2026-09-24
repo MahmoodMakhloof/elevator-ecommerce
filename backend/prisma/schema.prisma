@@ -1157,8 +1157,14 @@ model Banner {
   titleAr       String?
   description   String?  @db.Text
   descriptionAr String?  @db.Text
+  // Small line above the title (e.g. "الطريقة الذكية").
+  eyebrow       String?
+  eyebrowAr     String?
   image         String
   link          String?
+  // Ordered BannerService keys shown as entry cards under the hero search.
+  // NULL = never configured → the client falls back to its default trio.
+  services      Json?
   order         Int      @default(0)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())

@@ -31,6 +31,25 @@ describe('BannersService', () => {
     });
   });
 
+  describe('hero config', () => {
+    it('persists eyebrow and the ordered services list on create', async () => {
+      prisma.banner.create.mockResolvedValue({ id: 'b1' });
+      await service.create({
+        title: 'T',
+        image: 'i',
+        eyebrowAr: 'الطريقة الذكية',
+        services: ['MAINTENANCE', 'PARTS'],
+      } as any);
+
+      expect(prisma.banner.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          eyebrowAr: 'الطريقة الذكية',
+          services: ['MAINTENANCE', 'PARTS'],
+        }),
+      });
+    });
+  });
+
   describe('findAll', () => {
     it('filters to active banners when activeOnly=true', async () => {
       prisma.banner.findMany.mockResolvedValue([]);

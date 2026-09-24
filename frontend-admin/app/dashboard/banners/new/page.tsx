@@ -12,6 +12,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  BANNER_SERVICES,
+  DEFAULT_BANNER_SERVICES,
+  BannerEyebrowFields,
+  BannerHeroPreview,
+  BannerServicesPicker,
+  toBannerServices,
+} from "@/components/banners/BannerHeroFields";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { ArrowLeft, Save, Upload, X } from "lucide-react";
@@ -22,6 +30,9 @@ const bannerSchema = z
     titleAr: z.string().optional(),
     description: z.string().optional(),
     descriptionAr: z.string().optional(),
+    eyebrow: z.string().optional(),
+    eyebrowAr: z.string().optional(),
+    services: z.array(z.enum(BANNER_SERVICES)),
     image: z.string().optional(),
     link: z.string().url("الرابط غير صالح").optional().or(z.literal("")),
     order: z.number().int().min(0).optional(),
@@ -66,10 +77,12 @@ export default function NewBannerPage() {
     defaultValues: {
       isActive: true,
       order: 0,
+      services: DEFAULT_BANNER_SERVICES,
     },
   });
 
   const isActive = watch("isActive");
+  const services = watch("services") ?? [];
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -139,6 +152,9 @@ export default function NewBannerPage() {
         titleAr: data.titleAr,
         description: data.description,
         descriptionAr: data.descriptionAr,
+        eyebrow: data.eyebrow,
+        eyebrowAr: data.eyebrowAr,
+        services: data.services,
         image: imageUrl,
         link: data.link || undefined,
         order: data.order,
@@ -182,6 +198,11 @@ export default function NewBannerPage() {
               <CardTitle>بيانات البانر</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <BannerEyebrowFields
+                eyebrow={register("eyebrow")}
+                eyebrowAr={register("eyebrowAr")}
+              />
+
               <div className="space-y-2">
                 <Label htmlFor="title">العنوان *</Label>
                 <Input
@@ -239,6 +260,11 @@ export default function NewBannerPage() {
                   </p>
                 )}
               </div>
+
+              <BannerServicesPicker
+                value={services}
+                onChange={(next) => setValue("services", next, { shouldDirty: true })}
+              />
 
               <div className="space-y-2">
                 <Label htmlFor="link">رابط الوجهة</Label>
@@ -350,6 +376,21 @@ export default function NewBannerPage() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>معاينة البانر</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <BannerHeroPreview
+              image={imagePreview}
+              eyebrow={watch("eyebrowAr") || watch("eyebrow")}
+              title={watch("titleAr") || watch("title")}
+              description={watch("descriptionAr") || watch("description")}
+              services={services}
+            />
+          </CardContent>
+        </Card>
 
         <div className="flex items-center justify-end gap-4 mt-6">
           <Button type="button" variant="outline" asChild>

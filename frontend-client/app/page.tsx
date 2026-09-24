@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
+import type { HeroBanner } from "@/components/home/HomeHero";
 import { fetchFromApi } from "@/lib/api/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
@@ -31,13 +32,6 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
-interface BannerData {
-  id: string;
-  title: string;
-  description?: string;
-  image: string;
-  link?: string;
-}
 
 /**
  * Fetch a homepage section, degrading to a fallback if the API fails.
@@ -55,7 +49,7 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 
 async function getData() {
   const [bannersResponse, featuredItemsResponse] = await Promise.all([
-    safeFetch<{ data?: BannerData[] } | BannerData[]>("/banners", []),
+    safeFetch<{ data?: HeroBanner[] } | HeroBanner[]>("/banners?activeOnly=true", []),
     safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
       "/client/items?limit=8&featured=true",
       { items: [], total: 0, page: 1, limit: 8 },

@@ -246,6 +246,10 @@ export interface Banner {
   titleAr?: string;
   description?: string;
   descriptionAr?: string;
+  eyebrow?: string | null;
+  eyebrowAr?: string | null;
+  /** Ordered service keys; null on banners saved before hero config existed. */
+  services?: string[] | null;
   image: string;
   link?: string;
   isActive: boolean;

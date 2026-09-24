@@ -143,6 +143,44 @@ describe('Banners (e2e)', () => {
       const db = await getPrisma(app).banner.findUnique({ where: { id: res.body.id } });
       expect(db).not.toBeNull();
     });
+
+    it('400: unknown service key is rejected', async () => {
+      await http()
+        .post(`${P}/banners`)
+        .set(auth(admin))
+        .send({ ...valid, services: ['PARTS', 'SPACESHIP'] })
+        .expect(400);
+    });
+
+    it('400: duplicate service keys are rejected', async () => {
+      await http()
+        .post(`${P}/banners`)
+        .set(auth(admin))
+        .send({ ...valid, services: ['PARTS', 'PARTS'] })
+        .expect(400);
+    });
+
+    it('201: persists eyebrow and services in the chosen order', async () => {
+      const res = await http()
+        .post(`${P}/banners`)
+        .set(auth(admin))
+        .send({
+          ...valid,
+          eyebrowAr: 'الطريقة الذكية',
+          services: ['MAINTENANCE', 'CABIN', 'PARTS'],
+        })
+        .expect(201);
+
+      expect(res.body).toMatchObject({
+        eyebrowAr: 'الطريقة الذكية',
+        services: ['MAINTENANCE', 'CABIN', 'PARTS'],
+      });
+    });
+
+    it('201: services stays null when omitted (client falls back to its default)', async () => {
+      const res = await http().post(`${P}/banners`).set(auth(admin)).send(valid).expect(201);
+      expect(res.body.services).toBeNull();
+    });
   });
 
   describe('PATCH /banners/:id (admin only)', () => {

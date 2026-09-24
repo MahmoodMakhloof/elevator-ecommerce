@@ -1,6 +1,16 @@
-import { IsString, IsOptional, IsUrl, IsInt, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsUrl,
+  IsInt,
+  IsBoolean,
+  IsArray,
+  IsIn,
+  ArrayUnique,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
+import { BANNER_SERVICES, BannerService } from '../banner-services';
 
 export class CreateBannerDto {
   @ApiProperty({ description: 'Banner title' })
@@ -21,6 +31,27 @@ export class CreateBannerDto {
   @IsOptional()
   @IsString()
   descriptionAr?: string;
+
+  @ApiPropertyOptional({ description: 'Small line above the title' })
+  @IsOptional()
+  @IsString()
+  eyebrow?: string;
+
+  @ApiPropertyOptional({ description: 'Small line above the title in Arabic' })
+  @IsOptional()
+  @IsString()
+  eyebrowAr?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ordered service entry cards shown under the hero search',
+    enum: BANNER_SERVICES,
+    isArray: true,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(BANNER_SERVICES, { each: true })
+  services?: BannerService[];
 
   @ApiProperty({ description: 'Banner image URL' })
   @IsString()
