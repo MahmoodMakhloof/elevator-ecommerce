@@ -20,7 +20,6 @@ import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
-import { ValuePillars } from "@/components/shared/ValuePillars";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
@@ -460,9 +459,6 @@ function ItemsContent({
             : `${total.toLocaleString()} ${total === 1 ? "product" : "products"} available`}
         </p>
       </div>
-
-      {/* Value pillars — trust strip for the public catalog */}
-      <ValuePillars />
 
       {/* Top toolbar: search + sort + view toggle */}
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center">

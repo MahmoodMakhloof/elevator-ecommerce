@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Rotate3d } from "lucide-react";
+import { ArrowRight, BadgeCheck, Ruler, Rotate3d, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
 import { CABIN_PRESETS } from "@/components/home/cabinPresets";
@@ -92,6 +92,39 @@ export function CabinShowcaseSection() {
               )}
             />
 
+            <ul className="flex flex-col gap-3">
+              {[
+                {
+                  icon: Ruler,
+                  text: L(
+                    "ابدأ من كابينة جاهزة وعدّل فيها، أو حدّد مقاساتك وخاماتك من الصفر.",
+                    "Start from a ready-made cabin or set your own dimensions and materials.",
+                  ),
+                },
+                {
+                  icon: Tag,
+                  text: L(
+                    "السعر بيتحدث تلقائيًا مع كل اختيار، من غير ما تستنى عرض سعر.",
+                    "The price updates with every choice — no waiting for a quote.",
+                  ),
+                },
+                {
+                  icon: BadgeCheck,
+                  text: L(
+                    "إحنا بنختار المصنع اللي هينفّذ، وسعرك ومعادك ثابتين.",
+                    "We pick the factory that builds it, and your price and date stay fixed.",
+                  ),
+                },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-3 text-sm text-foreground">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  <span className="leading-relaxed">{text}</span>
+                </li>
+              ))}
+            </ul>
+
             <div className="flex flex-col gap-3">
               <span className="text-sm font-medium text-muted-foreground">
                 {L("جرّب تشطيب:", "Try a finish:")}
@@ -128,10 +161,10 @@ export function CabinShowcaseSection() {
           </motion.div>
 
           {/* Stage — on top on mobile, the end side on desktop. */}
-          <div className="order-first mx-auto w-full max-w-md lg:order-none lg:max-w-lg">
+          <div className="order-first mx-auto w-full max-w-sm lg:order-none lg:max-w-md">
             <div
               ref={stage}
-              className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-border bg-gradient-to-b from-surface via-background to-surface"
+              className="relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-gradient-to-b from-surface via-background to-surface"
             >
               {near ? <HomeCabinShowcase preset={preset} autoRotate={!reducedMotion} /> : <StageSkeleton />}
               <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
