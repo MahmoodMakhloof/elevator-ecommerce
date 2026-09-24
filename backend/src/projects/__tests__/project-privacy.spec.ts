@@ -47,12 +47,12 @@ describe('project-privacy', () => {
       category: { id: 'cat-1', name: 'Traction Machines', nameAr: 'ماكينات جر' },
     };
 
-    it('drops brand, description, specifications and images', () => {
+    it('drops brand, description and specifications; keeps one catalog image', () => {
       const masked = maskItemForClient(item);
       expect(masked.brand).toBeUndefined();
       expect(masked.description).toBeUndefined();
       expect((masked as any).specifications).toBeUndefined();
-      expect((masked as any).images).toBeUndefined();
+      expect((masked as any).images).toEqual(['a.jpg']);
       expect(masked.masked).toBe(false);
     });
 

@@ -86,6 +86,9 @@ export function maskItemForClient(
       : undefined,
     name: item.name || genericName || item.category?.name || "Unspecified item",
     nameAr: item.nameAr || item.category?.nameAr || null,
+    // The catalog photo is public on the product page already; one is enough
+    // to recognise the part on the BOM and the printed sheet.
+    images: Array.isArray(item.images) ? item.images.slice(0, 1) : [],
     masked: false,
   };
 }

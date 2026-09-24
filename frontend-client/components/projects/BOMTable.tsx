@@ -31,6 +31,31 @@ interface BOMTableProps {
 
 const BOM_UNITS: BOMUnit[] = ["PCS", "SET", "M", "KG"];
 
+function firstImage(item?: Item): string | undefined {
+  return Array.isArray(item?.images) && item.images.length > 0 ? item.images[0] : undefined;
+}
+
+/** Catalog photo of the line's part; falls back to a neutral part icon. */
+function ItemThumb({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground">
+        <Package className="size-5" />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="size-14 shrink-0 rounded-md border border-border bg-white object-contain p-1"
+    />
+  );
+}
+
 export function BOMTable({
   items,
   projectId,
@@ -252,11 +277,9 @@ export function BOMTable({
                           />
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2.5 font-medium">
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
-                            <Package className="size-4" />
-                          </span>
-                          <span>
+                        <div className="flex items-center gap-3 font-medium">
+                          <ItemThumb src={firstImage(item.item)} />
+                          <span className="line-clamp-2 min-w-[10rem]">
                             {(locale === "ar" ? item.item?.nameAr || item.item?.name : item.item?.name) ||
                               item.productRole || t.projectDetails.bomTable.unknownItem}
                           </span>

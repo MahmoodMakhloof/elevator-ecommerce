@@ -117,6 +117,7 @@ export class ProjectsService {
     return this.prisma.project.findMany({
       where: { installerId },
       orderBy: { createdAt: "desc" },
+      include: { _count: { select: { bomItems: true } } },
     });
   }
 

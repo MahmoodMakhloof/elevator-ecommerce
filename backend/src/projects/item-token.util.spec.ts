@@ -84,5 +84,15 @@ describe("item-token.util", () => {
       expect(masked.item.name).toBe(item.name);
       expect(masked.item.supplierListings).toBeUndefined();
     });
+
+    it("maskItemForClient keeps only the first catalog image", () => {
+      const masked = maskItemForClient(
+        { ...item, images: ["/uploads/a.jpg", "/uploads/b.jpg"] },
+        null,
+        "project-1",
+      );
+      expect(masked.images).toEqual(["/uploads/a.jpg"]);
+      expect(maskItemForClient(item, null, "project-1").images).toEqual([]);
+    });
   });
 });
