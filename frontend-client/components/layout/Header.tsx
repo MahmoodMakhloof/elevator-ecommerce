@@ -23,6 +23,7 @@ import {
   BookOpen,
   Newspaper,
   Wrench,
+  Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +33,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Badge } from "@/components/ui/badge";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
@@ -54,7 +54,9 @@ export function Header() {
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
   // Shared with the home hero: while its search is on screen we hide ours.
   const { query, setQuery, heroSearchVisible } = useHeroSearchStore();
@@ -112,6 +114,33 @@ export function Header() {
   useEffect(() => setMounted(true), []);
   useEffect(() => setMobileOpen(false), [pathname]);
 
+  // Elevate the bar only once content scrolls under it.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // "/" jumps to whichever search is on screen (hero or header).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable='true']")) return;
+      const target = hideSearch
+        ? document.getElementById("home-hero-search")
+        : window.matchMedia("(min-width: 1024px)").matches
+          ? searchInputRef.current
+          : null;
+      if (!target) return;
+      e.preventDefault();
+      target.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hideSearch]);
+
   const itemCount = mounted
     ? items.reduce((count, cartItem) => count + cartItem.quantity, 0)
     : 0;
@@ -144,35 +173,35 @@ export function Header() {
       ? "الوضع الداكن"
       : "Dark mode";
 
-  return (
-    <header className="sticky top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
-      {/* slim trust bar */}
-      <div className="hidden border-b border-border/60 bg-surface/80 md:block">
-        <div className="container mx-auto flex h-9 items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <p className="font-medium tracking-wide">{t.brand.tagline}</p>
-          <div className="flex items-center gap-5">
-            <span className="flex items-center gap-1.5">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
-              </span>
-              {locale === "ar" ? "موردون معتمدون" : "Verified suppliers"}
-            </span>
-            {salesPhone ? (
-              <a
-                href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
-                dir="ltr"
-                className="font-medium transition-colors hover:text-primary"
-              >
-                {salesPhone}
-              </a>
-            ) : null}
-          </div>
-        </div>
-      </div>
+  const navItem = (active: boolean) =>
+    cn(
+      "relative flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+    );
 
+  // The active pill slides between items (shared layoutId) and reads as a
+  // raised chip on the muted track in both themes.
+  const activePill = (
+    <motion.span
+      layoutId="nav-active"
+      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+      className="absolute inset-0 -z-10 rounded-full bg-card shadow-sm ring-1 ring-border/70"
+    />
+  );
+
+  const iconBtn = "h-9 w-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground";
+
+  return (
+    <header
+      className={cn(
+        "sticky top-0 z-50 border-b backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300",
+        scrolled
+          ? "border-border/80 bg-background/85 shadow-[0_1px_0_0_hsl(var(--border)/0.4),0_8px_24px_-12px_rgb(2_6_23/0.18)] supports-[backdrop-filter]:bg-background/70"
+          : "border-transparent bg-background/95 supports-[backdrop-filter]:bg-background/80",
+      )}
+    >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center gap-3 lg:gap-6">
+        <div className="flex h-14 items-center gap-3 lg:gap-5">
           <Link
             href="/"
             aria-label="Montra"
@@ -181,165 +210,131 @@ export function Header() {
             <MontraLogo size="sm" />
           </Link>
 
-          {/* search — faded out (not unmounted, so the nav doesn't shift)
-              while the home hero's own search is on screen */}
-          <form
-            onSubmit={handleSearch}
-            aria-hidden={hideSearch}
-            className={cn(
-              "group relative hidden flex-1 transition-opacity duration-300 lg:block",
-              hideSearch && "pointer-events-none opacity-0",
-            )}
-          >
-            <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-electric ltr:left-3.5 rtl:right-3.5" />
-            <input
-              id="header-search"
-              name="search"
-              tabIndex={hideSearch ? -1 : undefined}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-              className="h-10 w-full rounded-full border border-border bg-surface text-sm shadow-xs outline-none transition-all duration-150 placeholder:text-muted-foreground focus:border-electric/50 focus:bg-card focus:shadow-sm focus:ring-2 focus:ring-ring/30 ltr:pl-10 ltr:pr-4 rtl:pr-10 rtl:pl-4"
-            />
-          </form>
-
-          {/* desktop nav */}
-          <nav className="hidden items-center gap-0.5 md:flex lg:ms-auto">
+          {/* desktop nav — a quiet segmented track */}
+          <nav className="isolate hidden items-center gap-0.5 rounded-full bg-muted/60 p-1 ring-1 ring-inset ring-border/50 md:flex">
             {navLinksPrimary.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
-                  isActive(link.href)
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
+              <Link key={link.href} href={link.href} className={navItem(isActive(link.href))}>
+                {isActive(link.href) && activePill}
                 {link.label}
-                {isActive(link.href) && (
-                  <motion.span
-                    layoutId="nav-active"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-electric"
-                  />
-                )}
               </Link>
             ))}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    "flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
-                    servicesLinks.some((l) => isActive(l.href))
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {locale === "ar" ? "خدماتنا" : "Our services"}
-                  <ChevronDown className="h-3.5 w-3.5" />
+                <button className={navItem(servicesLinks.some((l) => l.href !== "/items" && isActive(l.href)))}>
+                  {locale === "ar" ? "خدماتنا" : "Services"}
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="start" className="w-60 p-1.5">
                 {servicesLinks.map((link) => (
-                  <DropdownMenuItem key={link.href} asChild>
-                    <Link href={link.href}>{link.label}</Link>
+                  <DropdownMenuItem key={link.href} asChild className="gap-2.5 py-2">
+                    <Link href={link.href}>
+                      <span className="grid h-7 w-7 place-items-center rounded-md bg-electric/10 text-electric">
+                        <link.icon className="h-4 w-4" />
+                      </span>
+                      {link.label}
+                    </Link>
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
             {navLinksSecondary.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
-                  isActive(link.href)
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
+              <Link key={link.href} href={link.href} className={navItem(isActive(link.href))}>
+                {isActive(link.href) && activePill}
                 {link.label}
-                {isActive(link.href) && (
-                  <motion.span
-                    layoutId="nav-active"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-electric"
-                  />
-                )}
               </Link>
             ))}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    "flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
-                    companyLinks.some((l) => isActive(l.href))
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
+                <button className={navItem(companyLinks.some((l) => isActive(l.href)))}>
                   {t.nav.company}
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="start" className="w-52 p-1.5">
                 {companyLinks.map((link) => (
-                  <DropdownMenuItem key={link.href} asChild>
-                    <Link href={link.href}>{link.label}</Link>
+                  <DropdownMenuItem key={link.href} asChild className="gap-2.5 py-2">
+                    <Link href={link.href}>
+                      <link.icon className="h-4 w-4 text-muted-foreground" />
+                      {link.label}
+                    </Link>
                   </DropdownMenuItem>
                 ))}
+                {salesPhone ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild className="gap-2.5 py-2">
+                      <a href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}>
+                        <Phone className="h-4 w-4 text-muted-foreground" />
+                        <span dir="ltr">{salesPhone}</span>
+                      </a>
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </nav>
 
-          <div className="flex items-center gap-1 ms-auto md:ms-0">
-            {/* hidden on small screens (the drawer has language/theme rows) to
-                keep the action cluster from overflowing narrow viewports */}
-            <LanguageSwitcher className="hidden sm:inline-flex" />
+          {/* search — faded out (not unmounted, so the row doesn't shift)
+              while the home hero's own search is on screen */}
+          <form
+            onSubmit={handleSearch}
+            role="search"
+            aria-hidden={hideSearch}
+            className={cn(
+              "group relative ms-auto hidden w-full max-w-xs transition-opacity duration-300 lg:block xl:max-w-sm",
+              hideSearch && "pointer-events-none opacity-0",
+            )}
+          >
+            <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-electric start-3" />
+            <input
+              ref={searchInputRef}
+              id="header-search"
+              name="search"
+              type="search"
+              tabIndex={hideSearch ? -1 : undefined}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              aria-keyshortcuts="/"
+              className="h-9 w-full rounded-full border border-border/80 bg-muted/50 text-[13px] outline-none transition-all duration-150 placeholder:text-muted-foreground hover:border-border-strong focus:border-electric/50 focus:bg-card focus:shadow-sm focus:ring-2 focus:ring-ring/30 ps-9 pe-9 [&::-webkit-search-cancel-button]:hidden"
+            />
+            <kbd className="pointer-events-none absolute top-1/2 grid h-5 min-w-5 -translate-y-1/2 place-items-center rounded border border-border bg-card px-1 font-mono text-[11px] text-muted-foreground transition-opacity group-focus-within:opacity-0 end-2.5">
+              /
+            </kbd>
+          </form>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              aria-label={themeLabel}
-              title={themeLabel}
-              className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
-            >
-              {mounted && isDark ? (
-                <Sun className="h-5 w-5" />
-              ) : (
-                <Moon className="h-5 w-5" />
-              )}
-            </Button>
+          <div className="flex items-center gap-0.5 ms-auto lg:ms-0">
+            {/* preferences — hidden on phones (the drawer has these rows) */}
+            <div className="hidden items-center sm:flex">
+              <LanguageSwitcher className="h-9 rounded-full" />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleTheme}
+                aria-label={themeLabel}
+                title={themeLabel}
+                className={iconBtn}
+              >
+                {mounted && isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+              </Button>
+              <span aria-hidden className="mx-1.5 h-5 w-px bg-border" />
+            </div>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              asChild
-              className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
-            >
-              <Link href="/favorites" aria-label={t.nav.favorites}>
-                <Heart className="h-5 w-5" />
+            <Button variant="ghost" size="icon" asChild className={cn(iconBtn, "hidden sm:inline-flex")}>
+              <Link href="/favorites" aria-label={t.nav.favorites} title={t.nav.favorites}>
+                <Heart className="h-[18px] w-[18px]" />
               </Link>
             </Button>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              asChild
-              className="relative text-muted-foreground hover:text-foreground"
-            >
-              <Link href="/cart" aria-label={t.nav.cart}>
-                <ShoppingCart className="h-5 w-5" />
+            <Button variant="ghost" size="icon" asChild className={cn(iconBtn, "relative")}>
+              <Link href="/cart" aria-label={t.nav.cart} title={t.nav.cart}>
+                <ShoppingCart className="h-[18px] w-[18px]" />
                 {itemCount > 0 && (
-                  <Badge
-                    variant="primary"
-                    className="absolute -top-1 h-5 min-w-[1.25rem] justify-center px-1 text-[10px] shadow-electric ltr:-right-1 rtl:-left-1"
-                  >
-                    {itemCount}
-                  </Badge>
+                  <span className="absolute -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-electric px-1 text-[10px] font-bold leading-none text-electric-foreground ring-2 ring-background -end-0.5">
+                    {itemCount > 99 ? "99+" : itemCount}
+                  </span>
                 )}
               </Link>
             </Button>
@@ -347,24 +342,21 @@ export function Header() {
             {sessionState === "unknown" ? (
               // Session not resolved yet: reserve the space instead of flashing
               // "Login" at a signed-in customer on every page load.
-              <span
-                className="inline-block h-9 w-24 rounded-md bg-muted/50"
-                aria-hidden
-              />
+              <span className="ms-1 inline-block h-9 w-9 rounded-full bg-muted/60 sm:w-24" aria-hidden />
             ) : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="gap-2 ltr:pl-2.5 rtl:pr-2.5"
+                  <button
+                    className="ms-1 flex h-9 items-center gap-2 rounded-full border border-border/80 bg-card p-0.5 text-sm font-medium outline-none transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring sm:pe-3"
+                    aria-label={user.name || t.nav.profile}
                   >
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-electric/10 text-xs font-bold text-electric">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-electric to-primary text-xs font-bold text-primary-foreground">
                       {(user.name || "U").charAt(0).toUpperCase()}
                     </span>
-                    <span className="hidden max-w-[8rem] truncate text-sm font-medium sm:inline">
+                    <span className="hidden max-w-[7rem] truncate sm:inline">
                       {user.name || t.nav.profile}
                     </span>
-                  </Button>
+                  </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <div className="px-2 py-2">
@@ -402,13 +394,14 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="hidden items-center gap-2 sm:flex">
-                <Button variant="ghost" asChild>
+              <div className="ms-1 hidden items-center gap-1 sm:flex">
+                <Button variant="ghost" size="sm" asChild className="rounded-full font-semibold">
                   <Link href="/login">{t.nav.login}</Link>
                 </Button>
                 <Button
+                  size="sm"
                   asChild
-                  className="bg-electric text-electric-foreground shadow-electric hover:bg-electric-hover"
+                  className="rounded-full bg-electric px-4 font-semibold text-electric-foreground shadow-electric hover:bg-electric-hover"
                 >
                   <Link href="/register">{t.nav.register}</Link>
                 </Button>
@@ -418,7 +411,7 @@ export function Header() {
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground hover:text-foreground md:hidden"
+              className={cn(iconBtn, "md:hidden")}
               ref={menuButtonRef}
               aria-label={locale === "ar" ? "القائمة" : "Menu"}
               aria-expanded={mobileOpen}

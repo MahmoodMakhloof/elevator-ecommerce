@@ -86,7 +86,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => setHeroSearchVisible(entry.isIntersecting),
-      { rootMargin: "-112px 0px 0px 0px" }
+      { rootMargin: "-56px 0px 0px 0px" }
     );
     observer.observe(el);
     return () => {
@@ -122,7 +122,12 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
       aria-label={L("الواجهة الرئيسية", "Home hero")}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group/hero relative overflow-hidden bg-ink text-ink-foreground"
+      className={cn(
+        "group/hero relative overflow-hidden bg-ink text-ink-foreground",
+        // Image slides sit under a dark scrim in both themes, so the text
+        // tokens flip to the scrim's light foreground.
+        slide.image && "[--ink-foreground:var(--scrim-foreground)]",
+      )}
     >
       {/* background: slide image under a fixed scrim, or the ink surface */}
       <AnimatePresence initial={false}>
@@ -149,10 +154,10 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
         </>
       )}
 
-      <div className="container relative z-10 mx-auto px-4 pb-16 pt-12 sm:px-6 md:pb-20 md:pt-16 lg:px-8">
+      <div className="container relative z-10 mx-auto px-4 pb-10 pt-6 sm:px-6 sm:pb-14 sm:pt-10 md:pb-20 md:pt-16 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           {/* slide text — fixed height so the search below never moves */}
-          <div className="flex h-[13rem] flex-col justify-end md:h-[15rem] lg:h-[16.5rem]">
+          <div className="flex h-[6rem] flex-col justify-end sm:h-[13rem] md:h-[15rem] lg:h-[16.5rem]">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={slide.id}
@@ -165,18 +170,18 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
                   <div className="flex justify-center">
                     <Badge
                       variant="outline"
-                      className="mb-5 border-ink-foreground/20 bg-ink-foreground/10 text-ink-foreground backdrop-blur-sm"
+                      className="mb-2.5 border-ink-foreground/20 max-sm:py-0.5 max-sm:text-[11px] sm:mb-5 bg-ink-foreground/10 text-ink-foreground backdrop-blur-sm"
                     >
                       <Zap className="h-3 w-3" />
                       {eyebrow}
                     </Badge>
                   </div>
                 )}
-                <h1 className="line-clamp-2 text-balance text-4xl font-bold leading-[1.08] tracking-tight md:text-5xl lg:text-6xl">
+                <h1 className="line-clamp-2 text-balance text-2xl font-bold leading-[1.15] tracking-tight sm:text-4xl sm:leading-[1.08] md:text-5xl lg:text-6xl">
                   {title}
                 </h1>
                 {description && (
-                  <p className="mx-auto mt-5 line-clamp-2 max-w-xl text-base leading-relaxed text-ink-foreground/75 md:text-lg">
+                  <p className="mx-auto mt-5 line-clamp-2 hidden max-w-xl text-base sm:block leading-relaxed text-ink-foreground/75 md:text-lg">
                     {description}
                   </p>
                 )}
@@ -190,7 +195,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
             onSubmit={handleSearch}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
-            className="mx-auto mt-8 flex max-w-xl flex-col gap-2.5 sm:flex-row"
+            className="mx-auto mt-4 flex max-w-xl gap-2 sm:mt-8 sm:gap-2.5"
             role="search"
           >
             <div className="relative flex-1">
@@ -203,16 +208,23 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.items.searchPlaceholder}
                 aria-label={t.items.searchPlaceholder}
-                className="h-12 ps-11 text-base shadow-md"
+                className="h-11 ps-11 text-base shadow-md sm:h-12"
               />
             </div>
-            <Button type="submit" size="xl" variant="electric" className="shrink-0">
+            <Button
+              type="submit"
+              size="xl"
+              variant="electric"
+              aria-label={t.common.search}
+              className="h-11 shrink-0 px-4 sm:h-12 sm:px-7"
+            >
               <Search className="h-5 w-5" />
-              {t.common.search}
+              <span className="max-sm:sr-only">{t.common.search}</span>
             </Button>
           </form>
 
-          {/* per-slide service cards: one swipeable row on phones */}
+          {/* per-slide service cards: every card visible — compact
+              icon + title tiles in one row on phones, full cards above */}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={slide.id}
@@ -222,7 +234,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
               transition={{ duration: 0.3, ease: "easeOut", delay: 0.05 }}
             >
               {services.length > 0 && (
-                <div className="-mx-4 mt-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0 sm:pb-0">
+                <div className="mt-4 flex gap-2 sm:mt-6 sm:flex-wrap sm:justify-center sm:gap-3">
                   {services.map((key) => {
                     const service = HERO_SERVICES[key];
                     const Icon = service.icon;
@@ -230,13 +242,13 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
                       <Link
                         key={key}
                         href={service.href}
-                        className="group w-[68%] shrink-0 snap-start rounded-lg border border-ink-foreground/12 bg-ink-foreground/[0.06] p-4 text-start backdrop-blur-sm transition-colors hover:border-electric/50 hover:bg-ink-foreground/10 sm:w-auto sm:min-w-[9.5rem] sm:max-w-[14rem] sm:flex-1"
+                        className="group flex min-w-0 flex-1 flex-col items-center rounded-lg border border-ink-foreground/12 bg-ink-foreground/[0.06] px-1.5 py-2.5 text-center backdrop-blur-sm transition-colors hover:border-electric/50 hover:bg-ink-foreground/10 sm:min-w-[9.5rem] sm:max-w-[14rem] sm:items-start sm:p-4 sm:text-start"
                       >
                         <Icon className="h-5 w-5 text-electric" />
-                        <p className="mt-2.5 text-sm font-semibold text-ink-foreground">
+                        <p className="mt-1.5 w-full truncate text-xs font-semibold text-ink-foreground sm:mt-2.5 sm:text-sm">
                           {service.title[locale === "ar" ? "ar" : "en"]}
                         </p>
-                        <p className="mt-1 text-xs leading-relaxed text-ink-foreground/65">
+                        <p className="mt-1 hidden text-xs leading-relaxed text-ink-foreground/65 sm:block">
                           {service.desc[locale === "ar" ? "ar" : "en"]}
                         </p>
                       </Link>
@@ -246,7 +258,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
               )}
 
               {slide.link && (
-                <Button variant="electric" size="lg" asChild className="mt-6">
+                <Button variant="electric" size="lg" asChild className="mt-4 sm:mt-6">
                   <Link href={slide.link}>
                     {L("اكتشف المزيد", "Discover more")}
                     <ArrowRight className="h-4 w-4 rtl:rotate-180" />
@@ -274,7 +286,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
           >
             <ChevronRight className="h-5 w-5 rtl:rotate-180" />
           </button>
-          <div className="absolute inset-x-0 bottom-5 z-20 flex items-center justify-center gap-2">
+          <div className="absolute inset-x-0 bottom-3 z-20 flex sm:bottom-5 items-center justify-center gap-2">
             {slides.map((s, idx) => (
               <button
                 key={s.id}
