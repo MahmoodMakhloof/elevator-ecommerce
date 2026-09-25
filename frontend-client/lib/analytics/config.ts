@@ -36,8 +36,12 @@ export const CONVERSION_EVENTS = {
   rfqSubmitted: "rfq_submitted",
   quoteRequested: "quote_requested",
   bomUploaded: "bom_uploaded",
+  // GA4 recommended e-commerce names: these exact names (with an `items`
+  // array) populate GA's built-in product reports, and `purchase` is marked a
+  // key event automatically.
+  viewItem: "view_item",
   addToCart: "add_to_cart",
-  checkoutCompleted: "checkout_completed",
+  purchase: "purchase",
   whatsappClick: "whatsapp_click",
   phoneClick: "phone_click",
   cabinDesignStarted: "cabin_design_started",

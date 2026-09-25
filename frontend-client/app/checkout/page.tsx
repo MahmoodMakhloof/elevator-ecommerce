@@ -40,6 +40,8 @@ import {
   Check,
 } from "lucide-react";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
+import { toGaItem, trackEvent } from "@/lib/analytics/track";
+import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 
 type PaymentMethod = "CASH_ON_DELIVERY" | "BANK_TRANSFER";
 
@@ -296,6 +298,16 @@ export default function CheckoutPage() {
       });
 
       const order = response.order || response;
+
+      const gaItems = items.map((ci) => toGaItem(ci.item, ci.quantity, ci.price));
+      trackEvent(CONVERSION_EVENTS.purchase, {
+        transaction_id: order.orderNumber || order.id,
+        currency: "EGP",
+        value: Number(order.total) || gaItems.reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 1), 0) || undefined,
+        shipping: shippingEstimate?.cost || undefined,
+        payment_type: paymentMethod,
+        items: gaItems,
+      });
 
       toast.success(
         locale === "ar" ? "تم إنشاء الطلب بنجاح" : "Order created successfully",

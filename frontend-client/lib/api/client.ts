@@ -237,11 +237,6 @@ class ApiClient {
     bankTransferAmount?: "FULL" | "DEPOSIT";
   }) {
     const response = await this.client.post("/orders", data);
-    trackEvent(CONVERSION_EVENTS.checkoutCompleted, {
-      payment_method: data.paymentMethod,
-      items: data.items.length,
-      currency: "EGP",
-    });
     return response.data;
   }
 
@@ -459,7 +454,7 @@ class ApiClient {
 
   async createServiceRequest(input: CreateServiceRequestInput): Promise<ServiceRequest> {
     const response = await this.client.post("/service-requests", input);
-    trackEvent(CONVERSION_EVENTS.quoteRequested, { quote_type: "service" });
+    trackEvent(CONVERSION_EVENTS.quoteRequested, { quote_type: "service", service_type: input.type });
     return response.data;
   }
 

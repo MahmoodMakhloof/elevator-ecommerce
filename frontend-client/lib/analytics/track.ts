@@ -1,8 +1,35 @@
 "use client";
 
+import type { Item } from "@/lib/types";
 import type { ConversionEvent } from "./config";
 
-type EventParams = Record<string, string | number | boolean | undefined>;
+/** GA4 e-commerce item — the shape GA's product reports aggregate on. */
+export interface GaItem {
+  item_id: string;
+  item_name: string;
+  item_category?: string;
+  item_brand?: string;
+  price?: number;
+  quantity?: number;
+}
+
+type EventParams = Record<string, string | number | boolean | GaItem[] | undefined>;
+
+/**
+ * Map a catalogue item to a GA4 item. Arabic names, because that is what
+ * shoppers see; price is omitted when unpriced so GA does not average in zeros.
+ */
+export function toGaItem(item: Item, quantity = 1, price?: number): GaItem {
+  const p = price || item.finalPrice || 0;
+  return {
+    item_id: item.id,
+    item_name: item.nameAr || item.name,
+    item_category: item.category?.nameAr || item.category?.name,
+    item_brand: item.brand || undefined,
+    price: p > 0 ? p : undefined,
+    quantity,
+  };
+}
 
 declare global {
   interface Window {

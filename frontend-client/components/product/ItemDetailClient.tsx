@@ -37,6 +37,8 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 import { categoryPath } from "@/lib/seo/site";
+import { toGaItem, trackEvent } from "@/lib/analytics/track";
+import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -60,6 +62,16 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // One view_item per product page — feeds GA's "items viewed" report, which
+  // is how demand for unpriced products shows up at all.
+  useEffect(() => {
+    trackEvent(CONVERSION_EVENTS.viewItem, {
+      currency: "EGP",
+      value: initialItem.finalPrice || undefined,
+      items: [toGaItem(initialItem)],
+    });
+  }, [initialItem]);
 
   // Re-seed from the server whenever the route (and thus initialItem) changes,
   // and (re)load related products for the current item's category.
