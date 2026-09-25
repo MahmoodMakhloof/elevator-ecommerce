@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PurgeTargetKind } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -60,6 +70,16 @@ export class SuperadminController {
       dto.force === true,
       { id: user.id, email: user.email },
     );
+  }
+
+  @Get('purge/targets')
+  @ApiOperation({ summary: 'Find purge targets by name, email, phone or order number' })
+  targets(@Query('kind') kind: string, @Query('q') q?: string, @Query('limit') limit?: string) {
+    if (!Object.values(PurgeTargetKind).includes(kind as PurgeTargetKind)) {
+      throw new BadRequestException('kind must be TRADER, USER or ORDER');
+    }
+    const take = Math.min(Number(limit) > 0 ? Number(limit) : 20, 50);
+    return this.purgeService.searchTargets(kind as PurgeTargetKind, (q ?? '').slice(0, 100), take);
   }
 
   @Get('purge/audits')

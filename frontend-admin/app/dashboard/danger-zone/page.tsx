@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { apiClient, PurgeAudit, PurgeKind, PurgeMode, PurgePreview, PurgeResult } from "@/lib/api/client";
+import {
+  apiClient,
+  PurgeAudit,
+  PurgeKind,
+  PurgeMode,
+  PurgePreview,
+  PurgeResult,
+  PurgeTargetOption,
+} from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertTriangle, Download, Loader2, ShieldX, Search } from "lucide-react";
+import { AlertTriangle, Download, Loader2, ShieldX, Search, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 const KIND_LABELS: Record<PurgeKind, string> = {
@@ -70,12 +78,25 @@ const COUNT_LABELS: Record<string, string> = {
 
 const countLabel = (key: string) => COUNT_LABELS[key] ?? key;
 
+const SEARCH_PLACEHOLDERS: Record<PurgeKind, string> = {
+  TRADER: "اسم الشركة أو البريد أو الهاتف",
+  USER: "البريد أو الاسم أو الهاتف",
+  ORDER: "رقم الطلب أو بريد العميل أو اسمه",
+};
+
 export default function DangerZonePage() {
   const { isSuperAdmin } = useAuthStore();
   const params = useSearchParams();
 
   const [kind, setKind] = useState<PurgeKind>((params.get("kind") as PurgeKind) || "TRADER");
-  const [targetId, setTargetId] = useState(params.get("id") ?? "");
+  const initialId = params.get("id");
+  const [selected, setSelected] = useState<PurgeTargetOption | null>(
+    initialId ? { id: initialId, label: initialId, detail: "", tag: "", inactive: false } : null,
+  );
+  const targetId = selected?.id ?? "";
+  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState<PurgeTargetOption[]>([]);
+  const [searching, setSearching] = useState(false);
   const [mode, setMode] = useState<PurgeMode>("ANONYMIZE");
   const [preview, setPreview] = useState<PurgePreview | null>(null);
   const [confirmation, setConfirmation] = useState("");
@@ -89,6 +110,29 @@ export default function DangerZonePage() {
     if (isSuperAdmin()) void loadAudits();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Debounced lookup; an empty query lists the most recent targets so the
+  // operator can usually just click instead of typing.
+  useEffect(() => {
+    if (!isSuperAdmin() || selected) return;
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const found = await apiClient.purgeTargets({ kind, q: query.trim() || undefined });
+        if (!cancelled) setOptions(found);
+      } catch {
+        if (!cancelled) setOptions([]);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, query, selected]);
 
   const loadAudits = async () => {
     try {
@@ -126,7 +170,7 @@ export default function DangerZonePage() {
 
   const handlePreview = async () => {
     if (!targetId.trim()) {
-      toast.error("اكتب معرّف العنصر المطلوب أولًا");
+      toast.error("ابحث عن العنصر واختره أولًا");
       return;
     }
     setPreviewing(true);
@@ -153,6 +197,8 @@ export default function DangerZonePage() {
       });
       setResult(res);
       setPreview(null);
+      setSelected(null);
+      setQuery("");
       setConfirmation("");
       toast.success(mode === "PURGE" ? "تم الحذف نهائيًا" : "تم إخفاء الهوية");
       void loadAudits();
@@ -208,6 +254,8 @@ export default function DangerZonePage() {
                 value={kind}
                 onValueChange={(v) => {
                   setKind(v as PurgeKind);
+                  setSelected(null);
+                  setQuery("");
                   resetPreview();
                 }}
               >
@@ -224,18 +272,74 @@ export default function DangerZonePage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>المعرّف (ID)</Label>
-              <Input
-                dir="ltr"
-                placeholder="00000000-0000-0000-0000-000000000000"
-                value={targetId}
-                onChange={(e) => {
-                  setTargetId(e.target.value);
-                  resetPreview();
-                }}
-              />
+              <Label>العنصر</Label>
+              {selected ? (
+                <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{selected.label}</p>
+                    {selected.detail && (
+                      <p className="truncate text-xs text-muted-foreground">{selected.detail}</p>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="تغيير العنصر"
+                    onClick={() => {
+                      setSelected(null);
+                      resetPreview();
+                    }}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    className="ps-9"
+                    placeholder={SEARCH_PLACEHOLDERS[kind]}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+              )}
             </div>
           </div>
+
+          {!selected && (
+            <div className="max-h-72 overflow-y-auto rounded-md border">
+              {searching && options.length === 0 ? (
+                <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> جارٍ البحث…
+                </p>
+              ) : options.length === 0 ? (
+                <p className="p-3 text-sm text-muted-foreground">لا توجد نتائج.</p>
+              ) : (
+                <ul className="divide-y">
+                  {options.map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-muted/60"
+                        onClick={() => {
+                          setSelected(o);
+                          resetPreview();
+                        }}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{o.label}</p>
+                          <p className="truncate text-xs text-muted-foreground">{o.detail}</p>
+                        </div>
+                        {o.inactive && <Badge variant="outline">موقوف</Badge>}
+                        <Badge variant="secondary">{o.tag}</Badge>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">{KIND_HINTS[kind]}</p>
 
           <div className="space-y-2">

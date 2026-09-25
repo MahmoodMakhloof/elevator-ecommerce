@@ -69,6 +69,14 @@ export interface PurgeBlocker {
   messageEn: string;
 }
 
+export interface PurgeTargetOption {
+  id: string;
+  label: string;
+  detail: string;
+  tag: string;
+  inactive: boolean;
+}
+
 export interface PurgePreview {
   kind: PurgeKind;
   id: string;
@@ -2042,6 +2050,10 @@ class ApiClient {
     confirmationText: string;
   }) {
     return (await this.client.post("/superadmin/purge/execute", body)).data as PurgeResult;
+  }
+
+  async purgeTargets(params: { kind: PurgeKind; q?: string; limit?: number }) {
+    return (await this.client.get("/superadmin/purge/targets", { params })).data as PurgeTargetOption[];
   }
 
   async purgeAudits(params?: { limit?: number; kind?: PurgeKind }) {

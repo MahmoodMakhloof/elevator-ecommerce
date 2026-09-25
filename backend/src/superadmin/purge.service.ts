@@ -29,6 +29,14 @@ export interface PurgeResult {
   archiveAvailable: boolean;
 }
 
+export interface PurgeTargetOption {
+  id: string;
+  label: string;
+  detail: string;
+  tag: string;
+  inactive: boolean;
+}
+
 export interface Performer {
   id: string;
   email: string;
@@ -172,6 +180,105 @@ export class PurgeService {
         createdAt: true,
       },
     });
+  }
+
+  /**
+   * Lets the operator pick a target by name, email, phone or order number
+   * instead of pasting a UUID. The ids returned are exactly the ones
+   * preview/execute expect for that kind (trader PROFILE id for TRADER).
+   */
+  async searchTargets(kind: PurgeTargetKind, query: string, limit: number): Promise<PurgeTargetOption[]> {
+    const q = query.trim();
+    if (kind === PurgeTargetKind.TRADER) {
+      const traders = await this.prisma.traderProfile.findMany({
+        where: q
+          ? {
+              OR: [
+                { id: q },
+                { companyName: { contains: q } },
+                { phone: { contains: q } },
+                { user: { email: { contains: q } } },
+                { user: { name: { contains: q } } },
+              ],
+            }
+          : undefined,
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          companyName: true,
+          isActive: true,
+          user: { select: { email: true, role: true } },
+        },
+      });
+      return traders.map((t) => ({
+        id: t.id,
+        label: t.companyName,
+        detail: t.user.email,
+        tag: t.user.role,
+        inactive: !t.isActive,
+      }));
+    }
+
+    if (kind === PurgeTargetKind.USER) {
+      const users = await this.prisma.user.findMany({
+        where: {
+          // Trader logins are purged through kind=TRADER; the USER target
+          // refuses them, so offering them here would only lead to an error.
+          traderProfile: { is: null },
+          ...(q
+            ? {
+                OR: [
+                  { id: q },
+                  { email: { contains: q } },
+                  { name: { contains: q } },
+                  { phone: { contains: q } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: { id: true, email: true, name: true, role: true, isActive: true },
+      });
+      return users.map((u) => ({
+        id: u.id,
+        label: u.email,
+        detail: u.name,
+        tag: u.role,
+        inactive: !u.isActive,
+      }));
+    }
+
+    const orders = await this.prisma.order.findMany({
+      where: q
+        ? {
+            OR: [
+              { id: q },
+              { orderNumber: { contains: q } },
+              { user: { email: { contains: q } } },
+              { user: { name: { contains: q } } },
+            ],
+          }
+        : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        total: true,
+        createdAt: true,
+        user: { select: { name: true, email: true } },
+      },
+    });
+    return orders.map((o) => ({
+      id: o.id,
+      label: o.orderNumber,
+      detail: `${o.user.name} — ${o.user.email} — ${Number(o.total).toLocaleString('en-US')} EGP`,
+      tag: o.status,
+      inactive: false,
+    }));
   }
 
   async archive(auditId: string) {
