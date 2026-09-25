@@ -112,6 +112,19 @@ describe("OrdersService.updateStatus", () => {
     expect(mockPrisma.order.update).not.toHaveBeenCalled();
   });
 
+  it("refuses a no-op change to the status the order already has, and notifies nobody", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue({ ...baseOrder, status: "CANCELLED" });
+    mockPrisma.order.update.mockClear();
+    mockNotifications.notifyOrderStatusChanged.mockClear();
+
+    await expect(
+      service.updateStatus("order-1", "CANCELLED" as any, "admin-1", "ADMIN")
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mockPrisma.order.update).not.toHaveBeenCalled();
+    expect(mockNotifications.notifyOrderStatusChanged).not.toHaveBeenCalled();
+  });
+
   it("rejects an illegal transition out of a terminal state (CANCELLED -> SHIPPED)", async () => {
     mockPrisma.order.findUnique.mockResolvedValue({
       ...baseOrder,

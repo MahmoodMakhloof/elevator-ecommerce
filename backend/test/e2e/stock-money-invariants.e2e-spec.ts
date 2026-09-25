@@ -193,7 +193,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
         .patch(`${P}/orders/${orderId}/status`)
         .set(auth(admin))
         .send({ status: 'CANCELLED' });
-      expect([200, 400]).toContain(again.status);
+      expect(again.status).toBe(400);
       expect(await listingState(listing.id)).toEqual({ stock: 5, reservedStock: 0 });
     });
   });
@@ -411,7 +411,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
         .patch(`${P}/orders/${order.id}/status`)
         .set(auth(admin))
         .send({ status: 'CANCELLED' });
-      expect([200, 400]).toContain(again.status);
+      expect(again.status).toBe(400);
 
       wallet = await walletOf(buyer.id);
       expect(wallet.balance).toBe(1000);

@@ -427,7 +427,7 @@ export class OrdersService {
             totalInternalSupplierPrice.gt(0)
               ? totalInternalSupplierPrice.toNumber()
               : null,
-          adminMargin: adminMargin.gt(0) ? adminMargin.toNumber() : null,
+          adminMargin: adminMargin.toNumber(),
           depositStatus: deposit.depositStatus,
           depositPercent: deposit.depositPercent,
           depositAmount: deposit.depositAmount,
@@ -1890,7 +1890,13 @@ export class OrdersService {
 
     // Validate the transition against the state machine to block illegal jumps
     // and resurrection of terminal orders.
-    if (oldStatus !== status) {
+    // A repeat of the current status used to rewrite the row, re-notify the
+    // customer and log another change — an admin double-click on "cancel"
+    // sent a second cancellation notice. Refuse it, as the customer route does.
+    if (oldStatus === status) {
+      throw new BadRequestException(`الطلب حالته ${status} بالفعل.`);
+    }
+    {
       const allowed =
         OrdersService.ORDER_STATUS_TRANSITIONS[oldStatus as OrderStatus] ?? [];
       if (!allowed.includes(status)) {

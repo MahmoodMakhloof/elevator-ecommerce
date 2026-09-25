@@ -160,12 +160,10 @@ describe("OrdersService.create — loyalty discount allocation", () => {
       expect(line.adminMargin!).toBeGreaterThanOrEqual(0);
     }
 
-    // Order-level margin is what is left after paying every supplier. The
-    // service persists a zero margin as null (see orders.service create:
-    // `adminMargin.gt(0) ? … : null`), so read null as 0 here.
+    // Order-level margin is what is left after paying every supplier.
     const cost = lines.reduce((acc, l) => acc + l.internal * l.quantity, 0);
     expect(order.internalSupplierPrice).toBeCloseTo(cost, 2);
-    expect(order.adminMargin ?? 0).toBeCloseTo(order.total - order.shippingCost - cost, 2);
+    expect(order.adminMargin).toBeCloseTo(order.total - order.shippingCost - cost, 2);
   };
 
   it("splits the discount across lines in proportion to their margin contribution", async () => {
@@ -259,7 +257,7 @@ describe("OrdersService.create — loyalty discount allocation", () => {
       expect(line.price).toBeCloseTo(line.internal, 2);
       expect(line.adminMargin).toBeCloseTo(0, 2);
     }
-    expect(order.adminMargin ?? 0).toBeCloseTo(0, 2);
+    expect(order.adminMargin).toBe(0);
   });
 
   it("leaves prices untouched when there is no discount", async () => {
