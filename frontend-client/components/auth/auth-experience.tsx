@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ArrowUp } from "lucide-react";
-import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useI18n } from "@/lib/i18n";
 import styles from "./auth-experience.module.css";
 
@@ -15,7 +14,6 @@ export function AuthExperience({ children, mode }: { children: ReactNode; mode: 
     <div className={styles.experience}>
       <section className={styles.showcase} aria-label={L("مونترا للمصاعد", "Montra elevators")}>
         <div className={styles.topline}>
-          <MontraLogo variant="mono" size="md" />
           <span>{L("متخصصون في المصاعد", "THE ELEVATOR SPECIALISTS")}</span>
         </div>
         <div className={styles.headline}>

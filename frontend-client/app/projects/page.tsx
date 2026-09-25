@@ -6,9 +6,6 @@ import Link from "next/link";
 import {
   FileText,
   Plus,
-  Clock,
-  CheckCircle2,
-  ArrowUpDown,
   Search,
   LifeBuoy,
   ArrowRight,
@@ -84,14 +81,6 @@ export default function ProjectsPage() {
   if (!ready) return null;
 
   const count = (f: Filter) => projects.filter((p) => matchesFilter(p, f)).length;
-  const totalElevators = projects.reduce((sum, p) => sum + (p.elevatorsCount || 0), 0);
-
-  const stats = [
-    { icon: FileText, value: projects.length, label: t.projects.title },
-    { icon: Clock, value: count("ACTIVE"), label: t.projects.status.inProgress },
-    { icon: CheckCircle2, value: count("ORDERED"), label: t.projects.status.ordered },
-    { icon: ArrowUpDown, value: totalElevators, label: copy.totalElevators },
-  ];
 
   const filters: { key: Filter; label: string }[] = [
     { key: "ALL", label: copy.all },
@@ -105,51 +94,9 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero band */}
-      <section className="relative overflow-hidden border-b border-border bg-ink text-ink-foreground">
-        <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-50" />
-        <div className="container relative mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <span className="inline-flex items-center gap-2 rounded-full border border-ink-foreground/15 bg-ink-foreground/5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-electric">
-                <FileText className="size-3.5" />
-                {t.projects.title}
-              </span>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                {t.projects.myProjects}
-              </h1>
-              <p className="leading-relaxed text-ink-foreground/70">{copy.subtitle}</p>
-            </div>
-            <Button variant="electric" size="lg" asChild className="shrink-0">
-              <Link href="/projects/new">
-                <Plus className="size-5" />
-                {t.projects.createNew}
-              </Link>
-            </Button>
-          </div>
+      <div className="container mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        <h1 className="sr-only">{t.projects.myProjects}</h1>
 
-          {hasProjects && (
-            <dl className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {stats.map(({ icon: Icon, value, label }) => (
-                <div
-                  key={label}
-                  className="flex items-center gap-3 rounded-md border border-ink-foreground/10 bg-ink-foreground/5 px-4 py-3"
-                >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-electric/15 text-electric">
-                    <Icon className="size-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <dd className="text-2xl font-bold leading-none tabular-nums">{value}</dd>
-                    <dt className="mt-1 truncate text-xs text-ink-foreground/65">{label}</dt>
-                  </div>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-      </section>
-
-      <div className="container mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
         <GuidancePanel
           storageKey="projects"
           title={t.guidance.projects.title}
@@ -195,15 +142,23 @@ export default function ProjectsPage() {
                 );
               })}
             </div>
-            <div className="relative w-full lg:w-80">
-              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={copy.searchPlaceholder}
-                className="ps-9"
-                aria-label={copy.searchPlaceholder}
-              />
+            <div className="flex w-full gap-3 lg:w-auto">
+              <div className="relative flex-1 lg:w-72">
+                <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={copy.searchPlaceholder}
+                  className="ps-9"
+                  aria-label={copy.searchPlaceholder}
+                />
+              </div>
+              <Button variant="electric" asChild className="shrink-0">
+                <Link href="/projects/new">
+                  <Plus className="size-4" />
+                  {t.projects.createNew}
+                </Link>
+              </Button>
             </div>
           </div>
         )}
@@ -271,23 +226,19 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        {/* Support strip */}
+        {/* Support */}
         {!loading && !error && (
-          <div className="flex flex-col items-start gap-4 rounded-lg border border-border bg-surface/60 p-5 sm:flex-row sm:items-center">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-electric/10 text-electric">
-              <LifeBuoy className="size-5" />
-            </span>
-            <div className="flex-1">
-              <p className="font-semibold">{copy.supportTitle}</p>
-              <p className="text-sm text-muted-foreground">{copy.supportBody}</p>
-            </div>
-            <Button variant="outline" asChild>
-              <Link href="/support">
-                {t.nav.support}
-                <ArrowRight className="size-4 rtl:rotate-180" />
-              </Link>
-            </Button>
-          </div>
+          <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-6 text-sm text-muted-foreground">
+            <LifeBuoy className="size-4" />
+            {copy.supportTitle}
+            <Link
+              href="/support"
+              className="inline-flex items-center gap-1 font-medium text-foreground hover:text-electric"
+            >
+              {t.nav.support}
+              <ArrowRight className="size-3.5 rtl:rotate-180" />
+            </Link>
+          </p>
         )}
       </div>
     </div>

@@ -25,14 +25,9 @@ import {
   AlertCircle,
   Package,
   Eye,
-  Building2,
   Printer,
-  ArrowUpDown,
-  Layers,
   ArrowLeft,
-  CalendarDays,
   Settings2,
-  Hash,
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
@@ -291,13 +286,6 @@ export default function ProjectDetailsPage() {
   const specs = project.specifications ?? [];
   const bomCount = project.bomItems?.length ?? 0;
 
-  const headerStats = [
-    { icon: Building2, value: project.buildingsCount, label: t.projectDetails.buildings },
-    { icon: Layers, value: project.floorsPerBuilding, label: t.projectDetails.floorsPerBuilding },
-    { icon: ArrowUpDown, value: project.elevatorsCount, label: t.projectDetails.elevators },
-    { icon: Package, value: bomCount, label: copy.bomLines },
-  ];
-
   // Localized labels, not the stored enum: this page used to print
   // "Semi_automatic" / "Geared" / "Plc" (capitalize on the raw value) inside an
   // Arabic page, and the units were English-only.
@@ -332,76 +320,32 @@ export default function ProjectDetailsPage() {
         />
       </div>
 
-      {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden border-b border-border bg-ink text-ink-foreground">
-        <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-50" />
-        <div className="container relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-          <div className="mb-6 flex items-center justify-between gap-3">
+      <div className="container mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
             <Link
               href="/projects"
-              className="inline-flex items-center gap-2 text-sm text-ink-foreground/70 transition-colors hover:text-ink-foreground"
+              className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="size-4 rtl:rotate-180" />
               {copy.back}
             </Link>
-            <Button
-              onClick={handlePrint}
-              variant="outline"
-              size="sm"
-              className="border-ink-foreground/25 bg-transparent text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
-            >
+            <Button onClick={handlePrint} variant="outline" size="sm">
               <Printer className="size-4" />
               {copy.printSheet}
             </Button>
           </div>
-
           <div className="flex flex-wrap items-center gap-3">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-md border border-ink-foreground/15 bg-ink-foreground/5 px-2.5 py-1 font-mono text-xs font-semibold tracking-wider text-electric"
-              dir="ltr"
-            >
-              <Hash className="size-3.5" />
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
+            <span className="font-mono text-xs font-semibold tracking-wider text-muted-foreground" dir="ltr">
               {projectRef(project.id)}
             </span>
             <Badge variant={projectStatusVariant[project.status]}>
               {t.projects.status[projectStatusKey[project.status]]}
             </Badge>
           </div>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{project.name}</h1>
-          <p className="mt-2 max-w-3xl leading-relaxed text-ink-foreground/70">
-            {project.description || t.projectDetails.noDescription}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-foreground/60">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5" />
-              {copy.created}: {formatDate(project.createdAt, loc)}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5" />
-              {copy.lastUpdate}: {formatDate(project.updatedAt, loc)}
-            </span>
-          </div>
-
-          <dl className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {headerStats.map(({ icon: Icon, value, label }) => (
-              <div
-                key={label}
-                className="flex items-center gap-3 rounded-md border border-ink-foreground/10 bg-ink-foreground/5 px-4 py-3"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-electric/15 text-electric">
-                  <Icon className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <dd className="text-2xl font-bold leading-none tabular-nums">{value}</dd>
-                  <dt className="mt-1 truncate text-xs text-ink-foreground/65">{label}</dt>
-                </div>
-              </div>
-            ))}
-          </dl>
         </div>
-      </section>
 
-      <div className="container mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         {/* Lifecycle */}
         <Card>
           <CardContent className="p-5 sm:p-6">
