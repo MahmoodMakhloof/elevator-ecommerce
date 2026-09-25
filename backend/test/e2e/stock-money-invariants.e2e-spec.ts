@@ -198,6 +198,37 @@ describe('Stock & money conservation invariants (e2e)', () => {
     });
   });
 
+  describe('the checkout planner never picks a supplier priced above the customer price', () => {
+    it('routes around a mis-keyed outlier listing instead of refusing the cart', async () => {
+      await noDepositHolds();
+      // X lists both items, so the planner's single-supplier preference
+      // would pick X for everything — but X mis-keyed item B at 50× the
+      // market. The pricing engine ignores X as an outlier for B's price,
+      // so buying B from X would sell below cost.
+      const x = await createActor(app, 'TRADER');
+      const y = await createActor(app, 'TRADER');
+      const itemA = await createItem(prisma);
+      const itemB = await createItem(prisma);
+      await createListing(prisma, { itemId: itemA.id, supplierId: x.traderProfileId!, supplierPrice: 100, stock: 10 });
+      await createListing(prisma, { itemId: itemB.id, supplierId: x.traderProfileId!, supplierPrice: 5000, stock: 10 });
+      await createListing(prisma, { itemId: itemB.id, supplierId: y.traderProfileId!, supplierPrice: 100, stock: 10 });
+
+      const res = await placeOrder(customerA, [
+        { itemId: itemA.id, quantity: 1 },
+        { itemId: itemB.id, quantity: 1 },
+      ]);
+      expect(res.status).toBe(201);
+
+      const lines = await prisma.orderItem.findMany({ where: { orderId: res.body.order.id } });
+      const lineB = lines.find((l) => l.itemId === itemB.id)!;
+      expect(lineB.reservedSupplierId ?? null).not.toBe(x.traderProfileId);
+      expect(toNumber(lineB.internalSupplierPrice!)).toBe(100);
+      for (const line of lines) {
+        expect(toNumber(line.adminMargin!)).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });
+
   // ─────────────────────────────────────────────────────────────────────────
   // 2. Billing
   // ─────────────────────────────────────────────────────────────────────────
@@ -505,7 +536,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
         data: { reservedStock: { increment: 3 } },
       });
       const orderItem = await prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id } });
-      const assigned = subOrderStatus !== 'CONFIRMED';
+      const assigned = !['PENDING', 'CONFIRMED'].includes(subOrderStatus);
       const subOrder = await prisma.subOrder.create({
         data: {
           orderId: order.id,
@@ -518,7 +549,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
       return { order, listing, subOrder };
     };
 
-    it.each(['CONFIRMED', 'ASSIGNED', 'ACCEPTED', 'SHIPPED', 'DELIVERY_FAILED'])(
+    it.each(['PENDING', 'CONFIRMED', 'ASSIGNED', 'ACCEPTED', 'SHIPPED', 'DELIVERY_FAILED', 'RE_SCHEDULED'])(
       'refuses DELIVERED while a sub-order is %s, and changes nothing',
       async (subOrderStatus) => {
         const { order, listing, subOrder } = await seedWaitingOrder(subOrderStatus);
@@ -557,6 +588,30 @@ describe('Stock & money conservation invariants (e2e)', () => {
 
       expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('PENDING');
       expect(await listingState(listing.id)).toEqual({ stock: 5, reservedStock: 2 });
+    });
+
+    it('allows DELIVERED when a leftover sub-order was REJECTED and nothing is reserved', async () => {
+      // Every trader refused; the admin sourced the part another way and is
+      // closing the order. REJECTED is inactive everywhere else (roll-up,
+      // repricing) and admins cannot cancel it, so it must not block here.
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        status: 'SHIPPED',
+        paymentMethod: 'CASH_ON_DELIVERY',
+        total: 500,
+      });
+      await prisma.subOrder.create({
+        data: { orderId: order.id, traderId: trader.traderProfileId!, status: 'DELIVERED', total: 300 },
+      });
+      await prisma.subOrder.create({
+        data: { orderId: order.id, traderId: null, status: 'REJECTED', total: 200 },
+      });
+
+      await http()
+        .patch(`${P}/orders/${order.id}/status`)
+        .set(auth(admin))
+        .send({ status: 'DELIVERED' })
+        .expect(200);
     });
 
     it('allows DELIVERED once every sub-order is delivered or cancelled and nothing is reserved', async () => {

@@ -91,13 +91,21 @@ export class ChatService {
     // mouth. Only the newest user turn is taken from the client. Guests have
     // nothing stored, so they keep client replay (accepted residual risk —
     // prices and cart actions always come from server-side tools).
+    //
+    // The newest *user* turn, not simply the last entry: a payload that ends
+    // with a forged 'model' turn must not switch back to full client replay.
+    //
+    // Accepted gap: a guest who signs in mid-chat has no stored conversation
+    // yet, so from their second signed-in message the bot no longer sees the
+    // pre-login turns still shown on screen. Seeding the new conversation
+    // from the client would persist whatever the client claims forever.
     let history: LlmMessage[] = clientHistory;
-    const latest = clientHistory[clientHistory.length - 1];
-    if (params.userId && channel === 'web' && params.conversationId && latest?.role === 'user') {
+    const latestUser = [...clientHistory].reverse().find((m) => m.role === 'user');
+    if (params.userId && channel === 'web' && params.conversationId && latestUser) {
       const stored = await this.persistence
         .loadHistory(params.userId, params.conversationId)
         .catch(() => null);
-      if (stored) history = [...stored, latest];
+      if (stored) history = [...stored, latestUser];
     }
     const parts: ChatPart[] = [];
     const actions: ChatResult['actions'] = [];
@@ -139,7 +147,7 @@ export class ChatService {
       allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li'],
       allowedAttributes: {},
     });
-    const lastUser = params.messages[params.messages.length - 1];
+    const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
     let conversationId = params.conversationId ?? '';
     // Anonymous visitors have no userId, and a ChatConversation requires a
     // non-null owning user — so we only persist for signed-in customers. The

@@ -110,8 +110,6 @@ export class OrdersService {
       quantity: i.quantity,
     }));
 
-    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan);
-
     // Display names for every ordered item, loaded once. Both the pre-check
     // below and the in-transaction re-check name the offending product in the
     // rejection instead of echoing a raw id at the customer.
@@ -147,6 +145,15 @@ export class OrdersService {
     if (shortfalls.length > 0) {
       throw insufficientStockException(shortfalls);
     }
+
+    // Plan suppliers only now, with each item's customer price as a ceiling:
+    // the planner prefers one supplier for the whole cart, and without the
+    // ceiling it would pick a listing the pricing engine ignored as an
+    // outlier (e.g. mis-keyed at 50×), selling that line below cost.
+    const priceCeilings = new Map<string, Decimal>(
+      [...pricingByItem.entries()].map(([itemId, p]) => [itemId, toDecimal(p.finalPrice)])
+    );
+    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings);
 
     // Process new item-based orders
     for (const item of itemBasedOrders) {
@@ -1273,7 +1280,8 @@ export class OrdersService {
   // Heuristic planner: prefer single supplier who can fulfill all items.
   // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
   private async planSuppliersForOrder(
-    items: { itemId: string; quantity: number }[]
+    items: { itemId: string; quantity: number }[],
+    priceCeilings?: Map<string, Decimal>
   ): Promise<
     Map<
       string,
@@ -1300,6 +1308,9 @@ export class OrdersService {
     // the platform has disabled.
     const viable = listings.filter((l) => {
       if (!l.supplier?.isActive || !l.supplier?.isVerified) return false;
+      // Never plan a supplier who costs more than the customer pays.
+      const ceiling = priceCeilings?.get(l.itemId);
+      if (ceiling && toDecimal(l.supplierPrice).gt(ceiling)) return false;
       const available = (l.stock || 0) - (l.reservedStock || 0);
       return available >= (qtyMap.get(l.itemId) || 1);
     });
@@ -1932,7 +1943,10 @@ export class OrdersService {
       const unfinished = await this.prisma.subOrder.count({
         where: {
           orderId: id,
-          status: { notIn: ["DELIVERED", "CASH_RECEIVED", "CANCELLED"] },
+          // REJECTED: every trader refused and no one holds it; the roll-up
+          // and repricing already treat it as inactive, and admins cannot
+          // cancel it, so it must not block closing the order.
+          status: { notIn: ["DELIVERED", "CASH_RECEIVED", "CANCELLED", "REJECTED"] },
         },
       });
       const reservation = await this.prisma.order.findUnique({
