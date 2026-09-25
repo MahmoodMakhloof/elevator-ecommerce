@@ -135,7 +135,9 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={cn(
-        "group/hero relative overflow-hidden bg-ink text-ink-foreground",
+        // Phones: the hero leaves the fold visible — at most 70% of the
+        // viewport, with everything inside sized to fit rather than clipped.
+        "group/hero relative overflow-hidden bg-ink text-ink-foreground max-sm:max-h-[70dvh]",
         // Image slides sit under a dark scrim in both themes, so the text
         // tokens flip to the scrim's light foreground.
         slide.image && "[--ink-foreground:var(--scrim-foreground)]",
@@ -173,12 +175,12 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
         </>
       )}
 
-      <div className="container relative z-10 mx-auto px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
-        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+      <div className="container relative z-10 mx-auto px-4 py-6 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
+        <div className="grid items-center gap-5 sm:gap-8 lg:grid-cols-12 lg:gap-10">
           {/* ── the pitch + search ─────────────────────────────────── */}
-          <div className="text-start lg:col-span-7">
+          <div className="min-w-0 text-start lg:col-span-7">
             {/* slide text — min-height keeps the search from jumping between slides */}
-            <div className="flex min-h-[8.5rem] flex-col justify-end sm:min-h-[12rem] lg:min-h-[13.5rem]">
+            <div className="flex min-h-[7rem] flex-col justify-end sm:min-h-[12rem] lg:min-h-[13.5rem]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={slide.id}
@@ -196,11 +198,11 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
                       {eyebrow}
                     </Badge>
                   )}
-                  <h1 className="line-clamp-2 text-balance text-[1.7rem] font-bold leading-[1.18] tracking-tight sm:text-4xl sm:leading-[1.12] lg:text-5xl">
+                  <h1 className="line-clamp-2 text-balance text-2xl font-bold leading-[1.18] tracking-tight sm:text-4xl sm:leading-[1.12] lg:text-5xl">
                     {title}
                   </h1>
                   {description && (
-                    <p className="mt-3 line-clamp-2 max-w-xl text-sm leading-relaxed text-ink-foreground/75 sm:mt-4 sm:text-base lg:text-lg">
+                    <p className="mt-2 line-clamp-2 max-w-xl text-[13px] leading-relaxed text-ink-foreground/75 sm:mt-4 sm:text-base lg:text-lg">
                       {description}
                     </p>
                   )}
@@ -214,7 +216,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
               role="search"
-              className="relative mt-5 flex h-12 max-w-xl items-stretch overflow-hidden rounded-lg bg-card shadow-lg ring-1 ring-ink-foreground/10 transition-shadow focus-within:ring-2 focus-within:ring-electric sm:mt-7 sm:h-[3.25rem]"
+              className="relative mt-4 flex h-11 max-w-xl items-stretch overflow-hidden rounded-lg bg-card shadow-lg ring-1 ring-ink-foreground/10 transition-shadow focus-within:ring-2 focus-within:ring-electric sm:mt-7 sm:h-[3.25rem]"
             >
               <Search className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground start-4" />
               <input
@@ -238,13 +240,13 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
             </form>
 
             {/* popular searches */}
-            <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px]">
-              <span className="text-ink-foreground/55">{L("بحث شائع:", "Popular:")}</span>
+            <div className="mt-3 flex items-center gap-x-2 gap-y-2 text-[13px] max-sm:overflow-x-auto max-sm:pb-1 sm:mt-3.5 sm:flex-wrap scrollbar-hide">
+              <span className="shrink-0 text-ink-foreground/55">{L("بحث شائع:", "Popular:")}</span>
               {POPULAR_SEARCHES.map((p) => (
                 <Link
                   key={p.q}
                   href={`/items?search=${encodeURIComponent(p.q)}`}
-                  className="rounded-full border border-ink-foreground/15 bg-ink-foreground/[0.07] px-3 py-1 font-medium text-ink-foreground/85 backdrop-blur-sm transition-colors hover:border-electric/60 hover:text-ink-foreground"
+                  className="shrink-0 whitespace-nowrap rounded-full border border-ink-foreground/15 bg-ink-foreground/[0.07] px-3 py-1 font-medium text-ink-foreground/85 backdrop-blur-sm transition-colors hover:border-electric/60 hover:text-ink-foreground"
                 >
                   {L(p.ar, p.en)}
                 </Link>
@@ -252,9 +254,9 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
             </div>
 
             {/* trust row */}
-            <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2.5 border-t border-ink-foreground/10 pt-4 sm:mt-9 sm:pt-5">
+            <ul className="mt-4 flex gap-x-5 gap-y-2.5 border-t border-ink-foreground/10 pt-3 max-sm:overflow-x-auto sm:mt-9 sm:flex-wrap sm:gap-x-6 sm:pt-5 scrollbar-hide">
               {trust.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-center gap-2 text-[13px] font-medium text-ink-foreground/75">
+                <li key={label} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] font-medium text-ink-foreground/75">
                   <Icon className="h-4 w-4 shrink-0 text-electric" />
                   {label}
                 </li>
@@ -263,7 +265,7 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
           </div>
 
           {/* ── the slide's services ───────────────────────────────── */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={slide.id}
@@ -283,11 +285,14 @@ export function HomeHero({ banners }: { banners: HeroBanner[] }) {
                           <Link
                             key={key}
                             href={service.href}
-                            className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-lg border border-ink-foreground/12 bg-ink-foreground/[0.06] px-1.5 py-2.5 text-center backdrop-blur-sm transition-colors hover:border-electric/50 hover:bg-ink-foreground/10"
+                            className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg border border-ink-foreground/12 bg-ink-foreground/[0.06] px-1.5 py-2 text-center backdrop-blur-sm transition-colors hover:border-electric/50 hover:bg-ink-foreground/10"
                           >
                             <Icon className="h-5 w-5 text-electric" />
                             <span className="w-full truncate text-xs font-semibold text-ink-foreground">
                               {service.title[locale === "ar" ? "ar" : "en"]}
+                            </span>
+                            <span className="line-clamp-2 w-full text-[11px] leading-snug text-ink-foreground/65">
+                              {service.desc[locale === "ar" ? "ar" : "en"]}
                             </span>
                           </Link>
                         );
