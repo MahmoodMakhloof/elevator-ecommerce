@@ -4,11 +4,8 @@ import type { Item } from "@/lib/types";
 import { fetchItem, fetchItemBySlug } from "@/lib/catalog/server";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
-import {
-  SITE_NAME_AR,
-  clampDescription,
-  productCanonical,
-} from "@/lib/seo/site";
+import { productCanonical } from "@/lib/seo/site";
+import { productDescription, productTitle } from "@/lib/seo/product-meta";
 
 // Product data changes rarely between crawls; ISR keeps pages fast + fresh.
 export const revalidate = 300;
@@ -48,21 +45,19 @@ export async function generateMetadata({
   // per visitor while its canonical URL did not — and reading it here (plus in
   // the root layout) forced the route dynamic, defeating the `revalidate`
   // above. Arabic is the indexable version.
-  const name = item.nameAr || item.name;
-  const category = item.category?.nameAr || item.category?.name;
-  const rawDesc = item.descriptionAr || item.description;
-
-  const title = category ? `${name} — ${category}` : name;
-  const description = clampDescription(
-    rawDesc ||
-      `${name} — قطع غيار مصاعد أصلية من ${SITE_NAME_AR} بأسعار عادلة وموردين معتمدين وشحن لكل أنحاء مصر.`,
-  );
+  // Built from the item's own data (price, stock, category, brand): the stored
+  // descriptions are one boilerplate sentence shared by the whole catalogue.
+  const title = productTitle(item);
+  const description = productDescription(item);
   // Canonical always points at the slug URL, so the id URL never competes.
   const canonical = productCanonical(item);
   const images = Array.isArray(item.images) ? item.images.filter(Boolean) : [];
 
   return {
-    title,
+    // Absolute: productTitle already carries a short brand suffix and keeps
+    // within the ~60 characters Google shows; the site template would push the
+    // product name out of view.
+    title: { absolute: title },
     description,
     alternates: { canonical },
     openGraph: {

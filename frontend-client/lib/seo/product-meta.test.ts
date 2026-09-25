@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { productDescription, productTitle } from "./product-meta";
+
+const machine = {
+  name: "Montanari 10 HP two-speed",
+  nameAr: "ماكينة مونتناري 10 حصان سرعتين",
+  brand: "Montanari",
+  category: { name: "Machines", nameAr: "الماكينات والجر" },
+  finalPrice: 0,
+  stockAvailability: { isAvailable: true, totalStock: 3 },
+};
+
+describe("productTitle", () => {
+  it("answers the price question with the real price when priced", () => {
+    expect(productTitle({ ...machine, finalPrice: 48500 })).toBe(
+      "ماكينة مونتناري 10 حصان سرعتين — السعر 48,500 ج.م | مونترا",
+    );
+  });
+
+  it("never invents a price for an unpriced item", () => {
+    const t = productTitle(machine);
+    expect(t).toBe("ماكينة مونتناري 10 حصان سرعتين — السعر والمواصفات | مونترا");
+    expect(t).not.toMatch(/\d+,\d+|ج\.م/);
+  });
+
+  it("drops the brand suffix before truncating the product name", () => {
+    const long = { ...machine, nameAr: "كارت تحكم حسين مجموعة الدوبلكس 8 وقفة إنفرتر" };
+    const t = productTitle(long);
+    expect(t.length).toBeLessThanOrEqual(60);
+    expect(t).toContain("كارت تحكم حسين مجموعة الدوبلكس 8 وقفة إنفرتر");
+    expect(t).not.toContain("| مونترا");
+  });
+
+  it("keeps every title within 60 characters", () => {
+    const huge = { ...machine, nameAr: "باب ".repeat(30).trim() };
+    expect(productTitle(huge).length).toBeLessThanOrEqual(60);
+  });
+
+  it("falls back to the English name", () => {
+    expect(productTitle({ ...machine, nameAr: null })).toContain("Montanari 10 HP two-speed");
+  });
+});
+
+describe("productDescription", () => {
+  it("is unique per product and states price and stock only when true", () => {
+    const priced = productDescription({ ...machine, finalPrice: 48500 });
+    expect(priced).toContain("سعر ماكينة مونتناري 10 حصان سرعتين في مصر 48,500 ج.م — متوفر.");
+
+    const outOfStock = productDescription({
+      ...machine,
+      finalPrice: 48500,
+      stockAvailability: { isAvailable: false, totalStock: 0 },
+    });
+    expect(outOfStock).not.toContain("متوفر");
+
+    const unpriced = productDescription(machine);
+    expect(unpriced).toContain("اطلب عرض سعر");
+    expect(unpriced).not.toMatch(/ج\.م/);
+  });
+
+  it("includes category and brand, and never claims cash on delivery", () => {
+    const d = productDescription(machine);
+    expect(d).toContain("من قسم الماكينات والجر");
+    expect(d).toContain("ماركة Montanari");
+    expect(d).not.toContain("عند الاستلام");
+  });
+
+  it("stays within the search snippet length", () => {
+    const d = productDescription({ ...machine, nameAr: "كونتاكتور ".repeat(20) });
+    expect(d.length).toBeLessThanOrEqual(156);
+  });
+});

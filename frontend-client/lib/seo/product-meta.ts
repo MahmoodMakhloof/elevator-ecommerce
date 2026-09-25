@@ -1,0 +1,65 @@
+import { ORG_NAME_AR, clampDescription } from "./site";
+
+/**
+ * Search-result title and description for a product page.
+ *
+ * Search Console shows these pages ranking ~7 for model-and-price queries
+ * ("سعر ماكينة مونتناري 10 حصان") with a CTR under 3%: the old title was the
+ * product name plus its category and the full marketplace name, cut off
+ * mid-word on mobile, and every description was the same boilerplate
+ * sentence. Titles now lead with the name and answer the price question the
+ * searcher asked; descriptions are unique per product.
+ *
+ * Only true claims: the price is shown only when the item is priced, stock
+ * only when it is in stock, and the guarantees are the ones the site already
+ * commits to (14-day returns, authenticity). Cash on delivery is deliberately
+ * NOT claimed — it is capped on large orders.
+ */
+
+export interface ProductMetaInput {
+  name: string;
+  nameAr?: string | null;
+  brand?: string | null;
+  finalPrice?: number | null;
+  category?: { name: string; nameAr?: string | null } | null;
+  stockAvailability?: { isAvailable?: boolean; totalStock?: number } | null;
+}
+
+/** Google shows ~60 characters of a title on mobile before truncating. */
+const TITLE_MAX = 60;
+const BRAND_SUFFIX = ` | ${ORG_NAME_AR}`;
+
+const formatEgp = (n: number) => `${Math.round(n).toLocaleString("en-US")} ج.م`;
+
+const displayName = (i: ProductMetaInput) => (i.nameAr || i.name).replace(/\s+/g, " ").trim();
+
+const isPriced = (i: ProductMetaInput) => typeof i.finalPrice === "number" && i.finalPrice > 0;
+
+const inStock = (i: ProductMetaInput) =>
+  Boolean(i.stockAvailability?.isAvailable ?? (i.stockAvailability?.totalStock ?? 0) > 0);
+
+export function productTitle(item: ProductMetaInput): string {
+  const name = displayName(item);
+  const core = isPriced(item)
+    ? `${name} — السعر ${formatEgp(item.finalPrice!)}`
+    : `${name} — السعر والمواصفات`;
+  // The brand suffix is the first thing to go: a truncated product name costs
+  // more clicks than a missing "| مونترا".
+  if ((core + BRAND_SUFFIX).length <= TITLE_MAX) return core + BRAND_SUFFIX;
+  if (core.length <= TITLE_MAX) return core;
+  return name.length <= TITLE_MAX ? name : `${name.slice(0, TITLE_MAX - 1).trim()}…`;
+}
+
+export function productDescription(item: ProductMetaInput): string {
+  const name = displayName(item);
+  const category = item.category ? item.category.nameAr || item.category.name : null;
+  const brand = item.brand?.trim();
+
+  const lead = isPriced(item)
+    ? `سعر ${name} في مصر ${formatEgp(item.finalPrice!)}${inStock(item) ? " — متوفر" : ""}.`
+    : `اعرف سعر ${name} في مصر واطلب عرض سعر من ${ORG_NAME_AR}.`;
+  const context = [category && `من قسم ${category}`, brand && `ماركة ${brand}`].filter(Boolean).join("، ");
+  const promise = "أصلي من موردين معتمدين، مع إرجاع واستبدال خلال 14 يوم.";
+
+  return clampDescription([lead, context && `${context}.`, promise].filter(Boolean).join(" "));
+}
