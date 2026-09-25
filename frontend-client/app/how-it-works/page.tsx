@@ -298,7 +298,7 @@ export default function HowItWorksPage() {
       </section>
 
       {/* --- IN-PAGE JOURNEY NAV --- */}
-      <div className="sticky top-14 z-30 border-b border-border bg-background/80 backdrop-blur-xl">
+      <div className="sticky top-[var(--header-h)] z-30 border-b border-border bg-background/80 backdrop-blur-xl">
         <nav className="container mx-auto flex items-center gap-1 overflow-x-auto px-4 py-2 md:px-6">
           {journeys.map((j) => {
             const Icon = j.icon;

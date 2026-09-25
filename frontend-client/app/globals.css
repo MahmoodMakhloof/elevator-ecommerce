@@ -239,6 +239,13 @@ h1, h2, h3, h4 {
 [dir="ltr"] { direction: ltr; }
 
 /* ==========================================================================
+   Sticky header height — the main bar alone on phones, main bar + navigation
+   row from lg up. Anything that sticks under the header reads this.
+   ========================================================================== */
+:root { --header-h: 3.5rem; }
+@media (min-width: 1024px) { :root { --header-h: 6.5rem; } }
+
+/* ==========================================================================
    Layout container
    ========================================================================== */
 .container {

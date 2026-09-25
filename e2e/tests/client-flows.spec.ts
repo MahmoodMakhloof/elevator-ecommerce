@@ -31,13 +31,9 @@ test.describe("client critical flows", () => {
       page.getByRole("link", { name: /إنشاء حساب|register|sign ?up/i }),
     ).toHaveCount(0);
 
-    // Open the account menu and log out.
-    // The trigger is the outline button in the header action cluster.
-    const headerAccount = page
-      .locator("header")
-      .getByRole("button")
-      .filter({ hasText: /.+/ })
-      .last();
+    // Open the account menu and log out. The trigger carries a stable test
+    // id: the navigation row below it also holds buttons with text.
+    const headerAccount = page.locator("header").getByTestId("account-menu");
     await headerAccount.click();
     const logout = page.getByRole("menuitem", {
       name: /تسجيل الخروج|log ?out|sign ?out/i,
@@ -241,8 +237,8 @@ test.describe("client critical flows", () => {
 
     // The theme toggle button carries an aria-label of "الوضع الداكن"
     // (Dark mode) / "الوضع الفاتح" (Light mode).
+    // The toggle lives in the utility strip above the sticky header.
     const themeToggle = page
-      .locator("header")
       .getByRole("button", {
         name: /الوضع الداكن|الوضع الفاتح|dark mode|light mode/i,
       })
@@ -277,8 +273,8 @@ test.describe("client critical flows", () => {
     await expect(html).toHaveAttribute("dir", "rtl", { timeout: 30_000 });
 
     // Language switcher (aria-label "Switch to English" while in Arabic).
+    // The switcher lives in the utility strip above the sticky header.
     const langToggle = page
-      .locator("header")
       .getByRole("button", { name: /switch to english|التبديل إلى العربية/i })
       .first();
     await expect(langToggle).toBeVisible();
