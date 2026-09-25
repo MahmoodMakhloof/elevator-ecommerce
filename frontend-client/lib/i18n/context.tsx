@@ -73,10 +73,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     dir: locale === 'ar' ? 'rtl' : 'ltr',
   };
 
-  // Prevent hydration mismatch by not rendering until mounted
-  if (!mounted) {
-    return null;
-  }
+  // Always render children, including on the server. This used to return null
+  // until mounted, which blanked the ENTIRE site's server HTML: crawlers got an
+  // empty <body>, pages only painted after hydration, and notFound()/redirect()
+  // could not set their status codes (every missing product answered 200).
+  // There is no mismatch to guard against — server and first client render
+  // both use the 'ar' default; a saved English preference switches after mount.
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
