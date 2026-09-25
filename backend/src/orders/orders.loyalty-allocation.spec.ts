@@ -1,3 +1,4 @@
+import { ConflictException } from "@nestjs/common";
 import { DepositStatus } from "@prisma/client";
 import { OrdersService } from "./orders.service";
 
@@ -206,17 +207,7 @@ describe("OrdersService.create — loyalty discount allocation", () => {
     expect(order.total).toBe(320);
   });
 
-  /**
-   * KNOWN BUG (found 2026-09-25, not yet fixed — `it.failing` flips red the
-   * day it is): when a line's computed spread is ≤ 0, orders.service falls
-   * back to `pricing.adminMargin`, which the pricing engine returns as a plain
-   * number, and the persistence mapping then calls `.toNumber()` on it —
-   * TypeError, HTTP 500, checkout dead for that cart. Reachable whenever the
-   * supplier cost the planner picks is not below the (possibly cached)
-   * customer price. Fix: `toDecimal(pricing.adminMargin ?? 0)` — or better,
-   * keep the computed spread and let the negative-margin guard refuse it.
-   */
-  it.failing("never touches a zero-margin line — it cannot fund a discount", async () => {
+  it("never touches a zero-margin line — it cannot fund a discount", async () => {
     const lines = setup(
       [
         { itemId: "at-cost", finalPrice: 500, internal: 500, quantity: 1 },
@@ -233,6 +224,21 @@ describe("OrdersService.create — loyalty discount allocation", () => {
     expect(atCost.price).toBe(500);
     expect(atCost.adminMargin).toBe(0);
     expect(order.lines.find((l) => l.itemId === "item-b")!.subtotal).toBe(360);
+  });
+
+  it("refuses a line that would sell below the chosen supplier's cost, before reserving any stock", async () => {
+    const lines = setup(
+      [
+        { itemId: "item-a", finalPrice: 200, internal: 150, quantity: 1 },
+        { itemId: "below-cost", finalPrice: 90, internal: 100, quantity: 1 },
+      ],
+      0
+    );
+
+    await expect(checkout(lines)).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.order.create).not.toHaveBeenCalled();
+    expect(prisma.supplierListing.update).not.toHaveBeenCalled();
+    expect(loyaltyService.computeOrderDiscount).not.toHaveBeenCalled();
   });
 
   it("keeps every line at or above supplier cost when the discount equals the whole margin", async () => {

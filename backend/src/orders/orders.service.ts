@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   InternalServerErrorException,
   Logger,
@@ -172,9 +173,20 @@ export class OrdersService {
         internalPrice.times(item.quantity)
       );
 
-      // Calculate adminMargin correctly: finalPrice - internalSupplierPrice
-      // This ensures consistency even if pricing.adminMargin doesn't match
+      // The platform's spread on this line against the supplier the planner
+      // actually chose. Zero is a legitimate at-cost sale. Negative would pay
+      // the supplier more than the customer pays, and accrual refuses a
+      // negative margin at delivery, so the loss would go unrecorded: refuse
+      // the checkout instead, before any stock is reserved.
       const calculatedAdminMargin = finalPrice.minus(internalPrice);
+      if (calculatedAdminMargin.lt(0)) {
+        this.logger.error(
+          `Refusing checkout: item ${item.itemId} priced ${finalPrice} below chosen supplier ${chosen.supplierId} cost ${internalPrice}`
+        );
+        throw new ConflictException(
+          `سعر "${itemNames.get(item.itemId) ?? item.itemId}" اتغيّر. حدّث السلة وحاول تاني.`
+        );
+      }
 
       orderItemsData.push({
         itemId: item.itemId,
@@ -182,9 +194,7 @@ export class OrdersService {
         price: finalPrice,
         subtotal,
         internalSupplierPrice: internalPrice,
-        adminMargin: calculatedAdminMargin.gt(0)
-          ? calculatedAdminMargin
-          : pricing.adminMargin,
+        adminMargin: calculatedAdminMargin,
         reservedSupplierId: chosen.supplierId,
       });
     }
