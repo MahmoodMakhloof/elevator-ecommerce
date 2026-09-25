@@ -1906,6 +1906,35 @@ export class OrdersService {
       }
     }
 
+    // The mirror of the in-transit cancel guard above. Marking the parent
+    // DELIVERED only rewrites Order.status: a sub-order still with (or waiting
+    // for) a supplier would stay open forever, and a checkout reservation that
+    // was never converted would hold that stock unsellable for good. Supplier
+    // deliveries go through PATCH /sub-orders/:id/status, which books stock
+    // and commission and rolls the parent up on its own.
+    if (status === "DELIVERED" && oldStatus !== "DELIVERED") {
+      const unfinished = await this.prisma.subOrder.count({
+        where: {
+          orderId: id,
+          status: { notIn: ["DELIVERED", "CASH_RECEIVED", "CANCELLED"] },
+        },
+      });
+      const reservation = await this.prisma.order.findUnique({
+        where: { id },
+        select: { stockReservedAtCheckout: true },
+      });
+      const heldLines = reservation?.stockReservedAtCheckout
+        ? await this.prisma.orderItem.count({
+            where: { orderId: id, reservedSupplierId: { not: null } },
+          })
+        : 0;
+      if (unfinished > 0 || heldLines > 0) {
+        throw new BadRequestException(
+          "مينفعش تعلّم الطلب إنه اتسلّم: فيه شحنات لسه ماخلصتش أو مخزون لسه محجوز للطلب. سلّم أو الغي كل شحنة من صفحة الشحنات الأول."
+        );
+      }
+    }
+
     // Atomically update the status, cancel the sub-orders still with traders
     // (returning their stock) and release any checkout reservations. Cancelling
     // used to leave assigned sub-orders live and their stock decremented.

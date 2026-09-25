@@ -474,20 +474,12 @@ describe('Stock & money conservation invariants (e2e)', () => {
 
   describe('an admin override on the parent order cannot strand a checkout reservation', () => {
     /**
-     * KNOWN GAP (found 2026-09-25, not yet fixed — `it.failing` flips red the
-     * day it is): PATCH /orders/:id/status DELIVERED on the parent only
-     * rewrites Order.status. If a sub-order is still waiting for a supplier
-     * (CONFIRMED, traderId null) it stays open forever, and the checkout
-     * reservation on the planner's pick is never converted or released, so
-     * those units are unsellable until someone edits reservedStock by hand.
-     * The cancellation path already guards the mirror case (refuses while a
-     * shipment is in transit); DELIVERED needs the same guard — refuse while
-     * any sub-order is still unassigned — or a cascade.
+     * Seeds the row state checkout leaves when no supplier could be assigned
+     * yet: reservation held on the planner's pick, sub-order waiting.
+     * `subOrderStatus` lets a test put the sub-order in any unfinished state.
      */
-    it.failing('marking a parent DELIVERED while its sub-order is still unassigned leaves no reservation and no open sub-order behind', async () => {
+    const seedWaitingOrder = async (subOrderStatus = 'CONFIRMED') => {
       const { item, listing } = await listedItem(10);
-      // The exact row state checkout leaves when no supplier could be assigned
-      // yet: reservation held on the planner's pick, sub-order waiting.
       const order = await createOrder(prisma, {
         userId: customerA.id,
         status: 'CONFIRMED',
@@ -513,16 +505,73 @@ describe('Stock & money conservation invariants (e2e)', () => {
         data: { reservedStock: { increment: 3 } },
       });
       const orderItem = await prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id } });
-      await prisma.subOrder.create({
+      const assigned = subOrderStatus !== 'CONFIRMED';
+      const subOrder = await prisma.subOrder.create({
         data: {
           orderId: order.id,
-          traderId: null,
-          status: 'CONFIRMED',
+          traderId: assigned ? trader.traderProfileId! : null,
+          status: subOrderStatus as any,
           total: 309,
           subOrderItems: { create: [{ orderItemId: orderItem.id }] },
         },
       });
-      expect(await listingState(listing.id)).toEqual({ stock: 10, reservedStock: 3 });
+      return { order, listing, subOrder };
+    };
+
+    it.each(['CONFIRMED', 'ASSIGNED', 'ACCEPTED', 'SHIPPED', 'DELIVERY_FAILED'])(
+      'refuses DELIVERED while a sub-order is %s, and changes nothing',
+      async (subOrderStatus) => {
+        const { order, listing, subOrder } = await seedWaitingOrder(subOrderStatus);
+
+        await http()
+          .patch(`${P}/orders/${order.id}/status`)
+          .set(auth(admin))
+          .send({ status: 'DELIVERED' })
+          .expect(400);
+
+        const dbOrder = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+        expect(dbOrder.status).toBe('CONFIRMED');
+        const dbSub = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
+        expect(dbSub.status).toBe(subOrderStatus);
+        expect(await listingState(listing.id)).toEqual({ stock: 10, reservedStock: 3 });
+      },
+    );
+
+    it('refuses DELIVERED on a held order that still holds its checkout reservation', async () => {
+      const { item, listing } = await listedItem(5);
+      await holdEveryOrder();
+      // A fresh buyer: earlier tests deliver orders for customerA, and each
+      // delivery raises the COD cap enough to let this order through unheld.
+      const buyer = await createActor(app, 'CUSTOMER');
+      const res = await placeOrder(buyer, [{ itemId: item.id, quantity: 2 }]);
+      expect(res.status).toBe(201);
+      expect(res.body.depositRequired).toBe(true);
+      const orderId: string = res.body.order.id;
+      expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
+
+      await http()
+        .patch(`${P}/orders/${orderId}/status`)
+        .set(auth(admin))
+        .send({ status: 'DELIVERED' })
+        .expect(400);
+
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('PENDING');
+      expect(await listingState(listing.id)).toEqual({ stock: 5, reservedStock: 2 });
+    });
+
+    it('allows DELIVERED once every sub-order is delivered or cancelled and nothing is reserved', async () => {
+      const order = await createOrder(prisma, {
+        userId: customerA.id,
+        status: 'SHIPPED',
+        paymentMethod: 'CASH_ON_DELIVERY',
+        total: 500,
+      });
+      await prisma.subOrder.create({
+        data: { orderId: order.id, traderId: trader.traderProfileId!, status: 'DELIVERED', total: 300 },
+      });
+      await prisma.subOrder.create({
+        data: { orderId: order.id, traderId: null, status: 'CANCELLED', total: 200 },
+      });
 
       await http()
         .patch(`${P}/orders/${order.id}/status`)
@@ -530,14 +579,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
         .send({ status: 'DELIVERED' })
         .expect(200);
 
-      // Whatever DELIVERED means for a parent, the physical ledger must be
-      // consistent afterwards: nothing still "reserved" for an order that is
-      // over, and no sub-order left waiting for a supplier.
-      const openSubOrders = await prisma.subOrder.count({
-        where: { orderId: order.id, status: { in: ['PENDING', 'CONFIRMED', 'ASSIGNED', 'ACCEPTED'] } },
-      });
-      expect(openSubOrders).toBe(0);
-      expect((await listingState(listing.id)).reservedStock).toBe(0);
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('DELIVERED');
     });
   });
 });
