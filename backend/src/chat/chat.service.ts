@@ -81,11 +81,24 @@ export class ChatService {
     const system = channel === 'whatsapp' ? SYSTEM_PROMPT + WHATSAPP_PROMPT_ADDENDUM : SYSTEM_PROMPT;
     const toolDecls = toolsForChannel(channel);
     const allowedTools = new Set(toolDecls.map((t) => t.name));
-    const history: LlmMessage[] = params.messages.map((m) => ({
+    const clientHistory: LlmMessage[] = params.messages.map((m) => ({
       role: m.role,
       text: m.text,
       ...(m.image ? { image: m.image } : {}),
     }));
+    // A signed-in customer's earlier turns come from our own record, not the
+    // request: a client-replayed 'model' turn could put words in the bot's
+    // mouth. Only the newest user turn is taken from the client. Guests have
+    // nothing stored, so they keep client replay (accepted residual risk —
+    // prices and cart actions always come from server-side tools).
+    let history: LlmMessage[] = clientHistory;
+    const latest = clientHistory[clientHistory.length - 1];
+    if (params.userId && channel === 'web' && params.conversationId && latest?.role === 'user') {
+      const stored = await this.persistence
+        .loadHistory(params.userId, params.conversationId)
+        .catch(() => null);
+      if (stored) history = [...stored, latest];
+    }
     const parts: ChatPart[] = [];
     const actions: ChatResult['actions'] = [];
     const toolCallsLog: { name: string; args: unknown }[] = [];

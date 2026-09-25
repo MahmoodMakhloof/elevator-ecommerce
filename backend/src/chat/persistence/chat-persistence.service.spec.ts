@@ -7,7 +7,7 @@ describe('ChatPersistenceService', () => {
   beforeEach(() => {
     prisma = {
       chatConversation: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
-      chatMessage: { create: jest.fn() },
+      chatMessage: { create: jest.fn(), findMany: jest.fn() },
     };
     service = new ChatPersistenceService(prisma);
   });
@@ -44,5 +44,55 @@ describe('ChatPersistenceService', () => {
     const res = await service.recordTurn({ userId: 'u1', conversationId: 'c1', userText: 'a', assistantText: 'b' });
     expect(prisma.chatConversation.create).toHaveBeenCalled();
     expect(res.conversationId).toBe('c2');
+  });
+
+  describe('loadHistory', () => {
+    it('returns null for a conversation owned by someone else', async () => {
+      prisma.chatConversation.findUnique.mockResolvedValue({ id: 'c1', userId: 'other' });
+      expect(await service.loadHistory('u1', 'c1')).toBeNull();
+      expect(prisma.chatMessage.findMany).not.toHaveBeenCalled();
+    });
+
+    it('returns null for a missing conversation', async () => {
+      prisma.chatConversation.findUnique.mockResolvedValue(null);
+      expect(await service.loadHistory('u1', 'missing')).toBeNull();
+    });
+
+    it('returns the newest turns oldest-first with assistant mapped to model', async () => {
+      prisma.chatConversation.findUnique.mockResolvedValue({ id: 'c1', userId: 'u1' });
+      // findMany is queried newest-first; the service reverses it.
+      prisma.chatMessage.findMany.mockResolvedValue([
+        { role: 'assistant', content: 'رد 2' },
+        { role: 'user', content: 'سؤال 2' },
+        { role: 'assistant', content: 'رد 1' },
+        { role: 'user', content: 'سؤال 1' },
+      ]);
+
+      const history = await service.loadHistory('u1', 'c1', 4);
+
+      expect(history).toEqual([
+        { role: 'user', text: 'سؤال 1' },
+        { role: 'model', text: 'رد 1' },
+        { role: 'user', text: 'سؤال 2' },
+        { role: 'model', text: 'رد 2' },
+      ]);
+      expect(prisma.chatMessage.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { conversationId: 'c1' },
+          take: 4,
+          orderBy: [{ createdAt: 'desc' }, { role: 'asc' }],
+        }),
+      );
+    });
+
+    it('drops leading assistant turns so the history starts with a user turn', async () => {
+      prisma.chatConversation.findUnique.mockResolvedValue({ id: 'c1', userId: 'u1' });
+      prisma.chatMessage.findMany.mockResolvedValue([
+        { role: 'user', content: 'سؤال 2' },
+        { role: 'assistant', content: 'رد 1 (نصه اتقطع بالحد)' },
+      ]);
+
+      expect(await service.loadHistory('u1', 'c1', 2)).toEqual([{ role: 'user', text: 'سؤال 2' }]);
+    });
   });
 });
