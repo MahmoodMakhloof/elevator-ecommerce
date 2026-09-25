@@ -271,6 +271,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** Returns, cabins, service requests and project funnel over the last `days`. */
+  async getOperationsAnalytics(days: number) {
+    const response = await this.client.get("/admin/analytics/operations", { params: { days } });
+    return response.data;
+  }
+
   async getLedgerEntries(params?: {
     userId?: string;
     orderId?: string;

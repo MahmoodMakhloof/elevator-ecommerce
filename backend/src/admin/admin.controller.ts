@@ -7,6 +7,7 @@ import {
   ApiResponse,
 } from "@nestjs/swagger";
 import { AdminService } from "./admin.service";
+import { OperationsAnalyticsService } from "./operations-analytics.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
@@ -23,6 +24,7 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly financialService: FinancialService,
+    private readonly operationsAnalytics: OperationsAnalyticsService,
   ) {}
 
   @Get("stats")
@@ -35,6 +37,13 @@ export class AdminController {
   @ApiOperation({ summary: "Get analytics data (Admin only)" })
   getAnalytics() {
     return this.adminService.getAnalytics();
+  }
+
+  @Get("analytics/operations")
+  @ApiOperation({ summary: "Returns, cabins, service requests and project funnel analytics (Admin only)" })
+  @ApiQuery({ name: "days", required: false, enum: [7, 30, 90, 365] })
+  getOperationsAnalytics(@Query("days") days?: string) {
+    return this.operationsAnalytics.getOperationsAnalytics(days);
   }
 
   @Get("ledger/entries")

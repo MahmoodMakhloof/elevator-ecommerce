@@ -22,6 +22,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
+import { OperationsAnalytics } from "@/components/analytics/OperationsAnalytics";
 import {
   LineChart,
   Line,
@@ -796,6 +797,8 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <OperationsAnalytics />
 
       {/* Financial Summary */}
       <Card className="border-2 shadow-lg bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950/50">

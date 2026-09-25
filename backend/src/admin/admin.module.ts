@@ -7,6 +7,7 @@ import { AdminListingsController } from './admin-listings.controller';
 import { AdminListingsService } from './admin-listings.service';
 import { AdminCustomersController } from './admin-customers.controller';
 import { AdminCustomersService } from './admin-customers.service';
+import { OperationsAnalyticsService } from './operations-analytics.service';
 import { AdminProjectQuotesController } from './admin-project-quotes.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -27,6 +28,7 @@ import { ProjectsModule } from '../projects/projects.module';
     AdminProjectsService,
     AdminListingsService,
     AdminCustomersService,
+    OperationsAnalyticsService,
   ],
 })
 export class AdminModule {}
