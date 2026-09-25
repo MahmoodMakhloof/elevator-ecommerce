@@ -5,6 +5,7 @@ import {
   GA4_MEASUREMENT_ID,
   GTM_ID,
 } from "@/lib/analytics/config";
+import { ContactClickTracker } from "./ContactClickTracker";
 
 /**
  * GA4 + GTM + Microsoft Clarity, mounted once in the root layout.
@@ -22,6 +23,7 @@ export function Analytics() {
 
   return (
     <>
+      <ContactClickTracker />
       {GTM_ID ? (
         <Script id="gtm-init" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':

@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { apiClient } from "@/lib/api/client";
+import { trackEvent } from "@/lib/analytics/track";
+import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type { Item } from "@/lib/types";
 
 export interface CartItem {
@@ -77,6 +79,12 @@ export const useCartStore = create<CartState>()(
       addItem: (item, quantity = 1, supplierId, price) => {
         const { items } = get();
         const finalPrice = price || item.finalPrice || 0;
+        trackEvent(CONVERSION_EVENTS.addToCart, {
+          item_id: item.id,
+          quantity,
+          value: finalPrice ? finalPrice * quantity : undefined,
+          currency: "EGP",
+        });
 
         const existing = items.find((cartItem) => cartItem.item.id === item.id);
         if (existing) {

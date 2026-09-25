@@ -142,8 +142,15 @@ jobs:
         with:
           context: ./frontend-client
           push: true
+          # Analytics ids come from GitHub *environment* variables, so only the
+          # production environment carries them and staging never pollutes GA4.
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
+            NEXT_PUBLIC_GA4_MEASUREMENT_ID=${{ vars.NEXT_PUBLIC_GA4_MEASUREMENT_ID }}
+            NEXT_PUBLIC_GTM_ID=${{ vars.NEXT_PUBLIC_GTM_ID }}
+            NEXT_PUBLIC_CLARITY_PROJECT_ID=${{ vars.NEXT_PUBLIC_CLARITY_PROJECT_ID }}
+            NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
+            NEXT_PUBLIC_BING_SITE_VERIFICATION=${{ vars.NEXT_PUBLIC_BING_SITE_VERIFICATION }}
           tags: |
             ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
             ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.SHORT_SHA }}

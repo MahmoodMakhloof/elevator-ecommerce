@@ -1,4 +1,6 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
+import { trackEvent } from "@/lib/analytics/track";
+import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type {
   ApiError,
   CartLineAvailability,
@@ -235,6 +237,11 @@ class ApiClient {
     bankTransferAmount?: "FULL" | "DEPOSIT";
   }) {
     const response = await this.client.post("/orders", data);
+    trackEvent(CONVERSION_EVENTS.checkoutCompleted, {
+      payment_method: data.paymentMethod,
+      items: data.items.length,
+      currency: "EGP",
+    });
     return response.data;
   }
 
@@ -301,6 +308,7 @@ class ApiClient {
   // Projects (RFQ) methods
   async createProject(data: CreateProjectPayload): Promise<Project> {
     const response = await this.client.post("/projects", data);
+    trackEvent(CONVERSION_EVENTS.rfqSubmitted);
     return response.data;
   }
 
@@ -390,6 +398,7 @@ class ApiClient {
 
   async confirmBom(projectId: string) {
     const response = await this.client.post(`/projects/${projectId}/confirm-bom`);
+    trackEvent(CONVERSION_EVENTS.bomUploaded);
     return response.data;
   }
 
@@ -450,6 +459,7 @@ class ApiClient {
 
   async createServiceRequest(input: CreateServiceRequestInput): Promise<ServiceRequest> {
     const response = await this.client.post("/service-requests", input);
+    trackEvent(CONVERSION_EVENTS.quoteRequested, { quote_type: "service" });
     return response.data;
   }
 
@@ -687,6 +697,7 @@ class ApiClient {
 
   async createCabinDesign(payload: CabinDesignInput): Promise<CabinDesign> {
     const res = await this.client.post("/cabin/designs", payload);
+    trackEvent(CONVERSION_EVENTS.cabinDesignStarted);
     return res.data;
   }
 
@@ -710,6 +721,7 @@ class ApiClient {
     payload: { notes?: string; shippingAddress?: any; billingAddress?: any } = {},
   ): Promise<CabinOrder> {
     const res = await this.client.post(`/cabin/designs/${id}/submit`, payload);
+    trackEvent(CONVERSION_EVENTS.quoteRequested, { quote_type: "cabin" });
     return res.data;
   }
 
