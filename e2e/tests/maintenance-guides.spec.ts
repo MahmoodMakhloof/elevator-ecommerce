@@ -26,15 +26,13 @@ test('Arabic search, filters, empty state and article checklist work', async ({
   const library = page.locator('#guide-library')
   await library.getByLabel('ابحث في أدلة الصيانة').fill('الاوفرلود')
   await expect(
-    library.getByRole('heading', {
-      name: 'الأوفرلود: حماية المحرك وتشخيص الفصل المتكرر',
-    }),
+    library.getByRole('heading', { name: 'الأوفرلود', exact: true }),
   ).toBeVisible()
   await library.getByLabel('ابحث في أدلة الصيانة').fill('zzzz-no-match')
   await expect(library.getByText('لم نجد دليلاً بهذا الوصف')).toBeVisible()
   await library.getByRole('button', { name: 'إظهار كل الأدلة' }).click()
   await library
-    .getByRole('button', { name: 'الكهرباء والتحكم', exact: true })
+    .getByRole('button', { name: /^الكهرباء والتحكم/ })
     .click()
   await expect(library.locator('h4')).toHaveCount(12)
   await library.getByLabel('ابحث في أدلة الصيانة').fill('الاوفرلود')

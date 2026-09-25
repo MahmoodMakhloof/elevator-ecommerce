@@ -32,9 +32,9 @@ export async function generateMetadata({
       siteName: 'Montra',
       images: [
         {
-          url: '/images/guides/elevator-cutaway.webp',
-          width: 1100,
-          height: 1100,
+          url: '/images/guides/guides-og.png',
+          width: 1200,
+          height: 630,
           alt: guide.titleAr,
         },
       ],

@@ -1,10 +1,17 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Image from 'next/image'
+import type { GuideZone } from '@/content/guides/types'
+import { HoistwayDrawing } from './HoistwayDrawing'
 
 // The illustration intentionally omits installation dimensions and wiring.
-export default function ElevatorModel({ selected }: { selected: string }) {
+export default function ElevatorModel({
+  selected,
+  zone = null,
+}: {
+  selected: string
+  zone?: GuideZone | null
+}) {
   const mount = useRef<HTMLDivElement>(null)
   const select = useRef<(key: string) => void>(() => {})
   const reset = useRef<() => void>(() => {})
@@ -208,13 +215,12 @@ export default function ElevatorModel({ selected }: { selected: string }) {
     if (ready) select.current(selected)
   }, [ready, selected])
   return (
-    <div className="relative h-[360px] overflow-hidden rounded-2xl bg-scrim sm:h-[450px]">
-      <Image
-        src="/images/guides/elevator-cutaway.webp"
-        alt="تصور توضيحي لأجزاء مصعد جر"
-        fill
-        sizes="(max-width: 768px) 100vw, 600px"
-        className="object-contain"
+    <div className="relative h-[360px] overflow-hidden rounded-xl bg-scrim sm:h-[450px]">
+      {/* Poster while three.js loads, and the fallback when WebGL is unavailable. */}
+      <HoistwayDrawing
+        active={zone}
+        showCallouts={false}
+        className={`absolute inset-0 size-full p-6 transition-opacity ${ready ? 'opacity-0' : 'opacity-100'}`}
       />
       <div
         ref={mount}

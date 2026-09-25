@@ -1,18 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import Image from 'next/image'
-import {
-  ArrowLeft,
-  ArrowDown,
-  BookOpen,
-  ShieldCheck,
-  Users,
-  Wrench,
-  PhoneCall,
-} from 'lucide-react'
-import { ALL_GUIDES } from '@/content/guides'
+import { ArrowLeft, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
+import { ALL_GUIDES, guideBySlug } from '@/content/guides'
+import { GUIDE_ZONES, type GuideZone } from '@/content/guides/types'
 import { GuideHubGrid } from '@/components/guides/GuideHubGrid'
 import { GuideExplorer } from '@/components/guides/GuideExplorer'
+import { GuideHubProvider } from '@/components/guides/GuideHubState'
+import {
+  GuideHeroSearch,
+  GuideHoistwayIndex,
+} from '@/components/guides/GuideHubHero'
+import { guideHref, splitGuideTitle, toHubGuide } from '@/components/guides/hub-data'
 
 export const metadata: Metadata = {
   title: 'دليل صيانة المصاعد — معرفة للعميل ومرجع للفني | Montra',
@@ -22,180 +20,236 @@ export const metadata: Metadata = {
   openGraph: {
     images: [
       {
-        url: '/images/guides/elevator-cutaway.webp',
-        width: 1100,
-        height: 1100,
-        alt: 'دليل صيانة المصاعد',
+        url: '/images/guides/guides-og.png',
+        width: 1200,
+        height: 630,
+        alt: 'دليل صيانة المصاعد من Montra',
       },
     ],
   },
 }
-const quick = [
+
+// Symptoms people actually type, in the order they are most often searched.
+const SYMPTOMS: [string, string][] = [
   ['المصعد مش بيتحرك', 'المصعد-لا-يتحرك'],
   ['الباب مش بيقفل', 'أبواب-المصعد-لا-تغلق'],
-  ['صوت غير معتاد', 'المصعد-يصدر-صوت-عالي'],
-  ['اهتزاز أثناء الحركة', 'المصعد-يهتز'],
+  ['واقف بين الدورين', 'المصعد-يقف-بين-الأدوار'],
+  ['صوت عالي', 'المصعد-يصدر-صوت-عالي'],
+  ['بيهتز وهو ماشي', 'المصعد-يهتز'],
 ]
+
+// Each path is a real reading order: read the first guide before the second.
+const PATHS = [
+  {
+    icon: Users,
+    audience: 'للمالك والراكب',
+    title: 'لاحظ، سجّل، بلّغ.',
+    text: 'استخدام آمن، علامات تستدعي إيقاف المصعد، وخطة صيانة تحاسب عليها الشركة.',
+    slugs: [
+      'إرشادات-استخدام-المصعد',
+      'المصعد-يقف-بين-الأدوار',
+      'اشتراطات-الصيانة',
+    ],
+  },
+  {
+    icon: Wrench,
+    audience: 'للفني المؤهل',
+    title: 'افحص بالدليل، لا بالتخمين.',
+    text: 'من قراءة المخطط إلى كود الخطأ: اربط العَرَض بالقياس قبل تغيير أي قطعة.',
+    slugs: ['دوائر-الجهد', 'كارتة-التشغيل', 'الانفرتر'],
+  },
+]
+
+const ar = (n: number) => n.toLocaleString('ar-EG')
+
 export default function GuidesHubPage() {
+  const hubGuides = ALL_GUIDES.map(toHubGuide)
+  const zoneCounts = Object.fromEntries(
+    GUIDE_ZONES.map((z) => [z, ALL_GUIDES.filter((g) => g.zone === z).length]),
+  ) as Record<GuideZone, number>
+  const lastUpdated = ALL_GUIDES.map((g) => g.updatedAt).sort().at(-1)!
+
   return (
-    <div dir="rtl" className="pb-20">
-      <section className="relative overflow-hidden bg-scrim text-scrim-foreground">
-        <div className="container relative mx-auto grid max-w-7xl items-center gap-4 px-5 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:px-8">
-          <div className="relative z-10 py-5">
-            <nav className="mb-10 text-xs text-scrim-foreground/65">
-              <Link href="/" className="hover:underline">
-                الرئيسية
-              </Link>
-              <span className="mx-3">/</span>مركز المعرفة
-            </nav>
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-scrim-foreground/20 px-4 py-2 text-sm">
-              <BookOpen className="size-4" />
-              معرفة أوضح. استخدام أكثر أماناً.
-            </p>
-            <h1 className="text-4xl font-bold leading-[1.4] tracking-tight sm:text-5xl lg:text-6xl">
-              دليل صيانة
-              <br />
-              <span className="text-scrim-foreground/65">المصاعد.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-9 text-scrim-foreground/75">
-              افهم ما يحدث داخل المصعد، واعرف التصرف الصحيح. محتوى للعميل
-              والمالك، ومحاور فحص ومراجع للفني.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="#guide-library"
-                className="inline-flex items-center gap-3 rounded-xl bg-electric px-6 py-3.5 font-bold text-electric-foreground"
-              >
-                ابحث عن المشكلة
-                <ArrowLeft className="size-4" />
-              </a>
-              <a
-                href="#explore-elevator"
-                className="inline-flex items-center gap-3 rounded-xl border border-scrim-foreground/25 px-6 py-3.5"
-              >
-                استكشف المصعد
-                <ArrowDown className="size-4" />
-              </a>
-            </div>
-            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 border-t border-scrim-foreground/15 pt-5 text-xs text-scrim-foreground/70">
-              <span>٢٦ دليلاً منظّماً</span>
-              <span>مصادر فنية واضحة</span>
-              <span>آخر تحديث: ٢٢ سبتمبر ٢٠٢٦</span>
-            </div>
-          </div>
-          <figure className="relative mx-auto w-full max-w-lg">
-            <Image
-              src="/images/guides/elevator-cutaway.webp"
-              alt="تصور ثلاثي الأبعاد لمصعد جر يوضح الكابينة وحبال التعليق والماكينة"
-              width={1100}
-              height={1100}
-              priority
-              sizes="(max-width: 1024px) 90vw, 520px"
-              className="w-full rounded-3xl"
-            />
-            <figcaption className="mt-2 text-center text-xs text-scrim-foreground/60">
-              من الكابينة إلى ماكينة الجر — افهم الصورة كاملة
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-      <div className="container mx-auto max-w-6xl space-y-14 px-5 pt-8 lg:px-8">
-        <section className="flex flex-col gap-4 rounded-2xl border border-warning/30 bg-warning-soft p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <PhoneCall className="mt-1 size-5 shrink-0 text-warning" />
+    <GuideHubProvider>
+      <div dir="rtl" className="pb-20">
+        <section className="relative overflow-hidden bg-scrim text-scrim-foreground">
+          {/* faint blueprint grid, the only decoration on the page */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-[0.07]"
+            style={{
+              backgroundImage:
+                'linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)',
+              backgroundSize: '32px 32px',
+              maskImage:
+                'radial-gradient(ellipse at 30% 50%, black 30%, transparent 75%)',
+            }}
+          />
+          <div className="container relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-8 lg:py-20">
             <div>
-              <h2 className="font-bold">محتجز داخل المصعد الآن؟</h2>
-              <p className="mt-1 text-sm leading-7">
-                استخدم الإنذار أو الاتصال، وابتعد عن الأبواب وانتظر فريق
+              <nav
+                aria-label="مسار التنقل"
+                className="mb-8 text-sm text-scrim-foreground/60"
+              >
+                <Link href="/" className="hover:text-scrim-foreground">
+                  الرئيسية
+                </Link>
+                <span className="mx-2">/</span>
+                <span aria-current="page">دليل الصيانة</span>
+              </nav>
+              <h1 className="text-4xl font-extrabold leading-[1.3] tracking-tight sm:text-5xl lg:text-[3.5rem]">
+                دليل صيانة المصاعد
+              </h1>
+              <p className="mt-5 max-w-xl text-lg leading-9 text-scrim-foreground/75">
+                اعرف ما يحدث داخل المصعد والتصرف الآمن عند العطل. شرح مبسّط
+                للمالك والراكب، ومحاور فحص ومراجع للفني.
+              </p>
+              <div className="mt-8">
+                <GuideHeroSearch />
+              </div>
+              <div className="mt-6">
+                <p className="mb-3 text-sm text-scrim-foreground/60">
+                  أو ابدأ من اللي بتشوفه:
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {SYMPTOMS.map(([label, slug]) => (
+                    <li key={slug}>
+                      <Link
+                        href={guideHref(slug)}
+                        className="inline-flex items-center rounded-full border border-scrim-foreground/20 px-4 py-2 text-sm transition-colors hover:border-electric hover:text-electric focus-visible:outline-2 focus-visible:outline-electric"
+                      >
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <p className="mt-10 border-t border-scrim-foreground/15 pt-5 text-sm text-scrim-foreground/60">
+                {ar(ALL_GUIDES.length)} دليلاً مراجَعاً، آخر تحديث{' '}
+                <time dateTime={lastUpdated}>
+                  {new Date(lastUpdated).toLocaleDateString('ar-EG', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </time>
+              </p>
+            </div>
+            <GuideHoistwayIndex counts={zoneCounts} />
+          </div>
+        </section>
+
+        <div className="container mx-auto max-w-6xl space-y-16 px-5 pt-8 lg:px-8">
+          <aside className="flex flex-col gap-3 rounded-xl border border-warning/35 bg-warning-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <PhoneCall className="mt-1 size-5 shrink-0 text-warning" />
+              <p className="text-sm leading-7">
+                <strong className="font-bold">محتجز داخل المصعد الآن؟ </strong>
+                اضغط زر الإنذار أو اتصل بالطوارئ، ابتعد عن الأبواب وانتظر فريق
                 الإنقاذ. لا تحاول الخروج بنفسك.
               </p>
             </div>
-          </div>
-          <Link
-            href={`/guides/${encodeURIComponent('المصعد-يقف-بين-الأدوار')}`}
-            className="shrink-0 text-sm font-bold text-primary underline underline-offset-4"
-          >
-            اقرأ إرشادات الاحتجاز
-          </Link>
-        </section>
-        <section>
-          <div className="mb-5 flex items-end justify-between gap-4">
-            <h2 className="text-xl font-bold">ما الذي تلاحظه؟</h2>
-            <span className="text-xs text-muted-foreground">
-              مسارات سريعة للبدء
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {quick.map(([label, slug], i) => (
+            <Link
+              href={guideHref('المصعد-يقف-بين-الأدوار')}
+              className="shrink-0 text-sm font-bold text-primary underline underline-offset-4"
+            >
+              اقرأ إرشادات الاحتجاز
+            </Link>
+          </aside>
+
+          <GuideHubGrid guides={hubGuides} />
+
+          <section aria-labelledby="paths-title">
+            <h2
+              id="paths-title"
+              className="text-2xl font-bold tracking-tight md:text-3xl"
+            >
+              مسارات قراءة مقترحة
+            </h2>
+            <p className="mt-2 max-w-2xl leading-7 text-muted-foreground">
+              ثلاثة أدلة بالترتيب، كل واحد يمهّد للي بعده.
+            </p>
+            <div className="mt-6 grid gap-5 md:grid-cols-2">
+              {PATHS.map((path) => {
+                const Icon = path.icon
+                return (
+                  <div
+                    key={path.audience}
+                    className="rounded-xl border border-border bg-card p-6"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="grid size-10 place-items-center rounded-lg bg-accent text-primary">
+                        <Icon className="size-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">
+                          {path.audience}
+                        </p>
+                        <h3 className="text-xl font-bold">{path.title}</h3>
+                      </div>
+                    </div>
+                    <p className="mt-4 leading-7 text-muted-foreground">
+                      {path.text}
+                    </p>
+                    <ol className="mt-5 space-y-1">
+                      {path.slugs.map((slug, i) => {
+                        const g = guideBySlug(slug)!
+                        const [name, angle] = splitGuideTitle(g.titleAr)
+                        return (
+                          <li key={slug}>
+                            <Link
+                              href={guideHref(slug)}
+                              className="group flex items-start gap-4 rounded-lg p-3 transition-colors hover:bg-accent/40"
+                            >
+                              <span className="grid size-7 shrink-0 place-items-center rounded-full border border-border-strong text-sm font-bold text-primary group-hover:border-primary">
+                                {ar(i + 1)}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-semibold group-hover:text-primary">
+                                  {name}
+                                </span>
+                                <span className="block text-sm leading-6 text-muted-foreground">
+                                  {angle}
+                                </span>
+                              </span>
+                              <ArrowLeft className="mt-1.5 size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+
+          <GuideExplorer />
+
+          <section className="flex flex-col gap-4 border-t border-border pt-8 md:flex-row md:gap-8">
+            <div className="flex shrink-0 items-center gap-2 md:w-56 md:items-start">
+              <ShieldCheck className="size-5 text-primary md:mt-1" />
+              <h2 className="text-lg font-bold">عن هذا المرجع</h2>
+            </div>
+            <div>
+              <p className="max-w-3xl leading-8 text-muted-foreground">
+                راجعنا المحتوى تحريرياً وفنياً بالاستناد إلى مصادر المصنعين
+                وإرشادات السلامة، وأزلنا القيم والإجراءات التي لا يصح تعميمها.
+                كل مقال يوضح مراجعَه ونطاقها. هذا مرجع تعليمي؛ التنفيذ والضبط
+                واختبارات السلامة تتبع دليل الطراز والجهة المختصة والكود المحلي،
+                ولا يمثل اعتماداً لصلاحية مصعد.
+              </p>
               <Link
-                key={slug}
-                href={`/guides/${encodeURIComponent(slug)}`}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card p-5 hover:border-primary"
+                href={guideHref('اشتراطات-الصيانة')}
+                className="mt-3 inline-flex items-center gap-2 font-semibold text-primary"
               >
-                <span className="text-xs text-muted-foreground">0{i + 1}</span>
-                <span className="text-sm font-semibold">{label}</span>
-                <ArrowLeft className="size-4 text-primary" />
+                نظّم خطة صيانة موثقة
+                <ArrowLeft className="size-4" />
               </Link>
-            ))}
-          </div>
-        </section>
-        <section className="grid gap-5 md:grid-cols-2">
-          <div className="rounded-2xl border border-border bg-card p-7">
-            <Users className="mb-5 size-7 text-primary" />
-            <p className="mb-2 text-xs text-muted-foreground">للعميل والمالك</p>
-            <h2 className="text-2xl font-bold">لاحظ. سجّل. بلّغ.</h2>
-            <p className="mt-3 leading-8 text-muted-foreground">
-              تعرف على الاستخدام السليم وعلامات الخطر، وجهّز بلاغاً يساعد الفني.
-              متابعة الصيانة تبدأ بتقرير واضح لكل زيارة.
-            </p>
-            <Link
-              href={`/guides/${encodeURIComponent('إرشادات-استخدام-المصعد')}`}
-              className="mt-5 inline-flex items-center gap-2 font-semibold text-primary"
-            >
-              ابدأ بالاستخدام الآمن
-              <ArrowLeft className="size-4" />
-            </Link>
-          </div>
-          <div className="rounded-2xl border border-border bg-accent/40 p-7">
-            <Wrench className="mb-5 size-7 text-primary" />
-            <p className="mb-2 text-xs text-muted-foreground">للفني المؤهل</p>
-            <h2 className="text-2xl font-bold">افحص بالدليل، لا بالتخمين.</h2>
-            <p className="mt-3 leading-8 text-muted-foreground">
-              اربط العَرَض بالقياس والمخطط. افهم حدود الاختبار، وطابق مواصفات
-              القطعة، ووثّق التحقق قبل إعادة الخدمة.
-            </p>
-            <Link
-              href={`/guides/${encodeURIComponent('دوائر-الجهد')}`}
-              className="mt-5 inline-flex items-center gap-2 font-semibold text-primary"
-            >
-              راجع أساسيات القياس
-              <ArrowLeft className="size-4" />
-            </Link>
-          </div>
-        </section>
-        <GuideExplorer />
-        <GuideHubGrid guides={ALL_GUIDES} />
-        <section className="rounded-2xl border border-border bg-card p-7">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="size-5 text-primary" />
-            <h2 className="text-xl font-bold">كيف تستخدم هذا المرجع؟</h2>
-          </div>
-          <p className="mt-3 max-w-4xl leading-8 text-muted-foreground">
-            راجعنا المحتوى تحريرياً وفنياً بالاستناد إلى مصادر المصنعين وإرشادات
-            السلامة، وأزلنا القيم والإجراءات التي لا يصح تعميمها. كل مقال يوضح
-            مراجعَه ونطاقها. هذا مرجع تعليمي؛ التنفيذ والضبط واختبارات السلامة
-            تتبع دليل الطراز والجهة المختصة والكود المحلي، ولا يمثل اعتماداً
-            لصلاحية مصعد.
-          </p>
-          <Link
-            href={`/guides/${encodeURIComponent('اشتراطات-الصيانة')}`}
-            className="mt-4 inline-flex items-center gap-2 font-semibold text-primary"
-          >
-            نظّم خطة صيانة موثقة
-            <ArrowLeft className="size-4" />
-          </Link>
-        </section>
+            </div>
+          </section>
+        </div>
       </div>
-    </div>
+    </GuideHubProvider>
   )
 }

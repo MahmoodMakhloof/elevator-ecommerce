@@ -17,7 +17,7 @@ export function GuideJsonLd({ guide }: { guide: MaintenanceGuide }) {
       mainEntityOfPage: url,
       keywords: guide.keywords.join(', '),
       citation: guide.sources.map((s) => s.url),
-      image: `${SITE}/images/guides/elevator-cutaway.webp`,
+      image: `${SITE}/images/guides/guides-og.png`,
     },
     {
       '@type': 'FAQPage',
