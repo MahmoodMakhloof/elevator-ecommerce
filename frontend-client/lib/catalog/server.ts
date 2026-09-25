@@ -78,10 +78,29 @@ export async function fetchCatalogPage(params: {
   }
 }
 
-/** Resolve a category by its SEO slug from the cached category list. */
+/**
+ * Every category — top-level and sub — flattened, each child carrying its
+ * parent. `/categories` returns only the 9 top-level categories with their
+ * children nested, and resolving slugs against that list alone left all ~43
+ * subcategory pages (where the products actually live) answering 404, while
+ * product breadcrumbs and the header menu linked straight to them.
+ */
+export async function fetchAllCategories(): Promise<Category[]> {
+  const top = await fetchCategories();
+  return top.flatMap((parent) => [
+    parent,
+    ...(parent.children ?? []).map((child) => ({
+      ...child,
+      parentId: child.parentId ?? parent.id,
+      parent: { ...parent, children: undefined },
+    })),
+  ]);
+}
+
+/** Resolve a category (top-level or sub) by its SEO slug. */
 export async function fetchCategoryBySlug(
   slug: string,
 ): Promise<Category | null> {
-  const categories = await fetchCategories();
+  const categories = await fetchAllCategories();
   return categories.find((c) => c.slug === slug) ?? null;
 }

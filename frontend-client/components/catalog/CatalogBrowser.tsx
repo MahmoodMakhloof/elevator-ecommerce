@@ -446,9 +446,13 @@ function ItemsContent({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-          {t.items.title}
-        </h1>
+        {/* On a category page the page itself owns the <h1>; a second one here
+            would compete with the category keyword. */}
+        {lockedCategoryId ? (
+          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">{t.items.title}</h2>
+        ) : (
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{t.items.title}</h1>
+        )}
         <p className="text-sm text-muted-foreground">
           {loading
             ? locale === "ar"

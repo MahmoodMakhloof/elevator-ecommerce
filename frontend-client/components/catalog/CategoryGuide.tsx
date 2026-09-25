@@ -1,0 +1,136 @@
+import Link from "next/link";
+import type { CategoryContent } from "@/content/categories/types";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { guideBySlug } from "@/content/guides";
+
+/**
+ * The authored buying guide under a category's product grid: sections,
+ * comparison tables, FAQ and links into the maintenance guides and sibling
+ * categories. Server-rendered so all of it is in the crawled HTML.
+ *
+ * FAQPage structured data no longer earns a rich result for commercial sites,
+ * but it states the question/answer pairs explicitly for search and AI answer
+ * engines, which quote exactly this kind of content.
+ */
+export function CategoryGuide({
+  content,
+  url,
+  siblingNames,
+}: {
+  content: CategoryContent;
+  url: string;
+  /** slug -> display name, for the related-category links. */
+  siblingNames: Record<string, string>;
+}) {
+  const guides = content.relatedGuides
+    .map((slug) => guideBySlug(slug))
+    .filter((g): g is NonNullable<typeof g> => Boolean(g));
+  const siblings = content.relatedCategories.filter((s) => siblingNames[s]);
+
+  return (
+    <article className="mx-auto max-w-3xl space-y-10 leading-relaxed">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "@id": `${url}#faq`,
+          inLanguage: "ar",
+          mainEntity: content.faq.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }}
+      />
+
+      {content.sections.map((s) => (
+        <section key={s.headingAr} className="space-y-3">
+          <h2 className="text-xl font-bold md:text-2xl">{s.headingAr}</h2>
+          {s.paragraphs.map((p, i) => (
+            <p key={i} className="text-foreground/90">{p}</p>
+          ))}
+          {s.bullets && (
+            <ul className="list-disc space-y-1.5 ps-6 text-foreground/90">
+              {s.bullets.map((b, i) => (
+                <li key={i}>{b}</li>
+              ))}
+            </ul>
+          )}
+          {s.table && (
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[32rem] text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    {s.table.headers.map((h) => (
+                      <th key={h} scope="col" className="px-3 py-2 text-start font-semibold">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.table.rows.map((row, r) => (
+                    <tr key={r} className="border-t">
+                      {row.map((cell, c) =>
+                        c === 0 ? (
+                          <th key={c} scope="row" className="px-3 py-2 text-start font-medium">{cell}</th>
+                        ) : (
+                          <td key={c} className="px-3 py-2">{cell}</td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ))}
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold md:text-2xl">أسئلة شائعة</h2>
+        <div className="divide-y rounded-lg border">
+          {content.faq.map((f) => (
+            <details key={f.q} className="group p-4">
+              <summary className="cursor-pointer list-none font-semibold marker:hidden">
+                {f.q}
+              </summary>
+              <p className="mt-2 text-foreground/90">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {(guides.length > 0 || siblings.length > 0) && (
+        <nav aria-label="روابط ذات صلة" className="grid gap-6 sm:grid-cols-2">
+          {guides.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-base font-bold">أدلة الأعطال والصيانة</h2>
+              <ul className="space-y-1.5">
+                {guides.map((g) => (
+                  <li key={g.slug}>
+                    <Link href={`/guides/${encodeURIComponent(g.slug)}`} className="text-primary hover:underline">
+                      {g.titleAr}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {siblings.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-base font-bold">أقسام قد تحتاجها</h2>
+              <ul className="space-y-1.5">
+                {siblings.map((slug) => (
+                  <li key={slug}>
+                    <Link href={`/categories/${encodeURIComponent(slug)}`} className="text-primary hover:underline">
+                      {siblingNames[slug]}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </nav>
+      )}
+    </article>
+  );
+}

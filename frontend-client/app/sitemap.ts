@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
 import { fetchBlogPosts } from '@/lib/blog/api'
-import { fetchAllItemsForSitemap, fetchCategories } from '@/lib/catalog/server'
+import { fetchAllCategories, fetchAllItemsForSitemap } from '@/lib/catalog/server'
 
 const SITE = 'https://montralift.com'
 
@@ -24,9 +24,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }))
 
-  // Category landing pages — one high-intent Arabic keyword each, and the
-  // natural parent of every product URL below.
-  const categories = await fetchCategories().catch(() => [])
+  // Category landing pages, top-level AND sub — the subcategories are where the
+  // products and the high-intent queries are ("ماكينات جير", "كونتاكتورات").
+  const categories = await fetchAllCategories().catch(() => [])
   const categoryEntries = categories.map((c) => ({
     url: `${SITE}/categories/${encodeURIComponent(c.slug)}`,
     changeFrequency: 'weekly' as const,

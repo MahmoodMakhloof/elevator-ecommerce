@@ -3,36 +3,45 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
+import { CategoryGuide } from "@/components/catalog/CategoryGuide";
+import { CategoryMarketSnapshot } from "@/components/catalog/CategoryMarketSnapshot";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { categoryContentBySlug } from "@/content/categories";
+import { withYear } from "@/content/categories/types";
 import {
+  fetchAllCategories,
   fetchCatalogPage,
-  fetchCategories,
   fetchCategoryBySlug,
 } from "@/lib/catalog/server";
 import { SITE_URL, clampDescription } from "@/lib/seo/site";
 
 /**
- * Category landing pages.
+ * Category landing pages — top-level and sub.
  *
- * The catalogue had none: browsing by category happened through
- * `/items?categoryId=<uuid>`, which is not indexable, not linkable, carries no
- * canonical and has no heading of its own. Every high-intent Arabic query
- * ("ماكينات مصاعد", "أبواب أسانسير أوتوماتيك") therefore had nowhere to land.
- *
- * One prerendered page per category, each with its own title, description,
- * canonical, breadcrumb and product list.
+ * Each page carries its own title, canonical, breadcrumb and product list, a
+ * live price snapshot computed from the catalogue, and — for the categories
+ * with authored content (content/categories) — a buying guide and FAQ.
+ * Subcategory pages are the ones that matter most: that is where the products
+ * and the high-intent searches are, and until this page resolved them they
+ * all answered 404.
  */
 export const revalidate = 300;
 
+/** Grid shows this many on first paint; the snapshot sees the whole category. */
+const GRID_SIZE = 24;
+const SNAPSHOT_LIMIT = 300;
+
 export async function generateStaticParams() {
-  const categories = await fetchCategories();
+  const categories = await fetchAllCategories();
   return categories.map((c) => ({ slug: c.slug }));
 }
 
 function categoryName(category: { name: string; nameAr?: string | null }) {
   return category.nameAr || category.name;
 }
+
+const canonicalFor = (slug: string) => `${SITE_URL}/categories/${encodeURIComponent(slug)}`;
 
 export async function generateMetadata({
   params,
@@ -47,16 +56,20 @@ export async function generateMetadata({
   }
 
   const name = categoryName(category);
-  const canonical = `${SITE_URL}/categories/${encodeURIComponent(category.slug)}`;
-  const title = `${name} — قطع غيار مصاعد`;
-  const description = clampDescription(
-    category.descriptionAr ||
-      category.description ||
-      `${name} للمصاعد والأسانسير في مصر: أسعار عادلة من موردين معتمدين، ضمان، وشحن لكل المحافظات. اطلب من مونترا.`,
-  );
+  const content = categoryContentBySlug(category.slug);
+  const canonical = canonicalFor(category.slug);
+  const title = content ? withYear(content.metaTitleAr) : `${name} — قطع غيار مصاعد`;
+  const description = content
+    ? content.metaDescriptionAr
+    : clampDescription(
+        category.descriptionAr ||
+          category.description ||
+          `${name} للمصاعد والأسانسير في مصر: أسعار محدّثة من موردين معتمدين، ضمان الأصالة، وإرجاع خلال 14 يوم. اطلب من مونترا.`,
+      );
 
   return {
-    title,
+    // Authored titles already carry the short brand suffix and fit in 60 chars.
+    title: content ? { absolute: title } : title,
     description,
     alternates: { canonical },
     openGraph: {
@@ -80,56 +93,64 @@ export default async function CategoryPage({
   if (!category) notFound();
 
   const name = categoryName(category);
-  const canonical = `${SITE_URL}/categories/${encodeURIComponent(category.slug)}`;
-  const description =
+  const content = categoryContentBySlug(category.slug);
+  const canonical = canonicalFor(category.slug);
+  const parent = category.parent;
+  const lead =
+    content?.leadAr ||
     category.descriptionAr ||
     category.description ||
-    `${name} للمصاعد والأسانسير بأسعار عادلة من موردين معتمدين.`;
+    `${name} للمصاعد والأسانسير بأسعار محدّثة من موردين معتمدين.`;
 
-  const { items, total } = await fetchCatalogPage({
-    categoryId: category.id,
-    limit: 24,
-  });
+  const [{ items, total }, allCategories] = await Promise.all([
+    fetchCatalogPage({ categoryId: category.id, limit: SNAPSHOT_LIMIT }),
+    content ? fetchAllCategories() : Promise.resolve([]),
+  ]);
+  const gridItems = items.slice(0, GRID_SIZE);
+  const siblingNames = Object.fromEntries(allCategories.map((c) => [c.slug, categoryName(c)]));
+
+  const trail = [
+    { name: "الرئيسية", url: SITE_URL },
+    { name: "الفئات", url: `${SITE_URL}/categories` },
+    ...(parent ? [{ name: categoryName(parent), url: canonicalFor(parent.slug) }] : []),
+    { name, url: canonical },
+  ];
 
   return (
     <PageContainer>
-      <CatalogJsonLd
-        items={items}
-        url={canonical}
-        name={name}
-        description={description}
-      />
-      <BreadcrumbJsonLd
-        trail={[
-          { name: "الرئيسية", url: SITE_URL },
-          { name: "الفئات", url: `${SITE_URL}/categories` },
-          { name, url: canonical },
-        ]}
-      />
+      <CatalogJsonLd items={gridItems} url={canonical} name={name} description={lead} />
+      <BreadcrumbJsonLd trail={trail} />
 
       <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
-        <Link href="/" className="hover:underline">
-          الرئيسية
-        </Link>
-        <span className="mx-2">/</span>
-        <Link href="/categories" className="hover:underline">
-          الفئات
-        </Link>
-        <span className="mx-2">/</span>
+        {trail.slice(0, -1).map((t) => (
+          <span key={t.url}>
+            <Link href={t.url.replace(SITE_URL, "") || "/"} className="hover:underline">
+              {t.name}
+            </Link>
+            <span className="mx-2">/</span>
+          </span>
+        ))}
         <span className="text-foreground">{name}</span>
       </nav>
 
       <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{name}</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">{description}</p>
-        {total > 0 && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {total} منتج متاح
-          </p>
-        )}
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{content?.h1Ar ?? name}</h1>
+        <p className="mt-3 max-w-3xl text-muted-foreground">{lead}</p>
       </header>
 
-      <CatalogBrowser lockedCategoryId={category.id} initialItems={items} />
+      {items.length > 0 && (
+        <div className="mb-10">
+          <CategoryMarketSnapshot items={items} total={total} name={name} />
+        </div>
+      )}
+
+      <CatalogBrowser lockedCategoryId={category.id} initialItems={gridItems} />
+
+      {content && (
+        <div className="mt-16 border-t pt-12">
+          <CategoryGuide content={content} url={canonical} siblingNames={siblingNames} />
+        </div>
+      )}
     </PageContainer>
   );
 }
