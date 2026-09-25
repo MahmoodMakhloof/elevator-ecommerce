@@ -53,12 +53,15 @@ export function productTitle(item: ProductMetaInput): string {
 export function productDescription(item: ProductMetaInput): string {
   const name = displayName(item);
   const category = item.category ? item.category.nameAr || item.category.name : null;
-  const brand = item.brand?.trim();
 
   const lead = isPriced(item)
     ? `سعر ${name} في مصر ${formatEgp(item.finalPrice!)}${inStock(item) ? " — متوفر" : ""}.`
     : `اعرف سعر ${name} في مصر واطلب عرض سعر من ${ORG_NAME_AR}.`;
-  const context = [category && `من قسم ${category}`, brand && `ماركة ${brand}`].filter(Boolean).join("، ");
+  // No brand: the catalogue's `brand` field largely holds the names of the
+  // stores the catalogue was sourced from, not manufacturers — publishing it
+  // would name a supplier in Google's snippet. The product name already
+  // carries the real manufacturer (مونتناري، سيكور، شنايدر…).
+  const context = category ? `من قسم ${category}` : "";
   const promise = "أصلي من موردين معتمدين، مع إرجاع واستبدال خلال 14 يوم.";
 
   return clampDescription([lead, context && `${context}.`, promise].filter(Boolean).join(" "));

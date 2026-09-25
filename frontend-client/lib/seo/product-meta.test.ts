@@ -58,10 +58,13 @@ describe("productDescription", () => {
     expect(unpriced).not.toMatch(/ج\.م/);
   });
 
-  it("includes category and brand, and never claims cash on delivery", () => {
-    const d = productDescription(machine);
+  it("includes the category, never the brand field, and never claims cash on delivery", () => {
+    // The brand field holds sourcing-store names (e.g. "El Gamal Elevator
+    // Supplies"), so it must never reach a search snippet.
+    const d = productDescription({ ...machine, brand: "El Gamal Elevator Supplies" });
     expect(d).toContain("من قسم الماكينات والجر");
-    expect(d).toContain("ماركة Montanari");
+    expect(d).not.toContain("El Gamal");
+    expect(d).not.toContain("ماركة");
     expect(d).not.toContain("عند الاستلام");
   });
 
