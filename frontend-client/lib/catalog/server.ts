@@ -36,6 +36,21 @@ export async function fetchCategories(): Promise<Category[]> {
   }
 }
 
+/**
+ * The whole public catalogue, for pages that aggregate across it (the prices
+ * hub). Cached like a category page; degrades to [] rather than throwing.
+ */
+export async function fetchAllItems(): Promise<Item[]> {
+  try {
+    const res = await fetchFromApi<{ items: Item[] }>(`/client/items?limit=2000`, undefined, {
+      revalidate: 300,
+    });
+    return Array.isArray(res.items) ? res.items : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Lightweight item list for the sitemap — slug/id + updatedAt only. */
 export async function fetchAllItemsForSitemap(): Promise<
   { id: string; slug?: string; updatedAt?: string }[]

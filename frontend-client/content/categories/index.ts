@@ -8,6 +8,13 @@ import { semiAutomaticDoors } from "./semi-automatic-doors.data";
 import { automaticDoors } from "./automatic-doors.data";
 import { controlCards } from "./control-cards.data";
 import { doorLocksAndCams } from "./door-locks-and-cams.data";
+import { invertersAndDrives } from "./inverters-and-drives.data";
+import { travellingCables } from "./travelling-cables.data";
+import { steelWireRopes } from "./steel-wire-ropes.data";
+import { guideRails } from "./guide-rails.data";
+import { guideShoesAndLiners } from "./guide-shoes-and-liners.data";
+import { callStationsAndCops } from "./call-stations-and-cops.data";
+import { controlPanels } from "./control-panels.data";
 
 /**
  * Buying-guide content per category, prioritised by Search Console demand
@@ -24,6 +31,14 @@ export const ALL_CATEGORY_CONTENT: CategoryContent[] = [
   automaticDoors,
   controlCards,
   doorLocksAndCams,
+  // Wave 2
+  invertersAndDrives,
+  travellingCables,
+  steelWireRopes,
+  guideRails,
+  guideShoesAndLiners,
+  callStationsAndCops,
+  controlPanels,
 ];
 
 validateCategoryContent(ALL_CATEGORY_CONTENT, allGuideSlugs());
