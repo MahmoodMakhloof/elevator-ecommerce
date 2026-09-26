@@ -49,6 +49,7 @@ export const settings = {
   name: "الاسم",
   email: "الإيميل",
   profileUpdated: "بياناتك اتحفظت",
+  emailPasswordHint: "علشان أمان حسابك، لازم تأكد كلمة المرور الحالية قبل ما تغيّر الإيميل.",
 
   // Security
   securityTitle: "تغيير كلمة المرور",

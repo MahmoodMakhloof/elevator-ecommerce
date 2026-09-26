@@ -49,6 +49,7 @@ export const settings: typeof Ar = {
   name: "Name",
   email: "Email",
   profileUpdated: "Your details were saved",
+  emailPasswordHint: "To keep your account safe, confirm your current password before changing your email.",
 
   securityTitle: "Change password",
   securityDescription: "Use a strong password you don't use anywhere else.",

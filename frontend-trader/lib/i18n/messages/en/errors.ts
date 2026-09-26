@@ -18,6 +18,7 @@ export const errors: typeof Ar = {
   serviceUnavailable: "The service is unavailable right now. Please try again shortly.",
   invalidCredentials: "Incorrect email or password.",
   currentPasswordIncorrect: "Your current password is incorrect.",
+  currentPasswordRequired: "Enter your current password to change your email.",
   invalidResetToken: "This password reset link is invalid or has expired.",
   emailInUse: "This email is already used by another account.",
   accountInactive: "This account is disabled. Please contact support.",
