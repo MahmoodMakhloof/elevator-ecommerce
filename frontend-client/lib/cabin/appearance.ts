@@ -17,17 +17,30 @@ function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n));
 }
 
+/**
+ * A same-origin path ("/materials/cabin/steel.webp") or an explicit https URL.
+ * Rejects everything else, including the protocol-relative forms browsers (and
+ * three.js's texture loader / CSS url()) resolve as a request to another
+ * origin — "//evil.com/x" and the equivalent "/\evil.com/x" (a backslash
+ * after the leading slash is treated the same as a second slash) — plus
+ * `javascript:`, `data:`, and plain `http://`.
+ */
 function isValidTextureUrl(value: unknown): value is string {
-  return typeof value === "string" && (value.startsWith("/") || value.startsWith("https://"));
+  if (typeof value !== "string") return false;
+  if (value.startsWith("https://")) return true;
+  return value.startsWith("/") && value[1] !== "/" && value[1] !== "\\";
 }
 
 /**
  * Whether an option's specs carry any of Task 4's appearance keys at all
  * (regardless of whether the individual values are well-formed). Exported so
  * `swatch.ts` can decide, without duplicating the key list, whether to prefer
- * `appearanceOf` over its own keyword heuristic.
+ * `appearanceOf` over its own keyword heuristic. Doubles as a type guard so
+ * callers get a narrowed, non-null `specs` back once it returns true.
  */
-export function hasAppearanceSpecs(specs: Record<string, unknown> | null | undefined): boolean {
+export function hasAppearanceSpecs(
+  specs: Record<string, unknown> | null | undefined,
+): specs is Record<string, unknown> {
   if (!specs || typeof specs !== "object") return false;
   return APPEARANCE_KEYS.some((key) => specs[key] !== undefined);
 }
@@ -99,12 +112,12 @@ export function appearanceOf(option?: CabinOption | null): Appearance {
   if (!hasAppearanceSpecs(specs)) return legacyAppearance(option);
 
   const legacy = legacyAppearance(option);
-  const colorHex = specs && typeof specs.colorHex === "string" && HEX_RE.test(specs.colorHex) ? specs.colorHex : legacy.color;
-  const finish = specs && typeof specs.finish === "string" ? specs.finish : legacy.finish;
-  const metalness = specs && typeof specs.metalness === "number" && Number.isFinite(specs.metalness) ? clamp01(specs.metalness) : legacy.metalness;
-  const roughness = specs && typeof specs.roughness === "number" && Number.isFinite(specs.roughness) ? clamp01(specs.roughness) : legacy.roughness;
-  const texture = isValidTextureUrl(specs?.textureUrl) ? (specs!.textureUrl as string) : undefined;
-  const pattern = specs && typeof specs.pattern === "string" ? specs.pattern : undefined;
+  const colorHex = typeof specs.colorHex === "string" && HEX_RE.test(specs.colorHex) ? specs.colorHex : legacy.color;
+  const finish = typeof specs.finish === "string" ? specs.finish : legacy.finish;
+  const metalness = typeof specs.metalness === "number" && Number.isFinite(specs.metalness) ? clamp01(specs.metalness) : legacy.metalness;
+  const roughness = typeof specs.roughness === "number" && Number.isFinite(specs.roughness) ? clamp01(specs.roughness) : legacy.roughness;
+  const texture = isValidTextureUrl(specs.textureUrl) ? specs.textureUrl : undefined;
+  const pattern = typeof specs.pattern === "string" ? specs.pattern : undefined;
 
   return { color: colorHex, finish, metalness, roughness, texture, pattern };
 }

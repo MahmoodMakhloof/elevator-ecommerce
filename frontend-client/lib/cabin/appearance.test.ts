@@ -47,26 +47,27 @@ describe("appearanceOf", () => {
     expect(a.roughness).toBe(0);
   });
 
-  it("only accepts textureUrl starting with / or https://", () => {
-    const bad = appearanceOf({
+  const textureCase = (textureUrl: string) =>
+    appearanceOf({
       id: "1",
       groupId: "g",
       code: "X",
       name: "X",
       sortOrder: 0,
-      specs: { textureUrl: "javascript:alert(1)" } as any,
-    });
-    expect(bad.texture).toBeUndefined();
+      specs: { textureUrl } as any,
+    }).texture;
 
-    const good = appearanceOf({
-      id: "1",
-      groupId: "g",
-      code: "X",
-      name: "X",
-      sortOrder: 0,
-      specs: { textureUrl: "https://cdn.example.com/x.webp" } as any,
-    });
-    expect(good.texture).toBe("https://cdn.example.com/x.webp");
+  it("rejects protocol-relative and non-http(s) textureUrl values", () => {
+    expect(textureCase("//evil.com/x")).toBeUndefined();
+    expect(textureCase("/\\evil.com/x")).toBeUndefined();
+    expect(textureCase("javascript:alert(1)")).toBeUndefined();
+    expect(textureCase("data:image/png;base64,xx")).toBeUndefined();
+    expect(textureCase("http://x")).toBeUndefined();
+  });
+
+  it("accepts a same-origin path or an https:// textureUrl", () => {
+    expect(textureCase("/materials/cabin/steel.webp")).toBe("/materials/cabin/steel.webp");
+    expect(textureCase("https://cdn.example/x.webp")).toBe("https://cdn.example/x.webp");
   });
 
   it("returns undefined for a missing option", () => {
