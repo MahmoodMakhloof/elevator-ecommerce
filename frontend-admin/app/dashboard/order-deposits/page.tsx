@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { depositTag, waiveWarning } from "@/lib/orders/payment-label";
 
 type DepositAction = "CONFIRM" | "WAIVE" | "REJECT";
 
@@ -22,6 +23,7 @@ interface DepositOrder {
   id: string;
   orderNumber?: string;
   depositAmount?: number | string | null;
+  depositPercent?: number | string | null;
   depositStatus?: string;
   paymentReceiptUrl?: string | null;
   paymentReceiptRef?: string | null;
@@ -130,7 +132,9 @@ export default function OrderDepositsPage() {
             <h2 className="font-bold">
               {order.orderNumber} — {order.user?.name}
             </h2>
-            <p>العربون المطلوب: {money(order.depositAmount)} ج</p>
+            <p>
+              {depositTag(order)}: {money(order.depositAmount)} ج
+            </p>
             <p>
               {order.depositStatus === "RECEIPT_SUBMITTED"
                 ? "إيصال مرسل — يحتاج مراجعة"
@@ -182,6 +186,11 @@ export default function OrderDepositsPage() {
                 <DialogTitle>{copy.title}</DialogTitle>
                 <DialogDescription>{copy.description}</DialogDescription>
               </DialogHeader>
+              {pending.action === "WAIVE" && waiveWarning(pending.order) && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm font-medium text-amber-900">
+                  {waiveWarning(pending.order)}
+                </p>
+              )}
               <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
                 <div>
                   <p className="text-xs text-muted-foreground">رقم الطلب</p>
@@ -192,7 +201,7 @@ export default function OrderDepositsPage() {
                   <p className="font-semibold">{pending.order.user?.name ?? "غير متاح"}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">العربون المطلوب</p>
+                  <p className="text-xs text-muted-foreground">{depositTag(pending.order)}</p>
                   <p className="font-semibold">{money(pending.order.depositAmount)} ج</p>
                 </div>
               </div>
