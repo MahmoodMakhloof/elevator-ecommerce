@@ -69,6 +69,10 @@ describe("Order re-pricing at assignment", () => {
       subOrderItem: { count: jest.fn().mockResolvedValue(1) },
       order: {
         findUniqueOrThrow: jest.fn().mockResolvedValue(parent),
+        findUnique: jest.fn().mockResolvedValue({
+          paymentMethod: "BANK_TRANSFER", depositPercent: 0.25, depositStatus: "CONFIRMED",
+          depositAmount: 3179, paymentStatus: "PENDING", total: toDecimal(12700),
+        }),
         update: jest.fn(),
       },
       invoice: {
@@ -158,6 +162,7 @@ describe("Order re-pricing at assignment", () => {
       "customer",
       12715,
       12700,
+      9521, // 12,700 − the 3,179 deposit already confirmed
     );
   });
 

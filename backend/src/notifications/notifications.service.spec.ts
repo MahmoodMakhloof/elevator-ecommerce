@@ -134,6 +134,21 @@ describe('NotificationsService', () => {
       expect(data.link).toBe('/orders/o1');
       expect(data.metadata).toMatchObject({ previousTotal: 12715, newTotal: 12700 });
     });
+
+    it('names the balance still due at the door when there is one', async () => {
+      prisma.notification.create.mockResolvedValue({});
+      await service.notifyOrderTotalAdjusted('o1', 'ORD-1', 'u1', 10000, 10040, 7540);
+      const data = prisma.notification.create.mock.calls[0][0].data;
+      expect(data.message).toContain('7,540');
+      expect(data.message).toContain('عند الاستلام');
+    });
+
+    it('does not ask for money at the door when nothing is due', async () => {
+      prisma.notification.create.mockResolvedValue({});
+      await service.notifyOrderTotalAdjusted('o1', 'ORD-1', 'u1', 10000, 10040, 0);
+      const data = prisma.notification.create.mock.calls[0][0].data;
+      expect(data.message).not.toContain('عند الاستلام');
+    });
   });
 
   describe('notifySubOrderStatusChanged', () => {

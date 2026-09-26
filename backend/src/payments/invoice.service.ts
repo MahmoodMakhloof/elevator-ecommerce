@@ -9,6 +9,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
+import { orderPaymentLabelAr } from "../common/payment-method-label";
 import {
   renderInvoiceShell,
   formatEGP,
@@ -384,11 +385,9 @@ export class InvoiceService {
             order?.orderNumber || "—"
           )}</span></div>
           <div class="row"><span class="k">تاريخ الإصدار</span><span class="v">${issuedAt}</span></div>
-          <div class="row"><span class="k">طريقة الدفع</span><span class="v">${
-            order?.paymentMethod === "CASH_ON_DELIVERY"
-              ? "الدفع عند الاستلام"
-              : escapeHtml(order?.paymentMethod || "—")
-          }</span></div>
+          <div class="row"><span class="k">طريقة الدفع</span><span class="v">${escapeHtml(
+            order ? orderPaymentLabelAr(order) : "—"
+          )}</span></div>
           ${paidLine}
         </div>
       </div>

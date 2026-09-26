@@ -69,7 +69,11 @@ describe("DepositHoldExpiryCronService", () => {
     await service.expireStaleDepositHolds();
 
     expect(notifications.create).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "customer-1" }),
+      expect.objectContaining({
+        userId: "customer-1",
+        title: "تم إلغاء طلبك لعدم وصول التحويل",
+        message: expect.not.stringContaining("العربون"),
+      }),
     );
   });
 

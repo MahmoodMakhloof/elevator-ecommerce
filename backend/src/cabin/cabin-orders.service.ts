@@ -177,7 +177,7 @@ export class CabinOrdersService {
               // until whoever accepts fixes what they are actually paid.
               status: 'PENDING',
               paymentStatus: 'PENDING',
-              paymentMethod: 'CASH_ON_DELIVERY',
+              paymentMethod: 'BANK_TRANSFER', // cabin deposit is a transfer to escrow; there is no COD
               assignmentState: 'NOT_STARTED',
               chainSnapshot: quote.chain as any,
               total: quote.total,

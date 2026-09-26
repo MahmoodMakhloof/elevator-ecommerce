@@ -28,7 +28,7 @@ import {
 import { WalletService } from "../wallet/wallet.service";
 import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
-import { settlesOnDelivery } from "../orders/order-payment.util";
+import { amountDueOnDelivery, ORDER_PAYMENT_SELECT, settlesOnDelivery } from "../orders/order-payment.util";
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -2953,23 +2953,32 @@ export class SubOrdersService {
 
     // Captured inside the shipping transaction, acted on after it commits.
     let totalChange:
-      | { previous: any; next: any; orderNumber: string; userId: string }
+      | { previous: any; next: any; orderNumber: string; userId: string; dueOnDelivery: Decimal }
       | null = null;
     const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
       const updated = await persist(tx);
       const repriced = await this.repriceOrderFromSubOrders(tx, subOrder.orderId);
       updated.order.total = repriced.total; updated.order.shippingCost = repriced.shippingCost;
-      const parent = await tx.order.findUniqueOrThrow({ where: { id: subOrder.orderId }, select: { orderNumber: true, userId: true } });
+      const parent = await tx.order.findUniqueOrThrow({
+        where: { id: subOrder.orderId },
+        select: { orderNumber: true, userId: true, ...ORDER_PAYMENT_SELECT },
+      });
       // Surfaced after the transaction commits so the customer is only told
       // about a change that actually stuck.
-      totalChange = { previous: repriced.previousTotal, next: repriced.total, orderNumber: parent.orderNumber, userId: parent.userId };
+      totalChange = {
+        previous: repriced.previousTotal,
+        next: repriced.total,
+        orderNumber: parent.orderNumber,
+        userId: parent.userId,
+        dueOnDelivery: amountDueOnDelivery({ ...parent, total: repriced.total }),
+      };
       return updated;
     }) : await this.prisma.$transaction((tx) => persist(tx));
 
     // Finalising the shipment replaces the checkout estimate with the real
     // figure, which rewrites the issued invoice and moves what the customer
-    // pays at the door. Silently was not acceptable for a COD marketplace:
+    // pays at the door. Silently was not acceptable:
     // they agreed to one number and would be asked for another on delivery.
     //
     // (order.adminMargin is deliberately left alone — it is
@@ -2983,9 +2992,12 @@ export class SubOrdersService {
           userId: totalChange.userId,
           type: "ORDER_STATUS_CHANGED" as any,
           title: rose ? "تحديث في قيمة طلبك" : "انخفضت قيمة طلبك",
-          message: rose
-            ? `بعد تحديد حجم الشحنة، اتحدثت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج (فرق الشحن ${delta.abs().toNumber()} ج). ده المبلغ المطلوب عند الاستلام.`
-            : `بعد تحديد حجم الشحنة، قلّت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج. ده المبلغ المطلوب عند الاستلام.`,
+          message: (rose
+            ? `بعد تحديد حجم الشحنة، اتحدثت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج (فرق الشحن ${delta.abs().toNumber()} ج).`
+            : `بعد تحديد حجم الشحنة، قلّت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج.`) +
+            (totalChange.dueOnDelivery.gt(0)
+              ? ` المتبقي اللي هتدفعه عند الاستلام ${totalChange.dueOnDelivery.toNumber()} ج.`
+              : ""),
           metadata: {
             orderId: subOrder.orderId,
             previousTotal: totalChange.previous.toNumber(),
@@ -3120,13 +3132,25 @@ export class SubOrdersService {
     if (!repriced) return;
     const delta = repriced.total.minus(repriced.previousTotal).abs();
     if (delta.lt(SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP)) return;
+    let due: number | undefined;
+    try {
+      const order = await this.prisma.order.findUnique({
+        where: { id: subOrder.orderId },
+        select: ORDER_PAYMENT_SELECT,
+      });
+      if (order) due = amountDueOnDelivery({ ...order, total: repriced.total }).toNumber();
+    } catch (error) {
+      // The notice still goes out; it just won't name the door balance.
+      this.logger.warn(`Could not read payment state for order ${subOrder.orderId}: ${(error as Error).message}`);
+    }
     try {
       await this.notificationsService.notifyOrderTotalAdjusted(
         subOrder.orderId,
         subOrder.order.orderNumber,
         subOrder.order.userId,
         repriced.previousTotal.toNumber(),
-        repriced.total.toNumber()
+        repriced.total.toNumber(),
+        due
       );
     } catch (error) {
       this.logger.error(

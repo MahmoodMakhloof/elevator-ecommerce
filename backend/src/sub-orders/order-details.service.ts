@@ -8,7 +8,7 @@ import {
   formatInvoiceDate,
 } from "../common/invoice-template";
 import { toDecimal } from "../common/money.util";
-import { paymentMethodLabelAr } from "../common/payment-method-label";
+import { orderPaymentLabelAr } from "../common/payment-method-label";
 import { computeSupplierView } from "./supplier-view.util";
 
 @Injectable()
@@ -95,7 +95,7 @@ export class OrderDetailsService {
       return "غير متوفر";
     };
 
-    const paymentMethodAr = paymentMethodLabelAr(order.paymentMethod);
+    const paymentMethodAr = orderPaymentLabelAr(order);
     const supplierView = computeSupplierView({ subOrder, order });
 
     const items =

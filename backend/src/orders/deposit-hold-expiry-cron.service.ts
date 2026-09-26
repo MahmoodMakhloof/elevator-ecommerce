@@ -101,8 +101,8 @@ export class DepositHoldExpiryCronService {
           await this.notificationsService.create({
             userId: order.userId,
             type: "SYSTEM_ALERT" as any,
-            title: "تم إلغاء طلبك لعدم استلام العربون",
-            message: `لغينا طلبك رقم ${order.orderNumber} لأننا مستلمناش العربون خلال ${holdHours} ساعة. تقدر تعمل الطلب تاني في أي وقت.`,
+            title: "تم إلغاء طلبك لعدم وصول التحويل",
+            message: `لغينا طلبك رقم ${order.orderNumber} لأن التحويل موصلش خلال ${holdHours} ساعة. تقدر تعمل الطلب تاني في أي وقت.`,
             metadata: { orderId: order.id, reason: "DEPOSIT_HOLD_EXPIRED" },
           });
         } catch (error) {

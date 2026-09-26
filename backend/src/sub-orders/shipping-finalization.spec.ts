@@ -219,6 +219,23 @@ describe("Shipping finalization", () => {
     });
   });
 
+  it("tells a COD customer the full new total is due at the door", async () => {
+    await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", { shippingClass: "MEDIUM" });
+    expect(notifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("المتبقي اللي هتدفعه عند الاستلام 2325 ج") }),
+    );
+  });
+
+  it("does not ask a customer who prepaid in full for money at the door", async () => {
+    prisma.order.findUniqueOrThrow.mockResolvedValue({
+      ...parent, paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "CONFIRMED",
+      depositAmount: 1675, paymentStatus: "PAID",
+    });
+    await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", { shippingClass: "MEDIUM" });
+    const call = notifications.create.mock.calls.find((c: any[]) => c[0]?.metadata?.reason === "SHIPPING_FINALIZED");
+    expect(call[0].message).not.toContain("عند الاستلام");
+  });
+
   it("does not calculate or write shipping for another trader", async () => {
     await expect(
       service.updateSubOrderStatus("sub", "other", "SHIPPED", "user", {
