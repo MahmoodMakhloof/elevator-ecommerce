@@ -62,6 +62,9 @@ function projectOrderSupplierView(projectOrder: any, supplierTotal: Decimal) {
       total: projectOrder.total,
       paymentMethod: projectOrder.paymentMethod ?? 'CASH_ON_DELIVERY',
       paymentStatus: projectOrder.paymentStatus,
+      // ProjectOrder carries no deposit field at all (schema has none) — always
+      // null, same as today; the COD default above is unaffected by this.
+      depositPercent: null,
     },
   });
   return {

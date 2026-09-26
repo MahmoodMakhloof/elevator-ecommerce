@@ -1,5 +1,5 @@
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
-import { collectsCashOnDelivery } from "../orders/order-payment.util";
+import { collectsCashOnDelivery, OrderPaymentFields } from "../orders/order-payment.util";
 
 /**
  * What a supplier (or cabin manufacturer) is allowed to see about the money on
@@ -23,14 +23,17 @@ export interface SupplierViewInput {
     shippingCost: DecimalLike | null | undefined;
     internalPrice: DecimalLike | null | undefined;
   };
-  order: {
+  order: Pick<OrderPaymentFields, "paymentMethod" | "paymentStatus" | "depositStatus" | "depositAmount"> & {
     /** Customer-facing order total (items + shipping, after discounts). */
     total: DecimalLike | null | undefined;
-    paymentMethod: string | null | undefined;
-    paymentStatus?: string | null;
-    depositStatus?: string | null;
-    depositAmount?: DecimalLike | null;
-    depositPercent?: DecimalLike | null;
+    /**
+     * Required, not optional: collectsCashOnDelivery reads this to tell a
+     * bank-transfer DEPOSIT order (balance still collected at the door) from
+     * a fully prepaid one. A caller whose Prisma select forgets this field
+     * must fail tsc, not silently read a PAID DEPOSIT order as prepaid and
+     * tell the courier to collect nothing.
+     */
+    depositPercent: DecimalLike | null;
   };
 }
 

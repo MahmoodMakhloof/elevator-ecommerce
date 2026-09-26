@@ -38,7 +38,7 @@ describe('computeSupplierView', () => {
     expect(
       computeSupplierView({
         subOrder,
-        order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus: 'NOT_REQUIRED', depositAmount: 0 },
+        order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus: 'NOT_REQUIRED', depositAmount: 0, depositPercent: null },
       }),
     ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0 });
   });
@@ -47,7 +47,7 @@ describe('computeSupplierView', () => {
     expect(
       computeSupplierView({
         subOrder,
-        order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus: 'CONFIRMED', depositAmount: 250 },
+        order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus: 'CONFIRMED', depositAmount: 250, depositPercent: null },
       }),
     ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150 });
   });
@@ -57,7 +57,7 @@ describe('computeSupplierView', () => {
     (depositStatus) => {
       const v = computeSupplierView({
         subOrder,
-        order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus, depositAmount: 250 },
+        order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus, depositAmount: 250, depositPercent: null },
       });
       expect(v.amountToCollectFromCustomer).toBe(600);
       expect(v.depositHeldByPlatform).toBe(0);
@@ -67,7 +67,7 @@ describe('computeSupplierView', () => {
   it('COD stays collectable even once the order is marked PAID after delivery', () => {
     const v = computeSupplierView({
       subOrder,
-      order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', paymentStatus: 'PAID', depositStatus: 'NOT_REQUIRED' },
+      order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', paymentStatus: 'PAID', depositStatus: 'NOT_REQUIRED', depositPercent: null },
     });
     expect(v.amountToCollectFromCustomer).toBe(600);
   });
@@ -75,7 +75,7 @@ describe('computeSupplierView', () => {
   it('bank transfer with a partial deposit: the balance is collected on delivery', () => {
     const v = computeSupplierView({
       subOrder,
-      order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PENDING', depositStatus: 'CONFIRMED', depositAmount: 250 },
+      order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PENDING', depositStatus: 'CONFIRMED', depositAmount: 250, depositPercent: 0.25 },
     });
     expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150 });
   });
@@ -83,7 +83,7 @@ describe('computeSupplierView', () => {
   it('fully prepaid bank transfer: nothing to collect, whole part held by the platform', () => {
     const v = computeSupplierView({
       subOrder,
-      order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'CONFIRMED', depositAmount: 1000 },
+      order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'CONFIRMED', depositAmount: 1000, depositPercent: null },
     });
     expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600 });
   });
@@ -115,7 +115,7 @@ describe('computeSupplierView', () => {
   });
 
   it.each(['CARD', 'MOBILE_WALLET'])('legacy gateway method %s is always prepaid', (paymentMethod) => {
-    const v = computeSupplierView({ subOrder, order: { total: 1000, paymentMethod } });
+    const v = computeSupplierView({ subOrder, order: { total: 1000, paymentMethod, depositPercent: null } });
     expect(v.amountToCollectFromCustomer).toBe(0);
   });
 
@@ -123,7 +123,7 @@ describe('computeSupplierView', () => {
     expect(
       computeSupplierView({
         subOrder: { total: null, shippingCost: undefined, internalPrice: null },
-        order: { total: null, paymentMethod: null },
+        order: { total: null, paymentMethod: null, depositPercent: null },
       }),
     ).toEqual({ amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0 });
   });

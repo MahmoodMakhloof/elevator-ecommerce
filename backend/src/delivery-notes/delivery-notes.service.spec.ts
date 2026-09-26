@@ -366,4 +366,62 @@ describe('DeliveryNotesService', () => {
       expect(result.commissionRecord.id).toBe('cr-1');
     });
   });
+
+  // ---------------- supplier-facing money on the delivery note ----------------
+
+  describe('toTraderDeliveryNoteView', () => {
+    it('a delivered+PAID bank-transfer DEPOSIT order still shows the balance to collect', () => {
+      // Real Prisma shape: getDeliveryNote loads the order via a plain
+      // `include` (no narrow select), so every Order scalar — including
+      // depositPercent — is present, exactly like this fixture.
+      const note = {
+        id: 'dn-1',
+        customerDetails: { name: 'Buyer', email: 'buyer@x.com', phone: '010' },
+        subOrder: {
+          id: 'so-1',
+          orderId: 'o-1',
+          traderId: 'trader-1',
+          status: 'DELIVERED',
+          internalPrice: 500,
+          shippingCost: 50,
+          total: 550,
+          assignedAt: null,
+          shippedAt: null,
+          deliveredAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          order: {
+            id: 'o-1',
+            orderNumber: 'ORD-1',
+            status: 'DELIVERED',
+            total: 1000,
+            paymentMethod: 'BANK_TRANSFER',
+            paymentStatus: 'PAID', // delivery already flipped this to PAID
+            depositStatus: 'CONFIRMED',
+            depositAmount: 250,
+            depositPercent: 0.25, // a 25% deposit, not a full prepayment
+            notes: null,
+            shippingAddress: null,
+            createdAt: new Date(),
+            user: { name: 'Buyer', phone: '010' },
+          },
+          trader: { id: 'trader-1', companyName: 'Acme' },
+        },
+        projectOrder: null,
+      };
+
+      const view = service.toTraderDeliveryNoteView(note);
+
+      // Before this fix, an order without depositPercent selected (or with it
+      // silently optional) read as fully prepaid once PAID: the courier would
+      // have been told to collect 0 instead of the 450 EGP balance actually
+      // owed — total(600) minus the 150 deposit share allocated to this
+      // sub-order (25% x 600).
+      expect(view.subOrder.supplierView).toEqual({
+        amountOwedToSupplier: 500,
+        amountToCollectFromCustomer: 450,
+        depositHeldByPlatform: 150,
+      });
+    });
+  });
 });
