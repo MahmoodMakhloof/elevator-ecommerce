@@ -1,5 +1,16 @@
-import { Controller, Get, Post, Param, Body, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Body,
+  Query,
+  ParseUUIDPipe,
+  UseGuards,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -10,7 +21,7 @@ import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { QuoteCabinDto } from './dto/cabin-design.dto';
 import { CabinMarketQuoteDto } from './dto/cabin-standard-catalog.dto';
-import { ELEVATOR_TYPES } from './elevator-types';
+import { ELEVATOR_TYPES, designProblem } from './elevator-types';
 import { CABIN_STYLES } from './cabin-styles';
 
 /** Public Design-Your-Cabin endpoints — browse manufacturers, read catalog, get a price. */
@@ -36,8 +47,8 @@ export class CabinPublicController {
   @Public()
   @Get('models')
   @ApiOperation({ summary: 'Standard cabin models a customer can start from' })
-  listModels() {
-    return this.standardCatalog.listPublicModels();
+  listModels(@Query('type') type?: string, @Query('style') style?: string) {
+    return this.standardCatalog.listPublicModels({ type, style });
   }
 
   @Public()
@@ -62,6 +73,7 @@ export class CabinPublicController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Post('quote')
   @ApiOperation({
     summary: 'Price a design against the whole market',
@@ -70,6 +82,8 @@ export class CabinPublicController {
       'assignment chain, so the price cannot move if a manufacturer later refuses.',
   })
   async marketQuote(@Body() dto: CabinMarketQuoteDto) {
+    const problem = designProblem(dto);
+    if (problem) throw new UnprocessableEntityException(problem);
     const quote = await this.marketPricing.quote(dto);
     return this.marketPricing.toPublicQuote(quote);
   }

@@ -37,13 +37,14 @@ describe('Cabin assignment chain (e2e)', () => {
   /** Dearer factory — the fallback, and the one that sets the customer price. */
   let dearActor: TestActor;
 
-  const CHEAP_WALL = 500; // → wall line 5,000, cost 19,850
-  const DEAR_WALL = 550; //  → wall line 5,500, cost 20,350  (+2.5%, inside the 15% spread)
+  // Fixture cabin height is 2100mm (PASSENGER minimum, see cabin.fixtures.ts).
+  const CHEAP_WALL = 500; // → wall line 5,250, cost 20,250
+  const DEAR_WALL = 550; //  → wall line 5,775, cost 20,775  (+2.59%, inside the 15% spread)
 
-  const CHEAP_COST = 19850;
-  const DEAR_COST = 20350;
+  const CHEAP_COST = 20250;
+  const DEAR_COST = 20775;
   /** Built from the WORST cost in the chain, plus the 4% cabin rate. */
-  const CUSTOMER_TOTAL = 21164;
+  const CUSTOMER_TOTAL = 21606;
 
   const http = () => request(app.getHttpServer());
 

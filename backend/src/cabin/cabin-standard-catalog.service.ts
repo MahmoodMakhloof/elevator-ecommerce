@@ -37,11 +37,16 @@ export class CabinStandardCatalogService {
     return { groups };
   }
 
-  async listPublicModels() {
+  async listPublicModels(filter: { type?: string; style?: string } = {}) {
+    const types = ['PASSENGER', 'BED', 'FREIGHT', 'HOME'];
     return this.prisma.cabinModel.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        ...(filter.type && types.includes(filter.type) ? { elevatorType: filter.type as any } : {}),
+        ...(filter.style ? { styleCode: filter.style } : {}),
+      },
       include: { modelOptions: { include: { option: true } } },
-      orderBy: { sortOrder: 'asc' },
+      orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }],
     });
   }
 

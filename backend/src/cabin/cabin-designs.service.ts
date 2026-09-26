@@ -1,4 +1,10 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { ElevatorType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CabinMarketPricingService,
@@ -9,6 +15,7 @@ import {
   UpdateStandardCabinDesignDto,
 } from './dto/cabin-standard-catalog.dto';
 import { copPlacementProblem, defaultCopPlacement, type CopPlacement } from './cop-placement';
+import { designProblem } from './elevator-types';
 
 const DESIGN_INCLUDE = {
   selections: { include: { option: { include: { group: true } } } },
@@ -33,6 +40,16 @@ export class CabinDesignsService {
     const selections = await this.resolveSelections(base.optionIds);
     const copPlacement = this.placeCop(dto.copPlacement, base);
 
+    const elevatorType = (dto.elevatorType ?? base.elevatorType ?? 'PASSENGER') as ElevatorType;
+    const problem = designProblem({
+      elevatorType,
+      widthMm: base.widthMm,
+      depthMm: base.depthMm,
+      heightMm: base.heightMm,
+      doorPlacements: base.doorPlacements,
+    });
+    if (problem) throw new UnprocessableEntityException(problem);
+
     const estimatedPrice = await this.estimate({
       widthMm: base.widthMm,
       depthMm: base.depthMm,
@@ -45,6 +62,9 @@ export class CabinDesignsService {
       data: {
         userId,
         modelId: dto.modelId,
+        name: dto.name ?? null,
+        elevatorType,
+        ratedLoadKg: dto.ratedLoadKg ?? base.ratedLoadKg ?? null,
         widthMm: base.widthMm,
         depthMm: base.depthMm,
         heightMm: base.heightMm,
@@ -113,6 +133,19 @@ export class CabinDesignsService {
     // re-checked whenever the doors or dimensions move, not only when it does.
     const geometryChanged =
       dto.copPlacement || dto.doorPlacements || dto.widthMm || dto.depthMm;
+
+    const mergedType = dto.elevatorType ?? existing.elevatorType;
+    const typeChanged = dto.elevatorType && dto.elevatorType !== existing.elevatorType;
+    if (geometryChanged || dto.heightMm || typeChanged) {
+      const problem = designProblem({
+        elevatorType: mergedType,
+        widthMm: merged.widthMm,
+        depthMm: merged.depthMm,
+        heightMm: merged.heightMm,
+        doorPlacements: merged.doorPlacements,
+      });
+      if (problem) throw new UnprocessableEntityException(problem);
+    }
     const stored = (existing as any).copPlacement as CopPlacement | null;
     const copPlacement = !geometryChanged
       ? undefined
@@ -131,6 +164,9 @@ export class CabinDesignsService {
         heightMm: dto.heightMm,
         doorPlacements: dto.doorPlacements ? (dto.doorPlacements as any) : undefined,
         copPlacement: copPlacement === undefined ? undefined : (copPlacement as any),
+        name: dto.name !== undefined ? dto.name : undefined,
+        elevatorType: dto.elevatorType,
+        ratedLoadKg: dto.ratedLoadKg !== undefined ? dto.ratedLoadKg : undefined,
         estimatedPrice: await this.estimate(merged),
       },
       include: DESIGN_INCLUDE,
@@ -204,6 +240,8 @@ export class CabinDesignsService {
         heightMm: dto.heightMm,
         doorPlacements: dto.doorPlacements ?? [],
         optionIds: dto.optionIds ?? [],
+        elevatorType: undefined as ElevatorType | undefined,
+        ratedLoadKg: undefined as number | undefined,
       };
     }
 
@@ -221,6 +259,8 @@ export class CabinDesignsService {
       heightMm: dto.heightMm ?? model.heightMm,
       doorPlacements: dto.doorPlacements ?? ((model.defaultDoorPlacements as any) ?? []),
       optionIds: dto.optionIds ?? model.modelOptions.map((o: { optionId: string }) => o.optionId),
+      elevatorType: model.elevatorType ?? undefined,
+      ratedLoadKg: model.ratedLoadKg ?? undefined,
     };
   }
 

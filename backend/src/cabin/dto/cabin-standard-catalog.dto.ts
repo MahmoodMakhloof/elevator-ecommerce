@@ -11,15 +11,24 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  MaxLength,
   Min,
   ValidateNested,
   ArrayMinSize,
 } from 'class-validator';
 import { Type, Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { CabinPricingBasis, CabinSelectionMode } from '@prisma/client';
+import { CabinPricingBasis, CabinSelectionMode, CabinRenderSlot } from '@prisma/client';
 import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
 import { COP_WALLS, type CopWall } from '../cop-placement';
+import { DOOR_OPENINGS, type DoorOpening } from '../elevator-types';
+import { CABIN_STYLES } from '../cabin-styles';
+
+const RENDER_SLOTS = Object.values(CabinRenderSlot) as string[];
+const STYLE_CODES = CABIN_STYLES.map((s) => s.code) as string[];
+const ELEVATOR_TYPE_CODES = ['PASSENGER', 'BED', 'FREIGHT', 'HOME'] as const;
+type ElevatorTypeCode = (typeof ELEVATOR_TYPE_CODES)[number];
 
 /** Millimetres arrive fractional from a drag; nothing sub-millimetre is useful. */
 const roundMm = ({ value }: TransformFnParams) =>
@@ -81,6 +90,15 @@ export class CreateCabinOptionGroupDto {
   @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    enum: CabinRenderSlot,
+    default: 'NONE',
+    description: 'Which part of the 3D cabin this group renders onto (studio preview)',
+  })
+  @IsOptional()
+  @IsIn(RENDER_SLOTS)
+  renderSlot?: CabinRenderSlot;
 }
 
 export class UpdateCabinOptionGroupDto extends PartialType(CreateCabinOptionGroupDto) {}
@@ -180,6 +198,11 @@ export class CabinDoorPlacementDto {
   @IsOptional()
   @IsUUID()
   doorStyleId?: string;
+
+  @ApiPropertyOptional({ enum: DOOR_OPENINGS, description: 'How the door leaves open' })
+  @IsOptional()
+  @IsIn(DOOR_OPENINGS)
+  opening?: DoorOpening;
 }
 
 /**
@@ -288,6 +311,29 @@ export class CreateCabinModelDto {
   @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({ enum: ELEVATOR_TYPE_CODES, default: 'PASSENGER' })
+  @IsOptional()
+  @IsIn(ELEVATOR_TYPE_CODES as unknown as string[])
+  elevatorType?: ElevatorTypeCode;
+
+  @ApiPropertyOptional({ enum: STYLE_CODES, description: 'Reference-design style grouping' })
+  @IsOptional()
+  @IsIn(STYLE_CODES)
+  styleCode?: string;
+
+  @ApiPropertyOptional({ default: false, description: "Highlighted in the studio's model picker" })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  isFeatured?: boolean;
+
+  @ApiPropertyOptional({ description: 'Rated load (kg) this model is built for' })
+  @IsOptional()
+  @IsInt()
+  @Min(50)
+  @Max(10000)
+  ratedLoadKg?: number;
 }
 
 export class UpdateCabinModelDto extends PartialType(CreateCabinModelDto) {}
@@ -376,6 +422,18 @@ export class CabinMarketQuoteDto {
   @IsOptional()
   @IsUUID()
   modelId?: string;
+
+  @ApiPropertyOptional({ enum: ELEVATOR_TYPE_CODES, default: 'PASSENGER' })
+  @IsOptional()
+  @IsIn(ELEVATOR_TYPE_CODES as unknown as string[])
+  elevatorType?: ElevatorTypeCode;
+
+  @ApiPropertyOptional({ description: 'Rated load (kg) the engineer designs for' })
+  @IsOptional()
+  @IsInt()
+  @Min(50)
+  @Max(10000)
+  ratedLoadKg?: number;
 }
 
 // ───────────────────────── assignment (manufacturer + admin) ─────────────────────────
@@ -467,6 +525,24 @@ export class CreateStandardCabinDesignDto {
   @ArrayMaxSize(100)
   @IsUUID('4', { each: true })
   optionIds?: string[];
+
+  @ApiPropertyOptional({ enum: ELEVATOR_TYPE_CODES, default: 'PASSENGER' })
+  @IsOptional()
+  @IsIn(ELEVATOR_TYPE_CODES as unknown as string[])
+  elevatorType?: ElevatorTypeCode;
+
+  @ApiPropertyOptional({ description: 'Rated load (kg) the engineer designs for' })
+  @IsOptional()
+  @IsInt()
+  @Min(50)
+  @Max(10000)
+  ratedLoadKg?: number;
+
+  @ApiPropertyOptional({ description: "Customer-given label (e.g. \"Home lift for Dad's villa\")" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  name?: string;
 }
 
 export class UpdateStandardCabinDesignDto extends PartialType(CreateStandardCabinDesignDto) {}

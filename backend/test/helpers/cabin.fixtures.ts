@@ -200,15 +200,19 @@ export function validDesignBody(mfg: SeededCabinManufacturer) {
 // that world: one catalog, and manufacturers with their own price books.
 //
 // ── Pinned quote (validStandardDesignBody against DEFAULT_PRICE_BOOK) ──
-//   Dimensions 1500x1000x2000 mm -> W=1.5 D=1.0 H=2.0
-//     volume=3.0  floorArea=1.5  wallArea=2*(1.5+1.0)*2.0=10.0
-//   base    = 10000 + 1000*3.0        = 13000
-//   wall    = 500 * 10.0              =  5000
+//   Dimensions 1500x1000x2100 mm -> W=1.5 D=1.0 H=2.1
+//   (heightMm is 2100, not 2000: the PASSENGER elevator-type profile
+//   (elevator-types.ts) enforces a 2100mm minimum cabin height, and this
+//   fixture now runs through designProblem() via the real /cabin/designs and
+//   /cabin/quote endpoints — 2026-09-27, Montra Cabin Studio Task 2.)
+//     volume=3.15  floorArea=1.5  wallArea=2*(1.5+1.0)*2.1=10.5
+//   base    = 10000 + 1000*3.15       = 13150
+//   wall    = 500 * 10.5              =  5250
 //   ceiling = 300 *  1.5              =   450
 //   floor   = 800 *  1.5              =  1200
 //   door    = 200 *  1                =   200
-//   cost                              = 19850
-//   total   = 19850 * 1.04 (cabin 4%) = 20644
+//   cost                              = 20250
+//   total   = 20250 * 1.04 (cabin 4%) = 21060
 // ════════════════════════════════════════════════════════════════════
 
 export interface SeededStandardCatalog {
@@ -221,11 +225,11 @@ export interface SeededStandardCatalog {
 export const DEFAULT_PRICE_BOOK = { wall: 500, ceiling: 300, floor: 800, door: 200 };
 
 export const PINNED_STANDARD = {
-  cost: 19850,
+  cost: 20250,
   commissionRate: 4,
-  total: 20644,
-  baseAmount: 13000,
-  lines: { wall: 5000, ceiling: 450, floor: 1200, door: 200 },
+  total: 21060,
+  baseAmount: 13150,
+  lines: { wall: 5250, ceiling: 450, floor: 1200, door: 200 },
 };
 
 /** The admin-owned catalog: four canonical groups with one option each. */
@@ -373,7 +377,7 @@ export function validStandardDesignBody(catalog: SeededStandardCatalog) {
   return {
     widthMm: 1500,
     depthMm: 1000,
-    heightMm: 2000,
+    heightMm: 2100,
     doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
     optionIds: [
       catalog.options.wall,

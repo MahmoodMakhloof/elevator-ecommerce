@@ -56,7 +56,7 @@ describe('Cabin manufacturer (e2e)', () => {
         userId: actor.id,
         widthMm: 1500,
         depthMm: 1000,
-        heightMm: 2000,
+        heightMm: 2100, // PASSENGER minimum (elevator-types.ts) — matches PINNED_STANDARD
         doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
         status: 'DRAFT',
         selections: {
@@ -394,7 +394,7 @@ describe('Cabin manufacturer (e2e)', () => {
         PINNED_STANDARD.cost - view.amountToCollectFromCustomer,
       );
       expect(view.manufacturerOwesPlatform).toBe(0);
-      expect(view.design.dimensions).toEqual({ widthMm: 1500, depthMm: 1000, heightMm: 2000 });
+      expect(view.design.dimensions).toEqual({ widthMm: 1500, depthMm: 1000, heightMm: 2100 });
       expect(view.design.lines.map((l: any) => l.optionName)).toEqual(
         expect.arrayContaining(['Oak Panel', 'Carrara Marble']),
       );
