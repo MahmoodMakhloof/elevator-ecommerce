@@ -889,12 +889,12 @@ export const translations = {
       
       faq6: {
         question: 'ما هي طرق الدفع المتاحة؟',
-        answer: 'ندعم الدفع عند الاستلام، التحويل البنكي، المحفظة الإلكترونية (فودافون كاش، إلخ)، وبطاقات الائتمان/الخصم.',
+        answer: 'الدفع بيكون بتحويل بنكي أو إنستاباي على حساب مونترا. تقدر تحوّل كامل قيمة الطلب، أو — لو العربون متاح — تحوّل عربون والباقي تدفعه كاش عند الاستلام. الطلب بيتأكد بعد ما نراجع إيصال التحويل.',
       },
 
       faq7: {
-        question: 'هل أحتاج لدفع مقدّم؟',
-        answer: 'الطلبات الصغيرة بدون مقدّم. المشاريع الكبيرة وطلبات الكبائن المخصصة قد تحتاج دفعة مقدّمة لحجز التوريد وبدء التنفيذ، والباقي يُدفع عند التوصيل.',
+        question: 'هل لازم أدفع مقدّم؟',
+        answer: 'أيوه، كل طلب بيتأكد بتحويل على حساب المنصة: إمّا كامل قيمة الطلب، أو عربون (لو متاح) والباقي كاش عند الاستلام. المشاريع الكبيرة وطلبات الكبائن ليها نظام دفعة مقدّمة خاص بيها.',
       },
 
       faq8: {
@@ -967,7 +967,7 @@ export const translations = {
         title: 'لشركات التركيب والصيانة',
         point1: 'سعر فوري عادل لكل قطعة — تسعّر لعميلك في ثواني',
         point2: 'من القطعة الواحدة لحد المصعد الكامل — مجمّعة في عرض واحد',
-        point3: 'قطع أصلية موثّقة، وضمان ودفع عند الاستلام — سمعتك في أمان',
+        point3: 'قطع أصلية موثّقة، وضمان، ودفع آمن على حساب المنصة — سمعتك في أمان',
       },
       suppliers: {
         title: 'للموردين والمصنّعين',
@@ -978,7 +978,7 @@ export const translations = {
       values: {
         eyebrow: 'قيمنا',
         title: 'ما نلتزم به',
-        trust: { title: 'سعر شفّاف وأمان', description: 'سعر واحد عادل للجميع، ضمان استرجاع، ودفع عند الاستلام' },
+        trust: { title: 'سعر شفّاف وأمان', description: 'سعر واحد عادل للجميع، ضمان استرجاع، ودفع آمن على حساب المنصة' },
         quality: { title: 'أصالة وجودة هندسية', description: 'موردون متحقَّق منهم وقطع أمان بإثبات مصدر — اللي بتركّبه بيحمي عميلك واسمك' },
         region: { title: 'خبرة إقليمية', description: 'متخصّصون في قطع المصاعد وفاهمين سوق مصر والخليج ومتطلباته' },
       },
@@ -1824,12 +1824,12 @@ export const translations = {
       
       faq6: {
         question: 'What payment methods are available?',
-        answer: 'We support cash on delivery, bank transfer, mobile wallet (Vodafone Cash, etc.), and credit/debit cards.',
+        answer: "Payment is by bank transfer or InstaPay to Montra's account. You can transfer the full order value or — when deposits are available — a deposit, paying the balance in cash on delivery. Your order is confirmed once we verify the transfer receipt.",
       },
 
       faq7: {
-        question: 'Do I need to pay a deposit?',
-        answer: 'Small orders need no deposit. Large projects and custom cabin orders may require a deposit to reserve stock and start the work, with the balance due on delivery.',
+        question: 'Do I need to pay upfront?',
+        answer: 'Yes. Every order is confirmed by a transfer to the platform account: either the full order value or, when available, a deposit with the balance paid in cash on delivery. Large projects and custom cabins have their own deposit terms.',
       },
 
       faq8: {
@@ -1904,7 +1904,7 @@ export const translations = {
         title: 'For installation & maintenance companies',
         point1: 'An instant, fair price on every part — quote your customer in seconds',
         point2: 'From a single part to a full elevator — bundled into one offer',
-        point3: 'Genuine verified parts, guarantees, and cash on delivery — your reputation stays safe',
+        point3: 'Genuine verified parts, guarantees, and secure payment through the platform — your reputation stays safe',
       },
       suppliers: {
         title: 'For suppliers & manufacturers',
@@ -1915,7 +1915,7 @@ export const translations = {
       values: {
         eyebrow: 'Our values',
         title: 'What we stand for',
-        trust: { title: 'Transparent pricing & safety', description: 'One fair price for everyone, return guarantees, and cash on delivery' },
+        trust: { title: 'Transparent pricing & safety', description: 'One fair price for everyone, return guarantees, and secure payment through the platform' },
         quality: { title: 'Authenticity & engineering quality', description: 'Verified suppliers and safety parts with proof of origin — what you install protects your customer and your name' },
         region: { title: 'Regional expertise', description: 'Specialists in elevator parts who understand the Egypt & Gulf market' },
       },

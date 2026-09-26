@@ -15,7 +15,7 @@ interface ValuePillarsProps {
  *
  * Single source of truth for the pillar copy: docs/MARKETING_PILLARS.md
  *   (instant fair pricing · everything in one place · genuine verified parts ·
- *    order with confidence + COD). The deeper buyer-protection block lives in
+ *    order with confidence + secure platform payment). The deeper buyer-protection block lives in
  *   <MontraGuarantee>; this is the lightweight, top-of-page version.
  */
 export function ValuePillars({ className }: ValuePillarsProps) {
@@ -36,7 +36,7 @@ export function ValuePillars({ className }: ValuePillarsProps) {
     },
     {
       icon: RotateCcw,
-      label: locale === "ar" ? "ضمان ودفع عند الاستلام" : "Guarantee + cash on delivery",
+      label: locale === "ar" ? "ضمان ودفع آمن عبر المنصة" : "Guarantee + secure payment",
     },
   ];
 

@@ -2,8 +2,7 @@
 
 import { motion } from "framer-motion";
 import {
-  CreditCard,
-  Wallet,
+  Landmark,
   Banknote,
   CheckCircle2,
   Cog,
@@ -40,19 +39,14 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
 
   const payments = [
     {
-      icon: CreditCard,
-      title: L("بطاقة ائتمان/خصم", "Credit / debit card"),
-      desc: L("فيزا وماستركارد بأمان", "Visa & Mastercard, secured"),
-    },
-    {
-      icon: Wallet,
-      title: L("محفظة إلكترونية", "Mobile wallet"),
-      desc: L("فودافون كاش وغيرها", "Vodafone Cash & others"),
+      icon: Landmark,
+      title: L("تحويل بنكي أو إنستاباي", "Bank transfer or InstaPay"),
+      desc: L("على حساب مونترا، وبنأكد الطلب بعد مراجعة الإيصال", "To Montra's account; we confirm your order once the receipt checks out"),
     },
     {
       icon: Banknote,
-      title: L("الدفع عند الاستلام / فوري", "Cash on delivery / Fawry"),
-      desc: L("ادفع عند وصول الطلب", "Pay when your order arrives"),
+      title: L("عربون والباقي عند الاستلام", "Deposit, balance on delivery"),
+      desc: L("لو العربون متاح: حوّل جزء دلوقتي والباقي كاش للمندوب", "When deposits are on: transfer part now, pay the rest in cash to the courier"),
     },
   ];
 
@@ -98,7 +92,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
 
       {/* Payment methods */}
       <motion.div {...fadeUp} className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {payments.map((p, i) => (
             <Card key={i} className="hover-lift h-full">
               <CardContent className="flex items-start gap-4 p-5">
@@ -122,8 +116,8 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
               {L("المشاريع الكبيرة:", "Large projects:")}
             </span>{" "}
             {L(
-              "قد نطلب دفعة مقدّمة لحجز التوريد وبدء التنفيذ، والباقي عند التوصيل. الطلبات الصغيرة بدون مقدّم.",
-              "we may ask for a deposit to reserve stock and start the work, with the balance due on delivery. Smaller orders need no deposit."
+              "قد نطلب دفعة مقدّمة لحجز التوريد وبدء التنفيذ، والباقي عند التوصيل.",
+              "we may ask for a deposit to reserve stock and start the work, with the balance due on delivery."
             )}
           </p>
         </div>

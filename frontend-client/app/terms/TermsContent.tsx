@@ -68,15 +68,19 @@ export function TermsContent() {
     },
     {
       icon: ShoppingCart,
-      title: L("٣. الطلبات والدفع عند الاستلام", "3. Ordering & cash on delivery"),
+      title: L("٣. الطلبات والدفع", "3. Ordering & payment"),
       paragraphs: [
         L(
-          "حالياً، طريقة الدفع المتاحة هي الدفع نقداً عند الاستلام. لا يتم تحصيل أي مبالغ منك قبل وصول الطلب إلى موقعك واستلامك له.",
-          "Currently, the available payment method is cash on delivery. No amounts are collected from you before the order arrives at your location and you receive it."
+          "الدفع على المنصّة بيكون بتحويل بنكي أو إنستاباي على حساب مونترا. تقدر تحوّل كامل قيمة الطلب، أو — لو المنصّة مفعّلة الدفع بعربون — تحوّل عربون بالنسبة المعروضة وقت الطلب وتدفع الباقي كاش عند الاستلام.",
+          "Payment is by bank transfer or InstaPay to Montra's account. You can transfer the full order value or — when the platform offers deposits — a deposit at the percentage shown at checkout, paying the balance in cash on delivery."
         ),
         L(
-          "بمجرد تأكيد الطلب، تلتزم باستلامه ودفع قيمته عند الوصول، ما لم تقم بإلغائه وفقاً لسياسة الإلغاء قبل الشحن.",
-          "Once an order is confirmed, you commit to receiving it and paying its value upon arrival, unless you cancel it in accordance with the cancellation policy before shipping."
+          "الطلب بيفضل محجوز لحد ما نراجع إيصال التحويل ونتأكد إن المبلغ وصل، وبعدها بيتأكد ويبدأ التنفيذ. لو التحويل موصلش خلال المدة المحددة، الطلب بيتلغى تلقائياً.",
+          "An order stays on hold until we verify the transfer receipt and confirm the money arrived; it is then confirmed and fulfilment starts. If the transfer doesn't arrive within the stated window, the order is cancelled automatically."
+        ),
+        L(
+          "بمجرد تأكيد الطلب، تلتزم باستلامه ودفع أي مبلغ متبقي عند الوصول، ما لم تقم بإلغائه وفقاً لسياسة الإلغاء قبل الشحن.",
+          "Once an order is confirmed, you commit to receiving it and paying any remaining balance on arrival, unless you cancel it in accordance with the cancellation policy before shipping."
         ),
       ],
     },
