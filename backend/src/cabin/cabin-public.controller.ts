@@ -10,6 +10,8 @@ import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { QuoteCabinDto } from './dto/cabin-design.dto';
 import { CabinMarketQuoteDto } from './dto/cabin-standard-catalog.dto';
+import { ELEVATOR_TYPES } from './elevator-types';
+import { CABIN_STYLES } from './cabin-styles';
 
 /** Public Design-Your-Cabin endpoints — browse manufacturers, read catalog, get a price. */
 @ApiTags('Cabin (public)')
@@ -36,6 +38,20 @@ export class CabinPublicController {
   @ApiOperation({ summary: 'Standard cabin models a customer can start from' })
   listModels() {
     return this.standardCatalog.listPublicModels();
+  }
+
+  @Public()
+  @Get('elevator-types')
+  @ApiOperation({ summary: 'Elevator types the studio supports, with their limits and presets' })
+  listElevatorTypes() {
+    return ELEVATOR_TYPES;
+  }
+
+  @Public()
+  @Get('styles')
+  @ApiOperation({ summary: 'Design styles used to group reference designs' })
+  listStyles() {
+    return CABIN_STYLES;
   }
 
   @Public()

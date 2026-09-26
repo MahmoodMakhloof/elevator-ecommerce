@@ -268,6 +268,29 @@ enum CabinSelectionMode {
   MULTI
 }
 
+// The four v1 lift types the studio supports. Unknown/omitted always falls
+// back to PASSENGER — see backend/src/cabin/elevator-types.ts.
+enum ElevatorType {
+  PASSENGER
+  BED
+  FREIGHT
+  HOME
+}
+
+// Which part of the 3D cabin an option group's picks render onto. NONE for
+// groups that don't drive the visual (e.g. non-visual pricing add-ons).
+enum CabinRenderSlot {
+  WALL
+  CEILING
+  FLOOR
+  DOOR
+  COP
+  HANDRAIL
+  MIRROR
+  LIGHTING
+  NONE
+}
+
 // Where a cabin order sits in the manufacturer assignment chain.
 // Outcome of a single offer to one manufacturer in the chain.
 enum CabinOfferStatus {
@@ -2090,6 +2113,8 @@ model CabinOptionGroup {
   isRequired    Boolean            @default(false)
   sortOrder     Int                @default(0)
   isActive      Boolean            @default(true)
+  // Which part of the 3D cabin this group's options render onto (studio preview).
+  renderSlot    CabinRenderSlot    @default(NONE)
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 
@@ -2147,15 +2172,23 @@ model CabinModel {
   defaultDoorPlacements Json
   capacityKg            Int?
   personCount           Int?
-  sortOrder             Int      @default(0)
-  isActive              Boolean  @default(true)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  sortOrder             Int          @default(0)
+  isActive              Boolean      @default(true)
+  // Which kind of lift this preset is built for (studio filtering/limits).
+  elevatorType          ElevatorType @default(PASSENGER)
+  // Reference-design style grouping (CABIN_STYLES code), display only.
+  styleCode             String?
+  // Highlighted in the studio's model picker.
+  isFeatured            Boolean      @default(false)
+  ratedLoadKg           Int?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
 
   modelOptions CabinModelOption[]
   designs      CabinDesign[]
 
   @@index([isActive])
+  @@index([elevatorType])
   @@map("cabin_models")
 }
 
@@ -2227,6 +2260,13 @@ model CabinDesign {
   manufacturerId String?
   // Standard preset this design started from, if any.
   modelId        String?
+  // Customer-given label ("Home lift for Dad's villa"). Null for older designs.
+  name           String?
+
+  // Which kind of lift this design targets — governs the limits enforced by
+  // designProblem() and the presets/openings offered in the studio.
+  elevatorType ElevatorType @default(PASSENGER)
+  ratedLoadKg  Int?
 
   // Dimensions (mm)
   widthMm  Int
@@ -2250,6 +2290,9 @@ model CabinDesign {
   estimatedPrice Decimal           @default(0) @db.Decimal(19, 4) // last server-computed quote (advisory)
   currency       String            @default("EGP")
   status         CabinDesignStatus @default(DRAFT)
+  // Set when the customer generates a share link for this design; null otherwise.
+  shareToken     String?           @unique
+  sharedAt       DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
