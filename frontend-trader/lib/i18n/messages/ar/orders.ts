@@ -137,6 +137,7 @@ export const orders = {
   openInMaps: "افتح في الخرائط",
   customerNotes: "ملاحظات العميل",
   paymentMethod: "طريقة الدفع",
+  paymentMethodBalanceDue: "تحويل بنكي — يوجد رصيد للتحصيل عند التسليم",
   shipmentSizeLabel: "حجم الشحنة",
 
   itemsSection: "الأصناف",

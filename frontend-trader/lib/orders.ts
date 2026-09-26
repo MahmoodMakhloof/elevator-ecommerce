@@ -268,3 +268,16 @@ export function orderItemImageUrl(
   if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
   return `${apiOrigin(apiUrl)}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
 }
+
+/**
+ * True whenever the supplier still collects cash from the customer at the
+ * door — a DEPOSIT order's balance, or a FULL order an admin waived (nothing
+ * was actually prepaid, so the courier collects the whole lot). Backed by
+ * supplierView.amountToCollectFromCustomer, which already accounts for both
+ * cases (backend/src/sub-orders/supplier-view.util.ts computeSupplierView).
+ * The plain "BANK_TRANSFER" payment-method badge doesn't make this
+ * distinction, so callers use this to pick a "balance due" variant instead.
+ */
+export function hasBalanceDueAtDoor(order: Pick<TraderSubOrder, "supplierView"> | null | undefined): boolean {
+  return Boolean(order?.supplierView && order.supplierView.amountToCollectFromCustomer > 0);
+}

@@ -8,6 +8,7 @@ import {
   getOrderProgress,
   getOrderTab,
   getPrimaryAction,
+  hasBalanceDueAtDoor,
   isShippingOverdue,
   lineTotal,
   localizedItemName,
@@ -130,4 +131,11 @@ test('resolves item image urls', () => {
   assert.equal(orderItemImageUrl('/uploads/a.jpg', 'https://api.x.com/api/v1'), 'https://api.x.com/uploads/a.jpg')
   assert.equal(orderItemImageUrl('https://cdn.x.com/a.jpg', 'https://api.x.com/api/v1'), 'https://cdn.x.com/a.jpg')
   assert.equal(orderItemImageUrl('', 'https://api.x.com/api/v1'), null)
+})
+
+test('hasBalanceDueAtDoor: true whenever the supplier still collects cash (DEPOSIT or a waived FULL order)', () => {
+  assert.equal(hasBalanceDueAtDoor({ supplierView: { amountToCollectFromCustomer: 450 } } as never), true)
+  assert.equal(hasBalanceDueAtDoor({ supplierView: { amountToCollectFromCustomer: 0 } } as never), false)
+  assert.equal(hasBalanceDueAtDoor({ supplierView: null } as never), false)
+  assert.equal(hasBalanceDueAtDoor(null), false)
 })

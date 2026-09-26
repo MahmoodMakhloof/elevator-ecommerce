@@ -127,6 +127,7 @@ export const orders: typeof Ar = {
   openInMaps: "Open in Maps",
   customerNotes: "Customer notes",
   paymentMethod: "Payment method",
+  paymentMethodBalanceDue: "Bank transfer — balance due on delivery",
   shipmentSizeLabel: "Shipment size",
 
   itemsSection: "Items",

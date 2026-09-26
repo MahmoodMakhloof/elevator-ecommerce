@@ -40,6 +40,7 @@ import {
   useConfirm,
   type ResponsiveColumn,
 } from "@/components/portal";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -63,6 +64,7 @@ import {
   getDeliveryFailure,
   getOrderProgress,
   getPrimaryAction,
+  hasBalanceDueAtDoor,
   isShippingOverdue,
   lineTotal,
   localizedItemName,
@@ -634,7 +636,15 @@ function CustomerSection({ order }: { order: TraderSubOrder }) {
         ) : null}
         <InfoRow
           label={t.orders.paymentMethod}
-          value={order.order?.paymentMethod ? <StatusBadge kind="paymentMethod" status={order.order.paymentMethod} /> : null}
+          value={
+            order.order?.paymentMethod ? (
+              order.order.paymentMethod === "BANK_TRANSFER" && hasBalanceDueAtDoor(order) ? (
+                <Badge variant="warning">{t.orders.paymentMethodBalanceDue}</Badge>
+              ) : (
+                <StatusBadge kind="paymentMethod" status={order.order.paymentMethod} />
+              )
+            ) : null
+          }
         />
         {order.shippingClass ? (
           <InfoRow label={t.orders.shipmentSizeLabel} value={t.orders.shippingClasses[order.shippingClass] ?? order.shippingClass} />
