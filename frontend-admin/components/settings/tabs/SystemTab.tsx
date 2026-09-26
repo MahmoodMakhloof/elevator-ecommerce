@@ -1,6 +1,8 @@
 "use client";
 
 import { arabicLabel, arabicSetting } from "@/lib/i18n";
+import { QRCodeSVG } from "qrcode.react";
+import { isValidInstapayLink } from "@/lib/settings/payment-rules";
 
 import { useState, useEffect } from "react";
 import {
@@ -47,6 +49,7 @@ interface BankDetails {
   accountNumber: string;
   iban: string;
   instapay: string;
+  instapayLink: string;
 }
 
 const EMPTY_BANK: BankDetails = {
@@ -55,6 +58,7 @@ const EMPTY_BANK: BankDetails = {
   accountNumber: "",
   iban: "",
   instapay: "",
+  instapayLink: "",
 };
 
 const BANK_FIELDS: Array<{ key: keyof BankDetails; label: string; placeholder?: string }> = [
@@ -63,6 +67,7 @@ const BANK_FIELDS: Array<{ key: keyof BankDetails; label: string; placeholder?: 
   { key: "accountNumber", label: "رقم الحساب (Account number)" },
   { key: "iban", label: "IBAN" },
   { key: "instapay", label: "InstaPay", placeholder: "name@instapay" },
+  { key: "instapayLink", label: "رابط الدفع بإنستاباي", placeholder: "https://ipn.eg/S/…/instapay/…" },
 ];
 
 function parseBank(raw: string | undefined): BankDetails {
@@ -120,6 +125,10 @@ export function SystemTab() {
   };
 
   const handleSaveBank = async () => {
+    if (bank.instapayLink.trim() !== "" && !isValidInstapayLink(bank.instapayLink)) {
+      toast.error("رابط إنستاباي لازم يكون رابط https من ipn.eg أو instapay.com.eg");
+      return;
+    }
     try {
       setSavingBank(true);
       await apiClient.updateSystemSettings([
@@ -210,7 +219,7 @@ export function SystemTab() {
             <Landmark className="h-5 w-5" /> البيانات البنكية للمنصة
           </CardTitle>
           <CardDescription>
-            بيانات الحساب التي يحوّل إليها العملاء عربون الكبائن (تُعرض في صفحة الدفع).
+            بيانات الحساب اللي العملاء بيحوّلوا عليها ثمن الطلبات والعربون وشحن المحفظة، وبيسدّد عليها الموردين فواتير العمولة.
             {!hasBankSetting && (
               <span className="ms-1 text-amber-600">
                 لم يتم ضبطها بعد — احفظها لإنشاء الإعداد.
@@ -236,6 +245,21 @@ export function SystemTab() {
               </div>
             ))}
           </div>
+          {bank.instapayLink.trim() !== "" &&
+            (isValidInstapayLink(bank.instapayLink) ? (
+              <div className="flex items-center gap-4 rounded-lg border p-4">
+                <div className="rounded-md bg-white p-2">
+                  <QRCodeSVG value={bank.instapayLink.trim()} size={112} />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  ده الـ QR اللي العميل هيشوفه جنب زرار «ادفع بإنستاباي». امسحه بموبايلك واتأكد إنه بيفتح صفحة الدفع الصح قبل الحفظ.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-red-600">
+                الرابط ده مش رابط إنستاباي صالح — لازم يبدأ بـ https://ipn.eg أو يكون على instapay.com.eg.
+              </p>
+            ))}
           <div className="flex justify-end">
             <Button onClick={handleSaveBank} disabled={savingBank} className="min-w-[160px]">
               {savingBank ? (
