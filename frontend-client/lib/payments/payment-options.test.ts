@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderPaymentLabel, transferAmounts } from "./payment-options";
+import { apiErrorMessage, orderPaymentLabel, transferAmounts } from "./payment-options";
 
 describe("transferAmounts", () => {
   it("quotes the deposit in whole pounds, like the server", () => {
@@ -26,5 +26,29 @@ describe("orderPaymentLabel", () => {
   it("returns null for anything else so the caller falls back to the generic label", () => {
     expect(orderPaymentLabel({ paymentMethod: "CASH_ON_DELIVERY" }, "ar")).toBeNull();
     expect(orderPaymentLabel({ paymentMethod: "BANK_TRANSFER", depositPercent: 0 }, "ar")).toBeNull();
+  });
+  it("names a FULL transfer waived by an admin as cash at the door", () => {
+    expect(
+      orderPaymentLabel({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "WAIVED" }, "ar"),
+    ).toBe("تحويل بنكي — تم الإعفاء، الدفع كاش عند الاستلام");
+    expect(
+      orderPaymentLabel({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "WAIVED" }, "en"),
+    ).toBe("Bank transfer — waived, cash on delivery");
+  });
+});
+
+describe("apiErrorMessage", () => {
+  it("joins a class-validator array of messages instead of rendering [object]", () => {
+    expect(apiErrorMessage({ message: ["الاسم مطلوب", "الهاتف غير صحيح"] }, "fallback")).toBe(
+      "الاسم مطلوب، الهاتف غير صحيح",
+    );
+  });
+  it("passes a plain string message through unchanged", () => {
+    expect(apiErrorMessage({ message: "الطلب غير صالح" }, "fallback")).toBe("الطلب غير صالح");
+  });
+  it("falls back when there is no message", () => {
+    expect(apiErrorMessage(undefined, "fallback")).toBe("fallback");
+    expect(apiErrorMessage({}, "fallback")).toBe("fallback");
+    expect(apiErrorMessage({ message: [] }, "fallback")).toBe("fallback");
   });
 });

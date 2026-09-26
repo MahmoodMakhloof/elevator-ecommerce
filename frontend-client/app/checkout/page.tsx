@@ -43,7 +43,7 @@ import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type { PaymentOptions } from "@/lib/types";
-import { transferAmounts } from "@/lib/payments/payment-options";
+import { apiErrorMessage, transferAmounts } from "@/lib/payments/payment-options";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -59,11 +59,13 @@ export default function CheckoutPage() {
   // the door. The rules come from the same endpoint the bots read.
   const [bankTransferAmount, setBankTransferAmount] = useState<"FULL" | "DEPOSIT">("FULL");
   const [paymentOptions, setPaymentOptions] = useState<PaymentOptions | null>(null);
-  useEffect(() => {
+  const refreshPaymentOptions = () =>
     apiClient
       .getPaymentOptions()
       .then(setPaymentOptions)
       .catch(() => setPaymentOptions(null)); // FULL only when the rules can't be read
+  useEffect(() => {
+    void refreshPaymentOptions();
   }, []);
   const depositEnabled = Boolean(paymentOptions?.depositEnabled);
   useEffect(() => {
@@ -334,6 +336,11 @@ export default function CheckoutPage() {
       setOrderSubmitted(false); // Reset flag on error
       const data = error?.response?.data;
 
+      // The order was refused (stock, a closed deposit policy, ...): the
+      // payment rules shown above may now be stale — e.g. an admin closed
+      // deposits between page load and submit — so refresh them.
+      void refreshPaymentOptions();
+
       // Stock ran out between the check above and the commit (another order won
       // the race). Record what the server says is left, tell the customer in
       // their own language, and send them back to the cart to adjust.
@@ -341,7 +348,7 @@ export default function CheckoutPage() {
         applyServerShortfalls(data.unavailableItems || []);
         toast.error(
           locale === "ar"
-            ? data.message || t.cart.stockIssueTitle
+            ? apiErrorMessage(data, t.cart.stockIssueTitle)
             : t.cart.stockIssueTitle,
           { id: toastId }
         );
@@ -351,8 +358,7 @@ export default function CheckoutPage() {
       }
 
       toast.error(
-        data?.message ||
-          (locale === "ar" ? "فشل إنشاء الطلب" : "Failed to create order"),
+        apiErrorMessage(data, locale === "ar" ? "فشل إنشاء الطلب" : "Failed to create order"),
         {
           id: toastId,
         }
