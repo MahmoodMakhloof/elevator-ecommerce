@@ -130,20 +130,29 @@ describe("LoyaltyService", () => {
       order: { aggregate: jest.fn() },
     });
 
-    it("locks the user row and passes when the discount still fits", async () => {
+    /** SQL text of a tagged-template $queryRaw call. */
+    const sqlOf = (call: any[]) => (Array.isArray(call[0]) ? call[0].join("?") : String(call[0]));
+
+    it("locks the user row and re-reads the spent total with a locking read", async () => {
       const t = tx();
-      t.order.aggregate.mockResolvedValue({ _sum: { loyaltyDiscount: 4000 } });
+      t.$queryRaw
+        .mockResolvedValueOnce([]) // user row lock
+        .mockResolvedValueOnce([{ used: 4000 }]);
       await expect(service.assertMonthlyCapInTx(t as any, "u1", 1000)).resolves.toBeUndefined();
-      expect(t.$queryRaw).toHaveBeenCalledTimes(1);
-      // The re-read goes through the transaction client, not the pool.
-      expect(t.order.aggregate).toHaveBeenCalled();
+      expect(t.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(sqlOf(t.$queryRaw.mock.calls[0])).toMatch(/FROM users[\s\S]*FOR UPDATE/);
+      // Under REPEATABLE READ the checkout's snapshot was taken by an earlier
+      // plain read, so a plain aggregate here could miss an order another
+      // checkout just committed. A locking read always sees the latest rows.
+      expect(sqlOf(t.$queryRaw.mock.calls[1])).toMatch(/SUM\(loyaltyDiscount\)[\s\S]*FOR SHARE/);
+      expect(t.order.aggregate).not.toHaveBeenCalled();
       expect(prisma.order.aggregate).not.toHaveBeenCalled();
     });
 
     it("409s when a concurrent order already used the rest of the cap", async () => {
       const t = tx();
       // Default cap 5000; another checkout committed 4500 in the meantime.
-      t.order.aggregate.mockResolvedValue({ _sum: { loyaltyDiscount: 4500 } });
+      t.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ used: "4500.00" }]);
       // Customer-facing: Egyptian Arabic, and tells them to retry (the
       // discount is recomputed on the next attempt).
       await expect(service.assertMonthlyCapInTx(t as any, "u1", 1000)).rejects.toThrow(

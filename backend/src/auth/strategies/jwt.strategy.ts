@@ -20,7 +20,20 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
+  /** Absolute session lifetime from the original login (oiat), however often the cookie was renewed. */
+  static readonly MAX_SESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
   async validate(payload: any) {
+    // The refresh interceptor stops renewing at 30 days, but its last renewal
+    // is a fresh full-length token, so the token's own exp alone let a session
+    // live ~60 days. Tokens minted before oiat existed are bounded by exp.
+    if (
+      typeof payload?.oiat === 'number' &&
+      Date.now() - payload.oiat * 1000 > JwtStrategy.MAX_SESSION_AGE_MS
+    ) {
+      throw new UnauthorizedException('Session expired');
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       include: {

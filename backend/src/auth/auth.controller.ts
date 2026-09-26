@@ -123,7 +123,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.login(dto);
+    // req.ip is the client address nginx saw (trust proxy 1, see configure-app).
+    const result = await this.authService.login(dto, req.ip);
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
   }

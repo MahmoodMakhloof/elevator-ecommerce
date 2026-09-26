@@ -56,9 +56,30 @@ export class LoginLockoutService implements OnModuleDestroy {
     return this.maxFailures > 0;
   }
 
-  private key(email: string): string {
-    // Hashed so raw email addresses never sit in Redis.
+  /**
+   * Two tiers. The hard per-client lock is keyed on email + IP, so a stranger
+   * guessing from one address cannot lock the real owner out from theirs (an
+   * email-only key let anyone lock admin@ out for 15 minutes). A much higher
+   * account-wide threshold still stops a botnet spreading guesses across
+   * many addresses.
+   */
+  readonly accountMaxFailures = parseInt(
+    process.env.LOGIN_LOCKOUT_ACCOUNT_MAX_FAILURES || String(Math.max(this.maxFailures, 1) * 5),
+    10,
+  );
+
+  private emailKey(email: string): string {
     return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+  }
+
+  private keys(email: string, ip: string | undefined): string[] {
+    const account = this.emailKey(email);
+    const client = createHash('sha256').update(`${account}|${(ip || 'unknown').trim()}`).digest('hex');
+    return [`ip:${client}`, `acct:${account}`];
+  }
+
+  private limitFor(key: string): number {
+    return key.startsWith('acct:') ? this.accountMaxFailures : this.maxFailures;
   }
 
   private async useRedis(): Promise<boolean> {
@@ -78,31 +99,34 @@ export class LoginLockoutService implements OnModuleDestroy {
     return this.redisAvailable;
   }
 
-  async isLocked(email: string): Promise<boolean> {
+  async isLocked(email: string, ip?: string): Promise<boolean> {
     if (!this.enabled) return false;
-    const k = this.key(email);
+    const keys = this.keys(email, ip);
     if (await this.useRedis()) {
       try {
-        return (await this.redis!.exists(`login:lock:${k}`)) === 1;
+        const hits = await Promise.all(keys.map((k) => this.redis!.exists(`login:lock:${k}`)));
+        return hits.some((h) => h === 1);
       } catch {
         // fall through to memory
       }
     }
-    const entry = this.memory.get(k);
-    return !!entry && entry.lockedUntil > Date.now();
+    const now = Date.now();
+    return keys.some((k) => (this.memory.get(k)?.lockedUntil ?? 0) > now);
   }
 
-  async recordFailure(email: string): Promise<void> {
+  async recordFailure(email: string, ip?: string): Promise<void> {
     if (!this.enabled) return;
-    const k = this.key(email);
+    const keys = this.keys(email, ip);
     if (await this.useRedis()) {
       try {
-        const failKey = `login:fail:${k}`;
-        const failures = await this.redis!.incr(failKey);
-        if (failures === 1) await this.redis!.pexpire(failKey, this.windowMs);
-        if (failures >= this.maxFailures) {
-          await this.redis!.psetex(`login:lock:${k}`, this.lockMs, '1');
-          await this.redis!.del(failKey);
+        for (const k of keys) {
+          const failKey = `login:fail:${k}`;
+          const failures = await this.redis!.incr(failKey);
+          if (failures === 1) await this.redis!.pexpire(failKey, this.windowMs);
+          if (failures >= this.limitFor(k)) {
+            await this.redis!.psetex(`login:lock:${k}`, this.lockMs, '1');
+            await this.redis!.del(failKey);
+          }
         }
         return;
       } catch {
@@ -110,31 +134,49 @@ export class LoginLockoutService implements OnModuleDestroy {
       }
     }
     const now = Date.now();
-    let entry = this.memory.get(k);
-    if (!entry || entry.windowEndsAt <= now) {
-      entry = { failures: 0, windowEndsAt: now + this.windowMs, lockedUntil: entry?.lockedUntil ?? 0 };
+    if (this.memory.size > 10_000) this.pruneExpired();
+    for (const k of keys) {
+      let entry = this.memory.get(k);
+      if (!entry || entry.windowEndsAt <= now) {
+        entry = { failures: 0, windowEndsAt: now + this.windowMs, lockedUntil: entry?.lockedUntil ?? 0 };
+      }
+      entry.failures += 1;
+      if (entry.failures >= this.limitFor(k)) {
+        entry.lockedUntil = now + this.lockMs;
+        entry.failures = 0;
+      }
+      this.memory.set(k, entry);
     }
-    entry.failures += 1;
-    if (entry.failures >= this.maxFailures) {
-      entry.lockedUntil = now + this.lockMs;
-      entry.failures = 0;
-    }
-    this.memory.set(k, entry);
   }
 
-  async reset(email: string): Promise<void> {
+  async reset(email: string, ip?: string): Promise<void> {
     if (!this.enabled) return;
-    const k = this.key(email);
+    const keys = this.keys(email, ip);
     if (await this.useRedis()) {
       try {
-        await this.redis!.del(`login:fail:${k}`);
+        await this.redis!.del(...keys.map((k) => `login:fail:${k}`));
         return;
       } catch {
         // fall through to memory
       }
     }
-    const entry = this.memory.get(k);
-    if (entry) entry.failures = 0;
+    for (const k of keys) {
+      const entry = this.memory.get(k);
+      if (entry) entry.failures = 0;
+    }
+  }
+
+  /** Forget in-memory entries whose window and lock have both run out. */
+  pruneExpired(): void {
+    const now = Date.now();
+    for (const [k, e] of this.memory) {
+      if (e.windowEndsAt <= now && e.lockedUntil <= now) this.memory.delete(k);
+    }
+  }
+
+  /** Number of in-memory entries (tests and diagnostics). */
+  trackedEntries(): number {
+    return this.memory.size;
   }
 
   async onModuleDestroy(): Promise<void> {

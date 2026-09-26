@@ -145,13 +145,13 @@ describe("AuthService", () => {
       prisma.user.findUnique.mockResolvedValue(user);
       (bcrypt.compare as jest.Mock).mockResolvedValueOnce(false);
       await expect(
-        service.login({ email: "a@b.com", password: "wrong" })
+        service.login({ email: "a@b.com", password: "wrong" }, "203.0.113.7")
       ).rejects.toBeInstanceOf(UnauthorizedException);
-      expect(mockLockout.recordFailure).toHaveBeenCalledWith("a@b.com");
+      expect(mockLockout.recordFailure).toHaveBeenCalledWith("a@b.com", "203.0.113.7");
 
       (bcrypt.compare as jest.Mock).mockResolvedValueOnce(true);
-      await service.login({ email: "a@b.com", password: "right" });
-      expect(mockLockout.reset).toHaveBeenCalledWith("a@b.com");
+      await service.login({ email: "a@b.com", password: "right" }, "203.0.113.7");
+      expect(mockLockout.reset).toHaveBeenCalledWith("a@b.com", "203.0.113.7");
     });
 
     it("rejects a trader whose profile was deactivated", async () => {

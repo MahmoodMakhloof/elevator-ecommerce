@@ -248,11 +248,11 @@ export class AuthService {
   private static readonly DUMMY_PASSWORD_HASH =
     '$2b$10$abcdefghijklmnopqrstuvwxycXWZ6XWZ6XWZ6XWZ6XWZ6XWZ6XWZ6XW';
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, clientIp?: string) {
     // Per-account lockout (the IP throttle alone lets a botnet spread guesses
     // for one email across many addresses). Checked before any DB or bcrypt
     // work, and applied to unknown emails too, so it is not an oracle.
-    if (await this.lockout.isLocked(dto.email)) {
+    if (await this.lockout.isLocked(dto.email, clientIp)) {
       throw new HttpException(
         'Too many failed login attempts. Please try again later.',
         HttpStatus.TOO_MANY_REQUESTS,
@@ -282,11 +282,11 @@ export class AuthService {
     const isPasswordValid = await bcrypt.compare(dto.password, passwordHash);
 
     if (isDisabled || !isPasswordValid) {
-      await this.lockout.recordFailure(dto.email);
+      await this.lockout.recordFailure(dto.email, clientIp);
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    await this.lockout.reset(dto.email);
+    await this.lockout.reset(dto.email, clientIp);
 
     const { password, ...userResult } = user;
     return {

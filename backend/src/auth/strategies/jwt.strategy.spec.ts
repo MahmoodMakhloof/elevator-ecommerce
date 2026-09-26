@@ -62,3 +62,25 @@ describe('JwtStrategy — deactivated trader profiles', () => {
     expect(result.traderProfile).toEqual({ id: 't1', isActive: true });
   });
 });
+
+describe('JwtStrategy — absolute session age', () => {
+  const nowSec = () => Math.floor(Date.now() / 1000);
+  const DAY = 24 * 60 * 60;
+
+  it('rejects a session whose original login is more than 30 days old, even if the token has not expired', async () => {
+    // The refresh interceptor stops renewing at 30 days, but its last renewal
+    // is a fresh 30-day token — without this check a session lived ~60 days.
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 31 * DAY })).rejects.toThrow();
+  });
+
+  it('accepts a session inside the 30-day window', async () => {
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 29 * DAY })).resolves.toBeDefined();
+  });
+
+  it('accepts a legacy token minted before oiat existed (its own exp still bounds it)', async () => {
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0 })).resolves.toBeDefined();
+  });
+});

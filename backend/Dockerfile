@@ -4,6 +4,9 @@ WORKDIR /app
 # the (large) bundled browser download during dependency install.
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package.json package-lock.json* ./
+# xlsx is vendored (SheetJS publishes it on its own CDN, not npm) so builds do
+# not depend on cdn.sheetjs.com being reachable.
+COPY vendor ./vendor
 RUN npm ci --omit=dev
 
 FROM node:22.23.3-bookworm AS builder

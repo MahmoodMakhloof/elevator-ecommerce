@@ -259,7 +259,18 @@ export class LoyaltyService {
     if (!config.enabled || config.monthlyCap <= 0) return;
 
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
-    const used = await this.monthlyDiscountUsed(userId, tx);
+    // A locking read, not order.aggregate: under REPEATABLE READ the checkout's
+    // snapshot was already taken by its earlier plain reads (the stock
+    // re-check), so a plain aggregate would still miss an order that a
+    // concurrent checkout committed while we waited for the user-row lock.
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const rows = await tx.$queryRaw<Array<{ used: unknown }>>`
+      SELECT COALESCE(SUM(loyaltyDiscount), 0) AS used FROM orders
+      WHERE userId = ${userId} AND createdAt >= ${monthStart}
+        AND status <> 'CANCELLED' AND loyaltyDiscount > 0
+      FOR SHARE`;
+    const used = toDecimal(String(rows?.[0]?.used ?? 0)).toNumber();
     if (amount.gt(max(0, config.monthlyCap - used))) {
       throw new ConflictException(
         "خصم الولاء الشهري المتاح لحسابك اتغيّر أثناء إتمام الطلب. راجع طلبك وحاول تاني، وهيتحسب الخصم من جديد."

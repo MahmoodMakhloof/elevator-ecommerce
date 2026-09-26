@@ -863,7 +863,7 @@ export class ProjectOrdersService {
     `;
 
     const bodyScript = `
-      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js" integrity="sha384-tOUygabpHGzWXpKv3qJM5f9tSgU6p5f4ooCayrNDwzm3/3/CDMzgHMLQZiMMGghV" crossorigin="anonymous"></script>
       <script>
         (function(){
           function draw(){ try { if (window.JsBarcode) JsBarcode("#barcode", ${JSON.stringify(projectOrder.orderNumber)}, { format:"CODE128", width:1.5, height:44, displayValue:false, lineColor:"#16213F", margin:0 }); } catch(e){} }

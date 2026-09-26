@@ -20,6 +20,11 @@ deploy will otherwise break WhatsApp or leave Redis open.
       and the `-test` one): a URL-safe value, e.g. `openssl rand -hex 32` — it is
       embedded in the backend's `redis://` URL. Empty still deploys, but Redis
       then accepts anything on its network.
+      Then check the rendered URL (older Docker Compose versions don't support
+      the nested `${REDIS_PASSWORD:+…}` syntax):
+      `TAG=x docker compose config | grep REDIS_URL` must show
+      `redis://:<password>@redis:6379/0`. If it doesn't, set `REDIS_URL`
+      explicitly in the `.env` instead.
 - [ ] **Set a non-empty `WAHA_API_KEY`** in the same `.env` (same value the
       backend uses). The WAHA container now **refuses to start** without it.
 - [ ] **One-time docker network migration.** mysql/redis moved off
