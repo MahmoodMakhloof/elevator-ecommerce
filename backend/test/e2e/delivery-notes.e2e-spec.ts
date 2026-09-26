@@ -763,9 +763,11 @@ describe('DeliveryNotes (e2e)', () => {
         data: {
           subOrderId: note.subOrderId!,
           traderId: traderA.traderProfileId!,
-          supplierPrice: 700,
-          sellingPrice: 1000,
-          margin: 300,
+          // Distinctive decimal amounts: a plain "300" also turned up inside
+          // random UUIDs in the response and failed the scan by chance.
+          supplierPrice: 70123.45,
+          sellingPrice: 100432.12,
+          margin: 30308.67,
         },
       });
       await prisma.deliveryNote.update({
@@ -778,14 +780,17 @@ describe('DeliveryNotes (e2e)', () => {
         .set(auth(customer))
         .expect(200);
       expect(customerRes.body.commissionRecord).toBeUndefined();
-      expect(JSON.stringify(customerRes.body)).not.toContain('300');
+      const customerBody = JSON.stringify(customerRes.body);
+      for (const amount of ['70123.45', '100432.12', '30308.67']) {
+        expect(customerBody).not.toContain(amount);
+      }
 
       // Trader/admin still get the commission trail.
       const adminRes = await http()
         .get(`${P}/delivery-notes/${note.id}`)
         .set(auth(admin))
         .expect(200);
-      expect(Number(adminRes.body.commissionRecord.margin)).toBe(300);
+      expect(Number(adminRes.body.commissionRecord.margin)).toBe(30308.67);
     });
 
     it('404: nonexistent note for the owner-checked trader path', async () => {

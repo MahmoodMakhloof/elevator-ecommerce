@@ -5,6 +5,8 @@ import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createSubCategory, createItem, createListing, createSection, createTrader } from '../helpers/fixtures';
 
+import { InvoiceService } from '../../src/payments/invoice.service';
+
 const P = '/api/v1';
 
 /**
@@ -308,7 +310,7 @@ describe('Supplier anonymity (e2e)', () => {
           deliveryDays: 10,
         })
         .expect(201);
-      await http()
+      const acceptRes = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
         .expect(201);
@@ -446,6 +448,61 @@ describe('Supplier anonymity (e2e)', () => {
       await visit(`${P}/delivery-notes/${deliveryNote.id}/html`);
       await visit(`${P}/delivery-notes/sub-orders/${marketSubOrder.id}`);
 
+      // ---- 2026-09-25 audit: customer routes the sweep used to skip ----
+      // Each of these answered a customer with a raw row (supplier name,
+      // email, margin, cost) until the audit fixes; the sweep never visited
+      // them, which is how the leaks survived.
+      await visit(`${P}/sub-orders/${marketSubOrder.id}`);
+      await visit(`${P}/sub-orders/order/${marketplaceOrder.id}`);
+
+      // Invoices: issue one for the two-supplier order so the planted
+      // markers are actually in the invoice's source rows.
+      const invoice = await app.get(InvoiceService).createInvoiceForOrder(marketplaceOrder.id);
+      await visit(`${P}/invoices`);
+      await visit(`${P}/invoices/${invoice.id}`);
+      await visit(`${P}/invoices/public/${invoice.id}`);
+
+      // Write endpoints answer with a body too — the audit found each of
+      // these echoing the raw row back.
+      captured.push({ url: `POST ${P}/projects/:id/accept-offer`, body: JSON.stringify(acceptRes.body) });
+
+      const heldOrder = await prisma.order.create({
+        data: {
+          orderNumber: `SWEEP-HELD-${Date.now()}`,
+          userId: customer.id,
+          traderId: marketTrader1.id,
+          status: 'PENDING',
+          paymentMethod: 'BANK_TRANSFER',
+          total: 1000,
+          depositStatus: 'PENDING',
+          depositPercent: 1,
+          depositAmount: 1000,
+          internalSupplierPrice: SUB1_INTERNAL,
+          adminMargin: SUB1_MARGIN,
+        },
+      });
+      const receiptRes = await http()
+        .post(`${P}/orders/${heldOrder.id}/payment-receipt`)
+        .set(auth(customer))
+        .send({ receiptUrl: `/api/v1/files/receipts/${Date.now()}-abcdef12.png`, reference: 'TRX-SWEEP-1' });
+      expect({ route: 'payment-receipt', status: receiptRes.status }).toEqual({ route: 'payment-receipt', status: 201 });
+      captured.push({ url: `POST ${P}/orders/:id/payment-receipt`, body: JSON.stringify(receiptRes.body) });
+
+      await prisma.cabinOrder.update({ where: { id: cabinOrder.id }, data: { depositStatus: 'PENDING' } });
+      const depositRes = await http()
+        .post(`${P}/cabin/orders/${cabinOrder.id}/deposit-receipt`)
+        .set(auth(customer))
+        .send({ receiptUrl: `/api/v1/files/receipts/${Date.now()}-abcdef34.png`, reference: 'TRX-SWEEP-2' });
+      expect({ route: 'deposit-receipt', status: depositRes.status }).toEqual({ route: 'deposit-receipt', status: 201 });
+      captured.push({ url: `POST ${P}/cabin/orders/:id/deposit-receipt`, body: JSON.stringify(depositRes.body) });
+
+      const ackRes = await http()
+        .post(`${P}/delivery-notes/${deliveryNote.id}/acknowledge`)
+        .set(auth(customer))
+        .send({});
+      expect({ route: 'acknowledge', status: ackRes.status < 300 }).toEqual({ route: 'acknowledge', status: true });
+      captured.push({ url: `POST ${P}/delivery-notes/:id/acknowledge`, body: JSON.stringify(ackRes.body) });
+
       // Exact, not a loose floor: 13 calls above expect 200/201 (POST /orders,
       // GET /orders, /orders/:id, /projects, /projects/:id, /projects/:id/orders,
       // /projects/:id/matching-items, /cabin/orders, /cabin/orders/:id,
@@ -457,7 +514,8 @@ describe('Supplier anonymity (e2e)', () => {
       // belt-and-suspenders check that nobody silently removed a call above
       // rather than the sweep's only defense — but it should be exact, not a
       // floor that a dropped route could still clear.
-      expect(captured.length).toBe(13);
+      // 13 original routes + 5 audit reads (2 sub-order, 3 invoice) + 4 write responses.
+      expect(captured.length).toBe(22);
 
       // ---------------------------------------------------------------
       // Scan every captured body for every seeded supplier/manufacturer
