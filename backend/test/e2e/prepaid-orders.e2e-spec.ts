@@ -168,7 +168,7 @@ describe('Prepaid orders (e2e)', () => {
     const placed = await postOrder(app, customer, [{ itemId: item.id, quantity: 1 }], { bankTransferAmount: 'FULL' });
     expect(placed.status).toBe(201);
     expect(Number(placed.body.order.depositPercent)).toBe(1);
-    expect(placed.body.deposit.balance).toBeLessThan(1);
+    expect(placed.body.deposit.balance).toBe(0);
 
     await confirmOrderPayment(app, admin, placed.body.order.id);
     const paid = await prisma.order.findUniqueOrThrow({ where: { id: placed.body.order.id } });
