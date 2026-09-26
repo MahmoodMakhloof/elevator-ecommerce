@@ -6,6 +6,8 @@ import { SettingsFacadeService } from "./settings-facade.service";
 import { AdminSettingsController } from "./admin-settings.controller";
 import { SiteConfigController } from "./site-config.controller";
 import { PlatformPaymentDetailsController } from "./platform-payment-details.controller";
+import { PaymentOptionsService } from "./payment-options.service";
+import { PublicPaymentOptionsController } from "./public-payment-options.controller";
 
 @Module({
   controllers: [
@@ -13,8 +15,9 @@ import { PlatformPaymentDetailsController } from "./platform-payment-details.con
     AdminSettingsController,
     SiteConfigController,
     PlatformPaymentDetailsController,
+    PublicPaymentOptionsController,
   ],
-  providers: [PrismaService, SettingsService, SettingsFacadeService],
-  exports: [SettingsService, SettingsFacadeService],
+  providers: [PrismaService, SettingsService, SettingsFacadeService, PaymentOptionsService],
+  exports: [SettingsService, SettingsFacadeService, PaymentOptionsService],
 })
 export class SettingsModule {}

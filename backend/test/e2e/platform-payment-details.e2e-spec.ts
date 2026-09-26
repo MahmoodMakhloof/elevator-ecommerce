@@ -103,4 +103,54 @@ describe('Platform payment details (e2e)', () => {
     const res = await read(customer).expect(200);
     expect(res.body).toEqual({});
   });
+
+  describe('GET /public/payment-options', () => {
+    const LINK = 'https://ipn.eg/S/montra/instapay/AbC123';
+    const account = {
+      bankName: 'بنك مصر',
+      accountName: 'Montra Lift',
+      accountNumber: '1234567890',
+      instapay: 'montra@instapay',
+    };
+
+    afterEach(async () => {
+      await prisma.systemSetting.deleteMany({
+        where: { key: { in: ['order_deposit_enabled', 'order_deposit_percent'] } },
+      });
+    });
+
+    it('is anonymous and reports the defaults with no bank yet', async () => {
+      const res = await http().get(`${P}/public/payment-options`).expect(200);
+      expect(res.body).toEqual({ depositEnabled: true, depositPercent: 0.25, bank: null });
+    });
+
+    it('carries a valid InstaPay link through admin save → public read', async () => {
+      await save({ ...account, instapayLink: LINK }).expect(200);
+      const res = await http().get(`${P}/public/payment-options`).expect(200);
+      expect(res.body.bank).toMatchObject({ ...account, instapayLink: LINK, isConfigured: true });
+      const auth_ = await read(customer).expect(200);
+      expect(auth_.body.instapayLink).toBe(LINK);
+    });
+
+    it('refuses to save a link that is not an https InstaPay link', async () => {
+      for (const bad of ['http://ipn.eg/S/x', 'javascript:alert(1)', 'https://ipn.eg.evil.com/x']) {
+        const res = await save({ ...account, instapayLink: bad });
+        expect(res.status).toBe(400);
+      }
+    });
+
+    it('drops a link tampered with directly in the database', async () => {
+      await prisma.systemSetting.create({
+        data: { key: KEY, value: JSON.stringify({ ...account, instapayLink: 'javascript:alert(1)' }) },
+      });
+      const res = await http().get(`${P}/public/payment-options`).expect(200);
+      expect(res.body.bank.instapayLink).toBe('');
+    });
+
+    it('reports FULL only when an admin switched deposits off', async () => {
+      await prisma.systemSetting.create({ data: { key: 'order_deposit_enabled', value: '0' } });
+      const res = await http().get(`${P}/public/payment-options`).expect(200);
+      expect(res.body).toMatchObject({ depositEnabled: false, depositPercent: 0 });
+    });
+  });
 });
