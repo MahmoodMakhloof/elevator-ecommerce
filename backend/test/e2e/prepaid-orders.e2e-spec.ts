@@ -107,7 +107,7 @@ describe('Prepaid orders (e2e)', () => {
     await http()
       .post(`${P}/orders/${order.id}/payment-receipt`)
       .set(auth(customer))
-      .send({ receiptUrl: 'https://example.com/receipt.png', reference: 'TRX-1' })
+      .send({ receiptUrl: '/api/v1/files/receipts/1700000000002-cc33dd.png', reference: 'TRX-1' })
       .expect(201);
     await confirmOrderPayment(app, admin, order.id);
 
