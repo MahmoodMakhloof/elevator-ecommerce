@@ -45,6 +45,7 @@ const CEILING_T = 0.06;
 const FLOOR_T = 0.08;
 const EXPLODE = 0.55;
 const TEXTURE_TILE_M = 2.4;
+const SNAPSHOT_BACKGROUND = 0xf4f5f7;
 
 type Frame = { position: THREE.Vector3; rotation: number; flip: boolean };
 
@@ -125,7 +126,8 @@ export type Cabin3DSelection =
 
 export interface Cabin3DHandle {
   /** The current view as a PNG data URL, optionally at a fixed pixel size; null when 3D is unavailable. */
-  snapshot: (opts?: { width?: number; height?: number }) => string | null;
+  /** `solid` (default true) captures every wall solid, as if x-ray were off. */
+  snapshot: (opts?: { width?: number; height?: number; solid?: boolean }) => string | null;
 }
 
 export interface Cabin3DViewProps {
@@ -175,9 +177,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, selectedDoorId, xray, inside, exploded });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, selectedDoorId, xray, inside, exploded };
+    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded };
   });
 
   useImperativeHandle(ref, () => ({
@@ -190,7 +192,17 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const size = renderer.getSize(new THREE.Vector2());
       const ratio = renderer.getPixelRatio();
       const aspect = camera.aspect;
+      const clearColor = renderer.getClearColor(new THREE.Color());
+      const clearAlpha = renderer.getClearAlpha();
       try {
+        // An exported image needs an opaque backdrop: the live canvas is transparent.
+        renderer.setClearColor(SNAPSHOT_BACKGROUND, 1);
+        if (opts?.solid ?? true)
+          // Every wall solid for the capture; the next draw re-applies x-ray.
+          for (const wall of WALLS)
+            s.parts.get(wall)!.group.traverse((obj) => {
+              if (obj instanceof THREE.Mesh && obj.userData.solid) obj.material = obj.userData.solid;
+            });
         if (resized) {
           const width = Math.round(opts?.width ?? (opts!.height! * aspect));
           const height = Math.round(opts?.height ?? (opts!.width! / aspect));
@@ -207,13 +219,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       } catch {
         return null;
       } finally {
+        renderer.setClearColor(clearColor, clearAlpha);
         if (resized) {
           renderer.setPixelRatio(ratio);
           renderer.setSize(size.x, size.y, false);
           camera.aspect = aspect;
           camera.updateProjectionMatrix();
-          s.requestRender();
         }
+        // Redraw the live view (restores x-ray and the transparent backdrop).
+        s.requestRender();
       }
     },
   }), []);
@@ -443,10 +457,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
           // Placing a door only cares about walls; a plain click can pick any surface.
           return !!(data.wall || data.doorId || (!live.current.addMode && data.surface));
         });
-      // A see-through wall should not swallow a tap aimed at the wall behind it.
-      const faded = (i: THREE.Intersection) =>
-        (i.object as THREE.Mesh).material === i.object.userData.faded;
-      return hits.find((i) => !faded(i)) ?? hits[0];
+      // A see-through wall (and the panel on it) should not swallow a tap aimed
+      // past it. Doors always win, faded or not: their frame is what the user
+      // aims at. Floor and ceiling never fade, so they are always solid targets.
+      const faded = (i: THREE.Intersection) => {
+        const data = i.object.userData;
+        if (data.surface === "FLOOR" || data.surface === "CEILING") return false;
+        return (i.object as THREE.Mesh).material === data.faded;
+      };
+      return hits.find((i) => i.object.userData.doorId || !faded(i)) ?? hits[0];
     };
     /** A wall hit as a door slot: where the new door would land, or null when that wall is full. */
     const slotAt = (intersection: THREE.Intersection) => {
@@ -495,25 +514,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       requestRender();
     };
     let turning: { x: number; y: number } | null = null;
-    /** Pressed on the selected door: the first real movement starts a drag, and one undo step. */
-    let doorPress: { x: number; y: number } | null = null;
+    // A drag here only orbits the camera; a future 3D door drag must call checkpoint() once at drag start.
     const onDown = (event: PointerEvent) => {
       down = { x: event.clientX, y: event.clientY };
-      doorPress = null;
-      const { selectedDoorId, addMode } = live.current;
-      if (!addMode && selectedDoorId && hit(event)?.object.userData.doorId === selectedDoorId)
-        doorPress = { x: event.clientX, y: event.clientY };
       if (live.current.inside && !live.current.addMode) {
         turning = { x: event.clientX, y: event.clientY };
         canvas.setPointerCapture(event.pointerId);
       }
     };
     const onTurn = (event: PointerEvent) => {
-      if (doorPress && Math.hypot(event.clientX - doorPress.x, event.clientY - doorPress.y) > 6) {
-        // A drag that starts on the selected door: checkpoint once, before any move step.
-        doorPress = null;
-        useCabinDesignStore.getState().checkpoint();
-      }
       if (!turning) return;
       look.yaw -= (event.clientX - turning.x) * 0.005;
       look.pitch = Math.min(
@@ -533,7 +542,6 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     };
     const onUp = (event: PointerEvent) => {
       turning = null;
-      doorPress = null;
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) {
         down = null;
         return;
@@ -1058,17 +1066,24 @@ function buildCabin(
       } else {
         const count = opening === "SIDE_3" ? 3 : 2;
         const leafW = o.width / count;
+        const clear = (x: number) =>
+          x - leafW / 2 >= 0 &&
+          x + leafW / 2 <= length &&
+          !openings.some((other) => other !== o && x + leafW / 2 > other.start && x - leafW / 2 < other.start + other.width);
+        // A side stack parks past the far jamb, unless only the near side fits the whole stack.
+        const stackAt = (side: 1 | -1, i: number) =>
+          side > 0 ? o.start + o.width + leafW / 2 + i * 0.012 : o.start - leafW / 2 - i * 0.012;
+        const fits = (side: 1 | -1) => Array.from({ length: count }, (_, i) => stackAt(side, i)).every(clear);
+        const side: 1 | -1 = fits(1) || !fits(-1) ? 1 : -1;
         for (let i = 0; i < count; i++) {
           const x =
             opening === "CENTER"
               ? i === 0
                 ? o.start - leafW / 2
                 : o.start + o.width + leafW / 2
-              : o.start + o.width + leafW / 2 + i * 0.012;
+              : stackAt(side, i);
           const z = opening === "CENTER" ? leafZ : leafZ - i * 0.022;
-          if (x - leafW / 2 < 0 || x + leafW / 2 > length) continue;
-          if (openings.some((other) => other !== o && x + leafW / 2 > other.start && x - leafW / 2 < other.start + other.width))
-            continue;
+          if (!clear(x)) continue;
           solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, z], doorLeaf, tag));
         }
       }
