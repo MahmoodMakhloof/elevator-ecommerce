@@ -15,6 +15,9 @@
 
 export type WallId = 'FRONT' | 'BACK' | 'LEFT' | 'RIGHT';
 
+/** Door leaf mechanism. Mirrors backend/src/cabin/elevator-types.ts. */
+export type DoorOpening = 'CENTER' | 'SIDE_2' | 'SIDE_3' | 'VERTICAL_BIPARTING' | 'SWING';
+
 export interface Dimensions {
   widthMm: number;
   depthMm: number;
@@ -28,6 +31,7 @@ export interface DoorPlacement {
   widthMm: number;
   heightMm?: number;
   doorStyleId?: string;
+  opening?: DoorOpening;
 }
 
 export interface Scale {

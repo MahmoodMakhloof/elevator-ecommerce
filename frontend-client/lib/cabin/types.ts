@@ -1,6 +1,91 @@
-import type { CopPlacement, Dimensions, DoorPlacement, WallId } from './geometry';
+import type { CopPlacement, Dimensions, DoorOpening, DoorPlacement, WallId } from './geometry';
 
-export type { CopPlacement, Dimensions, DoorPlacement, WallId };
+export type { CopPlacement, Dimensions, DoorOpening, DoorPlacement, WallId };
+
+/** What kind of lift the customer is designing. Omitted ⇒ PASSENGER everywhere. */
+export type ElevatorType = 'PASSENGER' | 'BED' | 'FREIGHT' | 'HOME';
+
+/** What the studio can draw or place for one option group. 'NONE' renders nothing. */
+export type CabinRenderSlot =
+  | 'WALL'
+  | 'CEILING'
+  | 'FLOOR'
+  | 'DOOR'
+  | 'COP'
+  | 'HANDRAIL'
+  | 'MIRROR'
+  | 'LIGHTING'
+  | 'NONE';
+
+/**
+ * What each kind of lift allows. Identical shape to the backend's
+ * `ElevatorTypeProfile` (backend/src/cabin/elevator-types.ts) — the studio
+ * reads these from GET /cabin/elevator-types.
+ */
+export interface ElevatorTypeProfile {
+  code: ElevatorType;
+  name: string;
+  nameAr: string;
+  description: string;
+  descriptionAr: string;
+  limits: {
+    minWidthMm: number;
+    maxWidthMm: number;
+    minDepthMm: number;
+    maxDepthMm: number;
+    minHeightMm: number;
+    maxHeightMm: number;
+    maxDoors: number;
+    minDoorWidthMm: number;
+    maxDoorWidthMm: number;
+    minDoorHeightMm: number;
+    maxDoorHeightMm: number;
+  };
+  defaults: {
+    widthMm: number;
+    depthMm: number;
+    heightMm: number;
+    doorWidthMm: number;
+    doorHeightMm: number;
+    opening: DoorOpening;
+    ratedLoadKg: number;
+  };
+  openings: DoorOpening[];
+  loadSteps: number[];
+  sizePresets: Array<{
+    code: string;
+    name: string;
+    nameAr: string;
+    widthMm: number;
+    depthMm: number;
+    heightMm: number;
+    ratedLoadKg: number;
+  }>;
+  ordersEnabled: boolean;
+}
+
+/** One of the studio's visual styles (MODERN, CLASSIC, LUXURY, …). */
+export interface CabinStyle {
+  code: string;
+  name: string;
+  nameAr: string;
+  accent: string;
+}
+
+/** A design shared via a public link (GET /cabin/shared/:token) — manufacturer-blind, price-blind. */
+export interface SharedCabinDesign {
+  name: string | null;
+  elevatorType: ElevatorType;
+  ratedLoadKg: number | null;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  doorPlacements: Array<Omit<DoorPlacement, 'id'>>;
+  copPlacement: CopPlacement | null;
+  modelId: string | null;
+  optionIds: string[];
+  updatedAt: string;
+}
 
 /**
  * The standard catalog every customer designs against.
@@ -42,6 +127,8 @@ export interface CabinOptionGroup {
   isRequired: boolean;
   sortOrder: number;
   options: CabinOption[];
+  /** What this group's selection renders in the studio's 3D/plan views. */
+  renderSlot?: CabinRenderSlot;
 }
 
 export interface CabinCatalog {
@@ -65,6 +152,10 @@ export interface CabinModel {
   capacityKg?: number | null;
   personCount?: number | null;
   modelOptions?: Array<{ optionId: string; option?: CabinOption }>;
+  elevatorType?: ElevatorType;
+  styleCode?: string;
+  isFeatured?: boolean;
+  ratedLoadKg?: number | null;
 }
 
 /** Body sent to quote / create-design. */
@@ -76,6 +167,9 @@ export interface CabinDesignInput {
   copPlacement?: CopPlacement;
   optionIds: string[];
   modelId?: string;
+  elevatorType?: ElevatorType;
+  ratedLoadKg?: number | null;
+  name?: string;
 }
 
 /** One charge on the customer's bill. Amounts include the platform's margin. */
@@ -116,6 +210,11 @@ export interface CabinDesign {
   currency: string;
   status: 'DRAFT' | 'SUBMITTED';
   model?: CabinModel | null;
+  name?: string | null;
+  elevatorType?: ElevatorType;
+  ratedLoadKg?: number | null;
+  shareToken?: string | null;
+  updatedAt?: string;
 }
 
 /**

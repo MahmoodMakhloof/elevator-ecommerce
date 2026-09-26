@@ -18,6 +18,9 @@ import type {
   CabinDesign,
   CabinOrder,
   CabinPaymentDetails,
+  ElevatorTypeProfile,
+  CabinStyle,
+  SharedCabinDesign,
 } from "@/lib/cabin/types";
 import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
 import type {
@@ -678,13 +681,25 @@ class ApiClient {
     return res.data;
   }
 
-  async getCabinModels(): Promise<CabinModel[]> {
-    const res = await this.client.get("/cabin/models");
+  async getCabinModels(filter: { type?: string; style?: string } = {}): Promise<CabinModel[]> {
+    const res = await this.client.get("/cabin/models", { params: filter });
     return res.data;
   }
 
   async getCabinModel(id: string): Promise<CabinModel> {
     const res = await this.client.get(`/cabin/models/${id}`);
+    return res.data;
+  }
+
+  /** The catalog of lift types (passenger, bed, freight, home) with their limits. */
+  async getElevatorTypes(): Promise<ElevatorTypeProfile[]> {
+    const res = await this.client.get("/cabin/elevator-types");
+    return res.data;
+  }
+
+  /** The studio's visual styles (MODERN, CLASSIC, LUXURY, …). */
+  async getCabinStyles(): Promise<CabinStyle[]> {
+    const res = await this.client.get("/cabin/styles");
     return res.data;
   }
 
@@ -715,6 +730,27 @@ class ApiClient {
 
   async updateCabinDesign(id: string, payload: Partial<CabinDesignInput>): Promise<CabinDesign> {
     const res = await this.client.patch(`/cabin/designs/${id}`, payload);
+    return res.data;
+  }
+
+  async deleteCabinDesign(id: string): Promise<void> {
+    await this.client.delete(`/cabin/designs/${id}`);
+  }
+
+  /** Turn on a public share link for this design; the token drives GET /cabin/shared/:token. */
+  async shareCabinDesign(id: string): Promise<{ token: string }> {
+    const res = await this.client.post(`/cabin/designs/${id}/share`);
+    return res.data;
+  }
+
+  /** Revoke the design's share link. */
+  async unshareCabinDesign(id: string): Promise<void> {
+    await this.client.delete(`/cabin/designs/${id}/share`);
+  }
+
+  /** Public, manufacturer-blind, price-blind read of a shared design by its token. */
+  async getSharedCabinDesign(token: string): Promise<SharedCabinDesign> {
+    const res = await this.client.get(`/cabin/shared/${token}`);
     return res.data;
   }
 
