@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createSubCategory, createItem, createListing, createSection, createTrader } from '../helpers/fixtures';
+import { postOrder } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 
@@ -397,19 +398,15 @@ describe('Supplier anonymity (e2e)', () => {
       // order it just created — the create() response is a distinct code
       // path from findAll/findOne and was found leaking the same way
       // (Order.traderId + internal cost fields never stripped there either).
-      const checkoutRes = await http()
-        .post(`${P}/orders`)
-        .set(auth(customer))
-        .send({
-          items: [{ itemId: itemA.id, quantity: 1 }],
-          shippingAddress: {
-            name: 'Sweep Customer',
-            street: '1 Sweep St',
-            city: 'Cairo',
-            governorate: 'Cairo',
-            phone: '01000000000',
-          },
-        });
+      const checkoutRes = await postOrder(app, customer, [{ itemId: itemA.id, quantity: 1 }], {
+        shippingAddress: {
+          name: 'Sweep Customer',
+          street: '1 Sweep St',
+          city: 'Cairo',
+          governorate: 'Cairo',
+          phone: '01000000000',
+        },
+      });
       expect(checkoutRes.status).toBe(201);
       captured.push({ url: `POST ${P}/orders`, body: JSON.stringify(checkoutRes.body) });
 

@@ -196,7 +196,8 @@ test.describe("client critical flows", () => {
         },
         body: JSON.stringify({
           items: [{ itemId: inStock.id, quantity: 1 }],
-          paymentMethod: "CASH_ON_DELIVERY",
+          paymentMethod: "BANK_TRANSFER",
+          bankTransferAmount: "FULL",
           shippingAddress: {
             fullName: "E2E Orders Test",
             phone: "01000000000",

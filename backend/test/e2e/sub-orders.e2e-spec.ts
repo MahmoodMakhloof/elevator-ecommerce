@@ -10,6 +10,7 @@ import { createSection,
   createTrader,
 } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
+import { placeConfirmedOrder } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -190,19 +191,17 @@ describe('SubOrders (e2e)', () => {
         supplierPrice: 200,
       });
 
-      const res = await http()
-        .post(`${P}/orders`)
-        .set(auth(customerA))
-        .send({
-          items: [
-            { itemId: itemX.id, quantity: 2 },
-            { itemId: itemY.id, quantity: 1 },
-          ],
-          shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' },
-        })
-        .expect(201);
-
-      const orderId = res.body.order.id;
+      const { order } = await placeConfirmedOrder(
+        app,
+        customerA,
+        admin,
+        [
+          { itemId: itemX.id, quantity: 2 },
+          { itemId: itemY.id, quantity: 1 },
+        ],
+        { shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' } },
+      );
+      const orderId = order.id;
       const dbOrder = await prisma.order.findUniqueOrThrow({
         where: { id: orderId },
         include: { orderItems: true },
@@ -256,20 +255,19 @@ describe('SubOrders (e2e)', () => {
         });
       }
 
-      const res = await http()
-        .post(`${P}/orders`)
-        .set(auth(customerA))
-        .send({
-          items: [
-            { itemId: itemX.id, quantity: 1 },
-            { itemId: itemY.id, quantity: 1 },
-          ],
-          shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' },
-        })
-        .expect(201);
+      const { order } = await placeConfirmedOrder(
+        app,
+        customerA,
+        admin,
+        [
+          { itemId: itemX.id, quantity: 1 },
+          { itemId: itemY.id, quantity: 1 },
+        ],
+        { shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' } },
+      );
 
       const subOrders = await prisma.subOrder.findMany({
-        where: { orderId: res.body.order.id },
+        where: { orderId: order.id },
         include: { subOrderItems: true },
       });
       expect(subOrders).toHaveLength(1);

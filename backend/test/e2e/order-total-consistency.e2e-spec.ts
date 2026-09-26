@@ -5,6 +5,7 @@ import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createListing, createOrder, createSection } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
+import { placeConfirmedOrder } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 
@@ -244,21 +245,9 @@ describe('Order total vs supplier collect amounts (e2e)', () => {
 
     const before = await prisma.notification.count({ where: { traderId: trader.traderProfileId! } });
 
-    await http()
-      .post(`${P}/orders`)
-      .set(auth(customer))
-      .send({
-        items: [{ itemId: item.id, quantity: 1 }],
-        shippingAddress: {
-          name: 'Buyer',
-          street: '1 St',
-          city: 'Cairo',
-          governorate: destination.name,
-          phone: '01000000000',
-        },
-        paymentMethod: 'CASH_ON_DELIVERY',
-      })
-      .expect(201);
+    const { order } = await placeConfirmedOrder(app, customer, admin, [{ itemId: item.id, quantity: 1 }], {
+      shippingAddress: { name: 'Buyer', street: '1 St', city: 'Cairo', governorate: destination.name, phone: '01000000000' },
+    });
 
     const created = await prisma.notification.findMany({
       where: { traderId: trader.traderProfileId!, type: 'ORDER_CREATED' },
@@ -269,13 +258,10 @@ describe('Order total vs supplier collect amounts (e2e)', () => {
     for (const notice of created) {
       expect(notice.link).toMatch(/^\/dashboard\/sub-orders\//);
     }
-    // Admins still hear about the order.
+    // Admins still hear about the order: every order is held for its transfer.
     const adminNotices = await prisma.notification.findMany({
-      where: { traderId: null, userId: null, type: 'ORDER_CREATED' },
+      where: { userId: admin.id, title: 'طلب بانتظار تأكيد تحويل بنكي' },
     });
-    expect(adminNotices.length).toBeGreaterThan(0);
-    expect(
-      await prisma.notification.count({ where: { traderId: trader.traderProfileId! } }),
-    ).toBeGreaterThanOrEqual(before);
+    expect(adminNotices.some((n) => n.message.includes(order.orderNumber))).toBe(true);
   });
 });

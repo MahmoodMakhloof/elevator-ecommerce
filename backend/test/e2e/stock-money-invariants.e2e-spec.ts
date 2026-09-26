@@ -10,6 +10,7 @@ import {
   createSection,
 } from '../helpers/fixtures';
 import { round2, toDecimal, toNumber } from '../../src/common/money.util';
+import { postOrder, confirmOrderPayment } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 
@@ -66,14 +67,6 @@ describe('Stock & money conservation invariants (e2e)', () => {
       update: { value: String(value) },
     });
 
-  /** Every order below the cap ships immediately; nothing is held. */
-  const noDepositHolds = () => setPolicy('cod_cap_base_egp', 10_000_000);
-  /** Every order is held for a 25% deposit; no supplier is committed. */
-  const holdEveryOrder = async () => {
-    await setPolicy('cod_cap_base_egp', 1);
-    await setPolicy('order_deposit_percent', 0.25);
-  };
-
   const shippingAddress = {
     name: 'Buyer',
     street: '1 Test St',
@@ -82,14 +75,16 @@ describe('Stock & money conservation invariants (e2e)', () => {
     phone: '01000000000',
   };
 
-  const placeOrder = (
-    customer: TestActor,
-    items: Array<{ itemId: string; quantity: number }>,
-  ) =>
-    http()
-      .post(`${P}/orders`)
-      .set(auth(customer))
-      .send({ items, shippingAddress });
+  /** Every order is held for its transfer (reservation kept, no sub-order). */
+  const placeOrder = (customer: TestActor, items: Array<{ itemId: string; quantity: number }>) =>
+    postOrder(app, customer, items, { shippingAddress });
+
+  /** Placed and payment-confirmed: the old "ships immediately" order. */
+  const placeReleasedOrder = async (customer: TestActor, items: Array<{ itemId: string; quantity: number }>) => {
+    const res = await placeOrder(customer, items);
+    if (res.status === 201) await confirmOrderPayment(app, admin, res.body.order.id);
+    return res;
+  };
 
   /** An item listed by `trader` with the given stock and supplier price. */
   const listedItem = async (stock: number, supplierPrice = 100) => {
@@ -120,8 +115,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
       // Order A ships immediately: the sub-order is auto-assigned to the only
       // lister, which decrements physical stock and CONVERTS the checkout
       // reservation (reservedStock back down, reservedSupplierId cleared).
-      await noDepositHolds();
-      const resA = await placeOrder(customerA, [{ itemId: item.id, quantity: 3 }]);
+      const resA = await placeReleasedOrder(customerA, [{ itemId: item.id, quantity: 3 }]);
       expect(resA.status).toBe(201);
       const orderAId: string = resA.body.order.id;
 
@@ -134,9 +128,8 @@ describe('Stock & money conservation invariants (e2e)', () => {
       const itemsA = await prisma.orderItem.findMany({ where: { orderId: orderAId } });
       expect(itemsA.map((i) => i.reservedSupplierId)).toEqual([null]);
 
-      // Order B is held for a deposit: no sub-order, but its 4 units stay
+      // Order B is held for its transfer: no sub-order, but its 4 units stay
       // reserved on the same listing so nobody else can sell them meanwhile.
-      await holdEveryOrder();
       const resB = await placeOrder(customerB, [{ itemId: item.id, quantity: 4 }]);
       expect(resB.status).toBe(201);
       expect(resB.body.depositRequired).toBe(true);
@@ -169,15 +162,13 @@ describe('Stock & money conservation invariants (e2e)', () => {
       expect(dbB.stockReservedAtCheckout).toBe(false);
 
       // Proof the ledger is whole: the full 10 units are sellable again.
-      await noDepositHolds();
-      const resC = await placeOrder(customerA, [{ itemId: item.id, quantity: 10 }]);
+      const resC = await placeReleasedOrder(customerA, [{ itemId: item.id, quantity: 10 }]);
       expect(resC.status).toBe(201);
       expect(await listingState(listing.id)).toEqual({ stock: 0, reservedStock: 0 });
     });
 
     it('a held order cancelled twice releases its reservation once and never drives reservedStock negative', async () => {
       const { item, listing } = await listedItem(5);
-      await holdEveryOrder();
       const res = await placeOrder(customerA, [{ itemId: item.id, quantity: 2 }]);
       expect(res.status).toBe(201);
       const orderId: string = res.body.order.id;
@@ -200,7 +191,6 @@ describe('Stock & money conservation invariants (e2e)', () => {
 
   describe('the checkout planner never picks a supplier priced above the customer price', () => {
     it('routes around a mis-keyed outlier listing instead of refusing the cart', async () => {
-      await noDepositHolds();
       // X lists both items, so the planner's single-supplier preference
       // would pick X for everything — but X mis-keyed item B at 50× the
       // market. The pricing engine ignores X as an outlier for B's price,
@@ -213,7 +203,7 @@ describe('Stock & money conservation invariants (e2e)', () => {
       await createListing(prisma, { itemId: itemB.id, supplierId: x.traderProfileId!, supplierPrice: 5000, stock: 10 });
       await createListing(prisma, { itemId: itemB.id, supplierId: y.traderProfileId!, supplierPrice: 100, stock: 10 });
 
-      const res = await placeOrder(customerA, [
+      const res = await placeReleasedOrder(customerA, [
         { itemId: itemA.id, quantity: 1 },
         { itemId: itemB.id, quantity: 1 },
       ]);
@@ -235,11 +225,10 @@ describe('Stock & money conservation invariants (e2e)', () => {
 
   describe('what the customer is billed reconciles end to end', () => {
     it('line subtotals + shipping = order total = invoice total = invoice net + VAT', async () => {
-      await noDepositHolds();
       const a = await listedItem(20, 100);
       const b = await listedItem(20, 249.5);
 
-      const res = await placeOrder(customerA, [
+      const res = await placeReleasedOrder(customerA, [
         { itemId: a.item.id, quantity: 2 },
         { itemId: b.item.id, quantity: 3 },
       ]);
@@ -570,9 +559,6 @@ describe('Stock & money conservation invariants (e2e)', () => {
 
     it('refuses DELIVERED on a held order that still holds its checkout reservation', async () => {
       const { item, listing } = await listedItem(5);
-      await holdEveryOrder();
-      // A fresh buyer: earlier tests deliver orders for customerA, and each
-      // delivery raises the COD cap enough to let this order through unheld.
       const buyer = await createActor(app, 'CUSTOMER');
       const res = await placeOrder(buyer, [{ itemId: item.id, quantity: 2 }]);
       expect(res.status).toBe(201);

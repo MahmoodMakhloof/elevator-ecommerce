@@ -296,4 +296,14 @@ describe('Order payment receipts (e2e)', () => {
       });
     expect(res.status).toBe(400);
   });
+
+  it('rejects cash on delivery at checkout', async () => {
+    const customer = await createActor(app, 'CUSTOMER');
+    const item = await seedSellableItem();
+    const res = await http()
+      .post(`${P}/orders`)
+      .set(auth(customer))
+      .send({ items: [{ itemId: item.id, quantity: 1 }], paymentMethod: 'CASH_ON_DELIVERY', bankTransferAmount: 'FULL', shippingAddress });
+    expect(res.status).toBe(400);
+  });
 });

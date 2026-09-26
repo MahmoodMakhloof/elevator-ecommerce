@@ -4,13 +4,13 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createListing, createSection } from '../helpers/fixtures';
+import { postOrder, confirmOrderPayment } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 
 /**
  * Fake-order protection (BREAK-THE-SYSTEM case 3), end-to-end:
- *  - COD orders above the customer's tiered cap are HELD pending a deposit;
- *    no supplier sub-order is created until an admin confirms/waives it.
+ *  - Every order is paid by transfer: held until an admin confirms it; COD is refused; DEPOSIT only while the admin allows it.
  *  - Customer-fault delivery failures (no-show / refusal) escalate the
  *    customer NORMAL → WARNING → BLOCKED and DON'T dent the supplier's
  *    reliability; a BLOCKED customer is refused at checkout.
@@ -83,24 +83,42 @@ describe('Fake-order protection (e2e)', () => {
     return { order, subOrder };
   };
 
-  const placeOrder = (customer: TestActor, itemId: string, quantity = 1) =>
-    http()
+  const placeOrder = (
+    customer: TestActor,
+    itemId: string,
+    quantity = 1,
+    bankTransferAmount: 'FULL' | 'DEPOSIT' = 'FULL',
+  ) =>
+    postOrder(app, customer, [{ itemId, quantity }], {
+      bankTransferAmount,
+      shippingAddress: { street: 'X', city: 'Cairo', governorate: 'Cairo' },
+    });
+
+  // ── Every order is prepaid by transfer ──────────────────────────────────
+
+  it('refuses cash on delivery', async () => {
+    const customer = await createActor(app, 'CUSTOMER');
+    const { item } = await seedSellableItem(1000);
+    const res = await http()
       .post(`${P}/orders`)
       .set(auth(customer))
       .send({
-        items: [{ itemId, quantity }],
+        items: [{ itemId: item.id, quantity: 1 }],
+        paymentMethod: 'CASH_ON_DELIVERY',
+        bankTransferAmount: 'FULL',
         shippingAddress: { street: 'X', city: 'Cairo', governorate: 'Cairo' },
       });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام مش متاح');
+  });
 
-  // ── Deposit on large orders ──────────────────────────────────────────────
-
-  it('holds an over-cap order pending a deposit; admin confirm releases fulfillment', async () => {
-    await setPolicy('cod_cap_base_egp', 1000); // any real order exceeds this
+  it('holds a DEPOSIT order of any size until an admin confirms; confirm releases fulfillment', async () => {
+    await setPolicy('order_deposit_enabled', 1);
     await setPolicy('order_deposit_percent', 0.25);
     const customer = await createActor(app, 'CUSTOMER');
-    const { item } = await seedSellableItem(5000);
+    const { item } = await seedSellableItem(500); // small: no cap exempts it any more
 
-    const res = await placeOrder(customer, item.id);
+    const res = await placeOrder(customer, item.id, 1, 'DEPOSIT');
     expect(res.status).toBe(201);
     expect(res.body.depositRequired).toBe(true);
     expect(res.body.order.depositStatus).toBe('PENDING');
@@ -108,45 +126,35 @@ describe('Fake-order protection (e2e)', () => {
     expect(res.body.deposit.amount).toBe(Math.round(res.body.order.total * 0.25));
 
     const orderId = res.body.order.id;
-    // No supplier is committed yet.
     expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
 
-    // Order shows up in the admin's pending-deposit queue.
-    const queue = await http()
-      .get(`${P}/orders/pending-deposit`)
-      .set(auth(admin));
+    const queue = await http().get(`${P}/orders/pending-deposit`).set(auth(admin));
     expect(queue.status).toBe(200);
     expect(queue.body.map((o: any) => o.id)).toContain(orderId);
 
-    // Admin confirms the deposit → fulfillment released.
-    const settle = await http()
-      .patch(`${P}/orders/${orderId}/deposit`)
-      .set(auth(admin))
-      .send({ action: 'CONFIRM' });
-    expect(settle.status).toBe(200);
+    await confirmOrderPayment(app, admin, orderId);
 
     const after = await prisma.order.findUnique({ where: { id: orderId } });
     expect(after?.depositStatus).toBe('CONFIRMED');
-    // Released from the deposit hold; fulfillment may have already advanced it
-    // past CONFIRMED via automatic sub-order assignment.
     expect(after?.status).not.toBe('PENDING');
+    expect(after?.paymentStatus).toBe('PENDING'); // balance is paid at the door
     expect(after?.depositConfirmedBy).toBe(admin.id);
     expect(await prisma.subOrder.count({ where: { orderId } })).toBeGreaterThan(0);
   });
 
-  it('lets an order within the cap through with no deposit and immediate fulfillment', async () => {
-    await setPolicy('cod_cap_base_egp', 100_000_000); // cap effectively unlimited
+  it('refuses DEPOSIT while deposits are switched off, but still takes FULL', async () => {
+    await setPolicy('order_deposit_enabled', 0);
     const customer = await createActor(app, 'CUSTOMER');
-    const { item } = await seedSellableItem(5000);
+    const { item } = await seedSellableItem(1000);
 
-    const res = await placeOrder(customer, item.id);
-    expect(res.status).toBe(201);
-    expect(res.body.depositRequired).toBe(false);
-    expect(res.body.order.depositStatus).toBe('NOT_REQUIRED');
-    expect(res.body.order.status).toBe('CONFIRMED');
-    expect(
-      await prisma.subOrder.count({ where: { orderId: res.body.order.id } }),
-    ).toBeGreaterThan(0);
+    const deposit = await placeOrder(customer, item.id, 1, 'DEPOSIT');
+    expect(deposit.status).toBe(400);
+    expect(JSON.stringify(deposit.body.message)).toContain('مقفول');
+
+    const full = await placeOrder(customer, item.id, 1, 'FULL');
+    expect(full.status).toBe(201);
+    expect(Number(full.body.order.depositPercent)).toBe(1);
+    await setPolicy('order_deposit_enabled', 1);
   });
 
   // ── Trust escalation, supplier protection, block + unblock ───────────────
@@ -154,7 +162,6 @@ describe('Fake-order protection (e2e)', () => {
   it('escalates customer to BLOCKED on repeated customer-fault failures without denting the supplier', async () => {
     await setPolicy('customer_failed_warning_threshold', 2);
     await setPolicy('customer_failed_block_threshold', 3);
-    await setPolicy('cod_cap_base_egp', 100_000_000); // isolate from deposit logic
 
     const customer = await createActor(app, 'CUSTOMER');
     const trader = await createActor(app, 'TRADER');

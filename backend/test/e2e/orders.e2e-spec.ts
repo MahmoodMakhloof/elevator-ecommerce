@@ -11,6 +11,7 @@ import {
   createTrader,
 } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
+import { confirmOrderPayment } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -83,7 +84,7 @@ describe('Orders (e2e)', () => {
     http()
       .post(`${P}/orders`)
       .set(auth(actor))
-      .send({ items, shippingAddress, ...extra });
+      .send({ items, shippingAddress, paymentMethod: 'BANK_TRANSFER', bankTransferAmount: 'FULL', ...extra });
 
   // ---------------- Auth matrix ----------------
 
@@ -146,6 +147,17 @@ describe('Orders (e2e)', () => {
         .send({ items: [{ itemId: item.id, quantity: 1 }] })
         .expect(400);
     });
+
+    it('400: cash on delivery is no longer accepted', async () => {
+      const { item } = await listedItem(traderA.traderProfileId!);
+      const res = await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], { paymentMethod: 'CASH_ON_DELIVERY' }).expect(400);
+      expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام مش متاح');
+    });
+
+    it('400: the FULL/DEPOSIT choice is required', async () => {
+      const { item } = await listedItem(traderA.traderProfileId!);
+      await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], { bankTransferAmount: undefined }).expect(400);
+    });
   });
 
   // ---------------- POST /orders happy path ----------------
@@ -162,7 +174,7 @@ describe('Orders (e2e)', () => {
       ]).expect(201);
 
       const orderId = res.body.order.id;
-      expect(res.body.paymentMethod).toBe('CASH_ON_DELIVERY');
+      expect(res.body.paymentMethod).toBe('BANK_TRANSFER');
 
       // Order row + items
       const dbOrder = await prisma.order.findUniqueOrThrow({
@@ -183,6 +195,10 @@ describe('Orders (e2e)', () => {
       expect(toNumber(dbOrder.shippingCost)).toBeGreaterThan(0);
       expect(res.body.order.total).toBe(210 + toNumber(dbOrder.shippingCost));
       expect(toNumber(dbOrder.total)).toBe(210 + toNumber(dbOrder.shippingCost));
+
+      // Held until the transfer is confirmed; confirming releases assignment.
+      expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
+      await confirmOrderPayment(app, admin, orderId);
 
       // STOCK: decremented by exactly the ordered quantity (forced assignment)
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({
@@ -310,6 +326,11 @@ describe('Orders (e2e)', () => {
         expect([201, 400]).toContain(s);
       }
       expect(statuses).toContain(201);
+
+      // Orders are held until the transfer is confirmed; release every winner.
+      for (const r of [r1, r2]) {
+        if (r.status === 201) await confirmOrderPayment(app, admin, r.body.order.id);
+      }
 
       // INVARIANT 1: stock is exactly 0 and never negative.
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({
@@ -741,14 +762,9 @@ describe('Orders (e2e)', () => {
     it('400: no destinationSectionId and a shippingAddress.governorate that matches no known section — never falls through to free shipping', async () => {
       const { item, listing } = await listedItem(traderA.traderProfileId!, { stock: 5 });
 
-      const res = await http()
-        .post(`${P}/orders`)
-        .set(auth(customerA))
-        .send({
-          items: [{ itemId: item.id, quantity: 1 }],
-          shippingAddress: { ...shippingAddress, governorate: 'Atlantis — not a real governorate' },
-        })
-        .expect(400);
+      const res = await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], {
+        shippingAddress: { ...shippingAddress, governorate: 'Atlantis — not a real governorate' },
+      }).expect(400);
       expect(res.body.message).toContain('اختار محافظة صحيحة');
 
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({ where: { id: listing.id } });

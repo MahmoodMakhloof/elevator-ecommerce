@@ -5,6 +5,7 @@ import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createListing, createSection } from '../helpers/fixtures';
 import { FulfillmentReconciliationCronService } from '../../src/sub-orders/fulfillment-reconciliation-cron.service';
+import { postOrder, placeConfirmedOrder } from '../helpers/orders.helper';
 
 const P = '/api/v1';
 
@@ -39,12 +40,12 @@ describe('Order fulfillment control (e2e)', () => {
   const http = () => request(app.getHttpServer());
   const shippingAddress = { street: '1 Test St', city: 'Cairo', governorate: 'Cairo' };
 
-  /** A cash-on-delivery order above the default 15,000 COD cap → held for a deposit. */
+  /** Every order is held until its transfer is confirmed; DEPOSIT keeps a balance at the door. */
   const placeHeldOrder = async (customer: TestActor, itemId: string) => {
-    const res = await http()
-      .post(`${P}/orders`)
-      .set(auth(customer))
-      .send({ items: [{ itemId, quantity: 1 }], paymentMethod: 'CASH_ON_DELIVERY', shippingAddress });
+    const res = await postOrder(app, customer, [{ itemId, quantity: 1 }], {
+      shippingAddress,
+      bankTransferAmount: 'DEPOSIT',
+    });
     expect(res.status).toBe(201);
     expect(res.body.order.depositStatus).toBe('PENDING');
     return res.body.order as { id: string; orderNumber: string; total: number };
@@ -192,20 +193,19 @@ describe('Order fulfillment control (e2e)', () => {
   // ─────────────────────────── admin controls ───────────────────────────
 
   describe('admin controls', () => {
-    /** A small cash order (under the COD cap) that is assigned at checkout. */
+    /** An order whose deposit was confirmed, so a trader holds it. */
     const placeAssignedOrder = async (supplierPrice = 1000) => {
       const trader = await createActor(app, 'TRADER');
       const customer = await createActor(app, 'CUSTOMER');
       const item = await createItem(prisma);
       await createListing(prisma, { itemId: item.id, supplierId: trader.traderProfileId!, supplierPrice, stock: 10 });
-      const res = await http()
-        .post(`${P}/orders`)
-        .set(auth(customer))
-        .send({ items: [{ itemId: item.id, quantity: 1 }], paymentMethod: 'CASH_ON_DELIVERY', shippingAddress })
-        .expect(201);
-      const subOrder = await prisma.subOrder.findFirstOrThrow({ where: { orderId: res.body.order.id } });
+      const { order } = await placeConfirmedOrder(app, customer, admin, [{ itemId: item.id, quantity: 1 }], {
+        shippingAddress,
+        bankTransferAmount: 'DEPOSIT',
+      });
+      const subOrder = await prisma.subOrder.findFirstOrThrow({ where: { orderId: order.id } });
       expect(subOrder.status).toBe('ASSIGNED');
-      return { trader, customer, item, order: res.body.order, subOrder };
+      return { trader, customer, item, order, subOrder };
     };
 
     const newTraderWithListing = async (itemId: string, supplierPrice: number, stock = 10) => {
@@ -429,8 +429,7 @@ describe('Order fulfillment control (e2e)', () => {
         const c = await createActor(app, 'CUSTOMER');
         const item = await createItem(prisma);
         await createListing(prisma, { itemId: item.id, supplierId: trader.traderProfileId!, supplierPrice: 1000, stock: 5 });
-        const r = await http().post(`${P}/orders`).set(auth(c))
-          .send({ items: [{ itemId: item.id, quantity: 1 }], paymentMethod: 'CASH_ON_DELIVERY', shippingAddress }).expect(201);
+        const r = await postOrder(app, c, [{ itemId: item.id, quantity: 1 }], { shippingAddress }).expect(201);
         return { customer: c, order: r.body.order };
       })();
       await http().get(`${P}/orders/${order.id}/timeline`).set(auth(customer)).expect(403);
@@ -439,63 +438,51 @@ describe('Order fulfillment control (e2e)', () => {
 
   // ─────────────────────── deposit rules (admin) ───────────────────────
 
-  describe('deposit rules are set by the admin', () => {
-    const orderFor = async (supplierPrice: number) => {
+  describe('payment rules are set by the admin', () => {
+    const orderFor = async (supplierPrice: number, bankTransferAmount: 'FULL' | 'DEPOSIT' = 'DEPOSIT') => {
       const trader = await createActor(app, 'TRADER');
       const customer = await createActor(app, 'CUSTOMER');
       const item = await createItem(prisma);
       await createListing(prisma, { itemId: item.id, supplierId: trader.traderProfileId!, supplierPrice, stock: 5 });
-      const res = await http().post(`${P}/orders`).set(auth(customer))
-        .send({ items: [{ itemId: item.id, quantity: 1 }], paymentMethod: 'CASH_ON_DELIVERY', shippingAddress });
-      expect(res.status).toBe(201);
-      return res.body.order;
+      return postOrder(app, customer, [{ itemId: item.id, quantity: 1 }], { shippingAddress, bankTransferAmount });
     };
     const setRules = (body: Record<string, unknown>) =>
       http().patch(`${P}/admin/settings/pricing`).set(auth(admin)).send(body);
 
     afterEach(async () => {
       await prisma.systemSetting.deleteMany({
-        where: { key: { in: ['cod_cap_base_egp', 'cod_cap_increment_egp', 'cod_cap_max_egp', 'order_deposit_percent'] } },
+        where: { key: { in: ['order_deposit_enabled', 'order_deposit_percent'] } },
       });
     });
 
-    it('shows the defaults that are actually in force', async () => {
+    it('shows the rules that are actually in force — and no COD cap', async () => {
       const res = await http().get(`${P}/admin/settings/pricing`).set(auth(admin)).expect(200);
-      expect(res.body).toMatchObject({
-        orderDepositEnabled: true,
-        codCapBase: 15000,
-        codCapIncrement: 10000,
-        codCapMax: 200000,
-        orderDepositPercent: 0.25,
-      });
+      expect(res.body).toMatchObject({ orderDepositEnabled: true, orderDepositPercent: 0.25 });
+      expect(res.body).not.toHaveProperty('codCapBase');
     });
 
-    it('raising the cap lets a bigger order through without a deposit', async () => {
-      await setRules({ codCapBase: 50000 }).expect(200);
-      const order = await orderFor(20000);
-      expect(order.depositStatus).toBe('NOT_REQUIRED');
-    });
-
-    it('the deposit percent decides how much the customer pays upfront', async () => {
+    it('the deposit percent decides how much the customer pays upfront, on any order size', async () => {
       const res = await setRules({ orderDepositPercent: 0.5 }).expect(200);
       expect(res.body.orderDepositPercent).toBe(0.5);
-      const order = await orderFor(20000);
-      expect(order.depositStatus).toBe('PENDING');
-      expect(Number(order.depositAmount)).toBe(Math.round(Number(order.total) * 0.5));
+      const placed = await orderFor(1000);
+      expect(placed.status).toBe(201);
+      expect(placed.body.order.depositStatus).toBe('PENDING');
+      expect(Number(placed.body.order.depositAmount)).toBe(Math.round(Number(placed.body.order.total) * 0.5));
     });
 
-    it('turning deposits off lets every cash order through', async () => {
+    it('turning deposits off refuses DEPOSIT but still takes FULL', async () => {
       const res = await setRules({ orderDepositEnabled: false }).expect(200);
       expect(res.body.orderDepositEnabled).toBe(false);
-      const order = await orderFor(100000);
-      expect(order.depositStatus).toBe('NOT_REQUIRED');
+      expect((await orderFor(100000, 'DEPOSIT')).status).toBe(400);
+      const full = await orderFor(100000, 'FULL');
+      expect(full.status).toBe(201);
+      expect(Number(full.body.order.depositPercent)).toBe(1);
     });
 
-    it('refuses rules that make no sense', async () => {
+    it('refuses rules that make no sense, and the retired COD cap fields', async () => {
       await setRules({ orderDepositPercent: 1 }).expect(400);
       await setRules({ orderDepositPercent: 0 }).expect(400);
-      await setRules({ codCapBase: 50000, codCapMax: 20000 }).expect(400);
-      await setRules({ orderDepositEnabled: true, codCapBase: 0 }).expect(400);
+      await setRules({ codCapBase: 50000 }).expect(400);
     });
   });
 });
