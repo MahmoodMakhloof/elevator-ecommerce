@@ -72,6 +72,18 @@ export class CabinClientController {
     return this.designsService.deleteDesign(user.id, id);
   }
 
+  @Post('designs/:id/share')
+  @ApiOperation({ summary: 'Create (or fetch the existing) read-only share link for a design' })
+  share(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.designsService.share(user.id, id);
+  }
+
+  @Delete('designs/:id/share')
+  @ApiOperation({ summary: 'Revoke a design share link' })
+  unshare(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.designsService.unshare(user.id, id);
+  }
+
   @Post('designs/:id/submit')
   @ApiOperation({ summary: 'Submit a design — creates a custom cabin order' })
   submit(

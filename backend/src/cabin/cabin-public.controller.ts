@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   UseGuards,
   UnprocessableEntityException,
+  NotFoundException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -19,10 +20,13 @@ import { CabinCatalogService } from './cabin-catalog.service';
 import { CabinPricingService } from './cabin-pricing.service';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
+import { CabinDesignsService } from './cabin-designs.service';
 import { QuoteCabinDto } from './dto/cabin-design.dto';
 import { CabinMarketQuoteDto } from './dto/cabin-standard-catalog.dto';
 import { ELEVATOR_TYPES, designProblem } from './elevator-types';
 import { CABIN_STYLES } from './cabin-styles';
+
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
 /** Public Design-Your-Cabin endpoints — browse manufacturers, read catalog, get a price. */
 @ApiTags('Cabin (public)')
@@ -33,6 +37,7 @@ export class CabinPublicController {
     private readonly pricingService: CabinPricingService,
     private readonly standardCatalog: CabinStandardCatalogService,
     private readonly marketPricing: CabinMarketPricingService,
+    private readonly designsService: CabinDesignsService,
   ) {}
 
   // ── Standard catalog: what every customer designs against ──
@@ -86,6 +91,16 @@ export class CabinPublicController {
     if (problem) throw new UnprocessableEntityException(problem);
     const quote = await this.marketPricing.quote(dto);
     return this.marketPricing.toPublicQuote(quote);
+  }
+
+  @Public()
+  @Get('shared/:token')
+  @ApiOperation({ summary: 'Read-only view of a shared cabin design — no auth, no owner/price/manufacturer' })
+  getShared(@Param('token') token: string) {
+    if (!SHARE_TOKEN_RE.test(token)) {
+      throw new NotFoundException('This shared design does not exist or was unshared');
+    }
+    return this.designsService.getShared(token);
   }
 
   // ── Legacy per-manufacturer endpoints (retired once the promotion script has run) ──

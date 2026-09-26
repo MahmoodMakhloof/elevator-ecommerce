@@ -111,4 +111,52 @@ describe('Cabin studio (e2e)', () => {
     expect(res.body.every((m: any) => m.elevatorType === 'BED')).toBe(true);
     expect(res.body.some((m: any) => m.code === 'T_BED')).toBe(true);
   });
+
+  // ── Share links (Task 3: src/cabin/cabin-share.ts) ──
+
+  it('shares, fetches publicly without owner/price, and revokes', async () => {
+    const created = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send({ ...validStandardDesignBody(catalog), name: 'Share me' })
+      .expect(201);
+    const s1 = await http()
+      .post(`${P}/cabin/designs/${created.body.id}/share`)
+      .set(auth(customer))
+      .expect(201);
+    const s2 = await http()
+      .post(`${P}/cabin/designs/${created.body.id}/share`)
+      .set(auth(customer))
+      .expect(201);
+    expect(s2.body.token).toBe(s1.body.token);
+
+    const pub = await http().get(`${P}/cabin/shared/${s1.body.token}`).expect(200);
+    expect(pub.body.name).toBe('Share me');
+    for (const k of ['userId', 'user', 'estimatedPrice', 'manufacturerId', 'shareToken', 'id']) {
+      expect(pub.body).not.toHaveProperty(k);
+    }
+
+    await http()
+      .delete(`${P}/cabin/designs/${created.body.id}/share`)
+      .set(auth(customer))
+      .expect(200);
+    await http().get(`${P}/cabin/shared/${s1.body.token}`).expect(404);
+  });
+
+  it("another customer cannot share someone else's design", async () => {
+    const created = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send(validStandardDesignBody(catalog))
+      .expect(201);
+    const other = await createActor(app, 'CUSTOMER');
+    await http()
+      .post(`${P}/cabin/designs/${created.body.id}/share`)
+      .set(auth(other))
+      .expect(404);
+  });
+
+  it('404s on a malformed token', async () => {
+    await http().get(`${P}/cabin/shared/not-a-token`).expect(404);
+  });
 });

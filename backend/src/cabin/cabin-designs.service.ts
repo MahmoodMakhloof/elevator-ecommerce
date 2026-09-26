@@ -16,6 +16,7 @@ import {
 } from './dto/cabin-standard-catalog.dto';
 import { copPlacementProblem, defaultCopPlacement, type CopPlacement } from './cop-placement';
 import { designProblem } from './elevator-types';
+import { newShareToken, toSharedDesignView } from './cabin-share';
 
 const DESIGN_INCLUDE = {
   selections: { include: { option: { include: { group: true } } } },
@@ -183,6 +184,38 @@ export class CabinDesignsService {
     }
     await this.prisma.cabinDesign.delete({ where: { id } });
     return { message: 'Design deleted' };
+  }
+
+  /** Share is allowed for any status: submitted designs can still be shared. */
+  async share(userId: string, id: string) {
+    const design = await this.getMyDesign(userId, id);
+    if (design.shareToken) return { token: design.shareToken };
+    const token = newShareToken();
+    await this.prisma.cabinDesign.update({
+      where: { id },
+      data: { shareToken: token, sharedAt: new Date() },
+    });
+    return { token };
+  }
+
+  async unshare(userId: string, id: string) {
+    await this.getMyDesign(userId, id);
+    await this.prisma.cabinDesign.update({
+      where: { id },
+      data: { shareToken: null, sharedAt: null },
+    });
+    return { message: 'Share link revoked' };
+  }
+
+  async getShared(token: string) {
+    const design = await this.prisma.cabinDesign.findUnique({
+      where: { shareToken: token },
+      include: { selections: true },
+    });
+    if (!design) {
+      throw new NotFoundException('This shared design does not exist or was unshared');
+    }
+    return toSharedDesignView(design);
   }
 
   /** Turn a stored design into the input the pricing engine takes. */
