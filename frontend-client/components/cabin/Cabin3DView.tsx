@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -10,6 +10,7 @@ import {
   useCabinDesignStore,
 } from "@/lib/store/cabinDesign.store";
 import { materialAppearance } from "@/lib/cabin/materials";
+import { pickBySlot } from "@/lib/cabin/slots";
 import {
   COP_WIDTH_MM,
   findDoorSlot,
@@ -17,6 +18,7 @@ import {
   WALLS,
   type CopPlacement,
   type Dimensions,
+  type DoorOpening,
   type DoorPlacement,
   type WallId,
 } from "@/lib/cabin/geometry";
@@ -116,9 +118,24 @@ function worldBox(sx: number, sy: number, sz: number, tile = TEXTURE_TILE_M) {
   return geometry;
 }
 
-function pickOption(catalog: CabinCatalog | null, selections: Record<string, string[]>, code: string) {
-  const group = catalog?.groups.find((g) => g.code === code);
-  return group?.options.find((o) => selections[group.id]?.includes(o.id));
+/** What a click on the model picked: a door, or one of the cabin's surfaces. */
+export type Cabin3DSelection =
+  | { kind: "door"; id: string }
+  | { kind: "surface"; slot: "WALL" | "CEILING" | "FLOOR" | "COP" };
+
+export interface Cabin3DHandle {
+  /** The current view as a PNG data URL, optionally at a fixed pixel size; null when 3D is unavailable. */
+  snapshot: (opts?: { width?: number; height?: number }) => string | null;
+}
+
+export interface Cabin3DViewProps {
+  addMode?: boolean;
+  onPlaceDoor?: (wall: WallId, offsetMm: number) => void;
+  onSelect?: (target: Cabin3DSelection) => void;
+  /** Classes for the outer frame, e.g. `h-full` so the view fills its container. */
+  className?: string;
+  /** Studio layout: no header/footer, fills its frame, camera buttons as a small floating pill. */
+  compact?: boolean;
 }
 
 interface Studio {
@@ -137,13 +154,10 @@ interface Studio {
   size: { w: number; d: number; h: number };
 }
 
-export default function Cabin3DView({
-  addMode = false,
-  onPlaceDoor,
-}: {
-  addMode?: boolean;
-  onPlaceDoor?: (wall: WallId, offsetMm: number) => void;
-}) {
+const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3DView(
+  { addMode = false, onPlaceDoor, onSelect, className, compact = false },
+  ref,
+) {
   const host = useRef<HTMLDivElement>(null);
   const studio = useRef<Studio | null>(null);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
@@ -161,10 +175,48 @@ export default function Cabin3DView({
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, doors, dimensions, selectDoor, xray, inside, exploded });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, selectedDoorId, xray, inside, exploded });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, doors, dimensions, selectDoor, xray, inside, exploded };
+    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, selectedDoorId, xray, inside, exploded };
   });
+
+  useImperativeHandle(ref, () => ({
+    snapshot: (opts) => {
+      const s = studio.current;
+      if (!s) return null;
+      const { renderer, scene, camera } = s;
+      if (renderer.getContext().isContextLost()) return null;
+      const resized = !!(opts?.width || opts?.height);
+      const size = renderer.getSize(new THREE.Vector2());
+      const ratio = renderer.getPixelRatio();
+      const aspect = camera.aspect;
+      try {
+        if (resized) {
+          const width = Math.round(opts?.width ?? (opts!.height! * aspect));
+          const height = Math.round(opts?.height ?? (opts!.width! / aspect));
+          // Exact pixels: the device ratio would otherwise scale the capture.
+          renderer.setPixelRatio(1);
+          renderer.setSize(width, height, false);
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+        }
+        // Render and read back in one call stack: the drawing buffer is still
+        // intact, so preserveDrawingBuffer is not needed and an idle loop is fine.
+        renderer.render(scene, camera);
+        return renderer.domElement.toDataURL("image/png");
+      } catch {
+        return null;
+      } finally {
+        if (resized) {
+          renderer.setPixelRatio(ratio);
+          renderer.setSize(size.x, size.y, false);
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+          s.requestRender();
+        }
+      }
+    },
+  }), []);
 
   /* ---------------------------------------------------------------- studio */
   useEffect(() => {
@@ -180,7 +232,6 @@ export default function Cabin3DView({
       });
     } catch {
       // WebGL capability can only be checked against the mounted DOM.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFailed(true);
       return;
     }
@@ -386,7 +437,12 @@ export default function Cabin3DView({
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster
         .intersectObject(cabin, true)
-        .filter((i) => i.object.visible && (i.object.userData.wall || i.object.userData.doorId));
+        .filter((i) => {
+          const data = i.object.userData;
+          if (!i.object.visible) return false;
+          // Placing a door only cares about walls; a plain click can pick any surface.
+          return !!(data.wall || data.doorId || (!live.current.addMode && data.surface));
+        });
       // A see-through wall should not swallow a tap aimed at the wall behind it.
       const faded = (i: THREE.Intersection) =>
         (i.object as THREE.Mesh).material === i.object.userData.faded;
@@ -425,7 +481,8 @@ export default function Cabin3DView({
       const wallFrame = parts.get(wall)!.group.userData.frame as THREE.Group;
       const length = wallLengthMm(wall, dimensions);
       const width = (slot?.widthMm ?? DEFAULT_DOOR_WIDTH) / 1000;
-      const doorH = (dimensions.heightMm * 0.9) / 1000;
+      const doorH =
+        Math.min(useCabinDesignStore.getState().profile().defaults.doorHeightMm, dimensions.heightMm - 50) / 1000;
       const start = slot ? slot.offsetMm : centre - DEFAULT_DOOR_WIDTH / 2;
       const localStart = parts.get(wall)!.group.userData.flip ? length - start - width * 1000 : start;
       ghost.scale.set(width, doorH, WALL_T + 0.03);
@@ -438,14 +495,25 @@ export default function Cabin3DView({
       requestRender();
     };
     let turning: { x: number; y: number } | null = null;
+    /** Pressed on the selected door: the first real movement starts a drag, and one undo step. */
+    let doorPress: { x: number; y: number } | null = null;
     const onDown = (event: PointerEvent) => {
       down = { x: event.clientX, y: event.clientY };
+      doorPress = null;
+      const { selectedDoorId, addMode } = live.current;
+      if (!addMode && selectedDoorId && hit(event)?.object.userData.doorId === selectedDoorId)
+        doorPress = { x: event.clientX, y: event.clientY };
       if (live.current.inside && !live.current.addMode) {
         turning = { x: event.clientX, y: event.clientY };
         canvas.setPointerCapture(event.pointerId);
       }
     };
     const onTurn = (event: PointerEvent) => {
+      if (doorPress && Math.hypot(event.clientX - doorPress.x, event.clientY - doorPress.y) > 6) {
+        // A drag that starts on the selected door: checkpoint once, before any move step.
+        doorPress = null;
+        useCabinDesignStore.getState().checkpoint();
+      }
       if (!turning) return;
       look.yaw -= (event.clientX - turning.x) * 0.005;
       look.pitch = Math.min(
@@ -465,6 +533,7 @@ export default function Cabin3DView({
     };
     const onUp = (event: PointerEvent) => {
       turning = null;
+      doorPress = null;
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) {
         down = null;
         return;
@@ -479,7 +548,14 @@ export default function Cabin3DView({
         }
         return;
       }
-      live.current.selectDoor((found?.object.userData.doorId as string | undefined) ?? null);
+      const data = found?.object.userData;
+      const doorId = data?.doorId as string | undefined;
+      live.current.selectDoor(doorId ?? null);
+      if (doorId) live.current.onSelect?.({ kind: "door", id: doorId });
+      else if (data) {
+        const slot = (data.surface as "CEILING" | "FLOOR" | "COP" | undefined) ?? (data.wall ? "WALL" : undefined);
+        if (slot) live.current.onSelect?.({ kind: "surface", slot });
+      }
     };
     const onLeave = () => {
       if (ghost.visible) {
@@ -588,86 +664,119 @@ export default function Cabin3DView({
   }, [addMode]);
 
   const toggle = (on: boolean) =>
-    cn(
-      "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
-      on ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-white/70",
-    );
+    compact
+      ? cn(
+          "inline-flex size-8 items-center justify-center rounded-full transition-colors disabled:opacity-40",
+          on ? "bg-electric text-electric-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )
+      : cn(
+          "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+          on ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-white/70",
+        );
+  /** A camera button's text: visible in the full toolbar, screen-reader only in the compact pill. */
+  const label = (text: string) => (compact ? <span className="sr-only">{text}</span> : text);
+  const exploreLabel = exploded ? L("تجميع الكابينة", "Assemble cabin") : L("عرض الأجزاء", "Explore parts");
+
+  const toolbar = (
+    <div
+      className={
+        compact
+          ? "absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-0.5 rounded-full border border-border bg-card/90 p-1 shadow-sm backdrop-blur"
+          : "flex flex-wrap items-center gap-1 rounded-lg bg-white/50 p-1 backdrop-blur"
+      }
+    >
+      <button
+        type="button"
+        className={toggle(!inside)}
+        aria-pressed={!inside}
+        title={compact ? L("من الخارج", "Outside") : undefined}
+        onClick={() => setInside(false)}
+      >
+        <Home className="size-3.5" />
+        {label(L("من الخارج", "Outside"))}
+      </button>
+      <button
+        type="button"
+        className={toggle(inside)}
+        aria-pressed={inside}
+        title={compact ? L("من الداخل", "Inside") : undefined}
+        onClick={() => {
+          setExploded(false);
+          setInside(true);
+        }}
+      >
+        <Eye className="size-3.5" />
+        {label(L("من الداخل", "Inside"))}
+      </button>
+      <span className={cn("mx-0.5 h-5 w-px", compact ? "bg-border" : "bg-slate-300")} aria-hidden />
+      <button
+        type="button"
+        className={toggle(xray)}
+        aria-pressed={xray}
+        disabled={inside}
+        title={compact ? L("جدران شفافة", "See-through") : undefined}
+        onClick={() => setXray((v) => !v)}
+      >
+        <ScanEye className="size-3.5" />
+        {label(L("جدران شفافة", "See-through"))}
+      </button>
+      <button
+        type="button"
+        className={toggle(exploded)}
+        aria-pressed={exploded}
+        title={compact ? exploreLabel : undefined}
+        onClick={() => {
+          setInside(false);
+          setExploded((v) => !v);
+        }}
+      >
+        <Layers className="size-3.5" />
+        {label(exploreLabel)}
+      </button>
+      <button
+        type="button"
+        className={toggle(false)}
+        title={compact ? L("إعادة العرض", "Reset view") : undefined}
+        onClick={() => studio.current?.fit(false)}
+      >
+        <RotateCcw className="size-3.5" />
+        {label(L("إعادة العرض", "Reset view"))}
+      </button>
+    </div>
+  );
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-slate-100 to-stone-200 text-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-4">
-        <span className="text-xs font-semibold uppercase tracking-widest">
-          {L("استوديو الكابينة", "Cabin studio")} · 3D
-        </span>
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-white/50 p-1 backdrop-blur">
-          <button
-            type="button"
-            className={toggle(!inside)}
-            aria-pressed={!inside}
-            onClick={() => setInside(false)}
-          >
-            <Home className="size-3.5" />
-            {L("من الخارج", "Outside")}
-          </button>
-          <button
-            type="button"
-            className={toggle(inside)}
-            aria-pressed={inside}
-            onClick={() => {
-              setExploded(false);
-              setInside(true);
-            }}
-          >
-            <Eye className="size-3.5" />
-            {L("من الداخل", "Inside")}
-          </button>
-          <span className="mx-0.5 h-5 w-px bg-slate-300" aria-hidden />
-          <button
-            type="button"
-            className={toggle(xray)}
-            aria-pressed={xray}
-            disabled={inside}
-            onClick={() => setXray((v) => !v)}
-          >
-            <ScanEye className="size-3.5" />
-            {L("جدران شفافة", "See-through")}
-          </button>
-          <button
-            type="button"
-            className={toggle(exploded)}
-            aria-pressed={exploded}
-            onClick={() => {
-              setInside(false);
-              setExploded((v) => !v);
-            }}
-          >
-            <Layers className="size-3.5" />
-            {exploded
-              ? L("تجميع الكابينة", "Assemble cabin")
-              : L("عرض الأجزاء", "Explore parts")}
-          </button>
-          <button
-            type="button"
-            className={toggle(false)}
-            onClick={() => studio.current?.fit(false)}
-          >
-            <RotateCcw className="size-3.5" />
-            {L("إعادة العرض", "Reset view")}
-          </button>
+    <div
+      className={cn(
+        compact
+          ? "relative flex min-h-0 flex-col overflow-hidden bg-muted text-foreground"
+          : "overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-slate-100 to-stone-200 text-slate-900",
+        className,
+      )}
+    >
+      {!compact && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-4">
+          <span className="text-xs font-semibold uppercase tracking-widest">
+            {L("استوديو الكابينة", "Cabin studio")} · 3D
+          </span>
+          {toolbar}
         </div>
-      </div>
+      )}
       {failed ? (
-        <p role="status" className="p-12 text-center">
+        <p role="status" className={cn("p-12 text-center", compact && "text-muted-foreground")}>
           {L(
             "العرض ثلاثي الأبعاد غير متاح على جهازك. استخدم المسقط الأفقي أو الواجهة.",
             "3D is unavailable on this device. Use the top or front view.",
           )}
         </p>
       ) : (
-        <div className="relative">
+        <div className={cn("relative", compact && "min-h-0 flex-1")}>
           <div
             ref={host}
-            className="h-[380px] w-full min-w-0 touch-none overflow-hidden sm:h-[520px]"
+            className={cn(
+              "w-full min-w-0 touch-none overflow-hidden",
+              compact ? "h-full" : "h-[380px] sm:h-[520px]",
+            )}
             role="img"
             aria-label={L(
               "معاينة تفاعلية للكابينة ثلاثية الأبعاد",
@@ -675,34 +784,44 @@ export default function Cabin3DView({
             )}
           />
           {addMode && (
-            <p className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-slate-900/85 px-3 py-1 text-xs font-medium text-white">
+            <p
+              className={cn(
+                "pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full px-3 py-1 text-xs font-medium",
+                compact ? "bg-foreground/85 text-background" : "bg-slate-900/85 text-white",
+              )}
+            >
               {L(
                 "اضغط على أي جدار لإضافة باب هناك",
                 "Tap a wall to place a door there",
               )}
             </p>
           )}
+          {compact && toolbar}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs text-slate-600">
-        <p>
-          {inside
-            ? L(
-                "اسحب للف حولك · بعجلة الماوس توسّع الرؤية",
-                "Drag to look around · Scroll to widen the view",
-              )
-            : L(
-                "اسحب للتدوير · قرّب بإصبعين أو بعجلة الماوس · اضغط على باب لتحديده",
-                "Drag to rotate · Pinch or scroll to zoom · Tap a door to select it",
-              )}
-        </p>
-        <p dir="ltr" className="font-medium text-slate-700">
-          {dimensions.widthMm} × {dimensions.depthMm} × {dimensions.heightMm} mm
-        </p>
-      </div>
+      {!compact && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs text-slate-600">
+          <p>
+            {inside
+              ? L(
+                  "اسحب للف حولك · بعجلة الماوس توسّع الرؤية",
+                  "Drag to look around · Scroll to widen the view",
+                )
+              : L(
+                  "اسحب للتدوير · قرّب بإصبعين أو بعجلة الماوس · اضغط على باب لتحديده",
+                  "Drag to rotate · Pinch or scroll to zoom · Tap a door to select it",
+                )}
+          </p>
+          <p dir="ltr" className="font-medium text-slate-700">
+            {dimensions.widthMm} × {dimensions.depthMm} × {dimensions.heightMm} mm
+          </p>
+        </div>
+      )}
     </div>
   );
-}
+});
+
+export default Cabin3DView;
 
 /* ================================================================ builder */
 
@@ -731,7 +850,7 @@ function buildCabin(
     }
   }
 
-  const pick = (code: string) => pickOption(catalog, selections, code);
+  const pick = (slot: Parameters<typeof pickBySlot>[2]) => pickBySlot(catalog, selections, slot);
   const finish = (option: CabinOption | undefined, tweak?: Partial<THREE.MeshStandardMaterialParameters>) => {
     const look = materialAppearance(option);
     const key = JSON.stringify([look, tweak]);
@@ -784,11 +903,11 @@ function buildCabin(
     return mesh;
   };
 
-  const wallOption = pick("WALL_MATERIAL");
-  const doorOption = pick("DOOR_STYLE");
-  const ceilingOption = pick("CEILING_DESIGN");
+  const wallOption = pick("WALL");
+  const doorOption = pick("DOOR");
+  const ceilingOption = pick("CEILING");
   const wall = finish(wallOption);
-  const floor = finish(pick("FLOOR_MARBLE"));
+  const floor = finish(pick("FLOOR"));
   const ceiling = finish(ceilingOption);
   const trim = plain("trim", { color: "#b9c1c9", metalness: 0.9, roughness: 0.25 });
   const shell = plain("shell", { color: "#9aa3ab", metalness: 0.4, roughness: 0.6 });
@@ -806,6 +925,7 @@ function buildCabin(
   const floorGroup = s.parts.get("FLOOR")!.group;
   box(floorGroup, [w + WALL_T * 2, FLOOR_T, d + WALL_T * 2], [0, -FLOOR_T / 2, 0], shell);
   box(floorGroup, [w, 0.01, d], [0, 0.005, 0], floor);
+  floorGroup.traverse((obj) => (obj.userData.surface = "FLOOR"));
 
   /* ceiling — always complete; its design shows on the underside */
   const ceilingGroup = s.parts.get("CEILING")!.group;
@@ -836,6 +956,7 @@ function buildCabin(
         ceilingGroup.add(spot);
       }
   }
+  ceilingGroup.traverse((obj) => (obj.userData.surface = "CEILING"));
   const lit = /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
   s.interiorLight.position.set(0, h - 0.15, 0);
   s.interiorLight.intensity = lit ? 4 : 2;
@@ -843,7 +964,6 @@ function buildCabin(
 
   /* walls — with real openings where the doors are */
   const doorWalls = new Set(doors.map((door) => door.wall));
-  const panelCount = 2;
   for (const wallId of WALLS) {
     const length = wallLengthMm(wallId, dimensions) / 1000;
     const frame = wallFrame(wallId, w, d);
@@ -911,27 +1031,53 @@ function buildCabin(
       // Sill: the steel threshold that reads as "a way through" from any angle.
       box(holder, [o.width + jamb * 2, 0.012, WALL_T + 0.1], [o.start + o.width / 2, 0.006, WALL_T / 2], selected ? selectedFrame : trim, tag);
 
-      // Leaves parked open behind the wall inside the cabin, so the opening stays clear.
-      const leafW = o.width / panelCount;
+      // Leaves parked open inside the cabin, so the opening stays clear.
+      const opening: DoorOpening =
+        o.door.opening ?? (doorOption?.code === "TELESCOPIC_SIDE" ? "SIDE_2" : "CENTER");
       const leafZ = -0.018;
-      const centre = doorOption?.code !== "TELESCOPIC_SIDE";
-      for (let i = 0; i < panelCount; i++) {
-        const x = centre
-          ? i === 0
-            ? o.start - leafW / 2
-            : o.start + o.width + leafW / 2
-          : o.start + o.width + leafW / 2 + i * 0.012;
-        if (x - leafW / 2 < 0 || x + leafW / 2 > length) continue;
-        if (openings.some((other) => other !== o && x + leafW / 2 > other.start && x - leafW / 2 < other.start + other.width))
-          continue;
-        solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, leafZ - i * 0.022], doorLeaf, tag));
+      if (opening === "SWING") {
+        // One leaf on a hinge at the door's plan-offset edge, swung 80° into
+        // the cabin. Inward is local -z on every wall; on a flipped wall the
+        // plan's start is the local right edge, so the hinge moves there and
+        // the turn reverses to keep the leaf swinging inward.
+        const flip = frame.flip;
+        const hinge = new THREE.Group();
+        hinge.position.set(flip ? o.start + o.width : o.start, 0, -0.005);
+        hinge.rotation.y = flip ? -1.4 : 1.4;
+        holder.add(hinge);
+        const along = flip ? -1 : 1;
+        solid(box(hinge, [o.width, o.height, 0.03], [(along * o.width) / 2, o.height / 2, -0.015], doorLeaf, tag));
+        solid(box(hinge, [0.02, 0.14, 0.03], [along * (o.width - 0.07), Math.min(1.0, o.height * 0.5), -0.045], trim, tag));
+      } else if (opening === "VERTICAL_BIPARTING") {
+        // Both panels parked in the header zone above the opening; the lower
+        // panel's top edge shows as a seam bar across the sill.
+        const parked = Math.min(0.25, h - o.height - 0.02);
+        if (parked > 0.01)
+          solid(box(holder, [o.width, parked, 0.02], [o.start + o.width / 2, o.height + 0.01 + parked / 2, leafZ], doorLeaf, tag));
+        solid(box(holder, [o.width, 0.02, 0.03], [o.start + o.width / 2, 0.022, leafZ], trim, tag));
+      } else {
+        const count = opening === "SIDE_3" ? 3 : 2;
+        const leafW = o.width / count;
+        for (let i = 0; i < count; i++) {
+          const x =
+            opening === "CENTER"
+              ? i === 0
+                ? o.start - leafW / 2
+                : o.start + o.width + leafW / 2
+              : o.start + o.width + leafW / 2 + i * 0.012;
+          const z = opening === "CENTER" ? leafZ : leafZ - i * 0.022;
+          if (x - leafW / 2 < 0 || x + leafW / 2 > length) continue;
+          if (openings.some((other) => other !== o && x + leafW / 2 > other.start && x - leafW / 2 < other.start + other.width))
+            continue;
+          solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, z], doorLeaf, tag));
+        }
       }
     }
     piece(cursor, length + extend, 0, h);
   }
 
   /* control panel — where the customer put it, in the type they picked */
-  const panelOption = pick("CONTROL_PANEL");
+  const panelOption = pick("COP");
   /** The panel's span along its wall, in that wall's frame (metres). */
   let copSpan: { wall: WallId; from: number; to: number } | null = null;
   if (cop) {
@@ -942,7 +1088,7 @@ function buildCabin(
     const from = s.parts.get(cop.wall)!.group.userData.flip ? length - start - opening : start;
     copSpan = { wall: cop.wall, from, to: from + opening };
     buildControlPanel(holder, from + opening / 2, h, panelOption?.code ?? "", {
-      box,
+      box: (parent, size, position, material) => box(parent, size, position, material, { surface: "COP" }),
       steel: finish(panelOption ?? ({ code: "STAINLESS" } as CabinOption), { roughness: 0.28 }),
       trim,
       fadedOf,
