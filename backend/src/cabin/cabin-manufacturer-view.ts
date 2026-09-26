@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { round2, toDecimal, toNumber } from '../common/money.util';
+import { COP_WIDTH_MM } from './cop-placement';
 
 /**
  * What a cabin factory is allowed to see about an order.
@@ -23,6 +24,7 @@ export const MANUFACTURER_ORDER_INCLUDE = {
       depthMm: true,
       heightMm: true,
       doorPlacements: true,
+      copPlacement: true,
       model: { select: { name: true, nameAr: true } },
       selections: {
         select: {
@@ -117,6 +119,10 @@ export function toManufacturerOrderView(
     (Array.isArray(snap.doorPlacements) ? snap.doorPlacements : null) ??
     (Array.isArray(design?.doorPlacements) ? (design!.doorPlacements as any[]) : []);
 
+  const cop: any =
+    (snap.copPlacement && typeof snap.copPlacement === 'object' ? snap.copPlacement : null) ??
+    (design?.copPlacement && typeof design.copPlacement === 'object' ? design.copPlacement : null);
+
   // Cash-on-delivery: the customer pays the platform the deposit up front and the
   // rest to the factory on delivery. The factory then receives the deposit minus
   // the platform's cut at settlement, so it ends up with exactly yourPrice.
@@ -151,6 +157,8 @@ export function toManufacturerOrderView(
         widthMm: d.widthMm,
       })),
       doorCount: doorPlacements.length,
+      /** Where to cut the control panel opening; null on legacy orders. */
+      copPlacement: cop ? { wall: cop.wall, offsetMm: cop.offsetMm, widthMm: COP_WIDTH_MM } : null,
       lines: designLines(order),
       estimatedLeadTimeDays: snap.estimatedLeadTimeDays ?? null,
     },

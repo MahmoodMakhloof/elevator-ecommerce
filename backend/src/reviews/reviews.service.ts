@@ -32,12 +32,10 @@ export class ReviewsService {
           include: { subOrders: { select: { traderId: true, status: true } } },
         });
 
-        if (!order) {
+        // Someone else's order answers exactly like a missing one — a
+        // distinct 400 would confirm the order id exists.
+        if (!order || order.userId !== userId) {
           throw new NotFoundException("Order not found");
-        }
-
-        if (order.userId !== userId) {
-          throw new BadRequestException("You can only review your own orders");
         }
 
         if (order.status !== "DELIVERED") {
@@ -142,27 +140,55 @@ export class ReviewsService {
       return stripSupplierIdentity(created[0] ?? null);
     }
 
-    const review = await this.prisma.review.create({
-      data: {
-        userId,
-        itemId: dto.itemId,
-        rating: dto.rating,
-        comment: dto.comment ?? null,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
+    // Item review (no order). Only someone who actually received the item
+    // may rate it, and only once — otherwise anyone could post unlimited
+    // ratings on any product and move its public average at will.
+    const itemId = dto.itemId;
+    if (!itemId) {
+      throw new BadRequestException("orderId or itemId is required");
+    }
+
+    const review = await this.prisma.$transaction(async (tx) => {
+      // Serialize this customer's review writes so two simultaneous
+      // submissions cannot both pass the "not reviewed yet" check below.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+
+      const deliveredWithItem = await tx.order.findFirst({
+        where: { userId, status: "DELIVERED", orderItems: { some: { itemId } } },
+        select: { id: true },
+      });
+      if (!deliveredWithItem) {
+        throw new BadRequestException("You can only review items from your delivered orders");
+      }
+
+      const existing = await tx.review.findFirst({
+        where: { userId, itemId },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new BadRequestException("لقد قيّمت هذا المنتج بالفعل");
+      }
+
+      return tx.review.create({
+        data: {
+          userId,
+          itemId,
+          rating: dto.rating,
+          comment: dto.comment ?? null,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
           },
         },
-      },
+      });
     });
 
     // Update item rating
-    if (dto.itemId) {
-      await this.updateItemRating(dto.itemId);
-    }
+    await this.updateItemRating(itemId);
 
     return stripSupplierIdentity(review);
   }

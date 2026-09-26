@@ -1,10 +1,28 @@
 # Docker Compose for Production/Test
 # Uses TAG environment variable (prod for master, test for develop)
 # Used by GitHub Actions CI/CD
+#
+# Hardening (security audit 2026-09-25):
+#   - Networks are segmented. mysql/redis live on `elevator-data`, which is
+#     `internal: true` (no route to the internet, unreachable from nginx and
+#     the frontends). WAHA gets its own `elevator-whatsapp` network shared only
+#     with the backend. `elevator-network` (nginx + frontends + backend) keeps
+#     its original name and settings so compose never has to delete/recreate
+#     it on the live host.
+#   - Every service: no-new-privileges, a pids limit and a CPU cap. CPU caps are
+#     overridable from .env (*_CPUS) in case the host has fewer cores.
+#   - The node apps (backend + frontends) also drop ALL Linux capabilities: they
+#     run as non-root and bind ports > 1024, so they need none. mysql, redis,
+#     nginx and waha keep their default capabilities, which their entrypoints
+#     need to chown data dirs / bind :80 / drop to an unprivileged user.
+#   - read_only root filesystems are NOT enabled on the frontends: Next.js
+#     writes its ISR / fetch / image caches under .next at runtime.
 
 services:
   mysql:
-    image: mysql:8.0
+    # Pinned patch release (was the floating 8.0 tag). Only move forward within
+    # 8.0.x: MySQL does not support in-place downgrades of the data directory.
+    image: mysql:8.0.46
     container_name: elevator-mysql
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -16,6 +34,10 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~440MB).
     mem_limit: 1g
+    cpus: ${MYSQL_CPUS:-2.0}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -24,7 +46,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
-      - elevator-network
+      - elevator-data
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
@@ -33,7 +55,7 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine3.21
     container_name: elevator-redis
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -45,13 +67,30 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~6MB).
     mem_limit: 256m
-    command: redis-server --appendonly yes
+    cpus: ${REDIS_CPUS:-0.5}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Optional: when set, redis requires AUTH and the backend's REDIS_URL
+      # carries the same password. Use a URL-safe value (openssl rand -hex 32)
+      # because it is embedded in a redis:// URL. Empty keeps the old
+      # no-password behaviour so an un-updated .env still deploys; the
+      # internal network is the primary control.
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # Wrapped in sh so --requirepass is only passed when a password is set.
+    # `exec docker-entrypoint.sh redis-server ...` keeps the image's entrypoint
+    # in the loop, which is what drops redis from root to the `redis` user.
+    # ($$ escapes compose interpolation; the container shell expands it.)
+    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]
     volumes:
       - redis_data:/data
     networks:
-      - elevator-network
+      - elevator-data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # redis-cli exits 0 even on NOAUTH, so match PONG explicitly.
+      # REDISCLI_AUTH keeps the password out of the process list.
+      test: ["CMD-SHELL", "[ -n \"$$REDIS_PASSWORD\" ] && export REDISCLI_AUTH=\"$$REDIS_PASSWORD\"; redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -71,9 +110,20 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~90MB; Puppeteer/Chromium PDF rendering spikes).
     mem_limit: 2g
+    cpus: ${BACKEND_CPUS:-2.0}
+    # Chromium (PDF rendering) is thread-heavy; leave generous headroom.
+    pids_limit: 1024
+    security_opt:
+      - no-new-privileges:true
+    # Runs as the non-root `node` user on :4422 and launches Chromium with
+    # --no-sandbox, so it needs no Linux capabilities at all.
+    cap_drop:
+      - ALL
     environment:
       DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
-      REDIS_URL: redis://redis:6379/0
+      # The backend reads REDIS_URL only (ioredis). The password segment is
+      # added only when REDIS_PASSWORD is set, so it must be URL-safe.
+      REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
       JWT_SECRET: ${JWT_SECRET}
       # Required: OpenAiLlmService throws at construction if unset, which takes
       # the whole backend down (not just the chat module).
@@ -110,7 +160,14 @@ services:
       # network by service name; do NOT expose it publicly (Docker bypasses UFW).
       - "127.0.0.1:4422:4422"
     networks:
+      # Reached by nginx and the frontends; also its route to the internet
+      # (LLM API, SMTP, Paymob).
       - elevator-network
+      # mysql + redis (internal, no internet).
+      - elevator-data
+      # WAHA: the backend calls http://waha:3000 and WAHA posts webhooks to
+      # http://backend:4422 over this network.
+      - elevator-whatsapp
     volumes:
       - uploads_data:/app/uploads
       - private_uploads_data:/app/private-uploads
@@ -136,6 +193,13 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~62MB).
     mem_limit: 640m
+    cpus: ${FRONTEND_CPUS:-1.0}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    # Non-root (uid 1001) on :3000: no capabilities needed.
+    cap_drop:
+      - ALL
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
@@ -166,6 +230,13 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~42MB).
     mem_limit: 640m
+    cpus: ${FRONTEND_CPUS:-1.0}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    # Non-root (uid 1001) on :3000: no capabilities needed.
+    cap_drop:
+      - ALL
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
@@ -196,6 +267,13 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~45MB).
     mem_limit: 640m
+    cpus: ${FRONTEND_CPUS:-1.0}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    # Non-root (uid 1001) on :3000: no capabilities needed.
+    cap_drop:
+      - ALL
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.montralift.com/api/v1}
       API_URL: http://backend:4422/api/v1
@@ -218,7 +296,8 @@ services:
       start_period: 30s
 
   nginx:
-    image: nginx:alpine
+    # Pinned stable release (was the floating mainline `alpine` tag).
+    image: nginx:1.30.5-alpine3.24
     container_name: elevator-nginx
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -230,6 +309,10 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~8MB).
     mem_limit: 128m
+    cpus: ${NGINX_CPUS:-0.5}
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "80:80"
       - "443:443"
@@ -256,7 +339,7 @@ services:
       - edge
 
   certbot:
-    image: certbot/certbot
+    image: certbot/certbot:v5.8.0
     container_name: elevator-certbot
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -268,6 +351,10 @@ services:
         max-file: "3"
     # Cap memory so one runaway container cannot exhaust the host (observed ~3MB).
     mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - certbot-data:/var/www/certbot
       - certbot-certs:/etc/letsencrypt
@@ -275,7 +362,8 @@ services:
 
   # WhatsApp gateway (WAHA, GOWS engine). Opt-in via the `whatsapp` profile so
   # CI deploys never pull the ~850MB image; on the VPS pull it once and set
-  # COMPOSE_PROFILES=whatsapp in .env. Internal network only, no host ports.
+  # COMPOSE_PROFILES=whatsapp in .env. No host ports; reachable only from
+  # the backend (elevator-whatsapp network).
   waha:
     image: devlikeapro/waha:gows-2026.8.2
     container_name: elevator-waha
@@ -287,10 +375,26 @@ services:
         max-size: "10m"
         max-file: "3"
     mem_limit: 512m
+    cpus: ${WAHA_CPUS:-1.0}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    # Refuse to start without an API key: an empty WAHA_API_KEY leaves the
+    # WhatsApp gateway (which can send messages as the business number)
+    # unauthenticated to anything on its network. The check lives in the
+    # container, not in `${WAHA_API_KEY:?}`, because compose interpolates
+    # inactive profiles too and a `:?` guard would break every non-WhatsApp
+    # deploy. Same entrypoint as the image (tini -> /entrypoint.sh).
+    entrypoint:
+      - /usr/bin/tini
+      - --
+      - /bin/sh
+      - -c
+      - 'if [ -z "$$WAHA_API_KEY" ]; then echo "FATAL: WAHA_API_KEY is empty. Set a long random WAHA_API_KEY in .env (same value the backend uses) and re-run docker compose up -d." >&2; exit 1; fi; exec /entrypoint.sh'
     environment:
       WHATSAPP_DEFAULT_ENGINE: GOWS
-      # Must match the backend's WAHA_API_KEY. Not `:?`-guarded: compose
-      # interpolates inactive profiles too, which would break every deploy.
+      # Must match the backend's WAHA_API_KEY. Not `:?`-guarded (see above);
+      # the entrypoint refuses to start when it is empty.
       WAHA_API_KEY: ${WAHA_API_KEY:-}
       WAHA_DASHBOARD_ENABLED: "False"
       WHATSAPP_SWAGGER_ENABLED: "False"
@@ -301,7 +405,9 @@ services:
     volumes:
       - waha_sessions:/app/.sessions
     networks:
-      - elevator-network
+      # Shared with the backend only; not internal because WAHA must reach
+      # WhatsApp's servers.
+      - elevator-whatsapp
 
 volumes:
   mysql_data:
@@ -320,7 +426,17 @@ volumes:
     driver: local
 
 networks:
+  # nginx + frontends + backend. Name and settings deliberately unchanged from
+  # the original flat network so the live network is reused as-is.
   elevator-network:
+    driver: bridge
+  # Datastores. internal: no gateway to the internet and no path from nginx or
+  # the frontends; only the backend is attached besides mysql/redis.
+  elevator-data:
+    driver: bridge
+    internal: true
+  # backend <-> WAHA only. Not internal: WAHA needs outbound internet.
+  elevator-whatsapp:
     driver: bridge
   # Only nginx joins this; the production database is never exposed on it.
   edge:

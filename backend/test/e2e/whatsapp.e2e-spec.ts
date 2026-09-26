@@ -212,7 +212,7 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
     expect(card.body).toMatchObject({ available: true, montraNumber: '201000000000', linked: false });
 
     const code = await http().post(`${P}/trader/whatsapp/link-code`).set(bearer(trader)).expect(201);
-    expect(code.body.code).toMatch(/^MONTRA-\d{6}$/);
+    expect(code.body.code).toMatch(/^MONTRA-[A-HJKMNP-Z2-9]{8}$/);
     expect(code.body.waLink).toContain('https://wa.me/201000000000?text=');
 
     await signedMessage(TRADER_CHAT, `تفعيل إشعارات مونترا ${code.body.code}`).expect(200);

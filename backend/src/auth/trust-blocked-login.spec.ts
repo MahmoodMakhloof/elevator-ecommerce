@@ -5,6 +5,7 @@ import * as bcrypt from "bcrypt";
 import { AuthService } from "./auth.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../common/mail/mail.service";
+import { LoginLockoutService } from "./login-lockout.service";
 
 jest.mock("bcrypt", () => ({
   hash: jest.fn().mockResolvedValue("hashed"),
@@ -53,6 +54,14 @@ describe("AuthService.login — trust-blocked customers", () => {
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: { sign: jest.fn().mockReturnValue("token") } },
         { provide: MailService, useValue: { isConfigured: true, send: jest.fn() } },
+        {
+          provide: LoginLockoutService,
+          useValue: {
+            isLocked: jest.fn().mockResolvedValue(false),
+            recordFailure: jest.fn(),
+            reset: jest.fn(),
+          },
+        },
       ],
     }).compile();
 

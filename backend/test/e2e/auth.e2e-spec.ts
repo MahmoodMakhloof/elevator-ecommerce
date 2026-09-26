@@ -31,10 +31,11 @@ describe('Auth (e2e)', () => {
       phone: '+201234567890',
     };
 
-    it('201: registers a customer, returns user (no password) + token', async () => {
+    it('201: registers a customer, returns user (no password), session only in the cookie', async () => {
       const res = await http().post(`${P}/auth/register`).send(payload).expect(201);
 
-      expect(res.body.token).toEqual(expect.any(String));
+      // The session is only in the httpOnly cookie, never echoed in the body.
+      expect(res.body.token).toBeUndefined();
       expect(res.body.user).toMatchObject({
         email: payload.email,
         name: payload.name,
@@ -108,7 +109,8 @@ describe('Auth (e2e)', () => {
         .send(payload)
         .expect(201);
 
-      expect(res.body.token).toEqual(expect.any(String));
+      // The session is only in the httpOnly cookie, never echoed in the body.
+      expect(res.body.token).toBeUndefined();
       expect(res.body.user.role).toBe('TRADER');
       expect(res.body.user.password).toBeUndefined();
       expect(res.body.traderProfile).toMatchObject({
@@ -219,14 +221,15 @@ describe('Auth (e2e)', () => {
   // POST /auth/login
   // ---------------------------------------------------------------
   describe('POST /auth/login', () => {
-    it('200: valid credentials return user + token', async () => {
+    it('200: valid credentials return user; session only in the cookie', async () => {
       const actor = await createActor(app, 'CUSTOMER');
       const res = await http()
         .post(`${P}/auth/login`)
         .send({ email: actor.email, password: ACTOR_PASSWORD })
         .expect(200);
 
-      expect(res.body.token).toEqual(expect.any(String));
+      // The session is only in the httpOnly cookie, never echoed in the body.
+      expect(res.body.token).toBeUndefined();
       expect(res.body.user.email).toBe(actor.email);
       expect(res.body.user.password).toBeUndefined();
     });
@@ -320,8 +323,68 @@ describe('Auth (e2e)', () => {
       await http()
         .patch(`${P}/auth/me`)
         .set(auth(a))
-        .send({ email: b.email })
+        .send({ email: b.email, currentPassword: ACTOR_PASSWORD })
         .expect(409);
+    });
+
+    it('400: changing email without currentPassword', async () => {
+      const a = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/auth/me`)
+        .set(auth(a))
+        .send({ email: `new-${a.id}@test.local` })
+        .expect(400);
+    });
+
+    it('400: changing email with a wrong currentPassword', async () => {
+      const a = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/auth/me`)
+        .set(auth(a))
+        .send({ email: `new-${a.id}@test.local`, currentPassword: 'wrong-password' })
+        .expect(400);
+    });
+
+    it('200: email change with password revokes old tokens and returns safe fields only', async () => {
+      const a = await createActor(app, 'CUSTOMER');
+      const res = await http()
+        .patch(`${P}/auth/me`)
+        .set(auth(a))
+        .send({ email: `changed-${a.id}@test.local`, currentPassword: ACTOR_PASSWORD })
+        .expect(200);
+
+      expect(res.body.email).toBe(`changed-${a.id}@test.local`);
+      for (const k of ['password', 'passwordResetToken', 'tokenVersion', 'isSuperAdmin']) {
+        expect(res.body[k]).toBeUndefined();
+      }
+      expect((res.headers['set-cookie'] ?? []).length).toBeGreaterThan(0);
+      // The pre-change token is revoked.
+      await http().get(`${P}/auth/me`).set(auth(a)).expect(401);
+    });
+
+    it('200: resending the unchanged email needs no password', async () => {
+      const a = await createActor(app, 'CUSTOMER');
+      await http()
+        .patch(`${P}/auth/me`)
+        .set(auth(a))
+        .send({ name: 'Same Email', email: a.email })
+        .expect(200);
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // POST /auth/logout
+  // ---------------------------------------------------------------
+  describe('POST /auth/logout (server-side revocation)', () => {
+    it('revokes the presented token', async () => {
+      const a = await createActor(app, 'CUSTOMER', { tokenVersion: 0 });
+      await http().get(`${P}/auth/me`).set(auth(a)).expect(200);
+      await http().post(`${P}/auth/logout`).set(auth(a)).expect(200);
+      await http().get(`${P}/auth/me`).set(auth(a)).expect(401);
+    });
+
+    it('still succeeds without any token', async () => {
+      await http().post(`${P}/auth/logout`).expect(200);
     });
   });
 

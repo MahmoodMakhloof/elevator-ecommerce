@@ -1417,9 +1417,90 @@ export class CommissionService {
     return byTrader;
   }
 
-  /** The platform-owes-the-supplier amount that can be paid out now (≥ 0). */
-  private payableNow(balance: any, cabinContribution: Decimal | undefined): Decimal {
-    const nonCabin = toDecimal(balance ?? 0).minus(cabinContribution ?? 0);
+  /** Days a sub-order's held-money payable waits for the customer's acknowledgement. */
+  static readonly SUPPLIER_PAYABLE_HOLD_DAYS = 7;
+
+  /**
+   * Held-money payables (DEPOSIT_PAYABLE) of marketplace sub-orders that are
+   * not yet releasable to the supplier, per trader (a positive amount).
+   *
+   * accrueSubOrderInTx books the payable the moment a sub-order reads
+   * DELIVERED — and a supplier can mark their own sub-order DELIVERED. On a
+   * prepaid order (deposit or full bank transfer) that would let a supplier
+   * self-report a delivery and be paid out the customer's money straight away.
+   * The ledger entry is still booked (the balance stays the single source of
+   * truth); only payout eligibility waits until either
+   *   - the customer acknowledged the delivery note (CLIENT_ACK), or an admin
+   *     confirmed it (ADMIN_OVERRIDE), or
+   *   - SUPPLIER_PAYABLE_HOLD_DAYS passed since deliveredAt.
+   * Net of any DEPOSIT_PAYABLE_REVERSED already booked by a return. COD cash
+   * the supplier collected at the door never produces a payable, so it is
+   * unaffected.
+   */
+  private async unreleasedSubOrderPayables(
+    client: Prisma.TransactionClient | PrismaService,
+    traderIds?: string[],
+    now: Date = new Date(),
+  ): Promise<Map<string, Decimal>> {
+    const cutoff = new Date(
+      now.getTime() - CommissionService.SUPPLIER_PAYABLE_HOLD_DAYS * 24 * 60 * 60 * 1000,
+    );
+    const entries = await client.commissionLedgerEntry.findMany({
+      where: {
+        entryType: { in: ['DEPOSIT_PAYABLE', 'DEPOSIT_PAYABLE_REVERSED'] },
+        ...(traderIds ? { traderId: { in: traderIds } } : {}),
+        commissionRecord: {
+          subOrderId: { not: null },
+          subOrder: { OR: [{ deliveredAt: null }, { deliveredAt: { gt: cutoff } }] },
+        },
+      },
+      select: {
+        traderId: true,
+        amount: true,
+        commissionRecordId: true,
+        commissionRecord: {
+          select: {
+            subOrder: {
+              select: { deliveryNote: { select: { confirmationType: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    const netByRecord = new Map<string, { traderId: string; net: Decimal }>();
+    for (const entry of entries) {
+      const type = entry.commissionRecord?.subOrder?.deliveryNote?.confirmationType;
+      if (type === 'CLIENT_ACK' || type === 'ADMIN_OVERRIDE') continue;
+      const key = entry.commissionRecordId as string;
+      const current = netByRecord.get(key) ?? { traderId: entry.traderId, net: toDecimal(0) };
+      current.net = current.net.plus(toDecimal(entry.amount));
+      netByRecord.set(key, current);
+    }
+
+    const byTrader = new Map<string, Decimal>();
+    for (const { traderId, net } of netByRecord.values()) {
+      // Payables are booked negative; a fully reversed one nets to ≥ 0.
+      const held = Decimal.max(net.negated(), 0);
+      if (lte(held, 0)) continue;
+      byTrader.set(traderId, (byTrader.get(traderId) ?? toDecimal(0)).plus(held));
+    }
+    return byTrader;
+  }
+
+  /**
+   * The platform-owes-the-supplier amount that can be paid out now (≥ 0):
+   * the balance without cabin escrow (settled per order) and with the
+   * not-yet-released sub-order payables added back.
+   */
+  private payableNow(
+    balance: any,
+    cabinContribution: Decimal | undefined,
+    unreleasedHeld?: Decimal,
+  ): Decimal {
+    const nonCabin = toDecimal(balance ?? 0)
+      .minus(cabinContribution ?? 0)
+      .plus(unreleasedHeld ?? 0);
     return round2(Decimal.max(nonCabin.negated(), 0));
   }
 
@@ -1447,9 +1528,18 @@ export class CommissionService {
       },
     });
 
+    const onHold = await this.unreleasedSubOrderPayables(
+      this.prisma,
+      traders.map((t) => t.id),
+    );
+
     const rows = [];
     for (const trader of traders) {
-      const payable = this.payableNow(trader.commissionBalance, cabin.get(trader.id));
+      const payable = this.payableNow(
+        trader.commissionBalance,
+        cabin.get(trader.id),
+        onHold.get(trader.id),
+      );
       if (lte(payable, 0)) continue;
       const lastPayout = await this.prisma.commissionLedgerEntry.findFirst({
         where: { traderId: trader.id, entryType: 'PAYOUT' },
@@ -1464,6 +1554,7 @@ export class CommissionService {
         isCabinManufacturer: trader.isCabinManufacturer,
         balance: toNumber(round2(toDecimal(trader.commissionBalance))),
         cabinEscrowPending: toNumber(round2((cabin.get(trader.id) ?? toDecimal(0)).negated())),
+        heldPendingDeliveryAck: toNumber(round2(onHold.get(trader.id) ?? toDecimal(0))),
         payableNow: toNumber(payable),
         lastPayout: lastPayout
           ? {
@@ -1530,7 +1621,12 @@ export class CommissionService {
         select: { commissionBalance: true },
       });
       const cabin = await this.cabinEscrowContribution(tx, [traderId]);
-      const payable = this.payableNow(fresh.commissionBalance, cabin.get(traderId));
+      const onHold = await this.unreleasedSubOrderPayables(tx, [traderId]);
+      const payable = this.payableNow(
+        fresh.commissionBalance,
+        cabin.get(traderId),
+        onHold.get(traderId),
+      );
       if (lte(payable, 0)) {
         throw new BadRequestException('The platform owes this supplier nothing right now');
       }

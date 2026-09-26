@@ -13,11 +13,17 @@ import type {
   WallId,
 } from "@/lib/cabin/types";
 import {
+  copRange,
+  copSlot,
+  COP_WIDTH_MM,
+  defaultCopPlacement,
   doorRange,
   findDoorSlot,
+  fitCop,
   fitDoors,
   MIN_DOOR_WIDTH_MM,
   wallLengthMm,
+  type CopPlacement,
 } from "@/lib/cabin/geometry";
 
 /**
@@ -79,6 +85,11 @@ interface CabinDesignState {
   doors: DoorPlacement[];
   /** groupId -> selected optionIds. MULTI groups may hold more than one. */
   selections: Record<string, string[]>;
+  /**
+   * Where the control panel sits. Always kept buildable: every door or size
+   * change re-seats it (see `fitCop`), so it is null only with no door.
+   */
+  cop: CopPlacement | null;
 
   quote: CabinQuote | null;
   quoteLoading: boolean;
@@ -104,6 +115,13 @@ interface CabinDesignState {
   selectDoor: (id: string | null) => void;
   removeDoor: (id: string) => void;
   toggleOption: (groupId: string, optionId: string) => void;
+  /** Moves the panel to another wall, as central as it fits; false when that wall is full. */
+  setCopWall: (wall: WallId) => boolean;
+  moveCop: (offsetMm: number) => void;
+  /** Puts the panel back in the usual spot beside the first door. */
+  resetCop: () => void;
+  /** Re-seat the panel after the doors or the cabin changed. */
+  reseatCop: () => void;
   reset: () => void;
 
   refreshQuote: () => Promise<void>;
@@ -127,6 +145,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       dimensions: { ...DEFAULT_DIMENSIONS },
       doors: [],
       selections: {},
+      cop: null,
 
       quote: null,
       quoteLoading: false,
@@ -163,6 +182,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
               get().dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
             );
           }
+          // A design saved before the panel existed comes back without one.
+          get().reseatCop();
           get().scheduleQuote();
         } catch (e: any) {
           set({
@@ -215,6 +236,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           ),
           selectedDoorId: null,
           armedWall: null,
+          cop: null,
         });
 
         if (get().doors.length === 0) {
@@ -223,6 +245,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
           );
         }
+        get().reseatCop();
         get().scheduleQuote();
       },
 
@@ -252,6 +275,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             ? get().selectedDoorId
             : null,
         });
+        get().reseatCop();
         get().scheduleQuote();
       },
 
@@ -278,6 +302,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           armedWall: null,
           selectedDoorId: door.id,
         });
+        get().reseatCop();
         get().scheduleQuote();
         return true;
       },
@@ -301,6 +326,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             return { ...d, offsetMm: Math.max(start, next) };
           }),
         });
+        get().reseatCop();
         get().scheduleQuote(); // Server validation also depends on placement.
       },
 
@@ -321,6 +347,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           doors: doors.map((d) => (d.id === id ? { ...d, wall, ...slot } : d)),
           selectedDoorId: id,
         });
+        get().reseatCop();
         get().scheduleQuote();
         return true;
       },
@@ -349,6 +376,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             };
           }),
         });
+        get().reseatCop();
         get().scheduleQuote();
       },
 
@@ -359,6 +387,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           doors: s.doors.filter((d) => d.id !== id),
           selectedDoorId: s.selectedDoorId === id ? null : s.selectedDoorId,
         }));
+        get().reseatCop();
         get().scheduleQuote();
       },
 
@@ -386,6 +415,34 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         get().scheduleQuote();
       },
 
+      setCopWall: (wall) => {
+        const { cop, doors, dimensions } = get();
+        if (cop?.wall === wall) return true;
+        const slot = copSlot(wall, wallLengthMm(wall, dimensions) / 2, doors, dimensions);
+        if (!slot) return false;
+        set({ cop: slot });
+        return true;
+      },
+
+      moveCop: (offsetMm) => {
+        const { cop, doors, dimensions } = get();
+        if (!cop) return;
+        const range = copRange(cop, doors, dimensions);
+        if (!range) return;
+        const next = Math.min(Math.max(offsetMm, range[0]), range[1] - COP_WIDTH_MM);
+        set({ cop: { ...cop, offsetMm: Math.round(next) } });
+      },
+
+      resetCop: () => {
+        const { doors, dimensions } = get();
+        set({ cop: defaultCopPlacement(doors, dimensions) });
+      },
+
+      reseatCop: () => {
+        const { cop, doors, dimensions } = get();
+        set({ cop: fitCop(cop, doors, dimensions) });
+      },
+
       reset: () => {
         if (quoteTimer) clearTimeout(quoteTimer);
         quoteRun += 1;
@@ -394,6 +451,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           dimensions: { ...DEFAULT_DIMENSIONS },
           doors: [],
           selections: {},
+          cop: null,
           quote: null,
           quoteError: null,
           quoteLoading: false,
@@ -459,6 +517,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           depthMm: s.dimensions.depthMm,
           heightMm: s.dimensions.heightMm,
           doorPlacements: s.doors.map(({ id, ...rest }) => rest),
+          ...(s.cop ? { copPlacement: s.cop } : {}),
           optionIds: s.selectedOptionIds(),
           ...(s.modelId ? { modelId: s.modelId } : {}),
         };
@@ -509,6 +568,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         dimensions: s.dimensions,
         doors: s.doors,
         selections: s.selections,
+        cop: s.cop,
       }),
     },
   ),

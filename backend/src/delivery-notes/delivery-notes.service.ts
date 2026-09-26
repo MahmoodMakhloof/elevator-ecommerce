@@ -16,7 +16,7 @@ import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
-import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
+import { toCustomerSafe } from "../sub-orders/customer-view.util";
 import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
@@ -131,12 +131,19 @@ export class DeliveryNotesService {
    */
   private redactDeliveryNoteForCustomer<T extends { deliveredBy?: string | null; commissionRecord?: unknown }>(
     note: T
-  ): Omit<T, "deliveredBy" | "commissionRecord"> {
+  ): Omit<T, "deliveredBy" | "commissionRecord" | "confirmedBy" | "notes" | "commissionRecordId"> {
+    // toCustomerSafe also drops the assignment trail / rejection reasons of the
+    // embedded sub-order. `confirmedBy` is a supplier/admin user id when the
+    // note was confirmed on the supplier side, and `notes` is supplier/admin
+    // free text — neither belongs in the customer's copy.
     const {
       deliveredBy: _deliveredBy,
       commissionRecord: _commissionRecord,
+      commissionRecordId: _commissionRecordId,
+      confirmedBy: _confirmedBy,
+      notes: _notes,
       ...rest
-    } = stripInternalCostFields(stripSupplierIdentity(note)) as T;
+    } = toCustomerSafe(note) as any;
     return rest;
   }
 
@@ -544,6 +551,23 @@ export class DeliveryNotesService {
 
     // ✅ Validate status
     if (deliveryNote.status === DeliveryNoteStatus.CONFIRMED) {
+      // The supplier (VENDOR_CLICK) or the timeout (AUTO) may have confirmed
+      // first. The customer's acknowledgement still matters: it is what
+      // releases the supplier's held-money payable for payout early
+      // (CommissionService.unreleasedSubOrderPayables), so record it instead
+      // of refusing. confirmedAt/confirmedBy keep the original confirmation.
+      if (
+        confirmationType === DeliveryConfirmationType.CLIENT_ACK &&
+        caller.role === "CUSTOMER" &&
+        deliveryNote.confirmationType !== DeliveryConfirmationType.CLIENT_ACK &&
+        deliveryNote.confirmationType !== DeliveryConfirmationType.ADMIN_OVERRIDE
+      ) {
+        const updatedNote = await this.prisma.deliveryNote.update({
+          where: { id: deliveryNoteId },
+          data: { confirmationType: DeliveryConfirmationType.CLIENT_ACK },
+        });
+        return { updatedNote, commissionRecord: null as any };
+      }
       throw new BadRequestException("Delivery already confirmed");
     }
 
@@ -1424,7 +1448,7 @@ export class DeliveryNotesService {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>إذن تسليم - ${deliveryNote.deliveryNoteNumber}</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js" integrity="sha384-tOUygabpHGzWXpKv3qJM5f9tSgU6p5f4ooCayrNDwzm3/3/CDMzgHMLQZiMMGghV" crossorigin="anonymous"></script>
   <style>
     :root {
       --primary: #16213F; /* Deep Midnight Blue - Formal */ /* Montra navy */
@@ -1686,9 +1710,9 @@ export class DeliveryNotesService {
     <header class="header">
       <div class="header-branding">
         ${logoHtml}
-        <div class="company-title">${companyInfo.name}</div>
+        <div class="company-title">${escapeHtml(companyInfo.name)}</div>
         <div class="info-sub" style="margin-top:5px;">
-          ${companyInfo.phone ? `${companyInfo.phone} &bull; ` : ''} ${companyInfo.email || ''}
+          ${companyInfo.phone ? `${escapeHtml(companyInfo.phone)} &bull; ` : ''} ${escapeHtml(companyInfo.email || '')}
         </div>
       </div>
 
@@ -1709,7 +1733,7 @@ export class DeliveryNotesService {
         <div class="info-content">
           <p><strong>${escapeHtml(customerDetails.name || (order.user ? order.user.name : "غير متوفر"))}</strong></p>
           <p class="info-sub">${escapeHtml(customerDetails.phone || (order.user ? order.user.phone : ""))}</p>
-          <p class="info-sub">${escapeHtml(customerDetails.email || (order.user ? order.user.email : ""))}</p>
+          ${audience === "CUSTOMER" ? `<p class="info-sub">${escapeHtml(customerDetails.email || (order.user ? order.user.email : ""))}</p>` : ""}
           <p style="margin-top: 8px; font-size: 12px;">
             ${escapeHtml(customerDetails.address || formatAddress(order.shippingAddress) || "غير متوفر")}
           </p>
@@ -1767,7 +1791,7 @@ export class DeliveryNotesService {
       </div>
     </div>
 
-    ${deliveryNote.notes ? `
+    ${deliveryNote.notes && audience !== "CUSTOMER" ? `
     <div class="footer-layout">
       <div class="notes-section">
         <div class="notes-title">ملاحظات:</div>
@@ -1781,8 +1805,8 @@ export class DeliveryNotesService {
     <div class="document-footer">
       <svg id="barcode"></svg>
       <div class="footer-info">
-        <p>${companyInfo.address || ''}</p>
-        <p>تم إصدار هذا المستند إلكترونياً من خلال نظام ${companyInfo.name}</p>
+        <p>${escapeHtml(companyInfo.address || '')}</p>
+        <p>تم إصدار هذا المستند إلكترونياً من خلال نظام ${escapeHtml(companyInfo.name)}</p>
       </div>
     </div>
 
@@ -1937,7 +1961,7 @@ export class DeliveryNotesService {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>إذن تسليم - ${deliveryNote.deliveryNoteNumber}</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js" integrity="sha384-tOUygabpHGzWXpKv3qJM5f9tSgU6p5f4ooCayrNDwzm3/3/CDMzgHMLQZiMMGghV" crossorigin="anonymous"></script>
   <style>
     :root {
       --primary: #16213F; /* Montra navy */
@@ -2161,9 +2185,9 @@ export class DeliveryNotesService {
     <header class="header">
       <div class="header-branding">
         ${logoHtml}
-        <div class="company-title">${companyInfo.name}</div>
+        <div class="company-title">${escapeHtml(companyInfo.name)}</div>
         <div class="info-sub" style="margin-top:5px;">
-          ${companyInfo.phone ? `${companyInfo.phone} &bull; ` : ''} ${companyInfo.email || ''}
+          ${companyInfo.phone ? `${escapeHtml(companyInfo.phone)} &bull; ` : ''} ${escapeHtml(companyInfo.email || '')}
         </div>
       </div>
 
@@ -2185,7 +2209,7 @@ export class DeliveryNotesService {
         <div class="info-content">
           <p><strong>${escapeHtml(customerDetails.name || (projectOrder.user ? projectOrder.user.name : "غير متوفر"))}</strong></p>
           <p class="info-sub">${escapeHtml(customerDetails.phone || (projectOrder.user ? projectOrder.user.phone : ""))}</p>
-          <p class="info-sub">${escapeHtml(customerDetails.email || (projectOrder.user ? projectOrder.user.email : ""))}</p>
+          ${audience === "CUSTOMER" ? `<p class="info-sub">${escapeHtml(customerDetails.email || (projectOrder.user ? projectOrder.user.email : ""))}</p>` : ""}
           <p style="margin-top: 8px; font-size: 12px;">
             ${escapeHtml(customerDetails.address || formatAddress(projectOrder.shippingAddress) || "غير متوفر")}
           </p>
@@ -2243,11 +2267,11 @@ export class DeliveryNotesService {
       </div>
     </div>
 
-    ${deliveryNote.notes ? `
+    ${deliveryNote.notes && audience !== "CUSTOMER" ? `
     <div class="notes-section">
       <div class="notes-title">ملاحظات:</div>
       <div class="notes-text">
-        ${deliveryNote.notes}
+        ${escapeHtml(deliveryNote.notes)}
       </div>
     </div>
     ` : ''}
@@ -2255,8 +2279,8 @@ export class DeliveryNotesService {
     <div class="document-footer">
       <svg id="barcode"></svg>
       <div class="footer-info">
-        <p>${companyInfo.address || ''}</p>
-        <p>تم إصدار هذا المستند إلكترونياً من خلال نظام ${companyInfo.name}</p>
+        <p>${escapeHtml(companyInfo.address || '')}</p>
+        <p>تم إصدار هذا المستند إلكترونياً من خلال نظام ${escapeHtml(companyInfo.name)}</p>
       </div>
     </div>
 

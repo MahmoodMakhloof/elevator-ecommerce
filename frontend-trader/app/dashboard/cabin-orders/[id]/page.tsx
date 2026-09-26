@@ -457,6 +457,7 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
   const n = (v: number) => formatNumber(v, locale);
   const groups = groupLines(order.design?.lines ?? [], t, locale);
   const doors = order.design?.doorPlacements ?? [];
+  const cop = order.design?.copPlacement ?? null;
   const wallLabel = (wall: string) => (t.cabin.walls as Record<string, string>)[wall] ?? wall;
 
   return (
@@ -488,6 +489,19 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
               </li>
             ))}
           </ol>
+        </div>
+      ) : null}
+
+      {cop ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{d.copPlacement}</h3>
+          <p className="rounded bg-surface px-3 py-2 text-sm text-foreground/90">
+            {interpolate(d.copPlacementValue, {
+              wall: wallLabel(cop.wall),
+              offset: n(cop.offsetMm),
+              width: n(cop.widthMm),
+            })}
+          </p>
         </div>
       ) : null}
 

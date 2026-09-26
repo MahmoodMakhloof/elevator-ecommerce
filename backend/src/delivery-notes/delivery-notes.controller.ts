@@ -20,6 +20,14 @@ import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
 import { DeliveryNoteStatus, DeliveryConfirmationType } from "@prisma/client";
+import {
+  AcknowledgeDeliveryNoteDto,
+  AdminOverrideDeliveryNoteDto,
+  AutoConfirmDeliveryNotesDto,
+  ConfirmDeliveryNoteDto,
+  CreateDeliveryNoteDto,
+  RejectDeliveryNoteDto,
+} from "./dto/delivery-note.dto";
 
 @ApiTags("Delivery Notes")
 @Controller("delivery-notes")
@@ -42,7 +50,7 @@ export class DeliveryNotesController {
   async createDeliveryNote(
     @Param("subOrderId", ParseUUIDPipe) subOrderId: string,
     @CurrentUser() user: any,
-    @Body() body?: { notes?: string }
+    @Body() body?: CreateDeliveryNoteDto
   ) {
     const trader = await this.prisma.traderProfile.findUnique({
       where: { userId: user.id },
@@ -75,7 +83,7 @@ export class DeliveryNotesController {
   async confirmDelivery(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
-    @Body() body: { confirmationType?: DeliveryConfirmationType; notes?: string }
+    @Body() body: ConfirmDeliveryNoteDto
   ) {
     // Validate access
     if (user.role === "TRADER") {
@@ -93,14 +101,20 @@ export class DeliveryNotesController {
       }
     }
 
+    // A supplier's confirmation is always VENDOR_CLICK — the client-supplied
+    // type is honoured for admins only, so a trader can never pass off their
+    // own click as the customer's acknowledgement (CLIENT_ACK) or an admin
+    // decision (ADMIN_OVERRIDE).
     const confirmationType =
-      body.confirmationType || DeliveryConfirmationType.VENDOR_CLICK;
+      user.role === "ADMIN"
+        ? body?.confirmationType || DeliveryConfirmationType.VENDOR_CLICK
+        : DeliveryConfirmationType.VENDOR_CLICK;
 
     const result = await this.deliveryNotesService.confirmDelivery(
       id,
       confirmationType,
       { id: user.id, role: user.role },
-      body.notes
+      body?.notes
     );
     if (user.role === "TRADER") {
       // The supplier learns the note is confirmed, not the platform's margin.
@@ -124,7 +138,7 @@ export class DeliveryNotesController {
   async rejectDelivery(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
-    @Body() body: { reason: string }
+    @Body() body: RejectDeliveryNoteDto
   ) {
     return this.deliveryNotesService.rejectDelivery(
       id,
@@ -215,7 +229,7 @@ export class DeliveryNotesController {
   async acknowledgeDelivery(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
-    @Body() body?: { feedback?: string }
+    @Body() body?: AcknowledgeDeliveryNoteDto
   ) {
     // Validate client owns the order
     const deliveryNote = await this.deliveryNotesService.getDeliveryNote(id);
@@ -227,11 +241,16 @@ export class DeliveryNotesController {
       throw new NotFoundException("Delivery note not found or access denied");
     }
 
-    return this.deliveryNotesService.confirmDelivery(
+    await this.deliveryNotesService.confirmDelivery(
       id,
       DeliveryConfirmationType.CLIENT_ACK,
       { id: user.id, role: user.role },
       body?.feedback
+    );
+    // The customer gets their own delivery-note view back — never the raw
+    // note or the commission record (the platform's margin on this delivery).
+    return this.deliveryNotesService.toCustomerDeliveryNoteView(
+      await this.deliveryNotesService.getDeliveryNote(id)
     );
   }
 
@@ -268,11 +287,7 @@ export class DeliveryNotesController {
   async adminOverride(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
-    @Body() body: {
-      status: DeliveryNoteStatus;
-      confirmationType?: DeliveryConfirmationType;
-      reason: string;
-    }
+    @Body() body: AdminOverrideDeliveryNoteDto
   ) {
     if (body.status === DeliveryNoteStatus.CONFIRMED) {
       return this.deliveryNotesService.confirmDelivery(
@@ -293,7 +308,7 @@ export class DeliveryNotesController {
   @ApiOperation({ summary: "Trigger auto-confirmation for pending deliveries" })
   @ApiResponse({ status: 200, description: "Auto-confirmation triggered" })
   async autoConfirm(
-    @Body() body?: { timeoutHours?: number }
+    @Body() body?: AutoConfirmDeliveryNotesDto
   ) {
     return this.deliveryNotesService.autoConfirmPendingDeliveries(
       body?.timeoutHours || 48

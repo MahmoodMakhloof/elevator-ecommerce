@@ -4,7 +4,8 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
-import { AdminListingsService, ListingReviewAction } from "./admin-listings.service";
+import { AdminListingsService } from "./admin-listings.service";
+import { ListingReviewDto } from "./dto/admin-bodies.dto";
 
 @ApiTags("admin/listings")
 @Controller("admin/listings")
@@ -25,7 +26,7 @@ export class AdminListingsController {
   review(
     @CurrentUser("id") adminUserId: string,
     @Param("id") id: string,
-    @Body() body: { action: ListingReviewAction }
+    @Body() body: ListingReviewDto
   ) {
     return this.adminListingsService.review(adminUserId, id, body.action);
   }

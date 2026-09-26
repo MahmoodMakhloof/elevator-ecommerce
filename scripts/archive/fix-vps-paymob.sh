@@ -1,6 +1,6 @@
 #!/bin/bash
 # Quick fix to add PAYMOB to paymentMethod enum on VPS
-# Run: ssh root@158.220.116.112 'bash -s' < fix-vps-paymob.sh
+# Run: ssh root@<VPS_IP> 'bash -s' < fix-vps-paymob.sh
 
 set -e
 

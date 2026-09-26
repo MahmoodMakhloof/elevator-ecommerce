@@ -1,18 +1,21 @@
-FROM node:20 AS deps
+FROM node:22.23.3-bookworm AS deps
 WORKDIR /app
 # Puppeteer's Chromium is provided as an OS package in the runner stage, so skip
 # the (large) bundled browser download during dependency install.
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package.json package-lock.json* ./
+# xlsx is vendored (SheetJS publishes it on its own CDN, not npm) so builds do
+# not depend on cdn.sheetjs.com being reachable.
+COPY vendor ./vendor
 RUN npm ci --omit=dev
 
-FROM node:20 AS builder
+FROM node:22.23.3-bookworm AS builder
 WORKDIR /app
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY . .
 RUN npm ci && npx prisma generate && npm run build
 
-FROM node:20-slim AS runner
+FROM node:22.23.3-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 # Chromium + fonts for server-side PDF rendering (invoices / commission invoices).

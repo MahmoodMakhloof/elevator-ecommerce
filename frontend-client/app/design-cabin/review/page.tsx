@@ -30,6 +30,7 @@ export default function ReviewCabinPage() {
   const refreshQuote = useCabinDesignStore((s) => s.refreshQuote);
   const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
   const buildInput = useCabinDesignStore((s) => s.buildInput);
+  const cop = useCabinDesignStore((s) => s.cop);
   const validate = useCabinDesignStore((s) => s.validate);
   const reset = useCabinDesignStore((s) => s.reset);
 
@@ -57,6 +58,7 @@ export default function ReviewCabinPage() {
     return {
       dimensions,
       doors,
+      cop,
       currency: quote.currency,
       rows: quote.lines.map((line) => ({
         groupCode: line.groupCode,
@@ -67,7 +69,7 @@ export default function ReviewCabinPage() {
         amount: line.amount,
       })),
     };
-  }, [quote, dimensions, doors]);
+  }, [quote, dimensions, doors, cop]);
 
   const handleSubmit = async () => {
     if (!user) {

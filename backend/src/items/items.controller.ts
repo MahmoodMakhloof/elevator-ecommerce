@@ -25,6 +25,7 @@ import { ItemsService } from './items.service';
 import { ItemsAdminService } from './items-admin.service';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
+import { ImportItemsBodyDto, UpdateMinStockDto } from './dto/items-bodies.dto';
 import { SearchItemsDto } from './dto/search-items.dto';
 import { BulkItemsDto } from './dto/bulk-items.dto';
 import { ExportItemsDto } from './dto/export-items.dto';
@@ -121,12 +122,12 @@ export class ItemsController {
   import(
     @CurrentUser('id') adminUserId: string,
     @UploadedFile() file: Express.Multer.File,
-    @Body('dryRun') dryRun: string,
+    @Body() body: ImportItemsBodyDto,
   ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
-    return this.catalogIo.import(adminUserId, file.buffer, dryRun === 'true');
+    return this.catalogIo.import(adminUserId, file.buffer, body?.dryRun === 'true');
   }
 
   @Get(':id')
@@ -160,7 +161,7 @@ export class ItemsController {
   updateMinStock(
     @CurrentUser('id') userId: string,
     @Param('id') id: string,
-    @Body() body: { minStock: number },
+    @Body() body: UpdateMinStockDto,
   ) {
     return this.itemsService.update(userId, id, { minStock: body.minStock });
   }

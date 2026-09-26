@@ -109,7 +109,26 @@ describe('Superadmin purge — a staff user who acted on other people’s record
     await app.close();
   });
 
+  it('refuses to purge an ACTIVE admin — they must be deactivated first', async () => {
+    await request(app.getHttpServer())
+      .post(`${P}/superadmin/purge/preview`)
+      .set(auth(superadmin))
+      .send({ kind: 'USER', id: sub.adminId, mode: 'PURGE' })
+      .expect(400);
+  });
+
+  it('refuses to purge a superadmin (including yourself)', async () => {
+    await request(app.getHttpServer())
+      .post(`${P}/superadmin/purge/preview`)
+      .set(auth(superadmin))
+      .send({ kind: 'USER', id: superadmin.id, mode: 'PURGE' })
+      .expect(400);
+  });
+
   it('warns that this user is named in an audit trail on records that will survive', async () => {
+    // Admins are deactivated under Superadmin → Admins before a purge.
+    await prisma.user.update({ where: { id: sub.adminId }, data: { isActive: false } });
+
     const res = await request(app.getHttpServer())
       .post(`${P}/superadmin/purge/preview`)
       .set(auth(superadmin))

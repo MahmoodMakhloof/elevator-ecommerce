@@ -275,6 +275,26 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
 
     // ─────────────────────────── admin payouts ───────────────────────────
 
+    it('holds prepaid money until the customer acknowledges or the 7-day window passes', async () => {
+      // Owner decision (2026-09-25 audit): a supplier self-marking DELIVERED on
+      // a prepaid order must not unlock the customer's money on the spot.
+      const held = await http().get(`${P}/admin/commissions/supplier-payables`).set(auth(admin)).expect(200);
+      const heldRow = held.body.find((r: any) => r.traderId === traderA.traderProfileId);
+      expect(heldRow?.payableNow ?? 0).toBeLessThan(1190);
+      await http()
+        .post(`${P}/admin/commissions/traders/${traderA.traderProfileId}/payouts`)
+        .set(auth(admin))
+        .send({ reference: 'TRX-TOO-EARLY', method: 'BANK_TRANSFER' })
+        .expect(400);
+
+      // The hold window elapses.
+      const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+      await prisma.subOrder.updateMany({
+        where: { traderId: traderA.traderProfileId!, status: 'DELIVERED' },
+        data: { deliveredAt: eightDaysAgo },
+      });
+    });
+
     it('admin supplier-payables lists what the platform owes; suppliers cannot see it', async () => {
       await http().get(`${P}/admin/commissions/supplier-payables`).set(auth(traderA)).expect(403);
       const res = await http().get(`${P}/admin/commissions/supplier-payables`).set(auth(admin)).expect(200);

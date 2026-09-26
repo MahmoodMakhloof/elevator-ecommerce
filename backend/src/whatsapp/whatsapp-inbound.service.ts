@@ -16,6 +16,7 @@ export type InboundOutcome =
   | 'duplicate'
   | 'linked'
   | 'link-invalid'
+  | 'link-locked'
   | 'opted-out'
   | 'human'
   | 'handoff'
@@ -24,6 +25,18 @@ export type InboundOutcome =
   | 'bot';
 
 const MEDIA_NOTICE_WINDOW_MS = 3_600_000;
+
+/** Same bound as a web chat turn (ChatTurnDto.text): nothing longer reaches the DB or the LLM. */
+export const WA_INBOUND_MAX_CHARS = 2000;
+
+/** Cut to `max` UTF-16 units without leaving half a surrogate pair at the end. */
+function truncateText(s: string, max: number): string {
+  if (s.length <= max) return s;
+  let cut = s.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
+  return cut;
+}
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
@@ -103,7 +116,7 @@ export class WhatsAppInboundService {
     const chatId: string = p.from;
     if (!isSupportedChat(chatId)) return 'ignored';
 
-    const text = typeof p.body === 'string' ? p.body.trim() : '';
+    const text = truncateText(typeof p.body === 'string' ? p.body.trim() : '', WA_INBOUND_MAX_CHARS);
     const isMedia = !!p.hasMedia && !text;
     if (!text && !isMedia) return 'ignored';
 
@@ -158,6 +171,10 @@ export class WhatsAppInboundService {
       if (res.ok) {
         await reply(WA_TEXT.linkConfirmed(res.companyName));
         return 'linked';
+      }
+      if ('locked' in res && res.locked) {
+        await reply(WA_TEXT.linkLocked);
+        return 'link-locked';
       }
       await reply(WA_TEXT.linkInvalid);
       return 'link-invalid';

@@ -1,6 +1,9 @@
-import { Controller, Get } from "@nestjs/common";
-import { ApiTags, ApiOperation } from "@nestjs/swagger";
+import { Controller, Get, UseGuards } from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Public } from "../common/decorators/public.decorator";
+import { Roles } from "../common/decorators/roles.decorator";
+import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../common/guards/roles.guard";
 import { MailService } from "../common/mail/mail.service";
 
 @ApiTags("health")
@@ -12,40 +15,21 @@ export class HealthController {
   @Get("health")
   @ApiOperation({ summary: "Health check endpoint" })
   healthCheck() {
-    return {
-      status: "ok",
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      environment: process.env.NODE_ENV || "development",
-    };
+    // Liveness only. Uptime and NODE_ENV are reconnaissance for an attacker
+    // (restart timing, whether debug paths are on) and no probe needs them.
+    return { status: "ok" };
   }
 
   @Public()
   @Get("api/v1/health")
   @ApiOperation({ summary: "API v1 health check" })
   apiHealthCheck() {
-    return {
-      status: "ok",
-      version: "1.0",
-      timestamp: new Date().toISOString(),
-    };
+    return { status: "ok", version: "1.0" };
   }
 
-  /**
-   * Deeper than /health: reports whether the things the app silently depends
-   * on are actually wired. Public, like the other probes, and deliberately
-   * value-free — it says WHICH check failed and which variable to set, never
-   * the configured values.
-   */
-  @Public()
-  @Get("health/readiness")
-  @ApiOperation({
-    summary: "Readiness probe — flags dependencies that are unconfigured",
-  })
-  readiness() {
+  private checks() {
     const emailOk = this.mail.isConfigured;
-
-    const checks = {
+    return {
       email: {
         ok: emailOk,
         ...(emailOk
@@ -58,11 +42,37 @@ export class HealthController {
             }),
       },
     };
+  }
 
-    const status = Object.values(checks).every((c) => c.ok) ? "ok" : "degraded";
-
+  /**
+   * Deeper than /health: whether the things the app silently depends on are
+   * actually wired. The public answer is only ok/degraded so a monitor can
+   * alert on it without telling the world which config is missing; the
+   * per-check detail is admin-only at /health/readiness/details.
+   */
+  @Public()
+  @Get("health/readiness")
+  @ApiOperation({
+    summary: "Readiness probe — ok/degraded (details are admin-only)",
+  })
+  readiness() {
+    const checks = this.checks();
     return {
-      status,
+      status: Object.values(checks).every((c) => c.ok) ? "ok" : "degraded",
+    };
+  }
+
+  @Get("health/readiness/details")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Readiness detail — which dependency is unconfigured (Admin only)",
+  })
+  readinessDetails() {
+    const checks = this.checks();
+    return {
+      status: Object.values(checks).every((c) => c.ok) ? "ok" : "degraded",
       timestamp: new Date().toISOString(),
       checks,
     };

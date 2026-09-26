@@ -79,6 +79,8 @@ export interface CabinOrderDesign {
   dimensions: { widthMm: number; depthMm: number; heightMm: number };
   doorPlacements: CabinDoorPlacement[];
   doorCount: number;
+  /** Where to cut the control panel opening; null on orders placed before it existed. */
+  copPlacement?: CabinDoorPlacement | null;
   lines: CabinDesignLine[];
   estimatedLeadTimeDays: number | null;
 }
@@ -328,8 +330,11 @@ export interface RegisterTraderDto extends RegisterDto {
   whatsapp?: string;
 }
 
+/**
+ * The session travels only in the httpOnly cookie; the JSON body carries no
+ * token, so nothing here can read or persist one.
+ */
 export interface AuthResponse {
-  token: string;
   user: User;
   traderProfile?: TraderProfile;
 }

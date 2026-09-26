@@ -21,6 +21,10 @@ import { htmlToPdf } from "../common/pdf.util";
 import { buildClientInvoiceData, OrderForInvoice } from "./invoice-data.util";
 import { toDecimal } from "../common/money.util";
 import { MailService } from "../common/mail/mail.service";
+import {
+  stripSupplierIdentity,
+  stripInternalCostFields,
+} from "../common/supplier-privacy";
 
 @Injectable()
 export class InvoiceService {
@@ -234,6 +238,14 @@ export class InvoiceService {
         throw new ForbiddenException(
           "You are not authorized to access this invoice"
         );
+      }
+
+      // The order include carries the selected supplier (traderId,
+      // reservedSupplierId) and internal costs (internalSupplierPrice,
+      // adminMargin). Only an ADMIN may see them; every other caller —
+      // customer or trader — gets the invoice with both stripped.
+      if (!isAdmin) {
+        return stripInternalCostFields(stripSupplierIdentity(invoice));
       }
     }
 

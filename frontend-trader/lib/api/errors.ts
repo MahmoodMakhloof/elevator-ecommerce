@@ -45,6 +45,7 @@ const ARABIC = /[؀-ۿ]/;
 const KNOWN_MESSAGES: Array<[RegExp, keyof ErrorsDict]> = [
   [/^invalid credentials$/i, "invalidCredentials"],
   [/current password is incorrect/i, "currentPasswordIncorrect"],
+  [/current password is required/i, "currentPasswordRequired"],
   [/invalid or expired reset token/i, "invalidResetToken"],
   [/(already exists|already in use)/i, "emailInUse"],
   [/account (is )?(inactive|disabled|deactivated|suspended)/i, "accountInactive"],

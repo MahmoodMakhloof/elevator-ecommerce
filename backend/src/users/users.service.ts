@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaveAddressDto } from './dto/save-address.dto';
 import { UserRole } from '@prisma/client';
@@ -118,6 +118,21 @@ export class UsersService {
     if (user.role === UserRole.ADMIN || data.role === UserRole.ADMIN) {
       throw new ForbiddenException(
         'Admin accounts are managed by a superadmin under Superadmin → Admins',
+      );
+    }
+
+    // Suppliers and cabin factories carry a TraderProfile that this endpoint
+    // neither creates nor removes. Flipping the role here would leave a
+    // TRADER with no profile (broken portal) or a CUSTOMER still owning one.
+    // Those accounts are created through their own admin flows.
+    const PROFILE_ROLES: string[] = [UserRole.TRADER, UserRole.CABIN_MANUFACTURER];
+    if (
+      data.role &&
+      data.role !== user.role &&
+      (PROFILE_ROLES.includes(user.role) || PROFILE_ROLES.includes(data.role))
+    ) {
+      throw new BadRequestException(
+        'Supplier and cabin-manufacturer roles cannot be switched here; create the account through its own admin flow',
       );
     }
 

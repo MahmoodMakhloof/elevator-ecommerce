@@ -17,8 +17,15 @@ describe("HealthController readiness", () => {
   const withMail = (isConfigured: boolean) =>
     new HealthController({ isConfigured } as any);
 
-  it("reports degraded when SMTP is not configured", () => {
+  it("public readiness says only ok/degraded — never which config is missing", () => {
     const result = withMail(false).readiness();
+
+    expect(result).toEqual({ status: "degraded" });
+    expect(JSON.stringify(result)).not.toContain("SMTP");
+  });
+
+  it("admin details report degraded when SMTP is not configured", () => {
+    const result = withMail(false).readinessDetails();
 
     expect(result.status).toBe("degraded");
     expect(result.checks.email).toEqual(
@@ -29,7 +36,8 @@ describe("HealthController readiness", () => {
   });
 
   it("reports ok once SMTP is configured", () => {
-    const result = withMail(true).readiness();
+    expect(withMail(true).readiness()).toEqual({ status: "ok" });
+    const result = withMail(true).readinessDetails();
 
     expect(result.status).toBe("ok");
     expect(result.checks.email.ok).toBe(true);
@@ -37,7 +45,7 @@ describe("HealthController readiness", () => {
 
   it("never leaks the SMTP credentials it is reporting on", () => {
     process.env.SMTP_PASS = "super-secret";
-    const serialized = JSON.stringify(withMail(true).readiness());
+    const serialized = JSON.stringify(withMail(true).readinessDetails());
 
     expect(serialized).not.toContain("super-secret");
     delete process.env.SMTP_PASS;
@@ -56,7 +64,7 @@ describe("HealthController readiness", () => {
     }).compile();
 
     const controller = moduleRef.get(HealthController);
-    expect(controller.readiness().checks.email).toBeDefined();
+    expect(controller.readinessDetails().checks.email).toBeDefined();
     await moduleRef.close();
   });
 });

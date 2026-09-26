@@ -152,4 +152,33 @@ describe('TradersService', () => {
       });
     });
   });
+
+  describe('updateByAdmin — deactivation revokes sessions', () => {
+    const profile = { id: 't1', userId: 'u1', isActive: true, isVerified: true };
+
+    beforeEach(() => {
+      prisma.traderProfile.findUnique.mockResolvedValue(profile);
+      prisma.traderProfile.update.mockResolvedValue({ ...profile });
+      prisma.user.update.mockResolvedValue({});
+    });
+
+    it('bumps the owner tokenVersion when an active profile is deactivated', async () => {
+      await service.updateByAdmin('t1', { isActive: false });
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: { tokenVersion: { increment: 1 } },
+      });
+    });
+
+    it('does not touch tokenVersion for unrelated edits', async () => {
+      await service.updateByAdmin('t1', { companyName: 'New' });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('does not re-bump when the profile is already inactive', async () => {
+      prisma.traderProfile.findUnique.mockResolvedValue({ ...profile, isActive: false });
+      await service.updateByAdmin('t1', { isActive: false });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
 });

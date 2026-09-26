@@ -6,7 +6,7 @@ import { truncateAll } from '../helpers/db.helper';
 import { createSection } from '../helpers/fixtures';
 
 const P = '/api/v1';
-const RECEIPT = 'https://api.montralift.com/files/receipts/r-1.png';
+const RECEIPT = 'https://api.montralift.com/api/v1/files/receipts/1700000000200-beef01.png';
 
 describe('Service requests (e2e)', () => {
   let app: INestApplication;

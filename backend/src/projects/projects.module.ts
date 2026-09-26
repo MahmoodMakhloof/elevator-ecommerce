@@ -13,9 +13,17 @@ import { CommissionsModule } from '../commissions/commissions.module';
 import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
 import { SettingsModule } from '../settings/settings.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
 
 @Module({
-  imports: [PrismaModule, CommissionsModule, DeliveryNotesModule, SettingsModule, NotificationsModule],
+  imports: [
+    PrismaModule,
+    CommissionsModule,
+    DeliveryNotesModule,
+    SettingsModule,
+    NotificationsModule,
+    PricingEngineModule,
+  ],
   controllers: [ProjectsController, BomPatternsController, ProjectOrdersController],
   providers: [
     ProjectsService,

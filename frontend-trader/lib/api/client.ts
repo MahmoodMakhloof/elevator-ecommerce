@@ -262,10 +262,15 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * PATCH /auth/me. `currentPassword` is required by the backend only when
+   * `email` changes — send it only then.
+   */
   async updateUserProfile(data: {
     name?: string;
     email?: string;
     phone?: string;
+    currentPassword?: string;
   }) {
     const response = await this.client.patch("/auth/me", data);
     return response.data;

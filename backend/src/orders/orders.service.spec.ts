@@ -77,6 +77,7 @@ describe("OrdersService.updateStatus", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+            assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -261,6 +262,7 @@ describe("OrdersService.planSuppliersForOrder", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+            assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -439,6 +441,7 @@ describe("OrdersService.create — fake-order protection", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+            assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -515,6 +518,31 @@ describe("OrdersService.create — fake-order protection", () => {
       service.create("user-1", { ...itemDto, paymentMethod: "CASH_ON_DELIVERY" }),
     ).rejects.toThrow(COD_CLOSED_MESSAGE);
     expect(mockPricingEngine.getItemPrice).not.toHaveBeenCalled();
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["zero", 0],
+    ["negative", -3],
+    ["fractional", 1.5],
+  ])("rejects a %s quantity before any pricing work", async (_label, quantity) => {
+    await expect(
+      service.create("user-1", { ...itemDto, items: [{ itemId: "item-1", quantity }] })
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockPricingEngine.getItemPrice).not.toHaveBeenCalled();
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects the same item twice in one order", async () => {
+    await expect(
+      service.create("user-1", {
+        ...itemDto,
+        items: [
+          { itemId: "item-1", quantity: 1 },
+          { itemId: "item-1", quantity: 2 },
+        ],
+      })
+    ).rejects.toThrow(/only once/);
     expect(mockPrisma.order.create).not.toHaveBeenCalled();
   });
 
@@ -1018,6 +1046,18 @@ describe("settleDeposit with receipts", () => {
 });
 
 describe("OrdersService.submitPaymentReceipt", () => {
+  // The origin check compares against BACKEND_URL. Pin it off here so a
+  // developer's .env (http://localhost:4422) cannot decide these tests; the
+  // test that exercises the check sets its own value.
+  const savedBackendUrl = process.env.BACKEND_URL;
+  beforeEach(() => {
+    delete process.env.BACKEND_URL;
+  });
+  afterAll(() => {
+    if (savedBackendUrl === undefined) delete process.env.BACKEND_URL;
+    else process.env.BACKEND_URL = savedBackendUrl;
+  });
+
   let service: OrdersService;
 
   const prisma: any = {
@@ -1066,21 +1106,21 @@ describe("OrdersService.submitPaymentReceipt", () => {
   it("404s when the order belongs to another customer", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, userId: "someone-else" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9")
     ).rejects.toThrow(NotFoundException);
   });
 
   it("rejects a receipt once the deposit is already CONFIRMED", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9")
     ).rejects.toThrow(BadRequestException);
   });
 
   it("rejects a receipt when no money was ever required", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "NOT_REQUIRED" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9")
+      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9")
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -1088,14 +1128,14 @@ describe("OrdersService.submitPaymentReceipt", () => {
     prisma.order.findUnique.mockResolvedValue({ ...base });
     prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
 
-    await service.submitPaymentReceipt(userId, orderId, "http://x/r.png", "TRX-9");
+    await service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9");
 
     expect(prisma.order.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: orderId, depositStatus: "PENDING", status: { notIn: ["CANCELLED", "DELIVERED"] } },
         data: expect.objectContaining({
           depositStatus: "RECEIPT_SUBMITTED",
-          paymentReceiptUrl: "http://x/r.png",
+          paymentReceiptUrl: "http://x/api/v1/files/receipts/1-ab.png",
           paymentReceiptRef: "TRX-9",
           paymentReceiptRejectedReason: null,
         }),
@@ -1103,11 +1143,56 @@ describe("OrdersService.submitPaymentReceipt", () => {
     );
   });
 
+  it("returns a minimal acknowledgement, never the raw order row", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    prisma.order.update.mockResolvedValue({
+      ...base,
+      depositStatus: "RECEIPT_SUBMITTED",
+      paymentStatus: "PENDING",
+      traderId: "trader-1",
+      adminMargin: 20,
+      internalSupplierPrice: 80,
+      paymentReceiptUrl: "http://x/api/v1/files/receipts/1-ab.png",
+    });
+    const res = await service.submitPaymentReceipt(
+      userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9"
+    );
+    expect(Object.keys(res).sort()).toEqual(
+      ["depositStatus", "id", "orderNumber", "paymentReceiptAt", "paymentReceiptRef", "paymentStatus"].sort()
+    );
+  });
+
+  it("refuses a receipt URL outside the private receipts store", async () => {
+    prisma.order.findUnique.mockResolvedValue({ ...base });
+    for (const url of ["https://evil.example/r.png", "/uploads/r.png"]) {
+      await expect(
+        service.submitPaymentReceipt(userId, orderId, url, "TRX-9")
+      ).rejects.toThrow(BadRequestException);
+    }
+    expect(prisma.order.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a receipt on a host other than BACKEND_URL", async () => {
+    const prev = process.env.BACKEND_URL;
+    process.env.BACKEND_URL = "https://api.montralift.com";
+    try {
+      prisma.order.findUnique.mockResolvedValue({ ...base });
+      await expect(
+        service.submitPaymentReceipt(
+          userId, orderId, "https://evil.example/api/v1/files/receipts/1-ab.png"
+        )
+      ).rejects.toThrow(BadRequestException);
+    } finally {
+      if (prev === undefined) delete process.env.BACKEND_URL;
+      else process.env.BACKEND_URL = prev;
+    }
+  });
+
   it("allows re-uploading over an already-submitted receipt", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
     prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/r2.png", "TRX-10")
+      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/2-cd.png", "TRX-10")
     ).resolves.toBeDefined();
   });
 });

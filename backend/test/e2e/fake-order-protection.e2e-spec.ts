@@ -177,6 +177,13 @@ describe('Fake-order protection (e2e)', () => {
         .set(auth(trader))
         .send({ reason: 'CLIENT_REFUSED' });
       expect(r.status).toBe(201);
+      // Customer-fault claims are penalised only after an admin confirms them
+      // (2026-09-25 audit, owner decision).
+      const review = await http()
+        .post(`${P}/sub-orders/${subOrder.id}/delivery-failure/review`)
+        .set(auth(admin))
+        .send({ action: 'CONFIRM' });
+      expect([200, 201]).toContain(review.status);
     };
 
     await reportRefusal();

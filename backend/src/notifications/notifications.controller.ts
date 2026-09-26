@@ -11,61 +11,45 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
+  /** Roles with no inbox (or a trader account missing its profile) get 403. */
+  private assertInbox(user: any) {
+    const ok =
+      user?.role === 'ADMIN' ||
+      user?.role === 'CUSTOMER' ||
+      user?.role === 'FINANCE' ||
+      ((user?.role === 'TRADER' || user?.role === 'CABIN_MANUFACTURER') && !!user?.traderProfile?.id);
+    if (!ok) throw new ForbiddenException('Notification account unavailable');
+  }
+
   @Get()
   @ApiOperation({ summary: 'Get notifications for current user' })
   findAll(
     @CurrentUser() user: any,
     @Query('unreadOnly') unreadOnly?: string,
   ) {
-    if (user.role !== 'ADMIN' && user.role !== 'CUSTOMER' && !user.traderProfile?.id) throw new ForbiddenException('Notification account unavailable');
-    const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId =
-      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
-        ? user.traderProfile?.id
-        : undefined;
-    return this.notificationsService.findAll(
-      userId,
-      traderId,
-      unreadOnly === 'true',
-      user.role === 'ADMIN' ? user.id : undefined,
-    );
+    this.assertInbox(user);
+    return this.notificationsService.findAll(user, unreadOnly === 'true');
   }
 
   @Get('unread-count')
   @ApiOperation({ summary: 'Get unread notifications count' })
   async getUnreadCount(@CurrentUser() user: any) {
-    if (user.role !== 'ADMIN' && user.role !== 'CUSTOMER' && !user.traderProfile?.id) throw new ForbiddenException('Notification account unavailable');
-    const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId =
-      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
-        ? user.traderProfile?.id
-        : undefined;
-    const count = await this.notificationsService.getUnreadCount(userId, traderId, user.role === 'ADMIN' ? user.id : undefined);
+    this.assertInbox(user);
+    const count = await this.notificationsService.getUnreadCount(user);
     return { count };
   }
 
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark notification as read' })
   markAsRead(@Param('id') id: string, @CurrentUser() user: any) {
-    if (user.role !== 'ADMIN' && user.role !== 'CUSTOMER' && !user.traderProfile?.id) throw new ForbiddenException('Notification account unavailable');
-    const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId =
-      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
-        ? user.traderProfile?.id
-        : undefined;
-    return this.notificationsService.markAsRead(id, userId, traderId, user.role === 'ADMIN' ? user.id : undefined);
+    this.assertInbox(user);
+    return this.notificationsService.markAsRead(id, user);
   }
 
   @Patch('mark-all-read')
   @ApiOperation({ summary: 'Mark all notifications as read' })
   markAllAsRead(@CurrentUser() user: any) {
-    if (user.role !== 'ADMIN' && user.role !== 'CUSTOMER' && !user.traderProfile?.id) throw new ForbiddenException('Notification account unavailable');
-    const userId = user.role === 'CUSTOMER' ? user.id : undefined;
-    const traderId =
-      user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER'
-        ? user.traderProfile?.id
-        : undefined;
-    return this.notificationsService.markAllAsRead(userId, traderId, user.role === 'ADMIN' ? user.id : undefined);
+    this.assertInbox(user);
+    return this.notificationsService.markAllAsRead(user);
   }
 }
-

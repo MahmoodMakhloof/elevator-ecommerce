@@ -14,6 +14,7 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { AcceptSupplierOrderDto, RejectSupplierOrderDto } from "./dto/supplier-order-action.dto";
 
 @ApiTags("Supplier Orders")
 @Controller("supplier/orders")
@@ -49,7 +50,7 @@ export class SupplierOrdersController {
   async acceptOrder(
     @Param("assignmentId") assignmentId: string,
     @CurrentUser() user: any,
-    @Body() body: { notes?: string }
+    @Body() body: AcceptSupplierOrderDto
   ) {
     // Redirect to SubOrder accept endpoint
     return this.supplierOrdersService.acceptSubOrder(assignmentId, user.id);
@@ -60,10 +61,10 @@ export class SupplierOrdersController {
   async rejectOrder(
     @Param("assignmentId") assignmentId: string,
     @CurrentUser() user: any,
-    @Body() body: { reason?: string }
+    @Body() body: RejectSupplierOrderDto
   ) {
     // Redirect to SubOrder reject endpoint
-    if (!body.reason || body.reason.trim().length === 0) {
+    if (!body?.reason || body.reason.trim().length === 0) {
       throw new BadRequestException("Rejection reason is required");
     }
     return this.supplierOrdersService.rejectSubOrder(assignmentId, user.id, body.reason);

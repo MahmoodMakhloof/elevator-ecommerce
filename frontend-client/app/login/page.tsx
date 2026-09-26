@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { AuthExperience } from "@/components/auth/auth-experience";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { toast } from "react-hot-toast";
 import {
   AlertCircle,
@@ -63,11 +64,10 @@ export default function LoginPage() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const target = sp.get("redirect");
-      // Only follow same-origin relative paths to prevent open redirects:
-      // reject "//host" and "/\host" (URL parsers normalize \ to /).
+      // Only follow same-origin paths to prevent open redirects; see
+      // safeRedirectPath for why a prefix regex is not enough.
       if (target) {
-        const isSafe = /^\/(?![/\\])/.test(target);
-        setRedirect(isSafe ? target : "/");
+        setRedirect(safeRedirectPath(target, window.location.origin) ?? "/");
       } else {
         setRedirect("/items");
       }

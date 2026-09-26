@@ -17,6 +17,24 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
   }
 
   async collect(tx: PurgeTx, id: string): Promise<UserScope> {
+    // Staff accounts are not casually purgeable. Superadmins never are — that
+    // covers purging yourself and deleting the last superadmin (the flag is
+    // only granted from the shell). An ADMIN must first be deactivated under
+    // Superadmin → Admins, so a purge can never be the way an admin is
+    // removed from a live team.
+    const account = await tx.user.findUniqueOrThrow({
+      where: { id },
+      select: { role: true, isActive: true, isSuperAdmin: true },
+    });
+    if (account.isSuperAdmin) {
+      throw new BadRequestException('Superadmin accounts cannot be purged.');
+    }
+    if (account.role === 'ADMIN' && account.isActive) {
+      throw new BadRequestException(
+        'Active admin accounts cannot be purged. Deactivate it under Superadmin → Admins first.',
+      );
+    }
+
     // A trader's login carries a whole supply-side subtree that this target
     // knows nothing about. Silently deleting the user would strand it, so the
     // caller is sent to the target that does handle it.

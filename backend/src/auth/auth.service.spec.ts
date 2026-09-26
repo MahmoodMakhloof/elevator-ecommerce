@@ -9,6 +9,7 @@ import * as bcrypt from "bcrypt";
 import { AuthService } from "./auth.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../common/mail/mail.service";
+import { LoginLockoutService } from "./login-lockout.service";
 
 jest.mock("bcrypt", () => ({
   hash: jest.fn().mockResolvedValue("hashed"),
@@ -36,6 +37,12 @@ describe("AuthService", () => {
     sign: jest.fn().mockReturnValue("token"),
   };
 
+  const mockLockout = {
+    isLocked: jest.fn().mockResolvedValue(false),
+    recordFailure: jest.fn().mockResolvedValue(undefined),
+    reset: jest.fn().mockResolvedValue(undefined),
+  };
+
   const mockMailService = {
     isConfigured: true,
     send: jest.fn().mockResolvedValue({ sent: true }),
@@ -48,6 +55,7 @@ describe("AuthService", () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwtService },
         { provide: MailService, useValue: mockMailService },
+        { provide: LoginLockoutService, useValue: mockLockout },
       ],
     }).compile();
 
@@ -55,6 +63,9 @@ describe("AuthService", () => {
     prisma = module.get(PrismaService);
     jwt = module.get(JwtService);
     jest.clearAllMocks();
+    mockLockout.isLocked.mockResolvedValue(false);
+    mockJwtService.sign.mockReturnValue("token");
+    mockMailService.send.mockResolvedValue({ sent: true });
   });
 
   describe("register", () => {
@@ -118,6 +129,54 @@ describe("AuthService", () => {
       );
     });
 
+    it("refuses a locked account with 429 before touching the database", async () => {
+      mockLockout.isLocked.mockResolvedValue(true);
+      await expect(
+        service.login({ email: "a@b.com", password: "secret" })
+      ).rejects.toMatchObject({ status: 429 });
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("records a failure on a wrong password and resets on success", async () => {
+      const user = {
+        id: "u1", email: "a@b.com", password: "hashed", role: "CUSTOMER",
+        isActive: true, tokenVersion: 0, traderProfile: null,
+      };
+      prisma.user.findUnique.mockResolvedValue(user);
+      (bcrypt.compare as jest.Mock).mockResolvedValueOnce(false);
+      await expect(
+        service.login({ email: "a@b.com", password: "wrong" }, "203.0.113.7")
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(mockLockout.recordFailure).toHaveBeenCalledWith("a@b.com", "203.0.113.7");
+
+      (bcrypt.compare as jest.Mock).mockResolvedValueOnce(true);
+      await service.login({ email: "a@b.com", password: "right" }, "203.0.113.7");
+      expect(mockLockout.reset).toHaveBeenCalledWith("a@b.com", "203.0.113.7");
+    });
+
+    it("rejects a trader whose profile was deactivated", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: "u1", email: "t@b.com", password: "hashed", role: "TRADER",
+        isActive: true, tokenVersion: 0, traderProfile: { isActive: false },
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      await expect(
+        service.login({ email: "t@b.com", password: "secret" })
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it("stamps the original issued-at (oiat) claim", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: "u1", email: "a@b.com", password: "hashed", role: "CUSTOMER",
+        isActive: true, tokenVersion: 0, traderProfile: null,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      await service.login({ email: "a@b.com", password: "secret" });
+      expect(jwt.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ oiat: expect.any(Number) })
+      );
+    });
+
     it("rejects inactive users", async () => {
       prisma.user.findUnique.mockResolvedValue({
         id: "u1",
@@ -163,6 +222,94 @@ describe("AuthService", () => {
       expect(jwt.sign).toHaveBeenCalledWith(
         expect.objectContaining({ tokenVersion: 2 })
       );
+    });
+
+    it("clears any outstanding password-reset token", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: "u1", password: "old", email: "a@b.com", role: "CUSTOMER", tokenVersion: 1,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      prisma.user.update.mockResolvedValue({ id: "u1", email: "a@b.com", role: "CUSTOMER", tokenVersion: 2 });
+
+      await service.changePassword("u1", { currentPassword: "old", newPassword: "new" } as any);
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ passwordResetToken: null, passwordResetExpires: null }),
+        })
+      );
+    });
+  });
+
+  describe("updateUser (PATCH /auth/me)", () => {
+    const current = {
+      id: "u1", email: "old@b.com", password: "hashed", name: "A", role: "CUSTOMER", tokenVersion: 4,
+    };
+
+    it("updates name/phone without a password and returns only safe fields", async () => {
+      prisma.user.findUnique.mockResolvedValue(current);
+      prisma.user.update.mockResolvedValue({ id: "u1", email: "old@b.com", name: "B", role: "CUSTOMER", tokenVersion: 4 });
+
+      const result = await service.updateUser("u1", { name: "B", email: "old@b.com" });
+
+      const call = prisma.user.update.mock.calls[0][0];
+      expect(call.data).toEqual({ name: "B" });
+      expect(call.select.password).toBeUndefined();
+      expect(call.select.passwordResetToken).toBeUndefined();
+      expect(call.select.isSuperAdmin).toBeUndefined();
+      expect(result.user).not.toHaveProperty("tokenVersion");
+      expect(result.token).toBeUndefined();
+    });
+
+    it("requires currentPassword to change the email", async () => {
+      prisma.user.findUnique.mockResolvedValue(current);
+      await expect(
+        service.updateUser("u1", { email: "new@b.com" })
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects a wrong currentPassword", async () => {
+      prisma.user.findUnique.mockResolvedValue(current);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+      await expect(
+        service.updateUser("u1", { email: "new@b.com", currentPassword: "nope" })
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it("bumps tokenVersion, re-issues a token and notifies the OLD address", async () => {
+      prisma.user.findUnique
+        .mockResolvedValueOnce(current) // the caller
+        .mockResolvedValueOnce(null); // email not taken
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      prisma.user.update.mockResolvedValue({ id: "u1", email: "new@b.com", role: "CUSTOMER", tokenVersion: 5 });
+
+      const result = await service.updateUser("u1", { email: "new@b.com", currentPassword: "pw" });
+
+      expect(prisma.user.update.mock.calls[0][0].data).toEqual(
+        expect.objectContaining({ email: "new@b.com", tokenVersion: { increment: 1 } })
+      );
+      expect(result.token).toBe("token");
+      expect(jwt.sign).toHaveBeenCalledWith(expect.objectContaining({ tokenVersion: 5 }));
+      expect(mockMailService.send).toHaveBeenCalledWith(expect.objectContaining({ to: "old@b.com" }));
+    });
+  });
+
+  describe("revokeSessions (logout)", () => {
+    it("bumps tokenVersion for a valid token matching the current version", async () => {
+      (mockJwtService as any).verify = jest.fn().mockReturnValue({ sub: "u1", tokenVersion: 3 });
+      await service.revokeSessions("tok");
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "u1", tokenVersion: 3 },
+        data: { tokenVersion: { increment: 1 } },
+      });
+    });
+
+    it("ignores invalid tokens", async () => {
+      (mockJwtService as any).verify = jest.fn(() => { throw new Error("bad"); });
+      await service.revokeSessions("tok");
+      await service.revokeSessions(undefined);
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -261,42 +408,43 @@ describe("AuthService", () => {
       const result = await service.forgotPassword({ email: "a@b.com" });
       expect(result.message).toMatch(/reset link/i);
     });
+
+    it("does not wait for SMTP (response time must not reveal the account)", async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: "u1", email: "a@b.com", name: "A", role: "CUSTOMER" });
+      prisma.user.update.mockResolvedValue({});
+      mockMailService.send.mockReturnValueOnce(new Promise(() => undefined)); // never settles
+
+      const result = await service.forgotPassword({ email: "a@b.com" });
+      expect(result.message).toMatch(/reset link/i);
+    });
   });
 
   describe("resetPassword", () => {
-    it("rejects expired tokens", async () => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: "u1",
-        passwordResetToken: "tok",
-        passwordResetExpires: new Date(Date.now() - 1000),
-      });
+    it("rejects an unknown, used or expired token (no row matched)", async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
         service.resetPassword({ token: "tok", newPassword: "newpass" })
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it("hashes the new password and clears the reset token", async () => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: "u1",
-        passwordResetToken: "tok",
-        passwordResetExpires: new Date(Date.now() + 60 * 60 * 1000),
-      });
-      prisma.user.update.mockResolvedValue({});
+    it("consumes the token atomically: match + expiry + clear in one update", async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
 
       await service.resetPassword({ token: "tok", newPassword: "newpass" });
 
-      expect(prisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "u1" },
-          data: expect.objectContaining({
-            password: "hashed",
-            passwordResetToken: null,
-            passwordResetExpires: null,
-            tokenVersion: { increment: 1 },
-          }),
-        })
-      );
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: {
+          passwordResetToken: expect.stringMatching(/^[a-f0-9]{64}$/),
+          passwordResetExpires: { gt: expect.any(Date) },
+        },
+        data: {
+          password: "hashed",
+          passwordResetToken: null,
+          passwordResetExpires: null,
+          tokenVersion: { increment: 1 },
+        },
+      });
     });
   });
 });

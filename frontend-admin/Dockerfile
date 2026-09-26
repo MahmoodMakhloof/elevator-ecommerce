@@ -1,10 +1,10 @@
-FROM node:20-alpine AS deps
+FROM node:22.23.3-alpine3.24 AS deps
 WORKDIR /app
 
 COPY package*.json ./
 RUN npm ci --only=production
 
-FROM node:20-alpine AS development
+FROM node:22.23.3-alpine3.24 AS development
 WORKDIR /app
 
 ENV NODE_ENV=development
@@ -18,7 +18,7 @@ EXPOSE 3000
 
 CMD ["npm", "run", "dev"]
 
-FROM node:20-alpine AS builder
+FROM node:22.23.3-alpine3.24 AS builder
 WORKDIR /app
 
 ARG NEXT_PUBLIC_API_URL
@@ -31,7 +31,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine AS runner
+FROM node:22.23.3-alpine3.24 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

@@ -11,10 +11,11 @@ describe("FilesController", () => {
     ({ setHeader: jest.fn(), sendFile: jest.fn() }) as any;
 
   beforeEach(async () => {
-    prisma = createMockPrisma(["walletTopup", "cabinOrder", "order"]);
+    prisma = createMockPrisma(["walletTopup", "cabinOrder", "order", "serviceRequest"]);
     prisma.walletTopup.findFirst.mockResolvedValue(null);
     prisma.cabinOrder.findFirst.mockResolvedValue(null);
     prisma.order.findFirst.mockResolvedValue(null);
+    prisma.serviceRequest.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [FilesController],
@@ -24,6 +25,10 @@ describe("FilesController", () => {
   });
 
   const FILE = "1752900000000-a1b2c3d4e5f6.jpg";
+  const PATH = `/api/v1/files/receipts/${FILE}`;
+  const URL_ = `https://api.montralift.com${PATH}`;
+  const mayView = (user: { id: string; role: string }) =>
+    (controller as any).mayViewReceipt(FILE, user) as Promise<boolean>;
 
   it("rejects filenames outside the generated pattern (no traversal)", async () => {
     for (const bad of ["../../etc/passwd", "x.jpg.html", "a b.jpg", "..%2Fsecret.png"]) {
@@ -40,7 +45,7 @@ describe("FilesController", () => {
    * just uploaded it got a 404 opening their own receipt back.
    */
   it("authorizes the buyer of a marketplace order receipt (404 only because the file is absent on disk)", async () => {
-    prisma.order.findFirst.mockResolvedValue({ id: "order-1" });
+    prisma.order.findFirst.mockResolvedValue({ paymentReceiptUrl: URL_ });
 
     // Getting as far as the filesystem is the assertion: ownership passed.
     await expect(
@@ -50,7 +55,7 @@ describe("FilesController", () => {
     expect(prisma.order.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          paymentReceiptUrl: { endsWith: `/${FILE}` },
+          paymentReceiptUrl: { endsWith: PATH },
           userId: "u1",
         }),
       }),
@@ -72,7 +77,7 @@ describe("FilesController", () => {
     expect(prisma.walletTopup.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          proofImageUrl: { endsWith: `/${FILE}` },
+          proofImageUrl: { endsWith: PATH },
           wallet: { userId: "u1" },
         }),
       }),
@@ -80,7 +85,7 @@ describe("FilesController", () => {
   });
 
   it("allows the owner of a matching wallet top-up (404 only because file is absent on disk)", async () => {
-    prisma.walletTopup.findFirst.mockResolvedValue({ id: "t1" });
+    prisma.walletTopup.findFirst.mockResolvedValue({ proofImageUrl: URL_ });
     // Ownership passes; the spec environment has no file on disk, so the
     // controller reaches the filesystem check and 404s there instead.
     await expect(
@@ -95,5 +100,33 @@ describe("FilesController", () => {
     ).rejects.toBeInstanceOf(NotFoundException); // file absent on disk
     expect(prisma.walletTopup.findFirst).not.toHaveBeenCalled();
     expect(prisma.cabinOrder.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("authorizes the customer's own service-request inspection receipt", async () => {
+    prisma.serviceRequest.findMany.mockResolvedValue([{ receiptUrl: URL_, depositReceiptUrl: null }]);
+    await expect(mayView({ id: "u1", role: "CUSTOMER" })).resolves.toBe(true);
+    expect(prisma.serviceRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ customerId: "u1" }),
+      }),
+    );
+  });
+
+  it("authorizes the customer's own service-request deposit receipt", async () => {
+    prisma.serviceRequest.findMany.mockResolvedValue([{ receiptUrl: null, depositReceiptUrl: PATH }]);
+    await expect(mayView({ id: "u1", role: "CUSTOMER" })).resolves.toBe(true);
+  });
+
+  it("does not accept a stored URL that only ends with the same filename", async () => {
+    // e.g. an external URL or a public /uploads path with the same name.
+    prisma.walletTopup.findFirst.mockResolvedValue({
+      proofImageUrl: `https://evil.example/x/api/v1/files/receipts/${FILE}`,
+    });
+    prisma.cabinOrder.findFirst.mockResolvedValue({ depositReceiptUrl: `/uploads/${FILE}` });
+    await expect(mayView({ id: "u1", role: "CUSTOMER" })).resolves.toBe(false);
+  });
+
+  it("denies when nothing of the caller's references the receipt", async () => {
+    await expect(mayView({ id: "u1", role: "CUSTOMER" })).resolves.toBe(false);
   });
 });

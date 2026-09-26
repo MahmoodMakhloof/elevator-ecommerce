@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CabinOrdersService } from './cabin-orders.service';
+import { CabinOrdersService, toCustomerCabinOrderView } from './cabin-orders.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
@@ -89,13 +89,16 @@ describe('CabinOrdersService', () => {
       prisma.cabinDesign.update.mockResolvedValue({});
 
       const order = await service.createFromDesign(userId, 'd1', { notes: 'hi' });
+      const createData0 = () => prisma.cabinOrder.create.mock.calls[0][0].data;
 
       // Price comes from the SERVER quote, not the client.
       expect(order.total).toBe(21883.75);
       expect(order.status).toBe('PENDING');
       // Nobody is assigned yet, so nothing is owed to anyone.
       expect(order.manufacturerId).toBeUndefined();
-      expect(order.assignmentState).toBe('NOT_STARTED');
+      // Assignment state is internal machinery and never reaches the customer.
+      expect(order.assignmentState).toBeUndefined();
+      expect(createData0().assignmentState).toBe('NOT_STARTED');
       // The chain is internal assignment machinery — every factory tried, with
       // Montra's internal cost and ranking score per attempt — and is dropped
       // entirely from the customer-facing return, not merely de-identified.
@@ -282,6 +285,47 @@ describe('CabinOrdersService', () => {
       await expect(
         service.updateStatus(manufacturerId, 'o1', 'DELIVERED' as any),
       ).resolves.toMatchObject({ id: 'o1' });
+    });
+  });
+
+  describe('toCustomerCabinOrderView', () => {
+    const row = () => ({
+      id: 'o1',
+      status: 'CONFIRMED',
+      total: 10250,
+      assignmentState: 'ESCALATED',
+      manufacturerPrice: 9800,
+      platformMarkup: 450,
+      commissionRate: 2.5,
+      chainSnapshot: [{ manufacturerId: 'mfg-1', cost: 10000 }],
+      configSnapshot: {
+        dimensions: { widthMm: 1500 },
+        commissionRate: 2.5,
+        baseAmount: 6000,
+        hasFallback: true,
+        lines: [
+          { groupId: 'g-wall', groupCode: 'WALL', optionName: 'Steel', amount: 4000 },
+        ],
+      },
+    });
+
+    it('grosses snapshot lines up by the frozen commission and drops groupId', () => {
+      const view: any = toCustomerCabinOrderView(row());
+      expect(view.configSnapshot.lines).toEqual([
+        { groupCode: 'WALL', optionName: 'Steel', amount: 4100 },
+      ]);
+      expect(view.configSnapshot.commissionRate).toBeUndefined();
+      expect(view.configSnapshot.baseAmount).toBeUndefined();
+    });
+
+    it('never exposes the assignment state, chain or internal costs', () => {
+      const view: any = toCustomerCabinOrderView(row());
+      expect(view.assignmentState).toBeUndefined();
+      expect(view.chainSnapshot).toBeUndefined();
+      expect(view.manufacturerPrice).toBeUndefined();
+      expect(view.platformMarkup).toBeUndefined();
+      expect(view.commissionRate).toBeUndefined();
+      expect(JSON.stringify(view)).not.toContain('mfg-1');
     });
   });
 });

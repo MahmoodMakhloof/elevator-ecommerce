@@ -289,8 +289,18 @@ describe('Client Items (e2e, public)', () => {
     });
 
     it('is absent from the catalog list', async () => {
-      const res = await http().get(`${P}/client/items`).query({ limit: 100 }).expect(200);
+      const res = await http().get(`${P}/client/items`).query({ limit: 50 }).expect(200);
       expect(res.body.items.map((i: any) => i.id)).not.toContain(hiddenId);
+    });
+
+    it('is absent from the sitemap feed', async () => {
+      const res = await http().get(`${P}/client/items/sitemap`).expect(200);
+      expect(res.body.items.map((i: any) => i.id)).not.toContain(hiddenId);
+    });
+
+    it('the list caps its page size at 50', async () => {
+      const res = await http().get(`${P}/client/items`).query({ limit: 5000 }).expect(200);
+      expect(res.body.limit).toBe(50);
     });
 
     it('is absent from search results', async () => {

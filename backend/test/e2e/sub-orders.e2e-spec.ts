@@ -595,6 +595,28 @@ describe('SubOrders (e2e)', () => {
         .set(auth(trader))
         .send(body)
         .expect(201);
+    // 2026-09-25 audit (owner decision): a supplier's customer-fault claim is a
+    // pending review; the customer is only penalised once an admin confirms.
+    const reviewFault = (subOrderId: string, action: 'CONFIRM' | 'DISMISS') =>
+      http()
+        .post(`${P}/sub-orders/${subOrderId}/delivery-failure/review`)
+        .set(auth(admin))
+        .send({ action })
+        .expect((res) => expect([200, 201]).toContain(res.status));
+
+    it('a customer-fault claim waits for admin review; DISMISS never penalises the customer', async () => {
+      const customer = await createActor(app, 'CUSTOMER');
+      const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
+
+      await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_NOT_AVAILABLE' });
+      let user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(0);
+
+      await reviewFault(subOrder.id, 'DISMISS');
+      user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
+      expect(user.failedDeliveries).toBe(0);
+      expect(user.trustStatus).toBe('NORMAL');
+    });
 
     it('customer-fault reason: trader keeps reliability, customer counter +1, reason flagged', async () => {
       const customer = await createActor(app, 'CUSTOMER');
@@ -604,6 +626,7 @@ describe('SubOrders (e2e)', () => {
       });
 
       await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_NOT_AVAILABLE' });
+      await reviewFault(subOrder.id, 'CONFIRM');
 
       const after = await prisma.traderProfile.findUniqueOrThrow({
         where: { id: traderA.traderProfileId! },
@@ -648,6 +671,7 @@ describe('SubOrders (e2e)', () => {
       const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
 
       await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_REFUSED' });
+      await reviewFault(subOrder.id, 'CONFIRM');
 
       const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
       expect(user.failedDeliveries).toBe(2);
@@ -664,6 +688,7 @@ describe('SubOrders (e2e)', () => {
       const { subOrder } = await seedSubOrder({ customer, trader: traderA, status: 'SHIPPED' });
 
       await failDelivery(subOrder.id, traderA, { reason: 'PAYMENT_NOT_READY' });
+      await reviewFault(subOrder.id, 'CONFIRM');
 
       const user = await prisma.user.findUniqueOrThrow({ where: { id: customer.id } });
       expect(user.failedDeliveries).toBe(3);
@@ -683,6 +708,7 @@ describe('SubOrders (e2e)', () => {
       });
 
       await failDelivery(subOrder.id, traderA, { reason: 'CLIENT_REFUSED' });
+      await reviewFault(subOrder.id, 'CONFIRM');
 
       const db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
       expect(db.status).toBe('CANCELLED');

@@ -297,6 +297,7 @@ describe('DeliveryNotesService', () => {
       prisma.deliveryNote.findUnique.mockResolvedValue({
         id: 'dn-1',
         status: 'CONFIRMED',
+        confirmationType: 'CLIENT_ACK',
         subOrderId: 'so-1',
         deliveredBy: 'trader-1',
         subOrder: { trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
@@ -305,6 +306,30 @@ describe('DeliveryNotesService', () => {
       await expect(
         service.confirmDelivery('dn-1', 'CLIENT_ACK' as any, { id: 'customer-1', role: 'CUSTOMER' }),
       ).rejects.toThrow(/already confirmed/i);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('records the customer acknowledgement on a note the supplier already confirmed', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        status: 'CONFIRMED',
+        confirmationType: 'VENDOR_CLICK',
+        subOrderId: 'so-1',
+        deliveredBy: 'trader-1',
+        subOrder: { trader: { id: 'trader-1' }, order: { userId: 'customer-1' } },
+      });
+      prisma.deliveryNote.update.mockResolvedValue({ id: 'dn-1', confirmationType: 'CLIENT_ACK' });
+
+      const res = await service.confirmDelivery('dn-1', 'CLIENT_ACK' as any, {
+        id: 'customer-1',
+        role: 'CUSTOMER',
+      });
+
+      expect(prisma.deliveryNote.update).toHaveBeenCalledWith({
+        where: { id: 'dn-1' },
+        data: { confirmationType: 'CLIENT_ACK' },
+      });
+      expect(res.commissionRecord).toBeNull();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -422,6 +447,94 @@ describe('DeliveryNotesService', () => {
         amountToCollectFromCustomer: 450,
         depositHeldByPlatform: 150,
       });
+    });
+  });
+
+  // ---------------- customer view / print templates ----------------
+
+  describe('customer delivery-note view', () => {
+    it('drops supplier identity, confirmer, supplier notes, commission and cost fields', () => {
+      const view: any = service.toCustomerDeliveryNoteView({
+        id: 'dn-1',
+        deliveredBy: 'trader-1',
+        confirmedBy: 'trader-user-1',
+        notes: 'customer was rude',
+        commissionRecordId: 'cr-1',
+        commissionRecord: { id: 'cr-1', margin: 300 },
+        vendor: { companyName: 'Supplier Co' },
+        subOrder: {
+          traderId: 'trader-1',
+          internalPrice: 800,
+          adminMargin: 200,
+          trader: { user: { email: 's@x.com' } },
+          assignmentHistory: [{ trader: { companyName: 'Other Co' } }],
+          order: { internalSupplierPrice: 800, adminMargin: 200, user: { name: 'Cust' } },
+        },
+      });
+      const json = JSON.stringify(view);
+      for (const key of [
+        'deliveredBy', 'confirmedBy', 'notes', 'commissionRecord', 'commissionRecordId', 'vendor',
+        'traderId', 'trader', 'internalPrice', 'adminMargin', 'internalSupplierPrice', 'assignmentHistory',
+      ]) {
+        expect(json).not.toContain(`"${key}"`);
+      }
+      expect(view.subOrder.order.user.name).toBe('Cust');
+    });
+  });
+
+  describe('generateDeliveryNoteHTML', () => {
+    const note = (overrides: Record<string, any> = {}) => ({
+      id: 'dn-1',
+      deliveryNoteNumber: 'DN-2026-000001',
+      status: 'PENDING',
+      subOrderId: 'so-1',
+      projectOrderId: null,
+      createdAt: new Date(),
+      items: [{ itemName: 'Rail', quantity: 1 }],
+      customerDetails: { name: 'Cust', phone: '0100', email: 'cust@x.com' },
+      notes: '<img src=x onerror=alert(1)>',
+      subOrder: {
+        trader: { companyName: 'Supplier Co', user: { name: 'S', email: 's@x.com' } },
+        order: { orderNumber: 'ORD-1', user: { name: 'Cust', email: 'cust@x.com' } },
+      },
+      ...overrides,
+    });
+
+    const build = (companyName = 'Montra <b>Lift</b>') =>
+      new DeliveryNotesService(
+        prisma as any,
+        {} as any,
+        {
+          getCompanyInfo: jest.fn().mockResolvedValue({
+            name: companyName,
+            phone: '<i>1</i>',
+            email: 'a@b.c',
+            address: '<script>x</script>',
+          }),
+        } as any,
+        { get: jest.fn() } as any,
+      );
+
+    it('escapes company info and supplier notes, and pins JsBarcode with SRI', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue(note());
+      const html = await build().generateDeliveryNoteHTML('dn-1', 'INTERNAL');
+      expect(html).not.toContain('<img src=x');
+      expect(html).toContain('&lt;img src=x');
+      expect(html).not.toContain('Montra <b>Lift</b>');
+      expect(html).not.toContain('<script>x</script>');
+      expect(html).toMatch(/JsBarcode\.all\.min\.js" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"/);
+    });
+
+    it('keeps the customer email off the internal (supplier) copy', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue(note());
+      const html = await build().generateDeliveryNoteHTML('dn-1', 'INTERNAL');
+      expect(html).not.toContain('cust@x.com');
+    });
+
+    it('keeps supplier notes off the customer copy', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue(note({ notes: 'supplier-only remark' }));
+      const html = await build().generateDeliveryNoteHTML('dn-1', 'CUSTOMER');
+      expect(html).not.toContain('supplier-only remark');
     });
   });
 });

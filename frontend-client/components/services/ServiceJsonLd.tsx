@@ -1,6 +1,7 @@
 import { getSiteConfig } from "@/lib/site-config";
 import { SERVICE_TYPE_META, serviceMinFee } from "@/lib/services/labels";
 import type { ServiceType } from "@/lib/services/types";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE = "https://montralift.com";
 
@@ -37,5 +38,5 @@ export async function ServiceJsonLd({ types, path }: { types: ServiceType[]; pat
   });
 
   const json = { "@context": "https://schema.org", "@graph": graph };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(json) }} />;
 }

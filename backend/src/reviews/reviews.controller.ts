@@ -4,7 +4,8 @@ import { ReviewsService } from './reviews.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { Public } from '../common/decorators/public.decorator';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 
 @ApiTags('reviews')
 @Controller('reviews')
@@ -14,7 +15,9 @@ export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a review' })
+  @UseGuards(RolesGuard)
+  @Roles('CUSTOMER')
+  @ApiOperation({ summary: 'Create a review (customers only)' })
   create(@CurrentUser() user: any, @Body() dto: CreateReviewDto) {
     return this.reviewsService.create(user.id, dto);
   }

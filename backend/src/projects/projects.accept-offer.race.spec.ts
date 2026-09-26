@@ -164,4 +164,23 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     ];
     expect(new Set(numbers).size).toBe(numbers.length);
   });
+
+  it("the customer response carries customer line prices, never supplier prices", async () => {
+    const res: any = await service.acceptOffer("proj-1", "installer-1");
+    const [order] = res.orders;
+
+    // Published quote is 2000; the supplier line was 900 x 2 = 1800.
+    expect(order.total).toBe(2000);
+    expect(order.items).toHaveLength(1);
+    expect(order.items[0].totalPrice).toBe(2000);
+    expect(order.items[0].unitPrice).toBe(1000);
+
+    const json = JSON.stringify(res);
+    expect(json).not.toContain("1800");
+    expect(json).not.toContain('"unitPrice":900');
+    for (const key of ["supplierUnitPrice", "supplierTotalPrice", "traderId", "commissionRate", "commissionAmount"]) {
+      expect(json).not.toContain(key);
+    }
+    expect(json).not.toContain("sup-1");
+  });
 });

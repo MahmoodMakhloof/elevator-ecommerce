@@ -11,7 +11,9 @@ import {
   UseInterceptors,
   UploadedFile,
   Query,
+  BadRequestException,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
   ApiTags,
@@ -27,6 +29,33 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+
+/** 5 MB is far above any real listings sheet and bounds the parser's work. */
+export const LISTINGS_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+const LISTINGS_IMPORT_MIME_TYPES = new Set([
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+  "application/vnd.ms-excel", // .xls (browsers also send it for .csv)
+  "text/csv",
+  "application/csv",
+]);
+const LISTINGS_IMPORT_EXTENSIONS = /\.(xlsx|xls|csv)$/i;
+
+/** Multer filter: spreadsheet MIME type AND extension, or the upload is refused. */
+export function listingsImportFileFilter(
+  _req: unknown,
+  file: Express.Multer.File,
+  cb: (error: Error | null, acceptFile: boolean) => void
+) {
+  if (
+    LISTINGS_IMPORT_MIME_TYPES.has(file.mimetype) &&
+    LISTINGS_IMPORT_EXTENSIONS.test(file.originalname ?? "")
+  ) {
+    cb(null, true);
+    return;
+  }
+  cb(new BadRequestException("Only .xlsx, .xls or .csv files are accepted"), false);
+}
 
 @ApiTags("Supplier Listings")
 @Controller("supplier/listings")
@@ -107,7 +136,15 @@ export class SupplierListingsController {
 
   @Post("upload/excel")
   @Roles("TRADER")
-  @UseInterceptors(FileInterceptor("file"))
+  // Parsing a workbook is the heaviest thing a supplier can trigger; 10/min
+  // covers preview + commit retries (the e2e suite uploads 6 times from one IP).
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: LISTINGS_IMPORT_MAX_BYTES, files: 1 },
+      fileFilter: listingsImportFileFilter,
+    })
+  )
   @ApiConsumes("multipart/form-data")
   @ApiOperation({
     summary:
@@ -119,7 +156,7 @@ export class SupplierListingsController {
     @Query("dryRun") dryRun?: string
   ) {
     if (!file) {
-      throw new Error("No file uploaded");
+      throw new BadRequestException("No file uploaded");
     }
 
     if (dryRun === "true") {

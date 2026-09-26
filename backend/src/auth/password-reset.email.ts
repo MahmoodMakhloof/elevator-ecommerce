@@ -72,3 +72,33 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+/**
+ * Sent to the OLD address after an email change. If the owner did not make the
+ * change, this is their only warning that the account was taken over.
+ */
+export function emailChangedEmail(args: {
+  name?: string | null;
+  newEmail: string;
+}): { subject: string; html: string } {
+  const greeting = args.name ? `مرحباً ${escapeHtml(args.name)}،` : 'مرحباً،';
+  return {
+    subject: 'تم تغيير البريد الإلكتروني لحسابك — مونترا',
+    html: `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <body style="margin:0;padding:24px;background:#f5f6f8;font-family:Tajawal,Arial,sans-serif;color:#1a1d21;">
+    <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;">
+      <h1 style="margin:0 0 16px;font-size:20px;">تم تغيير البريد الإلكتروني</h1>
+      <p style="margin:0 0 12px;line-height:1.7;">${greeting}</p>
+      <p style="margin:0 0 20px;line-height:1.7;">
+        البريد الإلكتروني لحسابك في مونترا اتغيّر إلى: <strong dir="ltr">${escapeHtml(args.newEmail)}</strong>.
+        كل الجلسات المفتوحة على الحساب اتقفلت.
+      </p>
+      <p style="margin:0;line-height:1.7;font-size:13px;color:#5b6270;">
+        لو مش إنت اللي عملت التغيير ده، كلّم الدعم فوراً.
+      </p>
+    </div>
+  </body>
+</html>`,
+  };
+}

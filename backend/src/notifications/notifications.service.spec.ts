@@ -11,34 +11,96 @@ describe('NotificationsService', () => {
     service = new NotificationsService(prisma as any);
   });
 
+  const customer = { id: 'u1', role: 'CUSTOMER' };
+  const trader = { id: 'tu1', role: 'TRADER', traderProfile: { id: 't1' } };
+  const factory = { id: 'fu1', role: 'CABIN_MANUFACTURER', traderProfile: { id: 'f1' } };
+  const admin = { id: 'admin-1', role: 'ADMIN' };
+  const ADMIN_SCOPE = { traderId: null, OR: [{ userId: null }, { userId: 'admin-1' }] };
+  const DENY = { id: { in: [] } };
+
   describe('findAll scoping', () => {
     beforeEach(() => prisma.notification.findMany.mockResolvedValue([]));
 
     it('scopes to userId for customers', async () => {
-      await service.findAll('u1', undefined);
+      await service.findAll(customer);
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: 'u1' } }),
       );
     });
 
     it('scopes to traderId for traders', async () => {
-      await service.findAll(undefined, 't1');
+      await service.findAll(trader);
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { traderId: 't1' } }),
       );
     });
 
-    it('admin (no ids) only sees unaddressed notifications', async () => {
-      await service.findAll(undefined, undefined);
+    it('scopes to traderId for cabin manufacturers', async () => {
+      await service.findAll(factory);
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: null, traderId: null } }),
+        expect.objectContaining({ where: { traderId: 'f1' } }),
+      );
+    });
+
+    it('admin sees broadcast notices and notices addressed to their own account', async () => {
+      await service.findAll(admin, true);
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { read: false, ...ADMIN_SCOPE } }),
       );
     });
 
     it('unreadOnly adds read:false to the filter', async () => {
-      await service.findAll('u1', undefined, true);
+      await service.findAll(customer, true);
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: 'u1', read: false } }),
+      );
+    });
+  });
+
+  describe('default-deny', () => {
+    beforeEach(() => {
+      prisma.notification.findMany.mockResolvedValue([]);
+      prisma.notification.updateMany.mockResolvedValue({ count: 0 });
+      prisma.notification.count.mockResolvedValue(0);
+    });
+
+    it.each([
+      ['an unknown role', { id: 'x1', role: 'AUDITOR' }],
+      ['a FINANCE account without an id', { role: 'FINANCE' }],
+      ['a trader without a profile', { id: 'tu2', role: 'TRADER' }],
+      ['a cabin manufacturer without a profile', { id: 'fu2', role: 'CABIN_MANUFACTURER', traderProfile: null }],
+      ['a customer without an id', { role: 'CUSTOMER' }],
+      ['an admin without an id', { role: 'ADMIN' }],
+      ['no viewer at all', undefined],
+    ])('%s gets a where that matches nothing', async (_label, viewer) => {
+      await service.findAll(viewer as any);
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: DENY }));
+      await service.markAsRead('n1', viewer as any);
+      expect(prisma.notification.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { id: 'n1', ...DENY } }),
+      );
+      await service.markAllAsRead(viewer as any);
+      expect(prisma.notification.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { read: false, ...DENY } }),
+      );
+      await service.getUnreadCount(viewer as any);
+      expect(prisma.notification.count).toHaveBeenLastCalledWith({ where: { read: false, ...DENY } });
+    });
+
+    it('FINANCE sees only notifications addressed to its own account', async () => {
+      // Finance staff use the admin dashboard, which polls this inbox for
+      // every signed-in user; they must get their own (possibly empty) inbox,
+      // never the admin broadcast and never a 403.
+      await service.findAll({ id: 'fin1', role: 'FINANCE' } as any);
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 'fin1' } }),
+      );
+    });
+
+    it('a customer that also carries a traderProfile is still scoped by role (userId only)', async () => {
+      await service.findAll({ ...customer, traderProfile: { id: 't1' } });
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 'u1' } }),
       );
     });
   });
@@ -47,7 +109,7 @@ describe('NotificationsService', () => {
     beforeEach(() => prisma.notification.updateMany.mockResolvedValue({ count: 1 }));
 
     it('customer update is scoped to their own userId', async () => {
-      await service.markAsRead('n1', 'u1', undefined);
+      await service.markAsRead('n1', customer);
       expect(prisma.notification.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'n1', userId: 'u1' },
@@ -57,9 +119,16 @@ describe('NotificationsService', () => {
     });
 
     it('trader update is scoped to their traderId', async () => {
-      await service.markAsRead('n1', undefined, 't1');
+      await service.markAsRead('n1', trader);
       expect(prisma.notification.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 'n1', traderId: 't1' } }),
+      );
+    });
+
+    it('admin read cannot mutate a customer notice', async () => {
+      await service.markAsRead('notice', admin);
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'notice', ...ADMIN_SCOPE } }),
       );
     });
   });
@@ -68,18 +137,16 @@ describe('NotificationsService', () => {
     beforeEach(() => prisma.notification.updateMany.mockResolvedValue({ count: 2 }));
 
     it('customer scope only touches own unread rows', async () => {
-      await service.markAllAsRead('u1', undefined);
+      await service.markAllAsRead(customer);
       expect(prisma.notification.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { read: false, userId: 'u1' } }),
       );
     });
 
-    it('admin scope only touches unaddressed rows', async () => {
-      await service.markAllAsRead(undefined, undefined);
+    it('admin scope only touches broadcast rows and their own', async () => {
+      await service.markAllAsRead(admin);
       expect(prisma.notification.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { read: false, userId: null, traderId: null },
-        }),
+        expect.objectContaining({ where: { read: false, ...ADMIN_SCOPE } }),
       );
     });
   });
@@ -87,24 +154,11 @@ describe('NotificationsService', () => {
   describe('getUnreadCount', () => {
     it('counts unread rows in the caller scope', async () => {
       prisma.notification.count.mockResolvedValue(3);
-      await expect(service.getUnreadCount(undefined, 't1')).resolves.toBe(3);
+      await expect(service.getUnreadCount(trader)).resolves.toBe(3);
       expect(prisma.notification.count).toHaveBeenCalledWith({
         where: { read: false, traderId: 't1' },
       });
     });
-  });
-
-  it('admin sees broadcast notices and notices addressed to their own account', async () => {
-    await service.findAll(undefined, undefined, true, 'admin-1');
-    expect(prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { read: false, traderId: null, OR: [{ userId: null }, { userId: 'admin-1' }] } }));
-  });
-  it('admin read cannot mutate a customer notice', async () => {
-    await service.markAsRead('notice', undefined, undefined, 'admin-1');
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'notice', traderId: null, OR: [{ userId: null }, { userId: 'admin-1' }] } }));
-  });
-  it('unaddressed read operations never bypass recipient scoping', async () => {
-    await service.markAsRead('notice');
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'notice', userId: null, traderId: null } }));
   });
 
   describe('notifyOrderCreated', () => {

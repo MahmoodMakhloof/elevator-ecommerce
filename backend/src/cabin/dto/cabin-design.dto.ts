@@ -1,5 +1,6 @@
 import {
   IsArray,
+  ArrayMaxSize,
   IsEnum,
   IsInt,
   IsNumber,
@@ -84,6 +85,7 @@ export class CabinDesignInputDto {
 
   @ApiProperty({ type: [DoorPlacementDto] })
   @IsArray()
+  @ArrayMaxSize(8)
   @ValidateNested({ each: true })
   @Type(() => DoorPlacementDto)
   doorPlacements: DoorPlacementDto[];
@@ -142,6 +144,7 @@ export class UpdateCabinDesignDto {
   @ApiPropertyOptional({ type: [DoorPlacementDto] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(8)
   @ValidateNested({ each: true })
   @Type(() => DoorPlacementDto)
   doorPlacements?: DoorPlacementDto[];

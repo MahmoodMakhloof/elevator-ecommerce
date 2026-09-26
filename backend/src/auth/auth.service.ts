@@ -5,6 +5,8 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -18,7 +20,9 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { MailService } from '../common/mail/mail.service';
-import { passwordResetEmail } from './password-reset.email';
+import { emailChangedEmail, passwordResetEmail } from './password-reset.email';
+import { LoginLockoutService } from './login-lockout.service';
+import { SAFE_USER_SELECT } from '../common/safe-user.select';
 
 @Injectable()
 export class AuthService {
@@ -28,6 +32,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private mail: MailService,
+    private lockout: LoginLockoutService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -243,7 +248,17 @@ export class AuthService {
   private static readonly DUMMY_PASSWORD_HASH =
     '$2b$10$abcdefghijklmnopqrstuvwxycXWZ6XWZ6XWZ6XWZ6XWZ6XWZ6XWZ6XW';
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, clientIp?: string) {
+    // Per-account lockout (the IP throttle alone lets a botnet spread guesses
+    // for one email across many addresses). Checked before any DB or bcrypt
+    // work, and applied to unknown emails too, so it is not an oracle.
+    if (await this.lockout.isLocked(dto.email, clientIp)) {
+      throw new HttpException(
+        'Too many failed login attempts. Please try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
       include: {
@@ -257,15 +272,21 @@ export class AuthService {
     // (orders.service.ts). jwt.strategy.ts skips the same check for the same
     // reason. Blocking here contradicted both, and answered "Invalid
     // credentials", which pointed them at the one thing that was not wrong.
-    const isDisabled = !user || !user.isActive;
+    // A supplier/factory whose profile an admin deactivated is refused here
+    // too — JwtStrategy would 401 every request after login anyway.
+    const isDisabled =
+      !user || !user.isActive || user.traderProfile?.isActive === false;
     const passwordHash = isDisabled ? AuthService.DUMMY_PASSWORD_HASH : user.password;
 
     // Always run bcrypt.compare so timing is similar whether the user exists.
     const isPasswordValid = await bcrypt.compare(dto.password, passwordHash);
 
     if (isDisabled || !isPasswordValid) {
+      await this.lockout.recordFailure(dto.email, clientIp);
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    await this.lockout.reset(dto.email, clientIp);
 
     const { password, ...userResult } = user;
     return {
@@ -309,6 +330,11 @@ export class AuthService {
     return user;
   }
 
+  /**
+   * PATCH /auth/me. Returns the safe user shape plus, when the email changed,
+   * a replacement session token (the change bumps tokenVersion, revoking every
+   * existing session — including the caller's).
+   */
   async updateUser(userId: string, dto: UpdateUserDto) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -319,8 +345,20 @@ export class AuthService {
     }
 
     const updateData: any = {};
+    let emailChanged = false;
     if (dto.name !== undefined) updateData.name = dto.name;
-    if (dto.email !== undefined) {
+    if (dto.email !== undefined && dto.email !== user.email) {
+      // Changing the login email is an account-takeover primitive for anyone
+      // holding a stolen session, so it needs the password. 400 (not 401) so
+      // the front-ends do not read it as an expired session.
+      if (!dto.currentPassword) {
+        throw new BadRequestException('Current password is required to change the email address');
+      }
+      const isPasswordValid = await bcrypt.compare(dto.currentPassword, user.password);
+      if (!isPasswordValid) {
+        throw new BadRequestException('Current password is incorrect');
+      }
+
       // Check if email is already taken
       const existingUser = await this.prisma.user.findUnique({
         where: { email: dto.email },
@@ -329,16 +367,43 @@ export class AuthService {
         throw new ConflictException('Email already in use');
       }
       updateData.email = dto.email;
+      updateData.tokenVersion = { increment: 1 };
+      emailChanged = true;
     }
     if (dto.phone !== undefined) updateData.phone = dto.phone;
 
     const updatedUser = await this.prisma.user.update({
       where: { id: userId },
       data: updateData,
+      select: { ...SAFE_USER_SELECT, tokenVersion: true },
     });
 
-    const { password, ...result } = updatedUser;
-    return result;
+    const { tokenVersion, ...safeUser } = updatedUser;
+
+    if (!emailChanged) {
+      return { user: safeUser };
+    }
+
+    // Warn the previous address. Fire-and-forget: MailService never throws,
+    // and a missing SMTP config must not fail the profile update.
+    if (this.mail.isConfigured) {
+      const { subject, html } = emailChangedEmail({ name: user.name, newEmail: safeUser.email });
+      void this.mail
+        .send({ to: user.email, subject, html })
+        .then((result) => {
+          if (!result.sent) {
+            this.logger.error(
+              `Email-change notice for user ${user.id} could not be delivered: ${result.reason}`,
+            );
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return {
+      user: safeUser,
+      token: this.generateToken(safeUser.id, safeUser.email, safeUser.role, tokenVersion),
+    };
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
@@ -360,7 +425,13 @@ export class AuthService {
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: { password: hashedPassword, tokenVersion: { increment: 1 } },
+      data: {
+        password: hashedPassword,
+        tokenVersion: { increment: 1 },
+        // A reset link issued before the change must not outlive it.
+        passwordResetToken: null,
+        passwordResetExpires: null,
+      },
     });
 
     return {
@@ -408,16 +479,22 @@ export class AuthService {
       rawToken: token,
       expiresInMinutes: ttlMinutes,
     });
-    const result = await this.mail.send({ to: user.email, subject, html });
-
-    if (!result.sent) {
-      // Logged, never surfaced: the response must stay identical whether the
-      // account exists and whether delivery worked, or the endpoint becomes an
-      // account-enumeration oracle.
-      this.logger.error(
-        `Password reset requested for user ${user.id} but the email could not be delivered: ${result.reason}`,
+    // Not awaited: an SMTP round-trip only happens for real accounts, so
+    // waiting on it would make response time an account-existence oracle.
+    void this.mail
+      .send({ to: user.email, subject, html })
+      .then((result) => {
+        if (!result.sent) {
+          // Logged, never surfaced: the response must stay identical whether
+          // the account exists and whether delivery worked.
+          this.logger.error(
+            `Password reset requested for user ${user.id} but the email could not be delivered: ${result.reason}`,
+          );
+        }
+      })
+      .catch((err) =>
+        this.logger.error(`Password reset email for user ${user.id} failed: ${err?.message ?? err}`),
       );
-    }
 
     return {
       message: 'If an account exists, a password reset link has been sent.',
@@ -426,19 +503,16 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto) {
     const tokenHash = this.hashResetToken(dto.token);
-
-    const user = await this.prisma.user.findUnique({
-      where: { passwordResetToken: tokenHash },
-    });
-
-    if (!user || !user.passwordResetExpires || user.passwordResetExpires < new Date()) {
-      throw new BadRequestException('Invalid or expired reset token');
-    }
-
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
 
-    await this.prisma.user.update({
-      where: { id: user.id },
+    // Single use, atomically: the token match, the expiry check and the
+    // clearing happen in one UPDATE, so two concurrent requests with the same
+    // link cannot both succeed.
+    const { count } = await this.prisma.user.updateMany({
+      where: {
+        passwordResetToken: tokenHash,
+        passwordResetExpires: { gt: new Date() },
+      },
       data: {
         password: hashedPassword,
         tokenVersion: { increment: 1 },
@@ -447,11 +521,37 @@ export class AuthService {
       },
     });
 
+    if (count !== 1) {
+      throw new BadRequestException('Invalid or expired reset token');
+    }
+
     return { message: 'Password reset successfully. Please log in.' };
   }
 
+  /**
+   * Logout: if the caller presents a still-valid token, bump tokenVersion so
+   * the token (and every other session of this user) stops working server-side
+   * instead of only losing its cookie. Invalid/expired tokens are ignored.
+   */
+  async revokeSessions(token: string | null | undefined): Promise<void> {
+    if (!token) return;
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      return;
+    }
+    if (!payload?.sub) return;
+    await this.prisma.user.updateMany({
+      where: { id: payload.sub, tokenVersion: payload.tokenVersion ?? 0 },
+      data: { tokenVersion: { increment: 1 } },
+    });
+  }
+
   private generateToken(userId: string, email: string, role: string, tokenVersion: number) {
-    const payload = { sub: userId, email, role, tokenVersion };
+    // oiat = original issued-at (seconds). SessionRefreshInterceptor carries
+    // it through renewals and stops renewing past the absolute session cap.
+    const payload = { sub: userId, email, role, tokenVersion, oiat: Math.floor(Date.now() / 1000) };
     return this.jwtService.sign(payload);
   }
 }

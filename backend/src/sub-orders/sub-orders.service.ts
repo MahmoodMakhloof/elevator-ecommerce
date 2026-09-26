@@ -26,9 +26,23 @@ import {
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
-import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
+import { Decimal, DecimalLike, max, round2, toDecimal, splitVatInclusive } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
 import { amountDueOnDelivery, ORDER_PAYMENT_SELECT, settlesOnDelivery } from "../orders/order-payment.util";
+import { toCustomerSubOrderView } from "./customer-view.util";
+
+/** A supplier's shipping class clamped to the order's quoted shipping (M7). */
+interface ShippingClassCap {
+  shippingClass: string | null;
+  /** What the chosen class actually costs. */
+  requested: Decimal;
+  /** What the customer is charged for this sub-order after the cap. */
+  charged: Decimal;
+  /** The order's shipping before this finalization — the ceiling. */
+  ceiling: Decimal;
+  /** PAID, or a CONFIRMED deposit/prepayment: money already in hand. */
+  paymentLocked: boolean;
+}
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -2764,15 +2778,16 @@ export class SubOrdersService {
       throw new NotFoundException("SubOrder not found");
     }
 
-    // Ownership checks. ADMIN sees everything; TRADER was handled above.
-    if (userRole === "CUSTOMER" && userId) {
-      // A customer may only read a sub-order that belongs to their own order.
-      if (subOrder.order?.userId !== userId) {
-        throw new ForbiddenException("You do not have access to this SubOrder");
-      }
+    // Ownership checks, default-deny. ADMIN sees everything; TRADER was
+    // handled above; a CUSTOMER sees only their own sub-order, and only the
+    // stripped view (no supplier identity, assignment trail, cost or margin).
+    if (userRole === "ADMIN") {
+      return subOrder;
     }
-
-    return subOrder;
+    if (userRole === "CUSTOMER" && userId && subOrder.order?.userId === userId) {
+      return toCustomerSubOrderView(subOrder);
+    }
+    throw new ForbiddenException("You do not have access to this SubOrder");
   }
 
   /**
@@ -2785,7 +2800,15 @@ export class SubOrdersService {
   ): Promise<any[]> {
     const where: any = { orderId };
 
-    if (userRole === "CUSTOMER" && userId) {
+    if (userRole !== "ADMIN" && userRole !== "CUSTOMER" && userRole !== "TRADER") {
+      // Default-deny: an unlisted role never falls through to the unscoped query.
+      throw new ForbiddenException("You do not have access to this order");
+    }
+
+    if (userRole === "CUSTOMER") {
+      if (!userId) {
+        throw new ForbiddenException("You do not have access to this order");
+      }
       // A customer may only read sub-orders of an order they own.
       const order = await this.prisma.order.findUnique({
         where: { id: orderId },
@@ -2794,7 +2817,10 @@ export class SubOrdersService {
       if (!order || order.userId !== userId) {
         throw new ForbiddenException("You do not have access to this order");
       }
-    } else if (userRole === "TRADER" && userId) {
+    } else if (userRole === "TRADER") {
+      if (!userId) {
+        throw new ForbiddenException("You do not have access to this order");
+      }
       // A trader may only see their own sub-orders within a split order,
       // never sibling sub-orders assigned to other traders.
       const trader = await this.prisma.traderProfile.findUnique({
@@ -2812,7 +2838,7 @@ export class SubOrdersService {
     }
     // ADMIN: no additional constraint
 
-    return this.prisma.subOrder.findMany({
+    const subOrders = await this.prisma.subOrder.findMany({
       where,
       include: {
         trader: {
@@ -2850,6 +2876,10 @@ export class SubOrdersService {
       },
       orderBy: { createdAt: "asc" },
     });
+
+    return userRole === "CUSTOMER"
+      ? subOrders.map((so) => toCustomerSubOrderView(so))
+      : subOrders;
   }
 
   /**
@@ -2955,8 +2985,14 @@ export class SubOrdersService {
     let totalChange:
       | { previous: any; next: any; orderNumber: string; userId: string; dueOnDelivery: Decimal }
       | null = null;
+    // Set inside the shipping transaction when the supplier's class had to be
+    // clamped (M7); recorded and escalated to admins after it commits.
+    let shippingCap = null as ShippingClassCap | null;
     const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
+      // Read the ceiling under the order lock, before this sub-order's new
+      // shipping is written and before the order is re-priced from it.
+      shippingCap = await this.capSupplierShippingInTx(tx, subOrder.orderId, subOrderId, updateData);
       const updated = await persist(tx);
       const repriced = await this.repriceOrderFromSubOrders(tx, subOrder.orderId);
       updated.order.total = repriced.total; updated.order.shippingCost = repriced.shippingCost;
@@ -3011,6 +3047,10 @@ export class SubOrdersService {
           `Total-change notification failed for order ${totalChange.orderNumber}: ${(error as Error).message}`,
         );
       }
+    }
+
+    if (shippingCap) {
+      await this.escalateCappedShippingClass(subOrderId, subOrder.orderId, subOrder.order.orderNumber, traderId, shippingCap);
     }
 
     // Accrue commission and log payment when SubOrder is DELIVERED
@@ -3157,6 +3197,120 @@ export class SubOrdersService {
         `Failed to notify customer that order ${subOrder.orderId} total changed:`,
         error
       );
+    }
+  }
+
+  /**
+   * M7 — a supplier's shipment-size choice may not raise what the customer pays.
+   *
+   * Owner's rule: "The shipping class can't raise a paid order's total or go
+   * above the checkout estimate without admin approval." Decreases are always
+   * allowed.
+   *
+   * The ceiling is the order's shipping as it stands right now, read under the
+   * order row lock the caller already holds, i.e. before this finalization
+   * re-prices it. That figure is the checkout estimate or — once every line was
+   * covered at assignment — Montra's own re-price from the chosen supplier's
+   * real pickup point, which the customer was already told about. Either way it
+   * is the last shipping figure the customer was quoted. The raw checkout value
+   * is not stored anywhere separately once assignment re-prices the order, and
+   * adding a column is out of scope, so this is the (conservative) estimate we
+   * hold the supplier to. Because the order's shipping may not exceed its
+   * current value, the re-priced total can never exceed the current total
+   * either — which is exactly the rule for PAID / deposit-CONFIRMED orders, so
+   * one ceiling serves both; `paymentLocked` only changes how loudly admins
+   * are told.
+   *
+   * WHY CLAMP, NOT REJECT: refusing the shipment would block logistics over a
+   * pricing question the supplier cannot settle. So the supplier's class is
+   * kept (it is what actually ships), only the customer-facing shipping on
+   * this sub-order is clamped to the headroom left under the ceiling, and the
+   * uncapped figure is returned so the caller can record it (activity log —
+   * no schema change needed) and alert admins, who decide whether to approve
+   * collecting the difference or absorb it.
+   *
+   * Mutates `updateData.shippingCost` in place; returns the cap details, or
+   * null when the supplier's figure fits.
+   */
+  private async capSupplierShippingInTx(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    subOrderId: string,
+    updateData: { shippingCost?: DecimalLike; shippingClass?: string | null }
+  ): Promise<ShippingClassCap | null> {
+    if (updateData.shippingCost === undefined) return null;
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { shippingCost: true, total: true, paymentStatus: true, depositStatus: true },
+    });
+    const others = await tx.subOrder.findMany({
+      where: { orderId, id: { not: subOrderId }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+      select: { shippingCost: true },
+    });
+    const othersShipping = others.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
+    const ceiling = toDecimal(order.shippingCost);
+    const headroom = round2(max(0, ceiling.minus(othersShipping)));
+    const requested = round2(toDecimal(updateData.shippingCost));
+    if (requested.lte(headroom)) return null;
+
+    updateData.shippingCost = headroom.toNumber();
+    return {
+      shippingClass: updateData.shippingClass ?? null,
+      requested,
+      charged: headroom,
+      ceiling,
+      paymentLocked: order.paymentStatus === 'PAID' || order.depositStatus === 'CONFIRMED',
+    };
+  }
+
+  /**
+   * Record a clamped shipping class (M7) and ask admins to decide on it.
+   * Best-effort: the shipment already committed and must not fail over this.
+   */
+  private async escalateCappedShippingClass(
+    subOrderId: string,
+    orderId: string,
+    orderNumber: string,
+    traderId: string,
+    cap: ShippingClassCap
+  ): Promise<void> {
+    const uncovered = cap.requested.minus(cap.charged);
+    const metadata = {
+      reason: 'SHIPPING_CLASS_CAPPED',
+      orderId,
+      orderNumber,
+      subOrderId,
+      shippingClass: cap.shippingClass,
+      requestedShippingCost: cap.requested.toNumber(),
+      chargedShippingCost: cap.charged.toNumber(),
+      uncoveredShippingCost: uncovered.toNumber(),
+      orderShippingCeiling: cap.ceiling.toNumber(),
+      paymentLocked: cap.paymentLocked,
+    };
+    try {
+      await this.activityLogsService.create({
+        traderId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: 'subOrder',
+        entityId: subOrderId,
+        action: 'shipping_class_capped',
+        description: `Shipping class ${cap.shippingClass ?? '-'} on SubOrder ${subOrderId} costs ${cap.requested.toNumber()} EGP; customer charged ${cap.charged.toNumber()} EGP (capped at the order's quoted shipping), ${uncovered.toNumber()} EGP awaits admin approval`,
+        metadata,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to log capped shipping class for SubOrder ${subOrderId}:`, error);
+    }
+    try {
+      // Admin-scoped (no userId / traderId), like notifyAdminsSubOrderDeliveryFailed.
+      await this.notificationsService.create({
+        type: 'SYSTEM_ALERT' as any,
+        title: 'حجم شحنة أعلى من الشحن المقدَّر — محتاج قرار',
+        message: `المورد اختار حجم شحنة تكلفته ${cap.requested.toNumber()} ج لجزء من الطلب رقم ${orderNumber}، وده أعلى من الشحن اللي اتقال للعميل${cap.paymentLocked ? ' والطلب مدفوع' : ''}. العميل هيتحاسب على ${cap.charged.toNumber()} ج بس، والفرق ${uncovered.toNumber()} ج محتاج موافقة الإدارة.`,
+        link: `/dashboard/orders/${orderId}`,
+        metadata,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to alert admins about capped shipping class on order ${orderNumber}:`, error);
     }
   }
 
@@ -3402,6 +3556,63 @@ export class SubOrdersService {
     }
   }
 
+  /**
+   * Admin decision on a supplier's customer-fault delivery-failure report
+   * (deliveryFailureReason.penaltyStatus = PENDING_REVIEW). CONFIRM applies
+   * the wallet penalty and the trust event exactly once; DISMISS clears it
+   * with no effect on the customer. The status flip happens under the
+   * sub-order row lock, so two concurrent decisions cannot both apply it.
+   */
+  async reviewCustomerFaultPenalty(
+    subOrderId: string,
+    adminUserId: string,
+    action: "CONFIRM" | "DISMISS",
+    note?: string
+  ): Promise<{ subOrderId: string; penaltyStatus: "APPLIED" | "DISMISSED" }> {
+    const penaltyStatus = action === "CONFIRM" ? "APPLIED" : "DISMISSED";
+    const customerId = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
+      const subOrder = await tx.subOrder.findUnique({
+        where: { id: subOrderId },
+        select: { deliveryFailureReason: true, order: { select: { userId: true } } },
+      });
+      if (!subOrder) {
+        throw new NotFoundException("SubOrder not found");
+      }
+      const failure =
+        subOrder.deliveryFailureReason && typeof subOrder.deliveryFailureReason === "object"
+          ? (subOrder.deliveryFailureReason as Record<string, any>)
+          : null;
+      if (!failure || failure.penaltyStatus !== "PENDING_REVIEW") {
+        throw new BadRequestException(
+          "No customer-fault delivery failure is awaiting review on this SubOrder"
+        );
+      }
+      await tx.subOrder.update({
+        where: { id: subOrderId },
+        data: {
+          deliveryFailureReason: {
+            ...failure,
+            penaltyStatus,
+            reviewedBy: adminUserId,
+            reviewedAt: new Date().toISOString(),
+            reviewNote: note ?? null,
+          },
+        },
+      });
+      return subOrder.order.userId;
+    });
+
+    if (penaltyStatus === "APPLIED") {
+      await this.applyCustomerTrustEvent(customerId);
+      await this.applyFailedDeliveryPenalty(customerId, subOrderId);
+    }
+    this.logger.log(
+      `Customer-fault delivery failure on SubOrder ${subOrderId} ${penaltyStatus} by admin ${adminUserId}`
+    );
+    return { subOrderId, penaltyStatus };
+  }
+
   /** Debit a customer's wallet by the configured penalty for a customer-fault delivery failure. */
   async applyFailedDeliveryPenalty(userId: string, subOrderId: string): Promise<void> {
     try {
@@ -3426,7 +3637,8 @@ export class SubOrdersService {
     subOrderId: string,
     traderId: string,
     reason: string,
-    notes?: string
+    notes?: string,
+    options: { reportedByAdmin?: boolean } = {}
   ): Promise<any> {
     const subOrder = await this.prisma.subOrder.findUnique({
       where: { id: subOrderId },
@@ -3469,6 +3681,15 @@ export class SubOrdersService {
     // refusal, payment/site not ready). Customer-fault failures must never
     // punish the supplier — they feed the customer's trust counter instead.
     const customerFault = reason !== "OTHER";
+    // A supplier's word alone never debits the customer's wallet or feeds the
+    // trust auto-block: a customer-fault report from the supplier is held as
+    // PENDING_REVIEW until an admin confirms it (reviewCustomerFaultPenalty).
+    // An admin recording the failure themselves is the confirmation.
+    const penaltyStatus = customerFault
+      ? options.reportedByAdmin
+        ? "APPLIED"
+        : "PENDING_REVIEW"
+      : undefined;
 
     // If already rescheduled once, cancel the SubOrder instead of marking as DELIVERY_FAILED
     if (subOrder.reScheduledAt) {
@@ -3486,6 +3707,7 @@ export class SubOrdersService {
               reason,
               notes: notes || null,
               customerFault,
+              ...(penaltyStatus ? { penaltyStatus } : {}),
               reportedAt: new Date().toISOString(),
             },
           },
@@ -3520,7 +3742,7 @@ export class SubOrdersService {
         return cancelled;
       });
 
-      if (customerFault) {
+      if (penaltyStatus === "APPLIED") {
         await this.applyCustomerTrustEvent(subOrder.order.userId);
         await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
       }
@@ -3580,6 +3802,7 @@ export class SubOrdersService {
             reason,
             notes: notes || null,
             customerFault,
+            ...(penaltyStatus ? { penaltyStatus } : {}),
             reportedAt: new Date().toISOString(),
           },
         },
@@ -3602,10 +3825,10 @@ export class SubOrdersService {
     // failure feeds the customer's trust counter; anything else is a supplier
     // reliability penalty (the pre-existing behavior). Applied only once the
     // guarded write above has actually happened.
-    if (customerFault) {
+    if (penaltyStatus === "APPLIED") {
       await this.applyCustomerTrustEvent(subOrder.order.userId);
       await this.applyFailedDeliveryPenalty(subOrder.order.userId, subOrderId);
-    } else {
+    } else if (!customerFault) {
       await this.applyReliabilityEvent(traderId, "DELIVERY_FAILURE");
     }
 

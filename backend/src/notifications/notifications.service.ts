@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotificationType } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import { orderStatusAr } from '../common/status-ar';
 import { emitNotificationCreated } from './notification-events';
+
+/** The authenticated caller, as the JWT strategy attaches it to the request. */
+export interface NotificationViewer {
+  id?: string;
+  role?: string;
+  traderProfile?: { id?: string | null } | null;
+}
 
 @Injectable()
 export class NotificationsService {
@@ -33,35 +40,55 @@ export class NotificationsService {
     return notification;
   }
 
-  private scope(userId?: string, traderId?: string, adminUserId?: string) {
-    if (userId || traderId) return { ...(userId ? { userId } : {}), ...(traderId ? { traderId } : {}) };
-    if (adminUserId) return { traderId: null, OR: [{ userId: null }, { userId: adminUserId }] };
-    return { userId: null, traderId: null };
+  /**
+   * Recipient scope by role. Every role that has a notification inbox is
+   * listed explicitly; anything else — an unknown or new role, a
+   * trader account without a profile, a missing id — gets a filter that
+   * matches nothing. Never fall through to an unscoped or broadcast query.
+   */
+  private scope(viewer: NotificationViewer | undefined): Prisma.NotificationWhereInput {
+    const DENY: Prisma.NotificationWhereInput = { id: { in: [] } };
+    if (!viewer) return DENY;
+    switch (viewer.role) {
+      case 'ADMIN':
+        // Broadcast admin notices plus ones addressed to this admin account.
+        return viewer.id ? { traderId: null, OR: [{ userId: null }, { userId: viewer.id }] } : DENY;
+      case 'CUSTOMER':
+      case 'FINANCE':
+        // Finance staff use the admin dashboard, which polls every signed-in
+        // user's inbox: their own addressed notices only, never the broadcast.
+        return viewer.id ? { userId: viewer.id } : DENY;
+      case 'TRADER':
+      case 'CABIN_MANUFACTURER':
+        return viewer.traderProfile?.id ? { traderId: viewer.traderProfile.id } : DENY;
+      default:
+        return DENY;
+    }
   }
 
-  async findAll(userId?: string, traderId?: string, unreadOnly = false, adminUserId?: string) {
+  async findAll(viewer: NotificationViewer | undefined, unreadOnly = false) {
     return this.prisma.notification.findMany({
-      where: { ...this.scope(userId, traderId, adminUserId), ...(unreadOnly ? { read: false } : {}) },
+      where: { ...this.scope(viewer), ...(unreadOnly ? { read: false } : {}) },
       orderBy: { createdAt: 'desc' }, take: 100,
     });
   }
 
-  async markAsRead(id: string, userId?: string, traderId?: string, adminUserId?: string) {
+  async markAsRead(id: string, viewer: NotificationViewer | undefined) {
     return this.prisma.notification.updateMany({
-      where: { id, ...this.scope(userId, traderId, adminUserId) },
+      where: { id, ...this.scope(viewer) },
       data: { read: true, readAt: new Date() },
     });
   }
 
-  async markAllAsRead(userId?: string, traderId?: string, adminUserId?: string) {
+  async markAllAsRead(viewer: NotificationViewer | undefined) {
     return this.prisma.notification.updateMany({
-      where: { read: false, ...this.scope(userId, traderId, adminUserId) },
+      where: { read: false, ...this.scope(viewer) },
       data: { read: true, readAt: new Date() },
     });
   }
 
-  async getUnreadCount(userId?: string, traderId?: string, adminUserId?: string): Promise<number> {
-    return this.prisma.notification.count({ where: { read: false, ...this.scope(userId, traderId, adminUserId) } });
+  async getUnreadCount(viewer: NotificationViewer | undefined): Promise<number> {
+    return this.prisma.notification.count({ where: { read: false, ...this.scope(viewer) } });
   }
 
   // Helper methods for creating specific notification types

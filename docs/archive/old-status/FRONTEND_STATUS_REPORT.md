@@ -86,13 +86,13 @@ If production domains still show wrong interfaces after all this, **the issue is
 ```bash
 # Check your server's IP:
 hostname -I
-# Output should be: 158.220.116.112 (or your server IP)
+# Output should be: <VPS_IP> (or your server IP)
 
 # Verify DNS from your LOCAL machine points here:
 dig montralifts.com +short
 dig trader.montralifts.com +short
 dig admin.montralifts.com +short
-# All should return 158.220.116.112
+# All should return <VPS_IP>
 ```
 
 ### Step 2: Clear CloudFlare Cache (if applicable)

@@ -241,7 +241,11 @@ describe('Cabin client (e2e)', () => {
       // Nobody is assigned yet, so nothing is owed to anyone. manufacturerId is
       // never shown to the customer at all — assigned or not, it is identity.
       expect(res.body.manufacturerId).toBeUndefined();
-      expect(res.body.assignmentState).toBe('NOT_STARTED');
+      // The factory-assignment state is internal (2026-09-25 audit): hidden
+      // from the customer, but the order starts unassigned.
+      expect(res.body.assignmentState).toBeUndefined();
+      const stored = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect(stored.assignmentState).toBe('NOT_STARTED');
       // Customer-safe: the factory price and platform markup are never returned.
       expect(res.body).not.toHaveProperty('manufacturerPrice');
       expect(res.body).not.toHaveProperty('platformMarkup');

@@ -21,9 +21,12 @@ import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionStatus, CommissionInvoiceStatus } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { toNumber } from '../common/money.util';
+import { clampQueryInt } from './query-limit.util';
 import {
   IsString,
   IsNumber,
+  IsInt,
+  Max,
   IsOptional,
   IsDateString,
   IsIn,
@@ -36,6 +39,18 @@ import {
 class WaiveCommissionDto {
   @IsString()
   reason: string;
+}
+
+class GenerateLedgersDto {
+  @IsInt()
+  @Min(2000)
+  @Max(2100)
+  year: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(11)
+  month: number; // 0-11 (JavaScript month)
 }
 
 class GenerateInvoicesDto {
@@ -120,8 +135,8 @@ export class CommissionController {
       status,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      page: page ? parseInt(page) : undefined,
-      limit: limit ? parseInt(limit) : undefined,
+      page: clampQueryInt(page, 1, 1, 100000),
+      limit: clampQueryInt(limit, 50, 1, 200),
     });
   }
 
@@ -220,8 +235,8 @@ export class CommissionController {
       status,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      page: page ? parseInt(page) : undefined,
-      limit: limit ? parseInt(limit) : undefined,
+      page: clampQueryInt(page, 1, 1, 100000),
+      limit: clampQueryInt(limit, 50, 1, 200),
     });
   }
 
@@ -377,10 +392,7 @@ export class CommissionController {
    * Generate ledgers for all traders for a month
    */
   @Post('ledger/generate')
-  async generateLedgers(@Body() dto: { year: number; month: number }) {
-    if (dto.month < 0 || dto.month > 11) {
-      throw new BadRequestException('Month must be between 0 and 11');
-    }
+  async generateLedgers(@Body() dto: GenerateLedgersDto) {
     return this.traderLedgerService.generateAllLedgersForMonth(dto.year, dto.month);
   }
 
@@ -396,12 +408,14 @@ export class CommissionController {
     if (page && limit) {
       return this.traderLedgerService.getLedgerEntriesPaginated(
         traderId,
-        parseInt(page),
-        parseInt(limit)
+        clampQueryInt(page, 1, 1, 100000),
+        clampQueryInt(limit, 50, 1, 200)
       );
     }
-    const limitNum = limit ? parseInt(limit) : 100;
-    return this.traderLedgerService.getLedgerEntries(traderId, limitNum);
+    return this.traderLedgerService.getLedgerEntries(
+      traderId,
+      clampQueryInt(limit, 100, 1, 500)
+    );
   }
 
   /**

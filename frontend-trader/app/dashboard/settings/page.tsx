@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "react-hot-toast";
@@ -521,6 +521,9 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
       z.object({
         name: z.string().trim().min(2, interpolate(t.validation.minLength, { min: 2 })),
         email: z.string().trim().email(t.validation.invalidEmail),
+        // Only required (and only sent) when the email changes; checked in onSubmit
+        // against the saved email.
+        currentPassword: z.string(),
       }),
     [t],
   );
@@ -531,9 +534,15 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
     defaultValues: {
       name: profile.user?.name ?? user?.name ?? "",
       email: profile.user?.email ?? user?.email ?? "",
+      currentPassword: "",
     },
   });
   const { errors, isSubmitting, isDirty } = form.formState;
+
+  // The saved email is the form's default; form.reset() after a save moves it.
+  const savedEmail = form.formState.defaultValues?.email ?? "";
+  const emailValue = useWatch({ control: form.control, name: "email" });
+  const emailChanged = (emailValue ?? "").trim() !== savedEmail;
 
   const onSubmit = async (values: AccountValues) => {
     setFormError(null);
@@ -541,15 +550,38 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
       toast(t.settings.noChanges);
       return;
     }
+    // The backend refuses an email change without the current password.
+    const changingEmail = values.email !== savedEmail;
+    if (changingEmail && !values.currentPassword) {
+      form.setError(
+        "currentPassword",
+        { message: t.errors.currentPasswordRequired },
+        { shouldFocus: true },
+      );
+      return;
+    }
     try {
-      await apiClient.updateUserProfile(values);
-      form.reset(values);
+      await apiClient.updateUserProfile({
+        name: values.name,
+        email: values.email,
+        ...(changingEmail ? { currentPassword: values.currentPassword } : {}),
+      });
+      form.reset({ name: values.name, email: values.email, currentPassword: "" });
       toast.success(t.settings.profileUpdated);
       await checkAuth();
     } catch (err) {
       const message = getErrorMessage(err, t);
-      if (getErrorStatus(err) === 409) form.setError("email", { message });
-      else setFormError(message);
+      const status = getErrorStatus(err);
+      if (status === 409) {
+        form.setError("email", { message });
+      } else if (
+        changingEmail &&
+        (message === t.errors.currentPasswordIncorrect || message === t.errors.currentPasswordRequired)
+      ) {
+        form.setError("currentPassword", { message }, { shouldFocus: true });
+      } else {
+        setFormError(message);
+      }
     }
   };
 
@@ -579,6 +611,26 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
                 {...form.register("email")}
               />
             </Field>
+            {emailChanged ? (
+              <Field
+                id="accountCurrentPassword"
+                label={t.settings.currentPassword}
+                required
+                error={errors.currentPassword?.message}
+                hint={t.settings.emailPasswordHint}
+                className="md:col-span-2 md:max-w-[calc(50%-0.625rem)]"
+              >
+                <Input
+                  id="accountCurrentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.currentPassword)}
+                  aria-describedby={describedBy("accountCurrentPassword", errors.currentPassword, true)}
+                  {...form.register("currentPassword")}
+                />
+              </Field>
+            ) : null}
           </div>
           {formError ? <FormAlert message={formError} /> : null}
           <div className="flex justify-end">

@@ -10,6 +10,7 @@ import { AdminService } from "./admin.service";
 import { OperationsAnalyticsService } from "./operations-analytics.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
+import { AdminSettlementDto, SystemSettingEntryDto, SystemSettingsArrayPipe } from "./dto/admin-bodies.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -127,7 +128,7 @@ export class AdminController {
   @ApiOperation({ summary: "Update system settings (Admin only)" })
   updateSystemSettings(
     @CurrentUser() user: any,
-    @Body() settings: Array<{ key: string; value: string }>
+    @Body(SystemSettingsArrayPipe) settings: SystemSettingEntryDto[]
   ) {
     return this.adminService.updateSystemSettings(settings, user.id);
   }
@@ -174,7 +175,7 @@ export class AdminController {
   async initiateTraderSettlement(
     @Param("traderId", ParseUUIDPipe) traderId: string,
     @CurrentUser() user: any,
-    @Body() dto: { notes?: string; attachmentUrl?: string }
+    @Body() _dto: AdminSettlementDto
   ) {
     return {
       message: "Settlement system has been deprecated. Use commission invoices for trader payments.",

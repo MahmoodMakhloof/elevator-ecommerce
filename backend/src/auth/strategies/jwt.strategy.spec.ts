@@ -40,3 +40,47 @@ describe('JwtStrategy — superadmin flag', () => {
     expect(result.isSuperAdmin).toBe(false);
   });
 });
+
+describe('JwtStrategy — deactivated trader profiles', () => {
+  it.each(['TRADER', 'CABIN_MANUFACTURER'])(
+    'rejects a %s whose traderProfile is inactive even though the user row is active',
+    async (role) => {
+      const strategy = new JwtStrategy(
+        prismaReturning({ ...baseUser, role, traderProfile: { id: 't1', isActive: false } }),
+      );
+      await expect(strategy.validate({ sub: 'u1', tokenVersion: 0 })).rejects.toThrow(
+        'Account deactivated',
+      );
+    },
+  );
+
+  it('accepts an active trader profile', async () => {
+    const strategy = new JwtStrategy(
+      prismaReturning({ ...baseUser, role: 'TRADER', traderProfile: { id: 't1', isActive: true } }),
+    );
+    const result = await strategy.validate({ sub: 'u1', tokenVersion: 0 });
+    expect(result.traderProfile).toEqual({ id: 't1', isActive: true });
+  });
+});
+
+describe('JwtStrategy — absolute session age', () => {
+  const nowSec = () => Math.floor(Date.now() / 1000);
+  const DAY = 24 * 60 * 60;
+
+  it('rejects a session whose original login is more than 30 days old, even if the token has not expired', async () => {
+    // The refresh interceptor stops renewing at 30 days, but its last renewal
+    // is a fresh 30-day token — without this check a session lived ~60 days.
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 31 * DAY })).rejects.toThrow();
+  });
+
+  it('accepts a session inside the 30-day window', async () => {
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 29 * DAY })).resolves.toBeDefined();
+  });
+
+  it('accepts a legacy token minted before oiat existed (its own exp still bounds it)', async () => {
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0 })).resolves.toBeDefined();
+  });
+});

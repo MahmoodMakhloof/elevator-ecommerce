@@ -20,6 +20,7 @@ export const errors = {
   serviceUnavailable: "الخدمة مش متاحة دلوقتي. حاول تاني بعد شوية.",
   invalidCredentials: "الإيميل أو كلمة المرور غلط.",
   currentPasswordIncorrect: "كلمة المرور الحالية غلط.",
+  currentPasswordRequired: "اكتب كلمة المرور الحالية عشان تغيّر الإيميل.",
   invalidResetToken: "لينك تغيير كلمة المرور مش صالح أو انتهت صلاحيته.",
   emailInUse: "الإيميل ده مستخدم في حساب تاني.",
   accountInactive: "الحساب ده متوقف. كلّم الدعم.",

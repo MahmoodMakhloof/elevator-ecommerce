@@ -502,9 +502,12 @@ export interface RegisterTraderDto {
   governorate?: string;
 }
 
+/**
+ * The session travels only in the httpOnly cookie; the JSON body carries no
+ * token, so nothing here can read or persist one.
+ */
 export interface AuthResponse {
   user: User;
-  token: string;
   traderProfile?: TraderProfile;
 }
 

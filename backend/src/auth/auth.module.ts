@@ -6,6 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { LoginLockoutService } from './login-lockout.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { getJwtSecret } from '../common/config/jwt.config';
 import { DEFAULT_JWT_EXPIRE } from '../common/auth/session-cookie';
@@ -33,6 +34,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
   providers: [
     AuthService,
     JwtStrategy,
+    LoginLockoutService,
     {
       provide: APP_INTERCEPTOR,
       useClass: SessionRefreshInterceptor,

@@ -34,6 +34,15 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import type { CabinOrder } from "@/lib/types/index";
 
+/** Width of the control panel opening (mirrors backend COP_WIDTH_MM). */
+const COP_WIDTH_MM = 300;
+const COP_WALL_AR: Record<string, string> = {
+  FRONT: "الحيطة الأمامية",
+  BACK: "الحيطة الخلفية",
+  LEFT: "الحيطة اليسار",
+  RIGHT: "الحيطة اليمين",
+};
+
 const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   PENDING: "secondary",
   CONFIRMED: "default",
@@ -81,6 +90,7 @@ function MiniPlan({ snap }: { snap: any }) {
   const ox = (VB - w) / 2;
   const oy = (VB - h) / 2;
   const doors: any[] = snap?.doorPlacements ?? [];
+  const cop: { wall: string; offsetMm: number } | null = snap?.copPlacement ?? null;
   return (
     <svg viewBox={`0 0 ${VB} ${VB}`} className="h-44 w-44">
       <rect x={ox} y={oy} width={w} height={h} className="fill-muted/40 stroke-foreground/60" strokeWidth={2} rx={2} />
@@ -95,6 +105,18 @@ function MiniPlan({ snap }: { snap: any }) {
         else { x1 = ox + w; y1 = oy + off; x2 = ox + w; y2 = oy + off + wpx; }
         return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-primary" strokeWidth={5} strokeLinecap="round" />;
       })}
+      {/* control panel: a small block on the inside of its wall */}
+      {cop && (() => {
+        const t = 6;
+        const off = cop.offsetMm * scale;
+        const len = COP_WIDTH_MM * scale;
+        const r =
+          cop.wall === "FRONT" ? { x: ox + off, y: oy + h - t, w: len, h: t }
+          : cop.wall === "BACK" ? { x: ox + off, y: oy, w: len, h: t }
+          : cop.wall === "LEFT" ? { x: ox, y: oy + off, w: t, h: len }
+          : { x: ox + w - t, y: oy + off, w: t, h: len };
+        return <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={1} className="fill-amber-500" />;
+      })()}
     </svg>
   );
 }
@@ -531,6 +553,13 @@ export default function AdminCabinOrderDetail() {
               {snap.dimensions?.widthMm} × {snap.dimensions?.depthMm} × {snap.dimensions?.heightMm} مم
             </p>
             <p className="text-xs text-muted-foreground">{(snap.doorPlacements ?? []).length} أبواب</p>
+            {snap.copPlacement ? (
+              <p className="text-xs text-muted-foreground">
+                <span className="inline-block h-2 w-2 rounded-sm bg-amber-500 align-middle" /> لوحة التحكم:{" "}
+                {COP_WALL_AR[snap.copPlacement.wall] ?? snap.copPlacement.wall}، على بعد{" "}
+                {Number(snap.copPlacement.offsetMm).toLocaleString("ar-EG")} مم من ركن الحيطة
+              </p>
+            ) : null}
           </div>
           <dl className="divide-y rounded-lg border">
             {rows.map(([k, s]) => (

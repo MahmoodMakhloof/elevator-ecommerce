@@ -1,4 +1,5 @@
 import type { MaintenanceGuide } from '@/content/guides/types'
+import { serializeJsonLd } from '@/lib/seo/json-ld'
 
 const SITE = 'https://montralift.com'
 const HUB_PATH = '/guides'
@@ -46,7 +47,7 @@ export function GuideJsonLd({ guide }: { guide: MaintenanceGuide }) {
     <script
       type="application/ld+json"
       dangerouslySetInnerHTML={{
-        __html: JSON.stringify(json).replace(/</g, '\\u003c'),
+        __html: serializeJsonLd(json),
       }}
     />
   )

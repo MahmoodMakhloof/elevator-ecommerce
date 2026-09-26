@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { InvoiceService } from "./invoice.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -57,6 +58,8 @@ export class InvoiceController {
 
   @Get(":id/pdf")
   @UseGuards(JwtAuthGuard)
+  // Each call spins up a headless-Chromium render; cap it per client.
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiBearerAuth()
   @ApiOperation({ summary: "Download invoice as PDF (owner/admin only)" })
   async getInvoicePDF(

@@ -11,9 +11,11 @@ import {
 } from "@/lib/store/cabinDesign.store";
 import { materialAppearance } from "@/lib/cabin/materials";
 import {
+  COP_WIDTH_MM,
   findDoorSlot,
   wallLengthMm,
   WALLS,
+  type CopPlacement,
   type Dimensions,
   type DoorPlacement,
   type WallId,
@@ -150,6 +152,7 @@ export default function Cabin3DView({
   const selections = useCabinDesignStore((s) => s.selections);
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
+  const cop = useCabinDesignStore((s) => s.cop);
   const [exploded, setExploded] = useState(false);
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
@@ -531,14 +534,14 @@ export default function Cabin3DView({
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
-    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId);
+    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop);
     const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
     if (key !== lastDims.current) {
       s.fit(lastDims.current !== "");
       lastDims.current = key;
     }
     s.requestRender();
-  }, [dimensions, doors, catalog, selections, selectedDoorId]);
+  }, [dimensions, doors, catalog, selections, selectedDoorId, cop]);
 
   /* ------------------------------------------------------ exploded view */
   useEffect(() => {
@@ -710,6 +713,7 @@ function buildCabin(
   catalog: CabinCatalog | null,
   selections: Record<string, string[]>,
   selectedDoorId: string | null,
+  cop: CopPlacement | null,
 ) {
   const w = dimensions.widthMm / 1000,
     d = dimensions.depthMm / 1000,
@@ -926,6 +930,26 @@ function buildCabin(
     piece(cursor, length + extend, 0, h);
   }
 
+  /* control panel — where the customer put it, in the type they picked */
+  const panelOption = pick("CONTROL_PANEL");
+  /** The panel's span along its wall, in that wall's frame (metres). */
+  let copSpan: { wall: WallId; from: number; to: number } | null = null;
+  if (cop) {
+    const holder = s.parts.get(cop.wall)!.group.userData.frame as THREE.Group;
+    const length = wallLengthMm(cop.wall, dimensions) / 1000;
+    const opening = COP_WIDTH_MM / 1000;
+    const start = cop.offsetMm / 1000;
+    const from = s.parts.get(cop.wall)!.group.userData.flip ? length - start - opening : start;
+    copSpan = { wall: cop.wall, from, to: from + opening };
+    buildControlPanel(holder, from + opening / 2, h, panelOption?.code ?? "", {
+      box,
+      steel: finish(panelOption ?? ({ code: "STAINLESS" } as CabinOption), { roughness: 0.28 }),
+      trim,
+      fadedOf,
+      plain,
+    });
+  }
+
   /* fixtures go on the first wall without a door */
   const handrail = pick("HANDRAIL");
   const railWall = (["BACK", "LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x));
@@ -934,13 +958,24 @@ function buildCabin(
     const length = wallLengthMm(railWall, dimensions) / 1000;
     const mat = finish(handrail, { roughness: 0.25 });
     const flat = handrail.code === "FLAT_STAINLESS";
-    const rail = box(holder, [length * 0.78, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [length / 2, 0.9, -0.06], mat);
-    rail.userData.solid = mat;
-    rail.userData.faded = fadedOf(mat);
-    for (const x of [length * 0.15, length * 0.85]) {
-      const bracket = box(holder, [0.02, 0.02, 0.05], [x, 0.9, -0.03], trim);
-      bracket.userData.solid = trim;
-      bracket.userData.faded = fadedOf(trim);
+    // The rail stops short of a panel on the same wall rather than running through it.
+    let [railFrom, railTo] = [length * 0.11, length * 0.89];
+    if (copSpan?.wall === railWall && copSpan.to > railFrom && copSpan.from < railTo) {
+      const left = copSpan.from - 0.08 - railFrom;
+      const right = railTo - (copSpan.to + 0.08);
+      if (left >= right) railTo = railFrom + Math.max(left, 0);
+      else railFrom = railTo - Math.max(right, 0);
+    }
+    const railLength = railTo - railFrom;
+    if (railLength > 0.25) {
+      const rail = box(holder, [railLength, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [(railFrom + railTo) / 2, 0.9, -0.06], mat);
+      rail.userData.solid = mat;
+      rail.userData.faded = fadedOf(mat);
+      for (const x of [railFrom + railLength * 0.05, railTo - railLength * 0.05]) {
+        const bracket = box(holder, [0.02, 0.02, 0.05], [x, 0.9, -0.03], trim);
+        bracket.userData.solid = trim;
+        bracket.userData.faded = fadedOf(trim);
+      }
     }
   }
   const mirror = pick("MIRROR");
@@ -965,4 +1000,85 @@ function buildCabin(
 
   s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);
   s.shadow.position.set(0, -FLOOR_T - 0.002, 0);
+}
+
+/**
+ * The button panel on its wall's inside face, centred at `centre` (metres along
+ * the wall frame). Its look follows the CONTROL_PANEL option code: a stainless
+ * faceplate with push buttons and a display, a black-glass touch panel, or a
+ * full-height column. Unknown codes fall back to the stainless faceplate.
+ */
+function buildControlPanel(
+  holder: THREE.Group,
+  centre: number,
+  h: number,
+  code: string,
+  kit: {
+    box: (
+      parent: THREE.Object3D,
+      size: [number, number, number],
+      position: [number, number, number],
+      material: THREE.Material,
+    ) => THREE.Mesh;
+    steel: THREE.MeshStandardMaterial;
+    trim: THREE.MeshStandardMaterial;
+    fadedOf: (m: THREE.MeshStandardMaterial, opacity?: number) => THREE.MeshStandardMaterial;
+    plain: (key: string, params: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
+  },
+) {
+  const { box, steel, trim, fadedOf, plain } = kit;
+  const glassPanel = /GLASS/.test(code);
+  const column = /COLUMN/.test(code);
+  const lcd = /LCD/.test(code);
+
+  const face = glassPanel
+    ? plain("cop-glass", { color: "#0e1216", metalness: 0.4, roughness: 0.08, envMapIntensity: 1.2 })
+    : steel;
+  const screen = plain(lcd ? "cop-lcd" : "cop-dot", {
+    color: "#06090c",
+    emissive: lcd ? "#5fb4ff" : "#ff7a1a",
+    emissiveIntensity: lcd ? 0.9 : 1.1,
+    roughness: 0.2,
+  });
+  const key = glassPanel
+    ? plain("cop-touch", { color: "#1d2a33", emissive: "#8fd0ff", emissiveIntensity: 0.55, roughness: 0.15 })
+    : plain("cop-button", { color: "#d9dde1", metalness: 0.85, roughness: 0.22 });
+  const ring = plain("cop-ring", { color: "#3a4047", emissive: "#4aa3ff", emissiveIntensity: 0.35, roughness: 0.3 });
+  const alarm = plain("cop-alarm", { color: "#d8a200", emissive: "#d8a200", emissiveIntensity: 0.25, roughness: 0.4 });
+
+  const add = (size: [number, number, number], position: [number, number, number], material: THREE.MeshStandardMaterial) => {
+    const mesh = box(holder, size, position, material);
+    mesh.userData.solid = material;
+    mesh.userData.faded = fadedOf(material, 0.35);
+    return mesh;
+  };
+
+  // Faceplate: a column runs floor to ceiling; the others sit at hand height.
+  const width = column ? COP_WIDTH_MM / 1000 : 0.24;
+  const bottom = column ? 0.06 : 0.82;
+  const top = column ? h - 0.06 : 1.82;
+  const faceZ = -0.014;
+  add([width, top - bottom, 0.012], [centre, (bottom + top) / 2, faceZ], face);
+  // A thin frame so the plate reads against a wall of the same finish.
+  add([width + 0.012, top - bottom + 0.012, 0.004], [centre, (bottom + top) / 2, -0.006], trim);
+
+  // Display near the top of the button area.
+  const displayY = column ? 1.72 : 1.64;
+  add([width * 0.62, lcd || glassPanel ? 0.1 : 0.06, 0.004], [centre, displayY, faceZ - 0.008], screen);
+
+  // Floor buttons: two columns, top to bottom, then door open/close and alarm.
+  const rows = 5;
+  const pitch = 0.075;
+  const firstY = displayY - 0.13;
+  for (let r = 0; r < rows; r++)
+    for (const side of [-1, 1]) {
+      const x = centre + side * width * 0.2;
+      const y = firstY - r * pitch;
+      if (glassPanel) add([0.042, 0.042, 0.003], [x, y, faceZ - 0.007], key);
+      else {
+        add([0.05, 0.05, 0.003], [x, y, faceZ - 0.007], ring);
+        add([0.036, 0.036, 0.008], [x, y, faceZ - 0.01], key);
+      }
+    }
+  add([0.042, 0.042, 0.008], [centre, firstY - rows * pitch - 0.02, faceZ - 0.01], alarm);
 }

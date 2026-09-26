@@ -651,7 +651,13 @@ export class ProjectOrdersService {
       await this.commissionService.accrueProjectOrderCommission(projectOrderId);
 
       // Update paymentStatus to PAID for COD orders when delivered
-      // This ensures revenue is counted in analytics
+      // This ensures revenue is counted in analytics.
+      //
+      // Only COD: the supplier marks DELIVERED themselves, so on any other
+      // method that mark is not evidence the customer paid — PAID there comes
+      // from finance, never from a supplier's self-report. Project-order
+      // accrual books dues the supplier owes (ACCRUED), never a payable the
+      // platform owes the supplier, so this mark cannot release money either.
       if (projectOrder?.paymentMethod === 'CASH_ON_DELIVERY' && projectOrder.paymentStatus !== 'PAID') {
         await this.prisma.projectOrder.update({
           where: { id: projectOrderId },
@@ -861,7 +867,7 @@ export class ProjectOrdersService {
     `;
 
     const bodyScript = `
-      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js" integrity="sha384-tOUygabpHGzWXpKv3qJM5f9tSgU6p5f4ooCayrNDwzm3/3/CDMzgHMLQZiMMGghV" crossorigin="anonymous"></script>
       <script>
         (function(){
           function draw(){ try { if (window.JsBarcode) JsBarcode("#barcode", ${JSON.stringify(projectOrder.orderNumber)}, { format:"CODE128", width:1.5, height:44, displayValue:false, lineColor:"#16213F", margin:0 }); } catch(e){} }

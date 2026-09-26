@@ -78,3 +78,14 @@ test('getErrorStatus reads the response status', () => {
   assert.equal(getErrorStatus(axiosErr(418)), 418)
   assert.equal(getErrorStatus(new Error('x')), undefined)
 })
+
+test('email change without / with a wrong current password maps to field text', () => {
+  assert.equal(
+    getErrorMessage(axiosErr(400, { message: 'Current password is required to change the email address' }), ar),
+    ar.errors.currentPasswordRequired,
+  )
+  assert.equal(
+    getErrorMessage(axiosErr(400, { message: 'Current password is incorrect' }), ar),
+    ar.errors.currentPasswordIncorrect,
+  )
+})

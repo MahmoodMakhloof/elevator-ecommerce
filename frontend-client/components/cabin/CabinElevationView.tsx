@@ -1,6 +1,13 @@
 "use client";
 
-import { fitScale, doorElevationRect, type Dimensions, type DoorPlacement } from "@/lib/cabin/geometry";
+import {
+  fitScale,
+  doorElevationRect,
+  COP_WIDTH_MM,
+  type CopPlacement,
+  type Dimensions,
+  type DoorPlacement,
+} from "@/lib/cabin/geometry";
 
 const VB = 400;
 const MARGIN = 56;
@@ -12,6 +19,10 @@ interface Props {
   ceilingColor: string;
   floorColor: string;
   doorColor: string;
+  /** Drawn only when it sits on the front wall — the one this view shows. */
+  cop?: CopPlacement | null;
+  /** A full-height column instead of a hand-height plate. */
+  copColumn?: boolean;
 }
 
 export function CabinElevationView({
@@ -21,6 +32,8 @@ export function CabinElevationView({
   ceilingColor,
   floorColor,
   doorColor,
+  cop,
+  copColumn = false,
 }: Props) {
   const g = fitScale(dimensions.widthMm, dimensions.heightMm, VB, VB, MARGIN);
   const ceilingH = Math.min(18, g.h * 0.08);
@@ -60,6 +73,24 @@ export function CabinElevationView({
           </g>
         );
       })}
+
+      {/* control panel on the front wall */}
+      {cop?.wall === "FRONT" &&
+        (() => {
+          const floorTop = g.oy + g.h - floorH;
+          const bottomMm = copColumn ? 60 : 820;
+          const topMm = copColumn ? dimensions.heightMm - 60 : 1820;
+          const x = g.ox + (cop.offsetMm + COP_WIDTH_MM * 0.1) * g.scale;
+          const w = COP_WIDTH_MM * 0.8 * g.scale;
+          const y = Math.max(g.oy + ceilingH, floorTop - topMm * g.scale);
+          const h = floorTop - bottomMm * g.scale - y;
+          return (
+            <g aria-label="Control panel">
+              <rect x={x} y={y} width={w} height={h} rx={1.5} className="fill-foreground/70 stroke-foreground/80" strokeWidth={0.75} />
+              <rect x={x + w * 0.18} y={y + 6} width={w * 0.64} height={Math.max(4, w * 0.3)} className="fill-electric" rx={1} />
+            </g>
+          );
+        })()}
 
       {/* dimension labels */}
       <g className="text-muted-foreground" fill="currentColor" stroke="currentColor">

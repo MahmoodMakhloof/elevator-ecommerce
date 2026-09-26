@@ -27,9 +27,28 @@ interface AuthState {
     password: string;
     phone: string;
   }) => Promise<void>;
-  logout: () => void;
+  /**
+   * Clears the local session immediately, then waits for the server to end
+   * it. Resolves false when the server could not confirm (network error,
+   * 5xx): the httpOnly session cookie may still be live, so callers should
+   * tell the user. A 401 counts as success — there was no session to end.
+   */
+  logout: () => Promise<boolean>;
   fetchUser: () => Promise<User | null>;
   setUser: (user: User | null) => void;
+}
+
+/**
+ * Ask the API to end the session. True when it did, or when there was no
+ * session to end (401); false when the answer never came back usable.
+ */
+async function endServerSession(): Promise<boolean> {
+  try {
+    await apiClient.logout();
+    return true;
+  } catch (err) {
+    return axios.isAxiosError(err) && err.response?.status === 401;
+  }
 }
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
@@ -68,11 +87,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  logout: () => {
+  logout: async () => {
     useCartStore.getState().clearCart();
     set({ user: null, sessionState: "anonymous" });
-    // Best-effort backend logout to clear the httpOnly cookie server-side.
-    apiClient.logout().catch(() => undefined);
+    // The httpOnly session cookie lives on the API host; only the server can
+    // clear it, so wait for the answer instead of firing and forgetting.
+    return endServerSession();
   },
 
   fetchUser: async () => {
@@ -87,7 +107,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // customers out "on their own".
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       if (status === 401) {
-        get().logout();
+        void get().logout();
         return null;
       }
       set({ sessionState: "unreachable" });

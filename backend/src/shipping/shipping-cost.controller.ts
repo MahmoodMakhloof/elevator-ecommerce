@@ -4,6 +4,7 @@ import { ShippingCostService } from './shipping-cost.service';
 import { CalculateShippingCostDto } from './dto/calculate-shipping-cost.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Public } from '../common/decorators/public.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('shipping')
 @Controller('shipping')
@@ -21,15 +22,20 @@ export class ShippingCostController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Calculate shipping cost for a suborder' })
-  calculateSubOrder(
+  async calculateSubOrder(
     @Param('id') id: string,
+    @CurrentUser() user: any,
     @Query('sourceSectionId') sourceSectionId?: string,
     @Query('destinationSectionId') destinationSectionId?: string
   ) {
+    await this.shippingCostService.assertShippingAccess({ subOrderId: id }, user);
+    // Section overrides are an admin what-if tool; everyone else gets the
+    // sub-order's own route.
+    const isAdmin = user?.role === 'ADMIN';
     return this.shippingCostService.calculateSubOrderShippingCost(
       id,
-      sourceSectionId,
-      destinationSectionId
+      isAdmin ? sourceSectionId : undefined,
+      isAdmin ? destinationSectionId : undefined
     );
   }
 
@@ -37,7 +43,8 @@ export class ShippingCostController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Calculate total shipping cost for an order' })
-  calculateOrder(@Param('id') id: string) {
+  async calculateOrder(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.shippingCostService.assertShippingAccess({ orderId: id }, user);
     return this.shippingCostService.calculateOrderShippingCost(id);
   }
 }

@@ -7,6 +7,104 @@ exactly what to run, and how to verify. Check items off as you go.
 
 ---
 
+## 🔐 Security audit 2026-09-25: manual steps
+
+The code/config side of the 2026-09-25 audit is on branch
+`security/audit-fixes-merge` (nginx rate limits + headers, pinned CI actions,
+segmented compose networks, encrypted backups). These items need your
+accounts or a shell on the VPS. **Do the "before deploying" ones first** — the
+deploy will otherwise break WhatsApp or leave Redis open.
+
+### Before the next production deploy
+- [ ] **Set `REDIS_PASSWORD`** in the VPS `.env` (`/var/www/elevator-ecommerce/.env`,
+      and the `-test` one): a URL-safe value, e.g. `openssl rand -hex 32` — it is
+      embedded in the backend's `redis://` URL. Empty still deploys, but Redis
+      then accepts anything on its network.
+      Then check the rendered URL (older Docker Compose versions don't support
+      the nested `${REDIS_PASSWORD:+…}` syntax):
+      `TAG=x docker compose config | grep REDIS_URL` must show
+      `redis://:<password>@redis:6379/0`. If it doesn't, set `REDIS_URL`
+      explicitly in the `.env` instead.
+- [ ] **Set a non-empty `WAHA_API_KEY`** in the same `.env` (same value the
+      backend uses). The WAHA container now **refuses to start** without it.
+- [ ] **One-time docker network migration.** mysql/redis moved off
+      `elevator-network` onto a new `internal: true` network `elevator-data`
+      (no internet, unreachable from nginx and the frontends); WAHA moved to its
+      own `elevator-whatsapp` network shared only with the backend.
+      `elevator-network` itself is unchanged. The deploy's `docker compose up -d`
+      creates the new networks and recreates the affected containers; if it
+      complains about a network or a container stays attached to the old one, run
+      it by hand in a quiet window:
+      `cd /var/www/elevator-ecommerce && docker compose down && docker compose up -d`
+      (`down` keeps volumes — **never** add `-v`). Staging is the same with
+      `elevator-test-data` (`-f docker-compose.staging.yml` in `/var/www/elevator-ecommerce-test`).
+      Verify: `docker network inspect elevator-ecommerce_elevator-data` lists
+      only mysql, redis and backend.
+- [ ] After that deploy, check nginx sees **real client IPs** (the new per-IP
+      rate limits depend on it): `docker logs --tail 20 elevator-nginx` should
+      show public addresses, not `172.x` docker gateways. Private/docker
+      addresses are exempt from the limits by design, so if every client shows
+      up as `172.x` the limits are silently off. Also check the opposite case:
+      if the Next.js apps' server-side fetches to `https://api.montralift.com`
+      show up as the VPS's own **public** IP, they all share one bucket and will
+      start getting 429s under load — then add that IP to the `geo $rl_exempt`
+      block in `nginx/conf.d/00-security.conf`.
+
+### Leaked credentials (treat as public until rotated)
+- [ ] **Revoke the Paymob API key and HMAC secret** leaked in git history
+      (commit `63d381a5`, `.env.backup`) — issue new ones in the Paymob dashboard
+      and update the VPS `.env`. Same item as §1 below; still open.
+- [ ] **Rotate the WordPress/Hostinger credentials** committed in `a02fe573`
+      (hosting panel + WordPress admin + any DB user they share a password with).
+- [ ] **Confirm production `JWT_SECRET` and the MySQL passwords differ from any
+      value ever committed** (compare against `git log -p --all -- '*.env*'`
+      locally — do not paste the live values anywhere).
+- [ ] **Confirm the seeded demo admin password (`Admin@123`) was never used in
+      production**: try it against `admin@…` on https://admin.montralift.com —
+      it must fail. If any prod account ever had it, reset that account.
+
+### Host / infrastructure
+- [ ] **UFW does not filter container traffic.** Docker publishes ports and
+      routes container egress through its own iptables chains, bypassing UFW.
+      Add rules to the `DOCKER-USER` chain (e.g. via `/etc/ufw/after.rules`) so
+      containers can't open arbitrary outbound connections — the July incident's
+      reverse shell was exactly that. Minimum: allow `ESTABLISHED,RELATED`, allow
+      DNS/HTTPS egress the apps need (GHCR, OpenAI, SMTP, WhatsApp for WAHA,
+      Let's Encrypt), log+drop the rest; and drop inbound to published ports
+      other than 80/443.
+- [ ] **Off-box encrypted backups.** `scripts/backup-db.sh` now encrypts when
+      `BACKUP_AGE_RECIPIENT` (preferred: `age-keygen` on your laptop, put only
+      the public `age1…` key on the VPS) or `BACKUP_ENCRYPTION_PASSPHRASE` is
+      set, and prints a loud WARNING otherwise. Put the variable plus
+      `RCLONE_REMOTE` in a root-only env file sourced by the cron line, run
+      `rclone config` once, and do one test restore. Keep the private key /
+      passphrase **off** the VPS (password manager).
+
+### GitHub
+- [ ] **Branch protection on `master`**: require PRs + the CI checks, block
+      force-pushes and deletions. (A push to `master` deploys straight to prod.)
+- [ ] **Environment protection for `production`**: required reviewer (you) and
+      "Deployment branches: `master` only" — see §3. Note: today prod and
+      staging use the **same** `VPS_HOST` / `VPS_USER` / `VPS_SSH_KEY` (one VPS,
+      repo-level secrets), so a workflow run on `test`/`develop` holds an SSH key
+      that can also reach the production directory. Environment-scoped secrets
+      alone don't fix that; a separate, less-privileged deploy user/key for
+      staging does.
+- [ ] Workflow actions are now pinned to commit SHAs (`# vX.Y.Z` comments). Let
+      Dependabot (`github-actions` ecosystem) propose bumps rather than editing
+      tags by hand.
+
+### Staging
+- [ ] **Put staging behind basic auth.** `test.*` is publicly reachable and
+      runs production-like code against its own data. On the VPS:
+      `htpasswd -c /var/www/elevator-ecommerce/nginx/staging.htpasswd <user>`
+      (the file must not be committed), mount it into the nginx container, and
+      add `auth_basic "Staging"; auth_basic_user_file …;` to the staging server
+      blocks in `nginx/conf.d/staging.conf` (not on `test-api`, which the
+      browser calls with cookies — gate the three frontends).
+
+---
+
 ## 0. 🚨 2026-07-20 security incident — outstanding items
 
 The production VPS was compromised (cryptominer + reverse shell, ~5 weeks) via
@@ -15,8 +113,8 @@ and remediation in **`SECURITY_INCIDENT_20260720.md`**.
 
 Already done for you: malware removed, Next.js/React patched, C2 IPs firewalled,
 SSH set to key-only, MySQL + JWT secrets rotated, reinfection tripwire and daily
-DB backups installed, `ADMIN_BASIC_AUTH_*` set (user `montra-admin`, password in
-the VPS `.env`).
+DB backups installed, `ADMIN_BASIC_AUTH_*` set (username and password live only
+in the VPS `.env`; never write them in the repo).
 
 Still needs you:
 - [ ] `docker rm -f elevator-landing` — unused orphan container, still infected.
@@ -59,7 +157,7 @@ production it returns 503 until these are set. Without them the admin panel
 will be down after the next deploy.
 
 **Do:** on the VPS, in both compose directories
-(`/var/www/elevator-ecommerce-prod` and `-test`), add to `.env`:
+(`/var/www/elevator-ecommerce` and `/var/www/elevator-ecommerce-test`), add to `.env`:
 
 ```bash
 ADMIN_BASIC_AUTH_USER=<pick-a-username>
