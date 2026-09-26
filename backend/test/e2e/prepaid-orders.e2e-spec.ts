@@ -142,8 +142,25 @@ describe('Prepaid orders (e2e)', () => {
 
     // PAID or not, the supplier is still told to collect the balance at the door.
     const view = await http().get(`${P}/sub-orders/${sub.id}`).set(auth(trader)).expect(200);
-    expect(view.body.supplierView.amountToCollectFromCustomer).toBeGreaterThan(0);
     expect(view.body.supplierView.depositHeldByPlatform).toBeCloseTo(held, 2);
+    // Exact math, not just "some positive number": the customer-facing total of
+    // THIS sub-order (its items + its own shipping cost) minus the deposit
+    // share the platform already holds is exactly what's left to collect at
+    // the door — proves toCollect isn't silently the full total.
+    const subOrderCustomerTotal = Number(deliveredSub.total) + Number(deliveredSub.shippingCost);
+    expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
+      subOrderCustomerTotal - view.body.supplierView.depositHeldByPlatform,
+      2,
+    );
+    // This fixture has exactly one sub-order covering the whole order, and the
+    // order was repriced from it (assignment happens synchronously on
+    // confirm), so the sub-order's customer total equals the order total and
+    // the same equality holds at the order level too.
+    expect(subOrderCustomerTotal).toBeCloseTo(Number(delivered.total), 2);
+    expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
+      Number(delivered.total) - Number(delivered.depositAmount),
+      2,
+    );
   });
 
   it('FULL: confirm marks it PAID up front and there is nothing to collect at the door', async () => {
