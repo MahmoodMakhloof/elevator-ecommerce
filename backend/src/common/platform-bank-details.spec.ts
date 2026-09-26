@@ -1,5 +1,6 @@
 import {
   PLATFORM_BANK_REQUIRED_FIELDS,
+  isValidInstapayLink,
   normalizePlatformBankDetails,
   validatePlatformBankDetailsValue,
 } from "./platform-settings.util";
@@ -42,6 +43,20 @@ describe("platform bank details", () => {
         const details = normalizePlatformBankDetails({ ...full, [field]: "" })!;
         expect(details.isConfigured).toBe(false);
       }
+    });
+
+    it("drops a tampered InstaPay link on read instead of serving it", () => {
+      const details = normalizePlatformBankDetails({ ...full, instapayLink: "javascript:alert(1)" })!;
+      expect(details.instapayLink).toBe("");
+      expect(details.isConfigured).toBe(true);
+    });
+
+    it("keeps a valid InstaPay link", () => {
+      const details = normalizePlatformBankDetails({
+        ...full,
+        instapayLink: "https://ipn.eg/S/montra/instapay/AbC123",
+      })!;
+      expect(details.instapayLink).toBe("https://ipn.eg/S/montra/instapay/AbC123");
     });
 
     it("stays configured without the optional fields", () => {
@@ -101,10 +116,62 @@ describe("platform bank details", () => {
         accountNumber: "",
         iban: "",
         instapay: "",
+        instapayLink: "",
         notes: "",
       });
       // isConfigured is derived on read, never persisted.
       expect(stored.isConfigured).toBeUndefined();
+    });
+
+    it("stores a valid InstaPay link", () => {
+      const stored = JSON.parse(
+        validatePlatformBankDetailsValue(
+          JSON.stringify({ ...full, instapayLink: "https://ipn.eg/S/montra/instapay/AbC123" }),
+        ),
+      );
+      expect(stored.instapayLink).toBe("https://ipn.eg/S/montra/instapay/AbC123");
+    });
+
+    it("refuses a link that is not an https InstaPay link", () => {
+      for (const bad of ["http://ipn.eg/S/x", "javascript:alert(1)", "https://ipn.eg.evil.com/x"]) {
+        expect(() =>
+          validatePlatformBankDetailsValue(JSON.stringify({ ...full, instapayLink: bad })),
+        ).toThrow(/إنستاباي/);
+      }
+    });
+  });
+
+  describe("isValidInstapayLink", () => {
+    it.each([
+      "https://ipn.eg/S/montra/instapay/AbC123",
+      "https://IPN.EG/S/montra/instapay/AbC123",
+      "https://pay.instapay.com.eg/montra",
+      "  https://ipn.eg/S/montra/instapay/AbC123  ",
+    ])("accepts %s", (url) => {
+      expect(isValidInstapayLink(url)).toBe(true);
+    });
+
+    it.each([
+      "",
+      "http://ipn.eg/S/montra/instapay/AbC123",
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "https://ipn.eg.evil.com/S/x",
+      "https://evil.com/?u=https://ipn.eg/S/x",
+      "https://ipn.eg@evil.com/S/x",
+      "https://user:pw@ipn.eg/S/x",
+      "https://ipn.eg:8443/S/x",
+      "https://instapay.com.eg.evil.com/x",
+      "https://notinstapay.com.eg/x",
+      "ipn.eg/S/x",
+      `https://ipn.eg/${"a".repeat(600)}`,
+    ])("rejects %s", (url) => {
+      expect(isValidInstapayLink(url)).toBe(false);
+    });
+
+    it("rejects non-strings without throwing", () => {
+      expect(isValidInstapayLink(undefined as any)).toBe(false);
+      expect(isValidInstapayLink(42 as any)).toBe(false);
     });
   });
 });

@@ -39,7 +39,7 @@ export const POLICY_KEYS = {
   CUSTOMER_FAILED_WARNING_THRESHOLD: "customer_failed_warning_threshold",
   /** Customer-fault delivery failures before the customer is auto-BLOCKED. 0 = disabled. */
   CUSTOMER_FAILED_BLOCK_THRESHOLD: "customer_failed_block_threshold",
-  /** 1 = cash orders above the COD cap wait for a deposit; 0 = never ask for one. */
+  /** 1 = a customer may pay a deposit instead of the whole total; 0 = full transfer only. */
   ORDER_DEPOSIT_ENABLED: "order_deposit_enabled",
   /** Base COD cap (EGP) for a customer with no delivered orders. 0 = caps disabled. */
   COD_CAP_BASE: "cod_cap_base_egp",
@@ -47,7 +47,7 @@ export const POLICY_KEYS = {
   COD_CAP_INCREMENT: "cod_cap_increment_egp",
   /** Upper bound for the tiered COD cap (EGP). 0 = no upper bound. */
   COD_CAP_MAX: "cod_cap_max_egp",
-  /** Deposit fraction required on orders above the COD cap, e.g. 0.25 = 25%. */
+  /** Deposit fraction of the order total when the customer picks DEPOSIT, e.g. 0.25 = 25%. */
   ORDER_DEPOSIT_PERCENT: "order_deposit_percent",
   /**
    * Platform bank/InstaPay details shown to anyone who has to transfer money to
@@ -55,7 +55,7 @@ export const POLICY_KEYS = {
    * up their wallet, a supplier settling a commission invoice.
    *
    * JSON value, see PlatformBankDetails:
-   *   { bankName, accountName, accountNumber, iban, instapay, notes }
+   *   { bankName, accountName, accountNumber, iban, instapay, instapayLink, notes }
    * Read with getPlatformBankDetails (never raw — it normalises and reports
    * whether the account is actually usable).
    */
@@ -152,6 +152,12 @@ export interface PlatformBankDetails {
   accountNumber: string;
   iban: string;
   instapay: string;
+  /**
+   * InstaPay payment link (https://ipn.eg/S/<alias>/instapay/<code>). Rendered
+   * as a "pay now" button and a QR code, so it is "" unless it passed
+   * isValidInstapayLink.
+   */
+  instapayLink: string;
   /** Free-text instructions, e.g. "اكتب رقم الطلب في خانة الملاحظات". */
   notes: string;
   /**
@@ -168,6 +174,7 @@ export const PLATFORM_BANK_FIELDS = [
   "accountNumber",
   "iban",
   "instapay",
+  "instapayLink",
   "notes",
 ] as const;
 
@@ -185,6 +192,35 @@ export const PLATFORM_BANK_REQUIRED_FIELDS = [
 const asTrimmedString = (value: unknown): string =>
   typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
 
+// ───────────────────────── InstaPay payment link ─────────────────────────
+
+const INSTAPAY_LINK_HOST = "ipn.eg";
+const INSTAPAY_DOMAIN_SUFFIX = ".instapay.com.eg";
+const INSTAPAY_LINK_MAX_LENGTH = 500;
+
+/**
+ * True only for an https InstaPay payment link such as
+ * https://ipn.eg/S/montra/instapay/AbC123. Every "pay us" screen turns this
+ * setting into a button and a QR code, so a tampered row must never become a
+ * phishing link: http, javascript:, credentials in the URL, custom ports and
+ * look-alike hosts (ipn.eg.evil.com) are all refused.
+ */
+export function isValidInstapayLink(url: string): boolean {
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (trimmed === "" || trimmed.length > INSTAPAY_LINK_MAX_LENGTH) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password || parsed.port) return false;
+  const host = parsed.hostname.toLowerCase();
+  return host === INSTAPAY_LINK_HOST || host.endsWith(INSTAPAY_DOMAIN_SUFFIX);
+}
+
 /**
  * Normalise whatever is stored into the shape every screen expects: all fields
  * present as strings, unknown keys dropped, and `isConfigured` telling the
@@ -197,7 +233,10 @@ export function normalizePlatformBankDetails(raw: unknown): PlatformBankDetails 
   const details = {} as PlatformBankDetails;
   let anyFilled = false;
   for (const field of PLATFORM_BANK_FIELDS) {
-    const value = asTrimmedString(source[field]);
+    let value = asTrimmedString(source[field]);
+    // A stored link that is not a real InstaPay link is dropped on read, so a
+    // tampered row can never reach a customer as a "pay now" button.
+    if (field === "instapayLink" && value !== "" && !isValidInstapayLink(value)) value = "";
     details[field] = value;
     if (value !== "") anyFilled = true;
   }
@@ -235,6 +274,10 @@ export function validatePlatformBankDetailsValue(value: string): string {
       throw new Error(`حقل ${key} في بيانات حساب المنصة لازم يكون نص`);
     }
   }
+  const link = asTrimmedString(source.instapayLink);
+  if (link !== "" && !isValidInstapayLink(link)) {
+    throw new Error("رابط إنستاباي لازم يكون رابط https من ipn.eg أو instapay.com.eg");
+  }
   const normalized = normalizePlatformBankDetails(source);
   if (!normalized) return "";
   const { isConfigured: _ignored, ...fields } = normalized;
@@ -249,6 +292,40 @@ export async function getPlatformBankDetails(
   prisma: PrismaService
 ): Promise<PlatformBankDetails | null> {
   return normalizePlatformBankDetails(await getJsonSetting(prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS));
+}
+
+// ───────────────────────── Order deposit policy ─────────────────────────
+
+/** A partial deposit never reaches 100%: settleDeposit reads depositPercent >= 1 as "paid in full". */
+export const MAX_ORDER_DEPOSIT_PERCENT = 0.99;
+
+export interface OrderDepositPolicy {
+  /** True when a customer may pay a deposit instead of the whole total. */
+  enabled: boolean;
+  /** Fraction of the order total, clamped to (0, 0.99]. 0 when disabled. */
+  percent: number;
+  /** The raw stored value, so a caller can log a misconfiguration. */
+  configuredPercent: number;
+}
+
+/**
+ * The single payment policy for marketplace orders (no cash on delivery):
+ * FULL transfer is always allowed; DEPOSIT only when the admin switched it on
+ * with a positive percent. Read by checkout (OrdersService) and by
+ * PaymentOptionsService, so the storefront and the bots can never disagree.
+ */
+export async function getOrderDepositPolicy(prisma: PrismaService): Promise<OrderDepositPolicy> {
+  const settings = await getNumericSettings(prisma, [
+    POLICY_KEYS.ORDER_DEPOSIT_ENABLED,
+    POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
+  ]);
+  const configuredPercent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT];
+  const enabled = settings[POLICY_KEYS.ORDER_DEPOSIT_ENABLED] === 1 && configuredPercent > 0;
+  return {
+    enabled,
+    percent: enabled ? Math.min(configuredPercent, MAX_ORDER_DEPOSIT_PERCENT) : 0,
+    configuredPercent,
+  };
 }
 
 /**
