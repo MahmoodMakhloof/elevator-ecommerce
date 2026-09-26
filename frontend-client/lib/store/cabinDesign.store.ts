@@ -9,7 +9,10 @@ import type {
   CabinModel,
   CabinQuote,
   Dimensions,
+  DoorOpening,
   DoorPlacement,
+  ElevatorType,
+  ElevatorTypeProfile,
   WallId,
 } from "@/lib/cabin/types";
 import {
@@ -21,7 +24,6 @@ import {
   findDoorSlot,
   fitCop,
   fitDoors,
-  MIN_DOOR_WIDTH_MM,
   wallLengthMm,
   type CopPlacement,
 } from "@/lib/cabin/geometry";
@@ -38,25 +40,107 @@ import {
  *    the server — debounced while designing, authoritative on submit.
  */
 
+/**
+ * What each kind of lift allows, copied verbatim from the backend
+ * (backend/src/cabin/elevator-types.ts). Used only until GET /cabin/elevator-types
+ * answers; once it does, the API is the source of truth (see `loadProfiles`).
+ */
+export const FALLBACK_PROFILES: ElevatorTypeProfile[] = [
+  {
+    code: "PASSENGER",
+    name: "Passenger lift", nameAr: "مصعد ركاب",
+    description: "Residential and commercial buildings", descriptionAr: "المباني السكنية والتجارية",
+    limits: { minWidthMm: 800, maxWidthMm: 2500, minDepthMm: 800, maxDepthMm: 3000, minHeightMm: 2100, maxHeightMm: 3000, maxDoors: 4, minDoorWidthMm: 700, maxDoorWidthMm: 1400, minDoorHeightMm: 2000, maxDoorHeightMm: 2700 },
+    defaults: { widthMm: 1100, depthMm: 1400, heightMm: 2300, doorWidthMm: 800, doorHeightMm: 2100, opening: "CENTER", ratedLoadKg: 630 },
+    openings: ["CENTER", "SIDE_2", "SIDE_3"],
+    loadSteps: [320, 450, 630, 800, 1000, 1275, 1600, 2000],
+    sizePresets: [
+      { code: "P630", name: "8 persons", nameAr: "٨ أشخاص", widthMm: 1100, depthMm: 1400, heightMm: 2300, ratedLoadKg: 630 },
+      { code: "P800", name: "10 persons", nameAr: "١٠ أشخاص", widthMm: 1350, depthMm: 1400, heightMm: 2300, ratedLoadKg: 800 },
+      { code: "P1000", name: "13 persons", nameAr: "١٣ شخصًا", widthMm: 1600, depthMm: 1400, heightMm: 2400, ratedLoadKg: 1000 },
+      { code: "P1275", name: "17 persons", nameAr: "١٧ شخصًا", widthMm: 2000, depthMm: 1400, heightMm: 2400, ratedLoadKg: 1275 },
+    ],
+    ordersEnabled: true,
+  },
+  {
+    code: "BED",
+    name: "Hospital / bed lift", nameAr: "مصعد مستشفى / أسرّة",
+    description: "Deep cars for stretchers and hospital beds", descriptionAr: "كابينة عميقة للنقالات وأسرّة المستشفيات",
+    limits: { minWidthMm: 1000, maxWidthMm: 2000, minDepthMm: 2000, maxDepthMm: 3000, minHeightMm: 2100, maxHeightMm: 3000, maxDoors: 2, minDoorWidthMm: 900, maxDoorWidthMm: 1400, minDoorHeightMm: 2000, maxDoorHeightMm: 2700 },
+    defaults: { widthMm: 1200, depthMm: 2300, heightMm: 2300, doorWidthMm: 1100, doorHeightMm: 2100, opening: "SIDE_2", ratedLoadKg: 1275 },
+    openings: ["SIDE_2", "SIDE_3", "CENTER"],
+    loadSteps: [1275, 1600, 2000, 2500],
+    sizePresets: [
+      { code: "B1275", name: "Standard bed", nameAr: "سرير قياسي", widthMm: 1200, depthMm: 2300, heightMm: 2300, ratedLoadKg: 1275 },
+      { code: "B1600", name: "Bed + attendants", nameAr: "سرير + مرافقين", widthMm: 1400, depthMm: 2400, heightMm: 2300, ratedLoadKg: 1600 },
+      { code: "B2000", name: "ICU bed", nameAr: "سرير عناية مركزة", widthMm: 1500, depthMm: 2700, heightMm: 2300, ratedLoadKg: 2000 },
+    ],
+    ordersEnabled: true,
+  },
+  {
+    code: "FREIGHT",
+    name: "Freight / goods lift", nameAr: "مصعد بضائع",
+    description: "Heavy-duty cars for goods, pallets and trolleys", descriptionAr: "كابينة شديدة التحمل للبضائع والطبليات والعربات",
+    limits: { minWidthMm: 1100, maxWidthMm: 4000, minDepthMm: 1400, maxDepthMm: 6000, minHeightMm: 2100, maxHeightMm: 3500, maxDoors: 2, minDoorWidthMm: 1000, maxDoorWidthMm: 3000, minDoorHeightMm: 2000, maxDoorHeightMm: 3200 },
+    defaults: { widthMm: 1500, depthMm: 2700, heightMm: 2300, doorWidthMm: 1400, doorHeightMm: 2100, opening: "SIDE_2", ratedLoadKg: 2000 },
+    openings: ["SIDE_2", "CENTER", "VERTICAL_BIPARTING"],
+    loadSteps: [1000, 1600, 2000, 2500, 3000, 4000, 5000],
+    sizePresets: [
+      { code: "F1600", name: "Light goods", nameAr: "بضائع خفيفة", widthMm: 1400, depthMm: 2400, heightMm: 2300, ratedLoadKg: 1600 },
+      { code: "F2000", name: "Pallet", nameAr: "طبليات", widthMm: 1500, depthMm: 2700, heightMm: 2300, ratedLoadKg: 2000 },
+      { code: "F3000", name: "Heavy goods", nameAr: "بضائع ثقيلة", widthMm: 2000, depthMm: 3000, heightMm: 2500, ratedLoadKg: 3000 },
+    ],
+    ordersEnabled: true,
+  },
+  {
+    code: "HOME",
+    name: "Home lift", nameAr: "مصعد منزلي",
+    description: "Compact lifts for villas and private homes", descriptionAr: "مصاعد مدمجة للفيلات والمنازل الخاصة",
+    limits: { minWidthMm: 700, maxWidthMm: 1400, minDepthMm: 700, maxDepthMm: 1600, minHeightMm: 2000, maxHeightMm: 2400, maxDoors: 3, minDoorWidthMm: 650, maxDoorWidthMm: 900, minDoorHeightMm: 1900, maxDoorHeightMm: 2200 },
+    defaults: { widthMm: 1000, depthMm: 1250, heightMm: 2200, doorWidthMm: 800, doorHeightMm: 2000, opening: "SWING", ratedLoadKg: 320 },
+    openings: ["SWING", "SIDE_2"],
+    loadSteps: [150, 250, 320, 400],
+    sizePresets: [
+      { code: "H250", name: "3 persons", nameAr: "٣ أشخاص", widthMm: 900, depthMm: 1100, heightMm: 2200, ratedLoadKg: 250 },
+      { code: "H320", name: "4 persons", nameAr: "٤ أشخاص", widthMm: 1000, depthMm: 1250, heightMm: 2200, ratedLoadKg: 320 },
+      { code: "H400", name: "5 persons", nameAr: "٥ أشخاص", widthMm: 1100, depthMm: 1400, heightMm: 2200, ratedLoadKg: 400 },
+    ],
+    ordersEnabled: true,
+  },
+];
+
+/** The PASSENGER profile: what an unspecified design is. */
+export const FALLBACK_PROFILE: ElevatorTypeProfile = FALLBACK_PROFILES[0];
+
+/** Headroom a door leaf needs under the ceiling. Mirrors the backend's DOOR_HEADROOM_MM. */
+export const DOOR_HEADROOM_MM = 100;
+
+/** Bounds the backend DTO puts on a rated load. */
+const MIN_RATED_LOAD_KG = 50;
+const MAX_RATED_LOAD_KG = 10000;
+
+/** How many undo steps are kept. */
+const HISTORY_LIMIT = 50;
+
 const DEFAULT_DIMENSIONS: Dimensions = {
-  widthMm: 1400,
-  depthMm: 1100,
-  heightMm: 2300,
+  widthMm: FALLBACK_PROFILE.defaults.widthMm,
+  depthMm: FALLBACK_PROFILE.defaults.depthMm,
+  heightMm: FALLBACK_PROFILE.defaults.heightMm,
 };
-export const DEFAULT_DOOR_WIDTH = 900;
+/** A passenger lift's default door width. Kept for the legacy configurator. */
+export const DEFAULT_DOOR_WIDTH = FALLBACK_PROFILE.defaults.doorWidthMm;
 
 /**
- * Slider bounds for the configurator. Each factory has its own buildable range;
- * the server excludes any that cannot fit the design and says so, so these are
- * generous UI limits rather than a promise.
+ * Cabin size bounds of a passenger lift, kept for the legacy configurator. The
+ * studio reads the active type's bounds from `limits()` instead.
  */
 export const DIMENSION_LIMITS = {
-  minWidthMm: 800,
-  maxWidthMm: 2500,
-  minDepthMm: 800,
-  maxDepthMm: 3000,
-  minHeightMm: 2000,
-  maxHeightMm: 3000,
+  minWidthMm: FALLBACK_PROFILE.limits.minWidthMm,
+  maxWidthMm: FALLBACK_PROFILE.limits.maxWidthMm,
+  minDepthMm: FALLBACK_PROFILE.limits.minDepthMm,
+  maxDepthMm: FALLBACK_PROFILE.limits.maxDepthMm,
+  minHeightMm: FALLBACK_PROFILE.limits.minHeightMm,
+  maxHeightMm: FALLBACK_PROFILE.limits.maxHeightMm,
 };
 
 /** How long to wait after the last edit before asking the server for a price. */
@@ -72,6 +156,33 @@ function nextDoorId() {
 let quoteTimer: ReturnType<typeof setTimeout> | null = null;
 /** Guards against a slow earlier request overwriting a newer answer. */
 let quoteRun = 0;
+/**
+ * Option ids of a design loaded before the catalog arrived: they can only be
+ * sorted into groups once `loadCatalog` knows which group owns each option.
+ */
+let pendingOptionIds: string[] | null = null;
+
+/** Everything undo/redo restores. */
+export type DesignSnapshot = Pick<
+  CabinDesignState,
+  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId"
+>;
+
+type SizePreset = ElevatorTypeProfile["sizePresets"][number];
+
+export interface LoadDesignInput {
+  elevatorType?: ElevatorType | null;
+  ratedLoadKg?: number | null;
+  name?: string | null;
+  id?: string | null;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  doorPlacements: Array<Omit<DoorPlacement, "id">>;
+  copPlacement?: CopPlacement | null;
+  modelId?: string | null;
+  optionIds: string[];
+}
 
 interface CabinDesignState {
   catalog: CabinCatalog | null;
@@ -80,6 +191,14 @@ interface CabinDesignState {
 
   models: CabinModel[] | null;
   modelId: string | null;
+
+  /** Profiles from the API; null until they load (FALLBACK_PROFILES apply meanwhile). */
+  profiles: ElevatorTypeProfile[] | null;
+  elevatorType: ElevatorType;
+  /** null = auto (the load recommended for the floor area). */
+  ratedLoadKg: number | null;
+  designName: string;
+  savedDesignId: string | null;
 
   dimensions: Dimensions;
   doors: DoorPlacement[];
@@ -99,30 +218,57 @@ interface CabinDesignState {
   armedWall: WallId | null;
   selectedDoorId: string | null;
 
+  /** Undo stack, oldest first. Not persisted. */
+  past: DesignSnapshot[];
+  /** Redo stack, most recently undone last. Not persisted. */
+  future: DesignSnapshot[];
+
   loadCatalog: () => Promise<void>;
   loadModels: () => Promise<void>;
-  applyModel: (model: CabinModel) => void;
+  loadProfiles: () => Promise<void>;
+  /** The active type's profile (API once loaded, FALLBACK_PROFILES until then). */
+  profile: () => ElevatorTypeProfile;
+  limits: () => ElevatorTypeProfile["limits"];
+  setElevatorType: (type: ElevatorType) => void;
+  setRatedLoad: (kg: number | null) => void;
+  setDesignName: (name: string) => void;
+  setSavedDesignId: (id: string | null) => void;
+  applyModel: (model: CabinModel, opts?: { finishesOnly?: boolean }) => void;
+  applySizePreset: (preset: SizePreset) => void;
+  loadDesign: (d: LoadDesignInput) => void;
   startFromScratch: () => void;
   setDimensions: (patch: Partial<Dimensions>) => void;
   armWall: (wall: WallId | null) => void;
-  /** Places a door as near `offsetMm` as the wall allows; false when it is full. */
+  /** Places a door as near `offsetMm` as the wall allows; false when it is full or the type allows no more. */
   addDoorAt: (wall: WallId, offsetMm: number, widthMm?: number) => boolean;
   /** Adds a door in the most central free spot of a wall. */
   addDoor: (wall: WallId) => boolean;
+  /** Drag step: never checkpoints — call `checkpoint()` once at drag start. */
   moveDoor: (id: string, offsetMm: number) => void;
   setDoorWall: (id: string, wall: WallId) => boolean;
   setDoorWidth: (id: string, widthMm: number) => void;
+  /** Ignored when the active type does not offer `opening`. */
+  setDoorOpening: (id: string, opening: DoorOpening) => void;
+  setDoorHeight: (id: string, heightMm: number) => void;
   selectDoor: (id: string | null) => void;
   removeDoor: (id: string) => void;
   toggleOption: (groupId: string, optionId: string) => void;
   /** Moves the panel to another wall, as central as it fits; false when that wall is full. */
   setCopWall: (wall: WallId) => boolean;
+  /** Drag step: never checkpoints — call `checkpoint()` once at drag start. */
   moveCop: (offsetMm: number) => void;
   /** Puts the panel back in the usual spot beside the first door. */
   resetCop: () => void;
   /** Re-seat the panel after the doors or the cabin changed. */
   reseatCop: () => void;
   reset: () => void;
+
+  /** Push the current design onto the undo stack and clear redo. */
+  checkpoint: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
 
   refreshQuote: () => Promise<void>;
   scheduleQuote: () => void;
@@ -134,237 +280,467 @@ interface CabinDesignState {
 
 export const useCabinDesignStore = create<CabinDesignState>()(
   persist(
-    (set, get) => ({
-      catalog: null,
-      catalogLoading: false,
-      catalogError: null,
+    (set, get) => {
+      /** Re-seat the panel and ask for a new price — after every design change. */
+      const settle = () => {
+        get().reseatCop();
+        get().scheduleQuote();
+      };
 
-      models: null,
-      modelId: null,
+      /** Keep the selection only while the selected door still exists. */
+      const keepSelected = (doors: DoorPlacement[]) =>
+        doors.some((d) => d.id === get().selectedDoorId)
+          ? get().selectedDoorId
+          : null;
 
-      dimensions: { ...DEFAULT_DIMENSIONS },
-      doors: [],
-      selections: {},
-      cop: null,
+      /** Required groups start on their first option, so the preview can paint. */
+      const requiredDefaults = () =>
+        Object.fromEntries(
+          (get().catalog?.groups ?? [])
+            .filter((group) => group.isRequired && group.options.length)
+            .map((group) => [group.id, [group.options[0].id]]),
+        ) as Record<string, string[]>;
 
-      quote: null,
-      quoteLoading: false,
-      quoteError: null,
-
-      armedWall: null,
-      selectedDoorId: null,
-
-      loadCatalog: async () => {
-        set({ catalogLoading: true, catalogError: null });
-        try {
-          const catalog = await apiClient.getCabinCatalog();
-
-          // Drop any persisted selection that is no longer in the catalog, and
-          // preselect the first option of each required group so the preview has
-          // something to paint immediately.
-          const valid: Record<string, string[]> = {};
-          const previous = get().selections;
-          for (const group of catalog.groups) {
-            const available = new Set(group.options.map((o) => o.id));
-            const kept = (previous[group.id] ?? []).filter((id) =>
-              available.has(id),
-            );
-            if (kept.length) valid[group.id] = kept;
-            else if (group.isRequired && group.options[0])
-              valid[group.id] = [group.options[0].id];
-          }
-
-          set({ catalog, catalogLoading: false, selections: valid });
-
-          if (get().doors.length === 0) {
-            get().addDoorAt(
-              "FRONT",
-              get().dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
-            );
-          }
-          // A design saved before the panel existed comes back without one.
-          get().reseatCop();
-          get().scheduleQuote();
-        } catch (e: any) {
-          set({
-            catalogLoading: false,
-            catalogError:
-              e?.response?.data?.message || "Failed to load the catalog",
-          });
-        }
-      },
-
-      loadModels: async () => {
-        try {
-          set({ models: await apiClient.getCabinModels() });
-        } catch {
-          // Models are a convenience, not a requirement — a customer can always
-          // design from scratch, so a failure here must not block the flow.
-          set({ models: [] });
-        }
-      },
-
-      applyModel: (model) => {
-        const selections: Record<string, string[]> = {};
+      /** Sort option ids into their catalog groups; unknown ids are dropped. */
+      const selectionsFor = (
+        optionIds: string[],
+        catalog: CabinCatalog | null = get().catalog,
+      ) => {
         const groupOf = new Map(
-          (get().catalog?.groups ?? []).flatMap((g) =>
+          (catalog?.groups ?? []).flatMap((g) =>
             g.options.map((o) => [o.id, g.id] as const),
           ),
         );
-        for (const { optionId } of model.modelOptions ?? []) {
+        const selections: Record<string, string[]> = {};
+        for (const optionId of optionIds) {
           const groupId = groupOf.get(optionId);
           if (!groupId) continue;
           selections[groupId] = [...(selections[groupId] ?? []), optionId];
         }
+        return selections;
+      };
 
-        const dimensions: Dimensions = {
-          widthMm: model.widthMm,
-          depthMm: model.depthMm,
-          heightMm: model.heightMm,
-        };
+      return {
+        catalog: null,
+        catalogLoading: false,
+        catalogError: null,
 
-        set({
-          modelId: model.id,
-          dimensions,
-          selections,
-          doors: fitDoors(
+        models: null,
+        modelId: null,
+
+        profiles: null,
+        elevatorType: "PASSENGER",
+        ratedLoadKg: null,
+        designName: "",
+        savedDesignId: null,
+
+        dimensions: { ...DEFAULT_DIMENSIONS },
+        doors: [],
+        selections: {},
+        cop: null,
+
+        quote: null,
+        quoteLoading: false,
+        quoteError: null,
+
+        armedWall: null,
+        selectedDoorId: null,
+
+        past: [],
+        future: [],
+
+        loadCatalog: async () => {
+          set({ catalogLoading: true, catalogError: null });
+          try {
+            const catalog = await apiClient.getCabinCatalog();
+
+            // Drop any persisted selection that is no longer in the catalog, and
+            // preselect the first option of each required group so the preview has
+            // something to paint immediately.
+            const valid: Record<string, string[]> = {};
+            const previous = pendingOptionIds
+              ? selectionsFor(pendingOptionIds, catalog)
+              : get().selections;
+            pendingOptionIds = null;
+            for (const group of catalog.groups) {
+              const available = new Set(group.options.map((o) => o.id));
+              const kept = (previous[group.id] ?? []).filter((id) =>
+                available.has(id),
+              );
+              if (kept.length) valid[group.id] = kept;
+              else if (group.isRequired && group.options[0])
+                valid[group.id] = [group.options[0].id];
+            }
+
+            set({ catalog, catalogLoading: false, selections: valid });
+
+            if (get().doors.length === 0) {
+              const { dimensions, doors } = get();
+              set({ doors: withDefaultDoor(doors, dimensions, get().profile()) });
+            }
+            // A design saved before the panel existed comes back without one.
+            settle();
+          } catch (e: any) {
+            set({
+              catalogLoading: false,
+              catalogError:
+                e?.response?.data?.message || "Failed to load the catalog",
+            });
+          }
+        },
+
+        loadModels: async () => {
+          try {
+            set({ models: await apiClient.getCabinModels() });
+          } catch {
+            // Models are a convenience, not a requirement — a customer can always
+            // design from scratch, so a failure here must not block the flow.
+            set({ models: [] });
+          }
+        },
+
+        loadProfiles: async () => {
+          let profiles: ElevatorTypeProfile[];
+          try {
+            profiles = await apiClient.getElevatorTypes();
+          } catch {
+            return; // The fallback profiles stay in force.
+          }
+          if (!Array.isArray(profiles) || profiles.length === 0) return;
+          set({ profiles });
+
+          // A persisted design may predate the profiles (eight doors, or a size
+          // this type no longer allows). The server refuses such a design, so
+          // bring it inside the profile — silently, without an undo step.
+          const { dimensions, doors } = get();
+          const profile = get().profile();
+          const nextDims = clampDimensions(dimensions, profile.limits);
+          let nextDoors = normaliseDoors(doors, nextDims, profile);
+          if (doors.length > 0 && nextDoors.length === 0)
+            nextDoors = withDefaultDoor(nextDoors, nextDims, profile);
+          if (
+            JSON.stringify(nextDims) === JSON.stringify(dimensions) &&
+            JSON.stringify(nextDoors) === JSON.stringify(doors)
+          )
+            return;
+          set({
+            dimensions: nextDims,
+            doors: nextDoors,
+            selectedDoorId: keepSelected(nextDoors),
+          });
+          settle();
+        },
+
+        profile: () => profileIn(get().profiles, get().elevatorType),
+
+        limits: () => get().profile().limits,
+
+        setElevatorType: (type) => {
+          if (type === get().elevatorType) return;
+          get().checkpoint();
+          const profile = profileIn(get().profiles, type);
+          const dimensions = clampDimensions(
+            {
+              widthMm: profile.defaults.widthMm,
+              depthMm: profile.defaults.depthMm,
+              heightMm: profile.defaults.heightMm,
+            },
+            profile.limits,
+          );
+          // Walls and (clamped) widths survive; heights and disallowed openings
+          // take the new type's defaults.
+          let doors = normaliseDoors(
+            get().doors.map((d) => ({
+              ...d,
+              heightMm: profile.defaults.doorHeightMm,
+            })),
+            dimensions,
+            profile,
+          );
+          if (doors.length === 0)
+            doors = withDefaultDoor(doors, dimensions, profile);
+          set({
+            elevatorType: type,
+            ratedLoadKg:
+              get().ratedLoadKg === null ? null : profile.defaults.ratedLoadKg,
+            dimensions,
+            doors,
+            selectedDoorId: keepSelected(doors),
+            armedWall: null,
+          });
+          settle();
+        },
+
+        setRatedLoad: (kg) => {
+          const next =
+            kg === null || !Number.isFinite(kg)
+              ? null
+              : clamp(Math.round(kg), MIN_RATED_LOAD_KG, MAX_RATED_LOAD_KG);
+          if (next === get().ratedLoadKg) return;
+          get().checkpoint();
+          set({ ratedLoadKg: next });
+          get().scheduleQuote();
+        },
+
+        setDesignName: (name) => set({ designName: name }),
+
+        setSavedDesignId: (id) => set({ savedDesignId: id }),
+
+        applyModel: (model, opts) => {
+          get().checkpoint();
+          const finishes = selectionsFor(
+            (model.modelOptions ?? []).map((o) => o.optionId),
+          );
+
+          if (opts?.finishesOnly) {
+            // Keep the customer's own choice in any group the model says nothing about.
+            set({
+              modelId: model.id,
+              selections: { ...get().selections, ...finishes },
+            });
+            get().scheduleQuote();
+            return;
+          }
+
+          const elevatorType = model.elevatorType ?? "PASSENGER";
+          const profile = profileIn(get().profiles, elevatorType);
+          const dimensions = clampDimensions(
+            {
+              widthMm: model.widthMm,
+              depthMm: model.depthMm,
+              heightMm: model.heightMm,
+            },
+            profile.limits,
+          );
+          let doors = normaliseDoors(
             (model.defaultDoorPlacements ?? []).map((d) => ({
               ...d,
               id: nextDoorId(),
             })),
-            clampDimensions(dimensions),
-          ),
-          selectedDoorId: null,
-          armedWall: null,
-          cop: null,
-        });
-
-        if (get().doors.length === 0) {
-          get().addDoorAt(
-            "FRONT",
-            dimensions.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
+            dimensions,
+            profile,
           );
-        }
-        get().reseatCop();
-        get().scheduleQuote();
-      },
+          if (doors.length === 0)
+            doors = withDefaultDoor(doors, dimensions, profile);
 
-      startFromScratch: () => {
-        get().reset();
-        const selections = Object.fromEntries(
-          (get().catalog?.groups ?? [])
-            .filter((group) => group.isRequired && group.options.length)
-            .map((group) => [group.id, [group.options[0].id]]),
-        );
-        set({ modelId: null, selections });
-        get().addDoorAt(
-          "FRONT",
-          DEFAULT_DIMENSIONS.widthMm / 2 - DEFAULT_DOOR_WIDTH / 2,
-        );
-      },
+          set({
+            modelId: model.id,
+            elevatorType,
+            ratedLoadKg: model.ratedLoadKg ?? null,
+            dimensions,
+            selections: finishes,
+            doors,
+            selectedDoorId: null,
+            armedWall: null,
+            cop: null,
+          });
+          settle();
+        },
 
-      setDimensions: (patch) => {
-        const { dimensions, doors } = get();
-        const next = clampDimensions({ ...dimensions, ...patch });
-        // Keep doors on their (possibly shorter) walls, without overlapping.
-        const fixed = fitDoors(doors, next);
-        set({
-          dimensions: next,
-          doors: fixed,
-          selectedDoorId: fixed.some((d) => d.id === get().selectedDoorId)
-            ? get().selectedDoorId
-            : null,
-        });
-        get().reseatCop();
-        get().scheduleQuote();
-      },
+        applySizePreset: (preset) => {
+          get().checkpoint();
+          const profile = get().profile();
+          const dimensions = clampDimensions(
+            {
+              widthMm: preset.widthMm,
+              depthMm: preset.depthMm,
+              heightMm: preset.heightMm,
+            },
+            profile.limits,
+          );
+          let doors = normaliseDoors(get().doors, dimensions, profile);
+          if (doors.length === 0)
+            doors = withDefaultDoor(doors, dimensions, profile);
+          set({
+            dimensions,
+            doors,
+            ratedLoadKg: clamp(
+              Math.round(preset.ratedLoadKg),
+              MIN_RATED_LOAD_KG,
+              MAX_RATED_LOAD_KG,
+            ),
+            selectedDoorId: keepSelected(doors),
+          });
+          settle();
+        },
 
-      armWall: (wall) => set({ armedWall: wall }),
+        loadDesign: (d) => {
+          if (quoteTimer) clearTimeout(quoteTimer);
+          quoteRun += 1;
+          const elevatorType = d.elevatorType ?? "PASSENGER";
+          const profile = profileIn(get().profiles, elevatorType);
+          const dimensions = clampDimensions(
+            { widthMm: d.widthMm, depthMm: d.depthMm, heightMm: d.heightMm },
+            profile.limits,
+          );
+          let doors = normaliseDoors(
+            (d.doorPlacements ?? []).map((door) => ({ ...door, id: nextDoorId() })),
+            dimensions,
+            profile,
+          );
+          if (doors.length === 0)
+            doors = withDefaultDoor(doors, dimensions, profile);
 
-      addDoorAt: (wall, offsetMm, widthMm = DEFAULT_DOOR_WIDTH) => {
-        const { dimensions, doors } = get();
-        const slot = findDoorSlot(
-          wall,
-          offsetMm + widthMm / 2,
-          widthMm,
-          doors,
-          dimensions,
-        );
-        if (!slot) return false;
-        const door: DoorPlacement = {
-          id: nextDoorId(),
-          wall,
-          ...slot,
-          heightMm: Math.round(dimensions.heightMm * 0.9),
-        };
-        set({
-          doors: [...doors, door],
-          armedWall: null,
-          selectedDoorId: door.id,
-        });
-        get().reseatCop();
-        get().scheduleQuote();
-        return true;
-      },
+          // Without a catalog the options cannot be grouped yet; loadCatalog will.
+          const catalogReady = !!get().catalog;
+          pendingOptionIds = catalogReady ? null : [...d.optionIds];
 
-      addDoor: (wall) =>
-        get().addDoorAt(
-          wall,
-          wallLengthMm(wall, get().dimensions) / 2 - DEFAULT_DOOR_WIDTH / 2,
-        ),
+          set({
+            elevatorType,
+            ratedLoadKg:
+              d.ratedLoadKg == null
+                ? null
+                : clamp(Math.round(d.ratedLoadKg), MIN_RATED_LOAD_KG, MAX_RATED_LOAD_KG),
+            designName: d.name ?? "",
+            savedDesignId: d.id ?? null,
+            modelId: d.modelId ?? null,
+            dimensions,
+            doors,
+            selections: catalogReady ? selectionsFor(d.optionIds) : {},
+            cop: d.copPlacement ?? null,
+            quote: null,
+            quoteError: null,
+            quoteLoading: false,
+            armedWall: null,
+            selectedDoorId: null,
+            past: [],
+            future: [],
+          });
+          settle();
+        },
 
-      moveDoor: (id, offsetMm) => {
-        const { dimensions, doors } = get();
-        set({
-          doors: doors.map((d) => {
+        startFromScratch: () => {
+          get().checkpoint();
+          const profile = get().profile();
+          const dimensions = clampDimensions(
+            {
+              widthMm: profile.defaults.widthMm,
+              depthMm: profile.defaults.depthMm,
+              heightMm: profile.defaults.heightMm,
+            },
+            profile.limits,
+          );
+          const doors = withDefaultDoor([], dimensions, profile);
+          pendingOptionIds = null;
+          set({
+            modelId: null,
+            ratedLoadKg: null,
+            designName: "",
+            savedDesignId: null,
+            dimensions,
+            doors,
+            selections: requiredDefaults(),
+            cop: null,
+            armedWall: null,
+            selectedDoorId: doors[0]?.id ?? null,
+          });
+          settle();
+        },
+
+        setDimensions: (patch) => {
+          const { dimensions, doors } = get();
+          const profile = get().profile();
+          const next = clampDimensions({ ...dimensions, ...patch }, profile.limits);
+          // Keep doors on their (possibly shorter) walls, without overlapping, and
+          // every leaf at least DOOR_HEADROOM_MM under the ceiling.
+          const fixed = normaliseDoors(doors, next, profile);
+          if (
+            JSON.stringify(next) === JSON.stringify(dimensions) &&
+            JSON.stringify(fixed) === JSON.stringify(doors)
+          )
+            return;
+          get().checkpoint();
+          set({
+            dimensions: next,
+            doors: fixed,
+            selectedDoorId: keepSelected(fixed),
+          });
+          settle();
+        },
+
+        armWall: (wall) => set({ armedWall: wall }),
+
+        addDoorAt: (wall, offsetMm, widthMm) => {
+          const { dimensions, doors } = get();
+          const door = placeDoor(
+            wall,
+            offsetMm,
+            widthMm,
+            doors,
+            dimensions,
+            get().profile(),
+          );
+          if (!door) return false;
+          get().checkpoint();
+          set({
+            doors: [...doors, door],
+            armedWall: null,
+            selectedDoorId: door.id,
+          });
+          settle();
+          return true;
+        },
+
+        addDoor: (wall) => {
+          const width = get().profile().defaults.doorWidthMm;
+          return get().addDoorAt(
+            wall,
+            wallLengthMm(wall, get().dimensions) / 2 - width / 2,
+          );
+        },
+
+        moveDoor: (id, offsetMm) => {
+          const { dimensions, doors } = get();
+          set({
+            doors: doors.map((d) => {
+              if (d.id !== id) return d;
+              // Slide within the free span only: a door never jumps over another.
+              const [start, end] = doorRange(d, doors, dimensions);
+              const next = Math.round(
+                Math.min(Math.max(offsetMm, start), end - d.widthMm),
+              );
+              return { ...d, offsetMm: Math.max(start, next) };
+            }),
+          });
+          settle(); // Server validation also depends on placement.
+        },
+
+        setDoorWall: (id, wall) => {
+          const { dimensions, doors } = get();
+          const door = doors.find((d) => d.id === id);
+          if (!door || door.wall === wall) return !!door;
+          const slot = findDoorSlot(
+            wall,
+            wallLengthMm(wall, dimensions) / 2,
+            door.widthMm,
+            doors,
+            dimensions,
+            id,
+          );
+          if (!slot || slot.widthMm < get().limits().minDoorWidthMm) return false;
+          get().checkpoint();
+          set({
+            doors: doors.map((d) => (d.id === id ? { ...d, wall, ...slot } : d)),
+            selectedDoorId: id,
+          });
+          settle();
+          return true;
+        },
+
+        setDoorWidth: (id, widthMm) => {
+          const { dimensions, doors } = get();
+          const limits = get().limits();
+          const next = doors.map((d) => {
             if (d.id !== id) return d;
-            // Slide within the free span only: a door never jumps over another.
             const [start, end] = doorRange(d, doors, dimensions);
-            const next = Math.round(
-              Math.min(Math.max(offsetMm, start), end - d.widthMm),
-            );
-            return { ...d, offsetMm: Math.max(start, next) };
-          }),
-        });
-        get().reseatCop();
-        get().scheduleQuote(); // Server validation also depends on placement.
-      },
-
-      setDoorWall: (id, wall) => {
-        const { dimensions, doors } = get();
-        const door = doors.find((d) => d.id === id);
-        if (!door || door.wall === wall) return !!door;
-        const slot = findDoorSlot(
-          wall,
-          wallLengthMm(wall, dimensions) / 2,
-          door.widthMm,
-          doors,
-          dimensions,
-          id,
-        );
-        if (!slot) return false;
-        set({
-          doors: doors.map((d) => (d.id === id ? { ...d, wall, ...slot } : d)),
-          selectedDoorId: id,
-        });
-        get().reseatCop();
-        get().scheduleQuote();
-        return true;
-      },
-
-      setDoorWidth: (id, widthMm) => {
-        const { dimensions, doors } = get();
-        set({
-          doors: doors.map((d) => {
-            if (d.id !== id) return d;
-            const [start, end] = doorRange(d, doors, dimensions);
+            const hi = Math.min(limits.maxDoorWidthMm, end - start);
             const w = Math.round(
               Math.min(
                 Math.max(
-                  MIN_DOOR_WIDTH_MM,
-                  Number.isFinite(widthMm) ? widthMm : MIN_DOOR_WIDTH_MM,
+                  limits.minDoorWidthMm,
+                  Number.isFinite(widthMm) ? widthMm : limits.minDoorWidthMm,
                 ),
-                end - start,
+                hi,
               ),
             );
             // Grow around the door's centre, then keep it inside its span.
@@ -374,29 +750,56 @@ export const useCabinDesignStore = create<CabinDesignState>()(
               widthMm: w,
               offsetMm: Math.round(Math.min(Math.max(centred, start), end - w)),
             };
-          }),
-        });
-        get().reseatCop();
-        get().scheduleQuote();
-      },
+          });
+          if (JSON.stringify(next) === JSON.stringify(doors)) return;
+          get().checkpoint();
+          set({ doors: next });
+          settle();
+        },
 
-      selectDoor: (id) => set({ selectedDoorId: id }),
+        setDoorOpening: (id, opening) => {
+          const door = get().doors.find((d) => d.id === id);
+          if (!door || door.opening === opening) return;
+          if (!get().profile().openings.includes(opening)) return;
+          get().checkpoint();
+          set({
+            doors: get().doors.map((d) => (d.id === id ? { ...d, opening } : d)),
+          });
+          get().scheduleQuote();
+        },
 
-      removeDoor: (id) => {
-        set((s) => ({
-          doors: s.doors.filter((d) => d.id !== id),
-          selectedDoorId: s.selectedDoorId === id ? null : s.selectedDoorId,
-        }));
-        get().reseatCop();
-        get().scheduleQuote();
-      },
+        setDoorHeight: (id, heightMm) => {
+          const door = get().doors.find((d) => d.id === id);
+          if (!door) return;
+          const h = clampDoorHeight(
+            Number.isFinite(heightMm) ? heightMm : get().profile().defaults.doorHeightMm,
+            get().dimensions,
+            get().limits(),
+          );
+          if (h === door.heightMm) return;
+          get().checkpoint();
+          set({
+            doors: get().doors.map((d) => (d.id === id ? { ...d, heightMm: h } : d)),
+          });
+          get().scheduleQuote();
+        },
 
-      toggleOption: (groupId, optionId) => {
-        const group = get().catalog?.groups.find((g) => g.id === groupId);
-        const multi = group?.selectionMode === "MULTI";
+        selectDoor: (id) => set({ selectedDoorId: id }),
 
-        set((s) => {
-          const current = s.selections[groupId] ?? [];
+        removeDoor: (id) => {
+          if (!get().doors.some((d) => d.id === id)) return;
+          get().checkpoint();
+          set((s) => ({
+            doors: s.doors.filter((d) => d.id !== id),
+            selectedDoorId: s.selectedDoorId === id ? null : s.selectedDoorId,
+          }));
+          settle();
+        },
+
+        toggleOption: (groupId, optionId) => {
+          const group = get().catalog?.groups.find((g) => g.id === groupId);
+          const multi = group?.selectionMode === "MULTI";
+          const current = get().selections[groupId] ?? [];
           let next: string[];
           if (multi) {
             next = current.includes(optionId)
@@ -406,136 +809,202 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             // A required single-choice group must keep its selection: tapping the
             // chosen option again would otherwise silently invalidate the design.
             next =
-              current.includes(optionId) && !group?.isRequired
-                ? []
-                : [optionId];
+              current.includes(optionId) && !group?.isRequired ? [] : [optionId];
           }
-          return { selections: { ...s.selections, [groupId]: next } };
-        });
-        get().scheduleQuote();
-      },
+          if (JSON.stringify(next) === JSON.stringify(current)) return;
+          get().checkpoint();
+          set((s) => ({ selections: { ...s.selections, [groupId]: next } }));
+          get().scheduleQuote();
+        },
 
-      setCopWall: (wall) => {
-        const { cop, doors, dimensions } = get();
-        if (cop?.wall === wall) return true;
-        const slot = copSlot(wall, wallLengthMm(wall, dimensions) / 2, doors, dimensions);
-        if (!slot) return false;
-        set({ cop: slot });
-        return true;
-      },
+        setCopWall: (wall) => {
+          const { cop, doors, dimensions } = get();
+          if (cop?.wall === wall) return true;
+          const slot = copSlot(wall, wallLengthMm(wall, dimensions) / 2, doors, dimensions);
+          if (!slot) return false;
+          get().checkpoint();
+          set({ cop: slot });
+          return true;
+        },
 
-      moveCop: (offsetMm) => {
-        const { cop, doors, dimensions } = get();
-        if (!cop) return;
-        const range = copRange(cop, doors, dimensions);
-        if (!range) return;
-        const next = Math.min(Math.max(offsetMm, range[0]), range[1] - COP_WIDTH_MM);
-        set({ cop: { ...cop, offsetMm: Math.round(next) } });
-      },
+        moveCop: (offsetMm) => {
+          const { cop, doors, dimensions } = get();
+          if (!cop) return;
+          const range = copRange(cop, doors, dimensions);
+          if (!range) return;
+          const next = Math.min(Math.max(offsetMm, range[0]), range[1] - COP_WIDTH_MM);
+          set({ cop: { ...cop, offsetMm: Math.round(next) } });
+        },
 
-      resetCop: () => {
-        const { doors, dimensions } = get();
-        set({ cop: defaultCopPlacement(doors, dimensions) });
-      },
+        resetCop: () => {
+          const { cop, doors, dimensions } = get();
+          const next = defaultCopPlacement(doors, dimensions);
+          if (JSON.stringify(next) === JSON.stringify(cop)) return;
+          get().checkpoint();
+          set({ cop: next });
+        },
 
-      reseatCop: () => {
-        const { cop, doors, dimensions } = get();
-        set({ cop: fitCop(cop, doors, dimensions) });
-      },
+        reseatCop: () => {
+          const { cop, doors, dimensions } = get();
+          set({ cop: fitCop(cop, doors, dimensions) });
+        },
 
-      reset: () => {
-        if (quoteTimer) clearTimeout(quoteTimer);
-        quoteRun += 1;
-        set({
-          modelId: null,
-          dimensions: { ...DEFAULT_DIMENSIONS },
-          doors: [],
-          selections: {},
-          cop: null,
-          quote: null,
-          quoteError: null,
-          quoteLoading: false,
-          armedWall: null,
-          selectedDoorId: null,
-        });
-      },
+        reset: () => {
+          if (quoteTimer) clearTimeout(quoteTimer);
+          quoteRun += 1;
+          pendingOptionIds = null;
+          const passenger = profileIn(get().profiles, "PASSENGER");
+          set({
+            modelId: null,
+            elevatorType: "PASSENGER",
+            ratedLoadKg: null,
+            designName: "",
+            savedDesignId: null,
+            dimensions: {
+              widthMm: passenger.defaults.widthMm,
+              depthMm: passenger.defaults.depthMm,
+              heightMm: passenger.defaults.heightMm,
+            },
+            doors: [],
+            selections: {},
+            cop: null,
+            quote: null,
+            quoteError: null,
+            quoteLoading: false,
+            armedWall: null,
+            selectedDoorId: null,
+            past: [],
+            future: [],
+          });
+        },
 
-      /** Coalesce rapid edits into one request. */
-      scheduleQuote: () => {
-        if (quoteTimer) clearTimeout(quoteTimer);
-        quoteRun += 1;
-        set({
-          quote: null,
-          quoteError: null,
-          quoteLoading: get().validate().ok,
-        });
-        quoteTimer = setTimeout(
-          () => void get().refreshQuote(),
-          QUOTE_DEBOUNCE_MS,
-        );
-      },
+        checkpoint: () => {
+          const snap = snapshotOf(get());
+          const { past } = get();
+          const last = past.at(-1);
+          const duplicate =
+            !!last && JSON.stringify(last) === JSON.stringify(snap);
+          set({
+            past: duplicate ? past : [...past, snap].slice(-HISTORY_LIMIT),
+            future: [],
+          });
+        },
 
-      refreshQuote: async () => {
-        const { ok } = get().validate();
-        if (!ok) {
-          set({ quote: null, quoteError: null, quoteLoading: false });
-          return;
-        }
+        undo: () => {
+          const { past, future } = get();
+          const previous = past.at(-1);
+          if (!previous) return;
+          const current = snapshotOf(get());
+          set({
+            ...previous,
+            past: past.slice(0, -1),
+            future: [...future, current].slice(-HISTORY_LIMIT),
+            armedWall: null,
+            selectedDoorId: keepSelected(previous.doors),
+          });
+          settle();
+        },
 
-        const run = ++quoteRun;
-        set({ quoteLoading: true, quoteError: null });
-        try {
-          const quote = await apiClient.quoteCabin(get().buildInput());
-          if (run !== quoteRun) return; // a newer edit already asked
-          set({ quote, quoteLoading: false, quoteError: null });
-        } catch (e: any) {
-          if (run !== quoteRun) return;
-          // A 422 names the choice that no factory can build — show it verbatim,
-          // it is the only thing that tells the customer what to change.
+        redo: () => {
+          const { past, future } = get();
+          const next = future.at(-1);
+          if (!next) return;
+          const current = snapshotOf(get());
+          set({
+            ...next,
+            past: [...past, current].slice(-HISTORY_LIMIT),
+            future: future.slice(0, -1),
+            armedWall: null,
+            selectedDoorId: keepSelected(next.doors),
+          });
+          settle();
+        },
+
+        canUndo: () => get().past.length > 0,
+
+        canRedo: () => get().future.length > 0,
+
+        /** Coalesce rapid edits into one request. */
+        scheduleQuote: () => {
+          if (quoteTimer) clearTimeout(quoteTimer);
+          quoteRun += 1;
           set({
             quote: null,
-            quoteLoading: false,
-            quoteError:
-              e?.response?.data?.message || "We could not price this design",
+            quoteError: null,
+            quoteLoading: get().validate().ok,
           });
-        }
-      },
+          quoteTimer = setTimeout(
+            () => void get().refreshQuote(),
+            QUOTE_DEBOUNCE_MS,
+          );
+        },
 
-      selectedOptionIds: () => Object.values(get().selections).flat(),
+        refreshQuote: async () => {
+          const { ok } = get().validate();
+          if (!ok) {
+            set({ quote: null, quoteError: null, quoteLoading: false });
+            return;
+          }
 
-      /** The option chosen in a group, by the group's stable code. */
-      optionIdFor: (groupCode) => {
-        const group = get().catalog?.groups.find((g) => g.code === groupCode);
-        if (!group) return null;
-        return get().selections[group.id]?.[0] ?? null;
-      },
+          const run = ++quoteRun;
+          set({ quoteLoading: true, quoteError: null });
+          try {
+            const quote = await apiClient.quoteCabin(get().buildInput());
+            if (run !== quoteRun) return; // a newer edit already asked
+            set({ quote, quoteLoading: false, quoteError: null });
+          } catch (e: any) {
+            if (run !== quoteRun) return;
+            // A 422 names the choice that no factory can build — show it verbatim,
+            // it is the only thing that tells the customer what to change.
+            set({
+              quote: null,
+              quoteLoading: false,
+              quoteError:
+                e?.response?.data?.message || "We could not price this design",
+            });
+          }
+        },
 
-      buildInput: () => {
-        const s = get();
-        return {
-          widthMm: s.dimensions.widthMm,
-          depthMm: s.dimensions.depthMm,
-          heightMm: s.dimensions.heightMm,
-          doorPlacements: s.doors.map(({ id, ...rest }) => rest),
-          ...(s.cop ? { copPlacement: s.cop } : {}),
-          optionIds: s.selectedOptionIds(),
-          ...(s.modelId ? { modelId: s.modelId } : {}),
-        };
-      },
+        selectedOptionIds: () => Object.values(get().selections).flat(),
 
-      validate: () => {
-        const s = get();
-        const missingGroups = (s.catalog?.groups ?? [])
-          .filter((g) => g.isRequired && !s.selections[g.id]?.length)
-          .map((g) => g.id);
-        return {
-          ok: !!s.catalog && s.doors.length >= 1 && missingGroups.length === 0,
-          missingGroups,
-        };
-      },
-    }),
+        /** The option chosen in a group, by the group's stable code. */
+        optionIdFor: (groupCode) => {
+          const group = get().catalog?.groups.find((g) => g.code === groupCode);
+          if (!group) return null;
+          return get().selections[group.id]?.[0] ?? null;
+        },
+
+        /** The quote/design body. Never carries `name` — save payloads add it. */
+        buildInput: () => {
+          const s = get();
+          return {
+            elevatorType: s.elevatorType,
+            ...(s.ratedLoadKg !== null ? { ratedLoadKg: s.ratedLoadKg } : {}),
+            widthMm: s.dimensions.widthMm,
+            depthMm: s.dimensions.depthMm,
+            heightMm: s.dimensions.heightMm,
+            doorPlacements: s.doors.map(({ id, ...rest }) => rest),
+            ...(s.cop ? { copPlacement: s.cop } : {}),
+            optionIds: s.selectedOptionIds(),
+            ...(s.modelId ? { modelId: s.modelId } : {}),
+          };
+        },
+
+        validate: () => {
+          const s = get();
+          const missingGroups = (s.catalog?.groups ?? [])
+            .filter((g) => g.isRequired && !s.selections[g.id]?.length)
+            .map((g) => g.id);
+          return {
+            ok: !!s.catalog && s.doors.length >= 1 && missingGroups.length === 0,
+            missingGroups,
+          };
+        },
+      };
+    },
     {
       name: "cabin-design-storage",
+      version: 2,
       storage: createJSONStorage(() => ({
         getItem: (key) => {
           try {
@@ -562,36 +1031,170 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         },
       })),
       // The catalog and the quote are server truth — persisting either would show
-      // a stale price after a catalog or price-book change.
+      // a stale price after a catalog or price-book change. History is per session.
       partialize: (s) => ({
         modelId: s.modelId,
+        elevatorType: s.elevatorType,
+        ratedLoadKg: s.ratedLoadKg,
+        designName: s.designName,
+        savedDesignId: s.savedDesignId,
         dimensions: s.dimensions,
         doors: s.doors,
         selections: s.selections,
         cop: s.cop,
       }),
+      // v1 designs predate elevator types: every one of them was a passenger lift.
+      migrate: (persisted, version) =>
+        (version < 2
+          ? {
+              ...(persisted as object),
+              elevatorType: "PASSENGER",
+              ratedLoadKg: null,
+              designName: "",
+              savedDesignId: null,
+            }
+          : persisted) as CabinDesignState,
+      // Bring a stored design inside its type's (fallback) profile straight away,
+      // so nothing out of profile is quoted before the API profiles arrive.
+      merge: (persisted, current) => {
+        const merged = { ...current, ...(persisted as Partial<CabinDesignState>) };
+        const profile = profileIn(null, merged.elevatorType);
+        const dimensions = clampDimensions(merged.dimensions, profile.limits);
+        const doors = normaliseDoors(merged.doors ?? [], dimensions, profile);
+        return {
+          ...merged,
+          dimensions,
+          doors,
+          cop: merged.cop ? fitCop(merged.cop, doors, dimensions) : merged.cop,
+        };
+      },
     },
   ),
 );
 
-function clampDimensions(d: Dimensions): Dimensions {
-  const clamp = (v: number, lo: number, hi: number) =>
-    Math.min(Math.max(Number.isFinite(v) ? Math.round(v) : lo, lo), hi);
+/* ------------------------------------------------------------------ helpers */
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.min(Math.max(v, lo), Math.max(lo, hi));
+}
+
+/** The profile for `type`: the API's when loaded, else the fallback copy. */
+function profileIn(
+  profiles: ElevatorTypeProfile[] | null,
+  type: ElevatorType | null | undefined,
+): ElevatorTypeProfile {
+  const code = type ?? "PASSENGER";
+  return (
+    profiles?.find((p) => p.code === code) ??
+    FALLBACK_PROFILES.find((p) => p.code === code) ??
+    FALLBACK_PROFILE
+  );
+}
+
+function clampDimensions(
+  d: Dimensions,
+  limits: ElevatorTypeProfile["limits"],
+): Dimensions {
+  const fit = (v: number, lo: number, hi: number) =>
+    clamp(Number.isFinite(v) ? Math.round(v) : lo, lo, hi);
   return {
-    widthMm: clamp(
-      d.widthMm,
-      DIMENSION_LIMITS.minWidthMm,
-      DIMENSION_LIMITS.maxWidthMm,
+    widthMm: fit(d.widthMm, limits.minWidthMm, limits.maxWidthMm),
+    depthMm: fit(d.depthMm, limits.minDepthMm, limits.maxDepthMm),
+    heightMm: fit(d.heightMm, limits.minHeightMm, limits.maxHeightMm),
+  };
+}
+
+/** A door leaf within the profile and DOOR_HEADROOM_MM under the ceiling. */
+function clampDoorHeight(
+  heightMm: number,
+  d: Dimensions,
+  limits: ElevatorTypeProfile["limits"],
+) {
+  return Math.round(
+    clamp(
+      heightMm,
+      limits.minDoorHeightMm,
+      Math.min(limits.maxDoorHeightMm, d.heightMm - DOOR_HEADROOM_MM),
     ),
-    depthMm: clamp(
-      d.depthMm,
-      DIMENSION_LIMITS.minDepthMm,
-      DIMENSION_LIMITS.maxDepthMm,
+  );
+}
+
+/**
+ * Bring doors inside a profile: at most `maxDoors`, widths and heights in range,
+ * openings the type offers, then re-seated on the walls. A door that no longer
+ * fits at the type's minimum width is dropped.
+ */
+function normaliseDoors(
+  doors: DoorPlacement[],
+  d: Dimensions,
+  profile: ElevatorTypeProfile,
+): DoorPlacement[] {
+  const l = profile.limits;
+  const shaped = doors.slice(0, l.maxDoors).map((door) => ({
+    ...door,
+    widthMm: Math.round(clamp(door.widthMm, l.minDoorWidthMm, l.maxDoorWidthMm)),
+    heightMm: clampDoorHeight(
+      door.heightMm ?? profile.defaults.doorHeightMm,
+      d,
+      l,
     ),
-    heightMm: clamp(
-      d.heightMm,
-      DIMENSION_LIMITS.minHeightMm,
-      DIMENSION_LIMITS.maxHeightMm,
-    ),
+    opening:
+      door.opening && profile.openings.includes(door.opening)
+        ? door.opening
+        : profile.defaults.opening,
+  }));
+  return fitDoors(shaped, d).filter((door) => door.widthMm >= l.minDoorWidthMm);
+}
+
+/**
+ * A new door for `wall` near `offsetMm`, shaped by the profile; null when the
+ * type allows no more doors or the wall has no room at the minimum width.
+ */
+function placeDoor(
+  wall: WallId,
+  offsetMm: number,
+  widthMm: number | undefined,
+  doors: DoorPlacement[],
+  d: Dimensions,
+  profile: ElevatorTypeProfile,
+): DoorPlacement | null {
+  const l = profile.limits;
+  if (doors.length >= l.maxDoors) return null;
+  const width = clamp(
+    widthMm ?? profile.defaults.doorWidthMm,
+    l.minDoorWidthMm,
+    l.maxDoorWidthMm,
+  );
+  const slot = findDoorSlot(wall, offsetMm + width / 2, width, doors, d);
+  if (!slot || slot.widthMm < l.minDoorWidthMm) return null;
+  return {
+    id: nextDoorId(),
+    wall,
+    ...slot,
+    heightMm: clampDoorHeight(profile.defaults.doorHeightMm, d, l),
+    opening: profile.defaults.opening,
+  };
+}
+
+/** `doors` plus a default door centred on the front wall, when one fits. */
+function withDefaultDoor(
+  doors: DoorPlacement[],
+  d: Dimensions,
+  profile: ElevatorTypeProfile,
+): DoorPlacement[] {
+  const width = profile.defaults.doorWidthMm;
+  const door = placeDoor("FRONT", d.widthMm / 2 - width / 2, width, doors, d, profile);
+  return door ? [...doors, door] : doors;
+}
+
+function snapshotOf(s: DesignSnapshot): DesignSnapshot {
+  return {
+    elevatorType: s.elevatorType,
+    ratedLoadKg: s.ratedLoadKg,
+    dimensions: s.dimensions,
+    doors: s.doors,
+    selections: s.selections,
+    cop: s.cop,
+    modelId: s.modelId,
   };
 }

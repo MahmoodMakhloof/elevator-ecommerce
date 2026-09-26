@@ -1,10 +1,22 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { CabinQuote } from "@/lib/cabin/types";
 const quoteCabin = vi.fn();
+const getElevatorTypes = vi.fn();
+const getCabinCatalog = vi.fn();
 vi.mock("@/lib/api/client", () => ({
-  apiClient: { quoteCabin: (...args: unknown[]) => quoteCabin(...args) },
+  apiClient: {
+    quoteCabin: (...args: unknown[]) => quoteCabin(...args),
+    getElevatorTypes: (...args: unknown[]) => getElevatorTypes(...args),
+    getCabinCatalog: (...args: unknown[]) => getCabinCatalog(...args),
+  },
 }));
-const { useCabinDesignStore: store } = await import("./cabinDesign.store");
+const {
+  useCabinDesignStore: store,
+  FALLBACK_PROFILE,
+  FALLBACK_PROFILES,
+  DIMENSION_LIMITS,
+} = await import("./cabinDesign.store");
+const useCabinDesignStore = store;
 const quote = {
   total: 25000,
   currency: "EGP",
@@ -14,7 +26,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   store.getState().reset();
   quoteCabin.mockReset();
+  getElevatorTypes.mockReset();
   store.setState({
+    profiles: null,
     catalog: { groups: [] },
     doors: [
       {
@@ -88,7 +102,9 @@ describe("cabin design integrity", () => {
 });
 describe("door editing", () => {
   it("never lets a new door overlap an existing one", () => {
-    store.getState().setDoorWidth("front", 600);
+    // Two passenger doors (700 mm minimum each) need more than a 1400 mm wall.
+    store.getState().setDimensions({ widthMm: 2000 });
+    store.getState().setDoorWidth("front", 700);
     store.getState().moveDoor("front", 0);
     expect(store.getState().addDoorAt("FRONT", 250)).toBe(true);
     const [first, second] = store.getState().doors;
@@ -111,11 +127,328 @@ describe("door editing", () => {
     expect(store.getState().doors[0]).toMatchObject({ wall: "BACK", offsetMm: 250 });
   });
   it("keeps a dragged door out of its neighbour", () => {
-    store.getState().setDoorWidth("front", 600);
+    store.getState().setDimensions({ widthMm: 2000 });
+    store.getState().setDoorWidth("front", 700);
     store.getState().moveDoor("front", 0);
     expect(store.getState().addDoorAt("FRONT", 1000, 400)).toBe(true);
     store.getState().moveDoor("front", 5000);
     const [front, other] = store.getState().doors;
     expect(front.offsetMm + front.widthMm).toBeLessThanOrEqual(other.offsetMm);
+  });
+});
+
+describe("elevator types", () => {
+  it("setElevatorType clamps size, trims doors, and replaces disallowed openings", () => {
+    const s = useCabinDesignStore.getState();
+    s.loadDesign({
+      elevatorType: "FREIGHT",
+      widthMm: 3000,
+      depthMm: 5000,
+      heightMm: 3000,
+      doorPlacements: [
+        { wall: "FRONT", offsetMm: 100, widthMm: 2500, opening: "VERTICAL_BIPARTING" },
+        { wall: "BACK", offsetMm: 100, widthMm: 2500, opening: "VERTICAL_BIPARTING" },
+      ],
+      optionIds: [],
+    });
+    useCabinDesignStore.getState().setElevatorType("HOME");
+    const st = useCabinDesignStore.getState();
+    expect(st.elevatorType).toBe("HOME");
+    expect(st.dimensions.widthMm).toBeLessThanOrEqual(1400);
+    expect(st.doors.length).toBeGreaterThan(0);
+    expect(
+      st.doors.every(
+        (d) => d.widthMm <= 900 && (d.opening === "SWING" || d.opening === "SIDE_2"),
+      ),
+    ).toBe(true);
+    expect(st.doors.every((d) => d.heightMm! <= st.dimensions.heightMm - 100)).toBe(true);
+  });
+
+  it("setElevatorType trims doors to the new type's maximum and keeps at least one", () => {
+    store.setState({
+      dimensions: { widthMm: 2500, depthMm: 3000, heightMm: 2300 },
+      doors: [
+        { id: "a", wall: "FRONT", offsetMm: 0, widthMm: 800, heightMm: 2100 },
+        { id: "b", wall: "BACK", offsetMm: 0, widthMm: 800, heightMm: 2100 },
+        { id: "c", wall: "LEFT", offsetMm: 0, widthMm: 800, heightMm: 2100 },
+        { id: "d", wall: "RIGHT", offsetMm: 0, widthMm: 800, heightMm: 2100 },
+      ],
+    });
+    store.getState().setElevatorType("BED");
+    const st = store.getState();
+    expect(st.doors.length).toBeLessThanOrEqual(2);
+    expect(st.doors.length).toBeGreaterThanOrEqual(1);
+    expect(st.doors.every((d) => d.widthMm >= 900)).toBe(true);
+    expect(st.cop).not.toBeNull();
+  });
+
+  it("setElevatorType keeps an automatic load automatic, and a chosen load becomes the type default", () => {
+    store.getState().setElevatorType("BED");
+    expect(store.getState().ratedLoadKg).toBeNull();
+    store.getState().setRatedLoad(1600);
+    store.getState().setElevatorType("FREIGHT");
+    expect(store.getState().ratedLoadKg).toBe(2000);
+  });
+
+  it("uses the fallback profiles until the API answers", () => {
+    expect(FALLBACK_PROFILES.map((p) => p.code)).toEqual(["PASSENGER", "BED", "FREIGHT", "HOME"]);
+    expect(FALLBACK_PROFILE.code).toBe("PASSENGER");
+    expect(DIMENSION_LIMITS.maxWidthMm).toBe(FALLBACK_PROFILE.limits.maxWidthMm);
+    store.getState().setElevatorType("HOME");
+    expect(store.getState().profile().code).toBe("HOME");
+    expect(store.getState().limits().maxWidthMm).toBe(1400);
+  });
+
+  it("loadProfiles re-clamps the design to the loaded profile without a history entry", async () => {
+    const tight = {
+      ...FALLBACK_PROFILE,
+      limits: { ...FALLBACK_PROFILE.limits, maxWidthMm: 1200, maxDoors: 1 },
+    };
+    getElevatorTypes.mockResolvedValue([tight, ...FALLBACK_PROFILES.slice(1)]);
+    store.getState().addDoor("BACK");
+    store.setState({ past: [], future: [] });
+    await store.getState().loadProfiles();
+    const st = store.getState();
+    expect(st.profiles).not.toBeNull();
+    expect(st.dimensions.widthMm).toBe(1200);
+    expect(st.doors).toHaveLength(1);
+    expect(st.canUndo()).toBe(false);
+  });
+
+  it("keeps the fallback profiles when the API fails", async () => {
+    getElevatorTypes.mockRejectedValue(new Error("down"));
+    await store.getState().loadProfiles();
+    expect(store.getState().profiles).toBeNull();
+    expect(store.getState().profile().code).toBe("PASSENGER");
+  });
+
+  it("refuses a door beyond the type's maximum", () => {
+    store.getState().setElevatorType("BED");
+    expect(store.getState().doors).toHaveLength(1);
+    expect(store.getState().addDoor("BACK")).toBe(true);
+    expect(store.getState().addDoor("LEFT")).toBe(false);
+    expect(store.getState().doors).toHaveLength(2);
+  });
+
+  it("gives a new door the type's default opening, width and height", () => {
+    store.getState().addDoor("BACK");
+    const added = store.getState().doors.at(-1)!;
+    expect(added).toMatchObject({ opening: "CENTER", widthMm: 800, heightMm: 2100 });
+  });
+
+  it("setDimensions keeps every door at least 100 mm under the ceiling", () => {
+    store.getState().setDoorHeight("front", 2700);
+    store.getState().setDimensions({ heightMm: 2150 });
+    expect(store.getState().doors[0].heightMm).toBe(2050);
+  });
+
+  it("setDoorHeight clamps to the profile and the cabin height", () => {
+    store.getState().setDoorHeight("front", 5000);
+    expect(store.getState().doors[0].heightMm).toBe(2200);
+    store.getState().setDoorHeight("front", 100);
+    expect(store.getState().doors[0].heightMm).toBe(2000);
+  });
+
+  it("setDoorOpening ignores an opening the type does not allow", () => {
+    store.getState().setDoorOpening("front", "SIDE_2");
+    expect(store.getState().doors[0].opening).toBe("SIDE_2");
+    store.getState().setDoorOpening("front", "SWING");
+    expect(store.getState().doors[0].opening).toBe("SIDE_2");
+  });
+
+  it("applySizePreset sets the size and load", () => {
+    const preset = FALLBACK_PROFILE.sizePresets[1];
+    store.getState().applySizePreset(preset);
+    expect(store.getState().dimensions).toEqual({
+      widthMm: preset.widthMm,
+      depthMm: preset.depthMm,
+      heightMm: preset.heightMm,
+    });
+    expect(store.getState().ratedLoadKg).toBe(preset.ratedLoadKg);
+  });
+
+  it("applyModel with finishesOnly changes only the finishes", () => {
+    store.setState({
+      catalog: {
+        groups: [
+          {
+            id: "g1", code: "WALL", name: "Wall", pricingBasis: "FLAT", selectionMode: "SINGLE",
+            isRequired: true, sortOrder: 0,
+            options: [{ id: "o1", groupId: "g1", code: "O1", name: "O1", sortOrder: 0 }],
+          },
+        ],
+      },
+    });
+    const before = store.getState();
+    const model = {
+      id: "m1", code: "M1", name: "M1", widthMm: 2000, depthMm: 2400, heightMm: 2300,
+      defaultDoorPlacements: [{ wall: "FRONT" as const, offsetMm: 0, widthMm: 1200 }],
+      modelOptions: [{ optionId: "o1" }], elevatorType: "BED" as const, ratedLoadKg: 1600,
+    };
+    store.getState().applyModel(model, { finishesOnly: true });
+    let st = store.getState();
+    expect(st.selections).toEqual({ g1: ["o1"] });
+    expect(st.modelId).toBe("m1");
+    expect(st.elevatorType).toBe("PASSENGER");
+    expect(st.dimensions).toEqual(before.dimensions);
+    expect(st.doors).toEqual(before.doors);
+
+    store.getState().applyModel(model);
+    st = store.getState();
+    expect(st.elevatorType).toBe("BED");
+    expect(st.ratedLoadKg).toBe(1600);
+    expect(st.dimensions.depthMm).toBe(2400);
+    expect(st.doors[0]).toMatchObject({ opening: "SIDE_2", heightMm: 2100, widthMm: 1200 });
+  });
+});
+
+describe("history", () => {
+  it("undo restores the previous type and size; redo reapplies", () => {
+    const before = store.getState().dimensions;
+    store.getState().setElevatorType("BED");
+    const bed = store.getState().dimensions;
+    expect(bed).not.toEqual(before);
+    store.getState().undo();
+    expect(store.getState().elevatorType).toBe("PASSENGER");
+    expect(store.getState().dimensions).toEqual(before);
+    expect(store.getState().canRedo()).toBe(true);
+    store.getState().redo();
+    expect(store.getState().elevatorType).toBe("BED");
+    expect(store.getState().dimensions).toEqual(bed);
+    expect(store.getState().canRedo()).toBe(false);
+  });
+
+  it("a drag makes one history entry", () => {
+    store.getState().checkpoint();
+    for (const x of [210, 220, 230, 240, 250]) store.getState().moveDoor("front", x);
+    expect(store.getState().doors[0].offsetMm).toBe(250);
+    store.getState().undo();
+    expect(store.getState().doors[0].offsetMm).toBe(200);
+    expect(store.getState().canUndo()).toBe(false);
+  });
+
+  it("checkpoint skips duplicates and keeps at most 50 entries", () => {
+    store.getState().checkpoint();
+    store.getState().checkpoint();
+    expect(store.getState().past).toHaveLength(1);
+    for (let i = 0; i < 60; i += 1) store.getState().setDimensions({ widthMm: 1000 + i * 10 });
+    expect(store.getState().past).toHaveLength(50);
+  });
+
+  it("a new edit clears the redo stack", () => {
+    store.getState().setDimensions({ widthMm: 1200 });
+    store.getState().undo();
+    expect(store.getState().canRedo()).toBe(true);
+    store.getState().setDimensions({ widthMm: 1300 });
+    expect(store.getState().canRedo()).toBe(false);
+  });
+
+  it("undo reprices the restored design", () => {
+    store.getState().setDimensions({ widthMm: 1200 });
+    store.setState({ quote });
+    store.getState().undo();
+    expect(store.getState().quote).toBeNull();
+  });
+
+  it("reset and loadDesign clear the history", () => {
+    store.getState().setDimensions({ widthMm: 1200 });
+    store.getState().loadDesign({
+      widthMm: 1300, depthMm: 1400, heightMm: 2300,
+      doorPlacements: [{ wall: "FRONT", offsetMm: 0, widthMm: 800 }], optionIds: [],
+    });
+    expect(store.getState().canUndo()).toBe(false);
+    store.getState().setDimensions({ widthMm: 1200 });
+    store.getState().reset();
+    expect(store.getState().canUndo()).toBe(false);
+  });
+
+  it("history is not persisted", () => {
+    const partialize = store.persist.getOptions().partialize!;
+    store.getState().setDimensions({ widthMm: 1200 });
+    const saved = partialize(store.getState()) as Record<string, unknown>;
+    expect(saved).not.toHaveProperty("past");
+    expect(saved).not.toHaveProperty("future");
+    expect(saved).toMatchObject({ elevatorType: "PASSENGER", ratedLoadKg: null, designName: "", savedDesignId: null });
+  });
+});
+
+describe("persistence and payloads", () => {
+  it("rehydrates a v1 persisted state as PASSENGER", () => {
+    const migrate = store.persist.getOptions().migrate!;
+    const v1 = {
+      modelId: null,
+      dimensions: { widthMm: 1400, depthMm: 1100, heightMm: 2300 },
+      doors: [],
+      selections: {},
+      cop: null,
+    };
+    const migrated = migrate(v1, 1) as Record<string, unknown>;
+    expect(migrated).toMatchObject({
+      elevatorType: "PASSENGER",
+      ratedLoadKg: null,
+      designName: "",
+      savedDesignId: null,
+      dimensions: v1.dimensions,
+    });
+    expect(store.persist.getOptions().version).toBe(2);
+  });
+
+  it("buildInput carries type, load, door opening and height", () => {
+    store.getState().setElevatorType("BED");
+    store.getState().setRatedLoad(1600);
+    store.getState().setDesignName("Lobby");
+    const input = store.getState().buildInput();
+    expect(input.elevatorType).toBe("BED");
+    expect(input.ratedLoadKg).toBe(1600);
+    expect(input.doorPlacements[0]).toMatchObject({ opening: "SIDE_2", heightMm: 2100 });
+    expect(input).not.toHaveProperty("name");
+  });
+
+  it("buildInput omits an automatic load", () => {
+    expect(store.getState().buildInput()).not.toHaveProperty("ratedLoadKg");
+    expect(store.getState().buildInput().elevatorType).toBe("PASSENGER");
+  });
+
+  it("loadDesign normalises an out-of-profile design and restores name and id", () => {
+    store.getState().loadDesign({
+      id: "d1", name: "Villa", elevatorType: "HOME", ratedLoadKg: 250,
+      widthMm: 3000, depthMm: 3000, heightMm: 3000,
+      doorPlacements: [
+        { wall: "FRONT", offsetMm: 0, widthMm: 800, opening: "CENTER" },
+        { wall: "BACK", offsetMm: 0, widthMm: 800 },
+        { wall: "LEFT", offsetMm: 0, widthMm: 800 },
+        { wall: "RIGHT", offsetMm: 0, widthMm: 800 },
+      ],
+      optionIds: [],
+    });
+    const st = store.getState();
+    expect(st).toMatchObject({ designName: "Villa", savedDesignId: "d1", elevatorType: "HOME", ratedLoadKg: 250 });
+    expect(st.dimensions).toEqual({ widthMm: 1400, depthMm: 1600, heightMm: 2400 });
+    expect(st.doors).toHaveLength(3);
+    expect(st.doors.every((d) => d.opening === "SWING" && d.heightMm! <= 2200)).toBe(true);
+  });
+
+  it("loadDesign before the catalog keeps its options until the catalog loads", async () => {
+    store.setState({ catalog: null });
+    store.getState().loadDesign({
+      widthMm: 1100, depthMm: 1400, heightMm: 2300,
+      doorPlacements: [{ wall: "FRONT", offsetMm: 150, widthMm: 800 }],
+      optionIds: ["o2"],
+    });
+    getCabinCatalog.mockResolvedValue({
+      groups: [
+        {
+          id: "g1", code: "WALL", name: "Wall", pricingBasis: "FLAT", selectionMode: "SINGLE",
+          isRequired: true, sortOrder: 0,
+          options: [
+            { id: "o1", groupId: "g1", code: "O1", name: "O1", sortOrder: 0 },
+            { id: "o2", groupId: "g1", code: "O2", name: "O2", sortOrder: 1 },
+          ],
+        },
+      ],
+    });
+    await store.getState().loadCatalog();
+    expect(store.getState().selections).toEqual({ g1: ["o2"] });
+    expect(store.getState().canUndo()).toBe(false);
   });
 });
