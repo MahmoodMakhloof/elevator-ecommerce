@@ -17,3 +17,19 @@ export function paymentMethodLabelAr(method: string | null | undefined): string 
   if (!method) return 'غير محدد';
   return PAYMENT_METHOD_LABELS_AR[method] ?? method;
 }
+
+/**
+ * Label for a specific order: a bank transfer says whether it covered the
+ * whole order or only a deposit (the balance being cash at the door).
+ */
+export function orderPaymentLabelAr(order: {
+  paymentMethod: string | null | undefined;
+  depositPercent?: unknown;
+}): string {
+  if (order.paymentMethod === 'BANK_TRANSFER') {
+    const percent = Number(order.depositPercent ?? 0);
+    if (percent >= 1) return 'تحويل بنكي — كامل المبلغ';
+    if (percent > 0) return `تحويل بنكي — عربون ${Math.round(percent * 100)}%، والباقي عند الاستلام`;
+  }
+  return paymentMethodLabelAr(order.paymentMethod);
+}
