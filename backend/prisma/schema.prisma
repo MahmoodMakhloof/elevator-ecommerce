@@ -2242,6 +2242,10 @@ model CabinDesign {
   // Door placements — JSON so the frontend can reconstruct the 2D plan.
   // [{ wall: "FRONT|BACK|LEFT|RIGHT", offsetMm: number, widthMm: number, doorStyleId?: string }]
   doorPlacements Json
+  // Control panel (COP) position: { wall, offsetMm }, same convention as a door.
+  // The factory supplies the panel and cuts its opening; its type is a
+  // CONTROL_PANEL option. Null only on designs saved before the panel existed.
+  copPlacement   Json?
 
   estimatedPrice Decimal           @default(0) @db.Decimal(19, 4) // last server-computed quote (advisory)
   currency       String            @default("EGP")

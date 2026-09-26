@@ -33,3 +33,38 @@ describe('toManufacturerOrderView money', () => {
     expect(view.manufacturerOwesPlatform).toBe(1000);
   });
 });
+
+describe('toManufacturerOrderView control panel', () => {
+  const base = {
+    id: 'o1',
+    orderNumber: 'CAB-1',
+    status: 'PROCESSING',
+    total: 10000,
+    depositAmount: 0,
+    depositStatus: 'NOT_REQUIRED',
+    depositPercent: 0,
+    shippingAddress: null,
+    user: null,
+  };
+
+  it('gives the factory the frozen panel position and its opening width', () => {
+    const view = toManufacturerOrderView(
+      {
+        ...base,
+        configSnapshot: { copPlacement: { wall: 'FRONT', offsetMm: 1200 } },
+        cabinDesign: { copPlacement: { wall: 'LEFT', offsetMm: 0 } },
+      } as any,
+      { yourPrice: 9000, revealCustomer: false },
+    );
+    // The snapshot wins: the design row could in theory change after placement.
+    expect(view.design.copPlacement).toEqual({ wall: 'FRONT', offsetMm: 1200, widthMm: 300 });
+  });
+
+  it('says nothing about the panel on an order placed before it existed', () => {
+    const view = toManufacturerOrderView(
+      { ...base, configSnapshot: {}, cabinDesign: null } as any,
+      { yourPrice: 9000, revealCustomer: false },
+    );
+    expect(view.design.copPlacement).toBeNull();
+  });
+});

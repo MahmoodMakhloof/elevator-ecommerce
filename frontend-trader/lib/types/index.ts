@@ -79,6 +79,8 @@ export interface CabinOrderDesign {
   dimensions: { widthMm: number; depthMm: number; heightMm: number };
   doorPlacements: CabinDoorPlacement[];
   doorCount: number;
+  /** Where to cut the control panel opening; null on orders placed before it existed. */
+  copPlacement?: CabinDoorPlacement | null;
   lines: CabinDesignLine[];
   estimatedLeadTimeDays: number | null;
 }

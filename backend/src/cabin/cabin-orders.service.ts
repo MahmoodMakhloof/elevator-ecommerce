@@ -22,6 +22,7 @@ import {
   toManufacturerOrderView,
 } from './cabin-manufacturer-view';
 import { stripSupplierIdentity, stripInternalCostFields } from '../common/supplier-privacy';
+import { defaultCopPlacement } from './cop-placement';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -142,6 +143,11 @@ export class CabinOrdersService {
     const configSnapshot = {
       dimensions: quote.dimensions,
       doorPlacements: design.doorPlacements,
+      // Frozen with the doors: the factory cuts the panel opening from this.
+      // A design saved before the panel existed gets the usual spot by the door.
+      copPlacement:
+        (design as any).copPlacement ??
+        defaultCopPlacement((design.doorPlacements as any) ?? [], design),
       lines: quote.lines,
       baseAmount: quote.baseAmount,
       commissionRate: quote.commissionRate,

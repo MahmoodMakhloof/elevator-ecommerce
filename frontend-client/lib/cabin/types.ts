@@ -1,6 +1,6 @@
-import type { Dimensions, DoorPlacement, WallId } from './geometry';
+import type { CopPlacement, Dimensions, DoorPlacement, WallId } from './geometry';
 
-export type { Dimensions, DoorPlacement, WallId };
+export type { CopPlacement, Dimensions, DoorPlacement, WallId };
 
 /**
  * The standard catalog every customer designs against.
@@ -73,6 +73,7 @@ export interface CabinDesignInput {
   depthMm: number;
   heightMm: number;
   doorPlacements: Array<Omit<DoorPlacement, 'id'> & { id?: string }>;
+  copPlacement?: CopPlacement;
   optionIds: string[];
   modelId?: string;
 }
@@ -109,6 +110,7 @@ export interface CabinDesign {
   depthMm: number;
   heightMm: number;
   doorPlacements: DoorPlacement[];
+  copPlacement?: CopPlacement | null;
   selections?: Array<{ groupId: string; optionId: string; option?: CabinOption }>;
   estimatedPrice: number;
   currency: string;

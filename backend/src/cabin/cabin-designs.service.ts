@@ -8,6 +8,7 @@ import {
   CreateStandardCabinDesignDto,
   UpdateStandardCabinDesignDto,
 } from './dto/cabin-standard-catalog.dto';
+import { copPlacementProblem, defaultCopPlacement, type CopPlacement } from './cop-placement';
 
 const DESIGN_INCLUDE = {
   selections: { include: { option: { include: { group: true } } } },
@@ -30,6 +31,7 @@ export class CabinDesignsService {
   async createDesign(userId: string, dto: CreateStandardCabinDesignDto) {
     const base = await this.applyModelDefaults(dto);
     const selections = await this.resolveSelections(base.optionIds);
+    const copPlacement = this.placeCop(dto.copPlacement, base);
 
     const estimatedPrice = await this.estimate({
       widthMm: base.widthMm,
@@ -47,6 +49,7 @@ export class CabinDesignsService {
         depthMm: base.depthMm,
         heightMm: base.heightMm,
         doorPlacements: base.doorPlacements as any,
+        copPlacement: copPlacement as any,
         estimatedPrice,
         status: 'DRAFT',
         selections: { create: selections },
@@ -106,6 +109,19 @@ export class CabinDesignsService {
       doorPlacements: (dto.doorPlacements as any) ?? (existing.doorPlacements as any) ?? [],
       optionIds,
     };
+    // A geometry edit can leave the stored panel inside a door, so the panel is
+    // re-checked whenever the doors or dimensions move, not only when it does.
+    const geometryChanged =
+      dto.copPlacement || dto.doorPlacements || dto.widthMm || dto.depthMm;
+    const stored = (existing as any).copPlacement as CopPlacement | null;
+    const copPlacement = !geometryChanged
+      ? undefined
+      : dto.copPlacement
+        ? this.placeCop(dto.copPlacement, merged)
+        : // Not moved by the customer: keep it if it still fits, else re-seat it.
+          stored && !copPlacementProblem(stored, merged.doorPlacements ?? [], merged)
+          ? stored
+          : this.placeCop(null, merged);
 
     return this.prisma.cabinDesign.update({
       where: { id },
@@ -114,6 +130,7 @@ export class CabinDesignsService {
         depthMm: dto.depthMm,
         heightMm: dto.heightMm,
         doorPlacements: dto.doorPlacements ? (dto.doorPlacements as any) : undefined,
+        copPlacement: copPlacement === undefined ? undefined : (copPlacement as any),
         estimatedPrice: await this.estimate(merged),
       },
       include: DESIGN_INCLUDE,
@@ -150,6 +167,25 @@ export class CabinDesignsService {
   }
 
   // ───────────────────────── helpers ─────────────────────────
+
+  /**
+   * The control panel position to store. One the customer chose must be
+   * buildable — a wrong spot means the factory cuts the wall panel in the wrong
+   * place. When none was sent (older clients, API callers) it goes beside the
+   * first door, which is where almost every cabin has it.
+   */
+  private placeCop(
+    requested: CopPlacement | null | undefined,
+    design: { widthMm: number; depthMm: number; doorPlacements: any[] },
+  ): CopPlacement | null {
+    const doors = design.doorPlacements ?? [];
+    if (requested) {
+      const problem = copPlacementProblem(requested, doors, design);
+      if (problem) throw new BadRequestException(problem);
+      return { wall: requested.wall, offsetMm: requested.offsetMm };
+    }
+    return defaultCopPlacement(doors, design);
+  }
 
   /**
    * Fill the blanks from a standard model. Anything the customer stated explicitly

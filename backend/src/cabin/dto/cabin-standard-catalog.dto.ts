@@ -18,6 +18,7 @@ import { Type, Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { CabinPricingBasis, CabinSelectionMode } from '@prisma/client';
 import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
+import { COP_WALLS, type CopWall } from '../cop-placement';
 
 /** Millimetres arrive fractional from a drag; nothing sub-millimetre is useful. */
 const roundMm = ({ value }: TransformFnParams) =>
@@ -180,6 +181,24 @@ export class CabinDoorPlacementDto {
   doorStyleId?: string;
 }
 
+/**
+ * Where the control panel (COP) sits: a wall and the distance from that wall's
+ * start corner to the panel's leading edge — the same convention as a door.
+ * Whether it fits and clears the doors is checked in the service
+ * (`cop-placement.ts`), because that depends on the whole design.
+ */
+export class CabinCopPlacementDto {
+  @ApiProperty({ enum: COP_WALLS, example: 'FRONT' })
+  @IsIn(COP_WALLS as unknown as string[])
+  wall: CopWall;
+
+  @ApiProperty({ description: 'Distance from the wall start corner to the panel leading edge' })
+  @Transform(roundMm)
+  @IsNumber()
+  @Min(0)
+  offsetMm: number;
+}
+
 export class CreateCabinModelDto {
   @ApiProperty({ example: 'CLASSIC_STAINLESS' })
   @IsString()
@@ -331,6 +350,15 @@ export class CabinMarketQuoteDto {
   @Type(() => CabinDoorPlacementDto)
   doorPlacements: CabinDoorPlacementDto[];
 
+  @ApiPropertyOptional({
+    type: CabinCopPlacementDto,
+    description: 'Control panel position. Placed beside the first door when omitted.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CabinCopPlacementDto)
+  copPlacement?: CabinCopPlacementDto;
+
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMinSize(1)
@@ -415,6 +443,15 @@ export class CreateStandardCabinDesignDto {
   @ValidateNested({ each: true })
   @Type(() => CabinDoorPlacementDto)
   doorPlacements?: CabinDoorPlacementDto[];
+
+  @ApiPropertyOptional({
+    type: CabinCopPlacementDto,
+    description: 'Control panel position. Placed beside the first door when omitted.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CabinCopPlacementDto)
+  copPlacement?: CabinCopPlacementDto;
 
   @ApiPropertyOptional({ type: [String], description: 'Standard option ids, any number of groups' })
   @IsOptional()

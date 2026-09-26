@@ -160,6 +160,52 @@ describe('CabinDesignsService (standard catalog)', () => {
     });
   });
 
+  describe('control panel placement', () => {
+    const dto = {
+      widthMm: 1400,
+      depthMm: 1100,
+      heightMm: 2300,
+      doorPlacements,
+      optionIds: ['o-wall', 'o-floor'],
+    } as any;
+
+    it('stores the spot the customer chose', async () => {
+      await service.createDesign(userId, { ...dto, copPlacement: { wall: 'LEFT', offsetMm: 400 } });
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.copPlacement).toEqual({ wall: 'LEFT', offsetMm: 400 });
+    });
+
+    it('places it by the door when the customer sent none', async () => {
+      await service.createDesign(userId, dto);
+      const { data } = prisma.cabinDesign.create.mock.calls[0][0];
+      expect(data.copPlacement).toEqual(expect.objectContaining({ wall: expect.any(String) }));
+    });
+
+    it('refuses a panel inside a door, since the factory would cut the wrong panel', async () => {
+      await expect(
+        service.createDesign(userId, { ...dto, copPlacement: { wall: 'FRONT', offsetMm: 500 } }),
+      ).rejects.toThrow(/overlaps a door/);
+    });
+
+    it('re-seats a stored panel that a moved door now covers', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue(
+        design({ copPlacement: { wall: 'LEFT', offsetMm: 400 } }),
+      );
+      await service.updateDesign(userId, designId, {
+        doorPlacements: [{ wall: 'LEFT', offsetMm: 100, widthMm: 900 }],
+      } as any);
+      const { data } = prisma.cabinDesign.update.mock.calls[0][0];
+      expect(data.copPlacement).not.toEqual({ wall: 'LEFT', offsetMm: 400 });
+      expect(data.copPlacement).toBeTruthy();
+    });
+
+    it('leaves the panel alone on an edit that cannot affect it', async () => {
+      await service.updateDesign(userId, designId, { optionIds: ['o-wall'] } as any);
+      const { data } = prisma.cabinDesign.update.mock.calls[0][0];
+      expect(data.copPlacement).toBeUndefined();
+    });
+  });
+
   describe('updateDesign', () => {
     it('replaces the selection set wholesale when new options are sent', async () => {
       await service.updateDesign(userId, designId, { optionIds: ['o-wall', 'o-floor'] } as any);

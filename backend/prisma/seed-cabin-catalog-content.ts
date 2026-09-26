@@ -113,6 +113,24 @@ export const CATALOG: GroupSeed[] = [
       { code: 'GLASS_AUTOMATIC', name: 'Glass Panel Automatic', nameAr: 'زجاج أوتوماتيك', price: 9500 },
     ],
   },
+  // The button panel inside the cabin. The cabin factory supplies it and cuts its
+  // opening; the customer picks the type here and its wall position in the
+  // studio (stored on the design as copPlacement, not as an option).
+  {
+    code: 'CONTROL_PANEL',
+    name: 'Control panel',
+    nameAr: 'لوحة التحكم',
+    pricingBasis: 'FLAT',
+    selectionMode: 'SINGLE',
+    isRequired: true,
+    sortOrder: 5,
+    options: [
+      { code: 'STAINLESS_BUTTONS_DOT_MATRIX', name: 'Stainless — push buttons + dot-matrix display', nameAr: 'استانلس — زراير ضغط وشاشة نقطية', price: 3500 },
+      { code: 'STAINLESS_BUTTONS_LCD', name: 'Stainless — push buttons + colour LCD', nameAr: 'استانلس — زراير ضغط وشاشة LCD ملونة', price: 5500 },
+      { code: 'GLASS_TOUCH_LCD', name: 'Black glass — touch buttons + LCD', nameAr: 'زجاج أسود — زراير لمس وشاشة LCD', price: 8500 },
+      { code: 'FULL_HEIGHT_COLUMN', name: 'Full-height stainless column', nameAr: 'عمود استانلس بطول الكابينة', price: 9500 },
+    ],
+  },
   // Optional extras. These exist to prove the point of the design: a new kind of
   // choice is admin data entry, not a schema change or a frontend release.
   {
@@ -122,7 +140,7 @@ export const CATALOG: GroupSeed[] = [
     pricingBasis: 'FLAT',
     selectionMode: 'SINGLE',
     isRequired: false,
-    sortOrder: 5,
+    sortOrder: 6,
     options: [
       { code: 'ROUND_STAINLESS', name: 'Round Stainless', nameAr: 'ماسورة استانلس دائرية', price: 1800 },
       { code: 'FLAT_STAINLESS', name: 'Flat Stainless', nameAr: 'هاندريل استانلس مسطح', price: 2200 },
@@ -136,7 +154,7 @@ export const CATALOG: GroupSeed[] = [
     pricingBasis: 'FLAT',
     selectionMode: 'SINGLE',
     isRequired: false,
-    sortOrder: 6,
+    sortOrder: 7,
     options: [
       { code: 'HALF_BACK_WALL', name: 'Half Back Wall', nameAr: 'نصف الحائط الخلفي', price: 2500 },
       { code: 'SIDE_WALL', name: 'Side Wall Mirror', nameAr: 'مراية جانبية', price: 3100 },
@@ -150,7 +168,7 @@ export const CATALOG: GroupSeed[] = [
     pricingBasis: 'FLAT',
     selectionMode: 'SINGLE',
     isRequired: false,
-    sortOrder: 7,
+    sortOrder: 8,
     options: [
       { code: 'LED_SPOTS', name: 'LED Spotlights', nameAr: 'سبوتات LED', price: 1500 },
       { code: 'LED_STRIP_PERIMETER', name: 'LED Strip Perimeter', nameAr: 'شريط LED محيطي', price: 2300 },
@@ -193,6 +211,7 @@ export const MODELS: ModelSeed[] = [
       'CEILING_DESIGN:PAINTED_WITH_SPOTS',
       'FLOOR_MARBLE:PVC_VINYL',
       'DOOR_STYLE:CENTRE_OPENING_PAINTED',
+      'CONTROL_PANEL:STAINLESS_BUTTONS_DOT_MATRIX',
       'LIGHTING:LED_SPOTS',
     ],
   },
@@ -213,6 +232,7 @@ export const MODELS: ModelSeed[] = [
       'CEILING_DESIGN:STAINLESS_LED_FRAME',
       'FLOOR_MARBLE:GRANITE',
       'DOOR_STYLE:CENTRE_OPENING_STAINLESS',
+      'CONTROL_PANEL:STAINLESS_BUTTONS_LCD',
       'HANDRAIL:ROUND_STAINLESS',
       'LIGHTING:LED_STRIP_PERIMETER',
     ],
@@ -234,6 +254,7 @@ export const MODELS: ModelSeed[] = [
       'CEILING_DESIGN:BACKLIT_ACRYLIC',
       'FLOOR_MARBLE:CARRARA_MARBLE',
       'DOOR_STYLE:TELESCOPIC_SIDE',
+      'CONTROL_PANEL:GLASS_TOUCH_LCD',
       'HANDRAIL:FLAT_STAINLESS',
       'MIRROR:FULL_BACK_WALL',
       'LIGHTING:SPOTS_AND_STRIP',

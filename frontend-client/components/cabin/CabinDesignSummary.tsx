@@ -2,9 +2,16 @@
 
 import { useI18n } from "@/lib/i18n";
 import { swatchColor } from "@/lib/cabin/swatch";
-import type { Dimensions, DoorPlacement } from "@/lib/cabin/geometry";
+import type { CopPlacement, Dimensions, DoorPlacement } from "@/lib/cabin/geometry";
 import { CabinPlanView } from "./CabinPlanView";
 import { CabinElevationView } from "./CabinElevationView";
+
+const WALL_NAMES: Record<CopPlacement["wall"], [string, string]> = {
+  FRONT: ["الحيطة الأمامية", "Front wall"],
+  BACK: ["الحيطة الخلفية", "Back wall"],
+  LEFT: ["الحيطة اليسار", "Left wall"],
+  RIGHT: ["الحيطة اليمين", "Right wall"],
+};
 
 export interface CabinSummarySelection {
   name?: string;
@@ -25,6 +32,8 @@ export interface CabinSummaryRow {
 export interface CabinSummaryData {
   dimensions: Dimensions;
   doors: DoorPlacement[];
+  /** Control panel position; null on designs made before it could be placed. */
+  cop?: CopPlacement | null;
   /** Whatever the customer chose, in catalog order. Not a fixed set of slots. */
   rows: CabinSummaryRow[];
   currency?: string;
@@ -63,6 +72,7 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
           <CabinPlanView
             dimensions={data.dimensions}
             doors={data.doors}
+            cop={data.cop}
             wallColor={colors.wall}
             addMode={false}
             selectedDoorId={null}
@@ -82,6 +92,8 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
             ceilingColor={colors.ceiling}
             floorColor={colors.floor}
             doorColor={colors.door}
+            cop={data.cop}
+            copColumn={/COLUMN/i.test(data.rows.find((r) => r.groupCode === "CONTROL_PANEL")?.optionName ?? "")}
           />
         </div>
       </div>
@@ -95,6 +107,13 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
           <p className="mt-1 text-xs text-muted-foreground">
             {data.doors.length} {L("باب/أبواب", "door(s)")}
           </p>
+          {data.cop && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {L("لوحة التحكم", "Control panel")}: {L(WALL_NAMES[data.cop.wall][0], WALL_NAMES[data.cop.wall][1])}
+              {" · "}
+              <span dir="ltr">{data.cop.offsetMm} mm</span> {L("من ركن الحيطة", "from the wall corner")}
+            </p>
+          )}
         </div>
         <dl className="divide-y divide-border rounded-lg border border-border">
           {data.rows.map((row) => (

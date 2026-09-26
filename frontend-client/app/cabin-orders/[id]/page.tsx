@@ -55,6 +55,7 @@ export default function CabinOrderPage() {
     ? {
         dimensions: snap.dimensions ?? { widthMm: 0, depthMm: 0, heightMm: 0 },
         doors: ((snap.doorPlacements ?? []) as any[]).map((d, i) => ({ id: `d-${i}`, ...d })) as DoorPlacement[],
+        cop: snap.copPlacement ?? null,
         rows: summaryRows(snap),
         currency: order.currency,
       }

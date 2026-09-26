@@ -227,3 +227,102 @@ export function doorElevationRect(
   const heightMm = Math.min(door.heightMm ?? d.heightMm * 0.9, d.heightMm);
   return { xMm: offset, widthMm: door.widthMm, heightMm };
 }
+
+/* ------------------------------------------------------------ control panel */
+
+/**
+ * The car operating panel (COP): the button panel inside the cabin. The cabin
+ * factory supplies it and cuts its opening in a wall panel, so the design says
+ * where. Same convention as a door — offsetMm from the wall's start corner to
+ * the panel's leading edge. Mirrors backend/src/cabin/cop-placement.ts, which
+ * refuses any spot these helpers would not offer.
+ */
+export interface CopPlacement {
+  wall: WallId;
+  offsetMm: number;
+}
+
+/** Width of the panel's wall opening. */
+export const COP_WIDTH_MM = 300;
+/** Wall left between the panel and a cabin corner when it goes on a side wall. */
+export const COP_CORNER_MM = 50;
+
+/** Stretches of a wall the panel can slide along, clear of every door and its frame gap. */
+export function copSpans(wall: WallId, doors: DoorPlacement[], d: Dimensions): Array<[number, number]> {
+  return freeSpans(wall, doors, d).filter(([s, e]) => e - s >= COP_WIDTH_MM);
+}
+
+/** Whether `wall` has room for the panel at all. */
+export function copFitsOn(wall: WallId, doors: DoorPlacement[], d: Dimensions): boolean {
+  return copSpans(wall, doors, d).length > 0;
+}
+
+/** The span the panel slides within — its slider limits. */
+export function copRange(cop: CopPlacement, doors: DoorPlacement[], d: Dimensions): [number, number] | null {
+  const spans = copSpans(cop.wall, doors, d);
+  if (!spans.length) return null;
+  const centre = cop.offsetMm + COP_WIDTH_MM / 2;
+  const distance = ([s, e]: [number, number]) => (centre < s ? s - centre : centre > e ? centre - e : 0);
+  return spans.reduce((best, span) => (distance(span) < distance(best) ? span : best));
+}
+
+/** Closest buildable spot to `centerMm` on `wall`, or null when the wall is full. */
+export function copSlot(wall: WallId, centerMm: number, doors: DoorPlacement[], d: Dimensions): CopPlacement | null {
+  const range = copRange({ wall, offsetMm: centerMm - COP_WIDTH_MM / 2 }, doors, d);
+  if (!range) return null;
+  const offset = Math.min(Math.max(centerMm - COP_WIDTH_MM / 2, range[0]), range[1] - COP_WIDTH_MM);
+  return { wall, offsetMm: Math.round(offset) };
+}
+
+/**
+ * The usual spot: beside the first door on its own wall, on the side with more
+ * room; otherwise at the end of another wall. Null only when there is no door.
+ */
+export function defaultCopPlacement(doors: DoorPlacement[], d: Dimensions): CopPlacement | null {
+  const door = doors[0];
+  if (!door) return null;
+  const length = wallLengthMm(door.wall, d);
+  const after = door.offsetMm + door.widthMm + DOOR_GAP_MM;
+  const before = door.offsetMm - DOOR_GAP_MM - COP_WIDTH_MM;
+  const beside: CopPlacement[] = [
+    { wall: door.wall, offsetMm: after },
+    { wall: door.wall, offsetMm: before },
+  ];
+  if (length - after < door.offsetMm - DOOR_GAP_MM) beside.reverse();
+  // Door wall full: the side wall, at the corner next to the door, on the side
+  // the door is closer to (mirrors the backend default).
+  const acrossWidth = door.wall === "FRONT" || door.wall === "BACK";
+  const sides: WallId[] = acrossWidth ? ["LEFT", "RIGHT"] : ["BACK", "FRONT"];
+  if (door.offsetMm + door.widthMm / 2 >= length / 2) sides.reverse();
+  const atEnd = door.wall === "FRONT" || door.wall === "RIGHT";
+  const corner = sides.map((w) => ({
+    wall: w,
+    offsetMm: atEnd ? wallLengthMm(w, d) - COP_WIDTH_MM - COP_CORNER_MM : COP_CORNER_MM,
+  }));
+  const candidates = [
+    ...beside,
+    ...corner,
+    ...WALLS.filter((w) => w !== door.wall).flatMap((w) => [
+      { wall: w, offsetMm: 0 },
+      { wall: w, offsetMm: wallLengthMm(w, d) - COP_WIDTH_MM },
+    ]),
+  ];
+  return (
+    candidates
+      .map((c) => ({ ...c, offsetMm: Math.round(c.offsetMm) }))
+      .find((c) => {
+        const range = copRange(c, doors, d);
+        return !!range && c.offsetMm >= range[0] && c.offsetMm + COP_WIDTH_MM <= range[1];
+      }) ?? null
+  );
+}
+
+/**
+ * Keep the panel buildable after the cabin or its doors changed: it stays on its
+ * wall, nudged clear of any door; when its wall has no room left it goes back
+ * to the usual spot by the door.
+ */
+export function fitCop(cop: CopPlacement | null, doors: DoorPlacement[], d: Dimensions): CopPlacement | null {
+  if (!cop) return defaultCopPlacement(doors, d);
+  return copSlot(cop.wall, cop.offsetMm + COP_WIDTH_MM / 2, doors, d) ?? defaultCopPlacement(doors, d);
+}

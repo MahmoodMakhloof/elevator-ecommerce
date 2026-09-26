@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import { Plus, Trash2, DoorOpen, Ruler, Layers, X } from "lucide-react";
+import { Plus, Trash2, DoorOpen, Ruler, Layers, X, Grid3x3, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,10 @@ import {
   DEFAULT_DOOR_WIDTH,
 } from "@/lib/store/cabinDesign.store";
 import {
+  copFitsOn,
+  copRange,
+  COP_WIDTH_MM,
+  defaultCopPlacement,
   doorRange,
   findDoorSlot,
   MIN_DOOR_WIDTH_MM,
@@ -101,6 +105,10 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
   const setDoorWidth = useCabinDesignStore((s) => s.setDoorWidth);
   const removeDoor = useCabinDesignStore((s) => s.removeDoor);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
+  const cop = useCabinDesignStore((s) => s.cop);
+  const setCopWall = useCabinDesignStore((s) => s.setCopWall);
+  const moveCop = useCabinDesignStore((s) => s.moveCop);
+  const resetCop = useCabinDesignStore((s) => s.resetCop);
 
   const [addMode, setAddMode] = useState(false);
   const [view, setView] = useState<"3d" | "plan" | "front">("3d");
@@ -131,6 +139,12 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
   }, [catalog, selections]);
 
   const limits = DIMENSION_LIMITS;
+  const copColumn = /COLUMN/.test(
+    (() => {
+      const group = catalog?.groups.find((g) => g.code === "CONTROL_PANEL");
+      return group?.options.find((o) => selections[group.id]?.includes(o.id))?.code ?? "";
+    })(),
+  );
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -212,6 +226,7 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                   <CabinPlanView
                     dimensions={dimensions}
                     doors={doors}
+                    cop={cop}
                     wallColor={colors.wall}
                     addMode={addMode}
                     selectedDoorId={selectedDoorId}
@@ -235,6 +250,8 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
                     ceilingColor={colors.ceiling}
                     floorColor={colors.floor}
                     doorColor={colors.door}
+                    cop={cop}
+                    copColumn={copColumn}
                   />
                 </div>
               </div>
@@ -440,6 +457,24 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
           </CardContent>
         </Card>
 
+        <ControlPanelCard
+          cop={cop}
+          copRangeMm={cop ? copRange(cop, doors, dimensions) : null}
+          wallFits={(wall) => copFitsOn(wall, doors, dimensions)}
+          atDefault={
+            !!cop &&
+            JSON.stringify(cop) === JSON.stringify(defaultCopPlacement(doors, dimensions))
+          }
+          typeName={(() => {
+            const group = catalog?.groups.find((g) => g.code === "CONTROL_PANEL");
+            const option = group?.options.find((o) => selections[group.id]?.includes(o.id));
+            return option ? L(option.nameAr || option.name, option.name) : null;
+          })()}
+          onWall={setCopWall}
+          onMove={moveCop}
+          onReset={resetCop}
+        />
+
         <div
           className="flex flex-wrap gap-2"
           aria-label={L("مقاسات سريعة", "Quick sizes")}
@@ -632,5 +667,123 @@ export function CabinConfigurator({ onContinue }: { onContinue: () => void }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+/**
+ * Where the button panel goes. The factory supplies the panel and cuts its
+ * opening from this, so the spot is always buildable — the store re-seats it
+ * whenever a door or the cabin size changes. Its type is picked with the other
+ * finishes (the CONTROL_PANEL group in the palette).
+ */
+function ControlPanelCard({
+  cop,
+  copRangeMm,
+  wallFits,
+  atDefault,
+  typeName,
+  onWall,
+  onMove,
+  onReset,
+}: {
+  cop: { wall: string; offsetMm: number } | null;
+  copRangeMm: [number, number] | null;
+  wallFits: (wall: (typeof WALLS)[number]) => boolean;
+  atDefault: boolean;
+  typeName: string | null;
+  onWall: (wall: (typeof WALLS)[number]) => boolean;
+  onMove: (offsetMm: number) => void;
+  onReset: () => void;
+}) {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Grid3x3 className="size-4 text-primary" />
+            {L("لوحة التحكم", "Control panel")}
+          </div>
+          {cop && !atDefault && (
+            <Button type="button" size="sm" variant="ghost" className="h-8 px-2.5 text-xs" onClick={onReset}>
+              <Undo2 className="size-3.5" />
+              {L("رجّعها جنب الباب", "Back beside the door")}
+            </Button>
+          )}
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {typeName
+            ? L(`النوع: ${typeName}. غيّره من الخامات.`, `Type: ${typeName}. Change it under materials.`)
+            : L("اختار نوع اللوحة من الخامات.", "Pick the panel type under materials.")}{" "}
+          {L(
+            "المصنع بيورّد اللوحة وبيفتح مكانها في الحيطة اللي تحددها هنا.",
+            "The factory supplies the panel and cuts its opening where you set it here.",
+          )}
+        </p>
+
+        {!cop ? (
+          <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+            {L("ضيف باب الأول علشان نحدد مكان اللوحة.", "Add a door first to place the panel.")}
+          </p>
+        ) : (
+          <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-foreground">{L("الحيطة", "Wall")}</span>
+              <div
+                className="inline-flex rounded-md border border-border bg-card p-0.5"
+                role="radiogroup"
+                aria-label={L("حيطة لوحة التحكم", "Control panel wall")}
+              >
+                {WALLS.map((wall) => {
+                  const on = cop.wall === wall;
+                  const fits = on || wallFits(wall);
+                  return (
+                    <button
+                      key={wall}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      disabled={!fits}
+                      title={fits ? undefined : L("مفيش مكان للوحة على الحيطة دي", "No room for the panel on this wall")}
+                      onClick={() => onWall(wall)}
+                      className={cn(
+                        "rounded px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-40",
+                        on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {L(WALL_LABELS[wall][0], WALL_LABELS[wall][1])}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="ms-auto text-[11px] text-muted-foreground" dir="ltr">
+                {COP_WIDTH_MM} mm
+              </span>
+            </div>
+            {copRangeMm && copRangeMm[1] - copRangeMm[0] > COP_WIDTH_MM && (
+              <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <span className="shrink-0">{L("المكان", "Position")}</span>
+                <input
+                  type="range"
+                  dir="ltr"
+                  min={copRangeMm[0]}
+                  max={copRangeMm[1] - COP_WIDTH_MM}
+                  step={10}
+                  value={cop.offsetMm}
+                  onChange={(e) => onMove(Number(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer accent-primary"
+                  aria-label={L("مكان اللوحة على الحيطة", "Panel position on the wall")}
+                />
+                <span className="w-14 shrink-0 text-end tabular-nums" dir="ltr">
+                  {cop.offsetMm} mm
+                </span>
+              </label>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

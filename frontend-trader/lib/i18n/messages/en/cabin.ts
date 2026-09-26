@@ -121,6 +121,8 @@ export const cabin: typeof Ar = {
     design: "Design",
     doorPlacements: "Door positions",
     doorPlacement: "Door {n}: {wall}, {offset} mm from the corner, {width} mm wide",
+    copPlacement: "Control panel position",
+    copPlacementValue: "{wall}, {offset} mm from the wall corner, {width} mm opening",
     options: "Materials & finishes",
     noOptions: "No selections recorded for this design.",
     otherGroup: "Other selections",

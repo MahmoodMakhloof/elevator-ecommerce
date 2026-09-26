@@ -125,6 +125,8 @@ export const cabin = {
     design: "التصميم",
     doorPlacements: "أماكن الأبواب",
     doorPlacement: "باب {n}: {wall}، على بعد {offset} مم، عرض {width} مم",
+    copPlacement: "مكان لوحة التحكم",
+    copPlacementValue: "{wall}، على بعد {offset} مم من ركن الحيطة، فتحة بعرض {width} مم",
     options: "الخامات والتشطيبات",
     noOptions: "مفيش اختيارات مسجّلة للتصميم ده.",
     otherGroup: "اختيارات تانية",

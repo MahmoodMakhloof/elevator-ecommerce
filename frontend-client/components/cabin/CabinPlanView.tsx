@@ -7,6 +7,8 @@ import {
   doorSegmentPlan,
   pointerToOffsetMm,
   nearestWall,
+  COP_WIDTH_MM,
+  type CopPlacement,
   type Dimensions,
   type DoorPlacement,
   type WallId,
@@ -18,6 +20,8 @@ const MARGIN = 60;
 interface Props {
   dimensions: Dimensions;
   doors: DoorPlacement[];
+  /** The control panel, drawn as a plate on the inside face of its wall. */
+  cop?: CopPlacement | null;
   /** Kept for callers; openings are drawn in neutral wall tones. */
   wallColor?: string;
   addMode: boolean;
@@ -39,6 +43,7 @@ function svgPoint(evt: React.PointerEvent, svg: SVGSVGElement) {
 export function CabinPlanView({
   dimensions,
   doors,
+  cop,
   addMode,
   selectedDoorId,
   onPlaceDoor,
@@ -157,6 +162,34 @@ export function CabinPlanView({
       >
         {locale === "ar" ? "الواجهة" : "FRONT"}
       </text>
+
+      {/* control panel — a plate on the inside of its wall */}
+      {cop &&
+        (() => {
+          const seg = doorSegmentPlan(
+            { id: "cop", wall: cop.wall, offsetMm: cop.offsetMm, widthMm: COP_WIDTH_MM },
+            dimensions,
+            g,
+          );
+          const inward = { FRONT: [0, -1], BACK: [0, 1], LEFT: [1, 0], RIGHT: [-1, 0] }[cop.wall];
+          const depth = 7;
+          const x = Math.min(seg.x1, seg.x2, seg.x1 + inward[0] * depth);
+          const y = Math.min(seg.y1, seg.y2, seg.y1 + inward[1] * depth);
+          const w = Math.abs(seg.x2 - seg.x1) || depth;
+          const h = Math.abs(seg.y2 - seg.y1) || depth;
+          const label = {
+            x: (seg.x1 + seg.x2) / 2 + inward[0] * 20,
+            y: (seg.y1 + seg.y2) / 2 + inward[1] * 20 + 4,
+          };
+          return (
+            <g aria-label={locale === "ar" ? "لوحة التحكم" : "Control panel"}>
+              <rect x={x} y={y} width={w} height={h} rx={1.5} className="fill-electric stroke-electric" strokeWidth={1} />
+              <text x={label.x} y={label.y} textAnchor="middle" fontSize={10} className="fill-electric font-semibold">
+                {locale === "ar" ? "اللوحة" : "COP"}
+              </text>
+            </g>
+          );
+        })()}
 
       {/* doors — drawn as openings cut into the wall, not as solid bars */}
       {doors.map((door) => {
