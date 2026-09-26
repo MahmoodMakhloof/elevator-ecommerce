@@ -43,7 +43,7 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Nothing owed (COD / not yet held), or a receipt already confirmed — no
+  // Nothing owed (historical COD, or already confirmed) — no
   // card at all. Only PENDING (awaiting a first/replacement receipt) and
   // RECEIPT_SUBMITTED (awaiting admin review) are actionable here.
   if (order.depositStatus !== "PENDING" && order.depositStatus !== "RECEIPT_SUBMITTED") {
@@ -53,7 +53,7 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
   const awaitingReview = order.depositStatus === "RECEIPT_SUBMITTED";
   // depositPercent >= 1 means the customer chose to prepay the whole order by
   // transfer, not a partial deposit — the copy must not call that a عربون.
-  const isFullPrepayment = (order.depositPercent ?? 0) >= 1;
+  const isFullPrepayment = Number(order.depositPercent ?? 0) >= 1;
   // A rejection can be showing while status is back to PENDING (backend
   // clears the reason only when a new receipt is submitted), so this alert
   // and the "resubmit" wording apply whether or not review is in progress.
@@ -108,7 +108,7 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
                   ? "هذا الطلب مدفوع بالكامل مقدمًا. حوّل المبلغ إلى حساب المنصة أدناه ثم ارفع صورة الإيصال."
                   : "This order is prepaid in full. Transfer the amount to the platform account below, then upload the receipt."
                 : ar
-                  ? "طلبك محجوز حتى يصل التحويل. حوّل المبلغ إلى حساب المنصة أدناه ثم ارفع صورة الإيصال."
+                  ? "طلبك محجوز لحد ما يوصل العربون. حوّله على حساب المنصة أو بإنستاباي، وبعدها ارفع صورة الإيصال. الباقي بتدفعه كاش عند الاستلام."
                   : "Your order is on hold until the transfer arrives. Transfer the amount to the platform account below, then upload the receipt."}
             </p>
           </div>
@@ -127,11 +127,18 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
             </p>
           </div>
           {!isFullPrepayment && order.depositPercent ? (
-            <span className="text-xs text-muted-foreground">
-              {ar
-                ? `${Math.round(order.depositPercent * 100)}% من إجمالي الطلب`
-                : `${Math.round(order.depositPercent * 100)}% of the order total`}
-            </span>
+            <div className="text-end text-xs text-muted-foreground">
+              <p>
+                {ar
+                  ? `${Math.round(Number(order.depositPercent) * 100)}% من إجمالي الطلب`
+                  : `${Math.round(Number(order.depositPercent) * 100)}% of the order total`}
+              </p>
+              <p className="mt-0.5">
+                {ar
+                  ? `والباقي ${formatCurrency(Math.max(0, Number(order.total) - Number(order.depositAmount ?? 0)))} كاش عند الاستلام`
+                  : `Balance ${formatCurrency(Math.max(0, Number(order.total) - Number(order.depositAmount ?? 0)))} in cash on delivery`}
+              </p>
+            </div>
           ) : null}
         </div>
 

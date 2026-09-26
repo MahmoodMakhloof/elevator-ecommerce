@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrderPaymentReceiptCard } from "@/components/orders/OrderPaymentReceiptCard";
+import { orderPaymentLabel } from "@/lib/payments/payment-options";
 import { useI18n } from "@/lib/i18n";
 import {
   PackageX,
@@ -863,9 +864,9 @@ export default function OrderDetailsPage() {
                 </CardHeader>
                 <CardContent className="text-sm">
                   <p className="font-medium text-foreground">
-                    {t.orders.paymentMethods[
-                      order.paymentMethod as keyof typeof t.orders.paymentMethods
-                    ] ?? humanizeEnum(order.paymentMethod)}
+                    {orderPaymentLabel(order, locale) ??
+                      t.orders.paymentMethods[order.paymentMethod as keyof typeof t.orders.paymentMethods] ??
+                      humanizeEnum(order.paymentMethod)}
                   </p>
                 </CardContent>
               </Card>
