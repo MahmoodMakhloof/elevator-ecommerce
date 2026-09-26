@@ -123,12 +123,12 @@ describe('Order payment receipts (e2e)', () => {
     // No supplier is committed yet while the transfer is unverified.
     expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
 
-    const receipt = await submitReceipt(customer, orderId, 'https://example.test/receipt.png', 'TRX-1');
+    const receipt = await submitReceipt(customer, orderId, '/api/v1/files/receipts/1700000000001-aa11bb.png', 'TRX-1');
     expect(receipt.status).toBe(201);
 
     const afterSubmit = await prisma.order.findUnique({ where: { id: orderId } });
     expect(afterSubmit?.depositStatus).toBe('RECEIPT_SUBMITTED');
-    expect(afterSubmit?.paymentReceiptUrl).toBe('https://example.test/receipt.png');
+    expect(afterSubmit?.paymentReceiptUrl).toBe('/api/v1/files/receipts/1700000000001-aa11bb.png');
     expect(afterSubmit?.paymentReceiptRef).toBe('TRX-1');
 
     // The customer was actually told we received the receipt — not just that
@@ -180,7 +180,7 @@ describe('Order payment receipts (e2e)', () => {
     const item = await seedSellableItem();
 
     const orderId = await placeFullBankTransferOrder(customer, item.id);
-    const receipt = await submitReceipt(customer, orderId, 'https://example.test/receipt.png');
+    const receipt = await submitReceipt(customer, orderId, '/api/v1/files/receipts/1700000000001-aa11bb.png');
     expect(receipt.status).toBe(201);
 
     const reject = await http()
@@ -206,12 +206,12 @@ describe('Order payment receipts (e2e)', () => {
     // No supplier was ever committed across the reject.
     expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
 
-    const resubmit = await submitReceipt(customer, orderId, 'https://example.test/receipt-2.png');
+    const resubmit = await submitReceipt(customer, orderId, '/api/v1/files/receipts/1700000000002-cc22dd.png');
     expect(resubmit.status).toBe(201);
 
     const afterResubmit = await prisma.order.findUnique({ where: { id: orderId } });
     expect(afterResubmit?.depositStatus).toBe('RECEIPT_SUBMITTED');
-    expect(afterResubmit?.paymentReceiptUrl).toBe('https://example.test/receipt-2.png');
+    expect(afterResubmit?.paymentReceiptUrl).toBe('/api/v1/files/receipts/1700000000002-cc22dd.png');
     expect(afterResubmit?.paymentReceiptRejectedReason).toBeNull();
   });
 
@@ -219,7 +219,7 @@ describe('Order payment receipts (e2e)', () => {
     const customer = await createActor(app, 'CUSTOMER');
     const item = await seedSellableItem();
     const orderId = await placeFullBankTransferOrder(customer, item.id);
-    await submitReceipt(customer, orderId, 'https://example.test/receipt.png');
+    await submitReceipt(customer, orderId, '/api/v1/files/receipts/1700000000001-aa11bb.png');
 
     const res = await http()
       .patch(`${P}/orders/${orderId}/deposit`)
@@ -250,7 +250,7 @@ describe('Order payment receipts (e2e)', () => {
     const customer = await createActor(app, 'CUSTOMER');
     const item = await seedSellableItem();
     const orderId = await placeFullBankTransferOrder(customer, item.id);
-    await submitReceipt(customer, orderId, 'https://example.test/receipt.png');
+    await submitReceipt(customer, orderId, '/api/v1/files/receipts/1700000000001-aa11bb.png');
 
     const res = await http()
       .patch(`${P}/orders/${orderId}/deposit`)
@@ -263,7 +263,7 @@ describe('Order payment receipts (e2e)', () => {
     const customer = await createActor(app, 'CUSTOMER');
     const item = await seedSellableItem();
     const orderId = await placeFullBankTransferOrder(customer, item.id);
-    await submitReceipt(customer, orderId, 'https://example.test/receipt.png');
+    await submitReceipt(customer, orderId, '/api/v1/files/receipts/1700000000001-aa11bb.png');
 
     const res = await http()
       .patch(`${P}/orders/${orderId}/deposit`)
@@ -278,7 +278,7 @@ describe('Order payment receipts (e2e)', () => {
     const item = await seedSellableItem();
     const orderId = await placeFullBankTransferOrder(owner, item.id);
 
-    const res = await submitReceipt(otherCustomer, orderId, 'https://example.test/receipt.png');
+    const res = await submitReceipt(otherCustomer, orderId, '/api/v1/files/receipts/1700000000001-aa11bb.png');
     expect(res.status).toBe(404);
   });
 

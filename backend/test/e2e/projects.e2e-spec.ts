@@ -693,9 +693,12 @@ describe('Projects (e2e)', () => {
       expect(door).toBeDefined();
       expect(door.matchScore).toBeGreaterThan(0);
       expect(door.supplierListings).toBeUndefined(); // supplier details hidden
-      // Min supplier price (trader3, 50) carries the platform markup — raw
-      // supplier prices would expose the margin when compared with offers.
-      expect(door.finalPrice).toBeCloseTo(62.5, 6);
+      // The customer sees the same price the public catalogue shows for this
+      // item (pricing engine). It used to be min supplier price x 1.25, which
+      // let a customer back out the supplier's cost (2026-09-25 audit).
+      const catalog = await http().get(`${P}/client/items/${itemDoorId}`).expect(200);
+      expect(Number(door.finalPrice)).toBeCloseTo(Number(catalog.body.finalPrice), 2);
+      expect(Number(door.finalPrice)).not.toBeCloseTo(62.5, 2);
       expect(door.stockAvailability.isAvailable).toBe(true);
       // Catalog names remain visible; supplier identity and real ids stay hidden.
       expect(door.masked).toBe(false);

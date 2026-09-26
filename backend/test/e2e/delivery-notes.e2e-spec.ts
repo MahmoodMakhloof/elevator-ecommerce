@@ -536,8 +536,13 @@ describe('DeliveryNotes (e2e)', () => {
         .set(auth(customer))
         .send({ feedback: 'received, thanks' })
         .expect(201);
-      expect(res.body.updatedNote.status).toBe('CONFIRMED');
-      expect(res.body.updatedNote.confirmationType).toBe('CLIENT_ACK');
+      // The customer gets the redacted note view back (2026-09-25 audit), not
+      // the raw { updatedNote, commissionRecord } pair.
+      expect(res.body.status).toBe('CONFIRMED');
+      expect(res.body.commissionRecord).toBeUndefined();
+      const db = await prisma.deliveryNote.findUniqueOrThrow({ where: { id: note.id } });
+      expect(db.status).toBe('CONFIRMED');
+      expect(db.confirmationType).toBe('CLIENT_ACK');
     });
   });
 
