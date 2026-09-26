@@ -8,6 +8,7 @@ import type {
   SupplierOffer,
   CreateProjectPayload,
   LoyaltyProfile,
+  PaymentOptions,
 } from "@/lib/types";
 import type {
   CabinCatalog,
@@ -228,15 +229,21 @@ class ApiClient {
   // Order methods
   async createOrder(data: {
     items: Array<{ itemId: string; quantity: number }>;
-    paymentMethod: string;
+    paymentMethod: "BANK_TRANSFER";
     shippingCost?: number;
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
     destinationSectionId?: string;
     notes?: string;
-    bankTransferAmount?: "FULL" | "DEPOSIT";
+    bankTransferAmount: "FULL" | "DEPOSIT";
   }) {
     const response = await this.client.post("/orders", data);
+    return response.data;
+  }
+
+  /** How customers pay (full transfer / optional deposit) plus the platform bank & InstaPay details. Anonymous. */
+  async getPaymentOptions(): Promise<PaymentOptions> {
+    const response = await this.client.get("/public/payment-options");
     return response.data;
   }
 

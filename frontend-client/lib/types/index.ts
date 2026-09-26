@@ -217,6 +217,17 @@ export interface OrderCompanyAccount {
   accountNumber?: string;
   iban?: string;
   instapay?: string;
+  /** Validated InstaPay payment link ("" when not set). */
+  instapayLink?: string;
+  notes?: string;
+}
+
+/** GET /public/payment-options — the same rules checkout enforces. */
+export interface PaymentOptions {
+  depositEnabled: boolean;
+  /** Fraction, e.g. 0.25. 0 when deposits are off. */
+  depositPercent: number;
+  bank: OrderCompanyAccount | null;
 }
 
 export interface Order {

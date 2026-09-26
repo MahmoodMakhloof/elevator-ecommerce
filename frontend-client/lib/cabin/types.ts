@@ -138,6 +138,7 @@ export interface CabinPaymentDetails {
   accountNumber: string;
   iban: string;
   instapay: string;
+  instapayLink?: string;
 }
 
 export interface CabinOrder {
