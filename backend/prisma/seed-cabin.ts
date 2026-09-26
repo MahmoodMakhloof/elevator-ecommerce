@@ -14,10 +14,40 @@
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
 import { assertNotProductionSeed } from './seed-guard';
+import { ELEVATOR_TYPES } from '../src/cabin/elevator-types';
 
 const prisma = new PrismaClient();
 
 const MANUFACTURER_EMAIL = "cabin1@montralift.com";
+
+/**
+ * Wide enough pricing-profile bounds to build every elevator type + size
+ * preset the studio offers — min of every type's minimum, max of every type's
+ * maximum (from ELEVATOR_TYPES' own limits, never hand-typed) — so this demo
+ * manufacturer never 422s a reference design (e.g. FRT_INDUSTRIAL_PALLET,
+ * 1500x2700x2300) for being outside its own bounds.
+ *
+ * Exported so tests can assert the seeded market against the same derivation
+ * rather than duplicating (and silently drifting from) these numbers.
+ */
+export const STUDIO_PRICING_BOUNDS = ELEVATOR_TYPES.reduce(
+  (acc, t) => ({
+    minWidthMm: Math.min(acc.minWidthMm, t.limits.minWidthMm),
+    maxWidthMm: Math.max(acc.maxWidthMm, t.limits.maxWidthMm),
+    minDepthMm: Math.min(acc.minDepthMm, t.limits.minDepthMm),
+    maxDepthMm: Math.max(acc.maxDepthMm, t.limits.maxDepthMm),
+    minHeightMm: Math.min(acc.minHeightMm, t.limits.minHeightMm),
+    maxHeightMm: Math.max(acc.maxHeightMm, t.limits.maxHeightMm),
+  }),
+  {
+    minWidthMm: Infinity,
+    maxWidthMm: -Infinity,
+    minDepthMm: Infinity,
+    maxDepthMm: -Infinity,
+    minHeightMm: Infinity,
+    maxHeightMm: -Infinity,
+  },
+);
 
 async function main() {
   assertNotProductionSeed(
@@ -76,7 +106,11 @@ async function main() {
   const manufacturerId = profile.id;
   console.log(`✅ Manufacturer: ${user.email} (profile ${manufacturerId})`);
 
-  // 2. Pricing profile (one per manufacturer)
+  // 2. Pricing profile (one per manufacturer). Bounds come from
+  // STUDIO_PRICING_BOUNDS (derived from ELEVATOR_TYPES) so this manufacturer can
+  // build every elevator type/size the studio offers — set on `update` too, so a
+  // re-run against an existing DB widens bounds left over from before the
+  // studio's BED/FREIGHT/HOME types existed, not just on first create.
   await prisma.cabinPricingProfile.upsert({
     where: { manufacturerId },
     update: {
@@ -85,6 +119,7 @@ async function main() {
       pricePerExtraDoor: 1200,
       leadTimeDays: 14,
       isActive: true,
+      ...STUDIO_PRICING_BOUNDS,
     },
     create: {
       manufacturerId,
@@ -92,14 +127,9 @@ async function main() {
       basePrice: 8000,
       pricePerCubicMeter: 1500,
       pricePerExtraDoor: 1200,
-      minWidthMm: 900,
-      maxWidthMm: 2400,
-      minDepthMm: 900,
-      maxDepthMm: 2400,
-      minHeightMm: 2100,
-      maxHeightMm: 2800,
       leadTimeDays: 14,
       isActive: true,
+      ...STUDIO_PRICING_BOUNDS,
     },
   });
   console.log("✅ Pricing profile set");
@@ -148,11 +178,15 @@ async function main() {
   console.log(`\n🔑 Manufacturer login: ${MANUFACTURER_EMAIL} / cabin123\n`);
 }
 
-main()
-  .catch((e) => {
-    console.error("❌ Cabin seed failed:", e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+// Guarded so other scripts/tests can import STUDIO_PRICING_BOUNDS without
+// triggering the actual seed (which resets a well-known login).
+if (require.main === module) {
+  main()
+    .catch((e) => {
+      console.error("❌ Cabin seed failed:", e);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

@@ -11,6 +11,7 @@ import {
 } from '../helpers/cabin.fixtures';
 import { seedCabinCatalogContent } from '../../prisma/seed-cabin-catalog-content';
 import { seedCabinStudio } from '../../prisma/seed-cabin-studio';
+import { STUDIO_PRICING_BOUNDS } from '../../prisma/seed-cabin';
 
 const P = '/api/v1';
 
@@ -170,9 +171,12 @@ describe('Cabin studio (e2e)', () => {
  * at least one manufacturer, or a customer picking it would 422.
  *
  * Runs the real seed-cabin-catalog-content.ts + seed-cabin-studio.ts against a
- * dedicated manufacturer sized to build every reference design (not the
- * narrow real-world seed-cabin.ts profile), in its own describe block so it
- * does not share state with the minimal 4-group fixture above.
+ * dedicated manufacturer, in its own describe block so it does not share
+ * state with the minimal 4-group fixture above. The manufacturer's pricing
+ * profile bounds come from `STUDIO_PRICING_BOUNDS` (seed-cabin.ts, derived
+ * from ELEVATOR_TYPES) — the SAME constant the real demo manufacturer is
+ * seeded with — so a future narrowing of that derivation (or of an elevator
+ * type's own limits) would fail this quote check, not just the real seed.
  */
 describe('Cabin studio seed data (e2e)', () => {
   let app: INestApplication;
@@ -202,7 +206,10 @@ describe('Cabin studio seed data (e2e)', () => {
         isCabinManufacturer: true,
       },
     });
-    // Wide enough to build every reference design (up to F3000: 2000x3000x2500).
+    // Same bounds the real demo manufacturer (seed-cabin.ts) is seeded with —
+    // derived from ELEVATOR_TYPES, not hand-picked here, so this check would
+    // have caught the real bug: seed-cabin.ts's old hardcoded 900-2400mm depth
+    // cap 422'd the featured FRT_INDUSTRIAL_PALLET design (F2000, depth 2700mm).
     await prisma.cabinPricingProfile.create({
       data: {
         manufacturerId: manufacturer.id,
@@ -210,15 +217,10 @@ describe('Cabin studio seed data (e2e)', () => {
         basePrice: 10000,
         pricePerCubicMeter: 1000,
         pricePerExtraDoor: 500,
-        minWidthMm: 600,
-        maxWidthMm: 4500,
-        minDepthMm: 600,
-        maxDepthMm: 6500,
-        minHeightMm: 1800,
-        maxHeightMm: 3600,
         leadTimeDays: 14,
         maxOpenOrders: 50,
         isActive: true,
+        ...STUDIO_PRICING_BOUNDS,
       },
     });
 
@@ -269,5 +271,25 @@ describe('Cabin studio seed data (e2e)', () => {
         });
       expect(res.status).toBe(201);
     }
+  });
+
+  it("preserves an admin-added specs key across a seedCabinStudio re-run", async () => {
+    const option = await prisma.cabinOption.findFirstOrThrow({
+      where: { group: { code: 'WALL_MATERIAL' }, code: 'PAINTED_STEEL' },
+    });
+    const specsBefore = (option.specs as Record<string, unknown>) ?? {};
+    expect(specsBefore.colorHex).toBeTruthy(); // sanity: appearance already merged
+
+    await prisma.cabinOption.update({
+      where: { id: option.id },
+      data: { specs: { ...specsBefore, adminNote: 'do-not-remove' } },
+    });
+
+    await seedCabinStudio(prisma, { disconnect: false });
+
+    const after = await prisma.cabinOption.findUniqueOrThrow({ where: { id: option.id } });
+    const specsAfter = after.specs as Record<string, unknown>;
+    expect(specsAfter.adminNote).toBe('do-not-remove');
+    expect(specsAfter.colorHex).toBeTruthy(); // the merge itself still ran
   });
 });
