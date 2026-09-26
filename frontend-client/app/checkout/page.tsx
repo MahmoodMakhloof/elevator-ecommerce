@@ -18,7 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GuidancePanel } from "@/components/ui/guidance-panel";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
@@ -29,15 +28,13 @@ import {
 } from "@/components/loyalty/LoyaltyCard";
 import { toast } from "react-hot-toast";
 import {
-  Truck,
-  User,
-  Wallet,
   Landmark,
   ShieldCheck,
   Lock,
-  Info,
   Loader2,
   Check,
+  X,
+  BookmarkPlus,
 } from "lucide-react";
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
@@ -84,20 +81,22 @@ export default function CheckoutPage() {
   const [savedAddresses, setSavedAddresses] = useState<Awaited<ReturnType<typeof apiClient.getSavedAddresses>>>([]);
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("");
+  const [showSaveAddress, setShowSaveAddress] = useState(false);
   useEffect(() => {
     if (user?.id) apiClient.getSavedAddresses().then(setSavedAddresses).catch(() => {});
   }, [user?.id]);
-  const saveCurrentAddress = async () => {
+  const saveCurrentAddress = async (): Promise<boolean> => {
     if (!formData.street.trim() || !formData.city.trim() || !formData.governorate) {
       toast.error(locale === "ar" ? "أدخل الشارع والمدينة والمحافظة أولًا" : "Enter street, city and governorate first");
-      return;
+      return false;
     }
     setSavingAddress(true);
     try {
       await apiClient.saveAddress({ label: addressLabel.trim() || (locale === "ar" ? "عنواني" : "My address"), street: formData.street.trim(), city: formData.city.trim(), governorate: formData.governorate, zipCode: formData.postalCode, phone: formData.phone, isDefault: savedAddresses.length === 0 });
       setSavedAddresses(await apiClient.getSavedAddresses());
       toast.success(locale === "ar" ? "تم حفظ العنوان" : "Address saved");
-    } catch { toast.error(locale === "ar" ? "تعذر حفظ العنوان" : "Could not save address"); }
+      return true;
+    } catch { toast.error(locale === "ar" ? "تعذر حفظ العنوان" : "Could not save address"); return false; }
     finally { setSavingAddress(false); }
   };
   const [sections, setSections] = useState<
@@ -257,13 +256,9 @@ export default function CheckoutPage() {
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-4 w-72" />
         </div>
-        <Skeleton className="mt-6 h-12 w-full max-w-xl rounded-full" />
-        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
+        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
           <div className="space-y-6">
-            <Skeleton className="h-64 w-full rounded-md" />
-            <Skeleton className="h-64 w-full rounded-md" />
-            <Skeleton className="h-32 w-full rounded-md" />
-            <Skeleton className="h-24 w-full rounded-md" />
+            <Skeleton className="h-[640px] w-full rounded-md" />
           </div>
           <Skeleton className="h-96 w-full rounded-md" />
         </div>
@@ -371,151 +366,105 @@ export default function CheckoutPage() {
   const itemName = (ci: (typeof items)[number]) =>
     locale === "ar" ? ci.item.nameAr || ci.item.name : ci.item.name;
 
-  // Premium numbered-step section header
-  const sectionTitle = (
-    icon: React.ReactNode,
-    step: number,
-    title: string,
-    description?: string
-  ) => (
-    <div className="mb-5 flex items-start gap-4 border-b border-border pb-5">
-      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-        {icon}
-        <span className="absolute -end-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground tabular-nums shadow-sm">
-          {step}
-        </span>
-      </div>
-      <div className="min-w-0 pt-0.5">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+  const applySavedAddress = (address: (typeof savedAddresses)[number]) => {
+    const section = sections.find(
+      (s) => s.name === address.governorate || s.nameAr === address.governorate
+    );
+    setFormData((prev) => ({
+      ...prev,
+      street: address.street,
+      city: address.city,
+      governorate: address.governorate,
+      phone: address.phone || prev.phone,
+      postalCode: address.zipCode || "",
+      destinationSectionId: section?.id || "",
+    }));
+  };
+
+  const deleteSavedAddress = async (id: string) => {
+    try {
+      await apiClient.deleteSavedAddress(id);
+      setSavedAddresses((current) => current.filter((a) => a.id !== id));
+    } catch {
+      toast.error(locale === "ar" ? "تعذر حذف العنوان" : "Could not delete address");
+    }
+  };
+
+  // Numbered section header — one quiet marker per step, no icon stack.
+  const sectionHeader = (step: number, title: string, description?: string) => (
+    <div className="mb-5 flex items-start gap-3">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground tabular-nums">
+        {step}
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
         {description && (
-          <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
         )}
       </div>
     </div>
   );
 
-  // Progress tracker steps (visual only)
-  const progressSteps = [
-    { icon: User, label: locale === "ar" ? "التواصل" : "Contact" },
-    { icon: Truck, label: locale === "ar" ? "الشحن" : "Shipping" },
-    { icon: Wallet, label: locale === "ar" ? "الدفع" : "Payment" },
-  ];
-
   return (
     <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       {/* Header */}
-      <div className="border-b border-border pb-6">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-          {t.cart.checkout}
-        </h1>
-        <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
-          {locale === "ar"
-            ? "أكمل بيانات الطلب لإتمامه بشكل آمن — كل خطوة بسيطة ومحمية."
-            : "Complete your order details to place it securely — every step is simple and protected."}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+            {t.cart.checkout}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "ثلاث خطوات: بيانات التواصل، العنوان، وطريقة الدفع."
+              : "Three steps: contact, address, and payment."}
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Lock className="h-3.5 w-3.5 text-success" />
+          {locale === "ar" ? "دفع آمن ومحمي" : "Secure checkout"}
+        </span>
       </div>
 
-      {/* Guidance */}
-      <GuidancePanel
-        storageKey="checkout"
-        title={t.guidance.checkout.title}
-        steps={[
-          t.guidance.checkout.step1,
-          t.guidance.checkout.step2,
-          t.guidance.checkout.step3,
-          t.guidance.checkout.step4,
-        ]}
-        className="mt-6"
-      />
-
-      {/* Progress tracker */}
-      <div className="mt-6 overflow-x-auto">
-        <ol className="flex min-w-max items-center gap-2 sm:gap-3">
-          {progressSteps.map((s, i) => {
-            const Icon = s.icon;
-            return (
-              <li key={i} className="flex items-center gap-2 sm:gap-3">
-                <div className="flex items-center gap-2.5 rounded-full border border-border bg-card px-3.5 py-2 shadow-xs">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-foreground [&_svg]:size-3.5">
-                    <Icon />
-                  </span>
-                  <span className="text-xs font-semibold text-foreground sm:text-sm">
-                    <span className="me-1 text-muted-foreground tabular-nums">
-                      {i + 1}.
-                    </span>
-                    {s.label}
-                  </span>
-                </div>
-                {i < progressSteps.length - 1 && (
-                  <span className="hidden h-px w-6 bg-border-strong sm:block sm:w-8" />
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-
-      {savedAddresses.length > 0 && <Card className="mt-6"><CardContent className="pt-6 space-y-3">
-        <Label>{locale === "ar" ? "العناوين المحفوظة" : "Saved addresses"}</Label>
-        <div className="flex flex-wrap gap-2">{savedAddresses.map((address) => <div key={address.id} className="flex items-center gap-1">
-          <Button type="button" variant="outline" onClick={() => { const section = sections.find((s) => s.name === address.governorate || s.nameAr === address.governorate); setFormData((prev) => ({ ...prev, street: address.street, city: address.city, governorate: address.governorate, phone: address.phone || prev.phone, postalCode: address.zipCode || "", destinationSectionId: section?.id || "" })); }}>{address.label}: {address.street}</Button>
-          <Button type="button" variant="ghost" aria-label={locale === "ar" ? "حذف العنوان" : "Delete address"} onClick={async () => { try { await apiClient.deleteSavedAddress(address.id); setSavedAddresses((current) => current.filter((a) => a.id !== address.id)); } catch { toast.error(locale === "ar" ? "تعذر حذف العنوان" : "Could not delete address"); } }}>×</Button>
-        </div>)}</div>
-      </CardContent></Card>}
-      <div className="flex flex-wrap gap-2 mt-4">
-        <Input className="max-w-xs" aria-label={locale === "ar" ? "اسم العنوان" : "Address label"} placeholder={locale === "ar" ? "اسم العنوان (المنزل، العمل...)" : "Address label (home, work...)"} value={addressLabel} onChange={(e) => setAddressLabel(e.target.value)} />
-        <Button type="button" variant="outline" disabled={savingAddress} onClick={saveCurrentAddress}>{locale === "ar" ? "حفظ العنوان الحالي" : "Save current address"}</Button>
-      </div>
       <form onSubmit={handleSubmit} className="mt-8">
-        <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
-          {/* Left column — form sections */}
-          <div className="min-w-0 space-y-6">
-            {/* Contact */}
-            <Card>
-              <CardContent className="p-6 pt-6">
-                {sectionTitle(
-                  <User className="h-4 w-4" />,
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8 xl:grid-cols-[1fr_380px]">
+          {/* Left column — one surface, three steps */}
+          <Card className="min-w-0">
+            <CardContent className="divide-y divide-border p-0">
+              {/* 1. Contact */}
+              <section className="p-6">
+                {sectionHeader(
                   1,
-                  locale === "ar" ? "بيانات التواصل" : "Contact details",
-                  locale === "ar"
-                    ? "سنستخدمها لتأكيد طلبك."
-                    : "We'll use these to confirm your order."
+                  locale === "ar" ? "بيانات التواصل" : "Contact details"
                 )}
-                <div className="space-y-4">
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="fullName">
-                        {locale === "ar" ? "الاسم الكامل" : "Full name"}
-                      </Label>
-                      <Input
-                        id="fullName"
-                        name="fullName"
-                        value={formData.fullName}
-                        onChange={handleChange}
-                        required
-                        placeholder={locale === "ar" ? "محمد أحمد" : "John Doe"}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="phone">
-                        {locale === "ar" ? "رقم الهاتف" : "Phone"}
-                      </Label>
-                      <Input
-                        id="phone"
-                        name="phone"
-                        type="tel"
-                        value={formData.phone}
-                        onChange={handleChange}
-                        required
-                        placeholder={
-                          locale === "ar" ? "01xxxxxxxxx" : "01xxxxxxxxx"
-                        }
-                      />
-                    </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="fullName">
+                      {locale === "ar" ? "الاسم الكامل" : "Full name"}
+                    </Label>
+                    <Input
+                      id="fullName"
+                      name="fullName"
+                      value={formData.fullName}
+                      onChange={handleChange}
+                      required
+                      placeholder={locale === "ar" ? "محمد أحمد" : "John Doe"}
+                    />
                   </div>
                   <div className="space-y-1.5">
+                    <Label htmlFor="phone">
+                      {locale === "ar" ? "رقم الهاتف" : "Phone"}
+                    </Label>
+                    <Input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      required
+                      placeholder="01xxxxxxxxx"
+                    />
+                  </div>
+                  <div className="space-y-1.5 md:col-span-2">
                     <Label htmlFor="email">
                       {locale === "ar" ? "البريد الإلكتروني" : "Email"}
                     </Label>
@@ -530,22 +479,62 @@ export default function CheckoutPage() {
                     />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </section>
 
-            {/* Shipping */}
-            <Card>
-              <CardContent className="p-6 pt-6">
-                {sectionTitle(
-                  <Truck className="h-4 w-4" />,
+              {/* 2. Shipping */}
+              <section className="p-6">
+                {sectionHeader(
                   2,
-                  locale === "ar" ? "عنوان الشحن" : "Shipping address",
-                  locale === "ar"
-                    ? "أين نوصّل قطع الغيار؟"
-                    : "Where should we deliver the parts?"
+                  locale === "ar" ? "عنوان التوصيل" : "Delivery address"
                 )}
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
+
+                {savedAddresses.length > 0 && (
+                  <div className="mb-5">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">
+                      {locale === "ar" ? "عناوينك المحفوظة" : "Your saved addresses"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {savedAddresses.map((address) => {
+                        const active =
+                          formData.street === address.street &&
+                          formData.city === address.city;
+                        return (
+                          <div
+                            key={address.id}
+                            className={`flex items-center rounded-lg border text-sm transition-colors ${
+                              active
+                                ? "border-primary bg-accent/40"
+                                : "border-border hover:border-primary/50"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => applySavedAddress(address)}
+                              className="flex items-center gap-2 py-2 ps-3 pe-1 text-start"
+                            >
+                              {active && <Check className="h-3.5 w-3.5 text-primary" />}
+                              <span className="font-medium">{address.label}</span>
+                              <span className="max-w-[12rem] truncate text-muted-foreground">
+                                {address.street}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={locale === "ar" ? "حذف العنوان" : "Delete address"}
+                              onClick={() => deleteSavedAddress(address.id)}
+                              className="px-2 py-2 text-muted-foreground transition-colors hover:text-destructive"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid gap-4 md:grid-cols-6">
+                  <div className="space-y-1.5 md:col-span-6">
                     <Label htmlFor="street">
                       {locale === "ar" ? "الشارع / العنوان" : "Street address"}
                     </Label>
@@ -562,62 +551,55 @@ export default function CheckoutPage() {
                       }
                     />
                   </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="city">
-                        {locale === "ar" ? "المدينة" : "City"}
-                      </Label>
-                      <Input
-                        id="city"
-                        name="city"
-                        value={formData.city}
-                        onChange={handleChange}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="destinationSectionId">
-                        {locale === "ar"
-                          ? "المحافظة / المنطقة"
-                          : "Governorate / Section"}
-                      </Label>
-                      <Select
-                        value={formData.destinationSectionId}
-                        onValueChange={(value) => {
-                          const selectedSection = sections.find(
-                            (s) => s.id === value
-                          );
-                          setFormData((prev) => ({
-                            ...prev,
-                            destinationSectionId: value,
-                            governorate:
-                              selectedSection?.name || prev.governorate,
-                          }));
-                        }}
-                        required
-                      >
-                        <SelectTrigger id="destinationSectionId">
-                          <SelectValue
-                            placeholder={
-                              locale === "ar"
-                                ? "اختر المحافظة"
-                                : "Select governorate"
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sections.map((section) => (
-                            <SelectItem key={section.id} value={section.id}>
-                              {locale === "ar"
-                                ? section.nameAr || section.name
-                                : section.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="space-y-1.5 md:col-span-2">
+                    <Label htmlFor="destinationSectionId">
+                      {locale === "ar" ? "المحافظة" : "Governorate"}
+                    </Label>
+                    <Select
+                      value={formData.destinationSectionId}
+                      onValueChange={(value) => {
+                        const selectedSection = sections.find(
+                          (s) => s.id === value
+                        );
+                        setFormData((prev) => ({
+                          ...prev,
+                          destinationSectionId: value,
+                          governorate: selectedSection?.name || prev.governorate,
+                        }));
+                      }}
+                      required
+                    >
+                      <SelectTrigger id="destinationSectionId">
+                        <SelectValue
+                          placeholder={
+                            locale === "ar" ? "اختر المحافظة" : "Select governorate"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sections.map((section) => (
+                          <SelectItem key={section.id} value={section.id}>
+                            {locale === "ar"
+                              ? section.nameAr || section.name
+                              : section.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 md:col-span-2">
+                    <Label htmlFor="city">
+                      {locale === "ar" ? "المدينة" : "City"}
+                    </Label>
+                    <Input
+                      id="city"
+                      name="city"
+                      value={formData.city}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5 md:col-span-2">
                     <Label htmlFor="postalCode">
                       {locale === "ar" ? "الرمز البريدي" : "Postal code"}
                       <span className="ms-1 font-normal text-muted-foreground">
@@ -632,19 +614,68 @@ export default function CheckoutPage() {
                     />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
 
-            {/* Payment — transfer to the platform, full or deposit */}
-            <Card>
-              <CardContent className="p-6 pt-6">
-                {sectionTitle(
-                  <Wallet className="h-4 w-4" />,
+                {/* Save for next time — tucked away until asked for */}
+                <div className="mt-4">
+                  {showSaveAddress ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        className="h-9 max-w-xs"
+                        aria-label={locale === "ar" ? "اسم العنوان" : "Address label"}
+                        placeholder={
+                          locale === "ar"
+                            ? "اسم العنوان (المخزن، الموقع...)"
+                            : "Label (warehouse, site...)"
+                        }
+                        value={addressLabel}
+                        onChange={(e) => setAddressLabel(e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={savingAddress}
+                        onClick={async () => {
+                          if (await saveCurrentAddress()) {
+                            setShowSaveAddress(false);
+                            setAddressLabel("");
+                          }
+                        }}
+                      >
+                        {locale === "ar" ? "حفظ" : "Save"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setShowSaveAddress(false)}
+                      >
+                        {locale === "ar" ? "إلغاء" : "Cancel"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowSaveAddress(true)}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                    >
+                      <BookmarkPlus className="h-4 w-4" />
+                      {locale === "ar"
+                        ? "احفظ العنوان ده للطلبات الجاية"
+                        : "Save this address for next time"}
+                    </button>
+                  )}
+                </div>
+              </section>
+
+              {/* 3. Payment — transfer to the platform, full or deposit */}
+              <section className="p-6">
+                {sectionHeader(
                   3,
                   ar ? "طريقة الدفع" : "Payment method",
                   ar
-                    ? "الدفع بتحويل بنكي أو إنستاباي على حساب المنصة. الطلب بيتأكد بعد ما الإدارة تراجع إيصال التحويل."
-                    : "Pay by bank transfer or InstaPay to the platform account. Your order is confirmed once an admin verifies the receipt."
+                    ? "تحويل بنكي أو إنستاباي على حساب المنصة. الطلب بيتأكد بعد ما الإدارة تراجع إيصال التحويل."
+                    : "Bank transfer or InstaPay to the platform account. Your order is confirmed once an admin verifies the receipt."
                 )}
                 <div className="space-y-2">
                   {(
@@ -680,62 +711,56 @@ export default function CheckoutPage() {
                         type="button"
                         onClick={() => setBankTransferAmount(option.key)}
                         aria-pressed={selected}
-                        className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-start shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-                          selected ? "border-primary bg-accent/40" : "border-border bg-card hover:border-primary/50"
+                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                          selected
+                            ? "border-primary bg-accent/40 ring-1 ring-primary"
+                            : "border-border bg-card hover:border-primary/50"
                         }`}
                       >
-                        <div
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                            selected ? "border-primary" : "border-muted-foreground/40"
-                          }`}
-                        >
-                          {selected && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
-                        </div>
-                        <div className="flex-1">
+                        <Landmark
+                          className={`mt-0.5 h-5 w-5 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`}
+                        />
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold">{option.label}</span>
                             <span className="font-semibold tabular-nums">{formatCurrency(option.amount)}</span>
                           </div>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{option.hint}</p>
+                          <p className="mt-0.5 text-sm text-muted-foreground">{option.hint}</p>
                         </div>
+                        {selected && <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" />}
                       </button>
                     );
                   })}
                 </div>
-                <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
-                  <Landmark className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <p className="mt-3 text-xs text-muted-foreground">
                   {ar
                     ? "بعد تأكيد الطلب هتلاقي بيانات حساب المنصة وزرار الدفع بإنستاباي ورفع الإيصال في صفحة الطلب."
                     : "After you place the order, the platform account, the InstaPay button and the receipt upload are on the order page."}
                 </p>
-              </CardContent>
-            </Card>
-
-            {/* Montra Guarantee — buyer protection */}
-            <MontraGuarantee variant="full" />
-          </div>
+              </section>
+            </CardContent>
+          </Card>
 
           {/* Right column — sticky summary */}
-          <div className="xl:min-w-0">
-            <Card className="overflow-hidden lg:sticky lg:top-24">
-              {/* Ink summary header */}
-              <div className="bg-ink px-6 py-5 text-ink-foreground">
-                <h2 className="text-base font-semibold tracking-tight">
-                  {locale === "ar" ? "ملخص الطلب" : "Order summary"}
-                </h2>
-                <p className="mt-0.5 text-sm text-ink-foreground/70 tabular-nums">
-                  {items.length}{" "}
-                  {items.length === 1
-                    ? locale === "ar"
-                      ? "منتج"
-                      : "item"
-                    : t.cart.itemsInCart}
-                </p>
-              </div>
+          <div className="min-w-0 space-y-4 lg:sticky lg:top-24">
+            <Card className="overflow-hidden">
+              <CardContent className="p-6">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-base font-semibold tracking-tight">
+                    {locale === "ar" ? "ملخص الطلب" : "Order summary"}
+                  </h2>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {items.length}{" "}
+                    {items.length === 1
+                      ? locale === "ar"
+                        ? "منتج"
+                        : "item"
+                      : t.cart.itemsInCart}
+                  </span>
+                </div>
 
-              <CardContent className="p-6 pt-6">
                 {/* Items */}
-                <ul className="max-h-64 space-y-3 overflow-auto pe-1">
+                <ul className="mt-5 max-h-64 space-y-3 overflow-auto pe-1">
                   {items.map((ci) => (
                     <li key={ci.item.id} className="flex items-center gap-3">
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
@@ -750,9 +775,6 @@ export default function CheckoutPage() {
                         ) : (
                           <ProductImagePlaceholder iconClassName="h-5 w-5" />
                         )}
-                        <span className="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums">
-                          {ci.quantity}
-                        </span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">
@@ -773,12 +795,10 @@ export default function CheckoutPage() {
                 </ul>
 
                 {/* Totals */}
-                <dl className="mt-5 space-y-3 border-t border-border pt-5 text-sm">
+                <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
-                    <dd className="font-semibold tabular-nums">
-                      {formatCurrency(subtotal)}
-                    </dd>
+                    <dd className="tabular-nums">{formatCurrency(subtotal)}</dd>
                   </div>
                   {estimatedLoyaltyDiscount > 0 && loyalty && (
                     <div className="flex items-center justify-between">
@@ -791,31 +811,32 @@ export default function CheckoutPage() {
                           percent: loyalty.discountPercent,
                         })}
                       </dt>
-                      <dd className="font-semibold tabular-nums text-success">
+                      <dd className="tabular-nums text-success">
                         −{formatCurrency(estimatedLoyaltyDiscount)}
                       </dd>
                     </div>
                   )}
                   <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t.cart.shipping}</dt>
-                    <dd className="font-semibold tabular-nums">
+                    <dt className="text-muted-foreground">
+                      {t.cart.shipping}
+                      {shippingEstimate && (
+                        <span className="ms-1 text-xs">
+                          ({locale === "ar" ? "تقديري" : "est."})
+                        </span>
+                      )}
+                    </dt>
+                    <dd className="tabular-nums">
                       {shippingEstimate
                         ? (shippingEstimate.minCost != null && shippingEstimate.maxCost != null ? `${formatCurrency(shippingEstimate.minCost)} – ${formatCurrency(shippingEstimate.maxCost)}` : formatCurrency(shippingEstimate.cost))
                         : locale === "ar"
-                        ? "يُحدّد لاحقًا"
-                        : "Set later"}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t.cart.tax}</dt>
-                    <dd className="text-muted-foreground">
-                      {locale === "ar" ? "غير شامل" : "Not included"}
+                        ? "يُحدّد بعد اختيار المحافظة"
+                        : "After governorate"}
                     </dd>
                   </div>
                 </dl>
 
                 <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
-                  <span className="text-sm font-semibold">{t.cart.total}</span>
+                  <span className="font-semibold">{t.cart.total}</span>
                   <span className="text-2xl font-bold tabular-nums text-foreground">
                     {formatCurrency(checkoutTotal)}
                   </span>
@@ -827,29 +848,19 @@ export default function CheckoutPage() {
                   </span>
                 </div>
 
-                {/* Loyalty discount note */}
-                {estimatedLoyaltyDiscount > 0 && (
-                  <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    {t.loyalty.finalizedAtOrderNote}
-                  </p>
-                )}
-
-                {/* Notes */}
-                <div className="mt-4 flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2.5 text-xs text-info">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="leading-relaxed">
-                    {locale === "ar"
-                      ? "السعر غير شامل الضريبة. الشحن تقديري ويُحسب نهائيًا بعد تخصيص المورد."
-                      : "Price excludes tax. Shipping is an estimate and is finalized after supplier assignment."}
-                  </span>
-                </div>
+                {/* One footnote instead of stacked notices */}
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {locale === "ar"
+                    ? "غير شامل الضريبة. الشحن يُحسب نهائيًا بعد تجهيز الطلب."
+                    : "Excludes tax. Shipping is finalised once the order is prepared."}
+                  {estimatedLoyaltyDiscount > 0 && ` ${t.loyalty.finalizedAtOrderNote}`}
+                </p>
 
                 <Button
                   type="submit"
                   size="xl"
                   variant="electric"
-                  className="mt-6 w-full"
+                  className="mt-5 w-full"
                   disabled={loading}
                 >
                   {loading ? (
@@ -865,43 +876,21 @@ export default function CheckoutPage() {
                   )}
                 </Button>
 
-                {/* Trust microcopy */}
-                <ul className="mt-6 space-y-3 border-t border-border pt-6 text-xs text-muted-foreground">
-                  <li className="flex items-center gap-2.5">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
-                    <span>
-                      {locale === "ar"
-                        ? "موردون موثّقون ومعتمدون"
-                        : "Verified, certified suppliers"}
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <Lock className="h-4 w-4 shrink-0 text-success" />
-                    <span>
-                      {locale === "ar"
-                        ? "بياناتك محميّة وآمنة"
-                        : "Your details are protected & secure"}
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 shrink-0 text-success" />
-                    <span>
-                      {locale === "ar"
-                        ? "لا تُحصَّل أي مبالغ حتى التسليم"
-                        : "Nothing is charged until delivery"}
-                    </span>
-                  </li>
-                </ul>
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-3.5 w-3.5 text-success" />
+                  {locale === "ar"
+                    ? "موردون معتمدون · بياناتك محمية"
+                    : "Verified suppliers · Your data is protected"}
+                </p>
               </CardContent>
             </Card>
 
+            {/* Montra Guarantee — slim row, links to the full terms */}
+            <MontraGuarantee variant="compact" />
+
             {/* Loyalty upsell — BRONZE customers: "buy more, unlock 1%" */}
             {loyalty?.enabled && loyalty.tier === "BRONZE" && (
-              <LoyaltyCard
-                variant="strip"
-                profile={loyalty}
-                className="mt-4"
-              />
+              <LoyaltyCard variant="strip" profile={loyalty} />
             )}
           </div>
         </div>
