@@ -367,9 +367,6 @@ class ApiClient {
     loyaltyMarginGuardPercent?: number;
     loyaltyMonthlyCap?: number;
     orderDepositEnabled?: boolean;
-    codCapBase?: number;
-    codCapIncrement?: number;
-    codCapMax?: number;
     orderDepositPercent?: number; // fraction
     currency: string;
     examples: Array<{
@@ -407,9 +404,6 @@ class ApiClient {
     loyaltyMarginGuard?: number; // fraction 0..1
     loyaltyMonthlyCap?: number; // EGP, >= 0 (0 = no cap)
     orderDepositEnabled?: boolean;
-    codCapBase?: number; // EGP, >= 1
-    codCapIncrement?: number; // EGP per delivered order
-    codCapMax?: number; // EGP, 0 = no ceiling
     orderDepositPercent?: number; // fraction 0.01..0.99
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);

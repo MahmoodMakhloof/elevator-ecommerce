@@ -29,7 +29,7 @@ const TABS = [
   { id: "contact", label: "التواصل والسوشيال", icon: Phone },
   { id: "company", label: "بيانات الشركة", icon: Building2 },
   { id: "pricing", label: "العمولات والتسعير", icon: Percent },
-  { id: "deposits", label: "العربون", icon: Receipt },
+  { id: "deposits", label: "طريقة الدفع", icon: Receipt },
   { id: "shipping", label: "الشحن", icon: Truck },
   { id: "services", label: "الخدمات والمعاينات", icon: Wrench },
   { id: "system", label: "النظام", icon: SettingsIcon },
