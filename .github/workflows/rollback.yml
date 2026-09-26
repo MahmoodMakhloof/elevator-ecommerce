@@ -13,6 +13,10 @@ on:
           - production
           - test
 
+# The job only SSHes to the VPS; it needs no write access to anything here.
+permissions:
+  contents: read
+
 jobs:
   rollback:
     runs-on: ubuntu-latest
@@ -23,14 +27,17 @@ jobs:
         run: |
           if [[ "${{ inputs.environment }}" == "production" ]]; then
             echo "TAG=prod" >> $GITHUB_OUTPUT
-            echo "VPS_DIR=/var/www/elevator-ecommerce-prod" >> $GITHUB_OUTPUT
+            # Must match deploy.yml's VPS_DIR_PROD: the live checkout is
+            # /var/www/elevator-ecommerce and is never renamed (the compose
+            # project name, and so the mysql_data volume, derives from it).
+            echo "VPS_DIR=/var/www/elevator-ecommerce" >> $GITHUB_OUTPUT
           else
             echo "TAG=test" >> $GITHUB_OUTPUT
             echo "VPS_DIR=/var/www/elevator-ecommerce-test" >> $GITHUB_OUTPUT
           fi
 
       - name: Roll back on VPS
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}

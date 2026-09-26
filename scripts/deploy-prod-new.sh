@@ -42,10 +42,12 @@ export DOCKER_USERNAME="$USERNAME"
 echo "🐳 Pulling latest Docker images..."
 docker compose -f $COMPOSE_FILE pull
 
-# Create backup point
-echo "💾 Creating backup reference..."
-BACKUP_TAG="backup-$(date +%Y%m%d-%H%M%S)"
-docker compose -f $COMPOSE_FILE exec -T mysql mysqldump -u root -p"${MYSQL_ROOT_PASSWORD}" "${MYSQL_DATABASE}" > "/tmp/${BACKUP_TAG}.sql" 2>/dev/null || echo "⚠️  Database backup skipped"
+# Create backup point. Delegates to backup-db.sh: it keeps the MySQL password
+# off every command line, writes owner-only files and encrypts when
+# BACKUP_AGE_RECIPIENT / BACKUP_ENCRYPTION_PASSPHRASE is set. (This used to run
+# `mysqldump -p<password>` and leave a plaintext, world-readable dump in /tmp.)
+echo "💾 Creating pre-deploy database backup..."
+DB_NAME="${MYSQL_DATABASE:-elevator}" bash ./scripts/backup-db.sh || echo "⚠️  Database backup skipped"
 
 # Stop old containers
 echo "🛑 Stopping old containers..."
@@ -95,4 +97,4 @@ echo ""
 echo "📋 View logs: docker compose -f $COMPOSE_FILE logs -f"
 echo "🔄 Restart: docker compose -f $COMPOSE_FILE restart"
 echo "🛑 Stop: docker compose -f $COMPOSE_FILE down"
-echo "💾 Backup saved (if successful): /tmp/${BACKUP_TAG}.sql"
+echo "💾 Pre-deploy backup (if successful): ${BACKUP_DIR:-/var/backups/montra}/ (newest montra-*)"
