@@ -106,7 +106,7 @@ describe("OrdersService.create — loyalty discount allocation", () => {
         lines.map((l) => [l.itemId, { supplierId: "sup-1", internalSupplierPrice: l.internal }])
       )
     );
-    (service as any).resolveDepositRequirement = jest.fn().mockResolvedValue({
+    (service as any).resolvePaymentHold = jest.fn().mockResolvedValue({
       depositStatus: DepositStatus.NOT_REQUIRED,
       depositPercent: 0,
       depositAmount: 0,

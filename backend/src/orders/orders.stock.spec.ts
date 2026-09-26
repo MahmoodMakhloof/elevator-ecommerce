@@ -97,7 +97,7 @@ describe("OrdersService.create stock reservation fixes", () => {
     (service as any).planSuppliersForOrder = jest.fn().mockResolvedValue(
       new Map([["item-1", { supplierId: "sup-1", internalSupplierPrice: 150 }]])
     );
-    (service as any).resolveDepositRequirement = jest.fn().mockResolvedValue({
+    (service as any).resolvePaymentHold = jest.fn().mockResolvedValue({
       depositStatus: DepositStatus.NOT_REQUIRED,
       depositPercent: 0,
       depositAmount: 0,
@@ -128,7 +128,8 @@ describe("OrdersService.create stock reservation fixes", () => {
       prisma.$queryRaw.mockClear();
 
       await service.create("user-1", {
-        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+        paymentMethod: PaymentMethod.BANK_TRANSFER,
+        bankTransferAmount: "FULL",
         items: cartOrder.map((itemId) => ({ itemId, quantity: 1 })),
         destinationSectionId: "section-1",
       } as any);
@@ -151,7 +152,8 @@ describe("OrdersService.create stock reservation fixes", () => {
 
     const error = await service
       .create("user-1", {
-        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+        paymentMethod: PaymentMethod.BANK_TRANSFER,
+        bankTransferAmount: "FULL",
         items: [{ itemId: "item-1", quantity: 6 }],
         destinationSectionId: "section-1",
       } as any)
@@ -180,7 +182,8 @@ describe("OrdersService.create stock reservation fixes", () => {
 
     const error = await service
       .create("user-1", {
-        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+        paymentMethod: PaymentMethod.BANK_TRANSFER,
+        bankTransferAmount: "FULL",
         items: [{ itemId: "item-1", quantity: 1 }],
       } as any)
       .catch((e) => e);
@@ -199,7 +202,8 @@ describe("OrdersService.create stock reservation fixes", () => {
 
   it("CRITICAL: order creation reserves stock by incrementing reservedStock", async () => {
     await service.create("user-1", {
-      paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      bankTransferAmount: "FULL",
       items: [{ itemId: "item-1", quantity: 5 }],
       destinationSectionId: "section-1",
     } as any);
@@ -245,7 +249,8 @@ describe("OrdersService.create stock reservation fixes", () => {
     });
 
     const dto = {
-      paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      bankTransferAmount: "FULL",
       items: [{ itemId: "item-1", quantity: 6 }],
       destinationSectionId: "section-1",
     } as any;

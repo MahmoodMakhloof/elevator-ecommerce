@@ -8,7 +8,12 @@ import {
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateOrderDto } from "./dto/create-order.dto";
+import {
+  CreateOrderDto,
+  COD_CLOSED_MESSAGE,
+  BANK_TRANSFER_AMOUNT_MESSAGE,
+  DEPOSIT_CLOSED_MESSAGE,
+} from "./dto/create-order.dto";
 import {
   Prisma,
   OrderStatus,
@@ -18,8 +23,7 @@ import {
   ActivityType,
 } from "@prisma/client";
 import {
-  POLICY_KEYS,
-  getNumericSettings,
+  getOrderDepositPolicy,
   getPlatformBankDetails,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -53,6 +57,17 @@ const failedFulfillment = (err: unknown): FulfillmentSettleOutcome => ({
   error: err instanceof Error ? err.message : String(err),
 });
 
+/** Checkout-response wording for a held order: full transfer, or deposit + cash balance. */
+export function paymentHoldMessageAr(
+  deposit: { depositPercent: number; depositAmount: number },
+  balance: number
+): string {
+  if (deposit.depositPercent >= 1) {
+    return "بانتظار تأكيد استلام التحويل البنكي بكامل قيمة الطلب. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإدارة للإيصال.";
+  }
+  return `بانتظار تأكيد استلام عربون ${Math.round(deposit.depositPercent * 100)}% (${deposit.depositAmount} ج). هنأكد الطلب ونبدأ التنفيذ أول ما الإدارة تراجع الإيصال، والباقي (${balance} ج) بيتدفع كاش عند الاستلام.`;
+}
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -83,6 +98,12 @@ export class OrdersService {
       throw new ForbiddenException(
         "حسابك موقوف مؤقتاً عن إنشاء طلبات جديدة بسبب تكرار فشل التوصيل بسببك. تواصل مع خدمة العملاء لإعادة التفعيل."
       );
+    }
+
+    // No cash on delivery for new orders. The DTO already refuses anything but
+    // BANK_TRANSFER; this also guards direct service callers.
+    if (dto.paymentMethod && dto.paymentMethod !== PaymentMethod.BANK_TRANSFER) {
+      throw new BadRequestException(COD_CLOSED_MESSAGE);
     }
 
     await this.assertWalletNotInDebt(userId);
@@ -319,27 +340,19 @@ export class OrdersService {
     // Add shipping cost and round total to integer
     total = round2(total.plus(calculatedShippingCost));
 
-    // Honour the requested payment method. There is no online payment: an order
-    // is either collected in cash on delivery or paid by bank transfer, and a
-    // transfer is verified by an admin from the receipt the customer uploads.
-    const requestedMethod =
-      (dto.paymentMethod as PaymentMethod) || PaymentMethod.CASH_ON_DELIVERY;
-    const paymentMethod: PaymentMethod = requestedMethod;
+    // Every order is paid by transfer to the platform (bank or InstaPay): the
+    // whole total, or — when the admin allows it — a deposit with the balance
+    // collected in cash on delivery. Either way it is held until an admin
+    // confirms the money arrived.
+    const paymentMethod: PaymentMethod = PaymentMethod.BANK_TRANSFER;
 
     // Calculate admin margin (round to integer)
     const adminMargin = round2(total.minus(calculatedShippingCost).minus(totalInternalSupplierPrice));
 
-    // Fake-order protection: orders above the customer's tiered cap aren't
-    // rejected — they're held pending money in hand so a supplier is never
-    // committed to a large unpaid order from an unproven buyer. A customer who
-    // opted to prepay the whole order by transfer is held the same way.
-    const deposit = await this.resolvePaymentHold(
-      userId,
-      total,
-      paymentMethod,
-      dto.bankTransferAmount
-    );
+    const deposit = await this.resolvePaymentHold(total, dto.bankTransferAmount);
     const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
+    // What the courier collects at the door once the deposit is in (0 for FULL).
+    const balanceOnDelivery = round2(total.minus(deposit.depositAmount)).toNumber();
 
     // A held order waits in PENDING until an admin confirms the money arrived;
     // otherwise it is CONFIRMED and fulfillment starts immediately.
@@ -555,7 +568,10 @@ export class OrdersService {
     // Create notifications
     try {
       if (depositRequired) {
-        await this.notifyDepositRequired(order.id, order.orderNumber, userId, deposit);
+        await this.notifyDepositRequired(order.id, order.orderNumber, userId, {
+          ...deposit,
+          balance: balanceOnDelivery,
+        });
       } else {
         const userName = (order as any).user?.name || "Customer";
         // Admin-only: the supplier hears about it once the sub-order is
@@ -606,13 +622,8 @@ export class OrdersService {
         ? {
             percent: deposit.depositPercent,
             amount: deposit.depositAmount,
-            // A 100% hold is a voluntary full bank transfer, not a COD-cap
-            // deposit — nothing was "exceeded" and it isn't a عربون, so it gets
-            // its own wording rather than reusing the tiered-deposit message.
-            message:
-              deposit.depositPercent >= 1
-                ? "بانتظار تأكيد استلام التحويل البنكي بكامل قيمة الطلب. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإدارة للإيصال."
-                : "هذا الطلب يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب دفع عربون لتأكيد الطلب قبل بدء التنفيذ.",
+            balance: balanceOnDelivery,
+            message: paymentHoldMessageAr(deposit, balanceOnDelivery),
           }
         : null,
       companyAccount: depositRequired
@@ -632,116 +643,64 @@ export class OrdersService {
   }
 
   /**
-   * How much money the platform must hold before releasing fulfillment.
+   * How much money the platform holds before releasing fulfillment.
    *
-   * A bank-transfer customer who chose to prepay the whole order is held as a
-   * 100% deposit, so admin confirmation of their receipt both releases the
-   * order and marks it paid. Everything else falls through to the tiered COD
-   * cap, which may or may not require a partial deposit.
+   * FULL = the whole total (a 100% hold, so confirming the receipt also marks
+   * the order paid). DEPOSIT = order_deposit_percent of the total, any order
+   * size, only while the admin allows deposits; the balance is cash on
+   * delivery. The percent is clamped below 1 because settleDeposit reads
+   * depositPercent >= 1 as "paid in full".
    */
   async resolvePaymentHold(
-    userId: string,
     total: DecimalLike,
-    paymentMethod: PaymentMethod,
     bankTransferAmount: "FULL" | "DEPOSIT" | undefined
   ): Promise<{ depositStatus: DepositStatus; depositPercent: number; depositAmount: number }> {
-    if (
-      paymentMethod === PaymentMethod.BANK_TRANSFER &&
-      bankTransferAmount === "FULL"
-    ) {
+    const totalDec = toDecimal(total);
+    if (bankTransferAmount === "FULL") {
       return {
         depositStatus: DepositStatus.PENDING,
         depositPercent: 1,
-        depositAmount: toDecimal(total).toDecimalPlaces(0).toNumber(),
+        depositAmount: totalDec.toDecimalPlaces(0).toNumber(),
       };
     }
-    return this.resolveDepositRequirement(userId, total);
-  }
+    if (bankTransferAmount !== "DEPOSIT") {
+      throw new BadRequestException(BANK_TRANSFER_AMOUNT_MESSAGE);
+    }
 
-  /**
-   * Tiered COD cap → deposit decision for a customer placing a COD order.
-   * Cap = base + (delivered orders × increment), capped at max. Orders within
-   * the cap need no deposit; orders above it are held pending a deposit of
-   * `order_deposit_percent` of the total. base = 0 disables the feature.
-   */
-  private async resolveDepositRequirement(
-    userId: string,
-    total: DecimalLike
-  ): Promise<{ depositStatus: DepositStatus; depositPercent: number; depositAmount: number }> {
-    const totalDec = toDecimal(total);
-    const none = {
-      depositStatus: DepositStatus.NOT_REQUIRED,
-      depositPercent: 0,
-      depositAmount: 0,
-    };
-
-    const settings = await getNumericSettings(this.prisma, [
-      POLICY_KEYS.ORDER_DEPOSIT_ENABLED,
-      POLICY_KEYS.COD_CAP_BASE,
-      POLICY_KEYS.COD_CAP_INCREMENT,
-      POLICY_KEYS.COD_CAP_MAX,
-      POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
-    ]);
-
-    if (settings[POLICY_KEYS.ORDER_DEPOSIT_ENABLED] !== 1) return none; // switched off by the admin
-    const base = settings[POLICY_KEYS.COD_CAP_BASE];
-    if (!base || base <= 0) return none; // feature disabled
-
-    const deliveredOrders = await this.prisma.order.count({
-      where: { userId, status: "DELIVERED" },
-    });
-
-    const increment = settings[POLICY_KEYS.COD_CAP_INCREMENT] || 0;
-    const max = settings[POLICY_KEYS.COD_CAP_MAX] || 0;
-    let cap = toDecimal(base).plus(toDecimal(deliveredOrders).times(increment));
-    if (max > 0) cap = Decimal.min(cap, max);
-
-    if (totalDec.lte(cap)) return none;
-
-    const percent = settings[POLICY_KEYS.ORDER_DEPOSIT_PERCENT] || 0;
-    if (percent <= 0) return none; // deposit disabled but cap set → let it through
-    // Clamp below 1: settleDeposit reads a CONFIRMed depositPercent >= 1 as
-    // "the whole order was paid by bank transfer at checkout" (the only other
-    // producer of depositPercent, in resolvePaymentHold above) and marks the
-    // order PAID outright. order_deposit_percent is an admin-editable raw
-    // SystemSetting with no upper-bound validation, so a misconfiguration to
-    // 1 or more must never let a genuinely partial tiered deposit read as a
-    // full prepayment.
-    const clampedPercent = Math.min(percent, 0.99);
-    if (clampedPercent !== percent) {
+    const policy = await getOrderDepositPolicy(this.prisma);
+    if (!policy.enabled) {
+      throw new BadRequestException(DEPOSIT_CLOSED_MESSAGE);
+    }
+    if (policy.configuredPercent !== policy.percent) {
       this.logger.warn(
-        `order_deposit_percent is misconfigured to ${percent} (>= 1); clamped to ${clampedPercent} for this deposit`
+        `order_deposit_percent is misconfigured to ${policy.configuredPercent} (>= 1); clamped to ${policy.percent} for this deposit`
       );
     }
     return {
       depositStatus: DepositStatus.PENDING,
-      depositPercent: clampedPercent,
+      depositPercent: policy.percent,
       // Deposits are quoted to customers in whole pounds ("عربون X ج").
-      depositAmount: totalDec.times(clampedPercent).toDecimalPlaces(0).toNumber(),
+      depositAmount: totalDec.times(policy.percent).toDecimalPlaces(0).toNumber(),
     };
   }
 
-  /** Notify the buyer (and admins) that a deposit is required to release the order. */
+  /** Tell the buyer (and admins) the order waits for their transfer. */
   private async notifyDepositRequired(
     orderId: string,
     orderNumber: string,
     userId: string,
-    deposit: { depositPercent: number; depositAmount: number }
+    deposit: { depositPercent: number; depositAmount: number; balance: number }
   ): Promise<void> {
-    // A 100% hold is a voluntary full bank transfer, not a COD-cap deposit:
-    // nothing was exceeded and it isn't a عربون, so it needs its own copy
-    // rather than reusing the tiered-deposit wording below.
     const isFullPrepayment = deposit.depositPercent >= 1;
+    const percent = Math.round(deposit.depositPercent * 100);
 
     await this.notificationsService.create({
       userId,
       type: "SYSTEM_ALERT" as any,
-      title: isFullPrepayment ? "بانتظار تأكيد التحويل البنكي" : "مطلوب عربون لتأكيد الطلب",
+      title: isFullPrepayment ? "بانتظار تأكيد التحويل البنكي" : "بانتظار تأكيد العربون",
       message: isFullPrepayment
         ? `طلبك رقم ${orderNumber} بانتظار تأكيد استلام تحويلك البنكي بقيمة ${deposit.depositAmount} ج. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإيصال.`
-        : `طلبك رقم ${orderNumber} يتجاوز حد الدفع عند الاستلام لحسابك. مطلوب عربون ${Math.round(
-            deposit.depositPercent * 100
-          )}% (${deposit.depositAmount} ج) لتأكيد الطلب وبدء التنفيذ.`,
+        : `طلبك رقم ${orderNumber} محجوز لحد ما يوصل عربون ${percent}% (${deposit.depositAmount} ج) بالتحويل البنكي. هنأكد الطلب ونبدأ التنفيذ فور مراجعة الإيصال، والباقي (${deposit.balance} ج) بيتدفع كاش عند الاستلام.`,
       metadata: { orderId, depositAmount: deposit.depositAmount },
     });
 
@@ -754,10 +713,10 @@ export class OrdersService {
         data: admins.map((a) => ({
           userId: a.id,
           type: "SYSTEM_ALERT" as any,
-          title: isFullPrepayment ? "طلب بانتظار تأكيد تحويل بنكي" : "طلب كبير بانتظار عربون",
+          title: isFullPrepayment ? "طلب بانتظار تأكيد تحويل بنكي" : "طلب بانتظار تأكيد عربون",
           message: isFullPrepayment
             ? `الطلب ${orderNumber} محجوز بانتظار تأكيد تحويل بنكي بقيمة ${deposit.depositAmount} ج. لن يُسند لمورد قبل مراجعة الإيصال.`
-            : `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج. لن يُسند لمورد قبل تأكيد العربون.`,
+            : `الطلب ${orderNumber} محجوز بانتظار عربون ${deposit.depositAmount} ج بالتحويل البنكي. لن يُسند لمورد قبل تأكيد العربون.`,
           metadata: { orderId, depositAmount: deposit.depositAmount },
         })),
       });

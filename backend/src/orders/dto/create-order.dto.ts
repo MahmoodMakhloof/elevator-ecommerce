@@ -1,5 +1,4 @@
 import {
-  IsEnum,
   IsOptional,
   IsNumber,
   IsObject,
@@ -11,11 +10,17 @@ import {
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 
-// Define enum locally to avoid Prisma Client issues in Docker
-export enum PaymentMethodEnum {
-  CASH_ON_DELIVERY = "CASH_ON_DELIVERY",
-  BANK_TRANSFER = "BANK_TRANSFER",
-}
+/**
+ * New orders are paid by bank transfer / InstaPay to the platform only.
+ * CASH_ON_DELIVERY stays in the Prisma enum for historical rows.
+ */
+export const ORDER_PAYMENT_METHODS = ["BANK_TRANSFER"];
+export const COD_CLOSED_MESSAGE =
+  "الدفع عند الاستلام مش متاح. الدفع بيكون بتحويل بنكي أو إنستاباي على حساب المنصة.";
+export const BANK_TRANSFER_AMOUNT_MESSAGE =
+  "اختار هتحوّل كامل قيمة الطلب (FULL) ولا عربون (DEPOSIT).";
+export const DEPOSIT_CLOSED_MESSAGE =
+  "الدفع بعربون مقفول حاليًا. من فضلك اختار تحويل كامل قيمة الطلب.";
 
 class OrderItemDto {
   @ApiProperty({ example: "uuid-here", description: "Item ID" })
@@ -34,19 +39,15 @@ export class CreateOrderDto {
   @Type(() => OrderItemDto)
   items: OrderItemDto[];
 
-  @ApiProperty({ example: "CASH_ON_DELIVERY", required: false, enum: PaymentMethodEnum })
+  @ApiProperty({ example: "BANK_TRANSFER", required: false, enum: ORDER_PAYMENT_METHODS })
   @IsOptional()
-  @IsEnum(PaymentMethodEnum, {
-    message: "paymentMethod must be CASH_ON_DELIVERY or BANK_TRANSFER",
-  })
+  @IsIn(ORDER_PAYMENT_METHODS, { message: COD_CLOSED_MESSAGE })
   paymentMethod?: string;
 
-  // Bank transfer only: whether the customer is sending the whole total up front
-  // or just the deposit, with the balance collected on delivery.
-  @ApiProperty({ example: "FULL", required: false, enum: ["FULL", "DEPOSIT"] })
-  @IsOptional()
-  @IsIn(["FULL", "DEPOSIT"])
-  bankTransferAmount?: "FULL" | "DEPOSIT";
+  // The whole total now, or a deposit now and the balance in cash on delivery.
+  @ApiProperty({ example: "FULL", enum: ["FULL", "DEPOSIT"] })
+  @IsIn(["FULL", "DEPOSIT"], { message: BANK_TRANSFER_AMOUNT_MESSAGE })
+  bankTransferAmount: "FULL" | "DEPOSIT";
 
   @ApiProperty({ example: 50, required: false })
   @IsOptional()

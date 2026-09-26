@@ -14,6 +14,7 @@ import { LoyaltyService } from "../loyalty/loyalty.service";
 import { WalletService } from "../wallet/wallet.service";
 import { DepositStatus } from "@prisma/client";
 import { toDecimal } from "../common/money.util";
+import { COD_CLOSED_MESSAGE, DEPOSIT_CLOSED_MESSAGE } from "./dto/create-order.dto";
 
 /**
  * Regression tests for the order-status state machine and authorization
@@ -408,6 +409,8 @@ describe("OrdersService.create — fake-order protection", () => {
   const itemDto = {
     items: [{ itemId: "item-1", quantity: 1 }],
     shippingAddress: { governorate: "Cairo" },
+    paymentMethod: "BANK_TRANSFER",
+    bankTransferAmount: "FULL",
   } as any;
 
   const setItemPrice = (finalPrice: number) =>
@@ -507,32 +510,70 @@ describe("OrdersService.create — fake-order protection", () => {
     expect(mockPrisma.order.create).not.toHaveBeenCalled();
   });
 
-  it("lets an order at or below the cap through with no deposit", async () => {
-    setItemPrice(10000); // cap for a new customer is 15000
+  it("refuses cash on delivery before any pricing work", async () => {
+    await expect(
+      service.create("user-1", { ...itemDto, paymentMethod: "CASH_ON_DELIVERY" }),
+    ).rejects.toThrow(COD_CLOSED_MESSAGE);
+    expect(mockPricingEngine.getItemPrice).not.toHaveBeenCalled();
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("holds a FULL order as a 100% transfer and does NOT start fulfillment", async () => {
+    setItemPrice(10000);
 
     await service.create("user-1", itemDto);
 
     const created = mockPrisma.order.create.mock.calls[0][0].data;
-    expect(created.depositStatus).toBe("NOT_REQUIRED");
-    expect(created.depositAmount).toBe(0);
-    expect(created.status).toBe("CONFIRMED");
-    // fulfillment proceeds normally
-    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
+    expect(created.paymentMethod).toBe("BANK_TRANSFER");
+    expect(created.depositStatus).toBe("PENDING");
+    expect(created.depositPercent).toBe(1);
+    expect(created.depositAmount).toBe(10000);
+    expect(created.status).toBe("PENDING");
+    expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
+    expect(mockNotifications.notifyOrderCreated).not.toHaveBeenCalled();
   });
 
-  it("holds an over-cap order pending a 25% deposit and does NOT notify suppliers", async () => {
-    setItemPrice(50000); // > 15000 cap
+  it("holds a DEPOSIT order for 25% on any order size", async () => {
+    setItemPrice(1000); // well under the old COD cap: the deposit still applies
 
-    await service.create("user-1", itemDto);
+    const result = await service.create("user-1", { ...itemDto, bankTransferAmount: "DEPOSIT" });
 
     const created = mockPrisma.order.create.mock.calls[0][0].data;
     expect(created.depositStatus).toBe("PENDING");
     expect(created.depositPercent).toBe(0.25);
-    expect(created.depositAmount).toBe(12500); // round(50000 * 0.25)
-    expect(created.status).toBe("PENDING");
-    // fulfillment is held until the deposit is confirmed
+    expect(created.depositAmount).toBe(250);
+    expect(result.deposit.balance).toBe(750);
     expect(mockSubOrders.createSubOrdersForOrder).not.toHaveBeenCalled();
-    expect(mockNotifications.notifyOrderCreated).not.toHaveBeenCalled();
+  });
+
+  it("refuses DEPOSIT while the admin has deposits switched off", async () => {
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_enabled", value: "0" }]);
+    setItemPrice(10000);
+
+    await expect(
+      service.create("user-1", { ...itemDto, bankTransferAmount: "DEPOSIT" }),
+    ).rejects.toThrow(DEPOSIT_CLOSED_MESSAGE);
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("uses deposit + cash-balance wording for a DEPOSIT order", async () => {
+    setItemPrice(50000);
+
+    const result = await service.create("user-1", { ...itemDto, bankTransferAmount: "DEPOSIT" });
+
+    expect(result.deposit.percent).toBe(0.25);
+    expect(result.deposit.amount).toBe(12500);
+    expect(result.deposit.balance).toBe(37500);
+    expect(result.deposit.message).toContain("عربون 25%");
+    expect(result.deposit.message).toContain("37500");
+    expect(result.deposit.message).toContain("عند الاستلام");
+    expect(result.deposit.message).not.toContain("يتجاوز");
+    expect(mockNotifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "بانتظار تأكيد العربون",
+        message: expect.stringContaining("37500"),
+      }),
+    );
   });
 
   it("rejects an order into a governorate closed for parts orders", async () => {
@@ -561,35 +602,11 @@ describe("OrdersService.create — fake-order protection", () => {
       service.create("user-1", {
         items: itemDto.items,
         shippingAddress: { governorate: "Atlantis" }, // matches nothing in mockSections
-      }),
+      } as any),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(mockPrisma.order.create).not.toHaveBeenCalled();
     // Never reached shipping-cost calculation with a 0-cost fallback.
     expect(mockShippingCost.calculateClassShippingCost).not.toHaveBeenCalled();
-  });
-
-  it("grows the cap with each delivered order (no deposit once history earns it)", async () => {
-    mockPrisma.order.count.mockResolvedValue(4); // cap = 15000 + 4*10000 = 55000
-    setItemPrice(50000);
-
-    await service.create("user-1", itemDto);
-
-    const created = mockPrisma.order.create.mock.calls[0][0].data;
-    expect(created.depositStatus).toBe("NOT_REQUIRED");
-    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
-  });
-
-  it("disables deposits entirely when the base cap policy is 0", async () => {
-    mockPrisma.systemSetting.findMany.mockResolvedValue([
-      { key: "cod_cap_base_egp", value: "0" },
-    ]);
-    setItemPrice(500000);
-
-    await service.create("user-1", itemDto);
-
-    const created = mockPrisma.order.create.mock.calls[0][0].data;
-    expect(created.depositStatus).toBe("NOT_REQUIRED");
-    expect(mockSubOrders.createSubOrdersForOrder).toHaveBeenCalledWith("order-1");
   });
 
   // A 100% bank-transfer hold is a voluntary full prepayment, not a COD-cap
@@ -616,36 +633,16 @@ describe("OrdersService.create — fake-order protection", () => {
     );
   });
 
-  // Regression: the tiered COD-cap deposit keeps its original عربون wording
-  // and must not be affected by the new full-prepayment branch.
-  it("keeps the عربون wording for a tiered COD-cap deposit", async () => {
-    setItemPrice(50000); // > 15000 cap
-
-    const result = await service.create("user-1", itemDto);
-
-    expect(result.deposit.percent).toBe(0.25);
-    expect(result.deposit.message).toContain("عربون");
-    expect(result.deposit.message).toContain("يتجاوز حد الدفع عند الاستلام");
-
-    expect(mockNotifications.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "مطلوب عربون لتأكيد الطلب",
-        message: expect.stringContaining("عربون"),
-      })
-    );
-  });
 });
 
 /**
- * resolvePaymentHold decides how much money the platform must hold before
- * releasing fulfillment. A bank transfer for the full total is modeled as a
- * 100% deposit; everything else falls through to the tiered COD-cap logic.
+ * resolvePaymentHold decides how much the platform holds before releasing
+ * fulfillment: the whole total (FULL) or the configured deposit (DEPOSIT).
  */
 describe("bank transfer at checkout", () => {
   let service: OrdersService;
 
   const mockPrisma: any = {
-    order: { count: jest.fn().mockResolvedValue(0) },
     systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
   };
 
@@ -665,95 +662,58 @@ describe("bank transfer at checkout", () => {
         { provide: LoyaltyService, useValue: {} },
         {
           provide: WalletService,
-          useValue: {
-            applyEntryTx: jest
-              .fn()
-              .mockResolvedValue({ transactionId: 'wtx', balanceAfter: 0 }),
-          },
+          useValue: { applyEntryTx: jest.fn().mockResolvedValue({ transactionId: "wtx", balanceAfter: 0 }) },
         },
       ],
     }).compile();
 
     service = module.get<OrdersService>(OrdersService);
     jest.clearAllMocks();
-    mockPrisma.order.count.mockResolvedValue(0);
-    mockPrisma.systemSetting.findMany.mockResolvedValue([
-      { key: "cod_cap_base_egp", value: "5000" },
-      { key: "order_deposit_percent", value: "0.25" },
-    ]);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_percent", value: "0.25" }]);
     mockPrisma.systemSetting.findUnique.mockResolvedValue(null);
   });
 
-  it("holds a FULL bank transfer as a 100% deposit", async () => {
-    const result = await service.resolvePaymentHold(
-      "user-1",
-      toDecimal(10000),
-      "BANK_TRANSFER" as any,
-      "FULL"
-    );
-    expect(result).toEqual({
+  it("holds a FULL bank transfer as a 100% deposit without reading settings", async () => {
+    const result = await service.resolvePaymentHold(toDecimal(10000), "FULL");
+    expect(result).toEqual({ depositStatus: DepositStatus.PENDING, depositPercent: 1, depositAmount: 10000 });
+    expect(mockPrisma.systemSetting.findMany).not.toHaveBeenCalled();
+  });
+
+  it("holds a DEPOSIT at the configured percent, on small orders too", async () => {
+    expect(await service.resolvePaymentHold(toDecimal(10000), "DEPOSIT")).toEqual({
       depositStatus: DepositStatus.PENDING,
-      depositPercent: 1,
-      depositAmount: 10000,
+      depositPercent: 0.25,
+      depositAmount: 2500,
     });
+    expect((await service.resolvePaymentHold(toDecimal(1000), "DEPOSIT")).depositAmount).toBe(250);
   });
 
-  it("falls back to the tiered deposit for a DEPOSIT bank transfer", async () => {
-    // cod_cap_base 5000, order_deposit_percent 0.25 → 10000 is over the cap
-    const result = await service.resolvePaymentHold(
-      "user-1",
-      toDecimal(10000),
-      "BANK_TRANSFER" as any,
-      "DEPOSIT"
-    );
-    expect(result.depositPercent).toBe(0.25);
-    expect(result.depositAmount).toBe(2500);
+  it("refuses DEPOSIT when deposits are switched off", async () => {
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_enabled", value: "0" }]);
+    await expect(service.resolvePaymentHold(toDecimal(10000), "DEPOSIT")).rejects.toThrow(DEPOSIT_CLOSED_MESSAGE);
   });
 
-  it("leaves a small COD order with no hold", async () => {
-    const result = await service.resolvePaymentHold(
-      "user-1",
-      toDecimal(1000),
-      "CASH_ON_DELIVERY" as any,
-      undefined
-    );
-    expect(result.depositStatus).toBe(DepositStatus.NOT_REQUIRED);
+  it("refuses DEPOSIT when the configured percent is 0", async () => {
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_percent", value: "0" }]);
+    await expect(service.resolvePaymentHold(toDecimal(10000), "DEPOSIT")).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it("clamps a misconfigured order_deposit_percent below 1 so a tiered COD deposit can never read as paid-in-full", async () => {
-    // settleDeposit treats depositPercent >= 1 as "the whole order was paid
-    // by bank transfer at checkout" and marks paymentStatus PAID outright.
-    // If an admin ever sets order_deposit_percent to 1 (or more) via the raw
-    // system-settings endpoint, a genuinely partial COD-cap deposit must
-    // still never trip that signal.
-    mockPrisma.systemSetting.findMany.mockResolvedValue([
-      { key: "cod_cap_base_egp", value: "5000" },
-      { key: "order_deposit_percent", value: "1" },
-    ]);
-
-    const result = await service.resolvePaymentHold(
-      "user-1",
-      toDecimal(10000),
-      "CASH_ON_DELIVERY" as any,
-      undefined
-    );
-
-    expect(result.depositPercent).toBeLessThan(1);
+  it("refuses a missing FULL/DEPOSIT choice", async () => {
+    await expect(service.resolvePaymentHold(toDecimal(10000), undefined)).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it("logs a warning with the configured and clamped values when the clamp actually traps a value", async () => {
+  it("clamps a misconfigured order_deposit_percent below 1 so a DEPOSIT can never read as paid-in-full", async () => {
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_percent", value: "1" }]);
+    const result = await service.resolvePaymentHold(toDecimal(10000), "DEPOSIT");
+    expect(result.depositPercent).toBe(0.99);
+    expect(result.depositAmount).toBe(9900);
+  });
+
+  it("logs a warning with the configured and clamped values when the clamp traps a value", async () => {
     const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
-    mockPrisma.systemSetting.findMany.mockResolvedValue([
-      { key: "cod_cap_base_egp", value: "5000" },
-      { key: "order_deposit_percent", value: "1.5" },
-    ]);
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_percent", value: "1.5" }]);
 
-    await service.resolvePaymentHold(
-      "user-1",
-      toDecimal(10000),
-      "CASH_ON_DELIVERY" as any,
-      undefined
-    );
+    await service.resolvePaymentHold(toDecimal(10000), "DEPOSIT");
 
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("1.5"));
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("0.99"));
@@ -762,14 +722,7 @@ describe("bank transfer at checkout", () => {
 
   it("does not warn when order_deposit_percent is within bounds", async () => {
     const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
-
-    await service.resolvePaymentHold(
-      "user-1",
-      toDecimal(10000),
-      "CASH_ON_DELIVERY" as any,
-      undefined
-    );
-
+    await service.resolvePaymentHold(toDecimal(10000), "DEPOSIT");
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
