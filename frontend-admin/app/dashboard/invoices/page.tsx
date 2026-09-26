@@ -157,7 +157,15 @@ export default function InvoicesPage() {
       const html = await apiClient.getCommissionInvoiceHTML(id);
       const newWindow = window.open("", "_blank");
       if (newWindow) {
-        newWindow.document.write(html);
+        // The blank window shares the admin origin, so any script in the
+        // server-rendered invoice would run with the admin session. The
+        // invoice needs none: forbid scripts in that document outright.
+        const noScripts =
+          '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; base-uri \'none\'">';
+        const doc = /<head[^>]*>/i.test(html)
+          ? html.replace(/<head[^>]*>/i, (head) => head + noScripts)
+          : noScripts + html;
+        newWindow.document.write(doc);
         newWindow.document.close();
       }
     } catch (error) {

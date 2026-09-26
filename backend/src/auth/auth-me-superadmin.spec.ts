@@ -13,7 +13,7 @@ describe('AuthService.getCurrentUser — superadmin flag', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const service = new AuthService({ user: { findUnique } } as any, {} as any, {} as any);
+    const service = new AuthService({ user: { findUnique } } as any, {} as any, {} as any, {} as any);
 
     const user: any = await service.getCurrentUser('u1');
 
@@ -24,7 +24,7 @@ describe('AuthService.getCurrentUser — superadmin flag', () => {
 
   it('never returns the password hash alongside it', async () => {
     const findUnique = jest.fn().mockResolvedValue({ id: 'u1', isSuperAdmin: false });
-    const service = new AuthService({ user: { findUnique } } as any, {} as any, {} as any);
+    const service = new AuthService({ user: { findUnique } } as any, {} as any, {} as any, {} as any);
 
     await service.getCurrentUser('u1');
 

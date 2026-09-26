@@ -1,5 +1,6 @@
 import {
   IsArray,
+  ArrayMaxSize,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -231,6 +232,7 @@ export class CreateCabinModelDto {
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(20)
   @IsString({ each: true })
   images?: string[];
 
@@ -251,6 +253,7 @@ export class CreateCabinModelDto {
 
   @ApiProperty({ type: [CabinDoorPlacementDto] })
   @IsArray()
+  @ArrayMaxSize(8)
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CabinDoorPlacementDto)
@@ -259,6 +262,7 @@ export class CreateCabinModelDto {
   @ApiPropertyOptional({ description: 'Default option ids preselected by this model' })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(100)
   @IsUUID('4', { each: true })
   optionIds?: string[];
 
@@ -320,6 +324,7 @@ export class UpsertOptionPriceDto {
 export class SaveOptionPricesDto {
   @ApiProperty({ type: [UpsertOptionPriceDto] })
   @IsArray()
+  @ArrayMaxSize(500)
   @ValidateNested({ each: true })
   @Type(() => UpsertOptionPriceDto)
   prices: UpsertOptionPriceDto[];
@@ -345,6 +350,7 @@ export class CabinMarketQuoteDto {
 
   @ApiProperty({ type: [CabinDoorPlacementDto] })
   @IsArray()
+  @ArrayMaxSize(8)
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CabinDoorPlacementDto)
@@ -361,6 +367,7 @@ export class CabinMarketQuoteDto {
 
   @ApiProperty({ type: [String] })
   @IsArray()
+  @ArrayMaxSize(100)
   @ArrayMinSize(1)
   @IsUUID('4', { each: true })
   optionIds: string[];
@@ -440,6 +447,7 @@ export class CreateStandardCabinDesignDto {
   @ApiPropertyOptional({ type: [CabinDoorPlacementDto] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(8)
   @ValidateNested({ each: true })
   @Type(() => CabinDoorPlacementDto)
   doorPlacements?: CabinDoorPlacementDto[];
@@ -456,6 +464,7 @@ export class CreateStandardCabinDesignDto {
   @ApiPropertyOptional({ type: [String], description: 'Standard option ids, any number of groups' })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(100)
   @IsUUID('4', { each: true })
   optionIds?: string[];
 }

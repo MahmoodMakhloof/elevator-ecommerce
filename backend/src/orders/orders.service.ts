@@ -8,7 +8,11 @@ import {
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateOrderDto } from "./dto/create-order.dto";
+import {
+  CreateOrderDto,
+  MAX_ORDER_LINES,
+  MAX_ORDER_LINE_QUANTITY,
+} from "./dto/create-order.dto";
 import {
   Prisma,
   OrderStatus,
@@ -33,6 +37,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { loadTraderOrders } from "./trader-order-view.util";
+import { RECEIPT_UPLOAD_URL } from "./dto/submit-payment-receipt.dto";
 import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
 import { WalletService } from "../wallet/wallet.service";
 import {
@@ -71,6 +76,28 @@ export class OrdersService {
     private walletService: WalletService
   ) {}
 
+  /**
+   * Server-side twin of the CreateOrderDto rules: every quantity is a whole
+   * number in [1, MAX_ORDER_LINE_QUANTITY], there are at most MAX_ORDER_LINES
+   * lines, and no item appears twice.
+   */
+  private assertValidOrderLines(items: Array<{ itemId?: string; quantity: number }>) {
+    if (items.length > MAX_ORDER_LINES) {
+      throw new BadRequestException(`Order cannot contain more than ${MAX_ORDER_LINES} items`);
+    }
+    const seen = new Set<string>();
+    for (const item of items) {
+      const q = item.quantity;
+      if (!Number.isInteger(q) || q < 1 || q > MAX_ORDER_LINE_QUANTITY) {
+        throw new BadRequestException("Each item quantity must be a whole number of at least 1");
+      }
+      if (seen.has(item.itemId!)) {
+        throw new BadRequestException("Each item may appear only once per order");
+      }
+      seen.add(item.itemId!);
+    }
+  }
+
   async create(userId: string, dto: CreateOrderDto) {
     // Fake-order protection: a customer auto-blocked for repeated customer-fault
     // delivery failures (no-show / refusal) cannot place new orders. Checked up
@@ -98,6 +125,11 @@ export class OrdersService {
     if (itemBasedOrders.length === 0) {
       throw new BadRequestException("Each item must have itemId");
     }
+
+    // Defense in depth behind the DTO: a zero/negative/fractional quantity
+    // would price a line at ≤ 0 and let a buyer net the order total down, and
+    // a repeated itemId would double-reserve against one stock check.
+    this.assertValidOrderLines(itemBasedOrders);
 
     let total = toDecimal(0);
     let selectedSupplierId: string | null = null;
@@ -318,6 +350,9 @@ export class OrdersService {
 
     // Add shipping cost and round total to integer
     total = round2(total.plus(calculatedShippingCost));
+    if (!total.gt(0)) {
+      throw new BadRequestException("Order total must be greater than zero");
+    }
 
     // Honour the requested payment method. There is no online payment: an order
     // is either collected in cash on delivery or paid by bank transfer, and a
@@ -798,6 +833,7 @@ export class OrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException("Order not found");
     }
+    this.assertOwnReceiptUrl(receiptUrl);
     if (order.status === 'CANCELLED' || order.status === 'DELIVERED') throw new BadRequestException('Cannot change payment for a terminal order');
     if (
       order.depositStatus !== DepositStatus.PENDING &&
@@ -841,7 +877,37 @@ export class OrdersService {
       reference: reference ?? null,
     });
     this.logger.log(`Payment receipt submitted for order ${order.orderNumber}`);
-    return updated;
+    // Minimal acknowledgement only — the raw order row carries supplier ids,
+    // supplier cost and platform margin. The client refetches the order view.
+    return {
+      id: updated.id,
+      orderNumber: updated.orderNumber,
+      paymentStatus: updated.paymentStatus,
+      depositStatus: updated.depositStatus,
+      paymentReceiptAt: updated.paymentReceiptAt,
+      paymentReceiptRef: updated.paymentReceiptRef,
+    };
+  }
+
+  /**
+   * The DTO pins the receipt URL to the private receipts path; an absolute URL
+   * must also point at this API (BACKEND_URL), never an attacker-chosen host.
+   */
+  private assertOwnReceiptUrl(receiptUrl: string) {
+    if (!RECEIPT_UPLOAD_URL.test(receiptUrl)) {
+      throw new BadRequestException("Receipt must be an image uploaded through /upload/receipt");
+    }
+    if (!/^https?:\/\//i.test(receiptUrl)) return;
+    const backendUrl = process.env.BACKEND_URL;
+    if (!backendUrl) return;
+    try {
+      if (new URL(receiptUrl).origin !== new URL(backendUrl).origin) {
+        throw new BadRequestException("Receipt must be an image uploaded through /upload/receipt");
+      }
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException("Receipt must be an image uploaded through /upload/receipt");
+    }
   }
 
   /**

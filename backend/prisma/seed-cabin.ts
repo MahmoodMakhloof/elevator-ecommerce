@@ -13,12 +13,18 @@
  */
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
+import { assertNotProductionSeed } from './seed-guard';
 
 const prisma = new PrismaClient();
 
 const MANUFACTURER_EMAIL = "cabin1@montralift.com";
 
 async function main() {
+  assertNotProductionSeed(
+    'prisma/seed-cabin.ts',
+    `creates/resets ${MANUFACTURER_EMAIL} with the well-known password "cabin123"`,
+  );
+
   console.log("🌱 Seeding Design-Your-Cabin manufacturer + catalog...");
 
   const password = await bcrypt.hash("cabin123", 10);

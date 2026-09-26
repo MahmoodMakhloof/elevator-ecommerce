@@ -1,9 +1,24 @@
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString } from "class-validator";
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+} from "class-validator";
+import { RECEIPT_URL, RECEIPT_URL_MESSAGE } from "../../upload/files-receipt-url";
+
+/** Largest single top-up a customer can request (EGP). */
+export const MAX_TOPUP_AMOUNT = 1_000_000;
 import { WalletEntryReason, WalletTopupMethod } from "@prisma/client";
 
 export class CreateTopupDto {
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
+  @Max(MAX_TOPUP_AMOUNT)
   amount!: number;
 
   @IsOptional()
@@ -14,6 +29,8 @@ export class CreateTopupDto {
 export class SubmitReceiptDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500)
+  @Matches(RECEIPT_URL, { message: RECEIPT_URL_MESSAGE })
   proofImageUrl!: string;
 }
 

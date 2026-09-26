@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { WalletTopupService } from "./wallet-topup.service";
 import { WalletService } from "./wallet.service";
 import { createMockPrisma } from "../../test/helpers/prisma.mock";
@@ -63,6 +63,25 @@ describe("WalletTopupService.submitReceipt", () => {
     const res = await service.submitReceipt("u1", "tp1", { proofImageUrl: "https://img/r.png" });
     expect(res.status).toBe("RECEIPT_SUBMITTED");
     expect(prisma.walletTopup.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "tp1" }, data: expect.objectContaining({ status: "RECEIPT_SUBMITTED", proofImageUrl: "https://img/r.png" }) }));
+  });
+  it("409 when the receipt is already attached to another top-up (replay)", async () => {
+    const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } });
+    prisma.walletTopup.findFirst.mockResolvedValue({ id: "tp-other" });
+    await expect(
+      service.submitReceipt("u1", "tp1", {
+        proofImageUrl: "https://api.montralift.com/api/v1/files/receipts/1-abc.png",
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.walletTopup.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: { not: "tp1" },
+          proofImageUrl: { endsWith: "/files/receipts/1-abc.png" },
+        },
+      }),
+    );
+    expect(prisma.walletTopup.update).not.toHaveBeenCalled();
   });
   it("rejects a receipt on a CONFIRMED top-up", async () => {
     const { prisma, service } = setup();

@@ -30,11 +30,11 @@ describe('ReviewsService', () => {
       expect(prisma.review.create).not.toHaveBeenCalled();
     });
 
-    it("400s when reviewing another user's order", async () => {
+    it("404s (not 400) when reviewing another user's order — no existence oracle", async () => {
       prisma.order.findUnique.mockResolvedValue({ ...delivered, userId: 'someone-else' });
       await expect(
         service.create('u1', { rating: 5, orderId: 'o1' } as any),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect(prisma.review.create).not.toHaveBeenCalled();
     });
 
@@ -235,16 +235,49 @@ describe('ReviewsService', () => {
     });
   });
 
-  describe('create (no orderId — real rule: no purchase gating)', () => {
-    it('creates an item-only review without consulting orders and without touching trader rating', async () => {
+  describe('create (no orderId — item review, purchase-gated)', () => {
+    it('creates an item review for a customer with a DELIVERED order containing the item', async () => {
+      prisma.order.findFirst.mockResolvedValue({ id: 'o1' });
+      prisma.review.findFirst.mockResolvedValue(null);
       prisma.review.create.mockResolvedValue({ id: 'r2', itemId: 'i1', rating: 2 });
       prisma.review.findMany.mockResolvedValue([{ rating: 2 }]); // item-rating recompute (no-op)
 
       const res = await service.create('u1', { rating: 2, itemId: 'i1' } as any);
 
-      expect(prisma.order.findUnique).not.toHaveBeenCalled();
+      expect(prisma.$queryRaw).toHaveBeenCalled(); // user row locked
+      expect(prisma.order.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'u1', status: 'DELIVERED', orderItems: { some: { itemId: 'i1' } } },
+        select: { id: true },
+      });
       expect(prisma.traderProfile.update).not.toHaveBeenCalled();
       expect(res.id).toBe('r2');
+    });
+
+    it('400s when the customer never received the item', async () => {
+      prisma.order.findFirst.mockResolvedValue(null);
+      await expect(
+        service.create('u1', { rating: 1, itemId: 'i1' } as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.review.create).not.toHaveBeenCalled();
+    });
+
+    it('400s on a second review of the same item by the same customer', async () => {
+      prisma.order.findFirst.mockResolvedValue({ id: 'o1' });
+      prisma.review.findFirst.mockResolvedValue({ id: 'existing' });
+      await expect(
+        service.create('u1', { rating: 1, itemId: 'i1' } as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.review.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'u1', itemId: 'i1' },
+        select: { id: true },
+      });
+      expect(prisma.review.create).not.toHaveBeenCalled();
+    });
+
+    it('400s when neither orderId nor itemId is given', async () => {
+      await expect(service.create('u1', { rating: 5 } as any)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
   });
 

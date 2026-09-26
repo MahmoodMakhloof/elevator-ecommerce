@@ -968,11 +968,19 @@ export class TradersService {
       },
     });
 
+    // Deactivating a supplier/factory must end their live sessions, not just
+    // hide the profile: bumping tokenVersion revokes every token already
+    // issued (JwtStrategy also refuses inactive profiles on each request).
+    const isDeactivation = data.isActive === false && trader.isActive !== false;
+
     // Update user phone if provided
-    if (data.phone) {
+    if (data.phone || isDeactivation) {
       await this.prisma.user.update({
         where: { id: trader.userId },
-        data: { phone: data.phone },
+        data: {
+          ...(data.phone ? { phone: data.phone } : {}),
+          ...(isDeactivation ? { tokenVersion: { increment: 1 } } : {}),
+        },
       });
     }
 

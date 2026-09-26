@@ -137,6 +137,12 @@ describe('CabinAssignmentService', () => {
       );
     });
 
+    it('refuses a CANCELLED order even with a funded deposit', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(order({ status: 'CANCELLED' }));
+      await expect(service.startChain(orderId)).rejects.toThrow(BadRequestException);
+      expect(prisma.cabinOrderAssignment.create).not.toHaveBeenCalled();
+    });
+
     it('does nothing when an offer is already live', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue(order({ assignmentState: 'OFFERING' }));
       await service.startChain(orderId);

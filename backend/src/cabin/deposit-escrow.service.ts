@@ -66,14 +66,24 @@ export class DepositEscrowService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
+    if (order.status === 'CANCELLED') {
+      throw new BadRequestException('This cabin order is cancelled');
+    }
     if (order.depositStatus !== 'PENDING' && order.depositStatus !== 'RECEIPT_SUBMITTED') {
       throw new BadRequestException(
         `Cannot submit a deposit receipt while the deposit is ${order.depositStatus}`,
       );
     }
 
-    const updated = await this.prisma.cabinOrder.update({
-      where: { id: orderId },
+    // Conditional write: a cancel or confirm landing between the read above and
+    // this update must not be overwritten with RECEIPT_SUBMITTED.
+    const { count } = await this.prisma.cabinOrder.updateMany({
+      where: {
+        id: orderId,
+        userId,
+        status: { not: 'CANCELLED' },
+        depositStatus: { in: ['PENDING', 'RECEIPT_SUBMITTED'] },
+      },
       data: {
         depositStatus: 'RECEIPT_SUBMITTED',
         depositReceiptUrl: receiptUrl,
@@ -81,6 +91,10 @@ export class DepositEscrowService {
         depositReceiptAt: new Date(),
       },
     });
+    if (count === 0) {
+      throw new BadRequestException('This cabin order no longer accepts a deposit receipt');
+    }
+    const updated = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
 
     await this.notify(
       order.userId,
@@ -100,6 +114,9 @@ export class DepositEscrowService {
     if (order.depositStatus === 'NOT_REQUIRED') {
       throw new BadRequestException('This order does not require a deposit');
     }
+    if (order.status === 'CANCELLED') {
+      throw new BadRequestException('Cannot confirm the deposit of a cancelled cabin order');
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       // Lock the order row and re-read its deposit status so concurrent
@@ -108,10 +125,13 @@ export class DepositEscrowService {
       await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
       const freshOrder = await tx.cabinOrder.findUnique({
         where: { id: orderId },
-        select: { depositStatus: true, depositAmount: true, depositReference: true, depositReceiptUrl: true },
+        select: { status: true, depositStatus: true, depositAmount: true, depositReference: true, depositReceiptUrl: true },
       });
       if (!freshOrder) {
         throw new NotFoundException('Cabin order not found');
+      }
+      if (freshOrder.status === 'CANCELLED') {
+        throw new BadRequestException('Cannot confirm the deposit of a cancelled cabin order');
       }
       if (freshOrder.depositStatus === 'CONFIRMED' || freshOrder.depositStatus === 'WAIVED') {
         return tx.cabinOrder.findUnique({ where: { id: orderId } });

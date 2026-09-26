@@ -181,7 +181,7 @@ BIO_new_file() failed (SSL: error:80000002)
 ```
 Error: Could not find a virtual host matching server_name
 ```
-**Solution:** Make sure your domain DNS records point to this server's IP (158.220.116.112).
+**Solution:** Make sure your domain DNS records point to this server's IP (<VPS_IP>).
 
 ### Port 80 already in use
 ```

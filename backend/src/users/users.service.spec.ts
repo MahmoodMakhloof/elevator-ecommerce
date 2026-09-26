@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 
@@ -115,6 +115,29 @@ describe('UsersService', () => {
         ForbiddenException,
       );
       expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['CUSTOMER', 'TRADER'],
+      ['CUSTOMER', 'CABIN_MANUFACTURER'],
+      ['TRADER', 'CUSTOMER'],
+      ['CABIN_MANUFACTURER', 'FINANCE'],
+      ['TRADER', 'CABIN_MANUFACTURER'],
+    ])('refuses %s -> %s (TraderProfile would go out of sync)', async (from, to) => {
+      prisma.user.findUnique.mockResolvedValue({ ...dbUser, role: from });
+
+      await expect(service.update('u1', { role: to }, 'admin1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('still lets an admin deactivate a supplier account', async () => {
+      prisma.user.findUnique.mockResolvedValue({ ...dbUser, role: 'TRADER' });
+      prisma.user.update.mockResolvedValue({ ...dbUser, role: 'TRADER', isActive: false });
+
+      await service.update('u1', { isActive: false, role: 'TRADER' }, 'admin1');
+      expect(prisma.user.update).toHaveBeenCalled();
     });
 
     it('a failing activity logger never blocks the update', async () => {

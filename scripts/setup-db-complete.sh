@@ -5,8 +5,9 @@ set -e
 
 echo "🔧 Setting up database with proper permissions..."
 
-# Read from .env
-MYSQL_ROOT_PASS="fdsajkl;"
+# Never hardcode credentials here: read them from the environment / .env.
+source .env 2>/dev/null || true
+MYSQL_ROOT_PASS="${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set (export it or put it in .env)}"
 MYSQL_USER="elevator"
 MYSQL_DB="elevator_dev"
 

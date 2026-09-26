@@ -93,11 +93,11 @@ THE ISSUE IS NOT IN THE APPLICATION CODE
 
   Server IP Address:
   $ hostname -I
-  → 158.220.116.112
+  → <VPS_IP>
 
   Verify Production DNS (run from LOCAL machine, not server):
   $ dig montralifts.com +short
-  → Should return: 158.220.116.112
+  → Should return: <VPS_IP>
 
   Check Container Status:
   $ docker compose ps
@@ -147,8 +147,8 @@ THE ISSUE IS NOT IN THE APPLICATION CODE
   From your LOCAL machine run:
   $ dig montralifts.com +short
   
-  If result is NOT 158.220.116.112:
-  → Update your domain DNS records to point to 158.220.116.112
+  If result is NOT <VPS_IP>:
+  → Update your domain DNS records to point to <VPS_IP>
   → Wait 24-48 hours for DNS propagation
 
   Step 2: Clear CloudFlare Cache (if applicable)
@@ -169,7 +169,7 @@ THE ISSUE IS NOT IN THE APPLICATION CODE
   $ curl -I https://montralifts.com
   
   Check headers to identify which server is responding.
-  If it's not 158.220.116.112, another server is active.
+  If it's not <VPS_IP>, another server is active.
 
 ═══════════════════════════════════════════════════════════════════════════════
 

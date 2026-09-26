@@ -96,10 +96,33 @@ describe('DepositEscrowService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects a receipt on a CANCELLED order', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({
+        ...baseOrder,
+        status: 'CANCELLED',
+        depositStatus: 'PENDING',
+      });
+      await expect(
+        service.submitReceipt(userId, orderId, 'http://x/r.png', 'TRX'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.cabinOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the order was cancelled between the read and the write', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({ ...baseOrder, status: 'PENDING', depositStatus: 'PENDING' });
+      prisma.cabinOrder.updateMany.mockResolvedValue({ count: 0 });
+      await expect(
+        service.submitReceipt(userId, orderId, 'http://x/r.png', 'TRX'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('moves PENDING → RECEIPT_SUBMITTED and records receipt + reference', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({ ...baseOrder, depositStatus: 'PENDING' });
+      prisma.cabinOrder.updateMany.mockResolvedValue({ count: 1 });
       await service.submitReceipt(userId, orderId, 'http://x/r.png', 'TRX-9');
-      const data = prisma.cabinOrder.update.mock.calls[0][0].data;
+      const call = prisma.cabinOrder.updateMany.mock.calls[0][0];
+      expect(call.where).toMatchObject({ status: { not: 'CANCELLED' } });
+      const data = call.data;
       expect(data.depositStatus).toBe('RECEIPT_SUBMITTED');
       expect(data.depositReceiptUrl).toBe('http://x/r.png');
       expect(data.depositReference).toBe('TRX-9');
@@ -108,6 +131,7 @@ describe('DepositEscrowService', () => {
 
     it('allows re-upload while still RECEIPT_SUBMITTED', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({ ...baseOrder, depositStatus: 'RECEIPT_SUBMITTED' });
+      prisma.cabinOrder.updateMany.mockResolvedValue({ count: 1 });
       await expect(
         service.submitReceipt(userId, orderId, 'http://x/r2.png', 'TRX-10'),
       ).resolves.toBeDefined();
@@ -138,6 +162,17 @@ describe('DepositEscrowService', () => {
     it('rejects confirming a SETTLED deposit', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({ ...baseOrder, depositStatus: 'SETTLED' });
       await expect(service.confirmDeposit(orderId, adminId)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects confirming the deposit of a CANCELLED order', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({
+        ...baseOrder,
+        status: 'CANCELLED',
+        depositStatus: 'RECEIPT_SUBMITTED',
+      });
+      await expect(service.confirmDeposit(orderId, adminId)).rejects.toThrow(BadRequestException);
+      expect(prisma.depositTransaction.create).not.toHaveBeenCalled();
+      expect(assignment.startChain).not.toHaveBeenCalled();
     });
 
     it('rejects confirming an order with no deposit (NOT_REQUIRED)', async () => {

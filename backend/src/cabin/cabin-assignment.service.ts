@@ -54,6 +54,10 @@ export class CabinAssignmentService {
   async startChain(cabinOrderId: string): Promise<void> {
     const order = await this.requireOrder(cabinOrderId);
 
+    // A cancelled order is never offered to a factory, whatever its deposit says.
+    if (order.status === 'CANCELLED') {
+      throw new BadRequestException('A cancelled cabin order cannot be offered to manufacturers');
+    }
     if (order.assignmentState === 'OFFERING' || order.assignmentState === 'ASSIGNED') {
       return;
     }

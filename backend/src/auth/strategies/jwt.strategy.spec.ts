@@ -40,3 +40,25 @@ describe('JwtStrategy — superadmin flag', () => {
     expect(result.isSuperAdmin).toBe(false);
   });
 });
+
+describe('JwtStrategy — deactivated trader profiles', () => {
+  it.each(['TRADER', 'CABIN_MANUFACTURER'])(
+    'rejects a %s whose traderProfile is inactive even though the user row is active',
+    async (role) => {
+      const strategy = new JwtStrategy(
+        prismaReturning({ ...baseUser, role, traderProfile: { id: 't1', isActive: false } }),
+      );
+      await expect(strategy.validate({ sub: 'u1', tokenVersion: 0 })).rejects.toThrow(
+        'Account deactivated',
+      );
+    },
+  );
+
+  it('accepts an active trader profile', async () => {
+    const strategy = new JwtStrategy(
+      prismaReturning({ ...baseUser, role: 'TRADER', traderProfile: { id: 't1', isActive: true } }),
+    );
+    const result = await strategy.validate({ sub: 'u1', tokenVersion: 0 });
+    expect(result.traderProfile).toEqual({ id: 't1', isActive: true });
+  });
+});

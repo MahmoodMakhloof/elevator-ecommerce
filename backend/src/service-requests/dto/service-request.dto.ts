@@ -24,6 +24,7 @@ import {
 import { ServiceRequestStatus, ServiceType } from '@prisma/client';
 import { SubmitPaymentReceiptDto } from '../../orders/dto/submit-payment-receipt.dto';
 import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
+import { RECEIPT_URL, RECEIPT_URL_MESSAGE } from '../../upload/files-receipt-url';
 
 export const BUILDING_TYPES = ['RESIDENTIAL', 'COMMERCIAL', 'MEDICAL', 'HOTEL', 'OTHER'] as const;
 export const VISIT_SLOTS = ['MORNING', 'AFTERNOON', 'EVENING'] as const;
@@ -66,8 +67,16 @@ export class CreateServiceRequestDto {
   @ApiPropertyOptional({ enum: VISIT_SLOTS }) @IsOptional() @IsIn(VISIT_SLOTS as unknown as string[]) preferredSlot?: string;
 }
 
-/** Same receipt rule as an order payment receipt. */
-export class ServiceReceiptDto extends SubmitPaymentReceiptDto {}
+/**
+ * Same receipt rule as an order payment receipt, narrowed to a file our own
+ * /upload/receipt produced — anything else could not be authorised by
+ * FilesController and would point staff at an arbitrary external image. The
+ * parent's validators still run; this one only adds to them.
+ */
+export class ServiceReceiptDto extends SubmitPaymentReceiptDto {
+  @Matches(RECEIPT_URL, { message: RECEIPT_URL_MESSAGE })
+  declare receiptUrl: string;
+}
 
 export class DeclineQuoteDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) reason?: string;

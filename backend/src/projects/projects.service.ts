@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { Prisma } from "@prisma/client";
 import { toDecimal, toNumber, sum, gt, scaleToTarget } from "../common/money.util";
 import {
@@ -36,7 +37,10 @@ import {
   maskItemForClient,
   stripAwardedSupplier,
 } from "./project-privacy";
-import { stripInternalCostFields } from "../common/supplier-privacy";
+import {
+  stripInternalCostFields,
+  stripSupplierIdentity,
+} from "../common/supplier-privacy";
 import { resolveItemRef } from "./item-token.util";
 
 /**
@@ -56,7 +60,10 @@ export class ProjectsService {
     private readonly prisma: PrismaService,
     private readonly matchingService: MatchingService,
     private readonly offersService: OffersService,
-    @Optional() private readonly notificationsService?: NotificationsService
+    @Optional() private readonly notificationsService?: NotificationsService,
+    // The storefront's price path. Optional only so hand-built test
+    // instances keep compiling; the module always provides it.
+    @Optional() private readonly pricingEngine?: PricingEngineService
   ) {}
 
   /**
@@ -211,27 +218,37 @@ export class ProjectsService {
       });
 
       if (existingSpec) {
-        const updatedSpec = await this.prisma.projectSpecification.update({
-          where: { id: existingSpec.id },
-          data: {
-            capacityKg: spec.capacityKg,
-            speedMps: spec.speedMps,
-            stops: spec.stops,
-            doorType: spec.doorType,
-            doorOriginPreference: spec.doorOriginPreference,
-            machineType: spec.machineType,
-            machineOriginPreference: spec.machineOriginPreference,
-            controlType: spec.controlType,
-            features: spec.features ?? [],
-            cabinType: spec.cabinType,
-            notes: spec.notes,
-          },
+        // A spec change regenerates the BOM, which invalidates every offer
+        // and any published quote built on it — deleting the BOM cascades
+        // into the offer lines. Route through revertToDraft like every other
+        // BOM edit: under the project lock it re-checks the award, supersedes
+        // the live quote and clears bomConfirmedAt, and the spec write + BOM
+        // wipe commit atomically with that revert.
+        const updatedSpec = await this.revertToDraft(id, async (tx) => {
+          const written = await tx.projectSpecification.update({
+            where: { id: existingSpec.id },
+            data: {
+              capacityKg: spec.capacityKg,
+              speedMps: spec.speedMps,
+              stops: spec.stops,
+              doorType: spec.doorType,
+              doorOriginPreference: spec.doorOriginPreference,
+              machineType: spec.machineType,
+              machineOriginPreference: spec.machineOriginPreference,
+              controlType: spec.controlType,
+              features: spec.features ?? [],
+              cabinType: spec.cabinType,
+              notes: spec.notes,
+            },
+          });
+          await tx.billOfMaterialItem.deleteMany({
+            where: { projectId: id },
+          });
+          return written;
         });
 
-        // Regenerate BOM when spec changes
-        await this.prisma.billOfMaterialItem.deleteMany({
-          where: { projectId: id },
-        });
+        // Regenerate BOM from the new spec (project is DRAFT again, so no
+        // quote can be accepted against the half-built BOM meanwhile).
         await this.generateBomForProject(project, updatedSpec);
       }
     }
@@ -925,6 +942,31 @@ export class ProjectsService {
       ? Math.min(0.25, Math.max(0, rawCommissionRate))
       : 0.03;
 
+    // Customer price per item through the same pricing engine the storefront
+    // uses (commission bands, outlier filtering, verified-supplier filter),
+    // so a part never shows one price here and another on its product page.
+    // Falls back to the flat project markup only when the engine is absent
+    // or cannot price the item.
+    const flatPrice = (item: any) =>
+      item.supplierListings?.length > 0
+        ? Math.min(...item.supplierListings.map((l: any) => l.supplierPrice)) *
+          (1 + commissionRate)
+        : 0;
+    const priceByItem = new Map<string, number>();
+    for (const { item } of itemScoreMap.values()) {
+      let price: number | undefined;
+      if (this.pricingEngine) {
+        try {
+          price = toNumber(
+            (await this.pricingEngine.getItemPrice(item.id, installerId)).finalPrice
+          );
+        } catch {
+          price = 0; // no purchasable listing — same as the storefront
+        }
+      }
+      priceByItem.set(item.id, price ?? flatPrice(item));
+    }
+
     // Convert to array and sort by score
     const result = Array.from(itemScoreMap.values())
       .sort((a, b) => b.maxScore - a.maxScore)
@@ -934,10 +976,7 @@ export class ProjectsService {
         matchingBomCategories: bomCategories,
         // Transform to client-safe format (hide supplier details)
         supplierListings: undefined, // Remove supplier details
-        finalPrice: item.supplierListings?.length > 0
-          ? Math.min(...item.supplierListings.map((l: any) => l.supplierPrice)) *
-            (1 + commissionRate)
-          : 0,
+        finalPrice: priceByItem.get(item.id) ?? 0,
         stockAvailability: {
           totalStock: item.supplierListings?.reduce((sum: number, l: any) => sum + l.stock, 0) || 0,
           lowestLeadTime: item.supplierListings?.length > 0
@@ -1249,15 +1288,24 @@ export class ProjectsService {
     }
 
     // Customer-facing response — the awarded supplier is never revealed,
-    // even at the moment of award (see project-privacy.ts).
-    const orders = createdOrders.map((projectOrder) => ({
-      id: projectOrder.id,
-      orderNumber: projectOrder.orderNumber,
-      total: projectOrder.total,
-      currency: projectOrder.currency,
-      status: projectOrder.status,
-      items: projectOrder.items,
-    }));
+    // even at the moment of award (see project-privacy.ts). The created rows
+    // store SUPPLIER unit/total prices on their lines, so they go through the
+    // same customer view getProjectOrders uses: lines re-priced to what the
+    // customer pays (summing to the published quote), commission and any
+    // supplier identity stripped.
+    const orders = createdOrders.map((projectOrder) => {
+      const view = stripInternalCostFields(
+        stripSupplierIdentity(customerProjectOrderView(projectOrder))
+      );
+      return {
+        id: view.id,
+        orderNumber: view.orderNumber,
+        total: view.total,
+        currency: view.currency,
+        status: view.status,
+        items: view.items,
+      };
+    });
 
     return {
       success: true,

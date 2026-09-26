@@ -330,8 +330,11 @@ export interface RegisterTraderDto extends RegisterDto {
   whatsapp?: string;
 }
 
+/**
+ * The session travels only in the httpOnly cookie; the JSON body carries no
+ * token, so nothing here can read or persist one.
+ */
 export interface AuthResponse {
-  token: string;
   user: User;
   traderProfile?: TraderProfile;
 }

@@ -144,13 +144,20 @@ describe('Reviews (e2e)', () => {
         .expect(404);
     });
 
-    it("400 IDOR: cannot review another user's order", async () => {
-      const res = await http()
+    it("404 IDOR: another user's order answers like a missing one", async () => {
+      await http()
         .post(`${P}/reviews`)
         .set(auth(customer2))
         .send({ rating: 5, orderId: soloOrderId })
-        .expect(400);
-      expect(res.body.message).toMatch(/own orders/i);
+        .expect(404);
+    });
+
+    it('403: only customers can post reviews', async () => {
+      await http()
+        .post(`${P}/reviews`)
+        .set(auth(admin))
+        .send({ rating: 5, orderId: soloOrderId })
+        .expect(403);
     });
 
     it('400: cannot review an order that is not DELIVERED', async () => {
@@ -288,16 +295,22 @@ describe('Reviews (e2e)', () => {
       expect(profile!.rating).toBeCloseTo(5);
     });
 
-    it('201 (real rule): a review WITHOUT orderId is accepted with no purchase verification', async () => {
-      const res = await http()
+    it('400: an item review needs a DELIVERED order containing that item', async () => {
+      await http()
         .post(`${P}/reviews`)
         .set(auth(customer2))
         .send({ rating: 2, itemId, comment: 'never bought this' })
-        .expect(201);
-      expect(res.body.itemId).toBe(itemId);
-      expect(res.body.orderId).toBeNull();
-      const db = await getPrisma(app).review.findUnique({ where: { id: res.body.id } });
-      expect(db!.isVerified).toBe(false);
+        .expect(400);
+      const count = await getPrisma(app).review.count({ where: { userId: customer2.id, itemId } });
+      expect(count).toBe(0);
+    });
+
+    it('400: a comment longer than 2000 characters is rejected', async () => {
+      await http()
+        .post(`${P}/reviews`)
+        .set(auth(customer1))
+        .send({ rating: 4, itemId, comment: 'x'.repeat(2001) })
+        .expect(400);
     });
 
     it('400: a traderId-only body (no orderId, no itemId) is rejected by the whitelist', async () => {

@@ -31,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MontraLogo } from "@/components/brand/MontraLogo";
+import { toast } from "react-hot-toast";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";
@@ -159,9 +160,10 @@ export function Header() {
     ? items.reduce((count, cartItem) => count + cartItem.quantity, 0)
     : 0;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    const serverEnded = logout();
     router.push("/");
+    if (!(await serverEnded)) toast.error(t.nav.logoutServerFailed);
   };
 
   const isActive = (href: string) =>

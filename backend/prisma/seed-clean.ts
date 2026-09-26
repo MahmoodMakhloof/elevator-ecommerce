@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { assertNotProductionSeed } from './seed-guard';
 
 const prisma = new PrismaClient();
 
@@ -17,6 +18,8 @@ const prisma = new PrismaClient();
  *   npm run prisma:seed:clean
  */
 async function main() {
+  assertNotProductionSeed('prisma/seed-clean.ts', 'deletes EVERY row in the database');
+
   console.log("🧹 Starting database cleanup...");
   console.log("⚠️  WARNING: This will delete ALL data from the database!\n");
 

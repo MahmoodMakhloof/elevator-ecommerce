@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from "class-validator";
 
 export enum DeliveryFailureReason {
   CLIENT_NOT_AVAILABLE = "CLIENT_NOT_AVAILABLE",
@@ -28,5 +28,6 @@ export class ReportDeliveryFailureDto {
   })
   @IsString()
   @IsOptional()
+  @MaxLength(1000)
   notes?: string;
 }

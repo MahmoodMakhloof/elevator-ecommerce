@@ -15,8 +15,8 @@ and remediation in **`SECURITY_INCIDENT_20260720.md`**.
 
 Already done for you: malware removed, Next.js/React patched, C2 IPs firewalled,
 SSH set to key-only, MySQL + JWT secrets rotated, reinfection tripwire and daily
-DB backups installed, `ADMIN_BASIC_AUTH_*` set (user `montra-admin`, password in
-the VPS `.env`).
+DB backups installed, `ADMIN_BASIC_AUTH_*` set (username and password live only
+in the VPS `.env`; never write them in the repo).
 
 Still needs you:
 - [ ] `docker rm -f elevator-landing` — unused orphan container, still infected.
@@ -59,7 +59,7 @@ production it returns 503 until these are set. Without them the admin panel
 will be down after the next deploy.
 
 **Do:** on the VPS, in both compose directories
-(`/var/www/elevator-ecommerce-prod` and `-test`), add to `.env`:
+(`/var/www/elevator-ecommerce` and `/var/www/elevator-ecommerce-test`), add to `.env`:
 
 ```bash
 ADMIN_BASIC_AUTH_USER=<pick-a-username>

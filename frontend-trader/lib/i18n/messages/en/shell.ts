@@ -18,6 +18,8 @@ export const shell: typeof Ar = {
   notifications: "Notifications",
   logout: "Sign out",
   loggedOut: "You've signed out",
+  logoutServerFailed:
+    "You're signed out on this device, but the server couldn't be reached to end the session. It may still be active — sign out again once you're back online.",
   mainNav: "Main navigation",
   account: "Account",
   skipToContent: "Skip to content",

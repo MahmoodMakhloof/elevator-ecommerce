@@ -523,26 +523,21 @@ export class TraderLedgerService {
 
     // CSV rows
     const rows = entries.map((entry) => {
-      const escapeCSV = (value: any) => {
-        if (value === null || value === undefined) return '';
-        const str = String(value);
-        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
-
+      // Amounts are numbers we format ourselves (a leading '-' is a real
+      // sign, so they skip the formula guard); every free-text cell goes
+      // through escapeCsvCell.
+      const num = (value: { toFixed(d: number): string }) => value.toFixed(2);
       return [
-        new Date(entry.createdAt).toISOString(),
-        entry.entryType,
-        entry.amount.toFixed(2),
-        entry.balanceBefore.toFixed(2),
-        entry.balanceAfter.toFixed(2),
-        entry.description || '',
-        entry.commissionRecord?.subOrderId || '',
-        entry.commissionRecord?.subOrder?.orderId || '',
-        entry.invoice?.invoiceNumber || '',
-      ].map(escapeCSV).join(',');
+        escapeCsvCell(new Date(entry.createdAt).toISOString()),
+        escapeCsvCell(entry.entryType),
+        num(entry.amount),
+        num(entry.balanceBefore),
+        num(entry.balanceAfter),
+        escapeCsvCell(entry.description || ''),
+        escapeCsvCell(entry.commissionRecord?.subOrderId || ''),
+        escapeCsvCell(entry.commissionRecord?.subOrder?.orderId || ''),
+        escapeCsvCell(entry.invoice?.invoiceNumber || ''),
+      ].join(',');
     });
 
     return [headers.join(','), ...rows].join('\n');
@@ -789,4 +784,18 @@ export class TraderLedgerService {
 
     return { entries, total, page: Math.max(page || 1, 1), limit: take, totalPages: Math.ceil(total / take) };
   }
+}
+
+/**
+ * Escape one free-text CSV cell. A cell a spreadsheet would read as a formula
+ * (leading = + - @ tab or CR) is prefixed with a single quote so opening the
+ * export never executes it (CSV/formula injection); then standard RFC 4180
+ * quoting applies.
+ */
+export function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+  return str;
 }

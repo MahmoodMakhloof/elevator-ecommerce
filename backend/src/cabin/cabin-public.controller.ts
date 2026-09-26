@@ -77,8 +77,10 @@ export class CabinPublicController {
   // manufacturer-blind `/cabin/catalog`), so it follows its siblings rather
   // than losing the identity block that admin's own tooling reads.
   //
-  // `POST manufacturers/:id/quote` genuinely carries no identity — it
-  // resolves the manufacturer only to price the design — and stays public.
+  // `POST manufacturers/:id/quote` joined them on 2026-09-25: it carries no
+  // identity, but it returns the factory's manufacturerPrice, the platform
+  // markup and the commission rate — the internal cost split the
+  // manufacturer-blind `/cabin/quote` above exists to hide. No frontend calls it.
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiBearerAuth()
@@ -108,9 +110,11 @@ export class CabinPublicController {
     return this.catalogService.getCatalog(id);
   }
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
   @Post('manufacturers/:id/quote')
-  @ApiOperation({ summary: 'Authoritative price quote for a design against a manufacturer' })
+  @ApiOperation({ summary: 'Price quote for a design against one manufacturer (admin only, legacy)' })
   quote(@Param('id', ParseUUIDPipe) id: string, @Body() dto: QuoteCabinDto) {
     return this.pricingService.quote(id, dto);
   }

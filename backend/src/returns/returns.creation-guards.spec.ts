@@ -67,6 +67,8 @@ describe("ReturnsService creation guards", () => {
           user: { id: userId, name: "Customer" },
         })),
       },
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn(async (cb: any) => cb(prisma)),
       systemSetting: {
         findUnique: jest.fn().mockResolvedValue({ value: "14" }),
       },
@@ -172,5 +174,72 @@ describe("ReturnsService creation guards", () => {
         items: [{ orderItemId: "oi-1", quantity: 3 }],
       })
     ).resolves.toBeDefined();
+  });
+
+  it("CRITICAL: rejects duplicate order-item lines in one request", async () => {
+    await expect(
+      service.createReturnRequest(userId, {
+        orderId,
+        reason: "Defective",
+        items: [
+          { orderItemId: "oi-1", quantity: 3 },
+          { orderItemId: "oi-1", quantity: 3 },
+        ],
+      })
+    ).rejects.toThrow(/more than once/);
+    expect(prisma.returnRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("CRITICAL: checks remaining quantity under an order row lock", async () => {
+    await service.createReturnRequest(userId, {
+      orderId,
+      reason: "Defective",
+      items: [{ orderItemId: "oi-1", quantity: 1 }],
+    });
+    expect(prisma.$transaction).toHaveBeenCalled();
+    const locked = prisma.$queryRaw.mock.calls.some((call: any) => {
+      const sql = String(call[0] || "").toLowerCase();
+      return sql.includes("for update") && sql.includes("orders");
+    });
+    expect(locked).toBe(true);
+  });
+
+  it("HIGH: rejects an exchange quantity above the returned quantity", async () => {
+    await expect(
+      service.createReturnRequest(userId, {
+        orderId,
+        reason: "Defective",
+        items: [
+          { orderItemId: "oi-1", quantity: 1, exchangeItemId: "item-1", exchangeQuantity: 4 },
+        ],
+      })
+    ).rejects.toThrow(/Exchange quantity cannot exceed/);
+  });
+
+  it("HIGH: the customer response carries no supplier identity, cost or notes", async () => {
+    prisma.returnRequest.create.mockImplementation(async (args: any) => ({
+      id: "ret-1",
+      ...args.data,
+      notes: "supplier says customer broke it",
+      order: {
+        traderId: "trader-1",
+        adminMargin: 20,
+        internalSupplierPrice: 80,
+        orderItems: [{ id: "oi-1", internalSupplierPrice: 80, adminMargin: 20, reservedSupplierId: "trader-1" }],
+      },
+      returnItems: [{ orderItem: { id: "oi-1", internalSupplierPrice: 80, reservedSupplierId: "trader-1" } }],
+      trader: { user: { id: "trader-user-1", name: "Trader", email: "t@x.com" } },
+      user: { id: userId, name: "Customer" },
+    }));
+    const res = await service.createReturnRequest(userId, {
+      orderId,
+      reason: "Defective",
+      items: [{ orderItemId: "oi-1", quantity: 1 }],
+    });
+    const json = JSON.stringify(res);
+    for (const key of ["traderId", "trader", "internalSupplierPrice", "adminMargin", "reservedSupplierId"]) {
+      expect(json).not.toContain(`"${key}"`);
+    }
+    expect(json).not.toContain("supplier says");
   });
 });

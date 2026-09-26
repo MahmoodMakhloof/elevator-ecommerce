@@ -6,6 +6,11 @@ import {
   IsString,
   IsArray,
   IsIn,
+  IsInt,
+  Min,
+  Max,
+  ArrayMinSize,
+  ArrayMaxSize,
   ValidateNested,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
@@ -17,19 +22,29 @@ export enum PaymentMethodEnum {
   BANK_TRANSFER = "BANK_TRANSFER",
 }
 
+/** Upper bound on a single order line — far above any real elevator-parts
+ *  order, low enough that quantity × price can never overflow or be abused. */
+export const MAX_ORDER_LINE_QUANTITY = 10000;
+/** Upper bound on distinct lines per order. */
+export const MAX_ORDER_LINES = 100;
+
 class OrderItemDto {
   @ApiProperty({ example: "uuid-here", description: "Item ID" })
   @IsString()
   itemId: string;
 
   @ApiProperty({ example: 2 })
-  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_ORDER_LINE_QUANTITY)
   quantity: number;
 }
 
 export class CreateOrderDto {
   @ApiProperty({ example: [{ productId: "uuid", quantity: 2 }] })
   @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_ORDER_LINES)
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items: OrderItemDto[];

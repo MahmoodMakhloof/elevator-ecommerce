@@ -224,9 +224,10 @@ describe('Cabin manufacturer (e2e)', () => {
       const pmActor = await createActor(app, 'CABIN_MANUFACTURER');
       const pm = await attachCatalog(prisma, pmActor.traderProfileId!);
 
-      // Baseline public quote == pinned total.
+      // Baseline quote (admin-only legacy route) == pinned total.
       const before = await http()
         .post(`${P}/cabin/manufacturers/${pm.manufacturerId}/quote`)
+        .set(auth(admin))
         .send(quoteBodyFor(pm))
         .expect(201);
       expect(before.body.total).toBe(PINNED.total); // 21883.75
@@ -238,10 +239,11 @@ describe('Cabin manufacturer (e2e)', () => {
         .send({ basePrice: 15000 })
         .expect(200);
 
-      // Re-price as the public client: manufacturerPrice = 21350 + 5000 = 26350,
+      // Re-price via the admin legacy route: manufacturerPrice = 21350 + 5000 = 26350,
       // markup = round2(26350 * 0.04) = 1054, total = 27404.
       const after = await http()
         .post(`${P}/cabin/manufacturers/${pm.manufacturerId}/quote`)
+        .set(auth(admin))
         .send(quoteBodyFor(pm))
         .expect(201);
       expect(after.body.manufacturerPrice).toBe(26350);

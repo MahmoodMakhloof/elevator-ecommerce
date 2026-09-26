@@ -19,15 +19,16 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  *   GET  /cabin/manufacturers               (admin only, 2026-09-21 — was public)
  *   GET  /cabin/manufacturers/:id           (admin only, 2026-09-21 — was public)
  *   GET  /cabin/manufacturers/:id/catalog   (admin only, 2026-09-22 — was public)
- *   POST /cabin/manufacturers/:id/quote     (authoritative price, still public)
+ *   POST /cabin/manufacturers/:id/quote     (admin only, 2026-09-25 — was public)
  *
  * The GET-manufacturer routes returned the manufacturer's full identity
  * (companyName, logo, city, governorate) to anyone, unauthenticated — the
  * same disintermediation leak Task 1 closed on GET /traders. Locked to
  * ADMIN the same way (see supplier-anonymity.e2e-spec.ts). The catalog
  * route embeds that same identity block beside the materials, so it was
- * locked down with them (2026-09-22). Only the quote route is identity-free
- * and stays public. We seed minimal Cabin* rows via prisma directly (NOT
+ * locked down with them (2026-09-22). The quote route carries no identity but
+ * returns manufacturerPrice/platformMarkup/commissionRate, so it followed
+ * (2026-09-25). We seed minimal Cabin* rows via prisma directly (NOT
  * the full seed-cabin.ts).
  */
 describe('Cabin public (e2e)', () => {
@@ -165,9 +166,25 @@ describe('Cabin public (e2e)', () => {
   // ---------------- POST /cabin/manufacturers/:id/quote ----------------
 
   describe('POST /cabin/manufacturers/:id/quote', () => {
+    it('401 without a token (the internal cost split is admin-only)', async () => {
+      await http()
+        .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
+        .send(validQuoteBody(mfg))
+        .expect(401);
+    });
+
+    it('403 for a customer', async () => {
+      await http()
+        .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
+        .set(auth(customer))
+        .send(validQuoteBody(mfg))
+        .expect(403);
+    });
+
     it('400: id not a UUID', async () => {
       await http()
         .post(`${P}/cabin/manufacturers/not-a-uuid/quote`)
+        .set(auth(admin))
         .send(validQuoteBody(mfg))
         .expect(400);
     });
@@ -175,6 +192,7 @@ describe('Cabin public (e2e)', () => {
     it('400: invalid body (doorPlacements not an array)', async () => {
       await http()
         .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
+        .set(auth(admin))
         .send({ ...validQuoteBody(mfg), doorPlacements: 'nope' })
         .expect(400);
     });
@@ -182,6 +200,7 @@ describe('Cabin public (e2e)', () => {
     it('404: unknown manufacturer', async () => {
       await http()
         .post(`${P}/cabin/manufacturers/${NIL}/quote`)
+        .set(auth(admin))
         .send(validQuoteBody(mfg))
         .expect(404);
     });
@@ -189,13 +208,15 @@ describe('Cabin public (e2e)', () => {
     it('400: dimensions out of the manufacturer bounds', async () => {
       await http()
         .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
+        .set(auth(admin))
         .send({ ...validQuoteBody(mfg), widthMm: 100 })
         .expect(400);
     });
 
-    it('returns the authoritative price (no token) — exact pinned number', async () => {
+    it('returns the authoritative price to an admin — exact pinned number', async () => {
       const res = await http()
         .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
+        .set(auth(admin))
         .send(validQuoteBody(mfg))
         .expect(201);
 
@@ -218,6 +239,7 @@ describe('Cabin public (e2e)', () => {
       const other = await seedCabinManufacturer(prisma, { companyName: 'Other Cabins' });
       await http()
         .post(`${P}/cabin/manufacturers/${mfg.manufacturerId}/quote`)
+        .set(auth(admin))
         .send({ ...validQuoteBody(mfg), wallMaterialId: other.wallMaterialId })
         .expect(400);
     });

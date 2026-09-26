@@ -48,7 +48,7 @@ describe("ReturnsService admin control", () => {
           id: "ri-1",
           orderItemId: "oi-1",
           quantity: 2,
-          orderItem: { id: "oi-1", itemId: "item-1", price: 100 },
+          orderItem: { id: "oi-1", itemId: "item-1", price: 100, quantity: 5 },
         },
       ],
       // Refunds only return money the customer actually paid.
@@ -70,6 +70,7 @@ describe("ReturnsService admin control", () => {
       customerWallet: {
         upsert: jest.fn().mockResolvedValue({ id: "wallet-1", userId: customerId }),
       },
+      returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn(),
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
     };

@@ -15,14 +15,22 @@
 # compose project name, which is what keeps these volumes separate from prod —
 # never rename it, or staging will adopt a fresh empty database).
 
+# Hardening (security audit 2026-09-25) mirrors docker-compose.yml: mysql and
+# redis sit on an internal-only network, every service gets no-new-privileges +
+# pids/CPU limits, and the node apps drop all capabilities.
+
 name: elevator-test
 
 services:
   mysql:
-    image: mysql:8.0
+    image: mysql:8.0.46
     container_name: elevator-test-mysql
     restart: unless-stopped
     mem_limit: 768m
+    cpus: ${MYSQL_CPUS:-1.0}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:
@@ -36,7 +44,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
-      - elevator-test-network
+      - elevator-test-data
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
@@ -45,22 +53,29 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine3.21
     container_name: elevator-test-redis
     restart: unless-stopped
     mem_limit: 128m
+    cpus: ${REDIS_CPUS:-0.25}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-    command: redis-server --appendonly yes
+    environment:
+      # Optional, URL-safe (openssl rand -hex 32). See docker-compose.yml.
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]
     volumes:
       - redis_data:/data
     networks:
-      - elevator-test-network
+      - elevator-test-data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "[ -n \"$$REDIS_PASSWORD\" ] && export REDISCLI_AUTH=\"$$REDIS_PASSWORD\"; redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -71,6 +86,12 @@ services:
     container_name: elevator-test-backend
     restart: unless-stopped
     mem_limit: 1g
+    cpus: ${BACKEND_CPUS:-1.0}
+    pids_limit: 1024
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging:
       driver: json-file
       options:
@@ -78,7 +99,7 @@ services:
         max-file: "3"
     environment:
       DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
       JWT_SECRET: ${JWT_SECRET}
       # Required: OpenAiLlmService throws at construction if unset.
       OPENAI_API_KEY: ${OPENAI_API_KEY}
@@ -96,6 +117,7 @@ services:
         condition: service_healthy
     networks:
       - elevator-test-network
+      - elevator-test-data
       - edge
     volumes:
       - uploads_data:/app/uploads
@@ -113,6 +135,12 @@ services:
     container_name: elevator-test-client
     restart: unless-stopped
     mem_limit: 512m
+    cpus: ${FRONTEND_CPUS:-0.5}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging:
       driver: json-file
       options:
@@ -139,6 +167,12 @@ services:
     container_name: elevator-test-trader
     restart: unless-stopped
     mem_limit: 512m
+    cpus: ${FRONTEND_CPUS:-0.5}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging:
       driver: json-file
       options:
@@ -165,6 +199,12 @@ services:
     container_name: elevator-test-admin
     restart: unless-stopped
     mem_limit: 512m
+    cpus: ${FRONTEND_CPUS:-0.5}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging:
       driver: json-file
       options:
@@ -200,9 +240,14 @@ volumes:
     driver: local
 
 networks:
-  # Internal to staging: mysql/redis are reachable only from staging services.
+  # Staging app network (backend + frontends). Name/settings unchanged so the
+  # live network is reused as-is.
   elevator-test-network:
     driver: bridge
+  # mysql/redis: internal (no internet), shared only with the backend.
+  elevator-test-data:
+    driver: bridge
+    internal: true
   # Shared with production solely so the production nginx can proxy test.* into
   # this stack. Created once, out of band:
   #   docker network create montra-edge

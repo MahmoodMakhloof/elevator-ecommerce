@@ -28,14 +28,26 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import {
   clearSessionCookie,
+  extractSession,
   setSessionCookie,
 } from '../common/auth/session-cookie';
 
 /**
- * Credential endpoints are the brute-force surface: there is no account
- * lockout and no CAPTCHA, so the app-wide ThrottlerGuard default
- * (RATE_LIMIT_LIMIT, 100/min/IP) would allow ~6,000 login attempts an hour
- * from a single address. These routes get their own, far tighter budget.
+ * The session travels only in the httpOnly cookie; echoing the JWT in the JSON
+ * body hands it to any script that can read the response (XSS), which is the
+ * whole thing httpOnly exists to prevent. No front-end reads it.
+ */
+function withoutToken<T extends { token?: string }>(result: T): Omit<T, 'token'> {
+  const { token, ...rest } = result;
+  return rest;
+}
+
+/**
+ * Credential endpoints are the brute-force surface: there is no CAPTCHA, so
+ * the app-wide ThrottlerGuard default (RATE_LIMIT_LIMIT, 100/min/IP) would
+ * allow ~6,000 login attempts an hour from a single address. These routes get
+ * their own, far tighter per-IP budget; login additionally has a per-account
+ * lockout (LoginLockoutService) for guesses spread across many IPs.
  *
  * Env-overridable the same way ORDER_CREATE_RATE_LIMIT is, so ops can tune it
  * and the e2e suite — which signs hundreds of actors in — can raise it.
@@ -65,7 +77,7 @@ export class AuthController {
   ) {
     const result = await this.authService.register(dto);
     setSessionCookie(req, res, result.token);
-    return result;
+    return withoutToken(result);
   }
 
   // Suppliers and manufacturers are onboarded BY an admin — the trader portal
@@ -84,7 +96,7 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'Caller is not an admin' })
   @ApiResponse({ status: 409, description: 'User already exists' })
   async registerTrader(@Body() dto: RegisterTraderDto) {
-    return this.authService.registerTrader(dto);
+    return withoutToken(await this.authService.registerTrader(dto));
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -96,7 +108,7 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'Caller is not an admin' })
   @ApiResponse({ status: 409, description: 'User already exists' })
   async registerCabinManufacturer(@Body() dto: RegisterTraderDto) {
-    return this.authService.registerCabinManufacturer(dto);
+    return withoutToken(await this.authService.registerCabinManufacturer(dto));
   }
 
   @Public()
@@ -113,7 +125,7 @@ export class AuthController {
   ) {
     const result = await this.authService.login(dto);
     setSessionCookie(req, res, result.token);
-    return result;
+    return withoutToken(result);
   }
 
   @Public()
@@ -125,6 +137,10 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    // Revoke server-side too: a copied/stolen token must not survive logout.
+    // tokenVersion is per user, so this also signs out the user's other
+    // sessions (other browsers/devices) — accepted trade-off.
+    await this.authService.revokeSessions(extractSession(req)?.token);
     clearSessionCookie(req, res);
     return { message: 'Logged out successfully' };
   }
@@ -145,8 +161,17 @@ export class AuthController {
   @ApiOperation({ summary: 'Update current user profile' })
   @ApiResponse({ status: 200, description: 'User updated successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async updateMe(@CurrentUser() user: any, @Body() dto: UpdateUserDto) {
-    return this.authService.updateUser(user.id, dto);
+  async updateMe(
+    @CurrentUser() user: any,
+    @Body() dto: UpdateUserDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.updateUser(user.id, dto);
+    // An email change bumps tokenVersion (revoking every session); hand the
+    // caller a replacement cookie so they stay signed in on this device.
+    if (result.token) setSessionCookie(req, res, result.token);
+    return result.user;
   }
 
   @Patch('change-password')
@@ -167,7 +192,7 @@ export class AuthController {
     // caller is holding. Hand them the replacement in the same response or
     // their very next request 401s and they get bounced to /login.
     setSessionCookie(req, res, result.token);
-    return result;
+    return withoutToken(result);
   }
 
   @Public()

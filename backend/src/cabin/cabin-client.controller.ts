@@ -110,6 +110,11 @@ export class CabinClientController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SubmitDepositReceiptDto,
   ) {
-    return this.escrowService.submitReceipt(user.id, id, dto.receiptUrl, dto.reference);
+    // The raw row carries the factory chain and internal costs — answer with the
+    // same customer view GET orders/:id returns (the page swaps it in wholesale).
+    return this.escrowService
+      .submitReceipt(user.id, id, dto.receiptUrl, dto.reference)
+      .then(() => this.ordersService.getMyOrder(user.id, id))
+      .then(toCustomerCabinOrderView);
   }
 }

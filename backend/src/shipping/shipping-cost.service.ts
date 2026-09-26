@@ -280,6 +280,54 @@ export class ShippingCostService {
   }
 
   /**
+   * Who may read an order's / sub-order's shipping cost: ADMIN, the customer
+   * who owns the order, or the supplier assigned to it (for an order: to any
+   * of its sub-orders). Everyone else — including an unlisted role — gets the
+   * same 404 as a missing id, so the endpoint does not confirm existence.
+   */
+  async assertShippingAccess(
+    target: { orderId?: string; subOrderId?: string },
+    user: { id: string; role: string } | undefined,
+  ): Promise<void> {
+    const notFound = () =>
+      new NotFoundException(
+        target.subOrderId
+          ? `SubOrder with ID ${target.subOrderId} not found`
+          : `Order with ID ${target.orderId} not found`,
+      );
+    if (!user?.id) throw notFound();
+    if (user.role === 'ADMIN') return;
+
+    const owner = target.subOrderId
+      ? await this.prisma.subOrder.findUnique({
+          where: { id: target.subOrderId },
+          select: { traderId: true, order: { select: { userId: true } } },
+        })
+      : await this.prisma.order.findUnique({
+          where: { id: target.orderId },
+          select: { userId: true, subOrders: { select: { traderId: true } } },
+        });
+    if (!owner) throw notFound();
+
+    if (user.role === 'CUSTOMER') {
+      const ownerId = 'order' in owner ? owner.order?.userId : (owner as any).userId;
+      if (ownerId === user.id) return;
+      throw notFound();
+    }
+    if (user.role === 'TRADER') {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { userId: user.id },
+        select: { id: true },
+      });
+      const assigned = 'traderId' in owner
+        ? [owner.traderId]
+        : ((owner as any).subOrders ?? []).map((so: any) => so.traderId);
+      if (trader && assigned.includes(trader.id)) return;
+    }
+    throw notFound();
+  }
+
+  /**
    * Calculate shipping cost for a suborder based on its items and sections
    */
   async calculateSubOrderShippingCost(

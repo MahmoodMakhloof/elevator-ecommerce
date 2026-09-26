@@ -50,6 +50,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "react-hot-toast";
 
 const navigation = [
   { name: "عربون طلبات الأصناف", href: "/dashboard/order-deposits", icon: Receipt, key: "order-deposits" },
@@ -346,9 +347,14 @@ export default function DashboardLayout({
     (item: any) => !item.superAdminOnly || isSuperAdmin(),
   );
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    const serverEnded = logout();
     router.push("/login");
+    if (!(await serverEnded)) {
+      toast.error(
+        "تم تسجيل خروجك من هذا الجهاز، لكن تعذر الوصول إلى الخادم لإنهاء الجلسة. قد تظل الجلسة نشطة — أعد تسجيل الخروج عند عودة الاتصال.",
+      );
+    }
   };
 
   return (

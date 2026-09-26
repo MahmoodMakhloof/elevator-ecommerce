@@ -1,5 +1,11 @@
 # 🔐 Test Credentials
 
+> **WARNING: never use these in production.** The seeded `Admin@123` admin (and
+> every other password below) is a public, well-known default for local
+> development only. Production must never be seeded with it; if it ever was,
+> change that account's password immediately (see `USER_ACTIONS.md`, security
+> audit 2026-09-25).
+
 ## Admin Accounts
 
 ### Main Admin
