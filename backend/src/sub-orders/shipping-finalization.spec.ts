@@ -2,46 +2,61 @@ import { SubOrdersService } from "./sub-orders.service";
 import { toDecimal } from "../common/money.util";
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 describe("Shipping finalization", () => {
-  const parent = {
-    id: "order",
-    userId: "customer",
-    user: { id: "customer" },
-    orderNumber: "ORD",
-    destinationSectionId: "cairo",
-    total: toDecimal(1675),
-    shippingCost: toDecimal(100),
-    paymentMethod: "CASH_ON_DELIVERY",
-  };
+  // Goods are 1,575; the order's standing shipping is 800 (the ceiling a
+  // supplier's shipment-size choice may not push past), so total = 2,375.
+  // This sub-order carries 550 of it, another live sub-order carries 250.
+  let parent: any;
+  let subShipping: Record<string, any>;
   let prisma: any;
   let shipping: any;
   let notifications: any;
+  let activityLogs: any;
   let service: SubOrdersService;
   beforeEach(() => {
+    parent = {
+      id: "order",
+      userId: "customer",
+      user: { id: "customer" },
+      orderNumber: "ORD",
+      destinationSectionId: "cairo",
+      total: toDecimal(2375),
+      shippingCost: toDecimal(800),
+      paymentMethod: "CASH_ON_DELIVERY",
+      paymentStatus: "PENDING",
+      depositStatus: "NOT_REQUIRED",
+    };
+    subShipping = { sub: toDecimal(550), other: toDecimal(250) };
     prisma = {
       subOrder: {
         findUnique: jest
           .fn()
-          .mockResolvedValue({
-            id: "sub",
-            orderId: "order",
-            traderId: "trader",
-            status: "ASSIGNED",
-            sourceSectionId: "giza",
-            order: parent,
-          }),
+          .mockImplementation(() =>
+            Promise.resolve({
+              id: "sub",
+              orderId: "order",
+              traderId: "trader",
+              status: "ASSIGNED",
+              sourceSectionId: "giza",
+              shippingCost: subShipping.sub,
+              order: parent,
+            }),
+          ),
         // Guarded status claim: one row moved unless a test says otherwise.
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        update: jest
-          .fn()
-          .mockImplementation(({ data }) =>
-            Promise.resolve({ id: "sub", order: { ...parent }, ...data }),
+        update: jest.fn().mockImplementation(({ data }) => {
+          if (data.shippingCost !== undefined) {
+            subShipping.sub = toDecimal(data.shippingCost);
+          }
+          return Promise.resolve({ id: "sub", order: { ...parent }, ...data });
+        }),
+        // Live sub-orders of the order, honouring an `id: { not }` filter.
+        findMany: jest.fn().mockImplementation(({ where }: any) =>
+          Promise.resolve(
+            Object.entries(subShipping)
+              .filter(([id]) => id !== where?.id?.not)
+              .map(([id, shippingCost]) => ({ id, shippingCost })),
           ),
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            { shippingCost: toDecimal(500) },
-            { shippingCost: toDecimal(250) },
-          ]),
+        ),
       },
       subOrderItem: {
         findMany: jest
@@ -51,7 +66,7 @@ describe("Shipping finalization", () => {
           ]),
       },
       order: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue(parent),
+        findUniqueOrThrow: jest.fn().mockImplementation(() => Promise.resolve(parent)),
         update: jest.fn(),
       },
       invoice: {
@@ -61,7 +76,7 @@ describe("Shipping finalization", () => {
             id: "invoice",
             items: [
               { name: "منتج", lineTotal: 1575 },
-              { name: "الشحن", lineTotal: 100 },
+              { name: "الشحن", lineTotal: 800 },
             ],
           },
         ]),
@@ -80,10 +95,11 @@ describe("Shipping finalization", () => {
       notifySubOrderStatusChanged: jest.fn(),
       create: jest.fn(),
     };
+    activityLogs = { logSubOrderStatusChanged: jest.fn(), create: jest.fn() };
     service = new SubOrdersService(
       prisma,
       notifications as any,
-      { logSubOrderStatusChanged: jest.fn() } as any,
+      activityLogs as any,
       {} as any,
       shipping,
       {} as any,
@@ -94,7 +110,7 @@ describe("Shipping finalization", () => {
       .spyOn(service as any, "updateOrderStatusBasedOnSubOrders")
       .mockResolvedValue(undefined);
   });
-  it("replaces the estimate and updates invoice shipping once in the same transaction", async () => {
+  it("within the estimate: replaces the estimate and updates invoice shipping once in the same transaction", async () => {
     await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
       shippingClass: "MEDIUM",
     });
@@ -132,7 +148,7 @@ describe("Shipping finalization", () => {
         userId: "customer",
         metadata: expect.objectContaining({
           orderId: "order",
-          previousTotal: 1675,
+          previousTotal: 2375,
           newTotal: 2325,
         }),
       }),
@@ -140,13 +156,9 @@ describe("Shipping finalization", () => {
   });
 
   it("stays quiet when the estimate turned out to be exact", async () => {
-    // Two shipments of 50 = 100, the same as the estimate already on the order.
-    prisma.subOrder.findMany.mockResolvedValue([
-      { shippingCost: toDecimal(50) },
-      { shippingCost: toDecimal(50) },
-    ]);
+    // 550 + 250 = 800, the same as the estimate already on the order.
     shipping.calculateClassShippingCost.mockResolvedValue({
-      cost: 50,
+      cost: 550,
       shippingClass: "MEDIUM",
     });
 
@@ -205,5 +217,165 @@ describe("Shipping finalization", () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(shipping.calculateClassShippingCost).not.toHaveBeenCalled();
     expect(prisma.subOrder.update).not.toHaveBeenCalled();
+  });
+
+  /**
+   * M7 — owner decision: "The shipping class can't raise a paid order's total
+   * or go above the checkout estimate without admin approval."
+   *
+   * The supplier's class is kept for logistics, but the customer-facing
+   * shipping is clamped so the order's shipping never passes the figure the
+   * customer was quoted (and, for money already in hand, the total never
+   * rises). The uncapped figure is recorded and admins are alerted.
+   */
+  describe("supplier-chosen class cannot raise what the customer pays", () => {
+    const adminAlert = () =>
+      notifications.create.mock.calls
+        .map((call: any[]) => call[0])
+        .find((n: any) => !n.userId && n.metadata?.reason === "SHIPPING_CLASS_CAPPED");
+
+    it("paid order + pricier class: total unchanged, class kept, admins alerted", async () => {
+      parent.paymentStatus = "PAID";
+      // Standing shipping 750 (500 + 250), total 2,325; supplier picks LARGE = 700.
+      parent.shippingCost = toDecimal(750);
+      parent.total = toDecimal(2325);
+      subShipping.sub = toDecimal(500);
+      shipping.calculateClassShippingCost.mockResolvedValue({ cost: 700, shippingClass: "LARGE" });
+
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "LARGE",
+      });
+
+      const data = prisma.subOrder.update.mock.calls[0][0].data;
+      expect(data.shippingClass).toBe("LARGE");
+      expect(data.shippingCost).toBe(500);
+      expect(prisma.order.update).toHaveBeenCalledWith({
+        where: { id: "order" },
+        data: { shippingCost: 750, total: 2325 },
+      });
+      // The customer is not told anything moved, because it did not.
+      expect(
+        notifications.create.mock.calls.some((c: any[]) => c[0].userId === "customer"),
+      ).toBe(false);
+      expect(adminAlert()).toEqual(
+        expect.objectContaining({
+          type: "SYSTEM_ALERT",
+          metadata: expect.objectContaining({
+            orderId: "order",
+            subOrderId: "sub",
+            shippingClass: "LARGE",
+            requestedShippingCost: 700,
+            chargedShippingCost: 500,
+            uncoveredShippingCost: 200,
+            paymentLocked: true,
+          }),
+        }),
+      );
+      expect(activityLogs.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: "subOrder",
+          entityId: "sub",
+          action: "shipping_class_capped",
+          metadata: expect.objectContaining({ requestedShippingCost: 700, chargedShippingCost: 500 }),
+        }),
+      );
+    });
+
+    it("confirmed deposit + pricier class: total unchanged", async () => {
+      parent.depositStatus = "CONFIRMED";
+      parent.shippingCost = toDecimal(750);
+      parent.total = toDecimal(2325);
+      subShipping.sub = toDecimal(500);
+      shipping.calculateClassShippingCost.mockResolvedValue({ cost: 900, shippingClass: "LARGE" });
+
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "LARGE",
+      });
+
+      expect(prisma.order.update).toHaveBeenCalledWith({
+        where: { id: "order" },
+        data: { shippingCost: 750, total: 2325 },
+      });
+      expect(adminAlert().metadata.paymentLocked).toBe(true);
+    });
+
+    it("unpaid order + class above the estimate: shipping capped at the estimate", async () => {
+      // Estimate 800; other sub-order 250 → this one may carry at most 550.
+      shipping.calculateClassShippingCost.mockResolvedValue({ cost: 900, shippingClass: "LARGE" });
+
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "LARGE",
+      });
+
+      const data = prisma.subOrder.update.mock.calls[0][0].data;
+      expect(data.shippingClass).toBe("LARGE");
+      expect(data.shippingCost).toBe(550);
+      expect(prisma.order.update).toHaveBeenCalledWith({
+        where: { id: "order" },
+        data: { shippingCost: 800, total: 2375 },
+      });
+      expect(adminAlert().metadata).toEqual(
+        expect.objectContaining({
+          requestedShippingCost: 900,
+          chargedShippingCost: 550,
+          uncoveredShippingCost: 350,
+          paymentLocked: false,
+        }),
+      );
+    });
+
+    it("cheaper class: the total goes down and no admin alert", async () => {
+      shipping.calculateClassShippingCost.mockResolvedValue({ cost: 300, shippingClass: "SMALL" });
+
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "SMALL",
+      });
+
+      expect(prisma.subOrder.update.mock.calls[0][0].data.shippingCost).toBe(300);
+      expect(prisma.order.update).toHaveBeenCalledWith({
+        where: { id: "order" },
+        data: { shippingCost: 550, total: 2125 },
+      });
+      expect(adminAlert()).toBeUndefined();
+      expect(activityLogs.create).not.toHaveBeenCalled();
+    });
+
+    it("cheaper class on a paid order is still allowed", async () => {
+      parent.paymentStatus = "PAID";
+      shipping.calculateClassShippingCost.mockResolvedValue({ cost: 300, shippingClass: "SMALL" });
+
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "SMALL",
+      });
+
+      expect(prisma.order.update).toHaveBeenCalledWith({
+        where: { id: "order" },
+        data: { shippingCost: 550, total: 2125 },
+      });
+      expect(adminAlert()).toBeUndefined();
+    });
+
+    it("within the estimate: no cap and no admin alert", async () => {
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "MEDIUM",
+      });
+
+      expect(prisma.subOrder.update.mock.calls[0][0].data.shippingCost).toBe(500);
+      expect(adminAlert()).toBeUndefined();
+      expect(activityLogs.create).not.toHaveBeenCalled();
+    });
+
+    it("reads the ceiling under the order row lock", async () => {
+      shipping.calculateClassShippingCost.mockResolvedValue({ cost: 900, shippingClass: "LARGE" });
+
+      await service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", {
+        shippingClass: "LARGE",
+      });
+
+      const lock = prisma.$queryRaw.mock.invocationCallOrder[0];
+      const firstOrderRead = prisma.order.findUniqueOrThrow.mock.invocationCallOrder[0];
+      expect(lock).toBeLessThan(firstOrderRead);
+      expect(firstOrderRead).toBeLessThan(prisma.subOrder.update.mock.invocationCallOrder[0]);
+    });
   });
 });

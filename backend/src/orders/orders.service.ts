@@ -449,6 +449,28 @@ export class OrdersService {
             });
           }
 
+          // Re-check the loyalty monthly cap under a lock (M12).
+          // computeOrderDiscount read "used this month" before this transaction,
+          // so two checkouts by the same customer placed together could each
+          // spend the same remaining cap. assertMonthlyCapInTx locks the user
+          // row FOR UPDATE and re-reads the month's usage on this tx; the second
+          // checkout waits here and then sees the first order. Item prices were
+          // already built around the discount, so it cannot be shrunk in place:
+          // an exhausted cap fails the checkout (409) and the retry recomputes.
+          //
+          // LOCK ORDER — listings (sorted by itemId) first, then the user row.
+          // Every checkout already touches the user row after the listings: the
+          // order INSERT below takes a shared FK lock on users(userId). Taking
+          // the explicit lock at the same point keeps one global order
+          // (listings → user) for discounted and undiscounted checkouts alike.
+          // Locking the user first would invert it against an undiscounted
+          // checkout by the same customer (listing held, waiting for the FK
+          // lock on the user row held by us, while we wait for the listing) —
+          // a deadlock. Different customers never share a user row.
+          if (loyaltyDiscount.gt(0)) {
+            await this.loyaltyService.assertMonthlyCapInTx(tx, userId, loyaltyDiscount);
+          }
+
           // Create the order first so we have an order id, then reserve stock.
           const createdOrder = await tx.order.create({
             data: {

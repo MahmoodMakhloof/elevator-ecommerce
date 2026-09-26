@@ -82,6 +82,7 @@ describe("OrdersService.create — loyalty discount allocation", () => {
     };
     loyaltyService = {
       computeOrderDiscount: jest.fn().mockResolvedValue({ tier: "GOLD", discount }),
+      assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
     };
     shippingCostService = {
       calculateClassShippingCost: jest.fn().mockResolvedValue({ cost: shippingCost }),
@@ -275,5 +276,56 @@ describe("OrdersService.create — loyalty discount allocation", () => {
     assertConserved(order, lines, 0);
     expect(order.lines.map((l) => l.subtotal)).toEqual([400, 300]);
     expect(order.total).toBe(715);
+  });
+
+  /**
+   * M12: computeOrderDiscount reads "used this month" before the transaction,
+   * so two checkouts placed together could both spend the same remaining cap.
+   * The cap must be re-checked under a lock inside the checkout transaction,
+   * after the listing locks (one global lock order) and before the order row
+   * is written.
+   */
+  describe("monthly cap re-check inside the checkout transaction", () => {
+    const discounted = (): Line[] => [
+      { itemId: "item-a", finalPrice: 200, internal: 150, quantity: 2 },
+      { itemId: "item-b", finalPrice: 300, internal: 280, quantity: 1 },
+    ];
+
+    it("re-checks the cap on the transaction client with the applied discount, after the listing locks and before the order row", async () => {
+      const lines = setup(discounted(), 30, 25);
+
+      await checkout(lines);
+
+      expect(loyaltyService.assertMonthlyCapInTx).toHaveBeenCalledTimes(1);
+      const [txArg, userArg, amountArg] = loyaltyService.assertMonthlyCapInTx.mock.calls[0];
+      // $transaction runs the callback with the prisma mock as the tx client.
+      expect(txArg).toBe(prisma);
+      expect(userArg).toBe("user-1");
+      expect(Number(amountArg)).toBe(30);
+
+      const capOrder = loyaltyService.assertMonthlyCapInTx.mock.invocationCallOrder[0];
+      const lastListingLock = Math.max(...prisma.$queryRaw.mock.invocationCallOrder);
+      expect(lastListingLock).toBeLessThan(capOrder);
+      expect(capOrder).toBeLessThan(prisma.order.create.mock.invocationCallOrder[0]);
+    });
+
+    it("does not lock the customer row when no discount applies", async () => {
+      const lines = setup(discounted(), 0, 25);
+
+      await checkout(lines);
+
+      expect(loyaltyService.assertMonthlyCapInTx).not.toHaveBeenCalled();
+    });
+
+    it("fails the checkout without writing the order or reserving stock when the cap was spent concurrently", async () => {
+      const lines = setup(discounted(), 30, 25);
+      loyaltyService.assertMonthlyCapInTx.mockRejectedValue(
+        new ConflictException("خصم الولاء الشهري اتغيّر")
+      );
+
+      await expect(checkout(lines)).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.order.create).not.toHaveBeenCalled();
+      expect(prisma.supplierListing.update).not.toHaveBeenCalled();
+    });
   });
 });

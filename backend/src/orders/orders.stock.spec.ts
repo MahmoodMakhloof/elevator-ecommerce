@@ -68,6 +68,7 @@ describe("OrdersService.create stock reservation fixes", () => {
     const invoiceService = { createInvoiceForOrder: jest.fn() } as any;
     const loyaltyService = {
       computeOrderDiscount: jest.fn().mockResolvedValue({ tier: null, discount: 0 }),
+      assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
     } as any;
     const walletService = {
       applyEntryTx: jest

@@ -262,7 +262,7 @@ export class LoyaltyService {
     const used = await this.monthlyDiscountUsed(userId, tx);
     if (amount.gt(max(0, config.monthlyCap - used))) {
       throw new ConflictException(
-        "Your monthly loyalty discount changed while you were checking out. Please review your order and try again."
+        "خصم الولاء الشهري المتاح لحسابك اتغيّر أثناء إتمام الطلب. راجع طلبك وحاول تاني، وهيتحسب الخصم من جديد."
       );
     }
   }

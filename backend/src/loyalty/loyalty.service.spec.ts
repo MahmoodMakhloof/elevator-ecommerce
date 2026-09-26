@@ -144,8 +144,10 @@ describe("LoyaltyService", () => {
       const t = tx();
       // Default cap 5000; another checkout committed 4500 in the meantime.
       t.order.aggregate.mockResolvedValue({ _sum: { loyaltyDiscount: 4500 } });
+      // Customer-facing: Egyptian Arabic, and tells them to retry (the
+      // discount is recomputed on the next attempt).
       await expect(service.assertMonthlyCapInTx(t as any, "u1", 1000)).rejects.toThrow(
-        /monthly loyalty discount/
+        /خصم الولاء الشهري[\s\S]*حاول تاني/
       );
     });
 

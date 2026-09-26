@@ -26,9 +26,22 @@ import {
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
-import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
+import { Decimal, DecimalLike, max, round2, toDecimal, splitVatInclusive } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
 import { toCustomerSubOrderView } from "./customer-view.util";
+
+/** A supplier's shipping class clamped to the order's quoted shipping (M7). */
+interface ShippingClassCap {
+  shippingClass: string | null;
+  /** What the chosen class actually costs. */
+  requested: Decimal;
+  /** What the customer is charged for this sub-order after the cap. */
+  charged: Decimal;
+  /** The order's shipping before this finalization — the ceiling. */
+  ceiling: Decimal;
+  /** PAID, or a CONFIRMED deposit/prepayment: money already in hand. */
+  paymentLocked: boolean;
+}
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -2971,8 +2984,14 @@ export class SubOrdersService {
     let totalChange:
       | { previous: any; next: any; orderNumber: string; userId: string }
       | null = null;
+    // Set inside the shipping transaction when the supplier's class had to be
+    // clamped (M7); recorded and escalated to admins after it commits.
+    let shippingCap = null as ShippingClassCap | null;
     const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
+      // Read the ceiling under the order lock, before this sub-order's new
+      // shipping is written and before the order is re-priced from it.
+      shippingCap = await this.capSupplierShippingInTx(tx, subOrder.orderId, subOrderId, updateData);
       const updated = await persist(tx);
       const repriced = await this.repriceOrderFromSubOrders(tx, subOrder.orderId);
       updated.order.total = repriced.total; updated.order.shippingCost = repriced.shippingCost;
@@ -3015,6 +3034,10 @@ export class SubOrdersService {
           `Total-change notification failed for order ${totalChange.orderNumber}: ${(error as Error).message}`,
         );
       }
+    }
+
+    if (shippingCap) {
+      await this.escalateCappedShippingClass(subOrderId, subOrder.orderId, subOrder.order.orderNumber, traderId, shippingCap);
     }
 
     // Accrue commission and log payment when SubOrder is DELIVERED
@@ -3149,6 +3172,120 @@ export class SubOrdersService {
         `Failed to notify customer that order ${subOrder.orderId} total changed:`,
         error
       );
+    }
+  }
+
+  /**
+   * M7 — a supplier's shipment-size choice may not raise what the customer pays.
+   *
+   * Owner's rule: "The shipping class can't raise a paid order's total or go
+   * above the checkout estimate without admin approval." Decreases are always
+   * allowed.
+   *
+   * The ceiling is the order's shipping as it stands right now, read under the
+   * order row lock the caller already holds, i.e. before this finalization
+   * re-prices it. That figure is the checkout estimate or — once every line was
+   * covered at assignment — Montra's own re-price from the chosen supplier's
+   * real pickup point, which the customer was already told about. Either way it
+   * is the last shipping figure the customer was quoted. The raw checkout value
+   * is not stored anywhere separately once assignment re-prices the order, and
+   * adding a column is out of scope, so this is the (conservative) estimate we
+   * hold the supplier to. Because the order's shipping may not exceed its
+   * current value, the re-priced total can never exceed the current total
+   * either — which is exactly the rule for PAID / deposit-CONFIRMED orders, so
+   * one ceiling serves both; `paymentLocked` only changes how loudly admins
+   * are told.
+   *
+   * WHY CLAMP, NOT REJECT: refusing the shipment would block logistics over a
+   * pricing question the supplier cannot settle. So the supplier's class is
+   * kept (it is what actually ships), only the customer-facing shipping on
+   * this sub-order is clamped to the headroom left under the ceiling, and the
+   * uncapped figure is returned so the caller can record it (activity log —
+   * no schema change needed) and alert admins, who decide whether to approve
+   * collecting the difference or absorb it.
+   *
+   * Mutates `updateData.shippingCost` in place; returns the cap details, or
+   * null when the supplier's figure fits.
+   */
+  private async capSupplierShippingInTx(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    subOrderId: string,
+    updateData: { shippingCost?: DecimalLike; shippingClass?: string | null }
+  ): Promise<ShippingClassCap | null> {
+    if (updateData.shippingCost === undefined) return null;
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { shippingCost: true, total: true, paymentStatus: true, depositStatus: true },
+    });
+    const others = await tx.subOrder.findMany({
+      where: { orderId, id: { not: subOrderId }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+      select: { shippingCost: true },
+    });
+    const othersShipping = others.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
+    const ceiling = toDecimal(order.shippingCost);
+    const headroom = round2(max(0, ceiling.minus(othersShipping)));
+    const requested = round2(toDecimal(updateData.shippingCost));
+    if (requested.lte(headroom)) return null;
+
+    updateData.shippingCost = headroom.toNumber();
+    return {
+      shippingClass: updateData.shippingClass ?? null,
+      requested,
+      charged: headroom,
+      ceiling,
+      paymentLocked: order.paymentStatus === 'PAID' || order.depositStatus === 'CONFIRMED',
+    };
+  }
+
+  /**
+   * Record a clamped shipping class (M7) and ask admins to decide on it.
+   * Best-effort: the shipment already committed and must not fail over this.
+   */
+  private async escalateCappedShippingClass(
+    subOrderId: string,
+    orderId: string,
+    orderNumber: string,
+    traderId: string,
+    cap: ShippingClassCap
+  ): Promise<void> {
+    const uncovered = cap.requested.minus(cap.charged);
+    const metadata = {
+      reason: 'SHIPPING_CLASS_CAPPED',
+      orderId,
+      orderNumber,
+      subOrderId,
+      shippingClass: cap.shippingClass,
+      requestedShippingCost: cap.requested.toNumber(),
+      chargedShippingCost: cap.charged.toNumber(),
+      uncoveredShippingCost: uncovered.toNumber(),
+      orderShippingCeiling: cap.ceiling.toNumber(),
+      paymentLocked: cap.paymentLocked,
+    };
+    try {
+      await this.activityLogsService.create({
+        traderId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: 'subOrder',
+        entityId: subOrderId,
+        action: 'shipping_class_capped',
+        description: `Shipping class ${cap.shippingClass ?? '-'} on SubOrder ${subOrderId} costs ${cap.requested.toNumber()} EGP; customer charged ${cap.charged.toNumber()} EGP (capped at the order's quoted shipping), ${uncovered.toNumber()} EGP awaits admin approval`,
+        metadata,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to log capped shipping class for SubOrder ${subOrderId}:`, error);
+    }
+    try {
+      // Admin-scoped (no userId / traderId), like notifyAdminsSubOrderDeliveryFailed.
+      await this.notificationsService.create({
+        type: 'SYSTEM_ALERT' as any,
+        title: 'حجم شحنة أعلى من الشحن المقدَّر — محتاج قرار',
+        message: `المورد اختار حجم شحنة تكلفته ${cap.requested.toNumber()} ج لجزء من الطلب رقم ${orderNumber}، وده أعلى من الشحن اللي اتقال للعميل${cap.paymentLocked ? ' والطلب مدفوع' : ''}. العميل هيتحاسب على ${cap.charged.toNumber()} ج بس، والفرق ${uncovered.toNumber()} ج محتاج موافقة الإدارة.`,
+        link: `/dashboard/orders/${orderId}`,
+        metadata,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to alert admins about capped shipping class on order ${orderNumber}:`, error);
     }
   }
 

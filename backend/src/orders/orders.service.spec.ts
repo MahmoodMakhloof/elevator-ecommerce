@@ -76,6 +76,7 @@ describe("OrdersService.updateStatus", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+            assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -260,6 +261,7 @@ describe("OrdersService.planSuppliersForOrder", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+            assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -436,6 +438,7 @@ describe("OrdersService.create — fake-order protection", () => {
             computeOrderDiscount: jest
               .fn()
               .mockResolvedValue({ tier: "BRONZE", discount: 0 }),
+            assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -1053,6 +1056,18 @@ describe("settleDeposit with receipts", () => {
 });
 
 describe("OrdersService.submitPaymentReceipt", () => {
+  // The origin check compares against BACKEND_URL. Pin it off here so a
+  // developer's .env (http://localhost:4422) cannot decide these tests; the
+  // test that exercises the check sets its own value.
+  const savedBackendUrl = process.env.BACKEND_URL;
+  beforeEach(() => {
+    delete process.env.BACKEND_URL;
+  });
+  afterAll(() => {
+    if (savedBackendUrl === undefined) delete process.env.BACKEND_URL;
+    else process.env.BACKEND_URL = savedBackendUrl;
+  });
+
   let service: OrdersService;
 
   const prisma: any = {
