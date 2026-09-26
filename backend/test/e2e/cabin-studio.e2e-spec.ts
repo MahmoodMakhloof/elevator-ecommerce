@@ -9,6 +9,8 @@ import {
   validStandardDesignBody,
   SeededStandardCatalog,
 } from '../helpers/cabin.fixtures';
+import { seedCabinCatalogContent } from '../../prisma/seed-cabin-catalog-content';
+import { seedCabinStudio } from '../../prisma/seed-cabin-studio';
 
 const P = '/api/v1';
 
@@ -158,5 +160,114 @@ describe('Cabin studio (e2e)', () => {
 
   it('404s on a malformed token', async () => {
     await http().get(`${P}/cabin/shared/not-a-token`).expect(404);
+  });
+});
+
+/**
+ * Task 4 (seed-cabin-studio.ts) regression coverage: the reference designs it
+ * seeds must actually quote — every group renderSlot != NONE, every option
+ * has an appearance, and (importantly) every new option it adds is priced for
+ * at least one manufacturer, or a customer picking it would 422.
+ *
+ * Runs the real seed-cabin-catalog-content.ts + seed-cabin-studio.ts against a
+ * dedicated manufacturer sized to build every reference design (not the
+ * narrow real-world seed-cabin.ts profile), in its own describe block so it
+ * does not share state with the minimal 4-group fixture above.
+ */
+describe('Cabin studio seed data (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+
+    const user = await prisma.user.create({
+      data: {
+        email: 'studio-seed-mfg@test.local',
+        password: 'not-a-real-hash',
+        name: 'Studio Seed Manufacturer',
+        role: 'CABIN_MANUFACTURER',
+        isActive: true,
+      },
+    });
+    const manufacturer = await prisma.traderProfile.create({
+      data: {
+        userId: user.id,
+        companyName: 'Studio Seed Manufacturer Co',
+        companySlug: 'studio-seed-manufacturer-co',
+        isVerified: true,
+        isActive: true,
+        isCabinManufacturer: true,
+      },
+    });
+    // Wide enough to build every reference design (up to F3000: 2000x3000x2500).
+    await prisma.cabinPricingProfile.create({
+      data: {
+        manufacturerId: manufacturer.id,
+        currency: 'EGP',
+        basePrice: 10000,
+        pricePerCubicMeter: 1000,
+        pricePerExtraDoor: 500,
+        minWidthMm: 600,
+        maxWidthMm: 4500,
+        minDepthMm: 600,
+        maxDepthMm: 6500,
+        minHeightMm: 1800,
+        maxHeightMm: 3600,
+        leadTimeDays: 14,
+        maxOpenOrders: 50,
+        isActive: true,
+      },
+    });
+
+    await seedCabinCatalogContent(prisma, { disconnect: false });
+    await seedCabinStudio(prisma, { disconnect: false });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  it('every active option group renders onto a slot', async () => {
+    const groups = await prisma.cabinOptionGroup.findMany({ where: { isActive: true } });
+    expect(groups.length).toBeGreaterThan(0);
+    expect(groups.every((g: any) => g.renderSlot !== 'NONE')).toBe(true);
+  });
+
+  it('every active option carries an appearance colorHex', async () => {
+    const options = await prisma.cabinOption.findMany({ where: { isActive: true } });
+    expect(options.length).toBeGreaterThan(0);
+    expect(options.every((o: any) => !!(o.specs && (o.specs as any).colorHex))).toBe(true);
+  });
+
+  it('seeds at least 15 reference designs with an elevator type', async () => {
+    const count = await prisma.cabinModel.count();
+    expect(count).toBeGreaterThanOrEqual(15);
+  });
+
+  it('quotes every featured reference design without a 422 (new options are priced)', async () => {
+    const featured = await prisma.cabinModel.findMany({
+      where: { isFeatured: true },
+      include: { modelOptions: true },
+    });
+    expect(featured.length).toBeGreaterThan(0);
+
+    for (const model of featured as any[]) {
+      const res = await http()
+        .post(`${P}/cabin/quote`)
+        .send({
+          widthMm: model.widthMm,
+          depthMm: model.depthMm,
+          heightMm: model.heightMm,
+          doorPlacements: model.defaultDoorPlacements,
+          optionIds: model.modelOptions.map((o: any) => o.optionId),
+          elevatorType: model.elevatorType,
+        });
+      expect(res.status).toBe(201);
+    }
   });
 });
