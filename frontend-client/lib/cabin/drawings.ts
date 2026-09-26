@@ -1,0 +1,539 @@
+/**
+ * Pure 2D CAD drawings of a cabin design. No React, no DOM.
+ *
+ * One set of primitives (`Prim`) feeds every 2D output: the on-screen
+ * Front/Side views (CabinDrawing), thumbnails, the PDF spec sheet and the DXF
+ * export. Keep it free of UI concerns — colours are chosen per `Layer` by the
+ * renderer, never here.
+ *
+ * Units and axes (CAD convention):
+ *   - millimetres, y points UP, angles in degrees measured counter-clockwise
+ *     from +x.
+ *   - planSheet / elevationSheet: the origin is the cabin's inside bottom-left
+ *     corner, so every coordinate is a real position on the cabin (a FRONT
+ *     door at offset 150 starts at x = 150). Walls and dimensions therefore
+ *     sit at negative coordinates too; `sheetBounds()` gives the extents.
+ *   - combinedSheet: shifted so its extents start exactly at (0, 0).
+ *   - `width` / `height` of every sheet are the size of its extents.
+ *
+ * Wall conventions match geometry.ts. In the plan (y-up):
+ *   FRONT = bottom edge, offsets left → right   (start corner = bottom-left)
+ *   BACK  = top edge,    offsets left → right   (start corner = top-left)
+ *   LEFT  = left edge,   offsets top → bottom   (start corner = top-left)
+ *   RIGHT = right edge,  offsets top → bottom   (start corner = top-right)
+ * The interactive plan (CabinPlanView) draws the same thing with y flipped.
+ *
+ * Elevations are seen from outside the cabin:
+ *   FRONT: x = offset along the front wall (left → right), y = height.
+ *   LEFT:  standing to the left of the cabin looking in, the back is on your
+ *          left, so x = offset along the left wall (back → front), y = height.
+ */
+
+import {
+  clampDoorOffset,
+  wallLengthMm,
+  type CopPlacement,
+  type Dimensions,
+  type DoorOpening,
+  type DoorPlacement,
+  type WallId,
+} from "./geometry";
+
+/* ------------------------------------------------------------------ types */
+
+export type Layer = "CABIN" | "DOORS" | "COP" | "DIMS" | "TEXT";
+
+/**
+ * A drawing primitive. `ref` optionally tags the prims that belong to one
+ * object (a door id) so a renderer can highlight it; exporters ignore it.
+ */
+export type Prim = (
+  | { t: "line"; x1: number; y1: number; x2: number; y2: number; layer: Layer; dash?: boolean }
+  | { t: "rect"; x: number; y: number; w: number; h: number; layer: Layer; fill?: string }
+  /** Arc swept counter-clockwise from a0 to a1 (degrees, y-up, both in [0, 360)). */
+  | { t: "arc"; cx: number; cy: number; r: number; a0: number; a1: number; layer: Layer }
+  /** (x, y) is the baseline anchor point; `size` is the cap height in mm; `rotate` is CCW degrees. */
+  | {
+      t: "text";
+      x: number;
+      y: number;
+      text: string;
+      size: number;
+      layer: Layer;
+      anchor?: "start" | "middle" | "end";
+      rotate?: number;
+    }
+) & { ref?: string };
+
+/** mm, y-up (CAD convention). See the header for where the origin sits. */
+export interface Sheet {
+  title: string;
+  width: number;
+  height: number;
+  prims: Prim[];
+}
+
+export interface DrawingInput {
+  dimensions: Dimensions;
+  doors: DoorPlacement[];
+  cop: CopPlacement | null;
+  copWidthMm: number;
+}
+
+/* -------------------------------------------------------------- constants */
+
+/** Wall thickness drawn in the plan (double line). */
+export const WALL_MM = 40;
+/** Door leaves sit this far inside the wall's inner face. */
+const LEAF_INSET_MM = 30;
+/** Spacing between telescopic leaf tracks. */
+const LEAF_TRACK_MM = 20;
+/** Height band of the car operating panel in elevation. */
+export const COP_BOTTOM_MM = 1100;
+export const COP_TOP_MM = 1400;
+/** Depth of the COP plate marked on the plan. */
+const COP_PLAN_DEPTH_MM = 25;
+
+const DIM_TEXT_MM = 60;
+const TITLE_TEXT_MM = 90;
+const CAPTION_TEXT_MM = 70;
+const TICK_HALF_MM = 25;
+const EXT_GAP_MM = 10; // gap between the object and an extension line
+const EXT_OVER_MM = 30; // extension line runs past the dim line
+const LABEL_GAP_MM = 15; // dim line → label
+
+/** Door dimensions sit this far outside the wall; overall dimensions twice that. */
+const DOOR_DIM_MM = 250;
+const OVERALL_DIM_MM = 500;
+
+/** Gap between drawings on the combined sheet. */
+export const SHEET_GAP_MM = 600;
+
+/* --------------------------------------------------------------- vectors */
+
+type V = [number, number];
+const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1]];
+const mul = (a: V, k: number): V => [a[0] * k, a[1] * k];
+const ccw = (a: V): V => [-a[1], a[0]];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1];
+const norm360 = (deg: number) => ((Math.round(deg * 1e6) / 1e6) % 360 + 360) % 360;
+const angleOf = (v: V) => norm360((Math.atan2(v[1], v[0]) * 180) / Math.PI);
+const line = (a: V, b: V, layer: Layer, extra: Partial<{ dash: boolean; ref: string }> = {}): Prim => ({
+  t: "line",
+  x1: a[0],
+  y1: a[1],
+  x2: b[0],
+  y2: b[1],
+  layer,
+  ...extra,
+});
+/** Axis-aligned rect through two opposite corners. */
+const rectFrom = (a: V, b: V, layer: Layer): Prim => ({
+  t: "rect",
+  x: Math.min(a[0], b[0]),
+  y: Math.min(a[1], b[1]),
+  w: Math.abs(b[0] - a[0]),
+  h: Math.abs(b[1] - a[1]),
+  layer,
+});
+
+/* ------------------------------------------------------------ wall frame */
+
+/**
+ * A wall as a local frame on the plan: `at(s, t)` is the point `s` mm along the
+ * wall from its start corner and `t` mm into the cabin (negative = into the
+ * wall / outside). Matches geometry.ts's start-corner conventions.
+ */
+interface WallFrame {
+  origin: V;
+  along: V;
+  inward: V;
+  at: (s: number, t: number) => V;
+}
+
+export function wallFrame(wall: WallId, d: Dimensions): WallFrame {
+  const W = d.widthMm;
+  const D = d.depthMm;
+  const f = {
+    FRONT: { origin: [0, 0], along: [1, 0], inward: [0, 1] },
+    BACK: { origin: [0, D], along: [1, 0], inward: [0, -1] },
+    LEFT: { origin: [0, D], along: [0, -1], inward: [1, 0] },
+    RIGHT: { origin: [W, D], along: [0, -1], inward: [-1, 0] },
+  }[wall] as { origin: V; along: V; inward: V };
+  return { ...f, at: (s, t) => add(add(f.origin, mul(f.along, s)), mul(f.inward, t)) };
+}
+
+/** Signed dimLine offset that pushes a dimension along this wall `dist` mm outside the cabin. */
+const outward = (f: WallFrame, dist: number) => -dist * dot(ccw(f.along), f.inward);
+
+/* ------------------------------------------------------------ dimensions */
+
+/**
+ * A linear dimension between (x1, y1) and (x2, y2): two extension lines, the
+ * dimension line `offset` mm away (positive = to the left of the direction
+ * P1 → P2, i.e. its counter-clockwise normal), 45° ticks at both ends and a
+ * centred label on the far side of the dimension line, always readable
+ * (never upside down).
+ */
+export function dimLine(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  offset: number,
+  label: string,
+  layer: Layer = "DIMS",
+): Prim[] {
+  const p1: V = [x1, y1];
+  const p2: V = [x2, y2];
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len === 0) return [];
+  const dir: V = [(x2 - x1) / len, (y2 - y1) / len];
+  const n = ccw(dir);
+  const side = offset >= 0 ? 1 : -1;
+  const e1 = add(p1, mul(n, offset));
+  const e2 = add(p2, mul(n, offset));
+  const prims: Prim[] = [];
+
+  // Extension lines: from just off the object to just past the dim line.
+  const gap = Math.min(EXT_GAP_MM, Math.abs(offset));
+  for (const [p, e] of [
+    [p1, e1],
+    [p2, e2],
+  ] as Array<[V, V]>) {
+    prims.push(line(add(p, mul(n, side * gap)), add(e, mul(n, side * EXT_OVER_MM)), layer));
+  }
+  prims.push(line(e1, e2, layer));
+  // 45° architectural ticks.
+  const tick = mul(add(dir, n), TICK_HALF_MM / Math.SQRT2);
+  for (const e of [e1, e2]) prims.push(line(add(e, mul(tick, -1)), add(e, tick), layer));
+
+  // Label: readable direction (text never points left / reads downward).
+  let readable = dir;
+  let rotate = angleOf(dir);
+  if (rotate > 90 && rotate <= 270) {
+    readable = mul(dir, -1);
+    rotate = norm360(rotate + 180);
+  }
+  const up = ccw(readable);
+  const away = mul(n, side);
+  // Text grows "up" from its baseline: when up points away from the object,
+  // the baseline sits just past the dim line; otherwise one text height further.
+  const clearance = dot(up, away) > 0 ? LABEL_GAP_MM : LABEL_GAP_MM + DIM_TEXT_MM;
+  const mid = mul(add(e1, e2), 0.5);
+  const at = add(mid, mul(away, clearance));
+  prims.push({
+    t: "text",
+    x: round(at[0]),
+    y: round(at[1]),
+    text: label,
+    size: DIM_TEXT_MM,
+    layer,
+    anchor: "middle",
+    ...(rotate ? { rotate } : {}),
+  });
+  return prims;
+}
+
+const round = (v: number) => Math.round(v * 1000) / 1000;
+const mm = (v: number) => String(Math.round(v));
+
+/* ------------------------------------------------------------- door plan */
+
+/** A door as drawn: offset clamped onto its wall, opening defaulting to CENTER. */
+function seat(door: DoorPlacement, d: Dimensions) {
+  const a = clampDoorOffset(door.offsetMm, wallLengthMm(door.wall, d), door.widthMm);
+  return { a, b: a + door.widthMm, w: door.widthMm, opening: (door.opening ?? "CENTER") as DoorOpening };
+}
+
+/**
+ * The leaf symbol of one door in the plan (DOORS layer, tagged with the door
+ * id), in plan mm with the cabin origin — the same prims the interactive plan
+ * draws after mapping them to its px space.
+ *
+ *   CENTER              two leaves, one from each jamb, meeting at the centre
+ *   SIDE_2 / SIDE_3     2 / 3 telescopic leaves on stepped tracks, one side
+ *   VERTICAL_BIPARTING  a dashed line across the opening (leaves move up/down)
+ *   SWING               a leaf standing open at 90° from the hinge jamb plus
+ *                       its swing arc (radius = door width)
+ */
+export function doorSymbol(door: DoorPlacement, d: Dimensions): Prim[] {
+  const f = wallFrame(door.wall, d);
+  const { a, b, w, opening } = seat(door, d);
+  const tag = { ref: door.id };
+  const t = LEAF_INSET_MM;
+  switch (opening) {
+    case "SIDE_2":
+    case "SIDE_3": {
+      const n = opening === "SIDE_2" ? 2 : 3;
+      return Array.from({ length: n }, (_, i) =>
+        line(f.at(a + (i * w) / n, t + i * LEAF_TRACK_MM), f.at(a + ((i + 1) * w) / n, t + i * LEAF_TRACK_MM), "DOORS", tag),
+      );
+    }
+    case "VERTICAL_BIPARTING":
+      return [line(f.at(a, t), f.at(b, t), "DOORS", { ...tag, dash: true })];
+    case "SWING": {
+      // Hinge at the leading jamb; the leaf stands open into the cabin.
+      const hinge = f.at(a, 0);
+      const closedDir = angleOf(f.along);
+      const openDir = angleOf(f.inward);
+      // Sweep CCW through the 90° between the closed and open positions.
+      const turnsCcw = dot(ccw(f.along), f.inward) > 0;
+      const [a0, a1] = turnsCcw ? [closedDir, openDir] : [openDir, closedDir];
+      return [
+        line(hinge, f.at(a, w), "DOORS", tag),
+        { t: "arc", cx: hinge[0], cy: hinge[1], r: w, a0, a1, layer: "DOORS", ...tag },
+      ];
+    }
+    case "CENTER":
+    default: {
+      const mid = (a + b) / 2;
+      return [line(f.at(a, t), f.at(mid, t), "DOORS", tag), line(f.at(b, t), f.at(mid, t), "DOORS", tag)];
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ plan */
+
+/** Subtract the door intervals from [from, to]. */
+function cut(from: number, to: number, holes: Array<[number, number]>): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  let cursor = from;
+  for (const [s, e] of [...holes].sort((x, y) => x[0] - y[0])) {
+    if (s > cursor) out.push([cursor, Math.min(s, to)]);
+    cursor = Math.max(cursor, e);
+  }
+  if (cursor < to) out.push([cursor, to]);
+  return out;
+}
+
+/**
+ * Top view: 40 mm walls as a double line with a gap per door opening (jambs
+ * close the wall ends), leaf symbols per opening type, the COP plate on the
+ * inside face of its wall, overall width/depth and each door's width and
+ * offset from its wall's start corner.
+ */
+export function planSheet(i: DrawingInput): Sheet {
+  const d = i.dimensions;
+  const prims: Prim[] = [];
+
+  for (const wall of ["FRONT", "BACK", "LEFT", "RIGHT"] as WallId[]) {
+    const f = wallFrame(wall, d);
+    const L = wallLengthMm(wall, d);
+    const holes = i.doors.filter((door) => door.wall === wall).map((door) => {
+      const { a, b } = seat(door, d);
+      return [a, b] as [number, number];
+    });
+    // Inner face 0..L, outer face runs past both corners to close the frame.
+    for (const [s, e] of cut(0, L, holes)) prims.push(line(f.at(s, 0), f.at(e, 0), "CABIN"));
+    for (const [s, e] of cut(-WALL_MM, L + WALL_MM, holes)) prims.push(line(f.at(s, -WALL_MM), f.at(e, -WALL_MM), "CABIN"));
+    for (const [s, e] of holes) {
+      prims.push(line(f.at(s, -WALL_MM), f.at(s, 0), "CABIN"), line(f.at(e, -WALL_MM), f.at(e, 0), "CABIN"));
+    }
+  }
+
+  for (const door of i.doors) {
+    prims.push(...doorSymbol(door, d));
+    const f = wallFrame(door.wall, d);
+    const { a, b, w } = seat(door, d);
+    const off = outward(f, DOOR_DIM_MM);
+    const [p, q] = [f.at(a, -WALL_MM), f.at(b, -WALL_MM)];
+    prims.push(...dimLine(p[0], p[1], q[0], q[1], off, mm(w)));
+    if (a > 0) {
+      const s = f.at(0, -WALL_MM);
+      prims.push(...dimLine(s[0], s[1], p[0], p[1], off, mm(a)));
+    }
+  }
+
+  if (i.cop) {
+    const f = wallFrame(i.cop.wall, d);
+    const s = clampDoorOffset(i.cop.offsetMm, wallLengthMm(i.cop.wall, d), i.copWidthMm);
+    prims.push(rectFrom(f.at(s, 0), f.at(s + i.copWidthMm, COP_PLAN_DEPTH_MM), "COP"));
+  }
+
+  // Overall sizes, outside the FRONT (width) and RIGHT (depth) walls.
+  const front = wallFrame("FRONT", d);
+  const right = wallFrame("RIGHT", d);
+  const [f0, f1] = [front.at(0, -WALL_MM), front.at(d.widthMm, -WALL_MM)];
+  const [r0, r1] = [right.at(0, -WALL_MM), right.at(d.depthMm, -WALL_MM)];
+  prims.push(...dimLine(f0[0], f0[1], f1[0], f1[1], outward(front, OVERALL_DIM_MM), mm(d.widthMm)));
+  prims.push(...dimLine(r0[0], r0[1], r1[0], r1[1], outward(right, OVERALL_DIM_MM), mm(d.depthMm)));
+
+  return withExtents("Plan", prims);
+}
+
+/* ------------------------------------------------------------- elevation */
+
+/** Leaf seams of a door seen in elevation, inside its rect [x, x+w] × [0, h]. */
+function elevationSeams(x: number, w: number, h: number, opening: DoorOpening, ref: string): Prim[] {
+  const tag = { ref };
+  switch (opening) {
+    case "SIDE_2":
+    case "SIDE_3": {
+      const n = opening === "SIDE_2" ? 2 : 3;
+      return Array.from({ length: n - 1 }, (_, k) => line([x + ((k + 1) * w) / n, 0], [x + ((k + 1) * w) / n, h], "DOORS", tag));
+    }
+    case "VERTICAL_BIPARTING":
+      return [line([x, h / 2], [x + w, h / 2], "DOORS", tag)];
+    case "SWING":
+      // Swing triangle: apex on the hinge side (the leading jamb, as in the plan).
+      return [
+        line([x + w, 0], [x, h / 2], "DOORS", { ...tag, dash: true }),
+        line([x + w, h], [x, h / 2], "DOORS", { ...tag, dash: true }),
+      ];
+    case "CENTER":
+    default:
+      return [line([x + w / 2, 0], [x + w / 2, h], "DOORS", tag)];
+  }
+}
+
+/**
+ * Front (W × H) or left side (D × H) elevation seen from outside: the cabin
+ * outline, the openings on that wall with their leaf seams, the COP when it is
+ * on that wall (copWidthMm wide, 1100 → 1400 mm), overall width/height and each
+ * door's width and height.
+ */
+export function elevationSheet(i: DrawingInput, wall: "FRONT" | "LEFT"): Sheet {
+  const d = i.dimensions;
+  const L = wallLengthMm(wall, d);
+  const H = d.heightMm;
+  const prims: Prim[] = [rectFrom([0, 0], [L, H], "CABIN")];
+
+  i.doors
+    .filter((door) => door.wall === wall)
+    .forEach((door, k) => {
+      const { a, w, opening } = seat(door, d);
+      const h = Math.min(door.heightMm ?? Math.round(H * 0.9), H);
+      prims.push({ ...rectFrom([a, 0], [a + w, h], "DOORS"), ref: door.id });
+      prims.push(...elevationSeams(a, w, h, opening, door.id));
+      // Width under the cabin, height stacked out to the left of it.
+      prims.push(...dimLine(a, 0, a + w, 0, -DOOR_DIM_MM, mm(w)));
+      prims.push(...dimLine(a, 0, a, h, a + DOOR_DIM_MM + k * 150, mm(h)));
+    });
+
+  if (i.cop && i.cop.wall === wall) {
+    const s = clampDoorOffset(i.cop.offsetMm, L, i.copWidthMm);
+    prims.push(rectFrom([s, COP_BOTTOM_MM], [s + i.copWidthMm, COP_TOP_MM], "COP"));
+  }
+
+  prims.push(...dimLine(0, 0, L, 0, -OVERALL_DIM_MM, mm(L)));
+  prims.push(...dimLine(L, 0, L, H, -OVERALL_DIM_MM, mm(H)));
+
+  return withExtents(wall === "FRONT" ? "Front elevation" : "Side elevation (left)", prims);
+}
+
+/* -------------------------------------------------------------- combined */
+
+/**
+ * Plan, front and left side laid out left → right with 600 mm gaps, bottoms
+ * aligned, each captioned, above a title-block row (name · type · date). Text
+ * passes through unchanged; exporters that need ASCII sanitise it themselves.
+ */
+export function combinedSheet(i: DrawingInput, titleBlock: { name: string; type: string; date: string }): Sheet {
+  const parts = [
+    { sheet: planSheet(i), caption: "PLAN" },
+    { sheet: elevationSheet(i, "FRONT"), caption: "FRONT" },
+    { sheet: elevationSheet(i, "LEFT"), caption: "SIDE (LEFT)" },
+  ];
+  const titleRow = TITLE_TEXT_MM * 3; // title text + breathing room
+  const captionRow = CAPTION_TEXT_MM * 3;
+  const baseY = titleRow + captionRow;
+  const prims: Prim[] = [];
+  let x = 0;
+  for (const { sheet, caption } of parts) {
+    const b = sheetBounds(sheet);
+    prims.push(...translatePrims(sheet.prims, x - b.minX, baseY - b.minY));
+    prims.push({
+      t: "text",
+      x: round(x + (b.maxX - b.minX) / 2),
+      y: titleRow + CAPTION_TEXT_MM,
+      text: caption,
+      size: CAPTION_TEXT_MM,
+      layer: "TEXT",
+      anchor: "middle",
+    });
+    x += b.maxX - b.minX + SHEET_GAP_MM;
+  }
+  const right = x - SHEET_GAP_MM;
+  const y = TITLE_TEXT_MM;
+  prims.push(
+    { t: "text", x: 0, y, text: titleBlock.name, size: TITLE_TEXT_MM, layer: "TEXT", anchor: "start" },
+    { t: "text", x: round(right / 2), y, text: titleBlock.type, size: TITLE_TEXT_MM, layer: "TEXT", anchor: "middle" },
+    { t: "text", x: right, y, text: titleBlock.date, size: TITLE_TEXT_MM, layer: "TEXT", anchor: "end" },
+  );
+  const sheet = withExtents(titleBlock.name, prims);
+  const b = sheetBounds(sheet);
+  return { ...sheet, prims: translatePrims(sheet.prims, -b.minX, -b.minY) };
+}
+
+/* ---------------------------------------------------------------- extents */
+
+/** Shift every prim by (dx, dy). */
+export function translatePrims(prims: Prim[], dx: number, dy: number): Prim[] {
+  return prims.map((p) => {
+    switch (p.t) {
+      case "line":
+        return { ...p, x1: round(p.x1 + dx), y1: round(p.y1 + dy), x2: round(p.x2 + dx), y2: round(p.y2 + dy) };
+      case "rect":
+        return { ...p, x: round(p.x + dx), y: round(p.y + dy) };
+      case "arc":
+        return { ...p, cx: round(p.cx + dx), cy: round(p.cy + dy) };
+      case "text":
+        return { ...p, x: round(p.x + dx), y: round(p.y + dy) };
+    }
+  });
+}
+
+/** Rough glyph advance as a fraction of text size (for extents only). */
+const CHAR_ADVANCE = 0.6;
+
+function primPoints(p: Prim): V[] {
+  switch (p.t) {
+    case "line":
+      return [
+        [p.x1, p.y1],
+        [p.x2, p.y2],
+      ];
+    case "rect":
+      return [
+        [p.x, p.y],
+        [p.x + p.w, p.y + p.h],
+      ];
+    case "arc": {
+      // End points plus every axis extreme the sweep passes.
+      const sweep = norm360(p.a1 - p.a0) || 360;
+      const angles = [p.a0, p.a0 + sweep, ...[0, 90, 180, 270, 360, 450, 540, 630].filter((q) => q > p.a0 && q < p.a0 + sweep)];
+      return angles.map((deg) => [p.cx + p.r * Math.cos((deg * Math.PI) / 180), p.cy + p.r * Math.sin((deg * Math.PI) / 180)]);
+    }
+    case "text": {
+      const w = p.text.length * p.size * CHAR_ADVANCE;
+      const start = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
+      const rad = ((p.rotate ?? 0) * Math.PI) / 180;
+      const [c, s] = [Math.cos(rad), Math.sin(rad)];
+      const local: V[] = [
+        [start, 0],
+        [start + w, 0],
+        [start, p.size],
+        [start + w, p.size],
+      ];
+      return local.map(([u, v]) => [p.x + u * c - v * s, p.y + u * s + v * c]);
+    }
+  }
+}
+
+/** The extents of a sheet's prims (text estimated from its size and length). */
+export function sheetBounds(sheet: Pick<Sheet, "prims">): { minX: number; minY: number; maxX: number; maxY: number } {
+  const pts = sheet.prims.flatMap(primPoints);
+  if (!pts.length) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  return {
+    minX: Math.min(...pts.map((p) => p[0])),
+    minY: Math.min(...pts.map((p) => p[1])),
+    maxX: Math.max(...pts.map((p) => p[0])),
+    maxY: Math.max(...pts.map((p) => p[1])),
+  };
+}
+
+function withExtents(title: string, prims: Prim[]): Sheet {
+  const b = sheetBounds({ prims });
+  return { title, width: b.maxX - b.minX, height: b.maxY - b.minY, prims };
+}

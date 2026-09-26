@@ -11,8 +11,11 @@ import {
   type CopPlacement,
   type Dimensions,
   type DoorPlacement,
+  type Scale,
   type WallId,
 } from "@/lib/cabin/geometry";
+import { doorSymbol, type Prim } from "@/lib/cabin/drawings";
+import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 
 const VB = 400; // viewBox size
 const MARGIN = 60;
@@ -29,6 +32,48 @@ interface Props {
   onPlaceDoor: (wall: WallId, offsetMm: number) => void;
   onMoveDoor: (id: string, offsetMm: number) => void;
   onSelectDoor: (id: string | null) => void;
+}
+
+/**
+ * Draw a plan prim (mm, y-up, cabin origin — see drawings.ts) in this view's
+ * px space, where y points down and the cabin sits at (g.ox, g.oy).
+ */
+function PlanPrim({ p, g, d, className }: { p: Prim; g: Scale; d: Dimensions; className: string }) {
+  const X = (x: number) => g.ox + x * g.scale;
+  const Y = (y: number) => g.oy + (d.depthMm - y) * g.scale;
+  if (p.t === "line") {
+    return (
+      <line
+        x1={X(p.x1)}
+        y1={Y(p.y1)}
+        x2={X(p.x2)}
+        y2={Y(p.y2)}
+        className={className}
+        strokeWidth={1.25}
+        strokeLinecap="round"
+        strokeDasharray={p.dash ? "3 3" : undefined}
+      />
+    );
+  }
+  if (p.t === "arc") {
+    const pt = (deg: number) => {
+      const r = (deg * Math.PI) / 180;
+      return `${X(p.cx + p.r * Math.cos(r))} ${Y(p.cy + p.r * Math.sin(r))}`;
+    };
+    const sweep = ((p.a1 - p.a0) % 360 + 360) % 360 || 360;
+    const r = p.r * g.scale;
+    // y is flipped here, so a CCW (y-up) sweep is sweep-flag 0 on screen.
+    return (
+      <path
+        d={`M ${pt(p.a0)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} 0 ${pt(p.a0 + sweep)}`}
+        fill="none"
+        className={className}
+        strokeWidth={1}
+        strokeDasharray="4 3"
+      />
+    );
+  }
+  return null;
 }
 
 function svgPoint(evt: React.PointerEvent, svg: SVGSVGElement) {
@@ -69,6 +114,8 @@ export function CabinPlanView({
     onSelectDoor(door.id);
     if (addMode) return;
     (evt.target as Element).setPointerCapture?.(evt.pointerId);
+    // One undo step per drag: moveDoor never checkpoints on its own.
+    useCabinDesignStore.getState().checkpoint();
     setDragId(door.id);
   };
 
@@ -242,16 +289,10 @@ export function CabinPlanView({
                 strokeLinecap="round"
               />
             ))}
-            {/* sliding leaves, parked open */}
-            <line
-              x1={seg.x1 + inward[0] * 4}
-              y1={seg.y1 + inward[1] * 4}
-              x2={seg.x2 + inward[0] * 4}
-              y2={seg.y2 + inward[1] * 4}
-              className={tone}
-              strokeWidth={1}
-              strokeDasharray="3 3"
-            />
+            {/* leaf symbol for the opening type — the same prims as the CAD plan */}
+            {doorSymbol(door, dimensions).map((p, i) => (
+              <PlanPrim key={i} p={p} g={g} d={dimensions} className={tone} />
+            ))}
             <circle
               cx={mid.x + inward[0] * 12}
               cy={mid.y + inward[1] * 12}
