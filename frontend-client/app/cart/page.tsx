@@ -132,7 +132,7 @@ export default function CartPage() {
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-4 w-32" />
         </div>
-        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
+        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
           <div className="space-y-px overflow-hidden rounded-md border border-border">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-36 w-full rounded-none" />
@@ -245,7 +245,7 @@ export default function CartPage() {
         </motion.div>
       )}
 
-      <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr,380px]">
+      <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
         {/* Line items */}
         <div className="min-w-0">
           <Card className="overflow-hidden">

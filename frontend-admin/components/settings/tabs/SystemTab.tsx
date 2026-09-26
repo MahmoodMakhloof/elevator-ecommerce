@@ -43,6 +43,47 @@ interface GroupedSettings {
 
 const BANK_DETAILS_KEY = "platform_bank_details";
 
+/**
+ * Keys another settings tab already edits with a proper form. The system
+ * table holds them too, so without this list they showed up here a second
+ * time — and "Save all" wrote this tab's stale copy back over them.
+ */
+const OWNED_ELSEWHERE = new Set([
+  BANK_DETAILS_KEY, // the bank card at the top of this tab
+  // Pricing tab
+  "commission_rate",
+  "commission_max_cap_egp",
+  "commission_bands",
+  "minimum_margin_rate",
+  "platform_commission_rate",
+  "project_commission_rate",
+  "cabin_commission_rate",
+  "credit_limit_default_egp",
+  "cabin_deposit_percent",
+  "return_window_days",
+  "listing_stale_days",
+  "reliability_min_score",
+  "supplier_accept_timeout_minutes",
+  "loyalty_enabled",
+  "loyalty_window_days",
+  "loyalty_silver_threshold_egp",
+  "loyalty_gold_threshold_egp",
+  "loyalty_silver_discount",
+  "loyalty_gold_discount",
+  "loyalty_margin_guard",
+  "loyalty_monthly_cap_egp",
+  // Deposits tab
+  "order_deposit_enabled",
+  "cod_cap_base_egp",
+  "cod_cap_increment_egp",
+  "cod_cap_max_egp",
+  "order_deposit_percent",
+  // Shipping tab
+  "shipping_class_rates",
+  // Superseded by contact.supportEmail on the contact tab; nothing reads it.
+  "support_email",
+]);
+
 interface BankDetails {
   bankName: string;
   accountName: string;
@@ -96,23 +137,24 @@ export function SystemTab() {
   const fetchSettings = async () => {
     try {
       setLoading(true);
-      const data = await apiClient.getSystemSettings();
-      setSettings(data);
+      const data: GroupedSettings = await apiClient.getSystemSettings();
 
-      // Initialize form data
+      const visible: GroupedSettings = {};
       const initial: Record<string, string> = {};
       let bankRaw: string | undefined;
       let bankFound = false;
-      Object.values(data)
-        .flat()
-        .forEach((setting) => {
-          const s = setting as SystemSetting;
-          initial[s.key] = s.value;
+      Object.entries(data).forEach(([category, rows]) => {
+        rows.forEach((s) => {
           if (s.key === BANK_DETAILS_KEY) {
             bankRaw = s.value;
             bankFound = true;
           }
+          if (OWNED_ELSEWHERE.has(s.key)) return;
+          (visible[category] ??= []).push(s);
+          initial[s.key] = s.value;
         });
+      });
+      setSettings(visible);
       setFormData(initial);
       setBank(parseBank(bankRaw));
       setHasBankSetting(bankFound);
@@ -322,9 +364,7 @@ export function SystemTab() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {settings[category]
-                  ?.filter((setting) => setting.key !== BANK_DETAILS_KEY)
-                  .map((setting) => (
+                {settings[category]?.map((setting) => (
                   <div key={setting.key} className="space-y-2">
                     <Label
                       htmlFor={setting.key}
