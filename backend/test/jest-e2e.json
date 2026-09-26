@@ -11,7 +11,12 @@
   ],
   "testRegex": "\\.e2e-spec\\.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "tsconfig": "<rootDir>/tsconfig.jest.json"
+      }
+    ]
   },
   "moduleNameMapper": {
     "^src/(.*)$": "<rootDir>/src/$1",
@@ -24,5 +29,8 @@
   "setupFiles": [
     "<rootDir>/test/setup-env.ts"
   ],
-  "workerIdleMemoryLimit": "1GB"
+  "workerIdleMemoryLimit": "1GB",
+  "transformIgnorePatterns": [
+    "/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities)/)(?!.*/node_modules/)"
+  ]
 }

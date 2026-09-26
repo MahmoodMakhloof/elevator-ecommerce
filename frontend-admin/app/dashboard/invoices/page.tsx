@@ -163,7 +163,7 @@ export default function InvoicesPage() {
         const noScripts =
           '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; base-uri \'none\'">';
         const doc = /<head[^>]*>/i.test(html)
-          ? html.replace(/<head[^>]*>/i, (head) => head + noScripts)
+          ? html.replace(/<head[^>]*>/i, (head: string) => head + noScripts)
           : noScripts + html;
         newWindow.document.write(doc);
         newWindow.document.close();

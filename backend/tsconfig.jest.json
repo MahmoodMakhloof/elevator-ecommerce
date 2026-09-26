@@ -1,0 +1,9 @@
+{
+  // Jest only. sanitize-html >= 2.17.7 (the XSS fix) depends on htmlparser2 12
+  // and its dom* siblings, which ship as ES modules only. Jest runs CommonJS,
+  // so those packages are compiled like our own code; allowJs lets ts-jest do it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true
+  }
+}

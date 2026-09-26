@@ -23,7 +23,9 @@ export const RECEIPT_URL_MESSAGE =
 
 /** The URL path a stored receipt URL must end with to be `filename`. */
 export function receiptPathFor(filename: string): string {
-  const prefix = process.env.API_PREFIX || "api/v1";
+  // API_PREFIX is "/api/v1" in every .env; strip slashes so the join never
+  // yields "//api/v1/…", which no stored receipt URL ends with.
+  const prefix = (process.env.API_PREFIX || "api/v1").replace(/^\/+|\/+$/g, "");
   return `/${prefix}/files/receipts/${filename}`;
 }
 
