@@ -5,12 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Item } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { EmptyState } from "@/components/ui/empty-state";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
@@ -24,18 +20,13 @@ import {
   Plus,
   ShieldCheck,
   Truck,
-  PackageCheck,
   ChevronRight,
-  Star,
   RotateCcw,
-  BadgeCheck,
-  MessageSquare,
   PackageX,
   Tag,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
-import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 import { categoryPath } from "@/lib/seo/site";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
@@ -141,92 +132,79 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
       ? Object.entries(item.specifications).filter(([, v]) => v != null && v !== "")
       : [];
 
-  const trustSignals = [
-    {
-      icon: ShieldCheck,
-      title: locale === "ar" ? "موردون معتمدون" : "Verified suppliers",
-      sub: locale === "ar" ? "تم فحصهم مسبقاً" : "Pre-vetted partners",
-    },
-    {
-      icon: Truck,
-      title: locale === "ar" ? "تسليم سريع" : "Fast fulfilment",
-      sub:
-        typeof leadTime === "number" && leadTime > 0
-          ? locale === "ar"
-            ? `خلال ${leadTime} يوم`
-            : `In ${leadTime} days`
-          : locale === "ar"
-          ? "جدولة مرنة"
-          : "Flexible scheduling",
-    },
-    {
-      icon: PackageCheck,
-      title: locale === "ar" ? "توثيق كامل" : "Full documentation",
-      sub: locale === "ar" ? "شهادات وضمان" : "Specs & warranty",
-    },
-  ];
+  const isAr = locale === "ar";
+  // 999 is the backend's "no supplier listing" sentinel, not a real lead time.
+  const hasLeadTime =
+    !unpriced && typeof leadTime === "number" && leadTime > 0 && leadTime < 999;
 
-  // Shipping & return signals (presentation; uses available stock/lead-time data only)
-  const serviceSignals = [
+  // One consolidated assurance list instead of several overlapping strips.
+  const assurances = [
     {
       icon: Truck,
-      title: locale === "ar" ? "الشحن" : "Shipping",
-      sub:
-        typeof leadTime === "number" && leadTime > 0
-          ? locale === "ar"
-            ? `يُشحن خلال ${leadTime} يوم عمل`
-            : `Ships in ${leadTime} business days`
-          : locale === "ar"
-          ? "شحن لكل أنحاء مصر"
-          : "Nationwide delivery",
+      title: isAr ? "التوصيل" : "Delivery",
+      sub: hasLeadTime
+        ? isAr
+          ? `يُشحن خلال ${formatDaysAr(leadTime!)}`
+          : `Ships in ${leadTime} business day${leadTime === 1 ? "" : "s"}`
+        : isAr
+        ? "توصيل لكل محافظات مصر"
+        : "Delivery across Egypt",
     },
     {
       icon: RotateCcw,
-      title: locale === "ar" ? "الإرجاع" : "Returns",
-      sub: locale === "ar" ? "إرجاع سهل للقطع المؤهلة" : "Easy returns on eligible parts",
+      title: t.guarantee.returnsTitle,
+      sub: t.guarantee.mediationTitle,
     },
     {
       icon: ShieldCheck,
-      title: locale === "ar" ? "الضمان" : "Warranty",
-      sub: locale === "ar" ? "مدعوم بضمان المورد" : "Backed by supplier warranty",
+      title: t.guarantee.compactAuthenticity,
+      sub: isAr
+        ? "كل القطع من موردين تم فحصهم واعتمادهم"
+        : "Every part comes from vetted suppliers",
     },
   ];
 
   return (
-    <div className="container mx-auto px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+    <div
+      className={cn(
+        "container mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:pb-12",
+        unpriced ? "pb-12" : "pb-28"
+      )}
+    >
       {/* Breadcrumb */}
-      <nav className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground">
+      <nav
+        aria-label={isAr ? "مسار التصفح" : "Breadcrumb"}
+        className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground lg:mb-8"
+      >
         <Link href="/items" className="transition-colors hover:text-foreground">
           {t.items.title}
         </Link>
-        {categoryName && (
+        {categoryName && item.category && (
           <>
-            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-            <span className="hidden sm:inline">{categoryName}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
+            <Link
+              href={categoryPath(item.category)}
+              className="hidden transition-colors hover:text-foreground sm:inline"
+            >
+              {categoryName}
+            </Link>
           </>
         )}
-        <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-        <span className="line-clamp-1 font-medium text-foreground">{itemName}</span>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
+        <span className="line-clamp-1 text-foreground">{itemName}</span>
       </nav>
 
-      <Button variant="ghost" size="sm" className="mb-6 gap-2" asChild>
-        <Link href="/items">
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          {locale === 'ar' ? 'العودة للمنتجات' : 'Back to items'}
-        </Link>
-      </Button>
-
-      <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
         {/* Gallery */}
         <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-card">
             {showActiveImage ? (
               <Image
                 src={activeSrc}
                 alt={itemName}
                 fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 55vw"
+                className="object-contain p-6"
                 priority
                 onError={() => setBrokenSrc(activeSrc)}
               />
@@ -236,7 +214,8 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
             <button
               className="absolute top-4 grid h-10 w-10 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-4"
               onClick={handleFavorite}
-              aria-label="Toggle favorite"
+              aria-label={isAr ? "إضافة للمفضلة" : "Toggle favorite"}
+              aria-pressed={favorited}
             >
               <Heart
                 className={cn(
@@ -245,23 +224,15 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
                 )}
               />
             </button>
-            {item.brand && (
-              <Badge
-                variant="secondary"
-                className="absolute top-4 bg-card/90 shadow-xs backdrop-blur-md start-4"
-              >
-                {item.brand}
-              </Badge>
-            )}
           </div>
 
           {images.length > 1 && (
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-5 gap-2">
               {images.map((img, index) => (
                 <button
                   key={img + index}
                   className={cn(
-                    "relative aspect-square overflow-hidden rounded-lg border transition-all",
+                    "relative aspect-square overflow-hidden rounded-lg border bg-card transition-all",
                     index === activeImage
                       ? "border-electric ring-2 ring-electric/30"
                       : "border-border hover:border-border-strong"
@@ -273,8 +244,8 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
                     src={img}
                     alt={`${itemName} ${index + 1}`}
                     fill
-                    sizes="(max-width: 768px) 25vw, 120px"
-                    className="object-cover"
+                    sizes="(max-width: 768px) 20vw, 100px"
+                    className="object-contain p-1.5"
                   />
                 </button>
               ))}
@@ -283,84 +254,84 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
         </div>
 
         {/* Info */}
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
+          {/* Title block */}
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {categoryName && <Badge variant="outline">{categoryName}</Badge>}
-              <Badge variant={inStock ? "success" : "destructive"} className="[&_svg]:size-3">
-                {inStock ? <PackageCheck /> : null}
-                {inStock ? t.items.inStock : t.items.outOfStock}
-              </Badge>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{itemName}</h1>
-          </div>
-
-          {/* Price — hidden entirely while no supplier lists this item */}
-          {unpriced ? (
-            <div className="rounded-xl border border-border bg-surface p-5">
-              <div className="flex items-center gap-2">
-                <PackageX className="h-6 w-6 shrink-0 text-muted-foreground" />
-                <span className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-                  {locale === "ar" ? "غير متاح حاليًا" : "Currently unavailable"}
-                </span>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {locale === "ar"
-                  ? "لا يوجد مورد يعرض هذا المنتج في الوقت الحالي، لذلك لا يمكن عرض سعر أو إتمام الطلب."
-                  : "No supplier is offering this item right now, so no price is available and it cannot be ordered."}
+            {(item.brand || categoryName) && (
+              <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {item.brand && <span className="text-foreground">{item.brand}</span>}
+                {item.brand && categoryName && <span aria-hidden>·</span>}
+                {categoryName && <span>{categoryName}</span>}
               </p>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border bg-surface p-5">
-              <div className="flex items-end gap-3">
-                <span className="text-3xl font-bold tracking-tight text-electric md:text-4xl">
-                  {formatCurrency(item.finalPrice || 0)}
+            )}
+            <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground md:text-3xl">
+              {itemName}
+            </h1>
+            {!unpriced && (
+              <p className="flex items-center gap-2 text-sm">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    inStock ? "bg-success" : "bg-destructive"
+                  )}
+                  aria-hidden
+                />
+                <span className={cn("font-medium", inStock ? "text-success" : "text-destructive")}>
+                  {inStock ? t.items.inStock : t.items.outOfStock}
                 </span>
                 {inStock && totalStock > 0 && (
-                  <span className="pb-1 text-sm text-muted-foreground">
-                    {totalStock} {locale === "ar" ? "متوفر" : "available"}
+                  <span className="text-muted-foreground">
+                    · {totalStock} {isAr ? "قطعة متاحة" : "available"}
                   </span>
                 )}
-              </div>
-              {locale === "ar" ? (
-                <p className="mt-1 text-xs text-muted-foreground">شامل ضريبة القيمة المضافة</p>
-              ) : (
-                <p className="mt-1 text-xs text-muted-foreground">VAT included</p>
-              )}
+              </p>
+            )}
+          </div>
 
-              {/* Fair-pricing cue — pillar 1: one fair price for everyone */}
-              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success">
+          {/* Buy box — price hidden entirely while no supplier lists this item */}
+          {unpriced ? (
+            <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-5">
+              <div className="flex items-start gap-3">
+                <PackageX className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">
+                    {isAr ? "غير متاح حاليًا" : "Currently unavailable"}
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {isAr
+                      ? "لا يوجد مورد يعرض هذا المنتج الآن، لذلك لا يمكن عرض سعر أو إتمام الطلب."
+                      : "No supplier is offering this item right now, so it has no price and cannot be ordered."}
+                  </p>
+                </div>
+              </div>
+              {item.category?.id && (
+                <Button variant="outline" size="lg" className="mt-4 w-full gap-2" asChild>
+                  <Link href={categoryPath(item.category)}>
+                    {isAr ? `تصفّح بدائل في ${categoryName}` : `Browse alternatives in ${categoryName}`}
+                    <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums md:text-4xl">
+                {formatCurrency(item.finalPrice || 0)}
+              </p>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tag className="h-3.5 w-3.5 shrink-0" />
-                {locale === "ar"
-                  ? "سعر واحد عادل للجميع — من غير مفاجآت"
-                  : "One fair price for everyone — no surprises"}
+                {isAr
+                  ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
+                  : "VAT included · one fair price for everyone"}
               </p>
 
-              {/* Quantity + Add to cart (desktop) */}
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="inline-flex h-12 items-center rounded-lg border border-border bg-card">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    disabled={quantity <= 1}
-                    className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                    aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-10 text-center text-sm font-semibold tabular-nums">
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    className="grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-                    aria-label={locale === "ar" ? "زيادة" : "Increase"}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-
+              <div className="mt-5 flex items-center gap-3">
+                <QuantityStepper
+                  value={quantity}
+                  onChange={setQuantity}
+                  isAr={isAr}
+                  className="h-12"
+                />
                 <Button
                   variant="electric"
                   size="xl"
@@ -375,159 +346,68 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
             </div>
           )}
 
-          {/* Montra Guarantee — buyer protection strip */}
-          <MontraGuarantee variant="compact" />
-
-          {/* Trust signals */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {trustSignals.map((signal) => {
-              const Icon = signal.icon;
-              return (
-                <div
-                  key={signal.title}
-                  className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
-                >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold leading-tight text-foreground">
-                      {signal.title}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground">{signal.sub}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Supplier info */}
-          <Card className="flex items-center gap-4 p-5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground">
-              <BadgeCheck className="h-6 w-6" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-semibold tracking-tight text-foreground">
-                  {locale === "ar" ? "مورد معتمد من Montra" : "Montra verified supplier"}
-                </p>
-                <Badge variant="success" className="text-[10px]">
-                  {locale === "ar" ? "موثّق" : "Verified"}
-                </Badge>
-              </div>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                {locale === "ar"
-                  ? "تم توريد هذه القطعة من شريك تم فحصه للجودة والموثوقية."
-                  : "Sourced from a partner pre-vetted for quality and reliability."}
-              </p>
+          {/* Assurances — delivery, returns, authenticity in one quiet list */}
+          <div className="rounded-2xl border border-border">
+            <ul className="divide-y divide-border">
+              {assurances.map((a) => {
+                const Icon = a.icon;
+                return (
+                  <li key={a.title} className="flex items-center gap-3.5 px-4 py-3.5">
+                    <Icon className="h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">{a.title}</p>
+                      <p className="text-xs text-muted-foreground">{a.sub}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-surface px-4 py-2.5 text-[11px] text-muted-foreground rounded-b-2xl">
+              <span>{t.guarantee.onPlatformOnly}</span>
+              <Link href="/warranty" className="font-medium text-primary hover:underline">
+                {t.guarantee.title}
+              </Link>
             </div>
-          </Card>
-
-          {/* Service signals: shipping / returns / warranty */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {serviceSignals.map((signal) => {
-              const Icon = signal.icon;
-              return (
-                <div
-                  key={signal.title}
-                  className="rounded-lg border border-border bg-surface p-3"
-                >
-                  <Icon className="mb-2 h-4 w-4 text-primary" />
-                  <p className="text-xs font-semibold leading-tight text-foreground">
-                    {signal.title}
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                    {signal.sub}
-                  </p>
-                </div>
-              );
-            })}
           </div>
         </div>
       </div>
 
-      {/* Tabs: description / specs / reviews */}
-      <section className="mt-12">
-        <Tabs defaultValue="description">
-          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
-            <TabsTrigger value="description">{t.items.description}</TabsTrigger>
-            <TabsTrigger value="specs">{t.items.specifications}</TabsTrigger>
-            <TabsTrigger value="reviews">{t.items.reviews}</TabsTrigger>
-          </TabsList>
+      {/* Details — description and specs side by side, both always rendered */}
+      <section className="mt-14 grid gap-10 border-t border-border pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
+        <div>
+          <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.description}</h2>
+          {itemDescription ? (
+            <p className="whitespace-pre-line text-[15px] leading-8 text-muted-foreground">
+              {itemDescription}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {isAr ? "لا يتوفر وصف لهذا المنتج." : "No description available for this product."}
+            </p>
+          )}
+        </div>
 
-          {/* Description */}
-          <TabsContent value="description">
-            {itemDescription ? (
-              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                {itemDescription}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {locale === "ar"
-                  ? "لا يتوفر وصف لهذا المنتج."
-                  : "No description available for this product."}
-              </p>
+        <div>
+          <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.specifications}</h2>
+          <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
+            {categoryName && (
+              <SpecRow label={t.items.category} value={categoryName} />
             )}
-          </TabsContent>
-
-          {/* Specifications */}
-          <TabsContent value="specs" className="p-0">
-            <dl className="divide-y divide-border text-sm">
-              <div className="flex items-center justify-between gap-4 px-6 py-3">
-                <dt className="text-muted-foreground">{t.items.category}</dt>
-                <dd className="font-medium text-foreground">{categoryName}</dd>
-              </div>
-              {item.brand && (
-                <div className="flex items-center justify-between gap-4 px-6 py-3">
-                  <dt className="text-muted-foreground">
-                    {locale === 'ar' ? 'العلامة التجارية' : 'Brand'}
-                  </dt>
-                  <dd className="font-medium text-foreground">{item.brand}</dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-4 px-6 py-3">
-                <dt className="text-muted-foreground">{t.items.availability}</dt>
-                <dd className={cn("font-medium", inStock ? "text-success" : "text-destructive")}>
-                  {inStock ? t.items.inStock : t.items.outOfStock}
-                </dd>
-              </div>
-              {specEntries.map(([key, value]) => (
-                <div key={key} className="flex items-center justify-between gap-4 px-6 py-3">
-                  <dt className="capitalize text-muted-foreground">{key}</dt>
-                  <dd className="font-medium text-foreground">{String(value)}</dd>
-                </div>
-              ))}
-            </dl>
-          </TabsContent>
-
-          {/* Reviews */}
-          <TabsContent value="reviews">
-            <EmptyState
-              className="border-none bg-transparent py-8"
-              icon={<MessageSquare />}
-              title={locale === "ar" ? "لا توجد تقييمات بعد" : "No reviews yet"}
-              description={
-                locale === "ar"
-                  ? "كن أول من يشارك رأيه حول هذا المنتج."
-                  : "Be the first to share your experience with this product."
-              }
-              action={
-                <div className="flex items-center gap-1 text-muted-foreground">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-4 w-4" />
-                  ))}
-                </div>
-              }
-            />
-          </TabsContent>
-        </Tabs>
+            {item.brand && (
+              <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={item.brand} />
+            )}
+            {specEntries.map(([key, value]) => (
+              <SpecRow key={key} label={key} value={String(value)} />
+            ))}
+          </dl>
+        </div>
       </section>
 
       {/* Related Products */}
       {(loadingRelated || relatedItems.length > 0) && (
-        <section className="mt-16 border-t border-border pt-12">
+        <section className="mt-14 border-t border-border pt-10">
           <div className="mb-6 flex items-end justify-between gap-4">
-            <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
+            <h2 className="text-lg font-semibold tracking-tight md:text-xl">
               {t.items.relatedItems}
             </h2>
             {item.category?.id && (
@@ -558,62 +438,100 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
         </section>
       )}
 
-      {/* Sticky mobile add-to-cart bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
-        <div className="container mx-auto flex items-center gap-3 px-1">
-          {unpriced ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <PackageX className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <p className="truncate text-sm font-semibold tracking-tight text-foreground">
-                {locale === "ar" ? "غير متاح حاليًا" : "Currently unavailable"}
+      {/* Sticky mobile buy bar — only when there is something to buy */}
+      {!unpriced && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+          <div className="container mx-auto flex items-center gap-3 px-1">
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">{isAr ? "الإجمالي" : "Total"}</p>
+              <p className="text-lg font-bold tracking-tight text-foreground tabular-nums">
+                {formatCurrency((item.finalPrice || 0) * quantity)}
               </p>
             </div>
-          ) : (
-            <>
-              <div className="min-w-0">
-                <p className="text-[11px] text-muted-foreground">
-                  {locale === "ar" ? "السعر" : "Price"}
-                </p>
-                <p className="text-lg font-bold tracking-tight text-electric">
-                  {formatCurrency((item.finalPrice || 0) * quantity)}
-                </p>
-              </div>
-              <div className="inline-flex h-11 shrink-0 items-center rounded-lg border border-border bg-surface">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                  className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                  aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-                >
-                  <Minus className="h-4 w-4" />
-                </button>
-                <span className="w-7 text-center text-sm font-semibold tabular-nums">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label={locale === "ar" ? "زيادة" : "Increase"}
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-              <Button
-                variant="electric"
-                size="lg"
-                className="flex-1 gap-2"
-                onClick={handleAddToCart}
-                disabled={!inStock}
-              >
-                <ShoppingCart className="h-5 w-5" />
-                <span className="truncate">{t.items.addToCart}</span>
-              </Button>
-            </>
-          )}
+            <QuantityStepper
+              value={quantity}
+              onChange={setQuantity}
+              isAr={isAr}
+              compact
+              className="h-11 shrink-0"
+            />
+            <Button
+              variant="electric"
+              size="lg"
+              className="flex-1 gap-2"
+              onClick={handleAddToCart}
+              disabled={!inStock}
+            >
+              <ShoppingCart className="h-5 w-5" />
+              <span className="truncate">{t.items.addToCart}</span>
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
+    </div>
+  );
+}
+
+/** "3 أيام عمل" / "يومين عمل" / "15 يوم عمل" — Arabic counted-noun agreement. */
+function formatDaysAr(n: number): string {
+  if (n === 1) return "يوم عمل واحد";
+  if (n === 2) return "يومين عمل";
+  if (n <= 10) return `${n} أيام عمل`;
+  return `${n} يوم عمل`;
+}
+
+function SpecRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-4 py-3 odd:bg-surface/60">
+      <dt className="capitalize text-muted-foreground">{label}</dt>
+      {/* dir=auto keeps Latin values like "1 m/s" from flipping in RTL */}
+      <dd dir="auto" className="text-end font-medium text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+function QuantityStepper({
+  value,
+  onChange,
+  isAr,
+  compact = false,
+  className,
+}: {
+  value: number;
+  onChange: (updater: (q: number) => number) => void;
+  isAr: boolean;
+  compact?: boolean;
+  className?: string;
+}) {
+  const btn = cn(
+    "grid h-full place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40",
+    compact ? "w-9" : "w-11"
+  );
+  return (
+    <div className={cn("inline-flex items-center rounded-lg border border-border bg-surface", className)}>
+      <button
+        type="button"
+        onClick={() => onChange((q) => Math.max(1, q - 1))}
+        disabled={value <= 1}
+        className={btn}
+        aria-label={isAr ? "إنقاص" : "Decrease"}
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <span
+        className={cn("text-center text-sm font-semibold tabular-nums", compact ? "w-7" : "w-10")}
+        aria-live="polite"
+      >
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange((q) => q + 1)}
+        className={btn}
+        aria-label={isAr ? "زيادة" : "Increase"}
+      >
+        <Plus className="h-4 w-4" />
+      </button>
     </div>
   );
 }
