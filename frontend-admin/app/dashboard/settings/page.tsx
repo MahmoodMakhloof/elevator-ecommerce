@@ -13,6 +13,7 @@ import { OrderDepositRulesCard } from "@/components/settings/OrderDepositRulesCa
 import { PricingTab } from "@/components/settings/tabs/PricingTab";
 import { ShippingTab } from "@/components/settings/tabs/ShippingTab";
 import { SystemTab } from "@/components/settings/tabs/SystemTab";
+import { SystemSettingsGroups } from "@/components/settings/SystemSettingsGroups";
 import {
   Loader2,
   Phone,
@@ -22,7 +23,10 @@ import {
   Truck,
   Settings as SettingsIcon,
   Wrench,
+  GitBranch,
 } from "lucide-react";
+
+const isAssignmentCategory = (category: string) => category === "assignment";
 
 /** Tab ids double as the ?tab= value, so every tab is linkable. */
 const TABS = [
@@ -31,6 +35,7 @@ const TABS = [
   { id: "pricing", label: "العمولات والتسعير", icon: Percent },
   { id: "deposits", label: "طريقة الدفع", icon: Receipt },
   { id: "shipping", label: "الشحن", icon: Truck },
+  { id: "assignment", label: "الإسناد", icon: GitBranch },
   { id: "services", label: "الخدمات والمعاينات", icon: Wrench },
   { id: "system", label: "النظام", icon: SettingsIcon },
 ] as const;
@@ -147,7 +152,7 @@ function SettingsScreen() {
         <h1 className="text-3xl font-bold tracking-tight">الإعدادات</h1>
         <p className="mt-2 text-muted-foreground">
           كل إعدادات المنصة في مكان واحد — بيانات التواصل، الشركة، العمولات،
-          العربون، الشحن والنظام.
+          العربون، الشحن، الإسناد والنظام.
         </p>
       </div>
 
@@ -200,6 +205,14 @@ function SettingsScreen() {
           <TabsContent value="shipping" className="mt-6" forceMount>
             <div hidden={activeTab !== "shipping"}>
               <ShippingTab />
+            </div>
+          </TabsContent>
+        ) : null}
+
+        {visited.has("assignment") ? (
+          <TabsContent value="assignment" className="mt-6" forceMount>
+            <div hidden={activeTab !== "assignment"}>
+              <SystemSettingsGroups includeCategory={isAssignmentCategory} />
             </div>
           </TabsContent>
         ) : null}

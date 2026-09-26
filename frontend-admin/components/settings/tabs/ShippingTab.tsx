@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { SystemSettingsGroups } from "@/components/settings/SystemSettingsGroups";
+
+const isShippingCategory = (category: string) => category === "shipping";
 const labels: Record<string, string> = {
   SMALL: "صغيرة",
   MEDIUM: "متوسطة (تروسيكل)",
@@ -141,6 +144,15 @@ export function ShippingTab() {
       <Button disabled={busy || !ready} onClick={save}>
         حفظ الأسعار
       </Button>
+
+      <div className="space-y-3 border-t pt-6">
+        <h3 className="text-base font-semibold">معادلة الشحن التقديرية لطلبات الموردين</h3>
+        <p className="text-sm text-muted-foreground">
+          بتتحسب بيها تكلفة الشحن لما الطلب يتسند لمورد: مبلغ أساسي + لكل كيلو
+          متر + حسب الوزن والحجم، بحد أقصى.
+        </p>
+        <SystemSettingsGroups includeCategory={isShippingCategory} />
+      </div>
     </div>
   );
 }
