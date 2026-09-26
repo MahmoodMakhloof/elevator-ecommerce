@@ -1,13 +1,22 @@
+import type { CabinOption } from "./types";
+import { appearanceOf, hasAppearanceSpecs } from "./appearance";
+
 /**
  * Derive a visual fill for a cabin material/floor/door option.
  * Manufacturers may upload a swatch image; until then we map by keyword to a
  * sensible colour so the 2D preview is meaningful. Never a hardcoded design
  * token — these are illustrative material colours, not UI chrome.
+ *
+ * Task 6: when the option carries data-driven appearance specs
+ * (`specs.colorHex/finish/…`, see `appearance.ts`), that colour wins over the
+ * keyword guess below.
  */
 interface Swatchable {
   name?: string | null;
   nameAr?: string | null;
   swatchImage?: string | null;
+  code?: string | null;
+  specs?: CabinOption["specs"];
 }
 
 const KEYWORDS: Array<{ test: RegExp; color: string }> = [
@@ -27,6 +36,16 @@ const KEYWORDS: Array<{ test: RegExp; color: string }> = [
 /** A representative solid colour for an option (used as SVG fill). */
 export function swatchColor(opt: Swatchable | null | undefined): string {
   if (!opt) return '#d4d8dd';
+  if (hasAppearanceSpecs(opt.specs as Record<string, unknown> | null | undefined)) {
+    return appearanceOf({
+      id: '',
+      groupId: '',
+      code: opt.code ?? '',
+      name: opt.name ?? '',
+      sortOrder: 0,
+      specs: opt.specs,
+    }).color;
+  }
   const hay = `${opt.name ?? ''} ${opt.nameAr ?? ''}`;
   for (const { test, color } of KEYWORDS) {
     if (test.test(hay)) return color;
