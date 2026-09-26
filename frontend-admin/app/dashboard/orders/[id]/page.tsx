@@ -2,6 +2,7 @@
 
 import { arabicLabel } from "@/lib/i18n";
 import { orderPlatformDues, subOrderPlatformDues } from "@/lib/orders/sub-order-dues";
+import { orderPaymentLabelAr } from "@/lib/orders/payment-label";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -383,9 +384,7 @@ export default function OrderDetailsPage() {
             {order.paymentMethod && (
               <div>
                 <p className="text-sm text-muted-foreground">طريقة الدفع</p>
-                <p className="font-medium text-sm">
-                  {order.paymentMethod === "CASH_ON_DELIVERY" ? "الدفع عند الاستلام" : order.paymentMethod}
-                </p>
+                <p className="font-medium text-sm">{orderPaymentLabelAr(order)}</p>
               </div>
             )}
           </CardContent>
