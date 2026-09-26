@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
+import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
 
 /** One read-only label/value row in a bank-details block. Renders nothing when the value is empty. */
 export function DetailRow({ label, value }: { label: string; value?: string | null }) {
@@ -89,15 +90,18 @@ export function PaymentDetailsCard({ details, amount, isLoggedIn, amountLabel }:
             {L("بيانات التحويل", "Transfer details")}
           </div>
           {details ? (
-            <BankDetailsRows
-              rows={[
-                { label: L("اسم البنك", "Bank name"), value: details.bankName },
-                { label: L("اسم الحساب", "Account name"), value: details.accountName },
-                { label: L("رقم الحساب", "Account number"), value: details.accountNumber },
-                { label: L("الآيبان", "IBAN"), value: details.iban },
-                { label: L("إنستاباي", "InstaPay"), value: details.instapay },
-              ]}
-            />
+            <>
+              <BankDetailsRows
+                rows={[
+                  { label: L("اسم البنك", "Bank name"), value: details.bankName },
+                  { label: L("اسم الحساب", "Account name"), value: details.accountName },
+                  { label: L("رقم الحساب", "Account number"), value: details.accountNumber },
+                  { label: L("الآيبان", "IBAN"), value: details.iban },
+                  { label: L("إنستاباي", "InstaPay"), value: details.instapay },
+                ]}
+              />
+              <InstapayPayBox link={details.instapayLink} className="mt-3" />
+            </>
           ) : (
             <Alert variant="warning">
               <AlertDescription>

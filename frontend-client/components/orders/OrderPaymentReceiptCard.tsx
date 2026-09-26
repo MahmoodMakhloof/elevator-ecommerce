@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
 import type { Order } from "@/lib/types";
+import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
 
 interface Props {
   order: Order;
@@ -141,13 +142,16 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
             {ar ? "بيانات تحويل المنصة" : "Platform transfer details"}
           </div>
           {order.companyAccount ? (
-            <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-              <DetailRow label={ar ? "اسم البنك" : "Bank name"} value={order.companyAccount.bankName} />
-              <DetailRow label={ar ? "اسم الحساب" : "Account name"} value={order.companyAccount.accountName} />
-              <DetailRow label={ar ? "رقم الحساب" : "Account number"} value={order.companyAccount.accountNumber} />
-              <DetailRow label={ar ? "الآيبان (IBAN)" : "IBAN"} value={order.companyAccount.iban} />
-              <DetailRow label={ar ? "إنستاباي" : "InstaPay"} value={order.companyAccount.instapay} />
-            </div>
+            <>
+              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                <DetailRow label={ar ? "اسم البنك" : "Bank name"} value={order.companyAccount.bankName} />
+                <DetailRow label={ar ? "اسم الحساب" : "Account name"} value={order.companyAccount.accountName} />
+                <DetailRow label={ar ? "رقم الحساب" : "Account number"} value={order.companyAccount.accountNumber} />
+                <DetailRow label={ar ? "الآيبان (IBAN)" : "IBAN"} value={order.companyAccount.iban} />
+                <DetailRow label={ar ? "إنستاباي" : "InstaPay"} value={order.companyAccount.instapay} />
+              </div>
+              <InstapayPayBox link={order.companyAccount.instapayLink} className="mt-3" />
+            </>
           ) : (
             <Alert variant="warning">
               <AlertDescription>

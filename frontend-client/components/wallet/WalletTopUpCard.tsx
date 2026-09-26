@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
+import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
 
 interface Props {
   onDone: () => void;
@@ -34,6 +35,7 @@ interface CompanyAccount {
   accountNumber?: string;
   iban?: string;
   instapay?: string;
+  instapayLink?: string;
   [key: string]: unknown;
 }
 
@@ -138,6 +140,7 @@ export function WalletTopUpCard({ onDone }: Props) {
                 <DetailRow label={t.cabinDeposit.iban} value={companyAccount.iban} />
                 <DetailRow label={tw.instapay} value={companyAccount.instapay} />
               </div>
+              <InstapayPayBox link={companyAccount.instapayLink} className="mt-3" />
             </div>
           )}
 

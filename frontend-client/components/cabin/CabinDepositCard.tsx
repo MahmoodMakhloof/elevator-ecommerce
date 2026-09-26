@@ -26,6 +26,7 @@ import {
 import type { CabinOrder, CabinPaymentDetails } from "@/lib/cabin/types";
 import { formatCurrency } from "@/lib/utils";
 import { BankDetailsRows } from "@/components/services/booking/PaymentDetailsCard";
+import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
 
 interface Props {
   order: CabinOrder;
@@ -223,15 +224,18 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
           {!paymentLoaded ? (
             <p className="text-sm text-muted-foreground">…</p>
           ) : paymentDetails ? (
-            <BankDetailsRows
-              rows={[
-                { label: t.cabinDeposit.bankName, value: paymentDetails.bankName },
-                { label: t.cabinDeposit.accountName, value: paymentDetails.accountName },
-                { label: t.cabinDeposit.accountNumber, value: paymentDetails.accountNumber },
-                { label: t.cabinDeposit.iban, value: paymentDetails.iban },
-                { label: t.cabinDeposit.instapay, value: paymentDetails.instapay },
-              ]}
-            />
+            <>
+              <BankDetailsRows
+                rows={[
+                  { label: t.cabinDeposit.bankName, value: paymentDetails.bankName },
+                  { label: t.cabinDeposit.accountName, value: paymentDetails.accountName },
+                  { label: t.cabinDeposit.accountNumber, value: paymentDetails.accountNumber },
+                  { label: t.cabinDeposit.iban, value: paymentDetails.iban },
+                  { label: t.cabinDeposit.instapay, value: paymentDetails.instapay },
+                ]}
+              />
+              <InstapayPayBox link={paymentDetails.instapayLink} className="mt-3" />
+            </>
           ) : (
             <Alert variant="warning">
               <AlertDescription>{t.cabinDeposit.noBankDetails}</AlertDescription>
