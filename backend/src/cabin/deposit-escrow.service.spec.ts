@@ -381,6 +381,7 @@ describe('DepositEscrowService', () => {
         accountNumber: '1',
         iban: 'EG123',
         instapay: '',
+        instapayLink: '',
         notes: '',
         isConfigured: true,
       });

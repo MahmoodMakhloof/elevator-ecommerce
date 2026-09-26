@@ -1621,6 +1621,7 @@ describe("OrdersService.findOne — companyAccount", () => {
     ...bankDetails,
     iban: "",
     instapay: "",
+    instapayLink: "",
     notes: "",
     isConfigured: true,
   };
