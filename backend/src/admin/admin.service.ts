@@ -12,7 +12,6 @@ import {
 } from "../pricing-engine/commission-bands";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
 import {
-  getNumericSettings,
   POLICY_DEFAULTS,
   POLICY_KEYS,
   validatePlatformBankDetailsValue,
@@ -787,9 +786,6 @@ export class AdminService {
       "loyalty_margin_guard",
       "loyalty_monthly_cap_egp",
       POLICY_KEYS.ORDER_DEPOSIT_ENABLED,
-      POLICY_KEYS.COD_CAP_BASE,
-      POLICY_KEYS.COD_CAP_INCREMENT,
-      POLICY_KEYS.COD_CAP_MAX,
       POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
       COMMISSION_BANDS_KEY,
     ];
@@ -828,12 +824,9 @@ export class AdminService {
     const loyaltyGoldDiscount = num("loyalty_gold_discount", 0.02);
     const loyaltyMarginGuard = num("loyalty_margin_guard", 0.5);
     const loyaltyMonthlyCap = num("loyalty_monthly_cap_egp", 5000);
-    // Deposit on large cash orders — the same defaults checkout falls back to.
+    // Payment rules: FULL transfer always; DEPOSIT when enabled. Same defaults checkout uses.
     const policy = (key: string) => num(key, POLICY_DEFAULTS[key]);
     const orderDepositEnabled = policy(POLICY_KEYS.ORDER_DEPOSIT_ENABLED) === 1;
-    const codCapBase = policy(POLICY_KEYS.COD_CAP_BASE);
-    const codCapIncrement = policy(POLICY_KEYS.COD_CAP_INCREMENT);
-    const codCapMax = policy(POLICY_KEYS.COD_CAP_MAX);
     const orderDepositPercent = policy(POLICY_KEYS.ORDER_DEPOSIT_PERCENT);
 
     // Degressive commission bands (primary scheme for spare-part pricing).
@@ -895,11 +888,8 @@ export class AdminService {
       loyaltyGoldDiscountPercent: loyaltyGoldDiscount * 100,
       loyaltyMarginGuardPercent: loyaltyMarginGuard * 100,
       loyaltyMonthlyCap,
-      // Deposit on large cash orders
+      // Payment rules: FULL transfer always; DEPOSIT when enabled
       orderDepositEnabled,
-      codCapBase,
-      codCapIncrement,
-      codCapMax,
       orderDepositPercent,
       currency: "EGP",
       examples,
@@ -1171,55 +1161,18 @@ export class AdminService {
       ));
     }
 
-    if (
-      dto.orderDepositEnabled !== undefined ||
-      dto.codCapBase !== undefined ||
-      dto.codCapIncrement !== undefined ||
-      dto.codCapMax !== undefined ||
-      dto.orderDepositPercent !== undefined
-    ) {
-      // Validate against the rules that will be in force after this save.
-      const current = await getNumericSettings(this.prisma, [POLICY_KEYS.COD_CAP_BASE, POLICY_KEYS.COD_CAP_MAX]);
-      const base = dto.codCapBase ?? current[POLICY_KEYS.COD_CAP_BASE];
-      const max = dto.codCapMax ?? current[POLICY_KEYS.COD_CAP_MAX];
-      if (max > 0 && max < base) {
-        throw new BadRequestException("الحد الأقصى لسقف الكاش لازم يكون أكبر من أو يساوي السقف الأساسي.");
-      }
-    }
-
     if (dto.orderDepositEnabled !== undefined) {
       updates.push(upsertSetting(
         POLICY_KEYS.ORDER_DEPOSIT_ENABLED, dto.orderDepositEnabled ? 1 : 0, "payment",
         "Order Deposit Enabled",
-        "1 = cash orders above the customer's COD cap wait for a deposit; 0 = never ask for one"
-      ));
-    }
-    if (dto.codCapBase !== undefined) {
-      updates.push(upsertSetting(
-        POLICY_KEYS.COD_CAP_BASE, dto.codCapBase, "payment",
-        "COD Cap — Base (EGP)",
-        "Largest cash order a customer with no delivered orders can place without a deposit"
-      ));
-    }
-    if (dto.codCapIncrement !== undefined) {
-      updates.push(upsertSetting(
-        POLICY_KEYS.COD_CAP_INCREMENT, dto.codCapIncrement, "payment",
-        "COD Cap — Increase per Delivered Order (EGP)",
-        "How much the cap grows with each order the customer actually received"
-      ));
-    }
-    if (dto.codCapMax !== undefined) {
-      updates.push(upsertSetting(
-        POLICY_KEYS.COD_CAP_MAX, dto.codCapMax, "payment",
-        "COD Cap — Ceiling (EGP)",
-        "The cap never grows past this. 0 = no ceiling"
+        "1 = customers may pay a deposit and the balance in cash on delivery; 0 = full bank transfer only"
       ));
     }
     if (dto.orderDepositPercent !== undefined) {
       updates.push(upsertSetting(
         POLICY_KEYS.ORDER_DEPOSIT_PERCENT, dto.orderDepositPercent, "payment",
         "Order Deposit (fraction)",
-        "Share of the order total paid upfront when an order is above the cap (e.g. 0.25 = 25%)"
+        "Share of the order total paid upfront when the customer picks a deposit (e.g. 0.25 = 25%)"
       ));
     }
 

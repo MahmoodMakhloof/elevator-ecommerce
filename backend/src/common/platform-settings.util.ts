@@ -41,12 +41,6 @@ export const POLICY_KEYS = {
   CUSTOMER_FAILED_BLOCK_THRESHOLD: "customer_failed_block_threshold",
   /** 1 = a customer may pay a deposit instead of the whole total; 0 = full transfer only. */
   ORDER_DEPOSIT_ENABLED: "order_deposit_enabled",
-  /** Base COD cap (EGP) for a customer with no delivered orders. 0 = caps disabled. */
-  COD_CAP_BASE: "cod_cap_base_egp",
-  /** COD cap increase (EGP) per successfully delivered order. */
-  COD_CAP_INCREMENT: "cod_cap_increment_egp",
-  /** Upper bound for the tiered COD cap (EGP). 0 = no upper bound. */
-  COD_CAP_MAX: "cod_cap_max_egp",
   /** Deposit fraction of the order total when the customer picks DEPOSIT, e.g. 0.25 = 25%. */
   ORDER_DEPOSIT_PERCENT: "order_deposit_percent",
   /**
@@ -90,9 +84,6 @@ export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.CUSTOMER_FAILED_WARNING_THRESHOLD]: 2,
   [POLICY_KEYS.CUSTOMER_FAILED_BLOCK_THRESHOLD]: 3,
   [POLICY_KEYS.ORDER_DEPOSIT_ENABLED]: 1,
-  [POLICY_KEYS.COD_CAP_BASE]: 15000,
-  [POLICY_KEYS.COD_CAP_INCREMENT]: 10000,
-  [POLICY_KEYS.COD_CAP_MAX]: 200000,
   [POLICY_KEYS.ORDER_DEPOSIT_PERCENT]: 0.25,
   [POLICY_KEYS.WALLET_PENALTY_FAILED_DELIVERY]: 0,
 };

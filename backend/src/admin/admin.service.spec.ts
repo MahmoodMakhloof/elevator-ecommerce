@@ -122,4 +122,25 @@ describe('AdminService', () => {
       expect(res.pricing.map((s: any) => s.key)).toEqual(['a', 'b']);
     });
   });
+
+  describe('payment rules (no cash on delivery)', () => {
+    it('reports only the deposit switch and percent — the COD cap is gone', async () => {
+      prisma.systemSetting.findMany.mockResolvedValue([]);
+      const res: any = await service.getPricingSettings();
+      expect(res).toMatchObject({ orderDepositEnabled: true, orderDepositPercent: 0.25 });
+      expect(res).not.toHaveProperty('codCapBase');
+      expect(res).not.toHaveProperty('codCapIncrement');
+      expect(res).not.toHaveProperty('codCapMax');
+    });
+
+    it('saves the deposit switch and percent without touching any cap key', async () => {
+      prisma.systemSetting.upsert.mockResolvedValue({});
+      prisma.systemSetting.findMany.mockResolvedValue([]);
+
+      await service.updatePricingSettings({ orderDepositEnabled: false, orderDepositPercent: 0.3 } as any, 'admin-1');
+
+      const keys = prisma.systemSetting.upsert.mock.calls.map((c: any[]) => c[0].where.key);
+      expect(keys.sort()).toEqual(['order_deposit_enabled', 'order_deposit_percent']);
+    });
+  });
 });
