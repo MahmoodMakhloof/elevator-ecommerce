@@ -1,5 +1,5 @@
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
-import { WhatsAppInboundService } from './whatsapp-inbound.service';
+import { WhatsAppInboundService, WA_INBOUND_MAX_CHARS } from './whatsapp-inbound.service';
 import { readWhatsAppEnv } from './whatsapp.env';
 import { FakeWhatsAppProvider } from './testing/fake-provider';
 import { WA_TEXT } from './texts';
@@ -150,8 +150,8 @@ describe('WhatsAppInboundService', () => {
   describe('routing order', () => {
     it('(1) links a trader on MONTRA-<code> and confirms', async () => {
       link.linkByCode.mockResolvedValue({ ok: true, companyName: 'مصانع النور' });
-      expect(await service.processMessage(payload({ body: 'تفعيل إشعارات مونترا MONTRA-482913' }), NOW)).toBe('linked');
-      expect(link.linkByCode).toHaveBeenCalledWith({ conversationId: 'c1', chatId: CHAT, phone: '201111111111' }, '482913', NOW);
+      expect(await service.processMessage(payload({ body: 'تفعيل إشعارات مونترا MONTRA-K7QX4MPA' }), NOW)).toBe('linked');
+      expect(link.linkByCode).toHaveBeenCalledWith({ conversationId: 'c1', chatId: CHAT, phone: '201111111111' }, 'K7QX4MPA', NOW);
       expect(outbox.enqueue).toHaveBeenCalledWith(
         { conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.linkConfirmed('مصانع النور') },
         NOW,
@@ -161,8 +161,31 @@ describe('WhatsAppInboundService', () => {
 
     it('(1) tells the sender when the code is wrong or expired', async () => {
       link.linkByCode.mockResolvedValue({ ok: false });
-      expect(await service.processMessage(payload({ body: 'MONTRA-000000' }), NOW)).toBe('link-invalid');
+      expect(await service.processMessage(payload({ body: 'MONTRA-ZZZZZZZZ' }), NOW)).toBe('link-invalid');
       expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.linkInvalid }, NOW);
+    });
+
+    it('(1) tells a locked-out sender to wait instead of checking the code', async () => {
+      link.linkByCode.mockResolvedValue({ ok: false, locked: true });
+      expect(await service.processMessage(payload({ body: 'MONTRA-ZZZZZZZZ' }), NOW)).toBe('link-locked');
+      expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.linkLocked }, NOW);
+      expect(bot.reply).not.toHaveBeenCalled();
+    });
+
+    it('truncates an oversized inbound text to 2000 chars before storing it for the bot', async () => {
+      const huge = 'أ'.repeat(5000);
+      expect(await service.processMessage(payload({ body: huge }), NOW)).toBe('bot');
+      const stored = prisma.whatsAppMessage.create.mock.calls[0][0].data.body;
+      expect(stored.length).toBe(WA_INBOUND_MAX_CHARS);
+      expect(WA_INBOUND_MAX_CHARS).toBe(2000);
+    });
+
+    it('never splits a surrogate pair when truncating', async () => {
+      const huge = '😀'.repeat(1500); // 3000 UTF-16 units
+      await service.processMessage(payload({ body: huge }), NOW);
+      const stored: string = prisma.whatsAppMessage.create.mock.calls[0][0].data.body;
+      expect(stored.length).toBeLessThanOrEqual(2000);
+      expect(stored).toBe('😀'.repeat(1000));
     });
 
     it('(1) opts a linked trader out on إيقاف', async () => {
@@ -212,7 +235,7 @@ describe('WhatsAppInboundService', () => {
         conversation({ mode: 'HUMAN', humanUntil: new Date(NOW.getTime() + 3_600_000) }),
       );
       link.linkByCode.mockResolvedValue({ ok: true, companyName: 'X' });
-      expect(await service.processMessage(payload({ body: 'MONTRA-482913' }), NOW)).toBe('linked');
+      expect(await service.processMessage(payload({ body: 'MONTRA-K7QX4MPA' }), NOW)).toBe('linked');
     });
 
     it('(3) hands off on a handoff keyword and acknowledges', async () => {

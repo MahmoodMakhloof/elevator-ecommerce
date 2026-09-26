@@ -1,4 +1,5 @@
 import {
+  ArrayMaxSize,
   IsArray,
   IsNotEmpty,
   IsObject,
@@ -8,6 +9,9 @@ import {
   ValidateIf,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+
+/** The trader UI allows 5; the API allows some headroom but stays bounded. */
+export const MAX_ITEM_REQUEST_IMAGES = 10;
 
 const hasText = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 
@@ -63,6 +67,8 @@ export class CreateItemRequestDto {
   @ApiPropertyOptional({ description: "Array of uploaded image URLs" })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_ITEM_REQUEST_IMAGES)
   @IsString({ each: true })
+  @MaxLength(2048, { each: true })
   images?: string[];
 }

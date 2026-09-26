@@ -13,6 +13,12 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagg
 import { TradersService } from "./traders.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
+import {
+  DeprecatedSettlementDto,
+  TraderAnalyticsQueryDto,
+  TraderListQueryDto,
+  UpdateTraderSectionsDto,
+} from "./dto/traders-query.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -34,12 +40,14 @@ export class TradersController {
   @Get()
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get all traders" })
-  findAll(@Query('sortBy') sortBy?: string, @Query('limit') limit?: string) {
-    return this.tradersService.findAll(sortBy, limit ? parseInt(limit, 10) : undefined);
+  findAll(@Query() query: TraderListQueryDto) {
+    return this.tradersService.findAll(query.sortBy, query.limit);
   }
 
+  // The portal serves suppliers and cabin factories alike (TraderProfile).
   @Get("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER", "CABIN_MANUFACTURER")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get my trader profile" })
   getMyProfile(@CurrentUser() user: any) {
@@ -47,7 +55,8 @@ export class TradersController {
   }
 
   @Patch("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER", "CABIN_MANUFACTURER")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Update my trader profile" })
   updateMyProfile(@CurrentUser() user: any, @Body() dto: UpdateTraderDto) {
@@ -55,12 +64,12 @@ export class TradersController {
   }
 
   @Get("me/analytics")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("TRADER", "CABIN_MANUFACTURER")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get analytics for my trader profile" })
-  getMyAnalytics(@CurrentUser() user: any, @Query('days') days?: string) {
-    const daysNumber = days ? parseInt(days, 10) : 30;
-    return this.tradersService.getMyAnalytics(user.id, daysNumber);
+  getMyAnalytics(@CurrentUser() user: any, @Query() query: TraderAnalyticsQueryDto) {
+    return this.tradersService.getMyAnalytics(user.id, query.days ?? 30);
   }
 
   @Get("me/balance")
@@ -97,7 +106,7 @@ export class TradersController {
   @ApiResponse({ status: 200, description: "Settlements are now handled via commission invoices" })
   async initiateMySettlement(
     @CurrentUser() user: any,
-    @Body() dto: { notes?: string; attachmentUrl?: string }
+    @Body() _dto: DeprecatedSettlementDto,
   ) {
     const trader = await this.tradersService.getMyProfile(user.id);
     return {
@@ -182,7 +191,7 @@ export class TradersController {
   @Roles("TRADER")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Update my trader sections (Trader only)" })
-  async updateMySections(@CurrentUser() user: any, @Body() dto: { sectionIds: string[] }) {
+  async updateMySections(@CurrentUser() user: any, @Body() dto: UpdateTraderSectionsDto) {
     const trader = await this.tradersService.getMyProfile(user.id);
     return this.sectionsService.updateTraderSections(trader.id, dto.sectionIds);
   }

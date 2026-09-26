@@ -80,8 +80,8 @@ describe('Traders (e2e)', () => {
       await http().get(`${P}/traders/me`).expect(401);
     });
 
-    it('404: customer has no trader profile', async () => {
-      await http().get(`${P}/traders/me`).set(auth(customer)).expect(404);
+    it('403: customer is rejected by role guard (portal roles only)', async () => {
+      await http().get(`${P}/traders/me`).set(auth(customer)).expect(403);
     });
 
     it('200: trader gets own profile', async () => {

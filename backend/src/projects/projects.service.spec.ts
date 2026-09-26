@@ -1267,5 +1267,77 @@ describe('ProjectsService', () => {
       expect(pricingEngine.getItemPrice).toHaveBeenCalledWith('item-1', 'user-1');
       expect(res.matchingItems[0].finalPrice).toBe(71.5);
     });
+
+    describe('customer-facing privacy (audit 2026-09-25)', () => {
+      const leakyItem = () => ({
+        id: 'item-1',
+        name: 'Door operator',
+        categoryId: 'cat-1',
+        category: { id: 'cat-1', name: 'Doors', parent: null },
+        // Shape returned by MatchingService: listings include the supplier row.
+        supplierListings: [
+          {
+            id: 'l1',
+            supplierId: 'trader-9',
+            supplierPrice: 60,
+            internalPrice: 55,
+            stock: 3,
+            leadTimeDays: 2,
+            supplier: { id: 'trader-9', companyName: 'Secret Supplier Co' },
+          },
+        ],
+        // Defensive: identity/cost keys must never survive even if a future
+        // include puts them on the item itself.
+        supplierId: 'trader-9',
+        trader: { companyName: 'Secret Supplier Co' },
+        commissionRate: 0.03,
+      });
+
+      const deepKeys = (v: any, acc = new Set<string>()): Set<string> => {
+        if (Array.isArray(v)) v.forEach((x) => deepKeys(x, acc));
+        else if (v && typeof v === 'object') {
+          for (const [k, x] of Object.entries(v)) {
+            acc.add(k);
+            deepKeys(x, acc);
+          }
+        }
+        return acc;
+      };
+
+      it.each([
+        ['pre-award (masked)', { status: 'DRAFT', projectOrders: [] }],
+        ['post-award (revealed)', { status: 'ORDERED', projectOrders: [{ id: 'po-1' }] }],
+      ])('%s: no supplier price, identity or internal cost reaches the customer', async (_l, over) => {
+        const pricingEngine = { getItemPrice: jest.fn().mockResolvedValue({ finalPrice: 71.5 }) };
+        const priced = new ProjectsService(prisma as any, matchingService as any, offersService as any, undefined, pricingEngine as any);
+        prisma.project.findFirst.mockResolvedValue({
+          ...projectRow({ bomConfirmedAt: new Date(), ...over }),
+          bomItems: [{ id: 'bom-1', category: 'DOOR' }],
+        });
+        matchingService.matchItemsToBomItem.mockResolvedValueOnce([{ item: leakyItem(), score: 70 }]);
+
+        const res = await priced.getMatchingItems('proj-1', 'user-1');
+        const m: any = res.matchingItems[0];
+        const keys = deepKeys(res);
+        for (const k of ['supplierListings', 'supplierPrice', 'supplierId', 'supplier', 'trader', 'internalPrice', 'commissionRate']) {
+          expect(keys.has(k)).toBe(false);
+        }
+        expect(JSON.stringify(res)).not.toContain('Secret Supplier Co');
+        expect(m.finalPrice).toBe(71.5); // the pricing engine's customer price
+        expect(m.stockAvailability).toEqual({ totalStock: 3, lowestLeadTime: 2, isAvailable: true });
+      });
+
+      it('never falls back to a supplier-derived price when the engine cannot price an item', async () => {
+        const pricingEngine = { getItemPrice: jest.fn().mockRejectedValue(new Error('no listing')) };
+        const priced = new ProjectsService(prisma as any, matchingService as any, offersService as any, undefined, pricingEngine as any);
+        prisma.project.findFirst.mockResolvedValue({
+          ...projectRow({ bomConfirmedAt: new Date() }),
+          bomItems: [{ id: 'bom-1', category: 'DOOR' }],
+        });
+        matchingService.matchItemsToBomItem.mockResolvedValueOnce([{ item: leakyItem(), score: 70 }]);
+        const res = await priced.getMatchingItems('proj-1', 'user-1');
+        expect(res.matchingItems[0].finalPrice).toBe(0);
+      });
+    });
   });
 });

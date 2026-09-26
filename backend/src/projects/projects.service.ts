@@ -970,21 +970,31 @@ export class ProjectsService {
     // Convert to array and sort by score
     const result = Array.from(itemScoreMap.values())
       .sort((a, b) => b.maxScore - a.maxScore)
-      .map(({ item, maxScore, bomCategories }) => ({
-        ...(revealed ? item : maskItemForClient(item, null, projectId)),
-        matchScore: maxScore,
-        matchingBomCategories: bomCategories,
-        // Transform to client-safe format (hide supplier details)
-        supplierListings: undefined, // Remove supplier details
-        finalPrice: priceByItem.get(item.id) ?? 0,
-        stockAvailability: {
-          totalStock: item.supplierListings?.reduce((sum: number, l: any) => sum + l.stock, 0) || 0,
-          lowestLeadTime: item.supplierListings?.length > 0
-            ? Math.min(...item.supplierListings.map((l: any) => l.leadTimeDays))
-            : 999,
-          isAvailable: item.supplierListings?.some((l: any) => l.stock > 0) || false,
-        }
-      }));
+      .map(({ item, maxScore, bomCategories }) => {
+        // Listings carry supplierPrice and the supplier row: drop the key
+        // outright (not `undefined`) and deep-strip identity/cost below.
+        const { supplierListings: _listings, ...itemView } = revealed
+          ? item
+          : maskItemForClient(item, null, projectId);
+        return stripInternalCostFields(
+          stripSupplierIdentity({
+            ...itemView,
+            matchScore: maxScore,
+            matchingBomCategories: bomCategories,
+            // Customer price from the pricing engine — never a supplier price.
+            finalPrice: priceByItem.get(item.id) ?? 0,
+            stockAvailability: {
+              totalStock:
+                item.supplierListings?.reduce((sum: number, l: any) => sum + l.stock, 0) || 0,
+              lowestLeadTime:
+                item.supplierListings?.length > 0
+                  ? Math.min(...item.supplierListings.map((l: any) => l.leadTimeDays))
+                  : 999,
+              isAvailable: item.supplierListings?.some((l: any) => l.stock > 0) || false,
+            },
+          }),
+        );
+      });
 
     return {
       projectId,

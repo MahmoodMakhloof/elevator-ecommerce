@@ -9,8 +9,17 @@ import {
   IsNumber,
   IsDefined,
   ValidateNested,
+  ArrayMaxSize,
+  Max,
+  MaxLength,
 } from "class-validator";
 import { Type } from "class-transformer";
+
+/** Upper bounds: counts multiply BOM quantities, so an unbounded value is a DoS. */
+export const MAX_SPEC_FEATURES = 50;
+export const MAX_PROJECT_ELEVATORS = 500;
+export const MAX_PROJECT_BUILDINGS = 200;
+export const MAX_FLOORS = 200;
 
 // Local enums to avoid Prisma Client issues in Docker
 export enum DoorTypeEnum {
@@ -59,6 +68,7 @@ export class CreateProjectSpecificationDto {
   @ApiProperty({ example: 6, description: "Number of stops (floors)" })
   @IsInt()
   @Min(2)
+  @Max(MAX_FLOORS)
   stops: number;
 
   @ApiProperty({ enum: DoorTypeEnum })
@@ -89,7 +99,9 @@ export class CreateProjectSpecificationDto {
   })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_SPEC_FEATURES)
   @IsString({ each: true })
+  @MaxLength(100, { each: true })
   features?: string[];
 
   @ApiPropertyOptional({ enum: CabinTypeEnum })
@@ -116,16 +128,19 @@ export class CreateProjectDto {
   @ApiProperty({ example: 1 })
   @IsInt()
   @Min(1)
+  @Max(MAX_PROJECT_BUILDINGS)
   buildingsCount: number;
 
   @ApiProperty({ example: 6 })
   @IsInt()
   @Min(2)
+  @Max(MAX_FLOORS)
   floorsPerBuilding: number;
 
   @ApiProperty({ example: 2 })
   @IsInt()
   @Min(1)
+  @Max(MAX_PROJECT_ELEVATORS)
   elevatorsCount: number;
 
   @ApiPropertyOptional({

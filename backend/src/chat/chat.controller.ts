@@ -11,6 +11,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ChatService } from './chat.service';
 import { ChatMessageDto } from './dto/chat-message.dto';
 import { ChatAnalyticsService } from './analytics/chat-analytics.service';
+import { detectImageMime } from './upload/image-magic';
 
 @ApiTags('Chat')
 @Controller('chat')
@@ -35,7 +36,15 @@ export class ChatController {
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseInterceptors(
     FileInterceptor('image', {
-      limits: { fileSize: 6 * 1024 * 1024 }, // 6MB cap
+      limits: {
+        fileSize: 6 * 1024 * 1024, // 6MB cap
+        files: 1,
+        // text + history + conversationId. history is ≤50 turns × 2000 chars
+        // plus JSON framing, so 128KB per field is generous but bounded.
+        fields: 5,
+        fieldSize: 128 * 1024,
+        parts: 6,
+      },
       fileFilter: (_req, file, cb) => {
         const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
         if (allowed.includes(file.mimetype)) {
@@ -57,6 +66,13 @@ export class ChatController {
   ) {
     if (!file) {
       throw new BadRequestException('image file is required');
+    }
+    // The fileFilter above only saw the client-declared mimetype. Trust the
+    // bytes: reject anything that is not really an image, and forward the
+    // detected type so the LLM never receives a spoofed one.
+    const detectedMime = detectImageMime(file.buffer);
+    if (!detectedMime) {
+      throw new BadRequestException('Only JPEG, PNG, WEBP or GIF images are allowed');
     }
 
     let priorTurns: { role: 'user'; text: string }[] = [];
@@ -85,7 +101,7 @@ export class ChatController {
       {
         role: 'user' as const,
         text: text ?? '',
-        image: { mimeType: file.mimetype, data: file.buffer.toString('base64') },
+        image: { mimeType: detectedMime, data: file.buffer.toString('base64') },
       },
     ];
 

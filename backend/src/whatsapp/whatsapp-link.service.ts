@@ -5,15 +5,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppSessionService } from './whatsapp-session.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
-import { formatLinkCode } from './commands';
+import { formatLinkCode, generateLinkCode } from './commands';
 import { WA_TEXT } from './texts';
 
 export const LINK_CODE_TTL_MS = 15 * 60_000;
+/** Retries on a unique-code collision when issuing a code. */
 const MAX_CODE_ATTEMPTS = 5;
+/** Wrong codes a single phone may send per window before it is locked out. */
+export const LINK_MAX_FAILED_ATTEMPTS = 5;
+export const LINK_ATTEMPT_WINDOW_MS = 15 * 60_000;
+/** Bound on tracked senders so a flood of numbers cannot grow memory forever. */
+const MAX_TRACKED_SENDERS = 10_000;
 
 export interface TraderWhatsAppStatus {
   available: boolean;
@@ -39,6 +44,13 @@ const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2
  */
 @Injectable()
 export class WhatsAppLinkService {
+  /**
+   * Failed link attempts per sender (phone, else chat id), in memory. The
+   * code space already makes guessing hopeless; this caps it outright. A
+   * restart resets the counters, which is acceptable for a single instance.
+   */
+  private readonly failures = new Map<string, { count: number; windowStart: number }>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly session: WhatsAppSessionService,
@@ -70,7 +82,7 @@ export class WhatsAppLinkService {
 
     const expiresAt = new Date(now.getTime() + LINK_CODE_TTL_MS);
     for (let attempt = 1; ; attempt++) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      const code = generateLinkCode();
       try {
         await this.prisma.traderProfile.update({
           where: { id: traderId },
@@ -120,17 +132,62 @@ export class WhatsAppLinkService {
     return this.getStatus(traderId);
   }
 
-  /** Inbound `MONTRA-xxxxxx`: link that chat to the code's owner. */
+  private senderKey(chat: { chatId: string; phone: string | null }): string {
+    return chat.phone ? `p:${chat.phone}` : `c:${chat.chatId}`;
+  }
+
+  private isLocked(key: string, now: number): boolean {
+    const f = this.failures.get(key);
+    if (!f) return false;
+    if (now - f.windowStart >= LINK_ATTEMPT_WINDOW_MS) {
+      this.failures.delete(key);
+      return false;
+    }
+    return f.count >= LINK_MAX_FAILED_ATTEMPTS;
+  }
+
+  private recordFailure(key: string, now: number): void {
+    const f = this.failures.get(key);
+    if (f && now - f.windowStart < LINK_ATTEMPT_WINDOW_MS) {
+      f.count += 1;
+      return;
+    }
+    if (this.failures.size >= MAX_TRACKED_SENDERS) {
+      for (const [k, v] of this.failures) {
+        if (now - v.windowStart >= LINK_ATTEMPT_WINDOW_MS) this.failures.delete(k);
+      }
+      // Still full of live entries: drop the oldest rather than grow unbounded.
+      if (this.failures.size >= MAX_TRACKED_SENDERS) {
+        const oldest = this.failures.keys().next().value;
+        if (oldest !== undefined) this.failures.delete(oldest);
+      }
+    }
+    this.failures.set(key, { count: 1, windowStart: now });
+  }
+
+  /**
+   * Inbound `MONTRA-XXXXXXXX`: link that chat to the code's owner. After
+   * LINK_MAX_FAILED_ATTEMPTS wrong codes in LINK_ATTEMPT_WINDOW_MS the sender
+   * is locked out — even a correct code is refused until the window passes.
+   */
   async linkByCode(
     chat: { conversationId: string; chatId: string; phone: string | null },
     code: string,
     now: Date = new Date(),
-  ): Promise<{ ok: true; companyName: string } | { ok: false }> {
+  ): Promise<{ ok: true; companyName: string } | { ok: false; locked?: true }> {
+    const key = this.senderKey(chat);
+    const t = now.getTime();
+    if (this.isLocked(key, t)) return { ok: false, locked: true };
+
     const trader = await this.prisma.traderProfile.findFirst({
       where: { whatsappLinkCode: code, whatsappLinkCodeExpires: { gt: now } },
       select: { id: true, companyName: true },
     });
-    if (!trader) return { ok: false };
+    if (!trader) {
+      this.recordFailure(key, t);
+      return { ok: false };
+    }
+    this.failures.delete(key);
 
     await this.prisma.$transaction([
       // A chat belongs to one trader: take it from whoever had it.

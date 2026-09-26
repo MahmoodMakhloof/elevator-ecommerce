@@ -5,6 +5,8 @@ import {
   normalizeDigits,
   isSupportedChat,
   formatLinkCode,
+  generateLinkCode,
+  LINK_CODE_ALPHABET,
 } from './commands';
 
 describe('normalizeDigits', () => {
@@ -15,23 +17,46 @@ describe('normalizeDigits', () => {
 });
 
 describe('extractLinkCode', () => {
-  it('finds MONTRA-<6 digits> anywhere in the text', () => {
-    expect(extractLinkCode('تفعيل إشعارات مونترا MONTRA-482913')).toBe('482913');
+  it('finds MONTRA-<8 chars> anywhere in the text', () => {
+    expect(extractLinkCode('تفعيل إشعارات مونترا MONTRA-K7QX4MPA')).toBe('K7QX4MPA');
   });
-  it('is case-insensitive and tolerates a space instead of the dash', () => {
-    expect(extractLinkCode('montra 482913')).toBe('482913');
+  it('is case-insensitive, returns the code upper-cased and tolerates a space instead of the dash', () => {
+    expect(extractLinkCode('montra k7qx4mpa')).toBe('K7QX4MPA');
   });
-  it('accepts Arabic-Indic digits', () => {
-    expect(extractLinkCode('MONTRA-٤٨٢٩١٣')).toBe('482913');
+  it('accepts Arabic-Indic digits inside the code', () => {
+    expect(extractLinkCode('MONTRA-K7QX٤MPA')).toBe('K7QX4MPA');
   });
-  it('rejects anything that is not exactly 6 digits', () => {
-    expect(extractLinkCode('MONTRA-12345')).toBeNull();
-    expect(extractLinkCode('MONTRA-1234567')).toBeNull();
+  it('rejects anything that is not exactly 8 code characters', () => {
+    expect(extractLinkCode('MONTRA-K7QX4MP')).toBeNull();
+    expect(extractLinkCode('MONTRA-K7QX4MPAB')).toBeNull();
+    // the old 6-digit format is no longer a link code
+    expect(extractLinkCode('MONTRA-482913')).toBeNull();
     expect(extractLinkCode('عايز موتور')).toBeNull();
     expect(extractLinkCode('')).toBeNull();
   });
   it('formats a code for display', () => {
-    expect(formatLinkCode('482913')).toBe('MONTRA-482913');
+    expect(formatLinkCode('K7QX4MPA')).toBe('MONTRA-K7QX4MPA');
+  });
+});
+
+describe('generateLinkCode', () => {
+  it('is 8 characters from the unambiguous alphabet (no 0/O/1/I/L)', () => {
+    for (let i = 0; i < 500; i++) {
+      const c = generateLinkCode();
+      expect(c).toMatch(/^[A-Z2-9]{8}$/);
+      expect(c).not.toMatch(/[01OIL]/);
+      for (const ch of c) expect(LINK_CODE_ALPHABET).toContain(ch);
+    }
+  });
+  it('round-trips through formatLinkCode/extractLinkCode', () => {
+    const c = generateLinkCode();
+    expect(extractLinkCode(`تفعيل ${formatLinkCode(c)}`)).toBe(c);
+  });
+  it('uses crypto randomness, not Math.random', () => {
+    const spy = jest.spyOn(Math, 'random');
+    generateLinkCode();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
 
