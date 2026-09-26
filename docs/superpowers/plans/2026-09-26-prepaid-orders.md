@@ -69,6 +69,9 @@ The public HTTP mirror is `GET /api/v1/public/payment-options`. It is anonymous 
 - **InstaPay link:** `https:` only. The host must be `ipn.eg` or `*.instapay.com.eg`. An invalid link is rejected on admin save (400) and dropped (`""`) on read.
 - **`qrcode.react` is pinned to the exact version `4.2.0`** (`--save-exact`) in both `frontend-client` and `frontend-admin`.
 - **Git:** other sessions edit this worktree. Never `git add -A` or `git add .`; stage explicit paths only. Every commit message ends with the trailer line `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Owner decisions made during plan review:**
+  - **`GET /public/payment-options` is anonymous.** The bank account and InstaPay link are meant to be public, and the bot needs them for signed-out WhatsApp users.
+  - **A price that changes after a FULL payment is confirmed is handled by the admin by hand.** This plan adds no automatic settlement; it stays as follow-up work.
 - **Suite status:** the backend unit suite (`cd backend && npx jest`) must be green after every task. The e2e suite is **expected to be red from Task 4 until Task 8** lands, because COD orders are refused. Do not "fix" e2e specs early by weakening the API.
 
 ## Review Focus
