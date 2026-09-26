@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util";
+import { COLLECTS_CASH_ORDER_WHERE, collectsCashOnDelivery } from "../orders/order-payment.util";
 
 @Injectable()
 export class FinancialService {
@@ -272,14 +273,12 @@ export class FinancialService {
       throw new NotFoundException("Order not found");
     }
 
-    // Calculate platform commission (sum of adminMargin from all DELIVERED SubOrders for COD orders)
+    // Calculate platform commission (sum of adminMargin from all DELIVERED SubOrders for orders whose supplier collected cash (COD or DEPOSIT balance))
     const commissionResult = await this.prisma.subOrder.aggregate({
       where: {
         orderId,
         status: "DELIVERED",
-        order: {
-          paymentMethod: "CASH_ON_DELIVERY",
-        },
+        order: COLLECTS_CASH_ORDER_WHERE,
       },
       _sum: {
         adminMargin: true,
@@ -333,12 +332,10 @@ export class FinancialService {
     // Convert map to array and calculate totals per trader
     // Note: We need to check order payment method from the order itself, not from trader
     const traders = Array.from(traderMap.values()).map((trader) => {
-      // Get order payment method - all subOrders for a trader belong to the same order in this context
-      const orderPaymentMethod = order.paymentMethod;
       const receivable = toNumber(
         sum(
           trader.subOrders
-            .filter((so) => so.status === "DELIVERED" && orderPaymentMethod === "CASH_ON_DELIVERY")
+            .filter((so) => so.status === "DELIVERED" && collectsCashOnDelivery(order))
             .map((so) => so.adminMargin),
         ),
       );
@@ -410,9 +407,7 @@ export class FinancialService {
         subOrders: {
           where: {
             status: "DELIVERED",
-            order: {
-              paymentMethod: "CASH_ON_DELIVERY",
-            },
+            order: COLLECTS_CASH_ORDER_WHERE,
           },
         },
       },
@@ -510,7 +505,7 @@ export class FinancialService {
   }
 
   /**
-   * Get trader commission owed (total commission from DELIVERED SubOrders for COD orders)
+   * Get trader commission owed (total commission from DELIVERED SubOrders for orders whose supplier collected cash (COD or DEPOSIT balance))
    */
   async getTraderCommissionOwed(
     traderId: string,
@@ -528,9 +523,7 @@ export class FinancialService {
     const where: any = {
       traderId,
       status: "DELIVERED",
-      order: {
-        paymentMethod: "CASH_ON_DELIVERY",
-      },
+      order: COLLECTS_CASH_ORDER_WHERE,
     };
 
     if (subOrderIds && subOrderIds.length > 0) {
@@ -632,9 +625,7 @@ export class FinancialService {
     // Get all SubOrders with commission
     const subOrderWhere: any = {
       status: "DELIVERED",
-      order: {
-        paymentMethod: "CASH_ON_DELIVERY",
-      },
+      order: COLLECTS_CASH_ORDER_WHERE,
     };
 
     if (traderId) {

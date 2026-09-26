@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { FinancialService } from './financial.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
+import { COLLECTS_CASH_ORDER_WHERE } from '../orders/order-payment.util';
 
 /**
  * Unit coverage for the read-only FinancialService money math. Under the
@@ -176,6 +177,41 @@ describe('FinancialService', () => {
       expect(res.totalCommission).toBe(350);
       expect(res.totalPaid).toBe(0);
       expect(res.totalOwed).toBe(350);
+    });
+  });
+
+  describe('cash-collected orders include bank-transfer DEPOSIT orders', () => {
+    const orderWith = (paymentMethod: string, depositPercent: number) => ({
+      id: 'o-9', orderNumber: 'ORD-9', total: 1000, paymentMethod, depositPercent,
+      subOrders: [{
+        id: 'so-9', traderId: 't1', total: 1000, adminMargin: 80, status: 'DELIVERED', deliveredAt: null,
+        trader: { companyName: 'Co', user: { name: 'A' } },
+      }],
+    });
+
+    it('counts a DEPOSIT order whose balance the supplier collected', async () => {
+      prisma.order.findUnique.mockResolvedValue(orderWith('BANK_TRANSFER', 0.25));
+      prisma.subOrder.aggregate.mockResolvedValue({ _sum: { adminMargin: 80 } });
+      const res = await service.getOrderFinancialDetails('o-9');
+      expect(res.traders[0].receivable).toBe(80);
+      expect(prisma.subOrder.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ order: COLLECTS_CASH_ORDER_WHERE }) }),
+      );
+    });
+
+    it('does not count a FULL prepaid order as cash collected', async () => {
+      prisma.order.findUnique.mockResolvedValue(orderWith('BANK_TRANSFER', 1));
+      prisma.subOrder.aggregate.mockResolvedValue({ _sum: { adminMargin: 0 } });
+      const res = await service.getOrderFinancialDetails('o-9');
+      expect(res.traders[0].receivable).toBe(0);
+    });
+
+    it('filters the commission summary with the shared predicate', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([]);
+      await service.getPlatformCommissionSummary();
+      expect(prisma.subOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ order: COLLECTS_CASH_ORDER_WHERE }) }),
+      );
     });
   });
 });

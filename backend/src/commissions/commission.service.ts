@@ -86,6 +86,7 @@ export class CommissionService {
             paymentStatus: true,
             depositStatus: true,
             depositAmount: true,
+            depositPercent: true,
           },
         },
       },

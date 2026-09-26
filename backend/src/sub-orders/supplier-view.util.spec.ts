@@ -88,6 +88,32 @@ describe('computeSupplierView', () => {
     expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600 });
   });
 
+  it('bank-transfer DEPOSIT order stays collectable once delivery marks it PAID', () => {
+    const v = computeSupplierView({
+      subOrder,
+      order: {
+        total: 1000,
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus: 'PAID',
+        depositStatus: 'CONFIRMED',
+        depositAmount: 250,
+        depositPercent: 0.25,
+      },
+    });
+    // Before this fix a PAID bank-transfer order read as fully prepaid: nothing
+    // to collect, and the whole part "held by the platform" — a late accrual
+    // would have credited the supplier with money the platform never had.
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150 });
+  });
+
+  it('a FULL bank transfer marked PAID is still fully prepaid', () => {
+    const v = computeSupplierView({
+      subOrder,
+      order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'CONFIRMED', depositAmount: 1000, depositPercent: 1 },
+    });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600 });
+  });
+
   it.each(['CARD', 'MOBILE_WALLET'])('legacy gateway method %s is always prepaid', (paymentMethod) => {
     const v = computeSupplierView({ subOrder, order: { total: 1000, paymentMethod } });
     expect(v.amountToCollectFromCustomer).toBe(0);

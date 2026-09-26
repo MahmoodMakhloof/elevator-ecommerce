@@ -178,7 +178,7 @@ describe("Shipping finalization", () => {
   });
   it("keeps the parent unpaid while another shipment is outstanding", async () => {
     prisma.subOrder.count = jest.fn().mockResolvedValue(1);
-    await (service as any).logPaymentForDeliveredCOD(
+    await (service as any).logPaymentForDeliveredBalance(
       "sub",
       { ...parent, orderId: "order", total: 1000 },
       "trader",
@@ -187,7 +187,7 @@ describe("Shipping finalization", () => {
   });
   it("marks the parent paid once all shipments are complete", async () => {
     prisma.subOrder.count = jest.fn().mockResolvedValue(0);
-    await (service as any).logPaymentForDeliveredCOD(
+    await (service as any).logPaymentForDeliveredBalance(
       "sub",
       { ...parent, orderId: "order", total: 1000 },
       "trader",
@@ -197,6 +197,28 @@ describe("Shipping finalization", () => {
       data: { paymentStatus: "PAID" },
     });
   });
+
+  describe("delivery settles any order with a balance at the door", () => {
+    const deliver = async (order: Record<string, unknown>) => {
+      prisma.subOrder.count = jest.fn().mockResolvedValue(0);
+      prisma.subOrder.findUnique.mockResolvedValue({ id: "sub", orderId: "order", status: "SHIPPED", traderId: "trader", order: { ...parent, ...order } });
+      prisma.subOrder.update.mockResolvedValue({ id: "sub", order: { ...parent, ...order } });
+      (service as any).commissionService = { accrueCommission: jest.fn() };
+      jest.spyOn(service as any, "applyReliabilityEvent").mockResolvedValue(undefined);
+      await service.updateSubOrderStatus("sub", "trader", "DELIVERED", "user");
+    };
+
+    it("marks a confirmed DEPOSIT bank-transfer order PAID on delivery", async () => {
+      await deliver({ paymentMethod: "BANK_TRANSFER", depositPercent: 0.25, depositStatus: "CONFIRMED", paymentStatus: "PENDING" });
+      expect(prisma.order.update).toHaveBeenCalledWith({ where: { id: "order" }, data: { paymentStatus: "PAID" } });
+    });
+
+    it("leaves a FULL order that is already PAID alone", async () => {
+      await deliver({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "CONFIRMED", paymentStatus: "PAID" });
+      expect(prisma.order.update).not.toHaveBeenCalledWith({ where: { id: "order" }, data: { paymentStatus: "PAID" } });
+    });
+  });
+
   it("does not calculate or write shipping for another trader", async () => {
     await expect(
       service.updateSubOrderStatus("sub", "other", "SHIPPED", "user", {

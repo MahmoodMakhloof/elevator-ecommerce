@@ -28,6 +28,7 @@ import {
 import { WalletService } from "../wallet/wallet.service";
 import { Decimal, DecimalLike, round2, toDecimal, splitVatInclusive } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
+import { settlesOnDelivery } from "../orders/order-payment.util";
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -3020,10 +3021,10 @@ export class SubOrdersService {
         // Don't fail the status update if commission accrual fails
       }
 
-      // Log payment for COD orders (automatic payment logging)
+      // Delivery settles any order with a balance at the door (COD, DEPOSIT, waived hold)
       try {
         const order = updatedSubOrder.order;
-        if (order && order.paymentMethod === "CASH_ON_DELIVERY") {
+        if (order && settlesOnDelivery(order)) {
           // Fetch full subOrder with all relations for payment logging
           const fullSubOrder = await this.prisma.subOrder.findUnique({
             where: { id: subOrderId },
@@ -3043,12 +3044,12 @@ export class SubOrdersService {
             },
           });
           if (fullSubOrder) {
-            await this.logPaymentForDeliveredCOD(subOrderId, fullSubOrder, traderId);
+            await this.logPaymentForDeliveredBalance(subOrderId, fullSubOrder, traderId);
           }
         }
       } catch (paymentError) {
         this.logger.error(
-          `Failed to log payment for COD SubOrder ${subOrderId}:`,
+          `Failed to log delivered payment for SubOrder ${subOrderId}:`,
           paymentError
         );
         // Don't fail the status update if payment logging fails
@@ -3232,11 +3233,12 @@ export class SubOrdersService {
   }
 
   /**
-   * Log payment for COD order when DELIVERED (internal helper)
-   * Commission tracking is now handled via CommissionRecord and TraderLedger
-   * IMPORTANT: Updates Order.paymentStatus to PAID for COD orders
+   * The last live parcel of an order whose balance is paid at the door (COD,
+   * a bank-transfer DEPOSIT, or a waived hold) was delivered: the money is in,
+   * so the order becomes PAID and its invoice follows. Dues were accrued just
+   * before this by CommissionService (deposit share already netted there).
    */
-  private async logPaymentForDeliveredCOD(
+  private async logPaymentForDeliveredBalance(
     subOrderId: string,
     subOrder: any,
     traderId: string
@@ -3244,7 +3246,7 @@ export class SubOrdersService {
     const netAmount = subOrder.total;
 
     this.logger.log(
-      `SubOrder ${subOrderId} delivered - COD payment: ${netAmount} EGP. Commission tracking via CommissionRecord.`
+      `SubOrder ${subOrderId} delivered - balance collected at the door: ${netAmount} EGP.`
     );
 
     const awaitingDelivery = await this.prisma.subOrder.count({
@@ -3262,7 +3264,7 @@ export class SubOrdersService {
         },
       });
       this.logger.log(
-        `Order ${subOrder.orderId} paymentStatus updated to PAID (COD delivered)`
+        `Order ${subOrder.orderId} paymentStatus updated to PAID (balance collected on delivery)`
       );
 
       // Keep the customer invoice in sync with the order's payment status.

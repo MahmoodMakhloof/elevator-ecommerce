@@ -1,4 +1,5 @@
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
+import { collectsCashOnDelivery } from "../orders/order-payment.util";
 
 /**
  * What a supplier (or cabin manufacturer) is allowed to see about the money on
@@ -29,6 +30,7 @@ export interface SupplierViewInput {
     paymentStatus?: string | null;
     depositStatus?: string | null;
     depositAmount?: DecimalLike | null;
+    depositPercent?: DecimalLike | null;
   };
 }
 
@@ -73,9 +75,13 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
   const method = String(order.paymentMethod ?? "");
   const fullyPrepaid =
     PREPAID_METHODS.has(method) ||
-    // An order with no recorded method is never treated as prepaid: the platform
-    // only holds money it can point to (a gateway method or a confirmed transfer).
-    (method !== "" && method !== "CASH_ON_DELIVERY" && order.paymentStatus === "PAID");
+    // A transfer that covered the whole order. An order whose balance is
+    // collected at the door (COD, or a bank-transfer DEPOSIT) never is, even
+    // after delivery marks it PAID. An order with no recorded method is never
+    // treated as prepaid: the platform only holds money it can point to.
+    (method !== "" &&
+      order.paymentStatus === "PAID" &&
+      !collectsCashOnDelivery({ paymentMethod: method, depositPercent: order.depositPercent }));
 
   const toCollect = fullyPrepaid
     ? toDecimal(0)
@@ -99,6 +105,7 @@ export const TRADER_ORDER_SELECT = {
   total: true, // used only to allocate the deposit; stripped before responding
   depositStatus: true,
   depositAmount: true,
+  depositPercent: true,
   notes: true,
   shippingAddress: true,
   user: { select: { name: true, phone: true } },
