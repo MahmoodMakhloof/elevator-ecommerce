@@ -90,9 +90,36 @@ The three COD-cap inputs, and their DTO fields and admin.service upserts, are re
 - `AfterYouOrder.tsx`: remove card, Vodafone Cash and Fawry.
 - `ValuePillars.tsx`: "دفع عند الاستلام" becomes "دفع آمن عبر المنصة" (wording to be confirmed in the plan).
 
+### InstaPay payment link + QR (owner request 2026-09-26)
+
+**Data**
+- `platform_bank_details` gains `instapayLink`: an InstaPay payment link such as `https://ipn.eg/S/<alias>/instapay/<code>`.
+- Validation in `platform-settings.util.ts`, `isValidInstapayLink()`: `https:` only, and the host must be `ipn.eg` or `*.instapay.com.eg`.
+  - An invalid link is rejected on admin save (400) and dropped on read, so a tampered setting can't become a phishing link.
+- It is carried in `getPlatformBankDetails`, `/public/payment-options` and every `companyAccount` payload.
+
+**Admin**
+- `frontend-admin/components/settings/tabs/SystemTab.tsx` gets an "رابط الدفع بإنستاباي" input next to the InstaPay handle, with a live QR preview.
+
+**Customer site**
+- New `frontend-client/components/payments/InstapayPayBox.tsx`:
+  - a primary "ادفع بإنستاباي" button (it opens the link; on mobile the InstaPay app handles it)
+  - a QR code of the same link, generated client-side with `qrcode.react` (the new dependency, exact version pinned)
+  - a copy-link button
+- It renders `null` when there is no valid link. The existing text details remain.
+- The QR is hidden below the `sm` breakpoint, since the customer would be scanning with the same phone. The button always shows.
+- It is mounted in:
+  - `components/orders/OrderPaymentReceiptCard.tsx`
+  - `components/cabin/CabinDepositCard.tsx`
+  - `components/wallet/WalletTopUpCard.tsx`
+  - `components/services/booking/PaymentDetailsCard.tsx`
+
+**Bots**
+- The company card's payment line and `get_company_info("payment")` include the link as plain text. There is no QR on WhatsApp.
+
 ### Tests
 
-- **Unit:** `orders.service.spec.ts` (replace the cap tests with FULL/DEPOSIT/disabled), `supplier-view.util.spec.ts`, and `shipping-finalization.spec.ts`. They cover the delivered-balance → PAID rule and the `collectsCashOnDelivery` helper.
+- **Unit:** `isValidInstapayLink` (accepted and rejected hosts, http, javascript:). `orders.service.spec.ts` (replace the cap tests with FULL/DEPOSIT/disabled), `supplier-view.util.spec.ts`, and `shipping-finalization.spec.ts`. They cover the delivered-balance → PAID rule and the `collectsCashOnDelivery` helper.
 - **E2E:**
   - `fake-order-protection` and `order-fulfillment-control` are rewritten around the new rule.
   - The ~12 specs that create COD orders switch to BANK_TRANSFER, via a shared test helper that places an order and confirms its deposit.
