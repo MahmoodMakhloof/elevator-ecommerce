@@ -446,6 +446,52 @@ h1, h2, h3, h4 {
   max-width: 100%;
   height: auto;
 }
+.blog-prose figure {
+  margin-block: 1.75em;
+}
+.blog-prose figure img {
+  display: block;
+  width: 100%;
+  margin-block: 0;
+  border: 1px solid hsl(var(--border));
+}
+.blog-prose figcaption {
+  margin-top: 0.6em;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+/* Tables scroll inside themselves on phones instead of widening the page. */
+.blog-prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.blog-prose caption {
+  caption-side: top;
+  padding-bottom: 0.5em;
+  font-weight: 700;
+  text-align: start;
+  color: hsl(var(--foreground));
+}
+.blog-prose th,
+.blog-prose td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.6em 0.85em;
+  text-align: start;
+  vertical-align: top;
+}
+.blog-prose thead th {
+  background: hsl(var(--muted));
+  font-weight: 700;
+}
+.blog-prose tbody tr:nth-child(even) {
+  background: hsl(var(--muted) / 0.4);
+}
 .blog-prose pre {
   background: hsl(var(--muted));
   padding: 1rem;

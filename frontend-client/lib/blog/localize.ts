@@ -1,5 +1,6 @@
 import type { Locale } from "@/lib/i18n";
 import type { BlogPost, BlogCategory } from "./types";
+import { absoluteUrl } from "@/lib/seo/site";
 
 /** Pick the active-locale value, falling back to the base (English) field. */
 export function pick(locale: Locale, base?: string | null, ar?: string | null): string {
@@ -23,10 +24,19 @@ export function categoryName(c: BlogCategory, locale: Locale) {
   return pick(locale, c.name, c.nameAr);
 }
 
-/** Resolve a possibly-relative image path against the API host. */
-export function fullImageUrl(path?: string | null): string | null {
+/**
+ * Resolve a cover image path. Admin uploads (`/uploads/...`) live on the API
+ * host; bundled editorial art (`/images/...`) ships in this app's `public/`.
+ * `absolute` is for metadata and JSON-LD, which need a full URL — on-page
+ * `<img>` keeps the site-relative path so it also works on localhost.
+ */
+export function fullImageUrl(
+  path?: string | null,
+  { absolute = false }: { absolute?: boolean } = {},
+): string | null {
   if (!path) return null;
   if (path.startsWith("http")) return path;
+  if (path.startsWith("/images/")) return absolute ? absoluteUrl(path) : path;
   const base =
     (typeof window === "undefined" ? process.env.API_URL : null) ||
     process.env.NEXT_PUBLIC_API_URL ||

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#13213b"/>
+      <stop offset="1" stop-color="#0b1426"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <text x="1150" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">مراحل مشروع تركيب الأسانسير</text>
+  <text x="1150" y="100" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">من المعاينة حتى رخصة التشغيل، ومن يتحمل كل مرحلة غالبًا</text>
+
+  <!-- path: row 1 right→left, curve down, row 2 left→right -->
+  <path d="M1060 250 H200 C120 250 120 540 200 540 H1060" fill="none" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+  <path d="M1080 540 l-26 -14 v28 z" fill="#8fa3bf" fill-opacity="0.6"/>
+
+  <!-- phase bands -->
+  <g font-family="Geeza Pro" font-size="18" fill="#8fa3bf">
+    <text x="1060" y="160" direction="rtl" text-anchor="start">التحضير</text>
+    <rect x="860" y="170" width="200" height="4" rx="2" fill="#8fa3bf" fill-opacity="0.4"/>
+    <text x="640" y="160" direction="rtl" text-anchor="start">تجهيز الموقع والتوريد</text>
+    <rect x="240" y="170" width="400" height="4" rx="2" fill="#8fa3bf" fill-opacity="0.4"/>
+    <text x="580" y="452" direction="rtl" text-anchor="start">التركيب</text>
+    <rect x="200" y="462" width="420" height="4" rx="2" fill="#8fa3bf" fill-opacity="0.4"/>
+    <text x="1060" y="452" direction="rtl" text-anchor="start">التسليم</text>
+    <rect x="800" y="462" width="260" height="4" rx="2" fill="#8fa3bf" fill-opacity="0.4"/>
+  </g>
+
+  <g font-family="Geeza Pro" text-anchor="middle">
+    <!-- row 1: x = 1040, 830, 620, 410, 200 ; y=250 -->
+    <circle cx="1040" cy="250" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="1040" y="261" font-size="30" font-weight="700" fill="#ffffff">1</text>
+    <text x="1040" y="322" font-size="21" font-weight="700" fill="#ffffff">المعاينة والقياس</text>
+    <text x="1040" y="352" font-size="18" fill="#c9d4e3">البئر والحفرة والكهرباء</text>
+
+    <circle cx="830" cy="250" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="830" y="261" font-size="30" font-weight="700" fill="#ffffff">2</text>
+    <text x="830" y="322" font-size="21" font-weight="700" fill="#ffffff">التصميم وعرض السعر</text>
+    <text x="830" y="352" font-size="18" fill="#c9d4e3">الحمولة والوقفات والأبواب</text>
+
+    <circle cx="620" cy="250" r="36" fill="#1c2f52" stroke="#3ecf8e" stroke-width="4"/>
+    <text x="620" y="261" font-size="30" font-weight="700" fill="#3ecf8e">3</text>
+    <text x="620" y="322" font-size="21" font-weight="700" fill="#ffffff">رخصة التركيب</text>
+    <text x="620" y="352" font-size="18" fill="#c9d4e3">طلب من المالك بمستندات</text>
+    <text x="620" y="376" font-size="18" fill="#c9d4e3">وتجهيز من الشركة</text>
+
+    <circle cx="410" cy="250" r="36" fill="#1c2f52" stroke="#f5b544" stroke-width="4"/>
+    <text x="410" y="261" font-size="30" font-weight="700" fill="#f5b544">4</text>
+    <text x="410" y="322" font-size="21" font-weight="700" fill="#ffffff">الأعمال الإنشائية</text>
+    <text x="410" y="352" font-size="18" fill="#c9d4e3">البئر والحفرة وغرفة الماكينة</text>
+    <text x="410" y="376" font-size="18" fill="#c9d4e3">وفتحات الأبواب</text>
+
+    <circle cx="200" cy="250" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="200" y="261" font-size="30" font-weight="700" fill="#ffffff">5</text>
+    <text x="200" y="322" font-size="21" font-weight="700" fill="#ffffff">توريد المعدات</text>
+    <text x="200" y="352" font-size="18" fill="#c9d4e3">ومراجعتها على المواصفات</text>
+
+    <!-- row 2: x = 200, 410, 620, 830, 1040 ; y=540 -->
+    <circle cx="200" cy="540" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="200" y="551" font-size="30" font-weight="700" fill="#ffffff">6</text>
+    <text x="200" y="612" font-size="21" font-weight="700" fill="#ffffff">السكك والثقل</text>
+    <text x="200" y="642" font-size="18" fill="#c9d4e3">وضبط الاستقامة</text>
+
+    <circle cx="410" cy="540" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="410" y="551" font-size="30" font-weight="700" fill="#ffffff">7</text>
+    <text x="410" y="612" font-size="21" font-weight="700" fill="#ffffff">الماكينة والكنترول</text>
+    <text x="410" y="642" font-size="18" fill="#c9d4e3">وتعليق الوايرات</text>
+
+    <circle cx="620" cy="540" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="620" y="551" font-size="30" font-weight="700" fill="#ffffff">8</text>
+    <text x="620" y="612" font-size="21" font-weight="700" fill="#ffffff">الأبواب والكابينة</text>
+    <text x="620" y="642" font-size="18" fill="#c9d4e3">والأسلاك ولوحات الطلب</text>
+
+    <circle cx="830" cy="540" r="36" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="830" y="551" font-size="30" font-weight="700" fill="#ffffff">9</text>
+    <text x="830" y="612" font-size="21" font-weight="700" fill="#ffffff">الاختبار والضبط</text>
+    <text x="830" y="642" font-size="18" fill="#c9d4e3">البراشوت والأقفال والوقوف</text>
+
+    <circle cx="1040" cy="540" r="36" fill="#1c2f52" stroke="#3ecf8e" stroke-width="4"/>
+    <text x="1040" y="551" font-size="28" font-weight="700" fill="#3ecf8e">10</text>
+    <text x="1040" y="612" font-size="21" font-weight="700" fill="#ffffff">الفحص ورخصة التشغيل</text>
+    <text x="1040" y="642" font-size="18" fill="#c9d4e3">والتأمين ثم التسليم</text>
+  </g>
+
+  <!-- legend -->
+  <line x1="50" y1="700" x2="1150" y2="700" stroke="#8fa3bf" stroke-opacity="0.25"/>
+  <g font-family="Geeza Pro" font-size="20" fill="#c9d4e3">
+    <circle cx="1136" cy="745" r="13" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+    <text x="1110" y="752" direction="rtl" text-anchor="start">غالبًا على شركة التركيب</text>
+    <circle cx="776" cy="745" r="13" fill="#1c2f52" stroke="#f5b544" stroke-width="4"/>
+    <text x="750" y="752" direction="rtl" text-anchor="start">غالبًا على مالك العقار</text>
+    <circle cx="436" cy="745" r="13" fill="#1c2f52" stroke="#3ecf8e" stroke-width="4"/>
+    <text x="410" y="752" direction="rtl" text-anchor="start">مشتركة بين الطرفين</text>
+  </g>
+</svg>

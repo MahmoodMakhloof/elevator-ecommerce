@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#13213b"/>
+      <stop offset="1" stop-color="#0b1426"/>
+    </linearGradient>
+    <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#1c2f52"/>
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#8fa3bf" stroke-width="5" stroke-opacity="0.55"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="820" fill="url(#bg)"/>
+
+  <text x="1150" y="66" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="38" fill="#ffffff">مم يتكوّن سعر الأسانسير؟</text>
+  <text x="1150" y="108" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#8fa3bf">الوزن النسبي لكل بند (نوعي وتقريبي، ويتغير من مشروع لآخر)</text>
+
+  <!-- column guide lines: small / medium / large -->
+  <g stroke="#8fa3bf" stroke-opacity="0.18" stroke-dasharray="4 8">
+    <line x1="590" y1="140" x2="590" y2="690"/>
+    <line x1="400" y1="140" x2="400" y2="690"/>
+    <line x1="200" y1="140" x2="200" y2="690"/>
+  </g>
+  <g font-family="Geeza Pro" font-size="18" fill="#8fa3bf" text-anchor="middle">
+    <text x="590" y="160">أصغر</text>
+    <text x="400" y="160">متوسطة</text>
+    <text x="200" y="160">كبيرة</text>
+  </g>
+
+  <!-- rows: label at right (x=1150), bar grows leftwards from x=800 -->
+  <g font-family="Geeza Pro" font-size="24" fill="#ffffff">
+    <!-- 1 machine: large -->
+    <text x="1150" y="211" direction="rtl" text-anchor="start" font-weight="700">الماكينة (موتور الجر)</text>
+    <rect x="200" y="186" width="600" height="34" rx="8" fill="#f5b544"/>
+    <!-- 2 controller -->
+    <text x="1150" y="263" direction="rtl" text-anchor="start" font-weight="700">الكنترول والإنفرتر</text>
+    <rect x="200" y="238" width="600" height="34" rx="8" fill="#f5b544"/>
+    <!-- 3 doors -->
+    <text x="1150" y="315" direction="rtl" text-anchor="start" font-weight="700">الأبواب (باب لكل دور)</text>
+    <rect x="200" y="290" width="600" height="34" rx="8" fill="#f5b544"/>
+    <circle cx="170" cy="307" r="14" fill="#3ecf8e"/><text x="170" y="315" text-anchor="middle" font-size="22" font-weight="700" fill="#0b1426">+</text>
+    <!-- 4 cabin -->
+    <text x="1150" y="367" direction="rtl" text-anchor="start" font-weight="700">الكابينة وتشطيبها</text>
+    <rect x="400" y="342" width="400" height="34" rx="8" fill="#c9d4e3"/>
+    <rect x="200" y="342" width="200" height="34" rx="8" fill="url(#hatch)" stroke="#c9d4e3" stroke-opacity="0.5"/>
+    <!-- 5 installation labour -->
+    <text x="1150" y="419" direction="rtl" text-anchor="start" font-weight="700">التركيب والعمالة</text>
+    <rect x="400" y="394" width="400" height="34" rx="8" fill="#c9d4e3"/>
+    <circle cx="370" cy="411" r="14" fill="#3ecf8e"/><text x="370" y="419" text-anchor="middle" font-size="22" font-weight="700" fill="#0b1426">+</text>
+    <!-- 6 rails -->
+    <text x="1150" y="471" direction="rtl" text-anchor="start" font-weight="700">السكك والدعامات</text>
+    <rect x="400" y="446" width="400" height="34" rx="8" fill="#c9d4e3"/>
+    <circle cx="370" cy="463" r="14" fill="#3ecf8e"/><text x="370" y="471" text-anchor="middle" font-size="22" font-weight="700" fill="#0b1426">+</text>
+    <!-- 7 ropes -->
+    <text x="1150" y="523" direction="rtl" text-anchor="start" font-weight="700">الوايرات والثقل المعاكس</text>
+    <rect x="590" y="498" width="210" height="34" rx="8" fill="#8fa3bf"/>
+    <circle cx="560" cy="515" r="14" fill="#3ecf8e"/><text x="560" y="523" text-anchor="middle" font-size="22" font-weight="700" fill="#0b1426">+</text>
+    <!-- 8 safety -->
+    <text x="1150" y="575" direction="rtl" text-anchor="start" font-weight="700">منظم السرعة والبراشوت</text>
+    <rect x="590" y="550" width="210" height="34" rx="8" fill="#8fa3bf"/>
+    <!-- 9 wiring -->
+    <text x="1150" y="627" direction="rtl" text-anchor="start" font-weight="700">الكابلات والأسلاك</text>
+    <rect x="590" y="602" width="210" height="34" rx="8" fill="#8fa3bf"/>
+    <circle cx="560" cy="619" r="14" fill="#3ecf8e"/><text x="560" y="627" text-anchor="middle" font-size="22" font-weight="700" fill="#0b1426">+</text>
+    <!-- 10 civil + licence: variable -->
+    <text x="1150" y="679" direction="rtl" text-anchor="start" font-weight="700">الأعمال الإنشائية والترخيص</text>
+    <rect x="200" y="654" width="600" height="34" rx="8" fill="none" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="10 8"/>
+    <text x="500" y="679" text-anchor="middle" font-size="20" fill="#ff6b6b">من شبه لا شيء إلى بند كبير حسب حالة المبنى</text>
+  </g>
+
+  <!-- legend -->
+  <line x1="50" y1="722" x2="1150" y2="722" stroke="#8fa3bf" stroke-opacity="0.25"/>
+  <g font-family="Geeza Pro" font-size="20" fill="#c9d4e3">
+    <circle cx="1136" cy="768" r="14" fill="#3ecf8e"/><text x="1136" y="776" text-anchor="middle" font-size="22" font-weight="700" fill="#0b1426">+</text>
+    <text x="1110" y="775" direction="rtl" text-anchor="start">يزيد مع كل دور إضافي</text>
+    <rect x="770" y="754" width="46" height="28" rx="6" fill="url(#hatch)" stroke="#c9d4e3" stroke-opacity="0.5"/>
+    <text x="756" y="775" direction="rtl" text-anchor="start">يرتفع كثيرًا مع التشطيب الفاخر</text>
+    <rect x="400" y="754" width="46" height="28" rx="6" fill="none" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="8 6"/>
+    <text x="386" y="775" direction="rtl" text-anchor="start">الأكثر تقلبًا بين مشروع وآخر</text>
+  </g>
+</svg>

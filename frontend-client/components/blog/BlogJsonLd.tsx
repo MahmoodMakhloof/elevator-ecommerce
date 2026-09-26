@@ -8,7 +8,7 @@ export function BlogJsonLd({ post, locale }: { post: BlogPost; locale: Locale })
   const url = `${SITE}/blog/${encodeURIComponent(post.slug)}`;
   const title = postTitle(post, locale);
   const description = postExcerpt(post, locale) || title;
-  const image = fullImageUrl(post.coverImage);
+  const image = fullImageUrl(post.coverImage, { absolute: true });
 
   const json = {
     "@context": "https://schema.org",

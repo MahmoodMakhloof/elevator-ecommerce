@@ -257,8 +257,9 @@ jobs:
             echo "Backfilling item slugs..."
             docker compose exec -T backend sh -c 'node dist/src/scripts/backfill-item-slugs.js' || echo "⚠ slug backfill skipped/failed (non-fatal)"
 
-            # Seed SEO blog articles (create-only: never overwrites admin edits,
-            # so re-running each deploy is a no-op once present). Non-fatal.
+            # Seed SEO blog articles: creates missing ones and upgrades posts whose
+            # body is still a version this seeder wrote; anything edited in the
+            # admin is left alone. A no-op once current. Non-fatal.
             echo "Seeding SEO blog articles..."
             docker compose exec -T backend sh -c 'node dist/src/scripts/seed-seo-blog.js' || echo "⚠ blog seed skipped/failed (non-fatal)"
 

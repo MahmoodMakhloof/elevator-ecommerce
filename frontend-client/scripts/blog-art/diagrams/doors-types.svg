@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#f5b544"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="720" fill="#0b1426"/>
+  <text x="1170" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="34" fill="#ffffff">أنواع أبواب الأسانسير</text>
+  <text x="1170" y="100" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#8fa3bf">منظر أمامي من ناحية الدور، والأسهم تبيّن اتجاه حركة الضلف عند الفتح</text>
+
+  <!-- ============ 1. centre opening (rightmost) ============ -->
+  <g transform="translate(900 130)">
+    <rect width="270" height="540" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+    <text x="250" y="44" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">أوتوماتيك سنتر</text>
+    <!-- frame -->
+    <rect x="45" y="80" width="180" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="5"/>
+    <rect x="97" y="83" width="76" height="274" fill="#f5b544" fill-opacity="0.12"/>
+    <rect x="48" y="83" width="49" height="274" fill="#8fa3bf"/>
+    <rect x="173" y="83" width="49" height="274" fill="#8fa3bf"/>
+    <rect x="35" y="360" width="200" height="8" fill="#c9d4e3"/>
+    <line x1="120" y1="220" x2="70" y2="220" stroke="#f5b544" stroke-width="5" marker-end="url(#ah)"/>
+    <line x1="150" y1="220" x2="200" y2="220" stroke="#f5b544" stroke-width="5" marker-end="url(#ah)"/>
+    <!-- plan view -->
+    <line x1="20" y1="400" x2="250" y2="400" stroke="#8fa3bf" stroke-width="3"/>
+    <rect x="30" y="392" width="60" height="16" fill="#3ecf8e" fill-opacity="0.35"/>
+    <rect x="180" y="392" width="60" height="16" fill="#3ecf8e" fill-opacity="0.35"/>
+    <text x="250" y="440" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">ضلفتان تُفتحان من المنتصف</text>
+    <text x="250" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#3ecf8e">مساحة جانبية: على الجهتين</text>
+    <text x="250" y="508" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الأسرع في المباني المزدحمة</text>
+  </g>
+
+  <!-- ============ 2. telescopic / side opening ============ -->
+  <g transform="translate(615 130)">
+    <rect width="270" height="540" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+    <text x="250" y="44" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">أوتوماتيك تلسكوبي</text>
+    <rect x="45" y="80" width="180" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="5"/>
+    <rect x="48" y="83" width="104" height="274" fill="#f5b544" fill-opacity="0.12"/>
+    <!-- slow panel behind, fast panel in front, both parked to the right -->
+    <rect x="152" y="83" width="70" height="274" fill="#8fa3bf" fill-opacity="0.6"/>
+    <rect x="140" y="83" width="70" height="274" fill="#8fa3bf" stroke="#c9d4e3" stroke-width="2"/>
+    <rect x="35" y="360" width="200" height="8" fill="#c9d4e3"/>
+    <line x1="110" y1="220" x2="170" y2="220" stroke="#f5b544" stroke-width="5" marker-end="url(#ah)"/>
+    <line x1="80" y1="250" x2="170" y2="250" stroke="#f5b544" stroke-width="5" marker-end="url(#ah)"/>
+    <line x1="20" y1="400" x2="250" y2="400" stroke="#8fa3bf" stroke-width="3"/>
+    <rect x="165" y="386" width="75" height="12" fill="#3ecf8e" fill-opacity="0.35"/>
+    <rect x="165" y="402" width="75" height="12" fill="#3ecf8e" fill-opacity="0.35"/>
+    <text x="250" y="440" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">ضلف تنزلق فوق بعضها لجهة</text>
+    <text x="250" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#3ecf8e">مساحة جانبية: جهة واحدة</text>
+    <text x="250" y="508" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">حل الآبار الضيقة نسبيًا</text>
+  </g>
+
+  <!-- ============ 3. semi-automatic swing landing door ============ -->
+  <g transform="translate(330 130)">
+    <rect width="270" height="540" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+    <text x="250" y="44" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">نصف أوتوماتيك</text>
+    <rect x="45" y="80" width="180" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="5"/>
+    <rect x="48" y="83" width="174" height="274" fill="#f5b544" fill-opacity="0.12"/>
+    <!-- door ajar, hinged on the right jamb, swinging out toward the landing -->
+    <path d="M222 83 L120 70 L120 372 L222 357 Z" fill="#8fa3bf" stroke="#c9d4e3" stroke-width="2"/>
+    <rect x="130" y="200" width="8" height="40" rx="3" fill="#0b1426"/>
+    <!-- closer on top -->
+    <rect x="150" y="56" width="60" height="16" rx="4" fill="#f5b544"/>
+    <line x1="210" y1="64" x2="226" y2="80" stroke="#f5b544" stroke-width="4"/>
+    <circle cx="224" cy="120" r="5" fill="#c9d4e3"/><circle cx="224" cy="320" r="5" fill="#c9d4e3"/>
+    <rect x="35" y="360" width="200" height="8" fill="#c9d4e3"/>
+    <path d="M110 250 Q70 210 90 160" fill="none" stroke="#f5b544" stroke-width="5" marker-end="url(#ah)"/>
+    <!-- plan view: hinged leaf swinging out -->
+    <line x1="20" y1="400" x2="250" y2="400" stroke="#8fa3bf" stroke-width="3"/>
+    <line x1="220" y1="400" x2="120" y2="430" stroke="#3ecf8e" stroke-width="6"/>
+    <path d="M120 430 Q115 415 120 400" fill="none" stroke="#3ecf8e" stroke-width="2" stroke-dasharray="4 4"/>
+    <text x="250" y="458" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">باب دور مفصلي يُفتح باليد</text>
+    <text x="250" y="490" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#3ecf8e">طرمبة + كالون + كامة</text>
+    <text x="250" y="522" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الأشيع في العمارات السكنية</text>
+  </g>
+
+  <!-- ============ 4. folding (car door) ============ -->
+  <g transform="translate(45 130)">
+    <rect width="270" height="540" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+    <text x="250" y="44" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">فولدنج</text>
+    <rect x="45" y="80" width="180" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="5"/>
+    <rect x="48" y="83" width="110" height="274" fill="#f5b544" fill-opacity="0.12"/>
+    <!-- narrow leaves folded concertina-style against the right jamb -->
+    <g fill="#8fa3bf" stroke="#c9d4e3" stroke-width="1.5">
+      <path d="M158 83 L170 90 L170 350 L158 357 Z"/>
+      <path d="M170 90 L182 83 L182 357 L170 350 Z" fill="#c9d4e3"/>
+      <path d="M182 83 L194 90 L194 350 L182 357 Z"/>
+      <path d="M194 90 L206 83 L206 357 L194 350 Z" fill="#c9d4e3"/>
+      <path d="M206 83 L222 90 L222 350 L206 357 Z"/>
+    </g>
+    <rect x="35" y="360" width="200" height="8" fill="#c9d4e3"/>
+    <line x1="80" y1="220" x2="145" y2="220" stroke="#f5b544" stroke-width="5" marker-end="url(#ah)"/>
+    <!-- plan view: zig-zag -->
+    <line x1="20" y1="400" x2="250" y2="400" stroke="#8fa3bf" stroke-width="3"/>
+    <polyline points="200,400 208,388 216,400 224,388 232,400 240,388" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+    <text x="250" y="440" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">ضلف ضيقة تنطوي على بعضها</text>
+    <text x="250" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#3ecf8e">مساحة جانبية: قليلة جدًا</text>
+    <text x="250" y="508" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">يُستخدم غالبًا كباب كابينة</text>
+  </g>
+
+  <text x="1170" y="700" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="16" fill="#8fa3bf">الشريط الأخضر أسفل كل باب: منظر علوي يوضح أين تستقر الضلف بعد الفتح. المقاسات النهائية من رسومات المشروع.</text>
+  <text x="30" y="700" font-family="Geeza Pro" font-size="16" fill="#8fa3bf">montralift.com</text>
+</svg>

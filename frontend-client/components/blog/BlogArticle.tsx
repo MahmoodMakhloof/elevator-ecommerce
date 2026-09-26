@@ -34,7 +34,16 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
       {cover && (
         <div className="mt-6 overflow-hidden rounded-xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} alt={title} className="w-full object-cover" />
+          {/* Intrinsic 16:9 reserves the box before load (no layout shift);
+              h-auto keeps other aspect ratios undistorted. It is the LCP. */}
+          <img
+            src={cover}
+            alt={title}
+            width={1600}
+            height={900}
+            fetchPriority="high"
+            className="h-auto w-full object-cover"
+          />
         </div>
       )}
 

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750">
+<rect width="1200" height="750" fill="#0b1426"/>
+<text x="1160" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="34" fill="#ffffff">عقد صيانة الأسانسير: قائمة مراجعة قبل التوقيع</text>
+<text x="1160" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">قائمة بنود للمراجعة وليست صيغة قانونية؛ اعرض الصياغة النهائية على محامٍ</text>
+<rect x="804" y="135" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(1116 183)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1082" y="192" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">بيانات الطرفين والمصعد</text>
+<text x="1134" y="247" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الترخيص والعنوان والطراز والوقفات</text>
+<rect x="422" y="135" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(734 183)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="700" y="192" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">نطاق الأعمال</text>
+<text x="752" y="247" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">ما يشمله الفحص والضبط والتزييت</text>
+<rect x="40" y="135" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(352 183)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="318" y="192" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">عدد الزيارات</text>
+<text x="370" y="247" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الوتيرة وطريقة إثبات كل زيارة</text>
+<rect x="804" y="329" width="356" height="170" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.9" stroke-width="2"/>
+<g transform="translate(1116 377)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1082" y="386" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">زمن الاستجابة للأعطال</text>
+<text x="1134" y="441" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">أقصى مدة للوصول بعد البلاغ</text>
+<text x="1134" y="477" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#f5b544">راجعه بعناية قبل التوقيع</text>
+<rect x="422" y="329" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(734 377)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="700" y="386" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">إنقاذ الركاب</text>
+<text x="752" y="441" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">استجابة عاجلة على مدار الساعة</text>
+<rect x="40" y="329" width="356" height="170" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.9" stroke-width="2"/>
+<g transform="translate(352 377)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="318" y="386" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">قطع الغيار</text>
+<text x="370" y="441" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">المشمول وغير المشمول وموافقة كتابية</text>
+<text x="370" y="477" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#f5b544">راجعه بعناية قبل التوقيع</text>
+<rect x="804" y="523" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(1116 571)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1082" y="580" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">التقارير وملف المصعد</text>
+<text x="1134" y="635" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">تقرير لكل زيارة وكل عطل</text>
+<rect x="422" y="523" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(734 571)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="700" y="580" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">إيقاف المصعد عند الخطر</text>
+<text x="752" y="635" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">إخطار المالك كتابيًا بالسبب</text>
+<rect x="40" y="523" width="356" height="170" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"/>
+<g transform="translate(352 571)"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#3ecf8e"/><path d="M-9 0 L-2 8 L10 -8" fill="none" stroke="#0b1426" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="318" y="580" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">المدة والتجديد والإنهاء</text>
+<text x="370" y="635" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">مدة الإخطار وتسليم الملف</text>
+<text x="1160" y="735" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#8fa3bf">مونترا · montralift.com</text>
+</svg>

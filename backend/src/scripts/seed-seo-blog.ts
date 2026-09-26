@@ -1,258 +1,47 @@
 /**
  * seed-seo-blog
  * -------------
- * Seeds SEO-focused Arabic blog articles that target the exact commercial
- * queries the current top-ranking Egyptian elevator sites win on (prices,
- * types, buying guides, brands, replacement signals). Hand-authored, substantive
- * Arabic content with headings, price tables, FAQs, and internal links to the
- * catalog + maintenance guides.
+ * Seeds the hand-authored Arabic SEO articles in ./seo-blog/articles (one file
+ * per article; plan in docs/seo/blog-content-plan-2026-09.md).
  *
- * Idempotent + create-only: a post is inserted only if its slug is free, so
- * admin edits are never overwritten and re-runs (incl. the deploy pipeline) are
- * no-ops. Lives under src/ so it compiles to dist and runs in the prod image
+ * Idempotent, and safe against admin edits:
+ *  - missing slug                      → create
+ *  - body is a version we seeded       → upgrade to the current version
+ *    (hash in SEEDED_CONTENT_HASHES)     (publishedAt is kept)
+ *  - body is anything else             → an admin edited it; leave it alone
+ *
+ * Lives under src/ so it compiles to dist and runs in the prod image
  * (no ts-node):  node dist/src/scripts/seed-seo-blog.js
  */
 import { PrismaClient, BlogStatus } from '@prisma/client';
+import { ARTICLES } from './seo-blog/articles';
+import { CATEGORIES } from './seo-blog/categories';
+import { SEEDED_CONTENT_HASHES } from './seo-blog/seeded-hashes';
+import { contentHash } from './seo-blog/hash';
+import type { SeoArticle } from './seo-blog/types';
 
 const prisma = new PrismaClient();
 
-const CATEGORIES = [
-  { slug: 'اسعار-المصاعد', name: 'Price Guides', nameAr: 'أدلة الأسعار', order: 1 },
-  { slug: 'ادلة-الشراء', name: 'Buying Guides', nameAr: 'أدلة الشراء', order: 2 },
-  { slug: 'صيانة-المصاعد', name: 'Maintenance', nameAr: 'الصيانة والأعطال', order: 3 },
-];
-
-// Shared CTA + FAQ helpers keep the articles consistent.
-const cta = (text: string) =>
-  `<p><a href="/items" title="تصفح قطع غيار المصاعد"><strong>${text}</strong></a></p>`;
-
-interface Article {
-  slug: string;
-  categorySlug: string;
-  titleAr: string;
-  excerptAr: string;
-  metaTitleAr: string;
-  metaDescriptionAr: string;
-  contentAr: string;
-  featured?: boolean;
-  daysAgo: number;
+/** Fields the seeder owns. Arabic-first: base fields carry the Arabic too so
+ *  nothing is empty and the en fallback still shows real content. */
+function articleFields(a: SeoArticle, categoryId: string | null) {
+  return {
+    title: a.titleAr,
+    titleAr: a.titleAr,
+    excerpt: a.excerptAr,
+    excerptAr: a.excerptAr,
+    content: a.contentAr,
+    contentAr: a.contentAr,
+    metaTitle: a.metaTitleAr,
+    metaTitleAr: a.metaTitleAr,
+    metaDescription: a.metaDescriptionAr,
+    metaDescriptionAr: a.metaDescriptionAr,
+    coverImage: a.coverImage,
+    author: 'فريق مونترا',
+    categoryId,
+    isFeatured: !!a.featured,
+  };
 }
-
-const ARTICLES: Article[] = [
-  {
-    slug: 'اسعار-قطع-غيار-المصاعد-في-مصر-2026',
-    categorySlug: 'اسعار-المصاعد',
-    featured: true,
-    daysAgo: 2,
-    titleAr: 'أسعار قطع غيار المصاعد في مصر 2026 — الدليل الشامل',
-    excerptAr:
-      'دليل محدّث لأسعار قطع غيار المصاعد والأسانسير في مصر 2026: المحرك، لوحة التحكم، الأبواب، الحبال، أنظمة الأمان، والعوامل التي تحدد السعر.',
-    metaTitleAr: 'أسعار قطع غيار المصاعد في مصر 2026 | دليل شامل — مونترا',
-    metaDescriptionAr:
-      'تعرّف على أسعار قطع غيار المصاعد في مصر 2026: محركات، لوحات تحكم، أبواب، حبال وأنظمة أمان، مع العوامل المؤثرة في السعر وكيف توفّر عند الشراء.',
-    contentAr: `
-<p>تُعدّ معرفة <strong>أسعار قطع غيار المصاعد في مصر</strong> خطوة أساسية قبل أي عملية صيانة أو تطوير لمصعدك. تتفاوت الأسعار بشكل كبير حسب نوع القطعة وماركتها وبلد المنشأ وحالة السوق. في هذا الدليل المحدّث لعام 2026 نستعرض متوسط أسعار أهم قطع غيار الأسانسير في السوق المصري، والعوامل التي تحدد السعر، ونصائح عملية لتوفير التكلفة دون التضحية بالجودة أو السلامة.</p>
-
-<h2>جدول أسعار قطع غيار المصاعد في مصر 2026</h2>
-<p>الأسعار التالية تقديرية وتمثّل المتوسطات الشائعة في السوق المصري، وقد تختلف حسب الماركة والمواصفات والتوريد:</p>
-<table>
-  <caption>متوسط أسعار قطع غيار المصاعد في مصر 2026 (بالجنيه المصري)</caption>
-  <thead>
-    <tr><th scope="col">القطعة</th><th scope="col">متوسط السعر التقريبي</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>محرك المصعد (الموتور)</td><td>من 6,000 إلى 20,000 جنيه</td></tr>
-    <tr><td>لوحة التحكم (الكنترول)</td><td>تبدأ من 8,000 جنيه</td></tr>
-    <tr><td>أبواب المصعد الأوتوماتيك</td><td>من 7,000 إلى 25,000 جنيه</td></tr>
-    <tr><td>حبال (وايرات) الجر</td><td>من 250 إلى 600 جنيه للمتر</td></tr>
-    <tr><td>لوحة الأزرار والريموت</td><td>من 800 إلى 3,500 جنيه</td></tr>
-    <tr><td>أنظمة الأمان والحساسات</td><td>من 1,500 إلى 6,000 جنيه</td></tr>
-    <tr><td>القاطع والفرامل (البريك)</td><td>من 2,000 إلى 9,000 جنيه</td></tr>
-  </tbody>
-</table>
-<p>للاطلاع على الأسعار الفعلية والمحدّثة لكل قطعة، يمكنك تصفّح الكتالوج مباشرة حيث يظهر <strong>سعر واحد عادل وشامل الضريبة</strong> لكل منتج.</p>
-${cta('تصفّح أسعار قطع غيار المصاعد المحدّثة الآن')}
-
-<h2>ما العوامل التي تحدد سعر قطعة غيار المصعد؟</h2>
-<ul>
-  <li><strong>الماركة وبلد المنشأ:</strong> القطع الأوروبية (إيطالية/إسبانية) أعلى سعرًا من التركية أو الصينية، لكنها غالبًا أطول عمرًا.</li>
-  <li><strong>الأصلي مقابل التجاري:</strong> القطعة الأصلية المطابقة للمواصفة أغلى، لكنها الأضمن للسلامة والتوافق.</li>
-  <li><strong>المواصفات الفنية:</strong> الحمولة، السرعة، وعدد الأدوار تؤثر مباشرة في سعر المحرك ولوحة التحكم.</li>
-  <li><strong>حالة التوريد وسعر الصرف:</strong> تقلبات الدولار وتكاليف الشحن تنعكس على أسعار القطع المستوردة.</li>
-  <li><strong>الندرة:</strong> قطع الموديلات القديمة أو النادرة قد ترتفع أسعارها لصعوبة توفيرها.</li>
-</ul>
-
-<h2>كيف توفّر عند شراء قطع غيار المصاعد؟</h2>
-<ol>
-  <li>قارن الأسعار من أكثر من مورد معتمد قبل الشراء.</li>
-  <li>تأكد من مطابقة القطعة لمواصفات مصعدك لتجنّب الاستبدال المتكرر.</li>
-  <li>افضل القطع التي عليها ضمان حقيقي من مورد موثّق.</li>
-  <li>لا تختر الأرخص دائمًا؛ قطع الأمان تحديدًا لا تقبل المساومة على الجودة.</li>
-</ol>
-
-<h2>الأسئلة الشائعة عن أسعار قطع غيار المصاعد</h2>
-<h3>كم سعر محرك المصعد في مصر؟</h3>
-<p>يتراوح سعر محرك المصعد غالبًا بين 6,000 و20,000 جنيه حسب الحمولة والسرعة والماركة، وقد يزيد في المصاعد عالية الحمولة.</p>
-<h3>ما الفرق بين قطع الغيار الأصلية والتجارية؟</h3>
-<p>القطعة الأصلية مطابقة لمواصفة المصنّع وأطول عمرًا وأضمن للسلامة، بينما التجارية أرخص لكنها قد تقل في الجودة والتوافق.</p>
-<h3>هل الأسعار تشمل التركيب؟</h3>
-<p>غالبًا لا؛ سعر القطعة منفصل عن أجرة الفني والتركيب، لذا اسأل عن التكلفة الإجمالية قبل الاتفاق.</p>
-
-<hr>
-<p>هل تحتاج مساعدة في تشخيص العطل قبل الشراء؟ اطّلع على <a href="/guides" title="أدلة صيانة المصاعد">أدلة صيانة المصاعد</a> المجانية، أو تصفّح الكتالوج لمقارنة الأسعار والمواصفات.</p>
-`,
-  },
-  {
-    slug: 'انواع-قطع-غيار-المصاعد-ووظيفتها',
-    categorySlug: 'ادلة-الشراء',
-    daysAgo: 5,
-    titleAr: 'أنواع قطع غيار المصاعد ووظيفة كل قطعة',
-    excerptAr:
-      'تعرّف على أنواع قطع غيار المصاعد الرئيسية: المحرك، لوحة التحكم، الأبواب، الحبال، أنظمة الأمان، والكبائن، ووظيفة كل منها ومتى تحتاج لاستبدالها.',
-    metaTitleAr: 'أنواع قطع غيار المصاعد ووظيفة كل قطعة | مونترا',
-    metaDescriptionAr:
-      'دليل أنواع قطع غيار المصاعد والأسانسير: المحرك، الكنترول، الأبواب، الحبال، الحساسات والكبائن — وظيفة كل قطعة وعلامات تلفها.',
-    contentAr: `
-<p>يتكوّن المصعد من عشرات القطع التي تعمل معًا لضمان حركة آمنة وسلسة. فهم <strong>أنواع قطع غيار المصاعد</strong> ووظيفة كل قطعة يساعدك على تشخيص الأعطال واختيار البديل الصحيح. في ما يلي أهم مجموعات قطع الغيار في الأسانسير.</p>
-
-<h2>1. المحرك (ماكينة الجر)</h2>
-<p>قلب المصعد المسؤول عن رفع وإنزال الكابينة. يوجد نوعان: بجير (Geared) وبدون جير (Gearless). علامات تلفه: ضوضاء عالية، ارتجاج، أو ضعف في الحركة.</p>
-
-<h2>2. لوحة التحكم (الكنترول)</h2>
-<p>العقل الإلكتروني الذي ينظّم حركة المصعد والاستجابة للأوامر. أعطالها تظهر كتوقف مفاجئ، عدم استجابة للأزرار، أو أخطاء في التوقف عند الأدوار.</p>
-
-<h2>3. الأبواب والإكسسوارات</h2>
-<p>تشمل أبواب المصعد الأوتوماتيكية، الكالون، والمحركات الخاصة بالأبواب. مشاكلها الشائعة: بطء الفتح/الغلق أو عدم الإغلاق الكامل.</p>
-
-<h2>4. الحبال والدلائل (الوايرات والريلات)</h2>
-<p>الحبال الفولاذية تحمل الكابينة، والدلائل توجّه حركتها رأسيًا. تحتاج لفحص دوري لأنها من أهم عناصر السلامة.</p>
-
-<h2>5. أنظمة الأمان والحساسات</h2>
-<p>تشمل حساسات الأبواب، الفرامل (البريك)، وحاكم السرعة (الجفرنر). هذه القطع لا تقبل المساومة على الجودة لأنها تحمي الأرواح.</p>
-
-<h2>6. الكبائن والإضاءة والأزرار</h2>
-<p>الجزء الذي يراه الراكب: الكابينة، لوحة الأزرار، والإضاءة. استبدالها غالبًا لأسباب جمالية أو لتحديث المصعد.</p>
-
-<hr>
-<p>لكل مجموعة قطع متعددة الماركات والمواصفات. <a href="/categories" title="تصفح فئات قطع غيار المصاعد"><strong>تصفّح الفئات كاملة</strong></a> لاختيار القطعة المناسبة لمصعدك، أو راجع <a href="/guides">أدلة الصيانة</a> لتشخيص العطل.</p>
-`,
-  },
-  {
-    slug: 'كيف-تختار-قطع-غيار-مصعد-اصلية',
-    categorySlug: 'ادلة-الشراء',
-    daysAgo: 9,
-    titleAr: 'كيف تختار قطع غيار مصعد أصلية؟ دليل المشتري 2026',
-    excerptAr:
-      'خطوات عملية لاختيار قطع غيار مصعد أصلية ومضمونة: كيف تفرّق بين الأصلي والتجاري، وما الذي تسأل عنه المورد قبل الشراء.',
-    metaTitleAr: 'كيف تختار قطع غيار مصعد أصلية؟ دليل المشتري | مونترا',
-    metaDescriptionAr:
-      'دليل شراء قطع غيار المصاعد في مصر: الفرق بين الأصلي والتجاري، فحص المطابقة، الضمان، والموردين المعتمدين لضمان السلامة.',
-    contentAr: `
-<p>شراء <strong>قطع غيار مصعد أصلية</strong> ليس رفاهية بل ضمانة للسلامة وطول العمر. القطعة الخطأ قد تسبب أعطالًا متكررة أو مخاطر حقيقية. إليك دليلًا عمليًا لاتخاذ القرار الصحيح.</p>
-
-<h2>أولًا: حدّد مواصفات مصعدك بدقة</h2>
-<p>سجّل الحمولة، السرعة، عدد الأدوار، وماركة المصعد. هذه البيانات تحدّد القطعة المتوافقة وتمنع الاستبدال المتكرر.</p>
-
-<h2>ثانيًا: فرّق بين الأصلي والتجاري</h2>
-<ul>
-  <li><strong>الأصلي:</strong> مطابق لمواصفة المصنّع، أطول عمرًا، وأضمن للتوافق والسلامة.</li>
-  <li><strong>التجاري:</strong> أرخص، لكنه قد يقل في الجودة والعمر الافتراضي — مقبول في القطع غير الحرجة فقط.</li>
-</ul>
-
-<h2>ثالثًا: لا تساوم على قطع الأمان</h2>
-<p>الفرامل، الحساسات، وحاكم السرعة يجب أن تكون بأعلى جودة ومن مصدر موثّق، مهما كان الفرق في السعر.</p>
-
-<h2>رابعًا: اسأل المورد هذه الأسئلة</h2>
-<ol>
-  <li>هل القطعة أصلية ومطابقة للمواصفة؟</li>
-  <li>ما مدة الضمان وما الذي يغطيه؟</li>
-  <li>هل يوجد توثيق أو شهادة للقطعة؟</li>
-  <li>ما سياسة الإرجاع في حال عدم التوافق؟</li>
-</ol>
-
-<h2>خامسًا: اشترِ من مورد معتمد</h2>
-<p>التعامل مع موردين تم فحصهم مسبقًا يقلّل مخاطر التقليد ويضمن حقك في الضمان والإرجاع.</p>
-
-<hr>
-<p>في مونترا، كل قطعة تأتي من <strong>مورد معتمد</strong> بسعر عادل شامل الضريبة ومع حماية للمشتري. ${''}<a href="/items" title="تصفح قطع غيار المصاعد المعتمدة"><strong>ابدأ تصفّح القطع المعتمدة الآن</strong></a>.</p>
-`,
-  },
-  {
-    slug: 'افضل-ماركات-قطع-غيار-المصاعد-في-مصر',
-    categorySlug: 'ادلة-الشراء',
-    daysAgo: 14,
-    titleAr: 'أشهر ماركات المصاعد وقطع الغيار في مصر ومميزاتها',
-    excerptAr:
-      'استعراض لأشهر ماركات المصاعد وقطع الغيار المتوفرة في السوق المصري ومميزات كل ماركة لمساعدتك على الاختيار.',
-    metaTitleAr: 'أشهر ماركات المصاعد وقطع الغيار في مصر 2026 | مونترا',
-    metaDescriptionAr:
-      'دليل أشهر ماركات المصاعد وقطع الغيار في مصر: الأوروبية والتركية والصينية، ومميزات كل فئة لاختيار الأنسب لمصعدك وميزانيتك.',
-    contentAr: `
-<p>يزخر السوق المصري بماركات متعددة من المصاعد وقطع الغيار، تتفاوت في الجودة والسعر وبلد المنشأ. معرفة <strong>أشهر ماركات المصاعد في مصر</strong> يساعدك على الموازنة بين الجودة والتكلفة.</p>
-
-<h2>القطع الأوروبية</h2>
-<p>تشمل المنشأ الإيطالي والإسباني، وتُعرف بجودتها العالية وطول عمرها، وتُعدّ الخيار الأمثل للمصاعد كثيفة الاستخدام رغم سعرها الأعلى.</p>
-
-<h2>القطع التركية</h2>
-<p>خيار متوازن بين الجودة والسعر، وانتشرت بقوة في السوق المصري لتوافر قطع غيارها وأسعارها المعقولة.</p>
-
-<h2>القطع الصينية</h2>
-<p>الأوفر سعرًا، وتتفاوت جودتها بشكل كبير حسب المصنّع؛ مناسبة للميزانيات المحدودة مع الحرص على اختيار موردين موثوقين.</p>
-
-<h2>كيف تختار الماركة المناسبة؟</h2>
-<ul>
-  <li><strong>كثافة الاستخدام:</strong> المباني السكنية العالية والمولات تحتاج جودة أعلى.</li>
-  <li><strong>توافر قطع الغيار:</strong> اختر ماركة تتوفر قطعها بسهولة لتجنّب تعطّل المصعد طويلًا.</li>
-  <li><strong>الميزانية والضمان:</strong> وازن بين السعر الأولي وتكلفة الصيانة على المدى الطويل.</li>
-</ul>
-
-<hr>
-<p>في كتالوج مونترا تجد قطعًا من ماركات متعددة بمواصفات واضحة وسعر عادل. <a href="/categories" title="تصفح فئات قطع غيار المصاعد"><strong>قارن الماركات والمواصفات الآن</strong></a>.</p>
-`,
-  },
-  {
-    slug: 'متى-يجب-تغيير-قطع-غيار-المصعد',
-    categorySlug: 'صيانة-المصاعد',
-    daysAgo: 20,
-    titleAr: 'متى يجب تغيير قطع غيار المصعد؟ علامات التحذير',
-    excerptAr:
-      'العلامات التي تدل على حاجة مصعدك لتغيير قطع الغيار: الضوضاء، الاهتزاز، بطء الأبواب، والتوقف المفاجئ — ومتى تتدخل فورًا لضمان السلامة.',
-    metaTitleAr: 'متى تغيّر قطع غيار المصعد؟ 7 علامات تحذير | مونترا',
-    metaDescriptionAr:
-      'تعرّف على علامات تحتاج فيها لتغيير قطع غيار المصعد: ضوضاء، اهتزاز، بطء الأبواب، توقف مفاجئ — دليل السلامة والصيانة الوقائية.',
-    contentAr: `
-<p>تجاهل علامات تلف قطع المصعد قد يتحوّل من عطل بسيط إلى خطر حقيقي. معرفة <strong>متى تغيّر قطع غيار المصعد</strong> تحميك من الأعطال المفاجئة وتطيل عمر المصعد. إليك أبرز علامات التحذير.</p>
-
-<h2>1. ضوضاء أو صرير غير معتاد</h2>
-<p>أصوات عالية من المحرك أو الأبواب تشير غالبًا إلى تآكل أو حاجة لتزييت أو استبدال قطعة.</p>
-
-<h2>2. اهتزاز أو حركة غير سلسة</h2>
-<p>الارتجاج أثناء الصعود أو الهبوط قد يعني مشكلة في الدلائل أو الحبال أو المحرك.</p>
-
-<h2>3. بطء أو تعثّر في الأبواب</h2>
-<p>عدم إغلاق الباب بالكامل أو بطء حركته من أكثر الأعطال شيوعًا وأخطرها على السلامة.</p>
-
-<h2>4. توقف مفاجئ أو عدم دقة في الوقوف</h2>
-<p>وقوف المصعد بعيدًا عن مستوى الدور أو توقفه المتكرر يشير لخلل في لوحة التحكم أو الحساسات.</p>
-
-<h2>5. تكرار الأعطال والانقطاع</h2>
-<p>إذا تكرر تعطّل المصعد رغم الإصلاح، فالأرجح أن قطعة أساسية على وشك نهاية عمرها الافتراضي.</p>
-
-<h2>جدول الصيانة الوقائية الموصى به</h2>
-<table>
-  <thead><tr><th scope="col">العنصر</th><th scope="col">دورية الفحص</th></tr></thead>
-  <tbody>
-    <tr><td>الحبال وأنظمة الأمان</td><td>كل 1–3 أشهر</td></tr>
-    <tr><td>المحرك ولوحة التحكم</td><td>كل 6 أشهر</td></tr>
-    <tr><td>الأبواب والحساسات</td><td>شهريًا</td></tr>
-  </tbody>
-</table>
-
-<hr>
-<p>لاحظت إحدى هذه العلامات؟ راجع <a href="/guides" title="أدلة تشخيص أعطال المصاعد"><strong>أدلة تشخيص الأعطال</strong></a> خطوة بخطوة، ثم اطلب قطعة الغيار المناسبة من <a href="/items">الكتالوج المعتمد</a>.</p>
-`,
-  },
-];
 
 async function main() {
   // 1) Categories (upsert by unique slug).
@@ -266,53 +55,60 @@ async function main() {
     catIdBySlug.set(c.slug, row.id);
   }
 
-  // 2) Articles (create-only — never clobber later admin edits).
-  let created = 0;
+  // 2) Articles.
+  const counts = { created: 0, upgraded: 0, current: 0, edited: 0 };
   for (const a of ARTICLES) {
+    const fields = articleFields(a, catIdBySlug.get(a.categorySlug) ?? null);
     const existing = await prisma.blogPost.findUnique({
       where: { slug: a.slug },
-      select: { id: true },
+      select: { id: true, contentAr: true, coverImage: true, metaTitleAr: true },
     });
-    if (existing) {
-      console.log(`[blog-seed] skip (exists): ${a.slug}`);
+
+    if (!existing) {
+      await prisma.blogPost.create({
+        data: {
+          slug: a.slug,
+          ...fields,
+          status: BlogStatus.PUBLISHED,
+          publishedAt: new Date(Date.now() - a.daysAgo * 86_400_000),
+        },
+      });
+      counts.created++;
+      console.log(`[blog-seed] created: ${a.slug}`);
       continue;
     }
-    const publishedAt = new Date(Date.now() - a.daysAgo * 86_400_000);
-    await prisma.blogPost.create({
-      data: {
-        slug: a.slug,
-        // Arabic-first: base fields carry the Arabic too so nothing is empty and
-        // the en fallback still shows real content.
-        title: a.titleAr,
-        titleAr: a.titleAr,
-        excerpt: a.excerptAr,
-        excerptAr: a.excerptAr,
-        content: a.contentAr,
-        contentAr: a.contentAr,
-        metaTitle: a.metaTitleAr,
-        metaTitleAr: a.metaTitleAr,
-        metaDescription: a.metaDescriptionAr,
-        metaDescriptionAr: a.metaDescriptionAr,
-        author: 'فريق مونترا',
-        categoryId: catIdBySlug.get(a.categorySlug) ?? null,
-        isFeatured: !!a.featured,
-        status: BlogStatus.PUBLISHED,
-        publishedAt,
-      },
-    });
-    created++;
-    console.log(`[blog-seed] created: ${a.slug}`);
+
+    const hash = contentHash(existing.contentAr ?? '');
+    if (
+      hash === contentHash(a.contentAr) &&
+      existing.coverImage === a.coverImage &&
+      existing.metaTitleAr === a.metaTitleAr
+    ) {
+      counts.current++;
+      continue;
+    }
+    if (!SEEDED_CONTENT_HASHES.has(hash)) {
+      counts.edited++;
+      console.log(`[blog-seed] skip (edited in admin): ${a.slug}`);
+      continue;
+    }
+    await prisma.blogPost.update({ where: { id: existing.id }, data: fields });
+    counts.upgraded++;
+    console.log(`[blog-seed] upgraded: ${a.slug}`);
   }
 
   const total = await prisma.blogPost.count({
     where: { status: BlogStatus.PUBLISHED },
   });
-  console.log(`[blog-seed] done. ${created} new, ${total} published total.`);
+  console.log(
+    `[blog-seed] done — created ${counts.created}, upgraded ${counts.upgraded}, ` +
+      `current ${counts.current}, admin-edited ${counts.edited}; ${total} published total.`,
+  );
 }
 
 main()
   .catch((e) => {
     console.error('[blog-seed] failed:', e);
-    process.exit(1);
+    process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

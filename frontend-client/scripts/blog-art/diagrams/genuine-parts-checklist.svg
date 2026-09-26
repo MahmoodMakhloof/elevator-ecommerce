@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#f5b544"/></marker></defs>
+<rect width="1200" height="820" fill="#0b1426"/>
+<text x="1170" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">قائمة فحص قطع غيار المصاعد الأصلية</text>
+<text x="1170" y="104" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#8fa3bf">اتبع الخطوات بالترتيب — أي خطوة لا تجتازها القطعة تعني: توقّف واسأل قبل الدفع</text>
+<rect x="905" y="140" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="1124" cy="178" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="1124" y="186" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">1</text>
+<text x="1094" y="187" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">بيانات المصعد</text>
+<text x="1138" y="240" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الحمولة، السرعة، الأدوار</text><line x1="901" y1="210" x2="871" y2="210" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="610" y="140" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="829" cy="178" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="829" y="186" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">2</text>
+<text x="799" y="187" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">بيانات القطعة</text>
+<text x="843" y="240" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الماركة، الموديل، الكود</text><line x1="606" y1="210" x2="576" y2="210" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="315" y="140" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="534" cy="178" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="534" y="186" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">3</text>
+<text x="504" y="187" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">القدرة والتصنيف</text>
+<text x="548" y="240" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">الجهد، التيار، جهد الملف</text><line x1="311" y1="210" x2="281" y2="210" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="20" y="140" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="239" cy="178" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="239" y="186" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">4</text>
+<text x="209" y="187" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">العلامات والطباعة</text>
+<text x="253" y="240" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">اسم المصنّع وعلامة CE</text><rect x="20" y="345" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="239" cy="383" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="239" y="391" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">5</text>
+<text x="209" y="392" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">المستندات</text>
+<text x="253" y="445" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">نشرة فنية، فاتورة، شهادة</text><line x1="279" y1="415" x2="309" y2="415" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="315" y="345" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="534" cy="383" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="534" y="391" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">6</text>
+<text x="504" y="392" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">التوافق</text>
+<text x="548" y="445" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">مع الكنترول والماكينة</text><line x1="574" y1="415" x2="604" y2="415" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="610" y="345" width="255" height="140" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+<circle cx="829" cy="383" r="20" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="829" y="391" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">7</text>
+<text x="799" y="392" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">الضمان والإرجاع</text>
+<text x="843" y="445" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">اسأل قبل الدفع</text><line x1="869" y1="415" x2="899" y2="415" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="905" y="345" width="255" height="140" rx="16" fill="#13213b" stroke="#3ecf8e" stroke-width="3"/>
+<circle cx="1124" cy="383" r="20" fill="#1c2f52" stroke="#3ecf8e" stroke-width="3"/>
+<text x="1124" y="391" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#3ecf8e">8</text>
+<text x="1094" y="392" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">فحص الاستلام</text>
+<text x="1138" y="445" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#c9d4e3">ثم التركيب</text><line x1="147.5" y1="284" x2="147.5" y2="339" stroke="#f5b544" stroke-width="4" marker-end="url(#ar)"/><rect x="20" y="540" width="1160" height="250" rx="18" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.6" stroke-width="3"/>
+<text x="1150" y="590" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#ff6b6b">علامات تحذير — توقّف واسأل</text><rect x="784" y="620" width="356" height="58" rx="12" fill="#1c2f52"/>
+<circle cx="1110" cy="649" r="14" fill="#ff6b6b"/><path d="M1104 643 l12 12 M1116 643 l-12 12" stroke="#0b1426" stroke-width="4" stroke-linecap="round"/>
+<text x="1084" y="657" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">سعر أقل بكثير من المعتاد</text><rect x="408" y="620" width="356" height="58" rx="12" fill="#1c2f52"/>
+<circle cx="734" cy="649" r="14" fill="#ff6b6b"/><path d="M728 643 l12 12 M740 643 l-12 12" stroke="#0b1426" stroke-width="4" stroke-linecap="round"/>
+<text x="708" y="657" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">لا موديل ولا كود مكتوب</text><rect x="32" y="620" width="356" height="58" rx="12" fill="#1c2f52"/>
+<circle cx="358" cy="649" r="14" fill="#ff6b6b"/><path d="M352 643 l12 12 M364 643 l-12 12" stroke="#0b1426" stroke-width="4" stroke-linecap="round"/>
+<text x="332" y="657" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">فاتورة بدون ماركة وموديل</text><rect x="784" y="696" width="356" height="58" rx="12" fill="#1c2f52"/>
+<circle cx="1110" cy="725" r="14" fill="#ff6b6b"/><path d="M1104 719 l12 12 M1116 719 l-12 12" stroke="#0b1426" stroke-width="4" stroke-linecap="round"/>
+<text x="1084" y="733" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">غلاف بلا اسم أو طباعة رديئة</text><rect x="408" y="696" width="356" height="58" rx="12" fill="#1c2f52"/>
+<circle cx="734" cy="725" r="14" fill="#ff6b6b"/><path d="M728 719 l12 12 M740 719 l-12 12" stroke="#0b1426" stroke-width="4" stroke-linecap="round"/>
+<text x="708" y="733" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">آثار تركيب على قطعة جديدة</text><rect x="32" y="696" width="356" height="58" rx="12" fill="#1c2f52"/>
+<circle cx="358" cy="725" r="14" fill="#ff6b6b"/><path d="M352 719 l12 12 M364 719 l-12 12" stroke="#0b1426" stroke-width="4" stroke-linecap="round"/>
+<text x="332" y="733" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">قطعة أمان بلا شهادة</text></svg>

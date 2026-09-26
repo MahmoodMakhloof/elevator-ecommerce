@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#f5b544"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="780" fill="#0b1426"/>
+  <text x="1170" y="60" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="34" fill="#ffffff">مكونات باب الأسانسير النصف أوتوماتيك</text>
+  <text x="1170" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#8fa3bf">رسم تخطيطي: الكابينة واقفة عند الدور، والكامة على جانبها أمام بكرة الكالون</text>
+
+  <!-- ===== car (left) ===== -->
+  <rect x="70" y="150" width="270" height="440" rx="6" fill="#13213b" stroke="#8fa3bf" stroke-width="4"/>
+  <rect x="100" y="180" width="210" height="380" fill="#1c2f52"/>
+  <rect x="150" y="180" width="110" height="380" fill="#f5b544" fill-opacity="0.1"/>
+  <text x="205" y="380" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#c9d4e3">الكابينة</text>
+  <!-- cam mounted on car side -->
+  <rect x="340" y="250" width="22" height="160" rx="4" fill="#f5b544"/>
+  <rect x="362" y="300" width="30" height="60" rx="6" fill="#f5b544" fill-opacity="0.75"/>
+  <line x1="362" y1="330" x2="392" y2="330" stroke="#0b1426" stroke-width="3"/>
+
+  <!-- ===== landing door (right of the car) ===== -->
+  <!-- wall -->
+  <rect x="420" y="130" width="400" height="530" fill="#13213b"/>
+  <!-- frame -->
+  <rect x="460" y="170" width="320" height="470" fill="#1c2f52" stroke="#8fa3bf" stroke-width="8"/>
+  <!-- door leaf -->
+  <rect x="470" y="180" width="300" height="450" fill="#8fa3bf"/>
+  <rect x="500" y="215" width="240" height="120" fill="none" stroke="#c9d4e3" stroke-width="3"/>
+  <rect x="500" y="360" width="240" height="240" fill="none" stroke="#c9d4e3" stroke-width="3"/>
+  <!-- vision window -->
+  <rect x="590" y="240" width="60" height="70" fill="#0b1426" stroke="#c9d4e3" stroke-width="3"/>
+  <!-- handle -->
+  <rect x="490" y="395" width="12" height="60" rx="4" fill="#0b1426"/>
+  <!-- hinges on the right -->
+  <rect x="766" y="220" width="14" height="40" rx="3" fill="#c9d4e3"/>
+  <rect x="766" y="540" width="14" height="40" rx="3" fill="#c9d4e3"/>
+  <!-- closer (door pump) -->
+  <rect x="560" y="140" width="150" height="26" rx="6" fill="#f5b544"/>
+  <line x1="710" y1="153" x2="760" y2="186" stroke="#f5b544" stroke-width="6" stroke-linecap="round"/>
+  <!-- lock with roller, facing the cam -->
+  <rect x="420" y="285" width="50" height="90" rx="6" fill="#3ecf8e"/>
+  <circle cx="404" cy="330" r="12" fill="#c9d4e3" stroke="#0b1426" stroke-width="3"/>
+  <line x1="404" y1="330" x2="420" y2="330" stroke="#c9d4e3" stroke-width="5"/>
+  <!-- door contact -->
+  <rect x="428" y="395" width="36" height="34" rx="4" fill="#ff6b6b"/>
+  <!-- sill -->
+  <rect x="440" y="640" width="360" height="14" fill="#c9d4e3"/>
+
+  <!-- ===== numbered markers ===== -->
+  <g font-family="Geeza Pro" font-weight="700" font-size="20" text-anchor="middle" fill="#0b1426">
+    <circle cx="635" cy="120" r="17" fill="#ffffff"/><text x="635" y="127">1</text>
+    <circle cx="445" cy="265" r="17" fill="#ffffff"/><text x="445" y="272">2</text>
+    <circle cx="351" cy="228" r="17" fill="#ffffff"/><text x="351" y="235">3</text>
+    <circle cx="446" cy="455" r="17" fill="#ffffff"/><text x="446" y="462">4</text>
+    <circle cx="800" cy="240" r="17" fill="#ffffff"/><text x="800" y="247">5</text>
+    <circle cx="620" cy="680" r="17" fill="#ffffff"/><text x="620" y="687">6</text>
+  </g>
+
+  <!-- ===== legend (right column) ===== -->
+  <g font-family="Geeza Pro" direction="rtl" text-anchor="start">
+    <g transform="translate(0 170)">
+      <circle cx="1150" cy="-7" r="15" fill="#ffffff"/><text x="1150" y="0" text-anchor="middle" direction="ltr" font-weight="700" font-size="18" fill="#0b1426">1</text>
+      <text x="1125" y="0" font-weight="700" font-size="22" fill="#f5b544">الطرمبة (ماسك الباب)</text>
+      <text x="1125" y="30" font-size="18" fill="#c9d4e3">تعيد الباب للإغلاق بسرعة مضبوطة</text>
+    </g>
+    <g transform="translate(0 250)">
+      <circle cx="1150" cy="-7" r="15" fill="#ffffff"/><text x="1150" y="0" text-anchor="middle" direction="ltr" font-weight="700" font-size="18" fill="#0b1426">2</text>
+      <text x="1125" y="0" font-weight="700" font-size="22" fill="#3ecf8e">الكالون (قفل باب الدور)</text>
+      <text x="1125" y="30" font-size="18" fill="#c9d4e3">يقفل الباب ميكانيكيًا وله بكرة</text>
+    </g>
+    <g transform="translate(0 330)">
+      <circle cx="1150" cy="-7" r="15" fill="#ffffff"/><text x="1150" y="0" text-anchor="middle" direction="ltr" font-weight="700" font-size="18" fill="#0b1426">3</text>
+      <text x="1125" y="0" font-weight="700" font-size="22" fill="#f5b544">الكامة (على الكابينة)</text>
+      <text x="1125" y="30" font-size="18" fill="#c9d4e3">تشد عند الوصول فتضغط بكرة الكالون</text>
+    </g>
+    <g transform="translate(0 410)">
+      <circle cx="1150" cy="-7" r="15" fill="#ffffff"/><text x="1150" y="0" text-anchor="middle" direction="ltr" font-weight="700" font-size="18" fill="#0b1426">4</text>
+      <text x="1125" y="0" font-weight="700" font-size="22" fill="#ff6b6b">نقطة الباب (الكونتاكت)</text>
+      <text x="1125" y="30" font-size="18" fill="#c9d4e3">تؤكد للكنترول أن الباب مغلق</text>
+    </g>
+    <g transform="translate(0 490)">
+      <circle cx="1150" cy="-7" r="15" fill="#ffffff"/><text x="1150" y="0" text-anchor="middle" direction="ltr" font-weight="700" font-size="18" fill="#0b1426">5</text>
+      <text x="1125" y="0" font-weight="700" font-size="22" fill="#ffffff">المفصلات والحلق</text>
+      <text x="1125" y="30" font-size="18" fill="#c9d4e3">تحمل الضلفة وتحدد اتجاه الفتح</text>
+    </g>
+    <g transform="translate(0 570)">
+      <circle cx="1150" cy="-7" r="15" fill="#ffffff"/><text x="1150" y="0" text-anchor="middle" direction="ltr" font-weight="700" font-size="18" fill="#0b1426">6</text>
+      <text x="1125" y="0" font-weight="700" font-size="22" fill="#ffffff">العتبة</text>
+      <text x="1125" y="30" font-size="18" fill="#c9d4e3">تحدد مستوى الدور أمام الكابينة</text>
+    </g>
+  </g>
+
+  <!-- ===== sequence strip ===== -->
+  <g font-family="Geeza Pro" font-size="17" fill="#ffffff" text-anchor="middle">
+    <rect x="990" y="712" width="180" height="46" rx="10" fill="#1c2f52" stroke="#8fa3bf"/><text x="1080" y="741">الكابينة تقف عند الدور</text>
+    <rect x="780" y="712" width="180" height="46" rx="10" fill="#1c2f52" stroke="#8fa3bf"/><text x="870" y="741">الكامة تشد</text>
+    <rect x="570" y="712" width="180" height="46" rx="10" fill="#1c2f52" stroke="#8fa3bf"/><text x="660" y="741">الكالون يُفتح</text>
+    <rect x="360" y="712" width="180" height="46" rx="10" fill="#1c2f52" stroke="#8fa3bf"/><text x="450" y="741">الراكب يفتح ويدخل</text>
+    <rect x="150" y="712" width="180" height="46" rx="10" fill="#1c2f52" stroke="#8fa3bf"/><text x="240" y="741">الطرمبة تغلق الباب</text>
+    <rect x="20" y="712" width="110" height="46" rx="10" fill="#3ecf8e"/><text x="75" y="741" fill="#0b1426" font-weight="700">النقطة تُغلق</text>
+  </g>
+  <g stroke="#f5b544" stroke-width="3" marker-end="url(#ah)">
+    <line x1="988" y1="735" x2="964" y2="735"/>
+    <line x1="778" y1="735" x2="754" y2="735"/>
+    <line x1="568" y1="735" x2="544" y2="735"/>
+    <line x1="358" y1="735" x2="334" y2="735"/>
+    <line x1="148" y1="735" x2="134" y2="735"/>
+  </g>
+</svg>

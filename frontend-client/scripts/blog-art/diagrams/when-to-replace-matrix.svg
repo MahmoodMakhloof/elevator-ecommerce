@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="890" viewBox="0 0 1200 890">
+<rect width="1200" height="890" fill="#0b1426"/>
+<text x="1170" y="52" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">من العَرَض إلى القطعة إلى درجة الاستعجال</text>
+<text x="1170" y="86" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">مصفوفة مبسّطة لعلامات تلف قطع غيار المصعد — التشخيص النهائي للفني</text>
+<circle cx="1161" cy="122" r="9" fill="#ff6b6b"/>
+<text x="1144" y="129" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">أوقف المصعد فورًا</text>
+<circle cx="911" cy="122" r="9" fill="#f5b544"/>
+<text x="894" y="129" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">فني في أقرب وقت</text>
+<circle cx="661" cy="122" r="9" fill="#3ecf8e"/>
+<text x="644" y="129" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الصيانة القادمة</text>
+<rect x="30" y="150" width="1140" height="48" rx="12" fill="#1c2f52"/>
+<text x="1150" y="182" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#f5b544">العَرَض الذي تلاحظه</text>
+<text x="830" y="182" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#f5b544">القطع المرجّحة (للفحص)</text>
+<text x="400" y="182" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#f5b544">درجة الاستعجال</text>
+<rect x="30" y="210" width="1140" height="70" rx="12" fill="#13213b" stroke="#f5b544" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="210" width="8" height="70" rx="4" fill="#f5b544"/>
+<text x="1150" y="253" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">صوت عالٍ أو صرير</text>
+<path d="M862 245 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 239 L836 245 L844 251 Z" fill="#8fa3bf"/>
+<text x="828" y="252" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الجير بوكس، عجل الباب، الزحافات، الكونتاكتور</text>
+<path d="M432 245 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 239 L406 245 L414 251 Z" fill="#8fa3bf"/>
+<rect x="210" y="226" width="186" height="38" rx="19" fill="#f5b544"/>
+<text x="303" y="251" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">فني في أقرب وقت</text>
+<text x="196" y="251" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">فوري إذا كان خبطًا معدنيًا</text>
+<rect x="30" y="288" width="1140" height="70" rx="12" fill="#13213b" stroke="#f5b544" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="288" width="8" height="70" rx="4" fill="#f5b544"/>
+<text x="1150" y="331" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">اهتزاز أو رجّة</text>
+<path d="M862 323 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 317 L836 323 L844 329 Z" fill="#8fa3bf"/>
+<text x="828" y="330" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الزحافات والبطانات، الريلات، شد الوايرات، الانفرتر</text>
+<path d="M432 323 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 317 L406 323 L414 329 Z" fill="#8fa3bf"/>
+<rect x="210" y="304" width="186" height="38" rx="19" fill="#f5b544"/>
+<text x="303" y="329" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">فني في أقرب وقت</text>
+<text x="196" y="329" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">الاهتزاز يسرّع تآكل قطع أخرى</text>
+<rect x="30" y="366" width="1140" height="70" rx="12" fill="#13213b" stroke="#f5b544" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="366" width="8" height="70" rx="4" fill="#f5b544"/>
+<text x="1150" y="409" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">بطء الأبواب أو عدم غلقها</text>
+<path d="M862 401 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 395 L836 401 L844 407 Z" fill="#8fa3bf"/>
+<text x="828" y="408" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الفوتوسل، عتبة الباب، العجل، مشغّل الباب، الكالون</text>
+<path d="M432 401 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 395 L406 401 L414 407 Z" fill="#8fa3bf"/>
+<rect x="210" y="382" width="186" height="38" rx="19" fill="#f5b544"/>
+<text x="303" y="407" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">فني في أقرب وقت</text>
+<text x="196" y="407" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">فوري إن لم يرتد الباب</text>
+<rect x="30" y="444" width="1140" height="70" rx="12" fill="#13213b" stroke="#f5b544" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="444" width="8" height="70" rx="4" fill="#f5b544"/>
+<text x="1150" y="487" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">وقوف غير مستوٍ مع الدور</text>
+<path d="M862 479 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 473 L836 479 L844 485 Z" fill="#8fa3bf"/>
+<text x="828" y="486" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">المفاتيح المغناطيسية، الفرامل، بكرة الجر، الانفرتر</text>
+<path d="M432 479 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 473 L406 479 L414 485 Z" fill="#8fa3bf"/>
+<rect x="210" y="460" width="186" height="38" rx="19" fill="#f5b544"/>
+<text x="303" y="485" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">فني في أقرب وقت</text>
+<text x="196" y="485" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">فوري إذا كان الفرق كبيرًا</text>
+<rect x="30" y="522" width="1140" height="70" rx="12" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="522" width="8" height="70" rx="4" fill="#ff6b6b"/>
+<text x="1150" y="565" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">انزلاق الكابينة بعد الوقوف</text>
+<path d="M862 557 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 551 L836 557 L844 563 Z" fill="#8fa3bf"/>
+<text x="828" y="564" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الفرامل، بكرة الجر، الوايرات</text>
+<path d="M432 557 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 551 L406 557 L414 563 Z" fill="#8fa3bf"/>
+<rect x="210" y="538" width="186" height="38" rx="19" fill="#ff6b6b"/>
+<text x="303" y="563" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">أوقف المصعد فورًا</text>
+<text x="196" y="563" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">لا يُستخدم قبل الفحص</text>
+<rect x="30" y="600" width="1140" height="70" rx="12" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="600" width="8" height="70" rx="4" fill="#ff6b6b"/>
+<text x="1150" y="643" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">توقف بين الأدوار</text>
+<path d="M862 635 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 629 L836 635 L844 641 Z" fill="#8fa3bf"/>
+<text x="828" y="642" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">دائرة الأمان والأقفال، التغذية، الانفرتر، الجفرنر</text>
+<path d="M432 635 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 629 L406 635 L414 641 Z" fill="#8fa3bf"/>
+<rect x="210" y="616" width="186" height="38" rx="19" fill="#ff6b6b"/>
+<text x="303" y="641" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">أوقف المصعد فورًا</text>
+<text x="196" y="641" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">الركاب أولًا، ثم سجل الأعطال</text>
+<rect x="30" y="678" width="1140" height="70" rx="12" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="678" width="8" height="70" rx="4" fill="#ff6b6b"/>
+<text x="1150" y="721" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">فصل القواطع المتكرر</text>
+<path d="M862 713 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 707 L836 713 L844 719 Z" fill="#8fa3bf"/>
+<text x="828" y="720" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">القاطع، الأوفرلود، الكونتاكتور، المحرك، العزل</text>
+<path d="M432 713 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 707 L406 713 L414 719 Z" fill="#8fa3bf"/>
+<rect x="210" y="694" width="186" height="38" rx="19" fill="#ff6b6b"/>
+<text x="303" y="719" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">أوقف المصعد فورًا</text>
+<text x="196" y="719" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">لا ترفع قيمة القاطع</text>
+<rect x="30" y="756" width="1140" height="70" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35" stroke-width="1.5"/>
+<rect x="1162" y="756" width="8" height="70" rx="4" fill="#3ecf8e"/>
+<text x="1150" y="799" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">زر لا يُضيء أو شاشة خاطئة</text>
+<path d="M862 791 H842" stroke="#8fa3bf" stroke-width="2"/><path d="M844 785 L836 791 L844 797 Z" fill="#8fa3bf"/>
+<text x="828" y="798" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الأزرار والمؤشرات، الكابل المرن، الكارتة</text>
+<path d="M432 791 H412" stroke="#8fa3bf" stroke-width="2"/><path d="M414 785 L406 791 L414 797 Z" fill="#8fa3bf"/>
+<rect x="210" y="772" width="186" height="38" rx="19" fill="#3ecf8e"/>
+<text x="303" y="797" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#0b1426">الصيانة القادمة</text>
+<text x="196" y="797" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">سجّلها وأبلغ الفني</text>
+<text x="1170" y="868" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#8fa3bf">لا تجرّب المصعد بتجسير قفل أو ضغط كونتاكتور لمعرفة السبب — الفحص داخل البئر وغرفة الماكينة عمل فني مختص.</text>
+</svg>

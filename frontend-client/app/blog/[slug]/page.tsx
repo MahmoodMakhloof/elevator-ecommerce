@@ -24,7 +24,7 @@ export async function generateMetadata({
   const metaDescription =
     pick(locale, post.metaDescription, post.metaDescriptionAr) || postExcerpt(post, locale);
   const url = `${SITE}/blog/${encodeURIComponent(post.slug)}`;
-  const image = fullImageUrl(post.coverImage);
+  const image = fullImageUrl(post.coverImage, { absolute: true });
 
   return {
     title: metaTitle,

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+<defs><marker id="ar" markerWidth="12" markerHeight="12" refX="6" refY="10" orient="auto"><path d="M0 0 L12 0 L6 12 Z" fill="#f5b544" transform="rotate(-90 6 6)"/></marker></defs>
+<rect width="1200" height="760" fill="#0b1426"/>
+<text x="1160" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="34" fill="#ffffff">عطل في الأسانسير؟ الخطوات الأولى الآمنة للمالك</text>
+<text x="1160" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">لاحظ وسجّل وبلّغ من المناطق العامة فقط</text>
+<rect x="560" y="130" width="600" height="92" rx="14" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.8" stroke-width="2"/>
+<circle cx="1116" cy="176.0" r="26" fill="#ff6b6b"/>
+<text x="1116" y="186.0" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#0b1426">١</text>
+<text x="1074" y="168" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#ffffff">هل يوجد ركاب محتجزون؟</text>
+<text x="1074" y="202" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">طمئنهم عبر الإنتركم واتصل بفريق الإنقاذ فورًا</text>
+<line x1="860.0" y1="226" x2="860.0" y2="240" stroke="#f5b544" stroke-width="3"/><path d="M851.0 238 L869.0 238 L860.0 249 Z" fill="#f5b544"/>
+<rect x="560" y="252" width="600" height="92" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.8" stroke-width="2"/>
+<circle cx="1116" cy="298.0" r="26" fill="#f5b544"/>
+<text x="1116" y="308.0" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#0b1426">٢</text>
+<text x="1074" y="290" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#ffffff">أوقف استخدام المصعد</text>
+<text x="1074" y="324" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">ضع لافتة واضحة ولا تفتح أبواب الأدوار</text>
+<line x1="860.0" y1="348" x2="860.0" y2="362" stroke="#f5b544" stroke-width="3"/><path d="M851.0 360 L869.0 360 L860.0 371 Z" fill="#f5b544"/>
+<rect x="560" y="374" width="600" height="92" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.8" stroke-width="2"/>
+<circle cx="1116" cy="420.0" r="26" fill="#f5b544"/>
+<text x="1116" y="430.0" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#0b1426">٣</text>
+<text x="1074" y="412" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#ffffff">سجّل الكود والتفاصيل</text>
+<text x="1074" y="446" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">الكود كما هو والوقت والدور واتجاه الحركة</text>
+<line x1="860.0" y1="470" x2="860.0" y2="484" stroke="#f5b544" stroke-width="3"/><path d="M851.0 482 L869.0 482 L860.0 493 Z" fill="#f5b544"/>
+<rect x="560" y="496" width="600" height="92" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.8" stroke-width="2"/>
+<circle cx="1116" cy="542.0" r="26" fill="#f5b544"/>
+<text x="1116" y="552.0" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#0b1426">٤</text>
+<text x="1074" y="534" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#ffffff">بلّغ شركة الصيانة</text>
+<text x="1074" y="568" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">انقل المعلومات بدقة واذكر إن كان العطل يتكرر</text>
+<line x1="860.0" y1="592" x2="860.0" y2="606" stroke="#f5b544" stroke-width="3"/><path d="M851.0 604 L869.0 604 L860.0 615 Z" fill="#f5b544"/>
+<rect x="560" y="618" width="600" height="92" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.8" stroke-width="2"/>
+<circle cx="1116" cy="664.0" r="26" fill="#f5b544"/>
+<text x="1116" y="674.0" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#0b1426">٥</text>
+<text x="1074" y="656" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#ffffff">انتظر الفني المرخّص</text>
+<text x="1074" y="690" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">هو من يفتح اللوحة ويقرأ الدليل ويصلح السبب</text>
+<rect x="40" y="130" width="480" height="578" rx="16" fill="#1c2f52" stroke="#ff6b6b" stroke-width="3"/>
+<path d="M56 130 H504 A16 16 0 0 1 520 146 V200 H40 V146 A16 16 0 0 1 56 130 Z" fill="#ff6b6b"/>
+<text x="490" y="176" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="28" fill="#0b1426">ممنوع على غير الفني</text>
+<g transform="translate(468 250)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="258" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">تجسير دائرة الأمان أو قفل الباب</text>
+<g transform="translate(468 319)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="327" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">فتح لوحة الكنترول أو الانفرتر</text>
+<g transform="translate(468 388)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="396" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">تكرار إعادة الضبط دون فحص</text>
+<g transform="translate(468 457)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="465" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">فتح باب الدور بمفتاح الطوارئ</text>
+<g transform="translate(468 526)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="534" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">دخول البئر أو حفرة المصعد</text>
+<g transform="translate(468 595)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="603" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">فتح الفرامل أو تحريك الكابينة</text>
+<g transform="translate(468 664)"><circle r="16" fill="none" stroke="#ff6b6b" stroke-width="3"/><line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff6b6b" stroke-width="3"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#ff6b6b" stroke-width="3"/></g>
+<text x="436" y="672" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="23" fill="#ffffff">إخراج الركاب بنفسك</text>
+<text x="1160" y="745" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#8fa3bf">مونترا · montralift.com</text>
+</svg>

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#13213b"/>
+      <stop offset="1" stop-color="#0b1426"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f5b544" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#f5b544" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="760" fill="url(#bg)"/>
+  <text x="1160" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">ثمانية متغيرات تحدد سعر الأسانسير</text>
+  <text x="1160" y="100" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">تحت كل متغير: ما الذي يرفع السعر</text>
+
+  <!-- connectors -->
+  <g stroke="#8fa3bf" stroke-opacity="0.35" stroke-width="2" fill="none">
+    <path d="M760 190 L680 330"/><path d="M760 340 L690 380"/><path d="M760 490 L690 440"/><path d="M760 640 L680 480"/>
+    <path d="M440 190 L520 330"/><path d="M440 340 L510 380"/><path d="M440 490 L510 440"/><path d="M440 640 L520 480"/>
+  </g>
+
+  <!-- centre: elevator car -->
+  <circle cx="600" cy="405" r="150" fill="url(#glow)"/>
+  <rect x="530" y="310" width="140" height="190" rx="10" fill="#1c2f52" stroke="#c9d4e3" stroke-width="4"/>
+  <line x1="600" y1="318" x2="600" y2="492" stroke="#c9d4e3" stroke-width="3"/>
+  <line x1="600" y1="250" x2="600" y2="310" stroke="#8fa3bf" stroke-width="4"/>
+  <line x1="585" y1="250" x2="585" y2="310" stroke="#8fa3bf" stroke-width="4"/>
+  <line x1="615" y1="250" x2="615" y2="310" stroke="#8fa3bf" stroke-width="4"/>
+  <rect x="515" y="520" width="170" height="48" rx="24" fill="#f5b544"/>
+  <text x="600" y="552" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">السعر النهائي</text>
+
+  <!-- right column cards (x 760..1160) -->
+  <g font-family="Geeza Pro">
+    <rect x="760" y="130" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="1148" y="130" width="12" height="120" rx="6" fill="#f5b544"/>
+    <text x="1130" y="175" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">عدد الأفراد والحمولة</text>
+    <text x="1130" y="218" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">كابينة أوسع وماكينة وكنترول أكبر</text>
+
+    <rect x="760" y="280" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="1148" y="280" width="12" height="120" rx="6" fill="#f5b544"/>
+    <text x="1130" y="325" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">عدد الأدوار (الوقفات)</text>
+    <text x="1130" y="368" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">باب وأسلاك وسكك إضافية لكل دور</text>
+
+    <rect x="760" y="430" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="1148" y="430" width="12" height="120" rx="6" fill="#f5b544"/>
+    <text x="1130" y="475" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">السرعة</text>
+    <text x="1130" y="518" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">ماكينة وإنفرتر بقدرة أعلى</text>
+
+    <rect x="760" y="580" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="1148" y="580" width="12" height="120" rx="6" fill="#f5b544"/>
+    <text x="1130" y="625" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">نوع الأبواب</text>
+    <text x="1130" y="668" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">الأوتوماتيك والاستانلس والزجاج</text>
+  </g>
+
+  <!-- left column cards (x 40..440) -->
+  <g font-family="Geeza Pro">
+    <rect x="40" y="130" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="428" y="130" width="12" height="120" rx="6" fill="#8fa3bf"/>
+    <text x="410" y="175" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">تشطيب الكابينة</text>
+    <text x="410" y="218" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">استانلس ومرايا وإضاءة وأرضية رخام</text>
+
+    <rect x="40" y="280" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="428" y="280" width="12" height="120" rx="6" fill="#8fa3bf"/>
+    <text x="410" y="325" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">بغرفة ماكينة أم بدون</text>
+    <text x="410" y="368" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">بدون غرفة: ماكينة جيرلس مدمجة</text>
+
+    <rect x="40" y="430" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="428" y="430" width="12" height="120" rx="6" fill="#8fa3bf"/>
+    <text x="410" y="475" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">الماركة والتوثيق</text>
+    <text x="410" y="518" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">الشهادات والضمان وتوفر قطع الغيار</text>
+
+    <rect x="40" y="580" width="400" height="120" rx="14" fill="#13213b" stroke="#1c2f52" stroke-width="3"/>
+    <rect x="428" y="580" width="12" height="120" rx="6" fill="#ff6b6b"/>
+    <text x="410" y="625" direction="rtl" text-anchor="start" font-weight="700" font-size="26" fill="#ffffff">حالة المبنى</text>
+    <text x="410" y="668" direction="rtl" text-anchor="start" font-size="20" fill="#c9d4e3">بئر جديد أو تأسيس أو بئر خارجي</text>
+  </g>
+</svg>

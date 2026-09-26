@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820">
+<defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f5b544"/></marker></defs>
+<rect width="1200" height="820" fill="#0b1426"/>
+<text x="1160" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">من الكود إلى السبب: خريطة فئات الأعطال</text>
+<text x="1160" y="100" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">معنى الرقم نفسه يحدده دليل الكنترول أو الانفرتر المركّب؛ الخريطة توضّح الفئات فقط</text>
+<text x="1150" y="150" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#f5b544">فئة الكود</text>
+<text x="770" y="150" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#c9d4e3">الدائرة أو الجزء</text>
+<text x="390" y="150" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#3ecf8e">سبب معتاد يفحصه الفني</text>
+<rect x="850" y="170" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="170" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="210.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">دائرة الأمان</text>
+<line x1="848" y1="202.0" x2="796" y2="202.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="170" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="210.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">منظم السرعة والبراشوت وزر الإيقاف</text>
+<line x1="428" y1="202.0" x2="376" y2="202.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="170" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="210.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">مفتاح أمان مفتوح أو توصيل مرتخٍ</text>
+<rect x="850" y="246" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="246" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="286.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">أقفال الأبواب</text>
+<line x1="848" y1="278.0" x2="796" y2="278.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="246" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="286.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">الكوالين وتلامس باب الكابينة</text>
+<line x1="428" y1="278.0" x2="376" y2="278.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="246" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="286.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">كامة غير مضبوطة أو تلامس متسخ</text>
+<rect x="850" y="322" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="322" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="362.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">زيادة الحمولة</text>
+<line x1="848" y1="354.0" x2="796" y2="354.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="322" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="362.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">جهاز وزن الحمولة في الكابينة</text>
+<line x1="428" y1="354.0" x2="376" y2="354.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="322" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="362.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">حمولة زائدة أو معايرة الجهاز</text>
+<rect x="850" y="398" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="398" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="438.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">الفازات والتغذية</text>
+<line x1="848" y1="430.0" x2="796" y2="430.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="398" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="438.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">التغذية ومراقب الفازات</text>
+<line x1="428" y1="430.0" x2="376" y2="430.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="398" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="438.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">فقد فاز أو تبديل ترتيب الفازات</text>
+<rect x="850" y="474" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="474" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="514.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">ارتفاع الحرارة</text>
+<line x1="848" y1="506.0" x2="796" y2="506.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="474" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="514.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">المحرك واللوحة والانفرتر</text>
+<line x1="428" y1="506.0" x2="376" y2="506.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="474" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="514.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">تهوية ضعيفة أو تشغيل مكثف</text>
+<rect x="850" y="550" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="550" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="590.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">تيار أو جهد الانفرتر</text>
+<line x1="848" y1="582.0" x2="796" y2="582.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="550" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="590.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">الدرايف ومقاومة الكبح</text>
+<line x1="428" y1="582.0" x2="376" y2="582.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="550" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="590.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">فرامل لا تفتح أو ضبط المحرك</text>
+<rect x="850" y="626" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="626" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="666.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">الانكودر والتسوية</text>
+<line x1="848" y1="658.0" x2="796" y2="658.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="626" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="666.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">الانكودر وحساسات الأدوار</text>
+<line x1="428" y1="658.0" x2="376" y2="658.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="626" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="666.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">كابل الانكودر أو حساس مُزاح</text>
+<rect x="850" y="702" width="310" height="62" rx="12" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="1148" y="702" width="12" height="62" rx="4" fill="#f5b544"/>
+<text x="1130" y="742.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">الفرامل</text>
+<line x1="848" y1="734.0" x2="796" y2="734.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="430" y="702" width="360" height="62" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<text x="770" y="742.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="22" fill="#c9d4e3">ملف الفرامل ومفتاح مراقبتها</text>
+<line x1="428" y1="734.0" x2="376" y2="734.0" stroke="#f5b544" stroke-width="3" marker-end="url(#ar)"/>
+<rect x="40" y="702" width="330" height="62" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="352" y="742.0" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#ffffff">تآكل التيل أو ضبط المسافة</text>
+<text x="1160" y="800" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#8fa3bf">الفحص والإصلاح للفني المرخّص فقط · مونترا montralift.com</text></svg>
