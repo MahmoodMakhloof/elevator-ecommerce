@@ -366,8 +366,9 @@ export class InvoiceService {
 
     const itemsRows = items
       .map(
-        (item) => `
+        (item, i) => `
         <tr>
+          <td class="num" style="color:var(--muted);width:32px;">${i + 1}</td>
           <td>${escapeHtml(item.name)}</td>
           <td class="num">${item.quantity}</td>
           <td class="num">${formatEGP(item.unitPrice)}</td>
@@ -379,7 +380,7 @@ export class InvoiceService {
     const bodyHtml = `
       <div class="info-grid">
         <div class="info-card">
-          <h3>بيانات العميل</h3>
+          <h3>فاتورة إلى</h3>
           <div class="row"><span class="k">الاسم</span><span class="v">${escapeHtml(
             customerName
           )}</span></div>
@@ -392,7 +393,7 @@ export class InvoiceService {
           ${addressLine}
         </div>
         <div class="info-card">
-          <h3>بيانات الفاتورة</h3>
+          <h3>تفاصيل الفاتورة</h3>
           <div class="row"><span class="k">رقم الطلب</span><span class="v">${escapeHtml(
             order?.orderNumber || "—"
           )}</span></div>
@@ -407,6 +408,7 @@ export class InvoiceService {
       <table>
         <thead>
           <tr>
+            <th class="num" style="width:32px;">#</th>
             <th>الصنف</th>
             <th class="num">الكمية</th>
             <th class="num">سعر الوحدة</th>
@@ -414,11 +416,11 @@ export class InvoiceService {
           </tr>
         </thead>
         <tbody>
-          ${itemsRows || `<tr><td colspan="4" style="text-align:center;color:#94a3b8;">لا توجد أصناف</td></tr>`}
+          ${itemsRows || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">لا توجد أصناف</td></tr>`}
         </tbody>
       </table>
 
-      <p style="font-size:12px;color:var(--muted);margin:14px 0 0;">جميع الأسعار تشمل ضريبة القيمة المضافة</p>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0;">جميع الأسعار بالجنيه المصري وتشمل ضريبة القيمة المضافة</p>
       <div class="totals">
         <div class="box">
           <div class="line"><span>القيمة قبل الضريبة</span><span class="v">${formatEGP(

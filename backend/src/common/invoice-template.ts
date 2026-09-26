@@ -140,8 +140,14 @@ export interface InvoiceShellOptions {
 }
 
 /**
- * Wrap a document body in the branded Montra shell (header band + footer).
+ * Wrap a document body in the branded Montra shell (letterhead + footer).
  * Returns a complete, self-contained HTML page suitable for print or PDF.
+ *
+ * Laid out like a printed commercial document rather than a web card: a
+ * white A4 sheet with the letterhead (mark, company, contact details) on the
+ * reading side and the document type, number and status opposite it. Brand
+ * colour is spent in three places only — the top rule, section headings and
+ * the amount due — so the page prints cleanly in greyscale too.
  */
 export function renderInvoiceShell(opts: InvoiceShellOptions): string {
   const { company } = opts;
@@ -149,10 +155,11 @@ export function renderInvoiceShell(opts: InvoiceShellOptions): string {
   // the surrounding RTL bidi context.
   const ltr = (v: string) =>
     `<span dir="ltr" style="unicode-bidi:isolate;">${escapeHtml(v)}</span>`;
-  const contactBits = [
-    company.phone ? ltr(company.phone) : "",
-    company.email ? ltr(company.email) : "",
-    company.website ? ltr(company.website) : "",
+  const contactLines = [
+    company.phone ? `<div>${ltr(company.phone)}</div>` : "",
+    company.email ? `<div>${ltr(company.email)}</div>` : "",
+    company.website ? `<div>${ltr(company.website)}</div>` : "",
+    company.address ? `<div>${escapeHtml(company.address)}</div>` : "",
   ].filter(Boolean);
 
   return `<!DOCTYPE html>
@@ -165,91 +172,126 @@ export function renderInvoiceShell(opts: InvoiceShellOptions): string {
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --brand: #2D55C8; --brand-deep: #1E3A8A; --electric: #1A8FFF;
-    --ink: #0F1629; --muted: #5B6478; --line: #E2E6F0; --bg: #F4F6FB;
-    --scrim-a: #16213F; --scrim-b: #243463;
+    --brand: #2D55C8; --brand-deep: #1E3A8A;
+    --ink: #0F1629; --ink-2: #334155; --muted: #64708A;
+    --line: #E3E7EF; --line-strong: #C9D0DD; --tint: #F5F7FB; --desk: #E6E9F0;
   }
   * { box-sizing: border-box; }
+  html, body { margin: 0; }
   body {
     font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
-    direction: rtl; margin: 0; padding: 24px; background: var(--bg);
-    color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    direction: rtl; padding: 32px 16px; background: var(--desk);
+    color: var(--ink); font-size: 13.5px; line-height: 1.55;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .sheet {
-    max-width: 820px; margin: 0 auto; background: #fff; border-radius: 16px;
-    overflow: hidden; box-shadow: 0 12px 40px -12px rgba(15,22,41,.18);
-    border: 1px solid var(--line);
+    max-width: 820px; margin: 0 auto; background: #fff;
+    border-top: 5px solid var(--brand); border-radius: 2px;
+    box-shadow: 0 1px 2px rgba(15,22,41,.06), 0 18px 48px -20px rgba(15,22,41,.28);
   }
-  /* ── Header band ── */
+
+  /* ── Letterhead ── */
   .doc-header {
-    background: linear-gradient(135deg, var(--scrim-a), var(--scrim-b));
-    color: #fff; padding: 28px 36px; display: flex; justify-content: space-between;
-    align-items: flex-start; gap: 20px; flex-wrap: wrap;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 28px; flex-wrap: wrap; padding: 36px 44px 28px;
+    border-bottom: 1px solid var(--line);
   }
-  .brand { display: flex; align-items: center; gap: 14px; }
-  .brand .logo-tile {
-    background: #fff; border-radius: 12px; padding: 9px; display: flex;
-    align-items: center; justify-content: center; box-shadow: 0 4px 14px -4px rgba(0,0,0,.4);
+  .brand { display: flex; align-items: flex-start; gap: 14px; }
+  .brand svg { flex-shrink: 0; margin-top: 2px; }
+  .brand .wordmark { font-size: 22px; font-weight: 800; letter-spacing: .16em; line-height: 1; color: var(--ink); }
+  .brand .tagline { font-size: 12px; color: var(--muted); margin-top: 6px; font-weight: 500; }
+  .brand .contact { margin-top: 12px; font-size: 12px; color: var(--ink-2); line-height: 1.7; }
+  .doc-meta { text-align: left; min-width: 200px; }
+  .doc-meta .doc-type { font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--ink); }
+  .doc-meta .doc-sub { font-size: 10.5px; letter-spacing: .28em; color: var(--muted); margin-top: 4px; }
+  .doc-meta .doc-no {
+    margin-top: 14px; font-size: 14px; font-weight: 700; color: var(--ink);
+    font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate;
   }
-  .brand .wordmark { font-size: 24px; font-weight: 800; letter-spacing: .14em; line-height: 1; }
-  .brand .tagline { font-size: 11.5px; color: #c7d2ec; margin-top: 5px; font-weight: 500; }
-  .doc-meta { text-align: left; }
-  .doc-meta .doc-type { font-size: 21px; font-weight: 800; line-height: 1.1; }
-  .doc-meta .doc-sub { font-size: 10px; letter-spacing: .22em; color: #aebbdc; text-transform: uppercase; margin-top: 2px; }
-  .doc-meta .doc-no { font-family: 'Courier New', monospace; font-size: 14px; margin-top: 10px; color: #e7ecf9; }
-  /* ── Badge ── */
-  .badge { display: inline-block; padding: 4px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; margin-top: 10px; }
-  .badge--paid { background: #DCFCE7; color: #15803D; }
-  .badge--issued { background: #FEF3C7; color: #B45309; }
-  .badge--overdue { background: #FEE2E2; color: #B91C1C; }
-  .badge--cancelled { background: #E5E7EB; color: #4B5563; }
-  .badge--draft { background: #E0E7FF; color: #3730A3; }
+
+  /* ── Status pill ── */
+  .badge {
+    display: inline-block; margin-top: 10px; padding: 3px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; border: 1px solid transparent;
+  }
+  .badge--paid { background: #ECFDF3; color: #127A3E; border-color: #B7EBCB; }
+  .badge--issued { background: #FFF8EB; color: #A15C07; border-color: #F6DDAA; }
+  .badge--overdue { background: #FEF1F1; color: #B42318; border-color: #F7C4C4; }
+  .badge--cancelled { background: #F2F4F7; color: #475467; border-color: #D0D5DD; }
+  .badge--draft { background: #EEF2FF; color: #3538CD; border-color: #C7D2FE; }
+
   /* ── Body ── */
-  .doc-body { padding: 32px 36px 12px; }
-  .info-grid { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 28px; }
-  .info-card {
-    flex: 1; min-width: 220px; background: #F8FAFE; border: 1px solid var(--line);
-    border-radius: 12px; padding: 16px 18px;
-  }
+  .doc-body { padding: 28px 44px 8px; }
+  .info-grid { display: flex; flex-wrap: wrap; margin: 0 0 28px; border: 1px solid var(--line); border-radius: 6px; }
+  .info-card { flex: 1; min-width: 220px; padding: 16px 20px; }
+  .info-card + .info-card { border-right: 1px solid var(--line); }
   .info-card h3 {
-    margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--brand);
+    margin: 0 0 10px; font-size: 12.5px; font-weight: 700; color: var(--brand);
   }
-  .info-card .row { display: flex; gap: 6px; margin: 4px 0; font-size: 13.5px; }
-  .info-card .row .k { color: var(--muted); min-width: 92px; }
-  .info-card .row .v { color: var(--ink); font-weight: 500; }
-  /* ── Items table ── */
-  table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 13.5px; }
+  .info-card .row { display: flex; gap: 10px; margin: 3px 0; font-size: 13px; }
+  .info-card .row .k { color: var(--muted); min-width: 96px; flex-shrink: 0; }
+  .info-card .row .v { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+
+  /* ── Line items ── */
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4px; font-size: 13px; }
   thead th {
-    background: #EDF1FE; color: var(--brand-deep); font-weight: 700; text-align: right;
-    padding: 11px 14px; border-bottom: 2px solid #D5DEF6; white-space: nowrap;
+    text-align: right; padding: 10px 12px; font-size: 12px; font-weight: 700;
+    color: var(--ink-2); background: var(--tint);
+    border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
+    white-space: nowrap;
   }
-  thead th.num, tbody td.num { text-align: left; font-variant-numeric: tabular-nums; }
-  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--ink); }
-  tbody tr:nth-child(even) td { background: #FAFBFE; }
+  thead th.num, tbody td.num { text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody td { padding: 12px; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 1px solid var(--line-strong); }
+
   /* ── Totals ── */
-  .totals { display: flex; justify-content: flex-start; margin-top: 18px; }
+  .totals { display: flex; justify-content: flex-end; margin-top: 16px; }
   .totals .box { width: 320px; max-width: 100%; }
-  .totals .line { display: flex; justify-content: space-between; padding: 9px 4px; font-size: 14px; color: var(--muted); }
+  .totals .line {
+    display: flex; justify-content: space-between; gap: 16px; padding: 7px 12px;
+    font-size: 13.5px; color: var(--muted);
+  }
   .totals .line .v { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .totals .grand {
-    display: flex; justify-content: space-between; align-items: center; margin-top: 8px;
-    padding: 14px 16px; border-radius: 12px; background: linear-gradient(135deg, var(--brand), var(--brand-deep));
-    color: #fff; font-weight: 800; font-size: 17px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 6px; padding: 14px 12px; border-top: 2px solid var(--ink);
+    background: var(--tint); font-weight: 800; font-size: 15px; color: var(--ink);
   }
-  .totals .grand .v { font-variant-numeric: tabular-nums; }
-  .note { margin: 22px 0 4px; padding: 14px 16px; background: #F8FAFE; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--muted); }
+  .totals .grand .v { font-size: 20px; color: var(--brand-deep); font-variant-numeric: tabular-nums; }
+  .totals .grand + .grand { margin-top: 0; border-top: 1px solid var(--line); background: transparent; font-size: 14px; }
+  .totals .grand + .grand .v { font-size: 16px; }
+
+  .note {
+    margin: 24px 0 4px; padding: 12px 16px; background: var(--tint);
+    border-right: 3px solid var(--brand); font-size: 13px; color: var(--ink-2);
+  }
   .note strong { color: var(--ink); }
+
   /* ── Footer ── */
   .doc-footer {
-    margin-top: 22px; padding: 20px 36px; border-top: 1px solid var(--line);
-    text-align: center; color: var(--muted); font-size: 12.5px; background: #FBFCFE;
+    margin-top: 28px; padding: 18px 44px 26px; border-top: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+    color: var(--muted); font-size: 12px;
   }
-  .doc-footer .contact { color: var(--brand-deep); font-weight: 600; margin-bottom: 4px; }
+  .doc-footer .thanks { color: var(--ink); font-weight: 700; font-size: 13px; }
+  .doc-footer .ref { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 640px) {
+    body { padding: 12px 8px; }
+    .doc-header { padding: 24px 20px 20px; }
+    .doc-meta { text-align: right; }
+    .doc-meta .doc-type { font-size: 24px; }
+    .doc-body { padding: 20px 20px 4px; overflow-x: auto; }
+    .info-card + .info-card { border-right: 0; border-top: 1px solid var(--line); }
+    thead th, tbody td { padding: 9px 8px; }
+    .totals .box { width: 100%; }
+    .doc-footer { padding: 16px 20px 20px; }
+  }
   @page { size: A4; margin: 12mm; }
   @media print {
     body { background: #fff; padding: 0; }
-    .sheet { box-shadow: none; border: none; border-radius: 0; max-width: 100%; }
+    .sheet { box-shadow: none; max-width: 100%; }
+    tr, .info-card, .totals { break-inside: avoid; }
   }
 </style>
 </head>
@@ -257,11 +299,12 @@ export function renderInvoiceShell(opts: InvoiceShellOptions): string {
   <div class="sheet">
     <header class="doc-header">
       <div class="brand">
-        <span class="logo-tile">${montraMarkSvg(30)}</span>
-        <span>
+        ${montraMarkSvg(40)}
+        <div>
           <div class="wordmark">MONTRA</div>
           ${company.tagline ? `<div class="tagline">${escapeHtml(company.tagline)}</div>` : ""}
-        </span>
+          ${contactLines.length ? `<div class="contact">${contactLines.join("")}</div>` : ""}
+        </div>
       </div>
       <div class="doc-meta">
         <div class="doc-type">${escapeHtml(opts.documentTitle)}</div>
@@ -274,10 +317,12 @@ export function renderInvoiceShell(opts: InvoiceShellOptions): string {
       ${opts.bodyHtml}
     </main>
     <footer class="doc-footer">
-      ${opts.footerNote ? `<div style="margin-bottom:8px;">${escapeHtml(opts.footerNote)}</div>` : ""}
-      ${contactBits.length ? `<div class="contact">${contactBits.join("  ·  ")}</div>` : ""}
-      ${company.address ? `<div>${escapeHtml(company.address)}</div>` : ""}
-      <div style="margin-top:6px;">شكراً لتعاملكم مع ${escapeHtml(company.name)}</div>
+      <div>
+        ${opts.footerNote ? `<div style="margin-bottom:6px;">${escapeHtml(opts.footerNote)}</div>` : ""}
+        <div class="thanks">شكراً لتعاملكم مع ${escapeHtml(company.name)}</div>
+        <div>مستند صادر إلكترونياً ولا يحتاج إلى توقيع</div>
+      </div>
+      <div class="ref">${escapeHtml(opts.invoiceNumber)}</div>
     </footer>
   </div>
   ${opts.bodyScript || ""}
