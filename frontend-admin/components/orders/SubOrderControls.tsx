@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { Ban, CheckCircle2, Loader2, Repeat, Truck, UserMinus, UserPlus, XCircle, type LucideIcon } from "lucide-react";
+import { Ban, CheckCircle2, Loader2, Repeat, ShieldAlert, ShieldCheck, ShieldX, Truck, UserMinus, UserPlus, XCircle, type LucideIcon } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type Action = "assign" | "reassign" | "unassign" | "ship" | "deliver" | "fail" | "cancel";
+type Action = "assign" | "reassign" | "unassign" | "ship" | "deliver" | "fail" | "cancel" | "confirmFault" | "dismissFault";
 
 interface AvailableTrader {
   id: string;
@@ -79,6 +79,16 @@ const TITLES: Record<Action, { title: string; description: string; confirm: stri
     description: "سجّل سبب عدم التسليم. تقدر تعيد الجدولة بعد كده.",
     confirm: "تسجيل تعذر التسليم",
   },
+  confirmFault: {
+    title: "تأكيد إن التعذر بسبب العميل",
+    description: "المورد قال إن التسليم فشل بسبب العميل. التأكيد بيحسب المرة دي على العميل (ممكن توصل لإيقاف حسابه) وبيطبّق أي غرامة. اتأكد من المورد أو العميل الأول.",
+    confirm: "تأكيد",
+  },
+  dismissFault: {
+    title: "رفض ادعاء المورد",
+    description: "العميل مش هيتحاسب على المرة دي ومفيش غرامة هتتطبق عليه.",
+    confirm: "رفض الادعاء",
+  },
   cancel: {
     title: "إلغاء الطلب الفرعي",
     description: "الإلغاء نهائي. المخزون بيرجع للتاجر، والتاجر والعميل هيوصلهم إشعار.",
@@ -98,6 +108,8 @@ export interface ControllableSubOrder {
   id: string;
   status: string;
   traderId?: string | null;
+  /** Set by a delivery-failure report; penaltyStatus PENDING_REVIEW awaits an admin. */
+  deliveryFailureReason?: { penaltyStatus?: string; reason?: string } | null;
 }
 
 export function SubOrderControls({ subOrder, onChanged }: { subOrder: ControllableSubOrder; onChanged: () => void }) {
@@ -113,6 +125,8 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
   const status: string = subOrder.status;
   const hasTrader = Boolean(subOrder.traderId);
   const beforeShipping = hasTrader && HAS_TRADER_BEFORE_SHIPPING.includes(status);
+  // A supplier's customer-fault claim does nothing until an admin rules on it.
+  const faultPending = subOrder.deliveryFailureReason?.penaltyStatus === "PENDING_REVIEW";
 
   const open = async (next: Action) => {
     setAction(next);
@@ -165,6 +179,14 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
         case "cancel":
           await apiClient.adminUpdateSubOrderStatus(subOrder.id, { status: "CANCELLED", reason: reason.trim() });
           break;
+        case "confirmFault":
+        case "dismissFault":
+          await apiClient.reviewCustomerFaultPenalty(
+            subOrder.id,
+            action === "confirmFault" ? "CONFIRM" : "DISMISS",
+            notes.trim() || undefined,
+          );
+          break;
       }
       toast.success("تم");
       setAction(null);
@@ -183,6 +205,8 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
     { key: "fail", label: "تعذر التسليم", icon: XCircle, show: status === "SHIPPED" },
     { key: "reassign", label: "تغيير التاجر", icon: Repeat, show: beforeShipping },
     { key: "unassign", label: "إلغاء الإسناد", icon: UserMinus, show: beforeShipping },
+    { key: "confirmFault", label: "تأكيد إنه خطأ العميل", icon: ShieldCheck, className: "bg-amber-600 hover:bg-amber-700 text-white", show: faultPending },
+    { key: "dismissFault", label: "رفض ادعاء المورد", icon: ShieldX, show: faultPending },
     { key: "cancel", label: "إلغاء", icon: Ban, className: "text-red-600 border-red-300 hover:bg-red-50", show: CANCELLABLE.includes(status) },
   ];
   const visible = buttons.filter((b) => b.show);
@@ -193,6 +217,12 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
 
   return (
     <>
+      {faultPending && (
+        <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>المورد سجّل إن التسليم فشل بسبب العميل. محتاج مراجعتك قبل ما يتحسب على العميل.</span>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 pt-2 border-t">
         {visible.map(({ key, label, icon: Icon, className }) => (
           <Button key={key} size="sm" variant={className?.includes("text-white") ? "default" : "outline"} className={className} onClick={() => open(key)}>
@@ -279,6 +309,13 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
                   <Textarea id="failureNotes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </div>
               </>
+            )}
+
+            {(action === "confirmFault" || action === "dismissFault") && (
+              <div className="space-y-2">
+                <Label htmlFor="reviewNote">ملاحظة (اختياري — بتتسجل مع القرار)</Label>
+                <Textarea id="reviewNote" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
+              </div>
             )}
 
             {needsReason && (

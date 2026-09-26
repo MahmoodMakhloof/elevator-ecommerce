@@ -672,6 +672,11 @@ class ApiClient {
     return (await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, { reason, notes })).data;
   }
 
+  /** Admin rules on a supplier's customer-fault delivery-failure claim. */
+  async reviewCustomerFaultPenalty(subOrderId: string, action: "CONFIRM" | "DISMISS", note?: string) {
+    return (await this.client.post(`/sub-orders/${subOrderId}/delivery-failure/review`, { action, note })).data;
+  }
+
   /** Everything that happened to an order, and the path each part took. */
   async getOrderTimeline(orderId: string): Promise<OrderTimeline> {
     return (await this.client.get(`/orders/${orderId}/timeline`)).data;
