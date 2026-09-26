@@ -14,4 +14,9 @@ describe("orderPaymentLabelAr", () => {
     expect(orderPaymentLabelAr({ paymentMethod: "BANK_TRANSFER", depositPercent: 0 })).toBe("تحويل بنكي");
     expect(orderPaymentLabelAr({ paymentMethod: null })).toBe("غير محدد");
   });
+  it("names a FULL bank transfer waived by an admin as cash at delivery", () => {
+    expect(
+      orderPaymentLabelAr({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "WAIVED" }),
+    ).toBe("تحويل بنكي — تم الإعفاء، الدفع كاش عند الاستلام");
+  });
 });

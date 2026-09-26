@@ -114,8 +114,16 @@ describe('computeSupplierView', () => {
     expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600 });
   });
 
+  it('a FULL bank transfer waived by an admin is never prepaid: the courier collects the lot and the platform holds nothing', () => {
+    const v = computeSupplierView({
+      subOrder,
+      order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'WAIVED', depositAmount: 1000, depositPercent: 1 },
+    });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0 });
+  });
+
   it.each(['CARD', 'MOBILE_WALLET'])('legacy gateway method %s is always prepaid', (paymentMethod) => {
-    const v = computeSupplierView({ subOrder, order: { total: 1000, paymentMethod, depositPercent: null } });
+    const v = computeSupplierView({ subOrder, order: { total: 1000, paymentMethod, depositStatus: null, depositPercent: null } });
     expect(v.amountToCollectFromCustomer).toBe(0);
   });
 
@@ -123,7 +131,7 @@ describe('computeSupplierView', () => {
     expect(
       computeSupplierView({
         subOrder: { total: null, shippingCost: undefined, internalPrice: null },
-        order: { total: null, paymentMethod: null, depositPercent: null },
+        order: { total: null, paymentMethod: null, depositStatus: null, depositPercent: null },
       }),
     ).toEqual({ amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0 });
   });
@@ -147,6 +155,7 @@ describe('toTraderSubOrderView', () => {
         total: 1000,
         adminMargin: 150,
         paymentMethod: 'CASH_ON_DELIVERY',
+        depositStatus: 'NOT_REQUIRED',
         depositAmount: 0,
         paymentReceiptUrl: '/r.jpg',
         user: { name: 'Buyer', phone: '010', email: 'buyer@x' },

@@ -32,12 +32,19 @@ const isPartialDeposit = (percent: DecimalLike | null | undefined): boolean => {
   return p.gt(0) && p.lt(1);
 };
 
-/** True when a courier/supplier collects cash from the customer on delivery. */
+/**
+ * True when a courier/supplier collects cash from the customer on delivery:
+ * a historical COD order, a bank-transfer DEPOSIT order (balance at the
+ * door), or a bank-transfer order an admin waived — FULL or DEPOSIT, it makes
+ * no difference once waived: nothing was actually collected by the platform,
+ * so the courier collects the whole lot.
+ */
 export function collectsCashOnDelivery(
-  order: Pick<OrderPaymentFields, "paymentMethod" | "depositPercent">,
+  order: Pick<OrderPaymentFields, "paymentMethod" | "depositPercent" | "depositStatus">,
 ): boolean {
   if (order.paymentMethod === "CASH_ON_DELIVERY") return true;
-  return order.paymentMethod === "BANK_TRANSFER" && isPartialDeposit(order.depositPercent);
+  if (order.paymentMethod !== "BANK_TRANSFER") return false;
+  return isPartialDeposit(order.depositPercent) || order.depositStatus === "WAIVED";
 }
 
 /** collectsCashOnDelivery as a Prisma filter on Order. */
@@ -45,6 +52,7 @@ export const COLLECTS_CASH_ORDER_WHERE: Prisma.OrderWhereInput = {
   OR: [
     { paymentMethod: "CASH_ON_DELIVERY" },
     { paymentMethod: "BANK_TRANSFER", depositPercent: { gt: 0, lt: 1 } },
+    { paymentMethod: "BANK_TRANSFER", depositStatus: "WAIVED" },
   ],
 };
 
@@ -55,7 +63,9 @@ export const COLLECTS_CASH_ORDER_WHERE: Prisma.OrderWhereInput = {
  */
 export function settlesOnDelivery(order: OrderPaymentFields): boolean {
   if (order.paymentStatus === "PAID") return false;
-  return collectsCashOnDelivery(order) || order.depositStatus === "WAIVED";
+  // collectsCashOnDelivery already reads a waived bank transfer as "the
+  // courier collects the lot", so this collapses to just that check.
+  return collectsCashOnDelivery(order);
 }
 
 /**

@@ -20,15 +20,23 @@ export function paymentMethodLabelAr(method: string | null | undefined): string 
 
 /**
  * Label for a specific order: a bank transfer says whether it covered the
- * whole order or only a deposit (the balance being cash at the door).
+ * whole order or only a deposit (the balance being cash at the door). A FULL
+ * order an admin waived from /dashboard/order-deposits is never collected by
+ * the platform — the courier collects the whole lot — so it reads like cash
+ * at delivery, not "paid in full".
  */
 export function orderPaymentLabelAr(order: {
   paymentMethod: string | null | undefined;
   depositPercent?: unknown;
+  depositStatus?: string | null;
 }): string {
   if (order.paymentMethod === 'BANK_TRANSFER') {
     const percent = Number(order.depositPercent ?? 0);
-    if (percent >= 1) return 'تحويل بنكي — كامل المبلغ';
+    if (percent >= 1) {
+      return order.depositStatus === 'WAIVED'
+        ? 'تحويل بنكي — تم الإعفاء، الدفع كاش عند الاستلام'
+        : 'تحويل بنكي — كامل المبلغ';
+    }
     if (percent > 0) return `تحويل بنكي — عربون ${Math.round(percent * 100)}%، والباقي عند الاستلام`;
   }
   return paymentMethodLabelAr(order.paymentMethod);

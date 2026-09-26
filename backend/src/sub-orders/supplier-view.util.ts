@@ -23,7 +23,7 @@ export interface SupplierViewInput {
     shippingCost: DecimalLike | null | undefined;
     internalPrice: DecimalLike | null | undefined;
   };
-  order: Pick<OrderPaymentFields, "paymentMethod" | "paymentStatus" | "depositStatus" | "depositAmount"> & {
+  order: Pick<OrderPaymentFields, "paymentMethod" | "paymentStatus" | "depositAmount"> & {
     /** Customer-facing order total (items + shipping, after discounts). */
     total: DecimalLike | null | undefined;
     /**
@@ -34,6 +34,14 @@ export interface SupplierViewInput {
      * tell the courier to collect nothing.
      */
     depositPercent: DecimalLike | null;
+    /**
+     * Required, not optional: a FULL order an admin waived from
+     * /dashboard/order-deposits is collected in cash at the door exactly
+     * like a DEPOSIT order, not "fully prepaid" — the platform never
+     * actually holds that money. A caller that forgets this field must fail
+     * tsc, not silently tell the courier there is nothing to collect.
+     */
+    depositStatus: string | null;
   };
 }
 
@@ -84,7 +92,11 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
     // treated as prepaid: the platform only holds money it can point to.
     (method !== "" &&
       order.paymentStatus === "PAID" &&
-      !collectsCashOnDelivery({ paymentMethod: method, depositPercent: order.depositPercent }));
+      !collectsCashOnDelivery({
+        paymentMethod: method,
+        depositPercent: order.depositPercent,
+        depositStatus: order.depositStatus,
+      }));
 
   const toCollect = fullyPrepaid
     ? toDecimal(0)

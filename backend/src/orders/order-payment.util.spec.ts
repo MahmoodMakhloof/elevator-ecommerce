@@ -21,11 +21,22 @@ describe("collectsCashOnDelivery", () => {
     expect(collectsCashOnDelivery({ paymentMethod: "CARD" })).toBe(false);
     expect(collectsCashOnDelivery({ paymentMethod: null })).toBe(false);
   });
+  it("is true for a FULL bank transfer waived by an admin (the courier collects the lot)", () => {
+    expect(
+      collectsCashOnDelivery({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "WAIVED" }),
+    ).toBe(true);
+  });
+  it("is false for a FULL bank transfer confirmed (not waived)", () => {
+    expect(
+      collectsCashOnDelivery({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "CONFIRMED" }),
+    ).toBe(false);
+  });
   it("has a Prisma filter that says the same thing", () => {
     expect(COLLECTS_CASH_ORDER_WHERE).toEqual({
       OR: [
         { paymentMethod: "CASH_ON_DELIVERY" },
         { paymentMethod: "BANK_TRANSFER", depositPercent: { gt: 0, lt: 1 } },
+        { paymentMethod: "BANK_TRANSFER", depositStatus: "WAIVED" },
       ],
     });
   });
@@ -79,5 +90,13 @@ describe("amountDueOnDelivery", () => {
   });
   it("is the whole total for a historical COD order", () => {
     expect(amountDueOnDelivery({ paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", total: 900 }).toNumber()).toBe(900);
+  });
+  it("is the whole total for a FULL bank transfer waived and marked PAID (the courier collected it)", () => {
+    expect(
+      amountDueOnDelivery({
+        paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "WAIVED",
+        paymentStatus: "PAID", total: 1000,
+      }).toNumber(),
+    ).toBe(1000);
   });
 });
