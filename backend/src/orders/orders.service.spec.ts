@@ -554,6 +554,36 @@ describe("OrdersService.create — fake-order protection", () => {
       service.create("user-1", { ...itemDto, bankTransferAmount: "DEPOSIT" }),
     ).rejects.toThrow(DEPOSIT_CLOSED_MESSAGE);
     expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockInvoice.createInvoiceForOrder).not.toHaveBeenCalled();
+  });
+
+  // A fractional total (piastres) rounds the FULL hold up or down to the
+  // nearest whole pound. Whatever direction the rounding goes, a FULL order
+  // is fully prepaid: the balance the courier collects must read exactly 0,
+  // never a negative "top-up" from a deposit that rounded above the total.
+  it("reads a FULL order's cash balance as exactly 0, even when the total isn't a whole pound", async () => {
+    setItemPrice(1234.56); // rounds up to a 1235 EGP hold
+
+    const result = await service.create("user-1", itemDto);
+
+    const created = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(created.depositAmount).toBe(1235);
+    expect(result.deposit.balance).toBe(0);
+  });
+
+  // Same rounding hazard on the DEPOSIT side: the balance must always be the
+  // non-negative remainder of the (fractional) total minus the (whole-pound)
+  // deposit, never negative.
+  it("computes a non-negative cash balance for a DEPOSIT order whose total isn't a whole pound", async () => {
+    setItemPrice(1234.56); // 25% of 1234.56 = 308.64 -> rounds to 309
+
+    const result = await service.create("user-1", { ...itemDto, bankTransferAmount: "DEPOSIT" });
+
+    const created = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(created.depositAmount).toBe(309);
+    expect(result.deposit.balance).toBe(925.56);
+    expect(result.deposit.balance).toBeGreaterThanOrEqual(0);
   });
 
   it("uses deposit + cash-balance wording for a DEPOSIT order", async () => {
@@ -696,6 +726,13 @@ describe("bank transfer at checkout", () => {
   it("refuses DEPOSIT when the configured percent is 0", async () => {
     mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_percent", value: "0" }]);
     await expect(service.resolvePaymentHold(toDecimal(10000), "DEPOSIT")).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("refuses DEPOSIT when a tiny configured percent rounds the hold down to 0 EGP", async () => {
+    // 0.001 is > 0 (policy stays "enabled"), but 0.001 * 400 = 0.4, which rounds
+    // to a 0-pound deposit — a PENDING hold for nothing is worse than no hold.
+    mockPrisma.systemSetting.findMany.mockResolvedValue([{ key: "order_deposit_percent", value: "0.001" }]);
+    await expect(service.resolvePaymentHold(toDecimal(400), "DEPOSIT")).rejects.toThrow(DEPOSIT_CLOSED_MESSAGE);
   });
 
   it("refuses a missing FULL/DEPOSIT choice", async () => {

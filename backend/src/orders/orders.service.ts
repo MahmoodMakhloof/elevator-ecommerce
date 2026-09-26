@@ -351,8 +351,15 @@ export class OrdersService {
 
     const deposit = await this.resolvePaymentHold(total, dto.bankTransferAmount);
     const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
-    // What the courier collects at the door once the deposit is in (0 for FULL).
-    const balanceOnDelivery = round2(total.minus(deposit.depositAmount)).toNumber();
+    // What the courier collects at the door once the deposit is in. Always 0
+    // for a FULL hold — depositAmount there is `total` rounded to whole EGP,
+    // which can round *up* past a fractional total (e.g. 1234.56 → 1235) and
+    // must never surface as a negative balance. Floored at 0 for the same
+    // reason on a DEPOSIT hold.
+    const balanceOnDelivery =
+      deposit.depositPercent >= 1
+        ? 0
+        : Math.max(0, round2(total.minus(deposit.depositAmount)).toNumber());
 
     // A held order waits in PENDING until an admin confirms the money arrived;
     // otherwise it is CONFIRMED and fulfillment starts immediately.
@@ -676,11 +683,18 @@ export class OrdersService {
         `order_deposit_percent is misconfigured to ${policy.configuredPercent} (>= 1); clamped to ${policy.percent} for this deposit`
       );
     }
+    // Deposits are quoted to customers in whole pounds ("عربون X ج"). A tiny
+    // configured percent against a small total can round down to 0, which
+    // would hold a PENDING order for a deposit of nothing — refuse it the
+    // same way a fully disabled policy is refused.
+    const depositAmount = totalDec.times(policy.percent).toDecimalPlaces(0).toNumber();
+    if (depositAmount <= 0) {
+      throw new BadRequestException(DEPOSIT_CLOSED_MESSAGE);
+    }
     return {
       depositStatus: DepositStatus.PENDING,
       depositPercent: policy.percent,
-      // Deposits are quoted to customers in whole pounds ("عربون X ج").
-      depositAmount: totalDec.times(policy.percent).toDecimalPlaces(0).toNumber(),
+      depositAmount,
     };
   }
 
