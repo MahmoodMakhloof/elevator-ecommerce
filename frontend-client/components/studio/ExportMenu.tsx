@@ -24,6 +24,7 @@ import {
   buildPrintPayload,
   drawingInputOf,
   isoDate,
+  printHref,
   storePrintPayload,
   type PrintPayload,
 } from "@/lib/cabin/export/print-payload";
@@ -97,8 +98,29 @@ function currentPayload(locale: "ar" | "en", snapshot: string | null): PrintPayl
 }
 
 /**
+ * Opens an empty tab for the spec sheet. Call it synchronously inside the
+ * click: a tab opened after an await (the 3D capture, a session check) is
+ * blocked as a popup by Safari. Not `noopener` — the sheet reads the payload
+ * from this tab's sessionStorage through `opener`.
+ */
+export function openSheetTab(preparing: string): Window | null {
+  try {
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.title = preparing;
+      win.document.body.textContent = preparing;
+      win.document.body.style.cssText = "font:15px system-ui,sans-serif;color:#3b4556;padding:32px";
+    }
+    return win;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Runs one export. Callers put it behind the sign-in gate
- * (`requireAuth('export', …)`); it does not check auth itself.
+ * (`requireAuth('export', …)`); it does not check auth itself. For a PDF,
+ * pass the tab from `openSheetTab` when the click could open one.
  */
 export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
   const t = useStudioText();
@@ -107,11 +129,11 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
   const [busy, setBusy] = useState<ExportKind | null>(null);
 
   const run = useCallback(
-    async (kind: ExportKind) => {
+    async (kind: ExportKind, sheetTab: Window | null = null) => {
       setBusy(kind);
+      const done = () => trackEvent(CONVERSION_EVENTS.studioExport, { export_type: kind });
       try {
         const name = useCabinDesignStore.getState().designName.trim();
-        trackEvent(CONVERSION_EVENTS.studioExport, { export_type: kind });
 
         if (kind === "dxf" || kind === "svg") {
           const p = currentPayload(locale, null);
@@ -124,6 +146,7 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
             const sheet = combinedSheet(drawingInputOf(p), { name, type: p.typeName, date });
             downloadText(exportFilename(name, "svg"), toSvgString(sheet), "image/svg+xml");
           }
+          done();
           return;
         }
 
@@ -134,20 +157,54 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
             return;
           }
           downloadDataUrl(exportFilename(name, "png"), png);
+          done();
           return;
         }
 
-        // PDF: hand the print page everything it needs, then open it.
+        // PDF: hand the print page everything it needs, then send a tab there.
+        // Shared preview: the design on screen is not the persisted one, so the
+        // current tab must never navigate away, and there is no store fallback.
+        const shared = useCabinDesignStore.getState().sharedPreview;
         const snapshot = await capture3D(viewRef, { width: 1600, height: 1000 });
+        const payload = currentPayload(locale, snapshot);
+        let stored: PrintPayload | null = null;
         try {
-          storePrintPayload(window.sessionStorage, currentPayload(locale, snapshot));
+          stored = storePrintPayload(window.sessionStorage, payload);
         } catch {
-          // Storage blocked: the print page falls back to the saved design.
+          // Storage blocked.
         }
-        // Not `noopener`: the new tab must inherit this tab's sessionStorage (and may read it via opener).
-        const win = window.open("/studio/print", "_blank");
-        if (!win) router.push("/studio/print");
+        if (!stored && shared) {
+          sheetTab?.close();
+          toast.error(t("export.failed"), AT);
+          return;
+        }
+        // Without a stored payload the sheet falls back to the saved design (own designs only).
+        const href = stored ? printHref(stored.createdAt) : "/studio/print";
+        if (sheetTab && !sheetTab.closed) {
+          sheetTab.location.href = href;
+          done();
+          return;
+        }
+        const win = window.open(href, "_blank");
+        if (win) {
+          done();
+        } else if (!shared) {
+          router.push(href);
+          done();
+        } else {
+          // The popup was blocked after an await: a fresh click may open it.
+          toast.error(t("export.popupBlocked"), {
+            ...AT,
+            action: {
+              label: t("export.openSheet"),
+              onClick: () => {
+                if (window.open(href, "_blank")) done();
+              },
+            },
+          });
+        }
       } catch {
+        sheetTab?.close();
         toast.error(t("export.failed"), AT);
       } finally {
         setBusy(null);

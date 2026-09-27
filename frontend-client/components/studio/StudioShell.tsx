@@ -17,7 +17,9 @@ import { MontraMark } from "@/components/brand/MontraLogo";
 import { useStoresHydrated } from "./useStoresHydrated";
 import { AuthGateDialog } from "./AuthGateDialog";
 import { ShareDialog } from "./ShareDialog";
-import { useStudioExport } from "./ExportMenu";
+import { openSheetTab, useStudioExport } from "./ExportMenu";
+import { authDecision } from "@/lib/cabin/saved-designs";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { useStudioActions, type SharedLink } from "./useStudioActions";
 
 export interface StudioShellProps {
@@ -111,6 +113,7 @@ function SharedBanner() {
 
 function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShellProps) {
   const view3d = useRef<Cabin3DHandle>(null);
+  const t = useStudioText();
   const [shareLink, setShareLink] = useState<SharedLink | null>(null);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const onboarded = useStudioUiStore((s) => s.onboarded);
@@ -166,7 +169,16 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
         onShare={() => void actions.share().then((link) => link && setShareLink(link))}
         onOpenCopy={onOpenCopy}
         // The continuation runs once signed in, even after a pending session check.
-        onExport={(kind) => requireAuth("export", () => void exporter.run(kind))}
+        onExport={(kind) => {
+          // The spec sheet's tab must open inside this click (Safari blocks a
+          // popup opened after an await), so open it now when export is allowed.
+          const auth = useAuthStore.getState();
+          const tab =
+            kind === "pdf" && authDecision(auth.sessionState, !!auth.user) === "allow"
+              ? openSheetTab(t("export.preparing"))
+              : null;
+          requireAuth("export", () => void exporter.run(kind, tab));
+        }}
         exportBusy={exporter.busy}
       />
 

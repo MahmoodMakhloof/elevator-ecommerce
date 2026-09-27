@@ -32,7 +32,7 @@ const SHEET_CSS = `
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .mcs-sheet *, .mcs-sheet *::before, .mcs-sheet *::after { box-sizing: border-box; }
-.mcs-num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.mcs-num { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mcs-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm;
   padding-bottom: 4mm; border-bottom: 0.6mm solid var(--ink); }
 .mcs-brand { display: flex; flex-direction: column; gap: 2.5mm; min-width: 0; }
@@ -42,7 +42,8 @@ const SHEET_CSS = `
 .mcs-meta { display: grid; grid-template-columns: auto auto; gap: 1mm 5mm; margin: 0; font-size: 8.5pt; white-space: nowrap; }
 .mcs-meta dt { color: var(--ink-3); }
 .mcs-meta dd { margin: 0; font-weight: 700; color: var(--ink); }
-.mcs-section { margin-top: 4.5mm; break-inside: avoid; }
+.mcs-section { margin-top: 4.5mm; }
+.mcs-keep { break-inside: avoid; }
 .mcs-h2 { margin: 0 0 2mm; font-size: 8pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2);
   display: flex; align-items: center; gap: 3mm; }
 .mcs-sheet[dir="rtl"] .mcs-h2 { letter-spacing: 0; font-size: 9pt; }
@@ -62,7 +63,7 @@ const SHEET_CSS = `
 .mcs-draw-art svg { display: block; width: 100%; height: auto; max-height: 66mm; overflow: visible; }
 .mcs-draw figcaption { margin-top: 2mm; font-size: 7.5pt; color: var(--ink-3); }
 .mcs-cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 5mm; align-items: start; }
-.mcs-checks { list-style: none; margin: 0; padding: 0; }
+.mcs-checks { list-style: none; margin: 0; padding: 0; break-inside: avoid; }
 .mcs-checks li { display: flex; gap: 2mm; align-items: baseline; padding: 1.4mm 0; border-bottom: 0.25mm solid var(--rule-2); break-inside: avoid; }
 .mcs-badge { flex: none; min-width: 14mm; text-align: center; padding: 0.3mm 1.5mm; border-radius: 0.8mm;
   font-size: 7pt; font-weight: 700; border: 0.25mm solid currentColor; }
@@ -146,7 +147,7 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
         </dl>
       </header>
 
-      <section className={p.snapshot ? "mcs-section mcs-hero" : "mcs-section mcs-hero mcs-noimg"}>
+      <section className={p.snapshot ? "mcs-section mcs-keep mcs-hero" : "mcs-section mcs-keep mcs-hero mcs-noimg"}>
         {p.snapshot && (
           <figure className="mcs-shot">
             {/* A data URL made at export time: next/image can't optimise it. */}
@@ -170,7 +171,7 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
         </div>
       </section>
 
-      <section className="mcs-section">
+      <section className="mcs-section mcs-keep">
         <h2 className="mcs-h2">{t("sheet.drawings")}</h2>
         <figure className="mcs-draw">
           <div className="mcs-draw-art" dir="ltr" dangerouslySetInnerHTML={{ __html: drawing }} />

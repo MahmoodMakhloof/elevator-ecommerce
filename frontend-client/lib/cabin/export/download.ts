@@ -22,7 +22,8 @@ export function downloadText(filename: string, text: string, mime: string): void
   try {
     triggerDownload(url, filename);
   } finally {
-    URL.revokeObjectURL(url);
+    // Some browsers (Safari) start reading the blob after click() returns: revoke later.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 

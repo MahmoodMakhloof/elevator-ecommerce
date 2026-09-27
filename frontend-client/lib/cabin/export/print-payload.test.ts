@@ -5,6 +5,7 @@ import {
   checkRows,
   drawingInputOf,
   isoDate,
+  printHref,
   readPrintPayload,
   specRows,
   storePrintPayload,
@@ -113,6 +114,7 @@ describe("storage round trip", () => {
     const map = new Map<string, string>();
     return {
       map,
+      removeItem: (k: string) => void map.delete(k),
       setItem(k: string, v: string) {
         if (v.length > limit) throw new DOMException("full", "QuotaExceededError");
         map.set(k, v);
@@ -190,5 +192,43 @@ describe("helpers", () => {
 
   it("formats the local export date", () => {
     expect(isoDate(new Date(2026, 8, 7, 10).toISOString())).toBe("2026-09-07");
+  });
+});
+
+describe("export identity (?e=)", () => {
+  const store = () => {
+    const map = new Map<string, string>();
+    return {
+      map,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+      getItem: (k: string) => map.get(k) ?? null,
+    };
+  };
+
+  it("builds the print URL with the export's createdAt", () => {
+    expect(printHref("2026-09-27T02:22:55.087Z")).toBe("/studio/print?e=2026-09-27T02%3A22%3A55.087Z");
+  });
+
+  it("rejects a payload from another export when a createdAt is expected", () => {
+    const s = store();
+    const p = buildPrintPayload(source(), { locale: "en", snapshot: null, now: new Date(2026, 8, 27, 10) });
+    storePrintPayload(s, p);
+    expect(readPrintPayload(s, p.createdAt)).toEqual(p);
+    expect(readPrintPayload(s, "2020-01-01T00:00:00.000Z")).toBeNull();
+    expect(readPrintPayload(s, null)).toEqual(p); // no ?e= → any payload
+  });
+
+  it("removes the previous payload before writing, so a failed write leaves none", () => {
+    const s = store();
+    storePrintPayload(s, buildPrintPayload(source(), { locale: "en", snapshot: null }));
+    const failing = {
+      ...s,
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+    };
+    expect(storePrintPayload(failing, buildPrintPayload(source(), { locale: "en", snapshot: null }))).toBeNull();
+    expect(readPrintPayload(s)).toBeNull();
   });
 });

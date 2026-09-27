@@ -166,12 +166,24 @@ export function isoDate(iso: string): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+/** The print page's URL for one export: `e` ties the tab to that export's payload. */
+export function printHref(createdAt: string): string {
+  return `/studio/print?e=${encodeURIComponent(createdAt)}`;
+}
+
 /**
- * Writes the payload; if it does not fit (a large 3D image), writes it again
+ * Writes the payload (after removing any earlier one); if it does not fit (a large 3D image), writes it again
  * without the image. Returns what was stored, or null when storage is
  * unavailable altogether.
  */
-export function storePrintPayload(storage: Pick<Storage, "setItem">, payload: PrintPayload): PrintPayload | null {
+export function storePrintPayload(
+  storage: Pick<Storage, "setItem" | "removeItem">,
+  payload: PrintPayload,
+): PrintPayload | null {
+  try {
+    // A stale payload must never survive a failed write.
+    storage.removeItem(PRINT_STORAGE_KEY);
+  } catch {}
   try {
     storage.setItem(PRINT_STORAGE_KEY, JSON.stringify(payload));
     return payload;
@@ -187,8 +199,14 @@ export function storePrintPayload(storage: Pick<Storage, "setItem">, payload: Pr
   }
 }
 
-/** Reads a payload back; anything missing, malformed or from another version is null. */
-export function readPrintPayload(storage: Pick<Storage, "getItem"> | null | undefined): PrintPayload | null {
+/**
+ * Reads a payload back; anything missing, malformed or from another version is
+ * null — and so is one from another export when `expectCreatedAt` is given.
+ */
+export function readPrintPayload(
+  storage: Pick<Storage, "getItem"> | null | undefined,
+  expectCreatedAt?: string | null,
+): PrintPayload | null {
   try {
     const raw = storage?.getItem(PRINT_STORAGE_KEY);
     if (!raw) return null;
@@ -196,6 +214,7 @@ export function readPrintPayload(storage: Pick<Storage, "getItem"> | null | unde
     if (!p || p.v !== 1 || !p.dimensions || !Array.isArray(p.doors) || !Array.isArray(p.options) || !p.engineering)
       return null;
     if (p.locale !== "ar" && p.locale !== "en") return null;
+    if (expectCreatedAt && p.createdAt !== expectCreatedAt) return null;
     return p as PrintPayload;
   } catch {
     return null;

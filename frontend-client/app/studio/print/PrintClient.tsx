@@ -24,17 +24,22 @@ html { color-scheme: light; }
 }
 `;
 
-/** The payload the Export menu left for this tab (or, failing that, in the opener's storage). */
-function readHandedPayload(): PrintPayload | null {
+/**
+ * The payload the Export menu left for this tab. With `e` (the export's
+ * createdAt) only that export's payload counts: a tab opened before the
+ * payload was written inherits an older copy of sessionStorage, so it reads
+ * the fresh one from the opener (the studio tab) instead.
+ */
+function readHandedPayload(e: string | null): PrintPayload | null {
   let own: Storage | null = null;
   try {
     own = window.sessionStorage;
   } catch {}
-  const mine = readPrintPayload(own);
+  const mine = readPrintPayload(own, e);
   if (mine) return mine;
   try {
     // Same-origin opener: the studio tab that opened this one.
-    return readPrintPayload((window.opener as Window | null)?.sessionStorage);
+    return readPrintPayload((window.opener as Window | null)?.sessionStorage, e);
   } catch {
     return null;
   }
@@ -67,7 +72,13 @@ export default function PrintClient() {
   // Where the sheet comes from: the handed payload, else the saved design.
   useEffect(() => {
     if (payload || missing) return;
-    const handed = readHandedPayload();
+    const e = new URLSearchParams(window.location.search).get("e");
+    const handed = readHandedPayload(e);
+    // A named export whose payload is gone must not print some other design.
+    if (!handed && e) {
+      const id = window.setTimeout(() => setMissing(true), 0);
+      return () => window.clearTimeout(id);
+    }
     if (!handed && !hydrated) return;
     let cancelled = false;
     const store = useCabinDesignStore.getState();
