@@ -1,0 +1,213 @@
+"use client";
+
+import { useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { Ban, Check } from "lucide-react";
+import { appearanceOf } from "@/lib/cabin/appearance";
+import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
+import type { CabinOption, CabinOptionGroup } from "@/lib/cabin/types";
+import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { cn } from "@/lib/utils";
+import { useLocalizedName } from "./shared";
+
+/**
+ * How a finish looks as a flat chip: the photo when the option has one, else
+ * its appearance — colour, a brushed-metal sheen for METAL, and the texture
+ * image multiplied over the colour. These are material colours (product data),
+ * not chrome, so they are drawn as-is.
+ */
+export function swatchBackground(option: CabinOption): CSSProperties {
+  if (option.image) {
+    return { backgroundImage: `url("${option.image}")`, backgroundSize: "cover", backgroundPosition: "center" };
+  }
+  const a = appearanceOf(option);
+  const layers: string[] = [];
+  const blends: string[] = [];
+  if (a.finish === "METAL") {
+    layers.push(
+      "linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,0.16) 58%, rgba(255,255,255,0.32) 82%, rgba(0,0,0,0.08) 100%)",
+    );
+    blends.push("normal");
+  } else if (a.finish === "GLASS") {
+    layers.push("linear-gradient(120deg, rgba(255,255,255,0.5), rgba(255,255,255,0) 45%)");
+    blends.push("normal");
+  }
+  if (a.texture) {
+    layers.push(`url("${a.texture}")`);
+    blends.push("multiply");
+  }
+  return {
+    backgroundColor: a.color,
+    backgroundImage: layers.length ? layers.join(", ") : undefined,
+    backgroundSize: layers.length ? layers.map((l) => (l.startsWith("url") ? "cover" : "100% 100%")).join(", ") : undefined,
+    backgroundPosition: "center",
+    backgroundBlendMode: blends.length ? blends.join(", ") : undefined,
+  };
+}
+
+const FINISH_KEYS = new Set(["METAL", "WOOD", "STONE", "GLASS", "PAINT", "LAMINATE", "FABRIC"]);
+
+/**
+ * Pro's read-only spec line: finish · #hex (· thickness when the catalog
+ * carries one). The finish word follows the page direction; the hex and the
+ * measurement are isolated LTR runs so Arabic never reorders them.
+ */
+function SpecLine({ option }: { option: CabinOption }) {
+  const t = useStudioText();
+  const a = appearanceOf(option);
+  const finish = FINISH_KEYS.has(a.finish)
+    ? t(`finish.${a.finish}` as StudioKey)
+    : a.finish.charAt(0) + a.finish.slice(1).toLowerCase();
+  const thickness = option.specs?.thicknessMm;
+  return (
+    <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted-foreground">
+      {finish} · <bdi dir="ltr">{a.color.toUpperCase()}</bdi>
+      {typeof thickness === "number" && Number.isFinite(thickness) && (
+        <>
+          {" · "}
+          <bdi dir="ltr">
+            {thickness} {t("unit.mm")}
+          </bdi>
+        </>
+      )}
+    </span>
+  );
+}
+
+export interface OptionSwatchGridProps {
+  group: CabinOptionGroup;
+  variant: "large" | "compact";
+  /** Pro: the finish · colour spec line under each name. */
+  detail?: boolean;
+  /** Label the grid with the group's name (default: the grid is labelled by its group name anyway). */
+  className?: string;
+}
+
+/**
+ * One option group as a grid of swatches. SINGLE groups are a radiogroup
+ * (arrow keys move and select, roving tab stop); MULTI groups are checkboxes.
+ * Each swatch's accessible name is exactly the localized option name.
+ * A SINGLE group that is not required adds a leading "None" choice.
+ */
+export function OptionSwatchGrid({ group, variant, detail = false, className }: OptionSwatchGridProps) {
+  const t = useStudioText();
+  const nameOf = useLocalizedName();
+  const selected = useCabinDesignStore((s) => s.selections[group.id]);
+  const toggleOption = useCabinDesignStore((s) => s.toggleOption);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const chosen = selected ?? [];
+  const single = group.selectionMode === "SINGLE";
+  const withNone = single && !group.isRequired;
+  const large = variant === "large";
+
+  if (!group.options.length) {
+    return <p className="text-xs text-muted-foreground">{t("swatch.empty")}</p>;
+  }
+
+  /** Radio semantics: clicking the None tile deselects; clicking an option selects it (never toggles off). */
+  const choose = (optionId: string | null) => {
+    if (!single) {
+      if (optionId) toggleOption(group.id, optionId);
+      return;
+    }
+    const current = chosen[0];
+    if (optionId === null) {
+      if (current) toggleOption(group.id, current); // an optional group's re-tap clears it
+      return;
+    }
+    if (current !== optionId) toggleOption(group.id, optionId);
+  };
+
+  const ids: Array<string | null> = [...(withNone ? [null] : []), ...group.options.map((o) => o.id)];
+  const checkedIndex = Math.max(
+    0,
+    ids.findIndex((id) => (id === null ? chosen.length === 0 : chosen.includes(id))),
+  );
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!single) return;
+    const forward = ["ArrowRight", "ArrowDown"];
+    const back = ["ArrowLeft", "ArrowUp"];
+    if (![...forward, ...back].includes(e.key)) return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const horizontal = e.key === "ArrowLeft" || e.key === "ArrowRight";
+    let step = forward.includes(e.key) ? 1 : -1;
+    if (rtl && horizontal) step = -step;
+    const next = (checkedIndex + step + ids.length) % ids.length;
+    choose(ids[next]);
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("[data-swatch]");
+    buttons?.[next]?.focus();
+  };
+
+  const tile = (id: string | null, index: number) => {
+    const option = id ? group.options.find((o) => o.id === id)! : null;
+    const on = id === null ? chosen.length === 0 : chosen.includes(id);
+    const name = option ? nameOf(option) : t("swatch.none");
+    return (
+      <button
+        key={id ?? "none"}
+        type="button"
+        data-swatch
+        role={single ? "radio" : "checkbox"}
+        aria-checked={on}
+        aria-label={name}
+        tabIndex={single ? (index === checkedIndex ? 0 : -1) : 0}
+        onClick={() => choose(id)}
+        className={cn(
+          "group/sw flex min-w-0 flex-col gap-1.5 rounded-lg p-1 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          on ? "bg-accent/60" : "hover:bg-muted",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "relative block w-full overflow-hidden rounded-md border border-border-strong/60 transition-shadow",
+            large ? "aspect-[4/3]" : "aspect-square",
+            on && "ring-2 ring-ring ring-offset-2 ring-offset-card",
+          )}
+          style={option ? swatchBackground(option) : undefined}
+        >
+          {!option && (
+            <span className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+              <Ban className={large ? "size-6" : "size-4"} strokeWidth={1.5} />
+            </span>
+          )}
+          {on && (
+            <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+              <Check className="size-3" strokeWidth={3} />
+            </span>
+          )}
+        </span>
+        <span aria-hidden className="block px-0.5">
+          <span
+            className={cn(
+              "line-clamp-2 font-medium leading-snug",
+              large ? "text-xs" : "text-[11px]",
+              on ? "text-foreground" : "text-foreground/85",
+            )}
+          >
+            {name}
+          </span>
+          {detail && option && <SpecLine option={option} />}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div
+      ref={listRef}
+      role={single ? "radiogroup" : "group"}
+      aria-label={nameOf(group)}
+      onKeyDown={onKeyDown}
+      className={cn(
+        "grid gap-1.5",
+        large ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-2" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-3",
+        className,
+      )}
+    >
+      {ids.map(tile)}
+    </div>
+  );
+}

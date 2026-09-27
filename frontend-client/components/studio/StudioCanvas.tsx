@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, type Ref } from "react";
-import { AlertTriangle, CheckCircle2, RefreshCw, Users } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3DView";
 import { CabinPlanView } from "@/components/cabin/CabinPlanView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
@@ -10,11 +10,10 @@ import { Button } from "@/components/ui/button";
 import { elevationSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
+import type { WallId } from "@/lib/cabin/types";
 import { DEFAULT_DOOR_WIDTH, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore, type StudioTool, type StudioView } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
-import { fill } from "./tools";
-import { useEngineering } from "./useEngineering";
 
 function Loading3D() {
   const t = useStudioText();
@@ -70,6 +69,8 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const setView = useStudioUiStore((s) => s.setView);
   const setTool = useStudioUiStore((s) => s.setTool);
   const pro = useStudioUiStore((s) => s.mode === "pro");
+  const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
+  const setPlacing = useStudioUiStore((s) => s.setPlacingDoor);
 
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
@@ -81,6 +82,8 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const catalogError = useCabinDesignStore((s) => s.catalogError);
   const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
 
+  const doorWidth = useCabinDesignStore((s) => s.profile().defaults.doorWidthMm);
+
   const drawingInput = useMemo(
     () => ({ dimensions, doors, cop, copWidthMm: COP_WIDTH_MM }),
     [dimensions, doors, cop],
@@ -90,13 +93,35 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
 
   const onSelect3D = (target: Cabin3DSelection) => {
     if (readOnly) return;
-    setTool(target.kind === "door" ? "doors" : TOOL_FOR_SURFACE[target.slot]);
+    if (target.kind === "door") {
+      selectDoor(target.id);
+      setTool("doors");
+    } else {
+      setTool(TOOL_FOR_SURFACE[target.slot]);
+    }
+  };
+
+  /** A placement click (3D or plan): `offset` is the new door's start. Placing ends once it lands. */
+  const placeDoor = (wall: WallId, offset: number) => {
+    if (readOnly) return;
+    if (addDoorAt(wall, offset)) {
+      setPlacing(false);
+      setTool("doors");
+    }
   };
 
   const active = view === "split" && !pro ? "3d" : view;
 
   const three = (
-    <Cabin3DView ref={viewRef} compact className="h-full bg-transparent" onSelect={onSelect3D} />
+    <Cabin3DView
+      ref={viewRef}
+      compact
+      className="h-full bg-transparent"
+      addMode={placing}
+      // The 3D view offsets by the passenger default width; re-centre for this type's door.
+      onPlaceDoor={(wall, offset) => placeDoor(wall, offset + DEFAULT_DOOR_WIDTH / 2 - doorWidth / 2)}
+      onSelect={onSelect3D}
+    />
   );
 
   const plan = (
@@ -105,11 +130,10 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
         dimensions={dimensions}
         doors={doors}
         cop={cop}
-        addMode={false}
+        addMode={placing}
         selectedDoorId={selectedDoorId}
-        onPlaceDoor={(wall, offset) => {
-          if (!readOnly) addDoorAt(wall, offset - DEFAULT_DOOR_WIDTH / 2);
-        }}
+        // The plan reports the tap point: centre the new door on it.
+        onPlaceDoor={(wall, offset) => placeDoor(wall, offset - doorWidth / 2)}
         onMoveDoor={(id, offset) => {
           if (!readOnly) moveDoor(id, offset);
         }}
@@ -178,8 +202,12 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
         </div>
       </div>
 
-      {/* Simple mode's friendly engineering read-out (Pro has the status bar) */}
-      {!pro && <FitPill />}
+      {/* The 3D view shows its own placement hint; the plan needs one too. */}
+      {placing && active === "plan" && (
+        <p className="pointer-events-none absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground/85 px-3 py-1 text-center text-xs font-medium text-background">
+          {t("doors.placing")}
+        </p>
+      )}
 
       {catalogError && (
         <div
@@ -195,22 +223,5 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
         </div>
       )}
     </section>
-  );
-}
-
-function FitPill() {
-  const t = useStudioText();
-  const { persons, worst } = useEngineering();
-  const ok = worst === "ok";
-  return (
-    <div className="pointer-events-none absolute bottom-16 start-3 flex items-center gap-2 rounded-full border border-border bg-card/90 py-1 ps-2 pe-3 text-xs font-medium shadow-xs backdrop-blur lg:bottom-3">
-      <Users className="size-3.5 text-muted-foreground" aria-hidden />
-      <span>{fill(t("fit.persons"), { n: persons })}</span>
-      <span aria-hidden className="h-3 w-px bg-border" />
-      <span className={cn("flex items-center gap-1", ok ? "text-success" : worst === "error" ? "text-destructive" : "text-warning")}>
-        {ok ? <CheckCircle2 className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
-        {t(ok ? "fit.ok" : "fit.review")}
-      </span>
-    </div>
   );
 }

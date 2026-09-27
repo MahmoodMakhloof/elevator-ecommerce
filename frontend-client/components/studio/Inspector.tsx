@@ -3,46 +3,36 @@
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useStudioUiStore, type StudioTool } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { AccessoriesPanel } from "./panels/AccessoriesPanel";
+import { CopPanel } from "./panels/CopPanel";
+import { DoorsPanel } from "./panels/DoorsPanel";
+import { EngineeringPanel, EngineeringPill } from "./panels/EngineeringPanel";
+import { FinishPanel } from "./panels/FinishPanel";
+import { ReferencesPanel } from "./panels/ReferencesPanel";
+import { SizePanel } from "./panels/SizePanel";
 import { toolDef } from "./tools";
 
-/**
- * Placeholder body for a tool whose panel has not landed yet (Task 12 swaps
- * each `case` in `ToolPanel` for the real panel component).
- */
-function StubPanel({ tool }: { tool: StudioTool }) {
-  const t = useStudioText();
-  const { icon: Icon } = toolDef(tool);
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong px-6 py-10 text-center">
-      <span className="flex size-10 items-center justify-center rounded-full bg-accent text-primary">
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <p className="max-w-56 text-sm text-muted-foreground">{t("inspector.soon")}</p>
-    </div>
-  );
-}
-
-/** The panel for one tool. One case per tool so each can be replaced on its own. */
+/** The panel for one tool. */
 function ToolPanel({ tool }: { tool: StudioTool }) {
   switch (tool) {
     case "references":
-      return <StubPanel tool="references" />;
+      return <ReferencesPanel />;
     case "size":
-      return <StubPanel tool="size" />;
+      return <SizePanel />;
     case "doors":
-      return <StubPanel tool="doors" />;
+      return <DoorsPanel />;
     case "walls":
-      return <StubPanel tool="walls" />;
+      return <FinishPanel slot="WALL" />;
     case "ceiling":
-      return <StubPanel tool="ceiling" />;
+      return <FinishPanel slot="CEILING" />;
     case "floor":
-      return <StubPanel tool="floor" />;
+      return <FinishPanel slot="FLOOR" />;
     case "cop":
-      return <StubPanel tool="cop" />;
+      return <CopPanel />;
     case "accessories":
-      return <StubPanel tool="accessories" />;
+      return <AccessoriesPanel />;
     case "engineering":
-      return <StubPanel tool="engineering" />;
+      return <EngineeringPanel />;
     default: {
       const unreachable: never = tool;
       return unreachable;
@@ -54,19 +44,28 @@ function ToolPanel({ tool }: { tool: StudioTool }) {
 export function Inspector({ className }: { className?: string }) {
   const t = useStudioText();
   const tool = useStudioUiStore((s) => s.tool);
-  const def = toolDef(tool);
+  const pro = useStudioUiStore((s) => s.mode === "pro");
+  // Simple mode never shows the Pro-only engineering tool.
+  const active = !pro && toolDef(tool).pro ? "references" : tool;
+  const def = toolDef(active);
 
   return (
-    <aside aria-labelledby="studio-inspector-title" className={cn("bg-card", className)}>
+    <aside aria-labelledby="studio-inspector-title" className={cn("flex flex-col bg-card", className)}>
       <header className="sticky top-0 z-10 border-b border-border bg-card px-5 pt-4 pb-3.5">
         <h2 id="studio-inspector-title" className="text-base font-semibold tracking-tight text-foreground">
           {t(def.label)}
         </h2>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(def.hint)}</p>
       </header>
-      <div className="p-5">
-        <ToolPanel tool={tool} />
+      <div className="flex-1 p-5">
+        {/* Keyed so a panel's local state (a custom load field, a style filter) resets per tool. */}
+        <ToolPanel key={active} tool={active} />
       </div>
+      {!pro && (
+        <footer className="sticky bottom-0 z-10 border-t border-border bg-card/95 px-5 py-3 backdrop-blur">
+          <EngineeringPill />
+        </footer>
+      )}
     </aside>
   );
 }
