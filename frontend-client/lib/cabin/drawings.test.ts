@@ -11,12 +11,19 @@ import {
 } from "./drawings";
 import type { DoorOpening, DoorPlacement, WallId } from "./geometry";
 
-const input = {
+const input: DrawingInput = {
   dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
   doors: [{ id: "d", wall: "FRONT", offsetMm: 150, widthMm: 800, heightMm: 2100, opening: "CENTER" }],
   cop: { wall: "FRONT", offsetMm: 980 },
   copWidthMm: 80,
-} as const;
+};
+
+type PrimOf<T extends Prim["t"]> = Extract<Prim, { t: T }>;
+/** Narrowing predicate for one primitive kind. */
+const is =
+  <T extends Prim["t"]>(t: T) =>
+  (p: Prim): p is PrimOf<T> & { ref?: string } =>
+    p.t === t;
 
 const withDoor = (wall: WallId, offsetMm: number, widthMm: number, opening?: DoorOpening): DrawingInput => ({
   dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
@@ -25,36 +32,36 @@ const withDoor = (wall: WallId, offsetMm: number, widthMm: number, opening?: Doo
   copWidthMm: 80,
 });
 
-const texts = (prims: Prim[]) => prims.filter((p) => p.t === "text").map((p: any) => p.text as string);
+const texts = (prims: Prim[]) => prims.filter(is("text")).map((p) => p.text);
 const doorPrims = (prims: Prim[]) => prims.filter((p) => p.layer === "DOORS");
 /** Every x/y a DOORS prim touches (line ends, arc extremes, rect corners). */
 const doorXs = (prims: Prim[]) =>
-  doorPrims(prims).flatMap((p: any) => (p.t === "line" ? [p.x1, p.x2] : p.t === "arc" ? [p.cx - p.r, p.cx + p.r] : []));
+  doorPrims(prims).flatMap((p) => (p.t === "line" ? [p.x1, p.x2] : p.t === "arc" ? [p.cx - p.r, p.cx + p.r] : []));
 const doorYs = (prims: Prim[]) =>
-  doorPrims(prims).flatMap((p: any) => (p.t === "line" ? [p.y1, p.y2] : []));
+  doorPrims(prims).flatMap((p) => (p.t === "line" ? [p.y1, p.y2] : []));
 
 describe("planSheet", () => {
   it("plan labels overall width and depth", () => {
-    expect(texts(planSheet(input as any).prims)).toEqual(expect.arrayContaining(["1100", "1400", "800"]));
+    expect(texts(planSheet(input).prims)).toEqual(expect.arrayContaining(["1100", "1400", "800"]));
   });
 
   it("labels the door's offset from its wall start corner", () => {
-    expect(texts(planSheet(input as any).prims)).toContain("150");
+    expect(texts(planSheet(input).prims)).toContain("150");
   });
 
   it("a FRONT door opening is a gap in the bottom wall at the right x", () => {
-    const xs = doorXs(planSheet(input as any).prims);
+    const xs = doorXs(planSheet(input).prims);
     expect(xs.length).toBeGreaterThan(0);
     expect(Math.min(...xs)).toBeGreaterThanOrEqual(150 - 1);
     expect(Math.max(...xs)).toBeLessThanOrEqual(950 + 1);
     // FRONT is the bottom edge: leaves sit just inside y = 0.
-    const ys = doorYs(planSheet(input as any).prims);
+    const ys = doorYs(planSheet(input).prims);
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...ys)).toBeLessThan(200);
     // …and the inner wall line really is cut there.
-    const innerFront = planSheet(input as any).prims.filter(
-      (p: any) => p.layer === "CABIN" && p.t === "line" && p.y1 === 0 && p.y2 === 0,
-    ) as any[];
+    const innerFront = planSheet(input).prims.filter(
+      (p) => p.layer === "CABIN" && p.t === "line" && p.y1 === 0 && p.y2 === 0,
+    ).filter(is("line"));
     const coversGap = innerFront.some((l) => Math.min(l.x1, l.x2) < 550 && Math.max(l.x1, l.x2) > 550);
     expect(coversGap).toBe(false);
   });
@@ -75,7 +82,7 @@ describe("planSheet", () => {
     expect(ys.length).toBeGreaterThan(0);
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(1400 - 900 - 1);
     expect(Math.max(...ys)).toBeLessThanOrEqual(1400 - 100 + 1);
-    const xs = doorPrims(prims).flatMap((p: any) => (p.t === "line" ? [p.x1, p.x2] : []));
+    const xs = doorPrims(prims).flatMap((p) => (p.t === "line" ? [p.x1, p.x2] : []));
     expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...xs)).toBeLessThan(200);
   });
@@ -85,7 +92,7 @@ describe("planSheet", () => {
     const ys = doorYs(prims);
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(1400 - 1000 - 1);
     expect(Math.max(...ys)).toBeLessThanOrEqual(1400 - 300 + 1);
-    const xs = doorPrims(prims).flatMap((p: any) => (p.t === "line" ? [p.x1, p.x2] : []));
+    const xs = doorPrims(prims).flatMap((p) => (p.t === "line" ? [p.x1, p.x2] : []));
     expect(Math.min(...xs)).toBeGreaterThan(1100 - 200);
     expect(Math.max(...xs)).toBeLessThanOrEqual(1100);
   });
@@ -98,7 +105,7 @@ describe("planSheet", () => {
   });
 
   it("the SWING arc is a 90° sweep of radius = door width, hinged at the leading jamb", () => {
-    const arc = doorPrims(planSheet(withDoor("FRONT", 150, 800, "SWING")).prims).find((p) => p.t === "arc") as any;
+    const arc = doorPrims(planSheet(withDoor("FRONT", 150, 800, "SWING")).prims).find(is("arc"))!;
     expect(arc).toMatchObject({ cx: 150, cy: 0, r: 800 });
     expect(((arc.a1 - arc.a0) % 360 + 360) % 360).toBe(90);
   });
@@ -123,14 +130,14 @@ describe("planSheet", () => {
   });
 
   it("marks the COP on its wall with the given width", () => {
-    const cop = planSheet(input as any).prims.filter((p) => p.layer === "COP" && p.t === "rect") as any[];
+    const cop = planSheet(input).prims.filter(is("rect")).filter((p) => p.layer === "COP");
     expect(cop).toHaveLength(1);
     expect(cop[0].x).toBe(980);
     expect(cop[0].w).toBe(80);
   });
 
   it("reports a sheet size that covers every prim", () => {
-    const s = planSheet(input as any);
+    const s = planSheet(input);
     const b = sheetBounds(s);
     expect(s.width).toBeCloseTo(b.maxX - b.minX);
     expect(s.height).toBeCloseTo(b.maxY - b.minY);
@@ -141,31 +148,31 @@ describe("planSheet", () => {
 
 describe("elevationSheet", () => {
   it("front elevation labels door height", () => {
-    expect(elevationSheet(input as any, "FRONT").prims.some((p: any) => p.t === "text" && p.text === "2100")).toBe(true);
+    expect(elevationSheet(input, "FRONT").prims.some((p) => p.t === "text" && p.text === "2100")).toBe(true);
   });
 
   it("front elevation is W × H with overall labels and the door at its offset", () => {
-    const s = elevationSheet(input as any, "FRONT");
+    const s = elevationSheet(input, "FRONT");
     expect(texts(s.prims)).toEqual(expect.arrayContaining(["1100", "2300", "800"]));
-    const door = s.prims.find((p) => p.layer === "DOORS" && p.t === "rect") as any;
+    const door = s.prims.find((p) => p.layer === "DOORS" && p.t === "rect");
     expect(door).toMatchObject({ x: 150, y: 0, w: 800, h: 2100 });
-    const outline = s.prims.find((p) => p.layer === "CABIN" && p.t === "rect") as any;
+    const outline = s.prims.find((p) => p.layer === "CABIN" && p.t === "rect");
     expect(outline).toMatchObject({ x: 0, y: 0, w: 1100, h: 2300 });
   });
 
   it("CENTER shows a vertical seam at mid-width", () => {
-    const s = elevationSheet(input as any, "FRONT");
-    const seams = s.prims.filter((p: any) => p.layer === "DOORS" && p.t === "line" && p.x1 === 550 && p.x2 === 550);
+    const s = elevationSheet(input, "FRONT");
+    const seams = s.prims.filter((p) => p.layer === "DOORS" && p.t === "line" && p.x1 === 550 && p.x2 === 550);
     expect(seams).toHaveLength(1);
   });
 
   it("draws the COP in the 1100 → 1400 mm band at copWidthMm", () => {
-    const cop = elevationSheet(input as any, "FRONT").prims.find((p) => p.layer === "COP" && p.t === "rect") as any;
+    const cop = elevationSheet(input, "FRONT").prims.find((p) => p.layer === "COP" && p.t === "rect");
     expect(cop).toMatchObject({ x: 980, y: 1100, w: 80, h: 300 });
   });
 
   it("side elevation is D × H and only shows LEFT-wall doors", () => {
-    const front = elevationSheet(input as any, "LEFT");
+    const front = elevationSheet(input, "LEFT");
     expect(texts(front.prims)).toEqual(expect.arrayContaining(["1400", "2300"]));
     expect(front.prims.filter((p) => p.layer === "DOORS")).toHaveLength(0);
     expect(front.prims.filter((p) => p.layer === "COP")).toHaveLength(0);
@@ -176,7 +183,7 @@ describe("elevationSheet", () => {
 
 describe("combinedSheet", () => {
   it("combined sheet contains all three drawings side by side and the title", () => {
-    const s = combinedSheet(input as any, { name: "Villa lift", type: "PASSENGER", date: "2026-09-27" });
+    const s = combinedSheet(input, { name: "Villa lift", type: "PASSENGER", date: "2026-09-27" });
     expect(s.width).toBeGreaterThan(1100 + 1400 + 1100 + 2 * 600);
     const t = texts(s.prims);
     expect(t).toEqual(expect.arrayContaining(["Villa lift", "PASSENGER", "2026-09-27"]));
@@ -186,10 +193,10 @@ describe("combinedSheet", () => {
     // Three cabin outlines/walls: one plan, two elevations.
     expect(s.prims.filter((p) => p.layer === "CABIN" && p.t === "rect")).toHaveLength(2);
     // Title row sits underneath every drawing.
-    const title = s.prims.find((p: any) => p.t === "text" && p.text === "Villa lift") as any;
+    const title = s.prims.filter(is("text")).find((p) => p.text === "Villa lift")!;
     const cabinYs = s.prims
       .filter((p) => p.layer === "CABIN")
-      .flatMap((p: any) => (p.t === "line" ? [p.y1, p.y2] : p.t === "rect" ? [p.y] : []));
+      .flatMap((p) => (p.t === "line" ? [p.y1, p.y2] : p.t === "rect" ? [p.y] : []));
     expect(title.y).toBeLessThan(Math.min(...cabinYs));
   });
 });
@@ -198,17 +205,17 @@ describe("dimLine", () => {
   it("draws two extension lines, the dim line, two ticks and a centred label", () => {
     const prims = dimLine(0, 0, 1000, 0, -300, "1000");
     expect(prims.filter((p) => p.t === "line")).toHaveLength(5);
-    const label = prims.find((p) => p.t === "text") as any;
+    const label = prims.find(is("text"))!;
     expect(label).toMatchObject({ text: "1000", anchor: "middle", layer: "DIMS" });
     expect(label.x).toBe(500);
     expect(label.y).toBeLessThan(-300);
-    const dim = prims.find((p: any) => p.t === "line" && p.x1 === 0 && p.x2 === 1000) as any;
+    const dim = prims.filter(is("line")).find((p) => p.x1 === 0 && p.x2 === 1000)!;
     expect(dim.y1).toBe(-300);
     expect(dim.y2).toBe(-300);
   });
 
   it("vertical dimension text reads bottom-to-top", () => {
-    const label = dimLine(0, 1000, 0, 0, 200, "1000").find((p) => p.t === "text") as any;
+    const label = dimLine(0, 1000, 0, 0, 200, "1000").find(is("text"))!;
     expect(label.rotate).toBe(90);
     expect(label.y).toBe(500);
   });

@@ -219,7 +219,6 @@ function ModelCard({
         style={wall && !model.heroImage ? { backgroundColor: `color-mix(in srgb, ${wall} 38%, hsl(var(--card)))` } : undefined}
       >
         {model.heroImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={model.heroImage} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
           <ModelThumb model={model} />

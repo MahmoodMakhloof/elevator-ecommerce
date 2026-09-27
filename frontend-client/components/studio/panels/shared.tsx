@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -205,7 +205,12 @@ export function NumberField({
   /** Set by Escape so the blur that follows discards the draft instead of committing it. */
   const cancelled = useRef(false);
   // After a commit the store may clamp further (door span, headroom): show what it kept.
-  useEffect(() => setDraft(String(value)), [value, commits]);
+  // Adjusted during render (not in an effect) so the field never paints a stale draft.
+  const [synced, setSynced] = useState({ value, commits });
+  if (synced.value !== value || synced.commits !== commits) {
+    setSynced({ value, commits });
+    setDraft(String(value));
+  }
 
   const commit = () => {
     if (cancelled.current) {

@@ -29,7 +29,7 @@ describe("appearanceOf", () => {
         code: "X",
         name: "X",
         sortOrder: 0,
-        specs: { colorHex: "red; background:url(x)", metalness: "a" } as any,
+        specs: { colorHex: "red; background:url(x)", metalness: "a" },
       }).color,
     ).toMatch(/^#[0-9a-f]{6}$/i);
   });
@@ -41,7 +41,7 @@ describe("appearanceOf", () => {
       code: "X",
       name: "X",
       sortOrder: 0,
-      specs: { metalness: 1.5, roughness: -0.3 } as any,
+      specs: { metalness: 1.5, roughness: -0.3 },
     });
     expect(a.metalness).toBe(1);
     expect(a.roughness).toBe(0);
@@ -54,7 +54,7 @@ describe("appearanceOf", () => {
       code: "X",
       name: "X",
       sortOrder: 0,
-      specs: { textureUrl } as any,
+      specs: { textureUrl },
     }).texture;
 
   it("rejects protocol-relative and non-http(s) textureUrl values", () => {
