@@ -58,6 +58,85 @@ const BASIS_SHORT: Record<PricingBasis, string> = {
   PER_CBM: "لكل م³",
 };
 
+/** Which part of the 3D cabin an option group's picks render onto in the studio. */
+type CabinRenderSlot =
+  | "WALL"
+  | "CEILING"
+  | "FLOOR"
+  | "DOOR"
+  | "COP"
+  | "HANDRAIL"
+  | "MIRROR"
+  | "LIGHTING"
+  | "NONE";
+
+const RENDER_SLOTS: Array<{ code: CabinRenderSlot; ar: string; en: string }> = [
+  { code: "WALL", ar: "جدار", en: "Wall" },
+  { code: "CEILING", ar: "سقف", en: "Ceiling" },
+  { code: "FLOOR", ar: "أرضية", en: "Floor" },
+  { code: "DOOR", ar: "باب", en: "Door" },
+  { code: "COP", ar: "لوحة التحكم", en: "Control panel (COP)" },
+  { code: "HANDRAIL", ar: "درابزين", en: "Handrail" },
+  { code: "MIRROR", ar: "مرآة", en: "Mirror" },
+  { code: "LIGHTING", ar: "إضاءة", en: "Lighting" },
+  { code: "NONE", ar: "بدون عرض ثلاثي الأبعاد", en: "None" },
+];
+
+/** The four elevator types a reference design can target (studio + engineering limits). */
+type ElevatorTypeCode = "PASSENGER" | "BED" | "FREIGHT" | "HOME";
+const ELEVATOR_TYPES: Array<{ code: ElevatorTypeCode; ar: string; en: string }> = [
+  { code: "PASSENGER", ar: "مصعد ركاب", en: "Passenger" },
+  { code: "BED", ar: "مصعد مستشفى / أسرّة", en: "Bed / hospital" },
+  { code: "FREIGHT", ar: "مصعد بضائع", en: "Freight" },
+  { code: "HOME", ar: "مصعد منزلي", en: "Home" },
+];
+const ELEVATOR_TYPE_AR: Record<string, string> = Object.fromEntries(
+  ELEVATOR_TYPES.map((t) => [t.code, t.ar]),
+);
+
+/** Reference-design style grouping (backend/src/cabin/cabin-styles.ts). */
+type CabinStyleCode =
+  | "MODERN"
+  | "CLASSIC"
+  | "LUXURY"
+  | "MINIMAL"
+  | "NATURE"
+  | "HEALTHCARE"
+  | "INDUSTRIAL";
+const CABIN_STYLES: Array<{ code: CabinStyleCode; ar: string; en: string }> = [
+  { code: "MODERN", ar: "عصري", en: "Modern" },
+  { code: "CLASSIC", ar: "كلاسيكي", en: "Classic" },
+  { code: "LUXURY", ar: "فاخر", en: "Luxury" },
+  { code: "MINIMAL", ar: "بسيط", en: "Minimal" },
+  { code: "NATURE", ar: "طبيعي", en: "Nature" },
+  { code: "HEALTHCARE", ar: "رعاية صحية", en: "Healthcare" },
+  { code: "INDUSTRIAL", ar: "صناعي", en: "Industrial" },
+];
+const CABIN_STYLE_AR: Record<string, string> = Object.fromEntries(
+  CABIN_STYLES.map((s) => [s.code, s.ar]),
+);
+
+/** Option appearance finish, stored in `option.specs.finish`. */
+type CabinFinish =
+  | "METAL"
+  | "WOOD"
+  | "STONE"
+  | "PAINT"
+  | "GLASS"
+  | "MIRROR"
+  | "LAMINATE"
+  | "FABRIC";
+const FINISHES: Array<{ code: CabinFinish; ar: string; en: string }> = [
+  { code: "METAL", ar: "معدن", en: "Metal" },
+  { code: "WOOD", ar: "خشب", en: "Wood" },
+  { code: "STONE", ar: "حجر", en: "Stone" },
+  { code: "PAINT", ar: "دهان", en: "Paint" },
+  { code: "GLASS", ar: "زجاج", en: "Glass" },
+  { code: "MIRROR", ar: "مرآة", en: "Mirror" },
+  { code: "LAMINATE", ar: "لامينيت", en: "Laminate" },
+  { code: "FABRIC", ar: "قماش", en: "Fabric" },
+];
+
 interface CabinOption {
   id: string;
   groupId: string;
@@ -65,6 +144,7 @@ interface CabinOption {
   name: string;
   nameAr?: string | null;
   image?: string | null;
+  specs?: Record<string, unknown> | null;
   sortOrder: number;
   isActive: boolean;
 }
@@ -77,6 +157,7 @@ interface OptionGroup {
   pricingBasis: PricingBasis;
   selectionMode: "SINGLE" | "MULTI";
   isRequired: boolean;
+  renderSlot?: CabinRenderSlot;
   sortOrder: number;
   isActive: boolean;
   options: CabinOption[];
@@ -199,6 +280,13 @@ function OptionGroups() {
               <p className="mt-0.5 text-xs text-muted-foreground">
                 له سعر {BASIS_LABEL[group.pricingBasis].toLowerCase()} ·{" "}
                 <code className="font-mono">{group.code}</code>
+                {group.renderSlot && group.renderSlot !== "NONE" && (
+                  <>
+                    {" "}
+                    · يُعرض على{" "}
+                    {RENDER_SLOTS.find((s) => s.code === group.renderSlot)?.ar ?? group.renderSlot}
+                  </>
+                )}
               </p>
             </div>
 
@@ -345,6 +433,7 @@ function GroupForm({
       pricingBasis: "FLAT",
       selectionMode: "SINGLE",
       isRequired: false,
+      renderSlot: "NONE",
       sortOrder: 0,
       isActive: true,
     },
@@ -367,6 +456,7 @@ function GroupForm({
       pricingBasis: form.pricingBasis,
       selectionMode: form.selectionMode,
       isRequired: !!form.isRequired,
+      renderSlot: form.renderSlot || "NONE",
       sortOrder: Number(form.sortOrder) || 0,
       isActive: !!form.isActive,
     };
@@ -424,6 +514,23 @@ function GroupForm({
             {Object.entries(BASIS_LABEL).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">
+            الانتماء في أداة التصميم ثلاثية الأبعاد — Render in studio as
+          </span>
+          <select
+            className={field}
+            value={form.renderSlot ?? "NONE"}
+            onChange={(e) => set({ renderSlot: e.target.value })}
+          >
+            {RENDER_SLOTS.map((slot) => (
+              <option key={slot.code} value={slot.code}>
+                {slot.ar} — {slot.en}
               </option>
             ))}
           </select>
@@ -506,23 +613,56 @@ function OptionForm({
   onSaved: () => void;
 }) {
   const [form, setForm] = useState<any>(
-    option ?? { code: "", name: "", nameAr: "", image: "", sortOrder: 0, isActive: true },
+    option
+      ? {
+          ...option,
+          colorHex: (option.specs?.colorHex as string | undefined) ?? "",
+          finish: (option.specs?.finish as string | undefined) ?? "",
+        }
+      : {
+          code: "",
+          name: "",
+          nameAr: "",
+          image: "",
+          colorHex: "",
+          finish: "",
+          sortOrder: 0,
+          isActive: true,
+        },
   );
   const [saving, setSaving] = useState(false);
   const set = (patch: any) => setForm((f: any) => ({ ...f, ...patch }));
+
+  const HEX_RE = /^#[0-9a-f]{6}$/i;
 
   const submit = async () => {
     if (!form.name.trim()) {
       toast.error("الاسم مطلوب");
       return;
     }
+    const colorHex = (form.colorHex || "").trim();
+    if (colorHex && !HEX_RE.test(colorHex)) {
+      toast.error("صيغة اللون يجب أن تكون مثل ‎#RRGGBB");
+      return;
+    }
     setSaving(true);
+    // specs is a JSON blob the studio also uses for metalness/roughness/texture/pattern —
+    // merge our two fields in without dropping anything else already stored there.
+    const specs: Record<string, unknown> = { ...(option?.specs ?? {}) };
+    if (colorHex) specs.colorHex = colorHex;
+    else delete specs.colorHex;
+    if (form.finish) specs.finish = form.finish;
+    else delete specs.finish;
+
     const payload = {
       groupId: group.id,
       code: (form.code || form.name).trim().toUpperCase().replace(/\s+/g, "_"),
       name: form.name.trim(),
       nameAr: form.nameAr || undefined,
       image: form.image || undefined,
+      // Sent even when empty: that is how a cleared colour/finish is removed from
+      // an existing option's specs, rather than silently left behind.
+      specs,
       sortOrder: Number(form.sortOrder) || 0,
       isActive: !!form.isActive,
     };
@@ -569,6 +709,45 @@ function OptionForm({
             dir="ltr"
           />
         </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">
+              اللون في العرض ثلاثي الأبعاد — colorHex
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                className="h-10 w-12 shrink-0 rounded-md border bg-background p-1"
+                value={HEX_RE.test(form.colorHex || "") ? form.colorHex : "#888888"}
+                onChange={(e) => set({ colorHex: e.target.value })}
+                aria-label="اللون"
+              />
+              <input
+                className={`${field} font-mono`}
+                value={form.colorHex ?? ""}
+                onChange={(e) => set({ colorHex: e.target.value })}
+                placeholder="#RRGGBB"
+                dir="ltr"
+              />
+            </div>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الخامة — finish</span>
+            <select
+              className={field}
+              value={form.finish ?? ""}
+              onChange={(e) => set({ finish: e.target.value })}
+            >
+              <option value="">بدون تحديد</option>
+              {FINISHES.map((f) => (
+                <option key={f.code} value={f.code}>
+                  {f.ar} — {f.en}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <label className="text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">
@@ -683,9 +862,20 @@ function StandardModels() {
                 {!model.isActive && <Badge variant="outline">مخفي</Badge>}
               </div>
 
+              <div className="flex flex-wrap gap-1.5">
+                <Badge variant="secondary">
+                  {ELEVATOR_TYPE_AR[model.elevatorType] ?? ELEVATOR_TYPE_AR.PASSENGER}
+                </Badge>
+                {model.styleCode && (
+                  <Badge variant="outline">{CABIN_STYLE_AR[model.styleCode] ?? model.styleCode}</Badge>
+                )}
+                {model.isFeatured && <Badge>مميز</Badge>}
+              </div>
+
               <p className="text-xs text-muted-foreground" dir="ltr">
                 {model.widthMm}×{model.depthMm}×{model.heightMm} مم
                 {model.capacityKg ? ` · ${model.capacityKg} كجم` : ""}
+                {model.ratedLoadKg ? ` · حمولة ${model.ratedLoadKg} كجم` : ""}
               </p>
               <p className="text-xs text-muted-foreground">
                 {model.modelOptions?.length ?? 0} خيار
@@ -755,6 +945,10 @@ function ModelForm({
           heightMm: 2200,
           capacityKg: 630,
           personCount: 8,
+          elevatorType: "PASSENGER",
+          styleCode: "",
+          isFeatured: false,
+          ratedLoadKg: "",
           optionIds: [] as string[],
           sortOrder: 0,
           isActive: true,
@@ -803,6 +997,10 @@ function ModelForm({
       optionIds: form.optionIds,
       sortOrder: Number(form.sortOrder) || 0,
       isActive: !!form.isActive,
+      elevatorType: form.elevatorType || "PASSENGER",
+      styleCode: form.styleCode || undefined,
+      isFeatured: !!form.isFeatured,
+      ratedLoadKg: form.ratedLoadKg === "" || form.ratedLoadKg == null ? undefined : Number(form.ratedLoadKg),
     };
     try {
       if (model) await apiClient.updateCabinModel(model.id, payload);
@@ -885,6 +1083,62 @@ function ModelForm({
             />
           </label>
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">نوع المصعد — elevator type</span>
+            <select
+              className={field}
+              value={form.elevatorType ?? "PASSENGER"}
+              onChange={(e) => set({ elevatorType: e.target.value })}
+            >
+              {ELEVATOR_TYPES.map((t) => (
+                <option key={t.code} value={t.code}>
+                  {t.ar} — {t.en}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الطراز — style</span>
+            <select
+              className={field}
+              value={form.styleCode ?? ""}
+              onChange={(e) => set({ styleCode: e.target.value })}
+            >
+              <option value="">بدون تحديد</option>
+              {CABIN_STYLES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.ar} — {s.en}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">
+            الحمولة المقننة (كجم) — rated load
+          </span>
+          <input
+            type="number"
+            className={field}
+            value={form.ratedLoadKg ?? ""}
+            min={50}
+            max={10000}
+            onChange={(e) => set({ ratedLoadKg: e.target.value })}
+            dir="ltr"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={!!form.isFeatured}
+            onChange={(e) => set({ isFeatured: e.target.checked })}
+          />
+          إبراز هذا النموذج في أداة اختيار العميل
+        </label>
 
         <div className="space-y-3 rounded-md border p-3">
           <p className="text-sm font-medium">الخيارات المحددة مسبقًا</p>
