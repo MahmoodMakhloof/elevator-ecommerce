@@ -121,7 +121,18 @@ export function EngineeringPill() {
                 : "border-warning/30 bg-warning-soft text-warning hover:border-warning/50",
           )}
         >
-          {ok ? fill(t("eng.pillOk"), { n: persons }) : t("eng.pillReview")}
+          {ok ? (
+            <>
+              {fill(t("eng.pillOk"), { n: persons })}
+              <span aria-hidden className="h-3 w-px bg-current opacity-30" />
+              <CheckCircle2 className="size-3.5" aria-hidden />
+            </>
+          ) : (
+            <>
+              <AlertTriangle className="size-3.5" aria-hidden />
+              {t("eng.pillReview")}
+            </>
+          )}
         </button>
       </DialogTrigger>
       <DialogContent className="max-w-md">

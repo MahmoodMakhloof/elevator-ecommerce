@@ -184,8 +184,8 @@ const en = {
   "eng.checks": "Checks",
   "eng.quoteError": "This design can't be priced",
   "eng.disclaimer": "Advisory — the installing engineer remains responsible for code compliance",
-  "eng.pillOk": "Fits {n} persons · ✓",
-  "eng.pillReview": "⚠ Check design",
+  "eng.pillOk": "Fits {n} persons",
+  "eng.pillReview": "Check design",
   "eng.dialog": "Engineering checks",
   "eng.dialogHint": "EN 81-20 guidance for this cabin.",
 } as const;
@@ -357,8 +357,8 @@ const ar: Record<keyof typeof en, string> = {
   "eng.checks": "الفحوصات",
   "eng.quoteError": "مش هنقدر نسعّر التصميم ده",
   "eng.disclaimer": "إرشادي — مهندس التركيب هو المسؤول عن المطابقة للكود",
-  "eng.pillOk": "تسع {n} أشخاص · ✓",
-  "eng.pillReview": "⚠ راجع التصميم",
+  "eng.pillOk": "تسع {n} أشخاص",
+  "eng.pillReview": "راجع التصميم",
   "eng.dialog": "الفحوصات الهندسية",
   "eng.dialogHint": "إرشادات EN 81-20 للكابينة دي.",
 };

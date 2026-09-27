@@ -19,7 +19,7 @@ import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
-import { PanelNote, undoToast, useLocalizedName } from "./shared";
+import { PanelNote, rovingRadioKeyDown, rovingTabIndex, undoToast, useLocalizedName } from "./shared";
 
 export function ReferencesPanel() {
   const t = useStudioText();
@@ -68,33 +68,15 @@ export function ReferencesPanel() {
   return (
     <div className="space-y-4">
       {usedStyles.length > 1 && (
-        <div
-          role="radiogroup"
-          aria-label={t("refs.styles")}
-          className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none]"
-        >
-          {[{ code: null, label: t("refs.all"), accent: null as string | null }, ...usedStyles.map((s) => ({ code: s.code as string | null, label: nameOf(s), accent: s.accent as string | null }))].map(
-            (chip) => {
-              const on = style === chip.code;
-              return (
-                <button
-                  key={chip.code ?? "all"}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setStyle(chip.code)}
-                  className={cn(
-                    "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted",
-                  )}
-                >
-                  {chip.accent && <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: chip.accent }} />}
-                  {chip.label}
-                </button>
-              );
-            },
-          )}
-        </div>
+        <StyleChips
+          chips={[
+            { code: null, label: t("refs.all"), accent: null },
+            ...usedStyles.map((s) => ({ code: s.code, label: nameOf(s), accent: s.accent })),
+          ]}
+          value={style}
+          onChange={setStyle}
+          label={t("refs.styles")}
+        />
       )}
 
       {shown.length === 0 ? (
@@ -113,6 +95,49 @@ export function ReferencesPanel() {
           {t("refs.scratch")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+function StyleChips({
+  chips,
+  value,
+  onChange,
+  label,
+}: {
+  chips: Array<{ code: string | null; label: string; accent: string | null }>;
+  value: string | null;
+  onChange: (code: string | null) => void;
+  label: string;
+}) {
+  const current = chips.findIndex((c) => c.code === value);
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(e) => rovingRadioKeyDown(e, chips.length, current, (i) => onChange(chips[i].code))}
+      className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none]"
+    >
+      {chips.map((chip, i) => {
+        const on = value === chip.code;
+        return (
+          <button
+            key={chip.code ?? "all"}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={rovingTabIndex(i, current)}
+            onClick={() => onChange(chip.code)}
+            className={cn(
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted",
+            )}
+          >
+            {chip.accent && <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: chip.accent }} />}
+            {chip.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

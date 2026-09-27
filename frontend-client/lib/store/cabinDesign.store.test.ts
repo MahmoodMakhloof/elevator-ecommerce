@@ -236,6 +236,17 @@ describe("elevator types", () => {
     expect(added).toMatchObject({ opening: "CENTER", widthMm: 800, heightMm: 2100 });
   });
 
+  it("removeDoor never removes the last door, and records no history for it", () => {
+    store.setState({ past: [] });
+    expect(store.getState().removeDoor("front")).toBe(false);
+    expect(store.getState().doors).toHaveLength(1);
+    expect(store.getState().past).toHaveLength(0);
+    store.getState().addDoor("BACK");
+    const back = store.getState().doors.at(-1)!.id;
+    expect(store.getState().removeDoor(back)).toBe(true);
+    expect(store.getState().doors.map((d) => d.id)).toEqual(["front"]);
+  });
+
   it("a new door opens like the existing doors when they all agree", () => {
     store.getState().setAllDoorOpenings("SIDE_2");
     store.getState().addDoor("BACK");

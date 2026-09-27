@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -23,11 +23,54 @@ export function useLocalizedName() {
  * studio's top bar (price, Order) where the app's toaster usually stacks.
  */
 export function undoToast(message: string, undoLabel: string) {
-  toast(message, {
+  let unsubscribe: (() => void) | null = null;
+  const stop = () => {
+    unsubscribe?.();
+    unsubscribe = null;
+  };
+  const id = toast(message, {
     position: "bottom-center",
     action: { label: undoLabel, onClick: () => useCabinDesignStore.getState().undo() },
+    onDismiss: stop,
+    onAutoClose: stop,
+  });
+  // The Undo belongs to this one change: any later edit (a new history entry,
+  // or an undo/redo from elsewhere) retires the toast so its Undo can't undo that.
+  unsubscribe = useCabinDesignStore.subscribe((state, prev) => {
+    if (state.past !== prev.past || state.future !== prev.future) {
+      stop();
+      toast.dismiss(id);
+    }
   });
 }
+
+/**
+ * Arrow-key handling for a `role="radiogroup"` of `role="radio"` buttons:
+ * moves to the next/previous radio (mirrored horizontally in RTL), selects it
+ * and focuses it. `current` is the checked index, or -1 when none is.
+ */
+export function rovingRadioKeyDown(
+  e: KeyboardEvent<HTMLElement>,
+  count: number,
+  current: number,
+  select: (index: number) => void,
+  /** Which descendants count, in DOM order (e.g. only the enabled radios). */
+  selector = '[role="radio"]',
+) {
+  const forward = ["ArrowRight", "ArrowDown"];
+  const back = ["ArrowLeft", "ArrowUp"];
+  if (count === 0 || ![...forward, ...back].includes(e.key)) return;
+  e.preventDefault();
+  const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+  let step = forward.includes(e.key) ? 1 : -1;
+  if (rtl && (e.key === "ArrowLeft" || e.key === "ArrowRight")) step = -step;
+  const next = current < 0 ? (step > 0 ? 0 : count - 1) : (current + step + count) % count;
+  select(next);
+  e.currentTarget.querySelectorAll<HTMLElement>(selector)[next]?.focus();
+}
+
+/** The roving tab stop: the checked radio, or the first when none is. */
+export const rovingTabIndex = (index: number, current: number) => (index === Math.max(0, current) ? 0 : -1);
 
 /** A titled block inside a panel. */
 export function PanelSection({
@@ -94,9 +137,14 @@ export function WallPicker({
     <div
       role="radiogroup"
       aria-label={label}
+      onKeyDown={(e) => {
+        // Arrow keys skip the walls with no room (the disabled radios).
+        const usable = WALLS.filter((w) => w === value || !fits || fits(w));
+        rovingRadioKeyDown(e, usable.length, usable.indexOf(value as WallId), (i) => onChange(usable[i]), '[role="radio"]:not([disabled])');
+      }}
       className={cn("inline-flex w-full rounded-md border border-border bg-muted/50 p-0.5", className)}
     >
-      {WALLS.map((wall) => {
+      {WALLS.map((wall, i) => {
         const on = value === wall;
         const ok = on || !fits || fits(wall);
         return (
@@ -105,6 +153,7 @@ export function WallPicker({
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={rovingTabIndex(i, WALLS.indexOf(value as WallId))}
             disabled={!ok}
             title={ok ? undefined : noRoom}
             onClick={() => onChange(wall)}
@@ -134,12 +183,15 @@ export function NumberField({
   unit,
   onCommit,
   hint,
+  alwaysCommit = false,
   className,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
+  /** Commit even when the typed value equals `value` (e.g. pinning a shown default). */
+  alwaysCommit?: boolean;
   step?: number;
   unit?: string;
   onCommit: (v: number) => void;
@@ -148,18 +200,27 @@ export function NumberField({
 }) {
   const id = useId();
   const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
+  /** Bumped on every commit so the draft re-syncs even when the store kept the old value. */
+  const [commits, setCommits] = useState(0);
+  /** Set by Escape so the blur that follows discards the draft instead of committing it. */
+  const cancelled = useRef(false);
+  // After a commit the store may clamp further (door span, headroom): show what it kept.
+  useEffect(() => setDraft(String(value)), [value, commits]);
 
   const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setDraft(String(value));
+      return;
+    }
     const n = Number(draft);
     if (draft.trim() === "" || !Number.isFinite(n)) {
       setDraft(String(value));
       return;
     }
     const next = Math.round(Math.min(max, Math.max(min, n)));
-    if (next !== value) onCommit(next);
-    // The store may clamp further (door span, headroom): re-read on the next render.
-    setDraft(String(next));
+    if (next !== value || alwaysCommit) onCommit(next);
+    setCommits((c) => c + 1);
   };
 
   return (
@@ -183,7 +244,7 @@ export function NumberField({
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
             if (e.key === "Escape") {
-              setDraft(String(value));
+              cancelled.current = true;
               e.currentTarget.blur();
             }
           }}
@@ -207,8 +268,9 @@ export function NumberField({
 
 /**
  * A drag slider for a position along a wall. One undo step per drag: it
- * checkpoints on pointer-down (and before a keyboard nudge), then streams
- * `onMove`, which must never checkpoint itself.
+ * checkpoints lazily on the first change that actually moves the value (so a
+ * click that goes nowhere never wipes redo), streams `onMove` — which must
+ * never checkpoint itself — and re-arms when the drag or key press commits.
  */
 export function OffsetSlider({
   label,
@@ -228,6 +290,8 @@ export function OffsetSlider({
   const t = useStudioText();
   const checkpoint = useCabinDesignStore((s) => s.checkpoint);
   const disabled = max <= min;
+  /** Whether this drag already made its history entry. */
+  const armed = useRef(false);
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <Slider
@@ -238,11 +302,17 @@ export function OffsetSlider({
         step={10}
         value={[value]}
         disabled={disabled}
-        onPointerDown={() => checkpoint()}
-        onKeyDown={(e) => {
-          if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End" || e.key.startsWith("Page")) checkpoint();
+        onValueChange={([v]) => {
+          if (disabled || v === value) return;
+          if (!armed.current) {
+            checkpoint();
+            armed.current = true;
+          }
+          onMove(v);
         }}
-        onValueChange={([v]) => onMove(v)}
+        onValueCommit={() => {
+          armed.current = false;
+        }}
         className="flex-1 [&_[role=slider]]:size-4"
       />
       <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">

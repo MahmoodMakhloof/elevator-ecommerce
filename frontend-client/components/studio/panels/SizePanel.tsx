@@ -11,7 +11,15 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { useEngineering } from "../useEngineering";
-import { NumberField, PanelNote, PanelSection, undoToast, useLocalizedName } from "./shared";
+import {
+  NumberField,
+  PanelNote,
+  PanelSection,
+  rovingRadioKeyDown,
+  rovingTabIndex,
+  undoToast,
+  useLocalizedName,
+} from "./shared";
 
 type Preset = ElevatorTypeProfile["sizePresets"][number];
 
@@ -49,12 +57,21 @@ function SimpleSize() {
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const applySizePreset = useCabinDesignStore((s) => s.applySizePreset);
   const sizeChange = useSizeChange();
-  const anyActive = profile.sizePresets.some((p) => matches(p, dimensions));
+  const activeIndex = profile.sizePresets.findIndex((p) => matches(p, dimensions));
+  const anyActive = activeIndex >= 0;
 
   return (
     <PanelSection title={t("size.presets")}>
-      <div role="radiogroup" aria-label={t("size.presets")} className="grid gap-2">
-        {profile.sizePresets.map((p) => {
+      <div
+        role="radiogroup"
+        aria-label={t("size.presets")}
+        onKeyDown={(e) =>
+          rovingRadioKeyDown(e, profile.sizePresets.length, activeIndex, (i) =>
+            sizeChange(() => applySizePreset(profile.sizePresets[i])),
+          )
+        }
+        className="grid gap-2">
+        {profile.sizePresets.map((p, i) => {
           const on = matches(p, dimensions);
           return (
             <button
@@ -62,6 +79,7 @@ function SimpleSize() {
               type="button"
               role="radio"
               aria-checked={on}
+              tabIndex={rovingTabIndex(i, activeIndex)}
               onClick={() => sizeChange(() => applySizePreset(p))}
               className={cn(
                 "flex items-center gap-3 rounded-lg border p-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -131,13 +149,22 @@ function ProSize() {
   const setDimensions = useCabinDesignStore((s) => s.setDimensions);
   const sizeChange = useSizeChange();
   const l = profile.limits;
+  const activeIndex = profile.sizePresets.findIndex((p) => matches(p, dimensions));
   const range = (min: number, max: number) => `${fill(t("size.range"), { min, max })} ${t("unit.mm")}`;
 
   return (
     <div className="space-y-6">
       <PanelSection title={t("size.presets")}>
-        <div role="radiogroup" aria-label={t("size.presets")} className="flex flex-wrap gap-1.5">
-          {profile.sizePresets.map((p) => {
+        <div
+        role="radiogroup"
+        aria-label={t("size.presets")}
+        onKeyDown={(e) =>
+          rovingRadioKeyDown(e, profile.sizePresets.length, activeIndex, (i) =>
+            sizeChange(() => applySizePreset(profile.sizePresets[i])),
+          )
+        }
+        className="flex flex-wrap gap-1.5">
+        {profile.sizePresets.map((p, i) => {
             const on = matches(p, dimensions);
             return (
               <button
@@ -145,6 +172,7 @@ function ProSize() {
                 type="button"
                 role="radio"
                 aria-checked={on}
+                tabIndex={rovingTabIndex(i, activeIndex)}
                 onClick={() => sizeChange(() => applySizePreset(p))}
                 className={cn(
                   "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -242,6 +270,8 @@ function RatedLoad() {
           max={MAX_LOAD}
           step={25}
           unit={t("unit.kg")}
+          // On auto the field shows the recommended load: typing that same value pins it.
+          alwaysCommit={ratedLoadKg === null}
           onCommit={(v) => setRatedLoad(v)}
           hint={`${MIN_LOAD}–${MAX_LOAD} ${t("unit.kg")}`}
         />

@@ -7,7 +7,7 @@ import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { CabinOption, CabinOptionGroup } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { cn } from "@/lib/utils";
-import { useLocalizedName } from "./shared";
+import { rovingRadioKeyDown, rovingTabIndex, useLocalizedName } from "./shared";
 
 /**
  * How a finish looks as a flat chip: the photo when the option has one, else
@@ -119,25 +119,11 @@ export function OptionSwatchGrid({ group, variant, detail = false, className }: 
   };
 
   const ids: Array<string | null> = [...(withNone ? [null] : []), ...group.options.map((o) => o.id)];
-  const checkedIndex = Math.max(
-    0,
-    ids.findIndex((id) => (id === null ? chosen.length === 0 : chosen.includes(id))),
-  );
+  /** The checked radio, or -1 (then ArrowRight lands on the first). */
+  const checkedIndex = ids.findIndex((id) => (id === null ? chosen.length === 0 : chosen.includes(id)));
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!single) return;
-    const forward = ["ArrowRight", "ArrowDown"];
-    const back = ["ArrowLeft", "ArrowUp"];
-    if (![...forward, ...back].includes(e.key)) return;
-    e.preventDefault();
-    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
-    const horizontal = e.key === "ArrowLeft" || e.key === "ArrowRight";
-    let step = forward.includes(e.key) ? 1 : -1;
-    if (rtl && horizontal) step = -step;
-    const next = (checkedIndex + step + ids.length) % ids.length;
-    choose(ids[next]);
-    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("[data-swatch]");
-    buttons?.[next]?.focus();
+    if (single) rovingRadioKeyDown(e, ids.length, checkedIndex, (i) => choose(ids[i]));
   };
 
   const tile = (id: string | null, index: number) => {
@@ -152,7 +138,7 @@ export function OptionSwatchGrid({ group, variant, detail = false, className }: 
         role={single ? "radio" : "checkbox"}
         aria-checked={on}
         aria-label={name}
-        tabIndex={single ? (index === checkedIndex ? 0 : -1) : 0}
+        tabIndex={single ? rovingTabIndex(index, checkedIndex) : 0}
         onClick={() => choose(id)}
         className={cn(
           "group/sw flex min-w-0 flex-col gap-1.5 rounded-lg p-1 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",

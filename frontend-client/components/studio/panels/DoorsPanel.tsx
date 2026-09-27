@@ -14,7 +14,16 @@ import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { OpeningGlyph } from "./OpeningGlyph";
 import { OptionSwatchGrid } from "./OptionSwatchGrid";
-import { NumberField, OffsetSlider, PanelNote, PanelSection, WallPicker, useLocalizedName } from "./shared";
+import {
+  NumberField,
+  OffsetSlider,
+  PanelNote,
+  PanelSection,
+  WallPicker,
+  rovingRadioKeyDown,
+  rovingTabIndex,
+  useLocalizedName,
+} from "./shared";
 
 export function DoorsPanel() {
   const pro = useStudioUiStore((s) => s.mode === "pro");
@@ -51,7 +60,12 @@ function SimpleDoors() {
   const current = doors[0]?.opening ?? profile.defaults.opening;
   const back = doors.find((d) => d.wall === "BACK");
   const canThrough = profile.limits.maxDoors >= 2;
-  const throughDisabled = !back && (doors.length >= profile.limits.maxDoors || !hasRoom("BACK"));
+  // Through car = a back door alongside another one. A lone back door is the
+  // cabin's only entrance: switching "on" then adds the front door instead.
+  const through = !!back && doors.length >= 2;
+  const addWall = back ? "FRONT" : "BACK";
+  const throughDisabled = !through && (doors.length >= profile.limits.maxDoors || !hasRoom(addWall));
+  const currentIndex = profile.openings.indexOf(current);
 
   return (
     <>
@@ -59,9 +73,12 @@ function SimpleDoors() {
         <div
           role="radiogroup"
           aria-label={t("doors.opening")}
+          onKeyDown={(e) =>
+            rovingRadioKeyDown(e, profile.openings.length, currentIndex, (i) => setAllDoorOpenings(profile.openings[i]))
+          }
           className={cn("grid gap-2", profile.openings.length === 3 ? "grid-cols-3" : "grid-cols-2")}
         >
-          {profile.openings.map((opening) => {
+          {profile.openings.map((opening, i) => {
             const on = current === opening;
             return (
               <button
@@ -70,6 +87,7 @@ function SimpleDoors() {
                 role="radio"
                 aria-checked={on}
                 aria-label={t(`opening.${opening}`)}
+                tabIndex={rovingTabIndex(i, currentIndex)}
                 title={t(`openingHint.${opening}`)}
                 onClick={() => setAllDoorOpenings(opening)}
                 className={cn(
@@ -102,12 +120,12 @@ function SimpleDoors() {
             </span>
           </span>
           <Switch
-            checked={!!back}
+            checked={through}
             disabled={throughDisabled}
             label={t("doors.throughCar")}
             onChange={(on) => {
-              if (on) addDoor("BACK");
-              else if (back) removeDoor(back.id);
+              if (on) addDoor(addWall);
+              else if (back) removeDoor(back.id); // the store never removes the last door
             }}
           />
         </label>

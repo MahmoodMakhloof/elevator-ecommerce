@@ -51,6 +51,8 @@ export const useStudioUiStore = create<StudioUiState>()(
       setMode: (mode) =>
         set((s) => ({
           mode,
+          // A pending door placement never survives a mode switch.
+          placingDoor: false,
           ...(mode === "simple" && PRO_ONLY_VIEWS.includes(s.view)
             ? { view: "3d" as const }
             : {}),

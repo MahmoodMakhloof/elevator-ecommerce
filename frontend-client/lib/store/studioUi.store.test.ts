@@ -40,4 +40,15 @@ describe("studio UI store", () => {
     ui.getState().setTool("walls");
     expect(ui.getState().placingDoor).toBe(false);
   });
+
+  it("switching mode cancels a pending door placement", () => {
+    ui.getState().setMode("pro");
+    ui.getState().setTool("doors");
+    ui.getState().setPlacingDoor(true);
+    ui.getState().setMode("simple");
+    expect(ui.getState().placingDoor).toBe(false);
+    ui.getState().setPlacingDoor(true);
+    ui.getState().setMode("pro");
+    expect(ui.getState().placingDoor).toBe(false);
+  });
 });

@@ -253,7 +253,8 @@ interface CabinDesignState {
   setAllDoorOpenings: (opening: DoorOpening) => void;
   setDoorHeight: (id: string, heightMm: number) => void;
   selectDoor: (id: string | null) => void;
-  removeDoor: (id: string) => void;
+  /** Removes a door; false (and no history entry) for an unknown id or the cabin's last door. */
+  removeDoor: (id: string) => boolean;
   toggleOption: (groupId: string, optionId: string) => void;
   /** Moves the panel to another wall, as central as it fits; false when that wall is full. */
   setCopWall: (wall: WallId) => boolean;
@@ -798,13 +799,16 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         selectDoor: (id) => set({ selectedDoorId: id }),
 
         removeDoor: (id) => {
-          if (!get().doors.some((d) => d.id === id)) return;
+          const { doors } = get();
+          // A cabin always keeps at least one door.
+          if (doors.length <= 1 || !doors.some((d) => d.id === id)) return false;
           get().checkpoint();
           set((s) => ({
             doors: s.doors.filter((d) => d.id !== id),
             selectedDoorId: s.selectedDoorId === id ? null : s.selectedDoorId,
           }));
           settle();
+          return true;
         },
 
         toggleOption: (groupId, optionId) => {
