@@ -362,6 +362,18 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             .map((group) => [group.id, [group.options[0].id]]),
         ) as Record<string, string[]>;
 
+      /**
+       * Fill every required group left empty with its default (the same rule as
+       * loadCatalog: its first option). Anything already chosen wins.
+       */
+      const withRequiredDefaults = (selections: Record<string, string[]>) => {
+        const filled = { ...selections };
+        for (const [groupId, optionIds] of Object.entries(requiredDefaults())) {
+          if (!filled[groupId]?.length) filled[groupId] = optionIds;
+        }
+        return filled;
+      };
+
       /** Sort option ids into their catalog groups; unknown ids are dropped. */
       const selectionsFor = (
         optionIds: string[],
@@ -560,10 +572,11 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           );
 
           if (opts?.finishesOnly) {
-            // Keep the customer's own choice in any group the model says nothing about.
+            // Keep the customer's own choice in any group the model says nothing
+            // about; a required group nobody filled gets its default.
             set({
               modelId: model.id,
-              selections: { ...get().selections, ...finishes },
+              selections: withRequiredDefaults({ ...get().selections, ...finishes }),
             });
             get().scheduleQuote();
             return;
@@ -595,7 +608,9 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             elevatorType,
             ratedLoadKg: model.ratedLoadKg ?? null,
             dimensions,
-            selections: finishes,
+            // A model that says nothing about a required group would leave the
+            // design unquotable: those groups get their default, model picks win.
+            selections: withRequiredDefaults(finishes),
             doors,
             selectedDoorId: null,
             armedWall: null,

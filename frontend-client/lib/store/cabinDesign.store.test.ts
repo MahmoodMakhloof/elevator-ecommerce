@@ -338,6 +338,54 @@ describe("elevator types", () => {
   });
 });
 
+describe("applyModel required groups", () => {
+  const group = (id: string, isRequired: boolean, optionIds: string[]) => ({
+    id, code: id.toUpperCase(), name: id, pricingBasis: "FLAT", selectionMode: "SINGLE",
+    isRequired, sortOrder: 0,
+    options: optionIds.map((o, i) => ({ id: o, groupId: id, code: o, name: o, sortOrder: i })),
+  });
+  const model = {
+    id: "m2", code: "M2", name: "M2", widthMm: 1400, depthMm: 1400, heightMm: 2300,
+    defaultDoorPlacements: [{ wall: "FRONT" as const, offsetMm: 0, widthMm: 900 }],
+    // Covers the wall only; says nothing about the floor or the lighting.
+    modelOptions: [{ optionId: "wall-gold" }],
+    elevatorType: "PASSENGER" as const, ratedLoadKg: 630,
+  };
+
+  beforeEach(() => {
+    store.setState({
+      catalog: {
+        groups: [
+          group("wall", true, ["wall-steel", "wall-gold"]),
+          group("floor", true, ["floor-marble", "floor-granite"]),
+          group("light", false, ["light-led"]),
+        ],
+      } as never,
+      selections: { floor: ["floor-granite"], light: ["light-led"] },
+    });
+  });
+
+  it("fills required groups the model does not cover with their defaults; model picks win", () => {
+    store.getState().applyModel(model);
+    expect(store.getState().selections).toEqual({ wall: ["wall-gold"], floor: ["floor-marble"] });
+    expect(store.getState().validate().ok).toBe(true);
+  });
+
+  it("with finishesOnly keeps the customer's choices and fills only empty required groups", () => {
+    store.setState({ selections: { light: ["light-led"] } });
+    store.getState().applyModel(model, { finishesOnly: true });
+    expect(store.getState().selections).toEqual({
+      wall: ["wall-gold"],
+      floor: ["floor-marble"],
+      light: ["light-led"],
+    });
+
+    store.setState({ selections: { floor: ["floor-granite"] } });
+    store.getState().applyModel(model, { finishesOnly: true });
+    expect(store.getState().selections).toEqual({ wall: ["wall-gold"], floor: ["floor-granite"] });
+  });
+});
+
 describe("history", () => {
   it("undo restores the previous type and size; redo reapplies", () => {
     const before = store.getState().dimensions;
