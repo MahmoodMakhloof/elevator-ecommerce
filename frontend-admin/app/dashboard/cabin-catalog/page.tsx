@@ -998,9 +998,18 @@ function ModelForm({
       sortOrder: Number(form.sortOrder) || 0,
       isActive: !!form.isActive,
       elevatorType: form.elevatorType || "PASSENGER",
-      styleCode: form.styleCode || undefined,
+      // On update, an emptied field must be sent as `null` to actually clear the
+      // stored value — `undefined` is dropped by JSON.stringify, so a PATCH with
+      // it omitted leaves the old value in place. On create, omitting is fine
+      // (both columns are nullable and simply start unset).
+      styleCode: form.styleCode || (model ? null : undefined),
       isFeatured: !!form.isFeatured,
-      ratedLoadKg: form.ratedLoadKg === "" || form.ratedLoadKg == null ? undefined : Number(form.ratedLoadKg),
+      ratedLoadKg:
+        form.ratedLoadKg === "" || form.ratedLoadKg == null
+          ? model
+            ? null
+            : undefined
+          : Number(form.ratedLoadKg),
     };
     try {
       if (model) await apiClient.updateCabinModel(model.id, payload);
