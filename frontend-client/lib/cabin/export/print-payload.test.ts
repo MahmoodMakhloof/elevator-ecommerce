@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import {
+  PRINT_STORAGE_KEY,
+  buildPrintPayload,
+  checkRows,
+  drawingInputOf,
+  isoDate,
+  readPrintPayload,
+  specRows,
+  storePrintPayload,
+  type PrintSource,
+  type Seg,
+} from "./print-payload";
+import { studioText } from "../studio-i18n";
+import { FALLBACK_PROFILE } from "@/lib/store/cabinDesign.store";
+import type { CabinCatalog, CabinOptionGroup } from "../types";
+
+const group = (id: string, code: string, sortOrder: number, extra: Partial<CabinOptionGroup> = {}): CabinOptionGroup => ({
+  id,
+  code,
+  name: `${code} en`,
+  nameAr: `${code} ar`,
+  pricingBasis: "FLAT",
+  selectionMode: "SINGLE",
+  isRequired: true,
+  sortOrder,
+  options: [
+    { id: `${id}-1`, groupId: id, code: "A", name: `${code} option`, nameAr: `${code} خيار`, sortOrder: 0 },
+  ],
+  ...extra,
+});
+
+const catalog: CabinCatalog = {
+  groups: [group("g-wall", "WALL_MATERIAL", 2, { renderSlot: "WALL" }), group("g-cop", "CONTROL_PANEL", 1)],
+};
+
+const source = (over: Partial<PrintSource> = {}): PrintSource => ({
+  designName: "  Tower A car  ",
+  elevatorType: "PASSENGER",
+  ratedLoadKg: 630,
+  dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
+  doors: [{ wall: "FRONT", offsetMm: 150, widthMm: 800 }],
+  cop: { wall: "FRONT", offsetMm: 980 },
+  selections: { "g-wall": ["g-wall-1"], "g-cop": ["g-cop-1"], "g-gone": ["x"] },
+  catalog,
+  profile: FALLBACK_PROFILE,
+  quote: {
+    currency: "EGP",
+    total: 250000,
+    baseAmount: 200000,
+    lines: [{ optionId: "g-wall-1", groupCode: "WALL_MATERIAL", groupName: "Walls", optionName: "Steel", amount: 50000 }],
+    estimatedLeadTimeDays: 30,
+    dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
+    doorCount: 1,
+  },
+  quoteStale: false,
+  sharedPreview: false,
+  ...over,
+});
+
+const text = (segs: Seg[]) => segs.map((s) => (typeof s === "string" ? s : s.n)).join("");
+
+describe("buildPrintPayload", () => {
+  it("resolves door defaults, trims the name and orders options by catalog order", () => {
+    const p = buildPrintPayload(source(), { locale: "en", snapshot: "data:image/png;base64,xx", now: new Date(2026, 8, 27) });
+    expect(p.name).toBe("Tower A car");
+    expect(p.doors[0]).toEqual({
+      wall: "FRONT",
+      offsetMm: 150,
+      widthMm: 800,
+      heightMm: FALLBACK_PROFILE.defaults.doorHeightMm,
+      opening: FALLBACK_PROFILE.defaults.opening,
+    });
+    expect(p.optionIds).toEqual(["g-cop-1", "g-wall-1"]); // unknown group dropped
+    expect(p.options.map((o) => o.group)).toEqual(["CONTROL_PANEL en", "WALL_MATERIAL en"]);
+    expect(p.options[0].isCop).toBe(true);
+    expect(p.options[1].isCop).toBe(false);
+    expect(p.typeNameEn).toBe(FALLBACK_PROFILE.name);
+    expect(p.snapshot).toContain("data:image/png");
+  });
+
+  it("names groups and options in Arabic for an Arabic export", () => {
+    const p = buildPrintPayload(source(), { locale: "ar", snapshot: null });
+    expect(p.options[0]).toMatchObject({ group: "CONTROL_PANEL ar", option: "CONTROL_PANEL خيار" });
+    expect(p.typeName).toBe(FALLBACK_PROFILE.nameAr);
+  });
+
+  it("carries only the total and currency of the quote — never its lines", () => {
+    const p = buildPrintPayload(source(), { locale: "en", snapshot: null });
+    expect(p.quote).toEqual({ total: 250000, currency: "EGP" });
+    expect(Object.keys(p.quote!)).toEqual(["total", "currency"]);
+    expect(JSON.stringify(p)).not.toContain("\"lines\"");
+  });
+
+  it("has no price for a shared preview or a stale quote", () => {
+    expect(buildPrintPayload(source({ sharedPreview: true }), { locale: "en", snapshot: null }).quote).toBeNull();
+    expect(buildPrintPayload(source({ quoteStale: true }), { locale: "en", snapshot: null }).quote).toBeNull();
+    expect(buildPrintPayload(source({ quote: null }), { locale: "en", snapshot: null }).quote).toBeNull();
+  });
+
+  it("evaluates the engineering checks for the design", () => {
+    const p = buildPrintPayload(source({ doors: [{ wall: "FRONT", offsetMm: 0, widthMm: 800, heightMm: 2290 }] }), {
+      locale: "en",
+      snapshot: null,
+    });
+    expect(p.engineering.checks.some((c) => c.code === "DOOR_HEIGHT")).toBe(true);
+    expect(checkRows(p).find((c) => c.level === "error")?.text).toMatch(/too tall/);
+  });
+});
+
+describe("storage round trip", () => {
+  const memory = (limit = Infinity) => {
+    const map = new Map<string, string>();
+    return {
+      map,
+      setItem(k: string, v: string) {
+        if (v.length > limit) throw new DOMException("full", "QuotaExceededError");
+        map.set(k, v);
+      },
+      getItem: (k: string) => map.get(k) ?? null,
+    };
+  };
+
+  it("stores and reads back the payload", () => {
+    const s = memory();
+    const p = buildPrintPayload(source(), { locale: "en", snapshot: "data:image/png;base64,AAAA" });
+    expect(storePrintPayload(s, p)).toBe(p);
+    expect(readPrintPayload(s)).toEqual(p);
+  });
+
+  it("drops the image when the payload does not fit", () => {
+    const big = "data:image/png;base64," + "A".repeat(20000);
+    const s = memory(10000);
+    const stored = storePrintPayload(s, buildPrintPayload(source(), { locale: "en", snapshot: big }));
+    expect(stored?.snapshot).toBeNull();
+    expect(readPrintPayload(s)?.snapshot).toBeNull();
+  });
+
+  it("returns null when storage refuses even the lean payload", () => {
+    const s = memory(10);
+    expect(storePrintPayload(s, buildPrintPayload(source(), { locale: "en", snapshot: null }))).toBeNull();
+  });
+
+  it("rejects malformed or foreign data", () => {
+    const s = memory();
+    expect(readPrintPayload(s)).toBeNull();
+    s.map.set(PRINT_STORAGE_KEY, "{not json");
+    expect(readPrintPayload(s)).toBeNull();
+    s.map.set(PRINT_STORAGE_KEY, JSON.stringify({ v: 2 }));
+    expect(readPrintPayload(s)).toBeNull();
+    expect(readPrintPayload(null)).toBeNull();
+  });
+});
+
+describe("specRows", () => {
+  it("lists type, size, area, load, persons, each door and the COP (with its type)", () => {
+    const p = buildPrintPayload(source(), { locale: "en", snapshot: null });
+    const rows = specRows(p, studioText("en"));
+    const byLabel = Object.fromEntries(rows.map((r) => [r.label, text(r.value)]));
+    expect(byLabel["Car size (W × D × H)"]).toBe("1100 × 1400 × 2300 mm");
+    expect(byLabel["Floor area"]).toBe("1.54 m²");
+    expect(byLabel["Rated load"]).toBe("630 kg");
+    expect(byLabel["Persons"]).toBe("8");
+    expect(byLabel["Door 1"]).toBe(`Front wall · Centre opening · 800 × ${FALLBACK_PROFILE.defaults.doorHeightMm} mm · offset 150 mm`);
+    expect(byLabel["Car operating panel"]).toBe("Front wall · offset 980 mm · CONTROL_PANEL option");
+  });
+
+  it("marks numbers as left-to-right runs and labels a recommended load", () => {
+    const p = buildPrintPayload(source({ ratedLoadKg: null }), { locale: "ar", snapshot: null });
+    const rows = specRows(p, studioText("ar"));
+    const size = rows.find((r) => r.label === studioText("ar")("sheet.size"))!;
+    expect(size.value[0]).toEqual({ n: "1100 × 1400 × 2300" });
+    const load = rows.find((r) => r.label === studioText("ar")("sheet.load"))!;
+    expect(text(load.value)).toContain("مقترحة");
+  });
+
+  it("says the COP is not placed when there is none", () => {
+    const p = buildPrintPayload(source({ cop: null }), { locale: "en", snapshot: null });
+    expect(text(specRows(p, studioText("en")).at(-1)!.value)).toMatch(/^Not placed/);
+  });
+});
+
+describe("helpers", () => {
+  it("rebuilds the drawing input with ids", () => {
+    const p = buildPrintPayload(source(), { locale: "en", snapshot: null });
+    const i = drawingInputOf(p);
+    expect(i.doors[0].id).toBe("d0");
+    expect(i.cop).toEqual({ wall: "FRONT", offsetMm: 980 });
+  });
+
+  it("formats the local export date", () => {
+    expect(isoDate(new Date(2026, 8, 7, 10).toISOString())).toBe("2026-09-07");
+  });
+});

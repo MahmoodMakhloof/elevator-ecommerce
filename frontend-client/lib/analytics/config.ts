@@ -45,6 +45,7 @@ export const CONVERSION_EVENTS = {
   whatsappClick: "whatsapp_click",
   phoneClick: "phone_click",
   cabinDesignStarted: "cabin_design_started",
+  studioExport: "studio_export",
 } as const;
 
 export type ConversionEvent =

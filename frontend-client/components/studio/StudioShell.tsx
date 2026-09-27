@@ -17,6 +17,7 @@ import { MontraMark } from "@/components/brand/MontraLogo";
 import { useStoresHydrated } from "./useStoresHydrated";
 import { AuthGateDialog } from "./AuthGateDialog";
 import { ShareDialog } from "./ShareDialog";
+import { useStudioExport } from "./ExportMenu";
 import { useStudioActions, type SharedLink } from "./useStudioActions";
 
 export interface StudioShellProps {
@@ -116,8 +117,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   const showStart = !readOnly && !pro && !onboarded;
   const actions = useStudioActions();
   const { save, requireAuth } = actions;
-  /** Task 16 replaces this with opening the export menu. */
-  const openExport = () => {};
+  const exporter = useStudioExport(view3d);
   const saveRef = useRef(save);
   useEffect(() => {
     saveRef.current = save;
@@ -166,7 +166,8 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
         onShare={() => void actions.share().then((link) => link && setShareLink(link))}
         onOpenCopy={onOpenCopy}
         // The continuation runs once signed in, even after a pending session check.
-        onExport={() => requireAuth("export", openExport)}
+        onExport={(kind) => requireAuth("export", () => void exporter.run(kind))}
+        exportBusy={exporter.busy}
       />
 
       {readOnly && <SharedBanner />}

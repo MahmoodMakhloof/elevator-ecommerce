@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Check,
   Copy,
-  Download,
   Ellipsis,
   FolderOpen,
   Languages,
@@ -39,6 +38,7 @@ import { designHash } from "@/lib/cabin/saved-designs";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ELEVATOR_TYPES } from "./tools";
+import { ExportMenu, ExportSubMenu, type ExportKind } from "./ExportMenu";
 import { Tip } from "./Tip";
 import { useEngineering } from "./useEngineering";
 
@@ -51,7 +51,10 @@ export interface StudioTopBarProps {
   onShare?: () => void;
   /** A share link is being made (the design may be saving first). */
   sharing?: boolean;
-  onExport?: () => void;
+  /** Runs one export (the menu lists PDF, DXF, SVG and PNG). */
+  onExport?: (kind: ExportKind) => void;
+  /** The export being prepared, if any. */
+  exportBusy?: ExportKind | null;
   /** Read-only (shared view): open the shared design as the visitor's own copy. */
   onOpenCopy?: () => void;
 }
@@ -78,6 +81,7 @@ export function StudioTopBar({
   onShare = noop,
   sharing = false,
   onExport = noop,
+  exportBusy = null,
   onOpenCopy = noop,
 }: StudioTopBarProps) {
   const t = useStudioText();
@@ -341,10 +345,7 @@ export function StudioTopBar({
             {sharing ? <Loader2 className="animate-spin" /> : <Share2 />}
             <span className="max-xl:hidden">{t("action.share")}</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={onExport} aria-label={t("action.export")}>
-            <Download />
-            <span className="max-xl:hidden">{t("action.export")}</span>
-          </Button>
+          <ExportMenu onExport={onExport} busy={exportBusy} />
           <Divider className="mx-1" />
           <Tip label={t("action.myDesigns")}>
             <Button variant="ghost" size="sm" asChild>
@@ -359,12 +360,7 @@ export function StudioTopBar({
 
       {readOnly && (
         <div className="flex items-center gap-1">
-          <Tip label={t("action.export")}>
-            <Button variant="ghost" size="sm" onClick={onExport} aria-label={t("action.export")} className="max-xl:w-9 max-xl:px-0">
-              <Download />
-              <span className="max-xl:hidden">{t("action.export")}</span>
-            </Button>
-          </Tip>
+          <ExportMenu onExport={onExport} busy={exportBusy} compact />
         </div>
       )}
       {prefs}
@@ -410,10 +406,7 @@ export function StudioTopBar({
               {sharing ? <Loader2 className="me-2 size-4 animate-spin" /> : <Share2 className="me-2 size-4" />}
               {t("action.share")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onExport}>
-              <Download className="me-2 size-4" />
-              {t("action.export")}
-            </DropdownMenuItem>
+            <ExportSubMenu onExport={onExport} busy={exportBusy} />
             <DropdownMenuItem asChild>
               <Link href="/studio/designs">
                 <FolderOpen className="me-2 size-4" />
