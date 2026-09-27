@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  shareUrl,
+  sharedCopyName,
+  whatsappShareHref,
   authDecision,
   designHash,
   designToInput,
@@ -177,5 +180,32 @@ describe("authDecision", () => {
     expect(authDecision("unknown", false)).toBe("check");
     expect(authDecision("unreachable", true)).toBe("check");
     expect(authDecision("authenticated", false)).toBe("check");
+  });
+});
+
+describe("share links (task 15)", () => {
+  it("builds the public page URL from the origin and token", () => {
+    expect(shareUrl("https://montralift.com", "AbC_12-xyzAbC_12-xyzAb")).toBe(
+      "https://montralift.com/studio/shared/AbC_12-xyzAbC_12-xyzAb",
+    );
+    expect(shareUrl("http://localhost:3014/", "tok")).toBe("http://localhost:3014/studio/shared/tok");
+  });
+
+  it("encodes the whole WhatsApp text, link included", () => {
+    const href = whatsappShareHref("بص: https://montralift.com/studio/shared/a?b=1&c");
+    expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+    expect(decodeURIComponent(href.slice("https://wa.me/?text=".length))).toBe(
+      "بص: https://montralift.com/studio/shared/a?b=1&c",
+    );
+    expect(href).not.toContain("&c");
+  });
+
+  it("names the visitor's copy after the shared design, within 120 chars", () => {
+    expect(sharedCopyName("Villa", "Untitled", " (copy)")).toBe("Villa (copy)");
+    expect(sharedCopyName("  ", "Untitled", " (copy)")).toBe("Untitled (copy)");
+    expect(sharedCopyName(null, "Untitled", " (copy)")).toBe("Untitled (copy)");
+    const long = sharedCopyName("x".repeat(200), "Untitled", " (copy)");
+    expect(long.length).toBe(120);
+    expect(long.endsWith(" (copy)")).toBe(true);
   });
 });

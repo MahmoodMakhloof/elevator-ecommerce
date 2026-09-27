@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Eye } from "lucide-react";
+import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { Cabin3DHandle } from "@/components/cabin/Cabin3DView";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
@@ -14,11 +16,16 @@ import { ToolRail } from "./ToolRail";
 import { MontraMark } from "@/components/brand/MontraLogo";
 import { useStoresHydrated } from "./useStoresHydrated";
 import { AuthGateDialog } from "./AuthGateDialog";
-import { useStudioActions } from "./useStudioActions";
+import { ShareDialog } from "./ShareDialog";
+import { useStudioActions, type SharedLink } from "./useStudioActions";
 
 export interface StudioShellProps {
-  /** A shared design: view only — no tools, no inspector, no editing. */
+  /** A shared design: view only — no tools, no inspector, no editing, no price. */
   readOnly?: boolean;
+  /** Read-only only: turns the shared design into the visitor's own copy. */
+  onOpenCopy?: () => void;
+  /** Where the sign-in gate returns to (default: the studio). */
+  gateBackTo?: string;
 }
 
 /** True when a key press belongs to a text field, not to the studio. */
@@ -49,7 +56,7 @@ function Bone({ className }: { className?: string }) {
 }
 
 /** The shell's layout with no persisted values: what the server sends. */
-function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
+export function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground" aria-busy="true">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 lg:px-4">
@@ -74,15 +81,36 @@ function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
             ))}
           </div>
         )}
-        <div className="order-1 h-[55vh] shrink-0 bg-surface lg:order-none lg:h-auto" />
+        <div className={cn("order-1 bg-surface lg:order-none lg:h-auto", readOnly ? "flex-1" : "h-[55vh] shrink-0")} />
         {!readOnly && <div className="order-3 flex-1 bg-card lg:order-none lg:border-s lg:border-border" />}
       </div>
     </div>
   );
 }
 
-function StudioWorkspace({ readOnly = false }: StudioShellProps) {
+/** The shared view's notice: what this is, and how to make it your own. */
+function SharedBanner() {
+  const t = useStudioText();
+  const name = useCabinDesignStore((s) => s.designName);
+  return (
+    <div
+      role="status"
+      className="flex shrink-0 items-center gap-2.5 border-b border-border bg-surface px-3 py-2 text-sm lg:px-4"
+    >
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-electric/10 text-electric">
+        <Eye className="size-3.5" aria-hidden />
+      </span>
+      <span className="shrink-0 font-semibold text-foreground">{t("shared.banner")}</span>
+      {/* Below lg the top bar has no room for the name, so the banner carries it. */}
+      <span className="min-w-0 truncate text-muted-foreground lg:hidden">{name || t("design.untitled")}</span>
+      <span className="truncate text-muted-foreground max-lg:hidden">{t("shared.bannerHint")}</span>
+    </div>
+  );
+}
+
+function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShellProps) {
   const view3d = useRef<Cabin3DHandle>(null);
+  const [shareLink, setShareLink] = useState<SharedLink | null>(null);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const onboarded = useStudioUiStore((s) => s.onboarded);
   const showStart = !readOnly && !pro && !onboarded;
@@ -134,10 +162,14 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
         readOnly={readOnly}
         onSave={() => void save()}
         saving={actions.saving}
-        onShare={() => void actions.share()}
+        sharing={actions.sharing}
+        onShare={() => void actions.share().then((link) => link && setShareLink(link))}
+        onOpenCopy={onOpenCopy}
         // The continuation runs once signed in, even after a pending session check.
         onExport={() => requireAuth("export", openExport)}
       />
+
+      {readOnly && <SharedBanner />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
@@ -153,7 +185,11 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
           <StudioCanvas
             viewRef={view3d}
             readOnly={readOnly}
-            className="order-1 h-[55vh] shrink-0 lg:order-none lg:h-auto lg:min-h-0"
+            className={cn(
+              "order-1 lg:order-none lg:h-auto lg:min-h-0",
+              // Nothing follows the canvas in a shared view: let it fill the screen.
+              readOnly ? "min-h-[320px] flex-1" : "h-[55vh] shrink-0",
+            )}
           />
           {!readOnly && (
             <Inspector className="order-3 lg:order-none lg:min-h-0 lg:overflow-y-auto lg:border-s lg:border-border" />
@@ -164,7 +200,13 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
 
       {pro && !readOnly && <StatusBar />}
 
-      <AuthGateDialog open={actions.gate.open} reason={actions.gate.reason} onClose={actions.gate.close} />
+      <AuthGateDialog
+        open={actions.gate.open}
+        reason={actions.gate.reason}
+        onClose={actions.gate.close}
+        backTo={gateBackTo}
+      />
+      {!readOnly && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}
     </div>
   );
 }

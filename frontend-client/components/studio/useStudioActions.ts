@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
-import { authDecision, designHash, errorStatus, isStaleDesignError } from "@/lib/cabin/saved-designs";
+import { authDecision, designHash, errorStatus, isStaleDesignError, shareUrl } from "@/lib/cabin/saved-designs";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -14,8 +14,12 @@ export type GateReason = "save" | "share" | "export";
 export interface StudioActions {
   /** Saves the design to the customer's account: creates it once, then updates it. */
   save(): Promise<void>;
-  /** Task 15 turns this into a share link; until then it only gates and returns null. */
-  share(): Promise<string | null>;
+  /**
+   * Saves first when the design was never saved or changed since, then turns
+   * on its share link. Null when signed out (the gate opens) or anything failed
+   * (a toast says why).
+   */
+  share(): Promise<SharedLink | null>;
   /**
    * True when the visitor is signed in (and runs `onAllowed`). A known
    * signed-out visitor gets the login gate and false. If the session has not
@@ -26,6 +30,14 @@ export interface StudioActions {
   gate: { open: boolean; reason: GateReason; close(): void };
   /** A save is in flight (additive: lets the top bar show progress and ignore double clicks). */
   saving: boolean;
+  /** A share (save + link) is in flight. */
+  sharing: boolean;
+}
+
+/** A design's public link, and which saved design it belongs to (for Stop sharing). */
+export interface SharedLink {
+  url: string;
+  designId: string;
 }
 
 /** Studio notices sit bottom-centre, clear of the top bar's price and Order. */
@@ -46,6 +58,8 @@ export function useStudioActions(): StudioActions {
   const [gateOpen, setGateOpen] = useState(false);
   const [reason, setReason] = useState<GateReason>("save");
   const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const sharingRef = useRef(false);
   const inflight = useRef<Promise<void> | null>(null);
 
   // Know who is here before the first click, so the gate never flashes for a
@@ -156,12 +170,50 @@ export function useStudioActions(): StudioActions {
     return run;
   }, [runSave]);
 
-  const share = useCallback(async (): Promise<string | null> => {
-    if (!(await ensureAuth("share"))) return null;
-    return null; // Task 15: save if needed, then create the share link.
-  }, [ensureAuth]);
+  const share = useCallback(async (): Promise<SharedLink | null> => {
+    if (sharingRef.current) return null;
+    sharingRef.current = true;
+    setSharing(true);
+    try {
+      if (!(await ensureAuth("share"))) return null;
+
+      // The link shows what is saved, so save first when that isn't what's on screen.
+      const before = useCabinDesignStore.getState();
+      const hash = currentDesignHash();
+      if (!before.savedDesignId || before.savedHash !== hash) {
+        const epoch = before.designEpoch;
+        await save();
+        // A save already in flight when Share was pressed sent an older state: save once more.
+        const mid = useCabinDesignStore.getState();
+        const savedSomething = mid.savedHash !== before.savedHash; // false: that save failed
+        if (mid.designEpoch === epoch && savedSomething && mid.savedHash !== hash) await save();
+        const after = useCabinDesignStore.getState();
+        // The save failed (its toast already said why), or another design took over meanwhile.
+        const upToDate = after.savedHash === hash || after.savedHash === currentDesignHash();
+        if (after.designEpoch !== epoch || !after.savedDesignId || !upToDate) return null;
+      }
+
+      const designId = useCabinDesignStore.getState().savedDesignId!;
+      try {
+        const { token } = await apiClient.shareCabinDesign(designId);
+        return { url: shareUrl(window.location.origin, token), designId };
+      } catch (err) {
+        const status = errorStatus(err);
+        if (status === 401) {
+          void useAuthStore.getState().fetchUser();
+          openGate("share");
+        } else {
+          toast.error(t(status ? "share.failed" : "save.offline"), AT);
+        }
+        return null;
+      }
+    } finally {
+      sharingRef.current = false;
+      setSharing(false);
+    }
+  }, [ensureAuth, openGate, save, t]);
 
   const close = useCallback(() => setGateOpen(false), []);
 
-  return { save, share, requireAuth, gate: { open: gateOpen, reason, close }, saving };
+  return { save, share, requireAuth, gate: { open: gateOpen, reason, close }, saving, sharing };
 }

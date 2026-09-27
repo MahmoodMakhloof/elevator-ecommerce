@@ -130,3 +130,19 @@ export function authDecision(
   if (sessionState === "anonymous") return "gate";
   return "check";
 }
+
+/** The public page a share token opens. */
+export function shareUrl(origin: string, token: string): string {
+  return `${origin.replace(/\/+$/, "")}/studio/shared/${encodeURIComponent(token)}`;
+}
+
+/** A WhatsApp "send to…" link carrying `text` (the link is inside the text). */
+export function whatsappShareHref(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+/** Name for a shared design opened as the visitor's own copy (kept within the 120-char name limit). */
+export function sharedCopyName(name: string | null | undefined, untitled: string, suffix: string): string {
+  const base = name?.trim() || untitled;
+  return `${base.slice(0, Math.max(0, 120 - suffix.length))}${suffix}`;
+}

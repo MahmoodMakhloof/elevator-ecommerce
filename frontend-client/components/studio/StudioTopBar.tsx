@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  Copy,
   Download,
   Ellipsis,
   FolderOpen,
@@ -48,7 +49,11 @@ export interface StudioTopBarProps {
   /** A save is in flight. */
   saving?: boolean;
   onShare?: () => void;
+  /** A share link is being made (the design may be saving first). */
+  sharing?: boolean;
   onExport?: () => void;
+  /** Read-only (shared view): open the shared design as the visitor's own copy. */
+  onOpenCopy?: () => void;
 }
 
 const noop = () => {};
@@ -71,7 +76,9 @@ export function StudioTopBar({
   onSave = noop,
   saving = false,
   onShare = noop,
+  sharing = false,
   onExport = noop,
+  onOpenCopy = noop,
 }: StudioTopBarProps) {
   const t = useStudioText();
   const { locale, setLocale } = useI18n();
@@ -330,8 +337,8 @@ export function StudioTopBar({
       {!readOnly && (
         <div className="hidden items-center gap-1 lg:flex">
           {saveButton}
-          <Button variant="ghost" size="sm" onClick={onShare} aria-label={t("action.share")}>
-            <Share2 />
+          <Button variant="ghost" size="sm" onClick={onShare} disabled={sharing} aria-label={t("action.share")}>
+            {sharing ? <Loader2 className="animate-spin" /> : <Share2 />}
             <span className="max-xl:hidden">{t("action.share")}</span>
           </Button>
           <Button variant="ghost" size="sm" onClick={onExport} aria-label={t("action.export")}>
@@ -350,9 +357,27 @@ export function StudioTopBar({
         </div>
       )}
 
+      {readOnly && (
+        <div className="flex items-center gap-1">
+          <Tip label={t("action.export")}>
+            <Button variant="ghost" size="sm" onClick={onExport} aria-label={t("action.export")} className="max-xl:w-9 max-xl:px-0">
+              <Download />
+              <span className="max-xl:hidden">{t("action.export")}</span>
+            </Button>
+          </Tip>
+        </div>
+      )}
       {prefs}
-      {price}
+      {/* A shared design is shown without a price: the payload has none. */}
+      {!readOnly && price}
       {!readOnly && <div className="hidden lg:block">{order}</div>}
+      {readOnly && (
+        <Button variant="electric" size="sm" onClick={onOpenCopy}>
+          <Copy className="max-sm:hidden" />
+          <span className="sm:hidden">{t("shared.openCopyShort")}</span>
+          <span className="max-sm:hidden">{t("shared.openCopy")}</span>
+        </Button>
+      )}
 
       {!readOnly && (
         <DropdownMenu>
@@ -381,8 +406,8 @@ export function StudioTopBar({
               {saved ? <Check className="me-2 size-4 text-success" /> : <Save className="me-2 size-4" />}
               {t(saving ? "action.saving" : saved ? "action.saved" : "action.save")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onShare}>
-              <Share2 className="me-2 size-4" />
+            <DropdownMenuItem onSelect={onShare} disabled={sharing}>
+              {sharing ? <Loader2 className="me-2 size-4 animate-spin" /> : <Share2 className="me-2 size-4" />}
               {t("action.share")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={onExport}>

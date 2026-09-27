@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Boxes, Copy, FolderOpen, Loader2, Plus, Trash2 } from "lucide-react";
+import { Boxes, Copy, FolderOpen, Link2, Loader2, Plus, Share2, Trash2 } from "lucide-react";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { ShareDialog } from "@/components/studio/ShareDialog";
 import { Tip } from "@/components/studio/Tip";
 import { ELEVATOR_TYPES, fill } from "@/components/studio/tools";
-import { currentDesignHash } from "@/components/studio/useStudioActions";
+import { currentDesignHash, type SharedLink } from "@/components/studio/useStudioActions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,7 +30,7 @@ import { useRequireAuth } from "@/hooks/use-require-auth";
 import { apiClient } from "@/lib/api/client";
 import { planSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
-import { designToInput, errorStatus, hasUnsavedWork, relativeTime } from "@/lib/cabin/saved-designs";
+import { designToInput, errorStatus, hasUnsavedWork, relativeTime, shareUrl } from "@/lib/cabin/saved-designs";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { CabinDesign } from "@/lib/cabin/types";
 import { useI18n } from "@/lib/i18n";
@@ -79,6 +80,9 @@ export default function DesignsClient() {
   const [confirm, setConfirm] = useState<CabinDesign | null>(null);
   /** An Open / New design waiting on "discard unsaved changes?". */
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const [shareLink, setShareLink] = useState<SharedLink | null>(null);
+  /** Id of the design whose link is being made (its Share button spins, not Open). */
+  const [sharingId, setSharingId] = useState<string | null>(null);
 
   /** Runs `action` now, or after the customer agrees to drop the studio's unsaved work. */
   const guarded = (action: () => void) => {
@@ -152,6 +156,21 @@ export default function DesignsClient() {
     } catch {
       toast.error(t("designs.duplicateFailed"));
     } finally {
+      setBusy(null);
+    }
+  };
+
+  const share = async (design: CabinDesign) => {
+    setBusy(design.id);
+    setSharingId(design.id);
+    try {
+      const { token } = await apiClient.shareCabinDesign(design.id);
+      setDesigns((list) => list.map((d) => (d.id === design.id ? { ...d, shareToken: token } : d)));
+      setShareLink({ url: shareUrl(window.location.origin, token), designId: design.id });
+    } catch {
+      toast.error(t("share.failed"));
+    } finally {
+      setSharingId(null);
       setBusy(null);
     }
   };
@@ -253,9 +272,17 @@ export default function DesignsClient() {
                       <h2 className={design.name?.trim() ? "min-w-0 truncate font-semibold" : "min-w-0 truncate font-semibold text-muted-foreground"}>
                         {name}
                       </h2>
-                      <Badge variant={ordered ? "success" : "secondary"} className="shrink-0">
-                        {t(`designs.status.${design.status}` as StudioKey)}
-                      </Badge>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {design.shareToken && (
+                          <Badge variant="outline" className="gap-1 text-electric">
+                            <Link2 className="size-3" aria-hidden />
+                            {t("designs.shared")}
+                          </Badge>
+                        )}
+                        <Badge variant={ordered ? "success" : "secondary"}>
+                          {t(`designs.status.${design.status}` as StudioKey)}
+                        </Badge>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
@@ -275,13 +302,25 @@ export default function DesignsClient() {
 
                     <div className="mt-auto flex items-center gap-2 pt-1">
                       <Button size="sm" variant="default" onClick={() => guarded(() => void open(design))} disabled={!!busy} className="flex-1">
-                        {working ? <Loader2 className="animate-spin" /> : <FolderOpen />}
+                        {working && sharingId !== design.id ? <Loader2 className="animate-spin" /> : <FolderOpen />}
                         {t("designs.open")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => void duplicate(design)} disabled={!!busy}>
                         <Copy />
                         {t("designs.duplicate")}
                       </Button>
+                      <Tip label={t("designs.share")}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-9 px-0"
+                          aria-label={`${t("designs.share")}: ${name}`}
+                          disabled={!!busy}
+                          onClick={() => void share(design)}
+                        >
+                          {sharingId === design.id ? <Loader2 className="animate-spin" /> : <Share2 />}
+                        </Button>
+                      </Tip>
                       <Tip label={ordered ? t("designs.orderedHint") : t("designs.delete")} align="end">
                         <Button
                           size="sm"
@@ -302,6 +341,12 @@ export default function DesignsClient() {
           })}
         </div>
       )}
+
+      <ShareDialog
+        link={shareLink}
+        onClose={() => setShareLink(null)}
+        onStopped={(id) => setDesigns((list) => list.map((d) => (d.id === id ? { ...d, shareToken: null } : d)))}
+      />
 
       <Dialog open={!!pending} onOpenChange={(v) => !v && setPending(null)}>
         <DialogContent className="max-w-sm">

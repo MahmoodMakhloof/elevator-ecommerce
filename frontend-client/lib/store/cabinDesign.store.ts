@@ -162,6 +162,30 @@ let quoteRun = 0;
  */
 let pendingOptionIds: string[] | null = null;
 
+/** What is written to localStorage: the design, never server truth or history. */
+function persistedSlice(s: CabinDesignState) {
+  return {
+    modelId: s.modelId,
+    elevatorType: s.elevatorType,
+    ratedLoadKg: s.ratedLoadKg,
+    designName: s.designName,
+    savedDesignId: s.savedDesignId,
+    savedHash: s.savedHash,
+    edited: s.edited,
+    dimensions: s.dimensions,
+    doors: s.doors,
+    selections: s.selections,
+    cop: s.cop,
+  };
+}
+type PersistedDesign = ReturnType<typeof persistedSlice>;
+
+/**
+ * The visitor's own design, set aside while a shared design is previewed
+ * (`sharedPreview`). Module state, like the quote timer: never persisted.
+ */
+let previewStash: PersistedDesign | null = null;
+
 /** Everything undo/redo restores. */
 export type DesignSnapshot = Pick<
   CabinDesignState,
@@ -237,6 +261,13 @@ interface CabinDesignState {
   armedWall: WallId | null;
   selectedDoorId: string | null;
 
+  /**
+   * A shared design (read-only link) is on show in place of the visitor's own.
+   * While true, persistence is frozen on the visitor's design as it was when
+   * the preview began (see `partialize`) and no price is fetched. Not persisted,
+   * so a reload always comes back to the visitor's own design.
+   */
+  sharedPreview: boolean;
   /** Undo stack, oldest first. Not persisted. */
   past: DesignSnapshot[];
   /** Redo stack, most recently undone last. Not persisted. */
@@ -257,6 +288,12 @@ interface CabinDesignState {
   applyModel: (model: CabinModel, opts?: { finishesOnly?: boolean }) => void;
   applySizePreset: (preset: SizePreset) => void;
   loadDesign: (d: LoadDesignInput) => void;
+  /** Shows a shared design without touching the visitor's persisted one. */
+  beginSharedPreview: (d: LoadDesignInput) => void;
+  /** Puts the visitor's own design back; a no-op outside a preview. */
+  endSharedPreview: () => void;
+  /** The shared design becomes the visitor's working design: a new, unsaved copy named `name`. */
+  adoptSharedPreview: (name: string) => void;
   startFromScratch: () => void;
   setDimensions: (patch: Partial<Dimensions>) => void;
   armWall: (wall: WallId | null) => void;
@@ -372,6 +409,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
         armedWall: null,
         selectedDoorId: null,
+        sharedPreview: false,
 
         past: [],
         future: [],
@@ -635,6 +673,55 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             quoteLoading: false,
             armedWall: null,
             selectedDoorId: null,
+            past: [],
+            future: [],
+          });
+          settle();
+        },
+
+        beginSharedPreview: (d) => {
+          // A second shared link opened mid-preview keeps the original stash:
+          // the stash must always be the visitor's own design.
+          if (!get().sharedPreview) {
+            previewStash = persistedSlice(get());
+            set({ sharedPreview: true });
+          }
+          get().loadDesign({ ...d, id: null });
+        },
+
+        endSharedPreview: () => {
+          if (!get().sharedPreview) return;
+          const stash = previewStash;
+          previewStash = null;
+          if (quoteTimer) clearTimeout(quoteTimer);
+          quoteRun += 1;
+          pendingOptionIds = null;
+          set({
+            ...(stash ?? {}),
+            sharedPreview: false,
+            designEpoch: get().designEpoch + 1,
+            quote: null,
+            quoteError: null,
+            quoteLoading: false,
+            armedWall: null,
+            selectedDoorId: null,
+            past: [],
+            future: [],
+          });
+          if (get().catalog) settle();
+        },
+
+        adoptSharedPreview: (name) => {
+          if (!get().sharedPreview) return;
+          previewStash = null;
+          set({
+            sharedPreview: false,
+            designName: name,
+            savedDesignId: null,
+            savedHash: null,
+            // A copy nobody saved yet is real work: "discard changes?" must guard it.
+            edited: true,
+            designEpoch: get().designEpoch + 1,
             past: [],
             future: [],
           });
@@ -979,6 +1066,11 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         scheduleQuote: () => {
           if (quoteTimer) clearTimeout(quoteTimer);
           quoteRun += 1;
+          // A shared design is shown without a price.
+          if (get().sharedPreview) {
+            set({ quote: null, quoteError: null, quoteLoading: false });
+            return;
+          }
           set({
             quote: null,
             quoteError: null,
@@ -992,7 +1084,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
         refreshQuote: async () => {
           const { ok } = get().validate();
-          if (!ok) {
+          if (!ok || get().sharedPreview) {
             set({ quote: null, quoteError: null, quoteLoading: false });
             return;
           }
@@ -1083,19 +1175,10 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       })),
       // The catalog and the quote are server truth — persisting either would show
       // a stale price after a catalog or price-book change. History is per session.
-      partialize: (s) => ({
-        modelId: s.modelId,
-        elevatorType: s.elevatorType,
-        ratedLoadKg: s.ratedLoadKg,
-        designName: s.designName,
-        savedDesignId: s.savedDesignId,
-        savedHash: s.savedHash,
-        edited: s.edited,
-        dimensions: s.dimensions,
-        doors: s.doors,
-        selections: s.selections,
-        cop: s.cop,
-      }),
+      // While a shared design is on show, storage keeps the visitor's own design
+      // (the stash): a reload or crash mid-preview can never replace it.
+      partialize: (s) =>
+        s.sharedPreview && previewStash ? previewStash : persistedSlice(s),
       // v1 designs predate elevator types: every one of them was a passenger lift.
       migrate: (persisted, version) =>
         (version < 2

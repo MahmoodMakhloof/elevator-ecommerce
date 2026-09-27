@@ -20,8 +20,6 @@ const BENEFITS: Array<{ reason: GateReason; icon: typeof Check; key: StudioKey }
   { reason: "export", icon: Download, key: "gate.benefit.export" },
 ];
 
-/** Where sign-in and sign-up send the visitor back to. The design itself is kept in local storage. */
-const BACK_TO = encodeURIComponent("/studio");
 
 /**
  * Shown when a signed-out visitor tries to save, share or export. Designing
@@ -31,12 +29,16 @@ export function AuthGateDialog({
   open,
   reason,
   onClose,
+  backTo = "/studio",
 }: {
   open: boolean;
   reason: GateReason;
   onClose: () => void;
+  /** Where sign-in and sign-up send the visitor back to. The design itself is kept in local storage. */
+  backTo?: string;
 }) {
   const t = useStudioText();
+  const BACK_TO = encodeURIComponent(backTo);
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-md">
