@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { designHash, designToInput, isStaleDesignError, relativeTime } from "./saved-designs";
+import {
+  authDecision,
+  designHash,
+  designToInput,
+  hasUnsavedWork,
+  isStaleDesignError,
+  relativeTime,
+} from "./saved-designs";
 import type { CabinDesign, CabinDesignInput } from "./types";
 
 const input: CabinDesignInput = {
@@ -141,5 +148,34 @@ describe("relativeTime", () => {
   it("is empty for a missing or broken date", () => {
     expect(relativeTime(undefined, "en", now)).toBe("");
     expect(relativeTime("nope", "en", now)).toBe("");
+  });
+});
+
+
+describe("hasUnsavedWork", () => {
+  it("compares hashes for a saved design", () => {
+    expect(hasUnsavedWork({ savedHash: "a", currentHash: "a", edited: true, designName: "x" })).toBe(false);
+    expect(hasUnsavedWork({ savedHash: "a", currentHash: "b", edited: false, designName: "" })).toBe(true);
+  });
+  it("an untouched, unnamed, never-saved design has nothing to lose", () => {
+    expect(hasUnsavedWork({ savedHash: null, currentHash: "z", edited: false, designName: "  " })).toBe(false);
+  });
+  it("a never-saved design with edits or a name does", () => {
+    expect(hasUnsavedWork({ savedHash: null, currentHash: "z", edited: true, designName: "" })).toBe(true);
+    expect(hasUnsavedWork({ savedHash: null, currentHash: "z", edited: false, designName: "Villa" })).toBe(true);
+  });
+});
+
+describe("authDecision", () => {
+  it("allows a signed-in customer", () => {
+    expect(authDecision("authenticated", true)).toBe("allow");
+  });
+  it("gates a known signed-out visitor straight away", () => {
+    expect(authDecision("anonymous", false)).toBe("gate");
+  });
+  it("checks first when the session is unknown or unreachable (never gates prematurely)", () => {
+    expect(authDecision("unknown", false)).toBe("check");
+    expect(authDecision("unreachable", true)).toBe("check");
+    expect(authDecision("authenticated", false)).toBe("check");
   });
 });

@@ -103,3 +103,30 @@ export function relativeTime(iso: string | undefined, locale: "ar" | "en", now =
   }
   return rtf.format(0, "second");
 }
+
+/**
+ * Whether replacing the studio's design would throw work away: a saved design
+ * that changed since its save, or a never-saved one the customer edited or named.
+ */
+export function hasUnsavedWork(s: {
+  savedHash: string | null;
+  currentHash: string;
+  edited: boolean;
+  designName: string;
+}): boolean {
+  if (s.savedHash) return s.savedHash !== s.currentHash;
+  return s.edited || s.designName.trim() !== "";
+}
+
+/**
+ * What a gated action does now: go ahead, show the login gate, or first ask
+ * the server who this is (session not checked yet, or the check failed).
+ */
+export function authDecision(
+  sessionState: "unknown" | "authenticated" | "anonymous" | "unreachable",
+  hasUser: boolean,
+): "allow" | "gate" | "check" {
+  if (sessionState === "authenticated" && hasUser) return "allow";
+  if (sessionState === "anonymous") return "gate";
+  return "check";
+}

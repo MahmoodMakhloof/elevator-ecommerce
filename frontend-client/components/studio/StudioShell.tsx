@@ -88,6 +88,8 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
   const showStart = !readOnly && !pro && !onboarded;
   const actions = useStudioActions();
   const { save, requireAuth } = actions;
+  /** Task 16 replaces this with opening the export menu. */
+  const openExport = () => {};
   const saveRef = useRef(save);
   useEffect(() => {
     saveRef.current = save;
@@ -106,9 +108,10 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
       if (key === "s" && !e.shiftKey) {
-        // Save to the account instead of the browser's "save page".
+        // Save to the account instead of the browser's "save page" — but not
+        // from behind the start screen, where there is nothing to save yet.
         e.preventDefault();
-        void saveRef.current();
+        if (!showStart) void saveRef.current();
         return;
       }
       if (isTyping(e.target)) return;
@@ -123,7 +126,7 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readOnly]);
+  }, [readOnly, showStart]);
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground">
@@ -132,8 +135,8 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
         onSave={() => void save()}
         saving={actions.saving}
         onShare={() => void actions.share()}
-        // Task 16 opens the export menu once the visitor is signed in.
-        onExport={() => requireAuth("export")}
+        // The continuation runs once signed in, even after a pending session check.
+        onExport={() => requireAuth("export", openExport)}
       />
 
       <div className="relative flex min-h-0 flex-1 flex-col">

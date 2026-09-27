@@ -29,7 +29,7 @@ import { useRequireAuth } from "@/hooks/use-require-auth";
 import { apiClient } from "@/lib/api/client";
 import { planSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
-import { designToInput, relativeTime } from "@/lib/cabin/saved-designs";
+import { designToInput, errorStatus, hasUnsavedWork, relativeTime } from "@/lib/cabin/saved-designs";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { CabinDesign } from "@/lib/cabin/types";
 import { useI18n } from "@/lib/i18n";
@@ -72,18 +72,34 @@ export default function DesignsClient() {
 
   const [designs, setDesigns] = useState<CabinDesign[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  /** Why the list could not load: a non-customer account (403) or anything else. */
+  const [error, setError] = useState<false | "forbidden" | "failed">(false);
   /** Id of the design an action is running on (open / duplicate / delete). */
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<CabinDesign | null>(null);
+  /** An Open / New design waiting on "discard unsaved changes?". */
+  const [pending, setPending] = useState<(() => void) | null>(null);
+
+  /** Runs `action` now, or after the customer agrees to drop the studio's unsaved work. */
+  const guarded = (action: () => void) => {
+    const s = useCabinDesignStore.getState();
+    const unsaved = hasUnsavedWork({
+      savedHash: s.savedHash,
+      currentHash: currentDesignHash(),
+      edited: s.edited,
+      designName: s.designName,
+    });
+    if (unsaved) setPending(() => action);
+    else action();
+  };
 
   const load = async () => {
     setLoading(true);
     setError(false);
     try {
       setDesigns((await apiClient.listCabinDesigns()) ?? []);
-    } catch {
-      setError(true);
+    } catch (err) {
+      setError(errorStatus(err) === 403 ? "forbidden" : "failed");
     } finally {
       setLoading(false);
     }
@@ -111,6 +127,12 @@ export default function DesignsClient() {
       store.catalog ? null : store.loadCatalog(),
       store.profiles ? null : store.loadProfiles(),
     ]);
+    if (!useCabinDesignStore.getState().catalog) {
+      // Without the catalog the picks can't be placed; keep their current design and stay.
+      toast.error(t("designs.openFailed"));
+      setBusy(null);
+      return;
+    }
     store.loadDesign({ ...design, optionIds: (design.selections ?? []).map((s) => s.optionId) });
     // An ordered design keeps its id too: saving it again makes a new draft.
     useCabinDesignStore.getState().markSaved(design.id, currentDesignHash());
@@ -162,7 +184,7 @@ export default function DesignsClient() {
       title={t("designs.title")}
       description={t("designs.description")}
       actions={
-        <Button variant="electric" onClick={newDesign}>
+        <Button variant="electric" onClick={() => guarded(newDesign)}>
           <Plus className="size-4" />
           {t("designs.new")}
         </Button>
@@ -184,6 +206,8 @@ export default function DesignsClient() {
 
       {loading ? (
         <GridSkeleton />
+      ) : error === "forbidden" ? (
+        <ErrorState title={t("designs.customerOnly")} description={t("designs.customerOnlyHint")} />
       ) : error ? (
         <ErrorState title={t("designs.loadFailed")} description={t("designs.loadFailedHint")} onRetry={load} />
       ) : designs.length === 0 ? (
@@ -192,7 +216,7 @@ export default function DesignsClient() {
           title={t("designs.empty")}
           description={t("designs.emptyHint")}
           action={
-            <Button variant="electric" onClick={newDesign}>
+            <Button variant="electric" onClick={() => guarded(newDesign)}>
               <Plus className="size-4" />
               {t("designs.new")}
             </Button>
@@ -216,7 +240,7 @@ export default function DesignsClient() {
                 <Card className="flex h-full flex-col overflow-hidden">
                   <button
                     type="button"
-                    onClick={() => void open(design)}
+                    onClick={() => guarded(() => void open(design))}
                     disabled={!!busy}
                     className="group block text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     aria-label={`${t("designs.open")}: ${name}`}
@@ -250,7 +274,7 @@ export default function DesignsClient() {
                     </p>
 
                     <div className="mt-auto flex items-center gap-2 pt-1">
-                      <Button size="sm" variant="default" onClick={() => void open(design)} disabled={!!busy} className="flex-1">
+                      <Button size="sm" variant="default" onClick={() => guarded(() => void open(design))} disabled={!!busy} className="flex-1">
                         {working ? <Loader2 className="animate-spin" /> : <FolderOpen />}
                         {t("designs.open")}
                       </Button>
@@ -278,6 +302,30 @@ export default function DesignsClient() {
           })}
         </div>
       )}
+
+      <Dialog open={!!pending} onOpenChange={(v) => !v && setPending(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("designs.discardTitle")}</DialogTitle>
+            <DialogDescription>{t("designs.discardBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPending(null)}>
+              {t("designs.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const run = pending;
+                setPending(null);
+                run?.();
+              }}
+            >
+              {t("designs.discardConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!confirm} onOpenChange={(v) => !v && !busy && setConfirm(null)}>
         <DialogContent className="max-w-sm">

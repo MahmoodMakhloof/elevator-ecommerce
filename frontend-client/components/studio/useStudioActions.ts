@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
-import { designHash, errorStatus, isStaleDesignError } from "@/lib/cabin/saved-designs";
+import { authDecision, designHash, errorStatus, isStaleDesignError } from "@/lib/cabin/saved-designs";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -17,11 +17,12 @@ export interface StudioActions {
   /** Task 15 turns this into a share link; until then it only gates and returns null. */
   share(): Promise<string | null>;
   /**
-   * True when the visitor is signed in. Otherwise opens the login gate and
-   * returns false. If the session has not been checked yet, it returns false,
-   * checks it, and opens the gate only when the check says signed out.
+   * True when the visitor is signed in (and runs `onAllowed`). A known
+   * signed-out visitor gets the login gate and false. If the session has not
+   * been checked yet it returns false, awaits the check, then runs `onAllowed`
+   * when signed in or opens the gate when not — so no click is lost.
    */
-  requireAuth(reason: GateReason): boolean;
+  requireAuth(reason: GateReason, onAllowed?: () => void): boolean;
   gate: { open: boolean; reason: GateReason; close(): void };
   /** A save is in flight (additive: lets the top bar show progress and ignore double clicks). */
   saving: boolean;
@@ -62,8 +63,9 @@ export function useStudioActions(): StudioActions {
   const ensureAuth = useCallback(
     async (r: GateReason): Promise<boolean> => {
       const auth = useAuthStore.getState();
-      if (auth.sessionState === "authenticated" && auth.user) return true;
-      if (auth.sessionState !== "anonymous") await auth.fetchUser();
+      const decision = authDecision(auth.sessionState, !!auth.user);
+      if (decision === "allow") return true;
+      if (decision === "check") await auth.fetchUser();
       const state = useAuthStore.getState().sessionState;
       if (state === "authenticated") return true;
       if (state === "unreachable") {
@@ -78,11 +80,15 @@ export function useStudioActions(): StudioActions {
   );
 
   const requireAuth = useCallback(
-    (r: GateReason): boolean => {
+    (r: GateReason, onAllowed?: () => void): boolean => {
       const auth = useAuthStore.getState();
-      if (auth.sessionState === "authenticated" && auth.user) return true;
-      if (auth.sessionState === "anonymous") openGate(r);
-      else void ensureAuth(r);
+      const decision = authDecision(auth.sessionState, !!auth.user);
+      if (decision === "allow") {
+        onAllowed?.();
+        return true;
+      }
+      if (decision === "gate") openGate(r);
+      else void ensureAuth(r).then((ok) => ok && onAllowed?.());
       return false;
     },
     [ensureAuth, openGate],
@@ -93,6 +99,7 @@ export function useStudioActions(): StudioActions {
 
     const s = useCabinDesignStore.getState();
     const startId = s.savedDesignId;
+    const startEpoch = s.designEpoch;
     const name = s.designName.trim();
     const input = s.buildInput();
     // Hash what is sent, not the store afterwards: an edit made while the
@@ -116,8 +123,9 @@ export function useStudioActions(): StudioActions {
         const created = await apiClient.createCabinDesign({ ...input, ...(name ? { name } : {}) });
         id = created.id;
       }
-      // Another design was opened (or a new one started) meanwhile: this id isn't its.
-      if (useCabinDesignStore.getState().savedDesignId !== startId) return;
+      // Another design was opened, or a new one started, meanwhile: this id isn't its.
+      const now = useCabinDesignStore.getState();
+      if (now.designEpoch !== startEpoch || now.savedDesignId !== startId) return;
       useCabinDesignStore.getState().markSaved(id, hash);
       toast.success(t(recreated ? "save.newCopy" : "save.done"), AT);
     } catch (err) {

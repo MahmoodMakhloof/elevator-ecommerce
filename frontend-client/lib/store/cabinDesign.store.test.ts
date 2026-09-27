@@ -532,3 +532,34 @@ describe("saved state (task 14)", () => {
     expect(store.getState().savedHash).toBe("h1");
   });
 });
+
+describe("design epoch and edited flag (task 14 fix)", () => {
+  it("reset, startFromScratch and loadDesign each bump the epoch; edits and undo do not", () => {
+    const e0 = store.getState().designEpoch;
+    store.getState().reset();
+    expect(store.getState().designEpoch).toBe(e0 + 1);
+    store.getState().startFromScratch();
+    expect(store.getState().designEpoch).toBe(e0 + 2);
+    store.getState().loadDesign({ widthMm: 1100, depthMm: 1400, heightMm: 2300, doorPlacements: [], optionIds: [] });
+    expect(store.getState().designEpoch).toBe(e0 + 3);
+    store.getState().setDimensions({ widthMm: 1200 });
+    store.getState().undo();
+    store.getState().markSaved("d1", "h");
+    expect(store.getState().designEpoch).toBe(e0 + 3);
+  });
+
+  it("does not persist the epoch, but persists the edited flag", () => {
+    const persisted = store.persist.getOptions().partialize!(store.getState()) as Record<string, unknown>;
+    expect(persisted).not.toHaveProperty("designEpoch");
+    expect(persisted).toHaveProperty("edited");
+  });
+
+  it("an undoable edit marks the design edited; replacing the design clears it", () => {
+    store.getState().startFromScratch();
+    expect(store.getState().edited).toBe(false);
+    store.getState().setDimensions({ widthMm: 1200 });
+    expect(store.getState().edited).toBe(true);
+    store.getState().reset();
+    expect(store.getState().edited).toBe(false);
+  });
+});

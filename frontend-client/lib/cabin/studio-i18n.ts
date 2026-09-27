@@ -250,6 +250,12 @@ const en = {
   "designs.emptyHint": "Design a cabin in the studio and press Save — it will wait for you here.",
   "designs.loadFailed": "Couldn't load your designs",
   "designs.loadFailedHint": "Check your connection and try again.",
+  "designs.customerOnly": "Saved designs are available for customer accounts",
+  "designs.customerOnlyHint": "Sign in with a customer account to see and save cabin designs.",
+  "designs.openFailed": "Couldn't load the finishes catalog, so the design can't open yet. Try again.",
+  "designs.discardTitle": "Discard unsaved changes?",
+  "designs.discardBody": "The cabin open in the studio has changes that aren't saved. Continuing replaces it.",
+  "designs.discardConfirm": "Discard and continue",
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -483,6 +489,12 @@ const ar: Record<keyof typeof en, string> = {
   "designs.emptyHint": "صمّم كابينة في الاستوديو ودوس حفظ، وهتلاقيها مستنياك هنا.",
   "designs.loadFailed": "مقدرناش نحمّل تصميماتك",
   "designs.loadFailedHint": "اتأكد من الاتصال وجرّب تاني.",
+  "designs.customerOnly": "التصميمات المحفوظة متاحة لحسابات العملاء",
+  "designs.customerOnlyHint": "ادخل بحساب عميل عشان تشوف وتحفظ تصميمات الكبائن.",
+  "designs.openFailed": "مقدرناش نحمّل كتالوج التشطيبات، فالتصميم مش هيفتح دلوقتي. جرّب تاني.",
+  "designs.discardTitle": "تلغي التعديلات اللي مش محفوظة؟",
+  "designs.discardBody": "الكابينة المفتوحة في الاستوديو فيها تعديلات مش محفوظة، ولو كمّلت هتتستبدل.",
+  "designs.discardConfirm": "ألغِ التعديلات وكمّل",
 };
 
 export type StudioKey = keyof typeof en;

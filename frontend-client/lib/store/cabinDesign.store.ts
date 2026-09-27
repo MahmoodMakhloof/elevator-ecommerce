@@ -206,6 +206,18 @@ interface CabinDesignState {
    * state reads as saved again.
    */
   savedHash: string | null;
+  /**
+   * Bumped whenever the design is replaced wholesale (reset, startFromScratch,
+   * loadDesign). A save that started under another epoch belongs to a design
+   * that is gone, so it must not mark this one saved. Not persisted, not history.
+   */
+  designEpoch: number;
+  /**
+   * True once the customer changed the design since it was started or loaded
+   * (any undoable edit). Lets "discard unsaved changes?" tell real work from
+   * an untouched fresh design. Persisted.
+   */
+  edited: boolean;
 
   dimensions: Dimensions;
   doors: DoorPlacement[];
@@ -346,6 +358,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         designName: "",
         savedDesignId: null,
         savedHash: null,
+        designEpoch: 0,
+        edited: false,
 
         dimensions: { ...DEFAULT_DIMENSIONS },
         doors: [],
@@ -609,6 +623,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             designName: d.name ?? "",
             savedDesignId: d.id ?? null,
             savedHash: null,
+            designEpoch: get().designEpoch + 1,
+            edited: false,
             modelId: d.modelId ?? null,
             dimensions,
             doors,
@@ -644,6 +660,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             designName: "",
             savedDesignId: null,
             savedHash: null,
+            designEpoch: get().designEpoch + 1,
+            edited: false,
             dimensions,
             doors,
             selections: requiredDefaults(),
@@ -890,6 +908,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             designName: "",
             savedDesignId: null,
             savedHash: null,
+            designEpoch: get().designEpoch + 1,
+            edited: false,
             dimensions: {
               widthMm: passenger.defaults.widthMm,
               depthMm: passenger.defaults.depthMm,
@@ -917,6 +937,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           set({
             past: duplicate ? past : [...past, snap].slice(-HISTORY_LIMIT),
             future: [],
+            edited: true,
           });
         },
 
@@ -1069,6 +1090,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         designName: s.designName,
         savedDesignId: s.savedDesignId,
         savedHash: s.savedHash,
+        edited: s.edited,
         dimensions: s.dimensions,
         doors: s.doors,
         selections: s.selections,

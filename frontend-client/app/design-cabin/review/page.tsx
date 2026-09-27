@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { isStaleDesignError } from "@/lib/cabin/saved-designs";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
 import { ELEVATOR_TYPES } from "@/components/studio/tools";
 import { useEngineering } from "@/components/studio/useEngineering";
@@ -114,11 +115,24 @@ function ReviewCabin() {
     }
     setSubmitting(true);
     try {
-      const design = await apiClient.createCabinDesign({
-        ...buildInput(),
-        name: designName.trim() || undefined,
-      });
-      const order = await apiClient.submitCabinDesign(design.id, { notes: notes || undefined });
+      const input = buildInput();
+      const name = designName.trim();
+      // Order the studio's saved draft rather than a duplicate of it. A design
+      // that was already ordered (400) or deleted (404) can't be — create a
+      // fresh one, as for a design that was never saved.
+      let designId: string | null = null;
+      const savedId = useCabinDesignStore.getState().savedDesignId;
+      if (savedId) {
+        try {
+          designId = (await apiClient.updateCabinDesign(savedId, { ...input, name })).id;
+        } catch (err) {
+          if (!isStaleDesignError(err)) throw err;
+        }
+      }
+      if (!designId) {
+        designId = (await apiClient.createCabinDesign({ ...input, name: name || undefined })).id;
+      }
+      const order = await apiClient.submitCabinDesign(designId, { notes: notes || undefined });
       reset();
       toast.success(L("طلبك اتسجّل", "Your order is placed"));
       router.push(`/cabin-orders/${order.id}`);
