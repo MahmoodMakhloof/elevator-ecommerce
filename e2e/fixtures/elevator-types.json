@@ -1,0 +1,297 @@
+[
+  {
+    "code": "PASSENGER",
+    "name": "Passenger lift",
+    "nameAr": "مصعد ركاب",
+    "description": "Residential and commercial buildings",
+    "descriptionAr": "المباني السكنية والتجارية",
+    "limits": {
+      "minWidthMm": 800,
+      "maxWidthMm": 2500,
+      "minDepthMm": 800,
+      "maxDepthMm": 3000,
+      "minHeightMm": 2100,
+      "maxHeightMm": 3000,
+      "maxDoors": 4,
+      "minDoorWidthMm": 700,
+      "maxDoorWidthMm": 1400,
+      "minDoorHeightMm": 2000,
+      "maxDoorHeightMm": 2700
+    },
+    "defaults": {
+      "widthMm": 1100,
+      "depthMm": 1400,
+      "heightMm": 2300,
+      "doorWidthMm": 800,
+      "doorHeightMm": 2100,
+      "opening": "CENTER",
+      "ratedLoadKg": 630
+    },
+    "openings": [
+      "CENTER",
+      "SIDE_2",
+      "SIDE_3"
+    ],
+    "loadSteps": [
+      320,
+      450,
+      630,
+      800,
+      1000,
+      1275,
+      1600,
+      2000
+    ],
+    "sizePresets": [
+      {
+        "code": "P630",
+        "name": "8 persons",
+        "nameAr": "٨ أشخاص",
+        "widthMm": 1100,
+        "depthMm": 1400,
+        "heightMm": 2300,
+        "ratedLoadKg": 630
+      },
+      {
+        "code": "P800",
+        "name": "10 persons",
+        "nameAr": "١٠ أشخاص",
+        "widthMm": 1350,
+        "depthMm": 1400,
+        "heightMm": 2300,
+        "ratedLoadKg": 800
+      },
+      {
+        "code": "P1000",
+        "name": "13 persons",
+        "nameAr": "١٣ شخصًا",
+        "widthMm": 1600,
+        "depthMm": 1400,
+        "heightMm": 2400,
+        "ratedLoadKg": 1000
+      },
+      {
+        "code": "P1275",
+        "name": "17 persons",
+        "nameAr": "١٧ شخصًا",
+        "widthMm": 2000,
+        "depthMm": 1400,
+        "heightMm": 2400,
+        "ratedLoadKg": 1275
+      }
+    ],
+    "ordersEnabled": true
+  },
+  {
+    "code": "BED",
+    "name": "Hospital / bed lift",
+    "nameAr": "مصعد مستشفى / أسرّة",
+    "description": "Deep cars for stretchers and hospital beds",
+    "descriptionAr": "كابينة عميقة للنقالات وأسرّة المستشفيات",
+    "limits": {
+      "minWidthMm": 1000,
+      "maxWidthMm": 2000,
+      "minDepthMm": 2000,
+      "maxDepthMm": 3000,
+      "minHeightMm": 2100,
+      "maxHeightMm": 3000,
+      "maxDoors": 2,
+      "minDoorWidthMm": 900,
+      "maxDoorWidthMm": 1400,
+      "minDoorHeightMm": 2000,
+      "maxDoorHeightMm": 2700
+    },
+    "defaults": {
+      "widthMm": 1200,
+      "depthMm": 2300,
+      "heightMm": 2300,
+      "doorWidthMm": 1100,
+      "doorHeightMm": 2100,
+      "opening": "SIDE_2",
+      "ratedLoadKg": 1275
+    },
+    "openings": [
+      "SIDE_2",
+      "SIDE_3",
+      "CENTER"
+    ],
+    "loadSteps": [
+      1275,
+      1600,
+      2000,
+      2500
+    ],
+    "sizePresets": [
+      {
+        "code": "B1275",
+        "name": "Standard bed",
+        "nameAr": "سرير قياسي",
+        "widthMm": 1200,
+        "depthMm": 2300,
+        "heightMm": 2300,
+        "ratedLoadKg": 1275
+      },
+      {
+        "code": "B1600",
+        "name": "Bed + attendants",
+        "nameAr": "سرير + مرافقين",
+        "widthMm": 1400,
+        "depthMm": 2400,
+        "heightMm": 2300,
+        "ratedLoadKg": 1600
+      },
+      {
+        "code": "B2000",
+        "name": "ICU bed",
+        "nameAr": "سرير عناية مركزة",
+        "widthMm": 1500,
+        "depthMm": 2700,
+        "heightMm": 2300,
+        "ratedLoadKg": 2000
+      }
+    ],
+    "ordersEnabled": true
+  },
+  {
+    "code": "FREIGHT",
+    "name": "Freight / goods lift",
+    "nameAr": "مصعد بضائع",
+    "description": "Heavy-duty cars for goods, pallets and trolleys",
+    "descriptionAr": "كابينة شديدة التحمل للبضائع والطبليات والعربات",
+    "limits": {
+      "minWidthMm": 1100,
+      "maxWidthMm": 4000,
+      "minDepthMm": 1400,
+      "maxDepthMm": 6000,
+      "minHeightMm": 2100,
+      "maxHeightMm": 3500,
+      "maxDoors": 2,
+      "minDoorWidthMm": 1000,
+      "maxDoorWidthMm": 3000,
+      "minDoorHeightMm": 2000,
+      "maxDoorHeightMm": 3200
+    },
+    "defaults": {
+      "widthMm": 1500,
+      "depthMm": 2700,
+      "heightMm": 2300,
+      "doorWidthMm": 1400,
+      "doorHeightMm": 2100,
+      "opening": "SIDE_2",
+      "ratedLoadKg": 2000
+    },
+    "openings": [
+      "SIDE_2",
+      "CENTER",
+      "VERTICAL_BIPARTING"
+    ],
+    "loadSteps": [
+      1000,
+      1600,
+      2000,
+      2500,
+      3000,
+      4000,
+      5000
+    ],
+    "sizePresets": [
+      {
+        "code": "F1600",
+        "name": "Light goods",
+        "nameAr": "بضائع خفيفة",
+        "widthMm": 1400,
+        "depthMm": 2400,
+        "heightMm": 2300,
+        "ratedLoadKg": 1600
+      },
+      {
+        "code": "F2000",
+        "name": "Pallet",
+        "nameAr": "طبليات",
+        "widthMm": 1500,
+        "depthMm": 2700,
+        "heightMm": 2300,
+        "ratedLoadKg": 2000
+      },
+      {
+        "code": "F3000",
+        "name": "Heavy goods",
+        "nameAr": "بضائع ثقيلة",
+        "widthMm": 2000,
+        "depthMm": 3000,
+        "heightMm": 2500,
+        "ratedLoadKg": 3000
+      }
+    ],
+    "ordersEnabled": true
+  },
+  {
+    "code": "HOME",
+    "name": "Home lift",
+    "nameAr": "مصعد منزلي",
+    "description": "Compact lifts for villas and private homes",
+    "descriptionAr": "مصاعد مدمجة للفيلات والمنازل الخاصة",
+    "limits": {
+      "minWidthMm": 700,
+      "maxWidthMm": 1400,
+      "minDepthMm": 700,
+      "maxDepthMm": 1600,
+      "minHeightMm": 2000,
+      "maxHeightMm": 2400,
+      "maxDoors": 3,
+      "minDoorWidthMm": 650,
+      "maxDoorWidthMm": 900,
+      "minDoorHeightMm": 1900,
+      "maxDoorHeightMm": 2200
+    },
+    "defaults": {
+      "widthMm": 1000,
+      "depthMm": 1250,
+      "heightMm": 2200,
+      "doorWidthMm": 800,
+      "doorHeightMm": 2000,
+      "opening": "SWING",
+      "ratedLoadKg": 320
+    },
+    "openings": [
+      "SWING",
+      "SIDE_2"
+    ],
+    "loadSteps": [
+      150,
+      250,
+      320,
+      400
+    ],
+    "sizePresets": [
+      {
+        "code": "H250",
+        "name": "3 persons",
+        "nameAr": "٣ أشخاص",
+        "widthMm": 900,
+        "depthMm": 1100,
+        "heightMm": 2200,
+        "ratedLoadKg": 250
+      },
+      {
+        "code": "H320",
+        "name": "4 persons",
+        "nameAr": "٤ أشخاص",
+        "widthMm": 1000,
+        "depthMm": 1250,
+        "heightMm": 2200,
+        "ratedLoadKg": 320
+      },
+      {
+        "code": "H400",
+        "name": "5 persons",
+        "nameAr": "٥ أشخاص",
+        "widthMm": 1100,
+        "depthMm": 1400,
+        "heightMm": 2200,
+        "ratedLoadKg": 400
+      }
+    ],
+    "ordersEnabled": true
+  }
+]

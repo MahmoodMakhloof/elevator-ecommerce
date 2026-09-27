@@ -1,30 +1,114 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import elevatorTypes from "../fixtures/elevator-types.json";
+
+/**
+ * Montra Cabin Studio (/studio). Every API call the studio makes is mocked, so
+ * the suite needs only the client app — no backend, no database.
+ *
+ * `fixtures/elevator-types.json` is generated from the backend's ELEVATOR_TYPES
+ * constant (backend/src/cabin/elevator-types.ts); regenerate it when that changes.
+ */
 
 const groups = [
   ["WALL_MATERIAL", ["STAINLESS_304_BRUSHED", "WOOD_VENEER_HPL"]],
   ["FLOOR_MARBLE", ["CARRARA_MARBLE", "GRANITE"]],
   ["CEILING_DESIGN", ["STAINLESS_LED_FRAME"]],
   ["DOOR_STYLE", ["CENTRE_OPENING_STAINLESS"]],
-].map(([code, options]) => ({
+].map(([code, options], g) => ({
   id: code,
   code,
   name: code,
   selectionMode: "SINGLE",
   isRequired: true,
-  options: (options as string[]).map((code) => ({
-    id: code,
-    code,
-    name: code,
+  pricingBasis: "FIXED",
+  sortOrder: g,
+  options: (options as string[]).map((option, i) => ({
+    id: option,
+    groupId: code,
+    code: option,
+    name: option,
+    sortOrder: i,
   })),
 }));
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem("preferred-locale", "en"),
+const frontDoor = (widthMm: number, opening: string) => [
+  { wall: "FRONT", offsetMm: 150, widthMm, heightMm: 2100, opening },
+];
+
+/** A reference names an option in every required group, as seeded references do. */
+const finishes = (wall: string, floor: string) =>
+  [wall, floor, "STAINLESS_LED_FRAME", "CENTRE_OPENING_STAINLESS"].map((optionId) => ({ optionId }));
+
+const models = [
+  {
+    id: "ref-passenger-classic",
+    code: "REF_PASSENGER_CLASSIC",
+    name: "Classic Residence",
+    nameAr: "ريزيدنس كلاسيك",
+    widthMm: 1100,
+    depthMm: 1400,
+    heightMm: 2300,
+    defaultDoorPlacements: frontDoor(800, "CENTER"),
+    elevatorType: "PASSENGER",
+    styleCode: "CLASSIC",
+    isFeatured: true,
+    ratedLoadKg: 630,
+    modelOptions: finishes("STAINLESS_304_BRUSHED", "CARRARA_MARBLE"),
+  },
+  {
+    id: "ref-passenger-modern",
+    code: "REF_PASSENGER_MODERN",
+    name: "Modern Tower",
+    nameAr: "تاور مودرن",
+    widthMm: 1100,
+    depthMm: 1400,
+    heightMm: 2300,
+    defaultDoorPlacements: frontDoor(800, "CENTER"),
+    elevatorType: "PASSENGER",
+    styleCode: "MODERN",
+    ratedLoadKg: 630,
+    modelOptions: finishes("WOOD_VENEER_HPL", "GRANITE"),
+  },
+  {
+    id: "ref-bed-care",
+    code: "REF_BED_CARE",
+    name: "Care Bed Lift",
+    nameAr: "مصعد أسرّة",
+    widthMm: 1200,
+    depthMm: 2300,
+    heightMm: 2300,
+    defaultDoorPlacements: frontDoor(1100, "SIDE_2"),
+    elevatorType: "BED",
+    styleCode: "HEALTHCARE",
+    ratedLoadKg: 1275,
+    modelOptions: finishes("STAINLESS_304_BRUSHED", "GRANITE"),
+  },
+];
+
+const styles = [
+  { code: "MODERN", name: "Modern", nameAr: "عصري", accent: "#3b4a6b" },
+  { code: "CLASSIC", name: "Classic", nameAr: "كلاسيكي", accent: "#7a5a3a" },
+  { code: "HEALTHCARE", name: "Healthcare", nameAr: "رعاية صحية", accent: "#4f8a8b" },
+];
+
+async function mockApi(page: Page) {
+  // Registered first, so every specific route below wins over it: anything
+  // else the page asks the API for is simply not found.
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ status: 404, json: { message: "Not mocked" } }),
   );
-  await page.route("**/cabin/catalog", (route) =>
-    route.fulfill({ json: { groups } }),
+  await page.route("**/auth/me", (route) =>
+    route.fulfill({ status: 401, json: { message: "Unauthorized" } }),
   );
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups } }));
+  await page.route("**/cabin/elevator-types", (route) => route.fulfill({ json: elevatorTypes }));
+  await page.route("**/cabin/styles", (route) => route.fulfill({ json: styles }));
+  await page.route("**/cabin/models*", (route) => {
+    const type = new URL(route.request().url()).searchParams.get("type");
+    return route.fulfill({
+      json: type ? models.filter((m) => m.elevatorType === type) : models,
+    });
+  });
   await page.route("**/cabin/quote", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     await route.fulfill({
@@ -34,82 +118,167 @@ test.beforeEach(async ({ page }) => {
         baseAmount: 18000,
         estimatedLeadTimeDays: 21,
         lines: [],
+        dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
+        doorCount: 1,
       },
     });
   });
+}
+
+/** Skips the first-visit start screen (as a returning visitor would). */
+async function onboarded(page: Page) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("montra-studio-ui")) {
+      localStorage.setItem(
+        "montra-studio-ui",
+        JSON.stringify({ state: { mode: "simple", onboarded: true }, version: 0 }),
+      );
+    }
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("preferred-locale")) localStorage.setItem("preferred-locale", "en");
+  });
+  await mockApi(page);
 });
 
-test("3D finishes, assembly, sizes, review and persisted selections", async ({
-  page,
-}) => {
+test("simple flow: start screen → reference → finish → price → order", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/design-cabin/configure");
+
+  await page.goto("/studio");
+  await expect(page.getByRole("heading", { name: "What are you designing?" })).toBeVisible();
+  await page.getByRole("button", { name: /Passenger lift/ }).click();
+
+  // The start screen covers the (inert) workspace, whose References panel lists the same cards.
+  const start = page.getByRole("region", { name: "Start from a reference" });
+  await expect(start).toBeVisible();
+  // Only the two passenger references are offered for a passenger lift.
+  await expect(start.getByRole("heading", { name: "Classic Residence" })).toBeVisible();
+  await expect(start.getByRole("heading", { name: "Modern Tower" })).toBeVisible();
+  await expect(start.getByRole("heading", { name: "Care Bed Lift" })).toHaveCount(0);
+  await start.getByRole("button", { name: "Use this design" }).first().click();
+
+  await expect(page.getByRole("heading", { name: "Start from a reference" })).toHaveCount(0);
   await expect(page.locator("canvas")).toBeVisible();
-  await page.getByRole("radio", { name: "WOOD_VENEER_HPL" }).click();
-  await expect(
-    page.getByRole("radio", { name: "WOOD_VENEER_HPL" }),
-  ).toBeChecked();
-  await page.getByRole("button", { name: "Explore parts" }).click();
-  await expect(
-    page.getByRole("button", { name: "Assemble cabin" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Assemble cabin" }).click();
-  await page.getByRole("button", { name: /Compact/ }).click();
-  await expect(
-    page.getByText("1000 × 1300 × 2200 mm", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Continue to review" }),
-  ).toBeEnabled();
-  await page.reload();
-  await expect(
-    page.getByRole("radio", { name: "WOOD_VENEER_HPL" }),
-  ).toBeChecked();
-  await page.getByRole("button", { name: "Top view" }).click();
-  await expect(page.locator("canvas")).toHaveCount(0);
-  await page.getByRole("button", { name: "3D", exact: true }).click();
-  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Walls" }).click();
+  const wood = page.getByRole("radio", { name: "WOOD_VENEER_HPL" });
+  await wood.click();
+  await expect(wood).toBeChecked();
+  await expect(page.getByText(/45,000/).first()).toBeVisible();
+
+  const order = page.getByRole("button", { name: "Order", exact: true });
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+  await order.click();
+  await expect(page).toHaveURL(/\/design-cabin\/review$/);
   expect(errors).toEqual([]);
 });
 
-test("mobile RTL keeps the studio and controls within the screen", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() =>
-    localStorage.setItem("preferred-locale", "ar"),
-  );
-  await page.goto("/design-cabin/configure");
+test("pro flow: an oversize car blocks ordering until undone", async ({ page }) => {
+  await page.goto("/studio?mode=pro");
+  await page.getByRole("button", { name: "Size" }).click();
+
+  await page.getByRole("combobox", { name: "Rated load" }).click();
+  await page.getByRole("option", { name: /^630 kg/ }).click();
+  await expect(page.getByRole("combobox", { name: "Rated load" })).toContainText("630");
+
+  const order = page.getByRole("button", { name: "Order", exact: true });
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+
+  const width = page.getByLabel("Width", { exact: true });
+  const before = await width.inputValue();
+  await width.fill("2000");
+  await width.press("Enter");
+  await expect(width).toHaveValue("2000");
+
+  const footer = page.locator("footer");
+  await expect(footer.getByRole("button", { name: /to fix/ })).toBeVisible();
+  await expect(order).toHaveAttribute("aria-disabled", "true");
+
+  // Undo from the workspace, not from inside a text field.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(width).toHaveValue(before);
+  await expect(footer.getByRole("button", { name: /to fix/ })).toHaveCount(0);
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("type switch: a home lift caps the width at 1400 mm", async ({ page }) => {
+  await page.goto("/studio?mode=pro");
+  await page.getByRole("button", { name: "Size" }).click();
+  await expect(page.getByLabel("Width", { exact: true })).toHaveAttribute("max", "2500");
+
+  await page.getByRole("combobox", { name: "Elevator type" }).click();
+  await page.getByRole("option", { name: "Home" }).click();
+
+  await expect(page.getByLabel("Width", { exact: true })).toHaveAttribute("max", "1400");
+});
+
+test("anonymous save asks for an account and returns to the studio", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
   await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Create a free account to save" })).toBeVisible();
+  const signIn = dialog.getByRole("link", { name: "Sign in" });
+  const href = await signIn.getAttribute("href");
+  expect(decodeURIComponent(href ?? "")).toBe("/login?redirect=/studio");
+});
+
+test("mobile RTL: rail scrolls, canvas shows, no page overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("preferred-locale", "ar"));
+  await onboarded(page);
+  await page.goto("/studio");
+
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  const rail = page.getByRole("navigation", { name: "أدوات التصميم" });
+  await expect(rail).toBeVisible();
+  const strip = await rail.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(strip.scroll).toBeGreaterThan(strip.client);
+
+  const page_ = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }));
+  expect(page_.scroll).toBeLessThanOrEqual(page_.inner);
+
   const bounds = await page.locator("canvas").boundingBox();
-  expect(bounds!.width).toBeLessThanOrEqual(390);
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
 });
 
-test("no WebGL keeps the 2D designer usable", async ({ page }) => {
+test("no WebGL falls back to the Top view plan", async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (
-      type: string,
-      ...args: unknown[]
-    ) {
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...args: unknown[]) {
       if (type.includes("webgl")) return null;
-      return getContext.apply(this, [type, ...args] as Parameters<
-        typeof getContext
-      >);
+      return getContext.apply(this, [type, ...args] as Parameters<typeof getContext>);
     } as typeof getContext;
   });
-  await page.goto("/design-cabin/configure");
+  await onboarded(page);
+  await page.goto("/studio");
+
+  await expect(page.getByRole("tab", { name: "Top" })).toHaveAttribute("aria-selected", "true");
+  const canvasArea = page.getByRole("region", { name: "Top" });
+  await expect(canvasArea.locator("svg").first()).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  // Asking for 3D again explains why it is not there.
+  await page.getByRole("tab", { name: "3D", exact: true }).click();
   await expect(
-    page.getByText(
-      "3D is unavailable on this device. Use the top or front view.",
-    ),
+    page.getByText("3D is unavailable on this device. Use the top or front view."),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Top view" }).click();
-  await expect(
-    page.getByRole("button", { name: "Continue to review" }),
-  ).toBeEnabled();
+});
+
+test("the old designer URL redirects to the studio", async ({ page }) => {
+  await page.goto("/design-cabin");
+  await expect(page).toHaveURL(/\/studio$/);
 });
