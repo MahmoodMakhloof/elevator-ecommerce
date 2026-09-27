@@ -477,6 +477,39 @@ describe("persistence and payloads", () => {
     expect(store.persist.getOptions().version).toBe(2);
   });
 
+  it("merge brings a hostile stored blob back inside a known profile", () => {
+    const { merge, migrate } = store.persist.getOptions();
+    const blob = {
+      modelId: null,
+      elevatorType: "ESCALATOR",
+      ratedLoadKg: 999999,
+      dimensions: { widthMm: 4000, depthMm: 1400, heightMm: 2300 },
+      doors: Array.from({ length: 8 }, (_, i) => ({
+        id: `d${i}`,
+        wall: (["FRONT", "BACK", "LEFT", "RIGHT"] as const)[i % 4],
+        offsetMm: 100,
+        widthMm: 800,
+      })),
+      selections: {},
+      cop: null,
+    };
+    for (const persisted of [blob, migrate!(blob, 1)]) {
+      const merged = merge!(persisted, store.getState()) as ReturnType<typeof store.getState>;
+      expect(merged.elevatorType).toBe("PASSENGER");
+      expect(merged.dimensions.widthMm).toBeLessThanOrEqual(2500);
+      expect(merged.doors.length).toBeGreaterThan(0);
+      expect(merged.doors.length).toBeLessThanOrEqual(4);
+      const allowed = FALLBACK_PROFILES.find((p) => p.code === "PASSENGER")!.openings;
+      for (const door of merged.doors) expect(allowed).toContain(door.opening);
+    }
+    const merged = merge!(blob, store.getState()) as ReturnType<typeof store.getState>;
+    expect(merged.ratedLoadKg).toBe(10000);
+    const noLoad = merge!({ ...blob, ratedLoadKg: "abc" }, store.getState()) as ReturnType<typeof store.getState>;
+    expect(noLoad.ratedLoadKg).toBeNull();
+    const tiny = merge!({ ...blob, ratedLoadKg: 3 }, store.getState()) as ReturnType<typeof store.getState>;
+    expect(tiny.ratedLoadKg).toBe(50);
+  });
+
   it("buildInput carries type, load, door opening and height", () => {
     store.getState().setElevatorType("BED");
     store.getState().setRatedLoad(1600);

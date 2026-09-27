@@ -1212,8 +1212,15 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         const profile = profileIn(null, merged.elevatorType);
         const dimensions = clampDimensions(merged.dimensions, profile.limits);
         const doors = normaliseDoors(merged.doors ?? [], dimensions, profile);
+        const load = Number(merged.ratedLoadKg);
         return {
           ...merged,
+          // An unknown stored type falls back to a profile; the state must name it.
+          elevatorType: profile.code,
+          ratedLoadKg:
+            merged.ratedLoadKg == null || !Number.isFinite(load)
+              ? null
+              : clamp(Math.round(load), MIN_RATED_LOAD_KG, MAX_RATED_LOAD_KG),
           dimensions,
           doors,
           cop: merged.cop ? fitCop(merged.cop, doors, dimensions) : merged.cop,
