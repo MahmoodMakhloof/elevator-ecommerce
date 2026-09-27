@@ -138,6 +138,8 @@ export interface Cabin3DViewProps {
   className?: string;
   /** Studio layout: no header/footer, fills its frame, camera buttons as a small floating pill. */
   compact?: boolean;
+  /** Called once when WebGL is missing or its context is lost, so the host can switch to a 2D view. */
+  onUnavailable?: () => void;
 }
 
 interface Studio {
@@ -157,7 +159,7 @@ interface Studio {
 }
 
 const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3DView(
-  { addMode = false, onPlaceDoor, onSelect, className, compact = false },
+  { addMode = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable },
   ref,
 ) {
   const host = useRef<HTMLDivElement>(null);
@@ -173,6 +175,13 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
   const [failed, setFailed] = useState(false);
+  const unavailable = useRef(onUnavailable);
+  useEffect(() => {
+    unavailable.current = onUnavailable;
+  }, [onUnavailable]);
+  useEffect(() => {
+    if (failed) unavailable.current?.();
+  }, [failed]);
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, type Ref } from "react";
+import { useMemo, useRef, type Ref } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3DView";
 import { CabinPlanView } from "@/components/cabin/CabinPlanView";
@@ -112,6 +112,16 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
 
   const active = view === "split" && !pro ? "3d" : view;
 
+  // No WebGL: move to the Top view once, so the first thing shown is a working
+  // plan rather than an apology. Choosing 3D again after that shows the notice.
+  const fellBack = useRef(false);
+  const onUnavailable = () => {
+    if (fellBack.current) return;
+    fellBack.current = true;
+    const current = useStudioUiStore.getState().view;
+    if (current === "3d" || current === "split") setView("plan");
+  };
+
   const three = (
     <Cabin3DView
       ref={viewRef}
@@ -121,6 +131,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
       // The 3D view offsets by the passenger default width; re-centre for this type's door.
       onPlaceDoor={(wall, offset) => placeDoor(wall, offset + DEFAULT_DOOR_WIDTH / 2 - doorWidth / 2)}
       onSelect={onSelect3D}
+      onUnavailable={onUnavailable}
     />
   );
 
