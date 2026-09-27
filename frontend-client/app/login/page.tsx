@@ -42,6 +42,8 @@ export default function LoginPage() {
   const reduceMotion = useReducedMotion();
 
   const [redirect, setRedirect] = useState<string>("/items");
+  // The validated ?redirect=, carried over when the visitor switches to sign-up.
+  const [redirectParam, setRedirectParam] = useState<string | null>(null);
   const { login } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -67,7 +69,9 @@ export default function LoginPage() {
       // Only follow same-origin paths to prevent open redirects; see
       // safeRedirectPath for why a prefix regex is not enough.
       if (target) {
-        setRedirect(safeRedirectPath(target, window.location.origin) ?? "/");
+        const safe = safeRedirectPath(target, window.location.origin);
+        setRedirect(safe ?? "/");
+        setRedirectParam(safe);
       } else {
         setRedirect("/items");
       }
@@ -268,7 +272,7 @@ export default function LoginPage() {
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t.auth.login.noAccount}{" "}
         <Link
-          href="/register"
+          href={redirectParam ? `/register?redirect=${encodeURIComponent(redirectParam)}` : "/register"}
           className="rounded font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t.auth.login.signUp}

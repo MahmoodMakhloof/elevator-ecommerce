@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -13,6 +13,7 @@ import { AuthExperience } from "@/components/auth/auth-experience";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import {
   ShieldCheck,
   Eye,
@@ -29,12 +30,26 @@ const schema = z.object({
 
 type RegisterForm = z.infer<typeof schema>;
 
+const noSubscribe = () => () => {};
+function readRedirect(): string | null {
+  try {
+    const target = new URLSearchParams(window.location.search).get("redirect");
+    return safeRedirectPath(target, window.location.origin);
+  } catch {
+    return null;
+  }
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const { register: registerUser } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
+  // Where to go after signing up — e.g. back to the studio that asked for an
+  // account. Same-origin paths only (see safeRedirectPath), as on /login.
+  // Read from the URL on the client only; the server render has no target.
+  const redirect = useSyncExternalStore(noSubscribe, readRedirect, () => null);
   const {
     register,
     handleSubmit,
@@ -47,7 +62,7 @@ export default function RegisterPage() {
     try {
       await registerUser(data);
       toast.success(t.auth.register.registerSuccess);
-      router.push("/items");
+      router.push(redirect ?? "/items");
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message || t.auth.register.registerError
@@ -178,7 +193,7 @@ export default function RegisterPage() {
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t.auth.register.haveAccount}{" "}
         <Link
-          href="/login"
+          href={redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : "/login"}
           className="rounded font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t.auth.register.signIn}

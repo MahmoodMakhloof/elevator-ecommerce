@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   Download,
   Ellipsis,
+  FolderOpen,
   Languages,
   Loader2,
   Moon,
@@ -32,6 +34,7 @@ import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useTheme } from "@/lib/theme";
 import type { ElevatorType } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { designHash } from "@/lib/cabin/saved-designs";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ELEVATOR_TYPES } from "./tools";
@@ -42,6 +45,8 @@ export interface StudioTopBarProps {
   readOnly?: boolean;
   /** Wired by the save/share/export tasks; no-ops until then. */
   onSave?: () => void;
+  /** A save is in flight. */
+  saving?: boolean;
   onShare?: () => void;
   onExport?: () => void;
 }
@@ -61,7 +66,13 @@ function Divider({ className }: { className?: string }) {
   return <span aria-hidden className={cn("h-6 w-px shrink-0 bg-border", className)} />;
 }
 
-export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, onExport = noop }: StudioTopBarProps) {
+export function StudioTopBar({
+  readOnly = false,
+  onSave = noop,
+  saving = false,
+  onShare = noop,
+  onExport = noop,
+}: StudioTopBarProps) {
   const t = useStudioText();
   const { locale, setLocale } = useI18n();
   const { isDark, toggle: toggleTheme } = useTheme();
@@ -76,6 +87,10 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
   const redo = useCabinDesignStore((s) => s.redo);
   const canUndo = useCabinDesignStore((s) => s.past.length > 0);
   const canRedo = useCabinDesignStore((s) => s.future.length > 0);
+  // Saved = what Save would send now matches what was last saved (a string, so re-renders only on a flip).
+  const saved = useCabinDesignStore(
+    (s) => s.savedHash !== null && s.savedHash === designHash(s.buildInput(), s.designName),
+  );
   const quote = useCabinDesignStore((s) => s.quote);
   const quoteLoading = useCabinDesignStore((s) => s.quoteLoading);
   const quoteError = useCabinDesignStore((s) => s.quoteError);
@@ -267,6 +282,21 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
     orderButton
   );
 
+  const saveLabel = t(saving ? "action.saving" : saved ? "action.saved" : "action.save");
+  const saveButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={onSave}
+      disabled={saving}
+      aria-label={saveLabel}
+      className={cn(saved && "text-success hover:text-success")}
+    >
+      {saving ? <Loader2 className="animate-spin" /> : saved ? <Check /> : <Save />}
+      <span className="max-xl:hidden">{saveLabel}</span>
+    </Button>
+  );
+
   /* ---------------------------------------------------------------- layout */
 
   return (
@@ -299,10 +329,7 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
 
       {!readOnly && (
         <div className="hidden items-center gap-1 lg:flex">
-          <Button variant="ghost" size="sm" onClick={onSave} aria-label={t("action.save")}>
-            <Save />
-            <span className="max-xl:hidden">{t("action.save")}</span>
-          </Button>
+          {saveButton}
           <Button variant="ghost" size="sm" onClick={onShare} aria-label={t("action.share")}>
             <Share2 />
             <span className="max-xl:hidden">{t("action.share")}</span>
@@ -311,6 +338,15 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
             <Download />
             <span className="max-xl:hidden">{t("action.export")}</span>
           </Button>
+          <Divider className="mx-1" />
+          <Tip label={t("action.myDesigns")}>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/studio/designs" aria-label={t("action.myDesigns")}>
+                <FolderOpen />
+                <span className="max-2xl:hidden">{t("action.myDesigns")}</span>
+              </Link>
+            </Button>
+          </Tip>
         </div>
       )}
 
@@ -341,9 +377,9 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
               {t("action.redo")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onSave}>
-              <Save className="me-2 size-4" />
-              {t("action.save")}
+            <DropdownMenuItem onSelect={onSave} disabled={saving}>
+              {saved ? <Check className="me-2 size-4 text-success" /> : <Save className="me-2 size-4" />}
+              {t(saving ? "action.saving" : saved ? "action.saved" : "action.save")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={onShare}>
               <Share2 className="me-2 size-4" />
@@ -352,6 +388,12 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
             <DropdownMenuItem onSelect={onExport}>
               <Download className="me-2 size-4" />
               {t("action.export")}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/studio/designs">
+                <FolderOpen className="me-2 size-4" />
+                {t("action.myDesigns")}
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={toggleLocale} aria-label={t("pref.language")}>

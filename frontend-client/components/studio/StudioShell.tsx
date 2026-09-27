@@ -13,6 +13,8 @@ import { StudioTopBar } from "./StudioTopBar";
 import { ToolRail } from "./ToolRail";
 import { MontraMark } from "@/components/brand/MontraLogo";
 import { useStoresHydrated } from "./useStoresHydrated";
+import { AuthGateDialog } from "./AuthGateDialog";
+import { useStudioActions } from "./useStudioActions";
 
 export interface StudioShellProps {
   /** A shared design: view only — no tools, no inspector, no editing. */
@@ -84,6 +86,12 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const onboarded = useStudioUiStore((s) => s.onboarded);
   const showStart = !readOnly && !pro && !onboarded;
+  const actions = useStudioActions();
+  const { save, requireAuth } = actions;
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
 
   useEffect(() => {
     const s = useCabinDesignStore.getState();
@@ -95,8 +103,15 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
   useEffect(() => {
     if (readOnly) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
+      if (key === "s" && !e.shiftKey) {
+        // Save to the account instead of the browser's "save page".
+        e.preventDefault();
+        void saveRef.current();
+        return;
+      }
+      if (isTyping(e.target)) return;
       const store = useCabinDesignStore.getState();
       if (key === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -112,7 +127,14 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground">
-      <StudioTopBar readOnly={readOnly} />
+      <StudioTopBar
+        readOnly={readOnly}
+        onSave={() => void save()}
+        saving={actions.saving}
+        onShare={() => void actions.share()}
+        // Task 16 opens the export menu once the visitor is signed in.
+        onExport={() => requireAuth("export")}
+      />
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
@@ -138,6 +160,8 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
       </div>
 
       {pro && !readOnly && <StatusBar />}
+
+      <AuthGateDialog open={actions.gate.open} reason={actions.gate.reason} onClose={actions.gate.close} />
     </div>
   );
 }

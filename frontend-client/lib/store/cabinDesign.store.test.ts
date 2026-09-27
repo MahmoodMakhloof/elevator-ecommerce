@@ -488,3 +488,47 @@ describe("persistence and payloads", () => {
     expect(store.getState().canUndo()).toBe(false);
   });
 });
+
+describe("saved state (task 14)", () => {
+  it("markSaved records the id and the hash", () => {
+    store.getState().markSaved("d1", "h1");
+    expect(store.getState()).toMatchObject({ savedDesignId: "d1", savedHash: "h1" });
+  });
+
+  it("a different saved id forgets the old hash; the same id keeps it", () => {
+    store.getState().markSaved("d1", "h1");
+    store.getState().setSavedDesignId("d1");
+    expect(store.getState().savedHash).toBe("h1");
+    store.getState().setSavedDesignId(null);
+    expect(store.getState()).toMatchObject({ savedDesignId: null, savedHash: null });
+  });
+
+  it("reset, startFromScratch and loadDesign clear the saved hash", () => {
+    store.getState().markSaved("d1", "h1");
+    store.getState().reset();
+    expect(store.getState().savedHash).toBeNull();
+
+    store.getState().markSaved("d1", "h1");
+    store.getState().startFromScratch();
+    expect(store.getState()).toMatchObject({ savedDesignId: null, savedHash: null });
+
+    store.getState().markSaved("d1", "h1");
+    store.getState().loadDesign({
+      id: "d2", widthMm: 1100, depthMm: 1400, heightMm: 2300, doorPlacements: [], optionIds: [],
+    });
+    expect(store.getState()).toMatchObject({ savedDesignId: "d2", savedHash: null });
+  });
+
+  it("persists the saved hash with the design, so a reload still reads as saved", () => {
+    store.getState().markSaved("d1", "h1");
+    const persisted = store.persist.getOptions().partialize!(store.getState()) as Record<string, unknown>;
+    expect(persisted).toMatchObject({ savedDesignId: "d1", savedHash: "h1" });
+  });
+
+  it("undo does not touch the saved hash", () => {
+    store.getState().setDimensions({ widthMm: 1200 });
+    store.getState().markSaved("d1", "h1");
+    store.getState().undo();
+    expect(store.getState().savedHash).toBe("h1");
+  });
+});

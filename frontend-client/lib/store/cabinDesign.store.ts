@@ -199,6 +199,13 @@ interface CabinDesignState {
   ratedLoadKg: number | null;
   designName: string;
   savedDesignId: string | null;
+  /**
+   * `designHash` of the design + name as last saved to `savedDesignId`; null
+   * when never saved. Persisted with the design, so "Saved" survives a reload
+   * when nothing changed. Undo/redo leave it alone — undoing back to the saved
+   * state reads as saved again.
+   */
+  savedHash: string | null;
 
   dimensions: Dimensions;
   doors: DoorPlacement[];
@@ -233,6 +240,8 @@ interface CabinDesignState {
   setRatedLoad: (kg: number | null) => void;
   setDesignName: (name: string) => void;
   setSavedDesignId: (id: string | null) => void;
+  /** Records a successful save: the design's id and the hash of what was sent. */
+  markSaved: (id: string, hash: string) => void;
   applyModel: (model: CabinModel, opts?: { finishesOnly?: boolean }) => void;
   applySizePreset: (preset: SizePreset) => void;
   loadDesign: (d: LoadDesignInput) => void;
@@ -336,6 +345,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         ratedLoadKg: null,
         designName: "",
         savedDesignId: null,
+        savedHash: null,
 
         dimensions: { ...DEFAULT_DIMENSIONS },
         doors: [],
@@ -487,7 +497,9 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
         setDesignName: (name) => set({ designName: name }),
 
-        setSavedDesignId: (id) => set({ savedDesignId: id }),
+        setSavedDesignId: (id) =>
+          set(id === get().savedDesignId ? { savedDesignId: id } : { savedDesignId: id, savedHash: null }),
+        markSaved: (id, hash) => set({ savedDesignId: id, savedHash: hash }),
 
         applyModel: (model, opts) => {
           get().checkpoint();
@@ -596,6 +608,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
                 : clamp(Math.round(d.ratedLoadKg), MIN_RATED_LOAD_KG, MAX_RATED_LOAD_KG),
             designName: d.name ?? "",
             savedDesignId: d.id ?? null,
+            savedHash: null,
             modelId: d.modelId ?? null,
             dimensions,
             doors,
@@ -630,6 +643,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             ratedLoadKg: null,
             designName: "",
             savedDesignId: null,
+            savedHash: null,
             dimensions,
             doors,
             selections: requiredDefaults(),
@@ -875,6 +889,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             ratedLoadKg: null,
             designName: "",
             savedDesignId: null,
+            savedHash: null,
             dimensions: {
               widthMm: passenger.defaults.widthMm,
               depthMm: passenger.defaults.depthMm,
@@ -1053,6 +1068,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         ratedLoadKg: s.ratedLoadKg,
         designName: s.designName,
         savedDesignId: s.savedDesignId,
+        savedHash: s.savedHash,
         dimensions: s.dimensions,
         doors: s.doors,
         selections: s.selections,

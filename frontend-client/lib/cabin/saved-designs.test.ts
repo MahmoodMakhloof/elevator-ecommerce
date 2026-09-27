@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { designHash, designToInput, isStaleDesignError, relativeTime } from "./saved-designs";
+import type { CabinDesign, CabinDesignInput } from "./types";
+
+const input: CabinDesignInput = {
+  elevatorType: "PASSENGER",
+  widthMm: 1100,
+  depthMm: 1400,
+  heightMm: 2300,
+  doorPlacements: [{ wall: "FRONT", offsetMm: 150, widthMm: 800, heightMm: 2100, opening: "CENTER" }],
+  copPlacement: { wall: "FRONT", offsetMm: 1000 },
+  optionIds: ["b", "a", "c"],
+};
+
+describe("designHash", () => {
+  it("ignores key order and option order", () => {
+    const reordered: CabinDesignInput = {
+      optionIds: ["c", "b", "a"],
+      copPlacement: { offsetMm: 1000, wall: "FRONT" },
+      doorPlacements: [{ opening: "CENTER", heightMm: 2100, widthMm: 800, offsetMm: 150, wall: "FRONT" }],
+      heightMm: 2300,
+      depthMm: 1400,
+      widthMm: 1100,
+      elevatorType: "PASSENGER",
+    };
+    expect(designHash(reordered, "Villa")).toBe(designHash(input, "Villa"));
+  });
+
+  it("treats surrounding whitespace in the name as no change", () => {
+    expect(designHash(input, "  Villa ")).toBe(designHash(input, "Villa"));
+  });
+
+  it("changes with the name, a dimension, a door or a pick", () => {
+    const base = designHash(input, "Villa");
+    expect(designHash(input, "Villa 2")).not.toBe(base);
+    expect(designHash({ ...input, widthMm: 1200 }, "Villa")).not.toBe(base);
+    expect(
+      designHash({ ...input, doorPlacements: [{ ...input.doorPlacements[0], offsetMm: 160 }] }, "Villa"),
+    ).not.toBe(base);
+    expect(designHash({ ...input, optionIds: ["a", "b"] }, "Villa")).not.toBe(base);
+    expect(designHash({ ...input, ratedLoadKg: 800 }, "Villa")).not.toBe(base);
+  });
+
+  it("keeps door order significant", () => {
+    const two: CabinDesignInput = {
+      ...input,
+      doorPlacements: [
+        { wall: "FRONT", offsetMm: 150, widthMm: 800 },
+        { wall: "BACK", offsetMm: 150, widthMm: 800 },
+      ],
+    };
+    const swapped = { ...two, doorPlacements: [two.doorPlacements[1], two.doorPlacements[0]] };
+    expect(designHash(swapped, "")).not.toBe(designHash(two, ""));
+  });
+
+  it("uses the name argument, not a name inside the input", () => {
+    expect(designHash({ ...input, name: "Other" }, "Villa")).toBe(designHash(input, "Villa"));
+  });
+
+  it("does not mutate the input", () => {
+    const copy = structuredClone(input);
+    designHash(input, "x");
+    expect(input).toEqual(copy);
+  });
+});
+
+describe("designToInput", () => {
+  const design = {
+    id: "d1",
+    status: "SUBMITTED",
+    estimatedPrice: 1,
+    currency: "EGP",
+    name: "Villa",
+    elevatorType: "HOME",
+    ratedLoadKg: 320,
+    widthMm: 1000,
+    depthMm: 1250,
+    heightMm: 2200,
+    modelId: "m1",
+    doorPlacements: [{ id: "x", wall: "FRONT", offsetMm: 100, widthMm: 800, heightMm: 2000, opening: "SWING" }],
+    copPlacement: { wall: "LEFT", offsetMm: 200, extra: 1 },
+    selections: [
+      { groupId: "g1", optionId: "o1" },
+      { groupId: "g2", optionId: "o2" },
+    ],
+    updatedAt: "2026-09-27T00:00:00Z",
+  } as unknown as CabinDesign;
+
+  it("keeps only fields the DTO accepts", () => {
+    expect(designToInput(design, "Villa (copy)")).toEqual({
+      elevatorType: "HOME",
+      ratedLoadKg: 320,
+      widthMm: 1000,
+      depthMm: 1250,
+      heightMm: 2200,
+      doorPlacements: [{ wall: "FRONT", offsetMm: 100, widthMm: 800, heightMm: 2000, opening: "SWING" }],
+      copPlacement: { wall: "LEFT", offsetMm: 200 },
+      optionIds: ["o1", "o2"],
+      modelId: "m1",
+      name: "Villa (copy)",
+    });
+  });
+
+  it("defaults an untyped design to a passenger lift and drops empty extras", () => {
+    const out = designToInput({ ...design, elevatorType: undefined, ratedLoadKg: null, modelId: null, copPlacement: null });
+    expect(out.elevatorType).toBe("PASSENGER");
+    expect(out).not.toHaveProperty("ratedLoadKg");
+    expect(out).not.toHaveProperty("modelId");
+    expect(out).not.toHaveProperty("copPlacement");
+    expect(out).not.toHaveProperty("name");
+  });
+});
+
+describe("isStaleDesignError", () => {
+  const err = (status: number, message?: unknown) => ({ response: { status, data: { message } } });
+  it("is true for an ordered design (400) or a deleted one (404)", () => {
+    expect(isStaleDesignError(err(400, "Only draft designs can be edited"))).toBe(true);
+    expect(isStaleDesignError(err(404, "Cabin design not found"))).toBe(true);
+  });
+  it("is false for validation errors, permissions, network failures", () => {
+    expect(isStaleDesignError(err(400, ["widthMm must be an integer"]))).toBe(false);
+    expect(isStaleDesignError(err(403))).toBe(false);
+    expect(isStaleDesignError(new Error("Network Error"))).toBe(false);
+    expect(isStaleDesignError(undefined)).toBe(false);
+  });
+});
+
+describe("relativeTime", () => {
+  const now = Date.parse("2026-09-27T12:00:00Z");
+  it("formats the largest whole unit", () => {
+    expect(relativeTime("2026-09-27T09:00:00Z", "en", now)).toBe("3 hours ago");
+    expect(relativeTime("2026-09-26T12:00:00Z", "en", now)).toBe("yesterday");
+    expect(relativeTime("2026-09-13T12:00:00Z", "en", now)).toBe("2 weeks ago");
+  });
+  it("reads under a minute as now", () => {
+    expect(relativeTime("2026-09-27T11:59:40Z", "en", now)).toBe("now");
+  });
+  it("speaks Arabic", () => {
+    expect(relativeTime("2026-09-27T09:00:00Z", "ar", now)).toMatch(/ساعات/);
+  });
+  it("is empty for a missing or broken date", () => {
+    expect(relativeTime(undefined, "en", now)).toBe("");
+    expect(relativeTime("nope", "en", now)).toBe("");
+  });
+});
