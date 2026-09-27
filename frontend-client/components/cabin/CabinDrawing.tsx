@@ -109,6 +109,8 @@ export function CabinDrawing({ sheet, className, highlightDoorId }: Props) {
       role="img"
       aria-label={sheet.title}
       direction="ltr"
+      // Dimension text is always LTR, even inside an RTL page.
+      style={{ direction: "ltr", unicodeBidi: "isolate" }}
       fontFamily="inherit"
     >
       <g transform="scale(1 -1)">

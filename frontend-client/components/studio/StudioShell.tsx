@@ -10,6 +10,8 @@ import { StatusBar } from "./StatusBar";
 import { StudioCanvas } from "./StudioCanvas";
 import { StudioTopBar } from "./StudioTopBar";
 import { ToolRail } from "./ToolRail";
+import { MontraMark } from "@/components/brand/MontraLogo";
+import { useStoresHydrated } from "./useStoresHydrated";
 
 export interface StudioShellProps {
   /** A shared design: view only — no tools, no inspector, no editing. */
@@ -27,8 +29,56 @@ function isTyping(target: EventTarget | null): boolean {
  * status bar. Desktop is a full-viewport app shell; below `lg` the canvas sits
  * on top, the rail becomes a chip strip and the inspector follows, all in one
  * scrolling column.
+ *
+ * The workspace reads persisted state (mode, the saved design), which only
+ * exists on the client. Until both stores have rehydrated — on the server and
+ * during hydration — a static skeleton of the same layout renders instead, so
+ * server and client markup always agree.
  */
-export function StudioShell({ readOnly = false }: StudioShellProps) {
+export function StudioShell(props: StudioShellProps) {
+  const hydrated = useStoresHydrated();
+  return hydrated ? <StudioWorkspace {...props} /> : <StudioSkeleton readOnly={props.readOnly} />;
+}
+
+/** Bar placeholder: a quiet token block. */
+function Bone({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("block animate-pulse rounded-md bg-muted", className)} />;
+}
+
+/** The shell's layout with no persisted values: what the server sends. */
+function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
+  return (
+    <div className="fixed inset-0 flex flex-col bg-background text-foreground" aria-busy="true">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 lg:px-4">
+        <MontraMark className="h-6" />
+        <Bone className="h-9 w-14 lg:w-32" />
+        <Bone className="h-9 w-28" />
+        <span className="flex-1" />
+        <Bone className="h-9 w-28 rounded-full" />
+        <Bone className="hidden h-9 w-20 lg:block" />
+      </div>
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden",
+          "lg:grid",
+          readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
+        )}
+      >
+        {!readOnly && (
+          <div className="order-2 flex h-[70px] shrink-0 gap-1 border-y border-border bg-card px-2 py-1.5 lg:order-none lg:h-auto lg:flex-col lg:items-center lg:gap-1.5 lg:border-y-0 lg:border-e lg:py-3">
+            {Array.from({ length: 8 }, (_, i) => (
+              <Bone key={i} className="h-14 w-16 shrink-0 lg:size-11" />
+            ))}
+          </div>
+        )}
+        <div className="order-1 h-[55vh] shrink-0 bg-surface lg:order-none lg:h-auto" />
+        {!readOnly && <div className="order-3 flex-1 bg-card lg:order-none lg:border-s lg:border-border" />}
+      </div>
+    </div>
+  );
+}
+
+function StudioWorkspace({ readOnly = false }: StudioShellProps) {
   const view3d = useRef<Cabin3DHandle>(null);
   const pro = useStudioUiStore((s) => s.mode === "pro");
 

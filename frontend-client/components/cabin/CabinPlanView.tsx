@@ -169,7 +169,8 @@ export function CabinPlanView({
       />
 
       {/* dimension lines */}
-      <g className="text-muted-foreground" fill="currentColor" stroke="currentColor">
+      {/* direction: numbers + units always read "1100 mm", even on an RTL page */}
+      <g className="text-muted-foreground" fill="currentColor" stroke="currentColor" direction="ltr" style={{ direction: "ltr", unicodeBidi: "isolate" }}>
         {/* width (bottom) */}
         <line x1={g.ox} y1={g.oy + g.h + 24} x2={g.ox + g.w} y2={g.oy + g.h + 24} strokeWidth={1} />
         <line x1={g.ox} y1={g.oy + g.h + 19} x2={g.ox} y2={g.oy + g.h + 29} strokeWidth={1} />
@@ -202,10 +203,11 @@ export function CabinPlanView({
       {/* FRONT label */}
       <text
         x={g.ox + g.w / 2}
-        y={g.oy + g.h - 8}
+        y={g.oy + g.h - 28}
         textAnchor="middle"
         fontSize={11}
         className="fill-muted-foreground"
+        style={{ pointerEvents: "none" }}
       >
         {locale === "ar" ? "الواجهة" : "FRONT"}
       </text>
@@ -224,14 +226,26 @@ export function CabinPlanView({
           const y = Math.min(seg.y1, seg.y2, seg.y1 + inward[1] * depth);
           const w = Math.abs(seg.x2 - seg.x1) || depth;
           const h = Math.abs(seg.y2 - seg.y1) || depth;
+          // On a side wall the label sits beside the plate and grows away from
+          // it (start/end in fixed LTR), so a wide Arabic word never runs into it.
+          const side = cop.wall === "LEFT" || cop.wall === "RIGHT";
           const label = {
-            x: (seg.x1 + seg.x2) / 2 + inward[0] * 20,
-            y: (seg.y1 + seg.y2) / 2 + inward[1] * 20 + 4,
-          };
+            x: (seg.x1 + seg.x2) / 2 + inward[0] * (side ? 12 : 20),
+            y: (seg.y1 + seg.y2) / 2 + inward[1] * 16 + 4,
+            anchor: cop.wall === "LEFT" ? "start" : cop.wall === "RIGHT" ? "end" : "middle",
+          } as const;
           return (
             <g aria-label={locale === "ar" ? "لوحة التحكم" : "Control panel"}>
               <rect x={x} y={y} width={w} height={h} rx={1.5} className="fill-electric stroke-electric" strokeWidth={1} />
-              <text x={label.x} y={label.y} textAnchor="middle" fontSize={10} className="fill-electric font-semibold">
+              <text
+                x={label.x}
+                y={label.y}
+                textAnchor={label.anchor}
+                direction="ltr"
+                fontSize={10}
+                className="fill-electric font-semibold"
+                style={{ pointerEvents: "none" }}
+              >
                 {locale === "ar" ? "اللوحة" : "COP"}
               </text>
             </g>

@@ -44,6 +44,15 @@ export interface StudioTopBarProps {
 
 const noop = () => {};
 
+/** A money amount: numbers always read left-to-right. */
+function Amount({ value, currency, locale }: { value: number; currency: string; locale: "ar" | "en" }) {
+  return (
+    <span dir="ltr" className="tabular-nums">
+      {formatCurrency(value, locale, currency)}
+    </span>
+  );
+}
+
 function Divider({ className }: { className?: string }) {
   return <span aria-hidden className={cn("h-6 w-px shrink-0 bg-border", className)} />;
 }
@@ -71,6 +80,12 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
 
   const { worst } = useEngineering();
   const blocked = worst === "error";
+
+  const goOrder = () => {
+    if (!blocked) router.push("/design-cabin/review");
+  };
+  // The shell mounts client-side only (see StudioShell), so reading the platform here is hydration-safe.
+  const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
   const typeDef = ELEVATOR_TYPES.find((x) => x.id === elevatorType) ?? ELEVATOR_TYPES[0];
   const TypeIcon = typeDef.icon;
@@ -127,12 +142,12 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
 
   const history = (
     <div className="flex items-center gap-0.5">
-      <Tip label={`${t("action.undo")} · Ctrl Z`}>
+      <Tip label={`${t("action.undo")} · ${mod} Z`}>
         <Button variant="ghost" size="icon" className="size-9" aria-label={t("action.undo")} disabled={!canUndo} onClick={undo}>
           <Undo2 className="rtl:-scale-x-100" />
         </Button>
       </Tip>
-      <Tip label={`${t("action.redo")} · Ctrl Shift Z`}>
+      <Tip label={`${t("action.redo")} · ${mod} ⇧ Z`}>
         <Button variant="ghost" size="icon" className="size-9" aria-label={t("action.redo")} disabled={!canRedo} onClick={redo}>
           <Redo2 className="rtl:-scale-x-100" />
         </Button>
@@ -166,23 +181,27 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
     >
       <span className="text-[11px] font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
       {quoteError && !quoteLoading ? (
-        <Tip label={t("price.error")} align="end">
+        // The server's message names what to change; the generic text is the fallback.
+        <Tip label={quoteError || t("price.error")} align="end">
           <span tabIndex={0} className="flex items-center gap-1.5 text-sm font-semibold text-warning outline-none">
             <AlertTriangle className="size-4" aria-hidden />
-            <span className="sr-only">{t("price.error")}</span>
-            {quote ? <span className="tabular-nums">{formatCurrency(quote.total, locale, quote.currency)}</span> : "—"}
+            <span className="sr-only">{quoteError || t("price.error")}</span>
+            {quote ? <Amount value={quote.total} currency={quote.currency} locale={locale} /> : "—"}
           </span>
         </Tip>
       ) : quote ? (
-        <span className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           {quoteLoading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={t("price.loading")} />}
-          {formatCurrency(quote.total, locale, quote.currency)}
+          <Amount value={quote.total} currency={quote.currency} locale={locale} />
         </span>
-      ) : (
+      ) : quoteLoading ? (
         <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
           {t("price.pending")}
         </span>
+      ) : (
+        // No quote and nothing in flight (catalog failed, design not quotable yet).
+        <span className="text-sm font-semibold text-muted-foreground">—</span>
       )}
     </div>
   );
@@ -191,9 +210,12 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
     <Button
       variant="electric"
       size="sm"
-      disabled={blocked}
+      // aria-disabled rather than disabled: the button stays focusable, so the
+      // reason in the tooltip is reachable by keyboard.
+      aria-disabled={blocked || undefined}
       aria-describedby={blocked ? "studio-order-reason" : undefined}
-      onClick={() => router.push("/design-cabin/review")}
+      className={cn(blocked && "cursor-not-allowed opacity-50 shadow-none hover:bg-electric active:translate-y-0")}
+      onClick={goOrder}
     >
       {t("action.order")}
       <ArrowRight className="rtl:rotate-180" />
@@ -265,7 +287,7 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem disabled={blocked} onSelect={() => router.push("/design-cabin/review")} className="font-semibold text-electric">
+            <DropdownMenuItem disabled={blocked} onSelect={goOrder} className="font-semibold text-electric">
               <ArrowRight className="me-2 size-4 rtl:rotate-180" />
               {t("action.order")}
             </DropdownMenuItem>
