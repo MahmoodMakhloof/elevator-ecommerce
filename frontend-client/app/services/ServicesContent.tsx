@@ -134,7 +134,7 @@ export function ServicesContent() {
                 </p>
               </div>
               <Link
-                href="/design-cabin"
+                href="/studio"
                 className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-electric px-5 py-2.5 text-sm font-semibold text-electric-foreground shadow-electric transition-all hover:bg-electric-hover active:translate-y-px"
               >
                 {L("صمّم كابينتك", "Design your cabin")}

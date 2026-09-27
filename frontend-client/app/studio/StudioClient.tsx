@@ -3,14 +3,22 @@
 import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { StudioShell } from "@/components/studio/StudioShell";
+import { TOOLS } from "@/components/studio/tools";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 
-/** `?mode=pro` opens the studio in Pro. Read once; the mode is the user's to change after that. */
+/**
+ * `?mode=pro` opens the studio in Pro; `?tool=engineering` opens that tool
+ * (Pro-only tools only take effect in Pro). Read once, on arrival; both are the
+ * user's to change after that.
+ */
 function ModeFromQuery() {
   const params = useSearchParams();
   const wantsPro = params.get("mode") === "pro";
+  const tool = TOOLS.find((x) => x.id === params.get("tool"));
   useEffect(() => {
-    if (wantsPro) useStudioUiStore.getState().setMode("pro");
+    const ui = useStudioUiStore.getState();
+    if (wantsPro) ui.setMode("pro");
+    if (tool && (!tool.pro || useStudioUiStore.getState().mode === "pro")) ui.setTool(tool.id);
     // Once, on arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

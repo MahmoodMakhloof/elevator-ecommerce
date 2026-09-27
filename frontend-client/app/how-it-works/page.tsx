@@ -615,7 +615,7 @@ export default function HowItWorksPage() {
                 ))}
               </div>
               <Button size="lg" variant="electric" asChild>
-                <Link href="/design-cabin">
+                <Link href="/studio">
                   {t.howItWorks.designCabin}
                   <ArrowRight className="size-5 rtl:rotate-180" />
                 </Link>

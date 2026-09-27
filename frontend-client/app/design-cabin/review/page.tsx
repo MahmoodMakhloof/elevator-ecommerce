@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Loader2, CheckCircle2, Clock } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ArrowLeft, Loader2, CheckCircle2, Clock, DraftingCompass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,12 +14,38 @@ import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
+import { ELEVATOR_TYPES } from "@/components/studio/tools";
+import { useEngineering } from "@/components/studio/useEngineering";
+import { useStoresHydrated } from "@/components/studio/useStoresHydrated";
+import { useStudioText } from "@/lib/cabin/studio-i18n";
+import type { DoorOpening } from "@/lib/cabin/types";
 import { formatCurrency } from "@/lib/utils";
 
+/** Where "Fix in Studio" lands: Pro, with the engineering checks open. */
+const FIX_HREF = "/studio?mode=pro&tool=engineering";
+
 export default function ReviewCabinPage() {
+  // The design lives in browser storage: render it only once it has been read
+  // back, so the server's markup and the first client render agree.
+  const hydrated = useStoresHydrated();
+  return hydrated ? <ReviewCabin /> : <ReviewSkeleton />;
+}
+
+function ReviewSkeleton() {
+  return (
+    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" aria-busy="true">
+      <Skeleton className="mb-2 h-4 w-28" />
+      <Skeleton className="mb-6 h-8 w-56" />
+      <Skeleton className="h-72 w-full rounded-xl" />
+    </div>
+  );
+}
+
+function ReviewCabin() {
   const router = useRouter();
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const t = useStudioText();
 
   const user = useAuthStore((s) => s.user);
   const catalog = useCabinDesignStore((s) => s.catalog);
@@ -33,6 +59,15 @@ export default function ReviewCabinPage() {
   const cop = useCabinDesignStore((s) => s.cop);
   const validate = useCabinDesignStore((s) => s.validate);
   const reset = useCabinDesignStore((s) => s.reset);
+  const designName = useCabinDesignStore((s) => s.designName);
+  const elevatorType = useCabinDesignStore((s) => s.elevatorType);
+  const ratedLoadKg = useCabinDesignStore((s) => s.ratedLoadKg);
+  const defaultOpening = useCabinDesignStore((s) => s.profile().defaults.opening);
+
+  const engineering = useEngineering();
+  const errors = engineering.checks.filter((c) => c.level === "error");
+  const warnings = engineering.checks.filter((c) => c.level === "warning");
+  const blocked = engineering.worst === "error";
 
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -43,7 +78,7 @@ export default function ReviewCabinPage() {
       return;
     }
     if (!validate().ok) {
-      router.replace("/design-cabin/configure");
+      router.replace("/studio");
       return;
     }
     // Re-price on arrival: a price-book change between designing and reviewing
@@ -72,13 +107,17 @@ export default function ReviewCabinPage() {
   }, [quote, dimensions, doors, cop]);
 
   const handleSubmit = async () => {
+    if (blocked) return;
     if (!user) {
       router.push("/login?redirect=/design-cabin/review");
       return;
     }
     setSubmitting(true);
     try {
-      const design = await apiClient.createCabinDesign(buildInput());
+      const design = await apiClient.createCabinDesign({
+        ...buildInput(),
+        name: designName.trim() || undefined,
+      });
       const order = await apiClient.submitCabinDesign(design.id, { notes: notes || undefined });
       reset();
       toast.success(L("طلبك اتسجّل", "Your order is placed"));
@@ -96,26 +135,52 @@ export default function ReviewCabinPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {L("الخطوة 3 من 3", "Step 3 of 3")}
+            {L("استوديو الكبائن", "Cabin Studio")}
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {L("مراجعة وتأكيد", "Review & confirm")}
           </h1>
         </div>
         <Button asChild variant="ghost" size="sm">
-          <Link href="/design-cabin/configure">
+          <Link href="/studio">
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {L("تعديل التصميم", "Edit design")}
           </Link>
         </Button>
       </div>
 
+      {blocked && (
+        <Card className="mb-6 border-destructive/30 bg-destructive-soft" role="alert">
+          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex gap-3">
+              <AlertOctagon className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
+              <div>
+                <p className="text-sm font-semibold text-destructive">
+                  {L("لازم تصحّح التصميم قبل الطلب", "Fix the design before ordering")}
+                </p>
+                <ul className="mt-1.5 list-disc space-y-1 ps-4 text-sm text-foreground">
+                  {errors.map((c) => (
+                    <li key={c.code}>{c.message[locale]}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <Button asChild variant="outline" size="sm" className="shrink-0 self-start bg-card">
+              <Link href={FIX_HREF}>
+                <DraftingCompass className="size-4" />
+                {L("صحّح في الاستوديو", "Fix in Studio")}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {quoteError && (
         <Card className="border-destructive/30 bg-destructive-soft">
           <CardContent className="flex items-center justify-between gap-4 p-5">
             <span className="text-sm text-destructive">{quoteError}</span>
             <Button asChild variant="outline" size="sm">
-              <Link href="/design-cabin/configure">{L("عدّل اختياراتك", "Change your choices")}</Link>
+              <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -125,6 +190,34 @@ export default function ReviewCabinPage() {
 
       {summary && quote && (
         <div className="space-y-6">
+          <DesignFacts
+            name={designName.trim() || t("design.untitled")}
+            type={elevatorType}
+            loadKg={ratedLoadKg ?? engineering.recommendedLoadKg}
+            autoLoad={ratedLoadKg === null}
+            persons={engineering.persons}
+            openings={[...new Set(doors.map((d) => d.opening ?? defaultOpening))]}
+            doorCount={doors.length}
+          />
+
+          {warnings.length > 0 && (
+            <Card className="border-warning/30 bg-warning-soft">
+              <CardContent className="flex gap-3 p-5">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    {L("ملاحظات هندسية — مش هتمنع الطلب", "Engineering notes — these won't stop your order")}
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-1 ps-4 text-sm text-muted-foreground">
+                    {warnings.map((c) => (
+                      <li key={c.code}>{c.message[locale]}</li>
+                    ))}
+                  </ul>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardContent className="p-5">
               <CabinDesignSummary data={summary} />
@@ -180,7 +273,7 @@ export default function ReviewCabinPage() {
                 className="mt-4 w-full"
                 size="lg"
                 variant="electric"
-                disabled={submitting}
+                disabled={submitting || blocked}
                 onClick={handleSubmit}
               >
                 {submitting ? (
@@ -191,9 +284,11 @@ export default function ReviewCabinPage() {
                 ) : (
                   <>
                     <CheckCircle2 className="size-4" />
-                    {user
-                      ? L("أكّد الطلب", "Place the order")
-                      : L("سجّل الدخول عشان تأكّد", "Log in to place the order")}
+                    {blocked
+                      ? L("صحّح التصميم الأول", "Fix the design first")
+                      : user
+                        ? L("أكّد الطلب", "Place the order")
+                        : L("سجّل الدخول عشان تأكّد", "Log in to place the order")}
                   </>
                 )}
               </Button>
@@ -202,5 +297,82 @@ export default function ReviewCabinPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The design at a glance: what the customer is about to order. */
+function DesignFacts({
+  name,
+  type,
+  loadKg,
+  autoLoad,
+  persons,
+  openings,
+  doorCount,
+}: {
+  name: string;
+  type: (typeof ELEVATOR_TYPES)[number]["id"];
+  loadKg: number;
+  autoLoad: boolean;
+  persons: number;
+  openings: DoorOpening[];
+  doorCount: number;
+}) {
+  const { locale } = useI18n();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const t = useStudioText();
+  const typeDef = ELEVATOR_TYPES.find((x) => x.id === type) ?? ELEVATOR_TYPES[0];
+  const TypeIcon = typeDef.icon;
+
+  const facts: Array<{ label: string; value: ReactNode }> = [
+    {
+      label: L("نوع المصعد", "Elevator type"),
+      value: (
+        <span className="inline-flex items-center gap-1.5">
+          <TypeIcon className="size-4 text-primary" aria-hidden />
+          {t(typeDef.label)}
+        </span>
+      ),
+    },
+    {
+      label: L("الحمولة المقرّرة", "Rated load"),
+      value: (
+        <span>
+          <span dir="ltr" className="tabular-nums">
+            {loadKg} {t("unit.kg")}
+          </span>
+          {autoLoad && <span className="ms-1.5 text-xs font-normal text-muted-foreground">({t("eng.auto")})</span>}
+        </span>
+      ),
+    },
+    {
+      label: L("عدد الأشخاص", "Persons"),
+      value: (
+        <span dir="ltr" className="tabular-nums">
+          {persons}
+        </span>
+      ),
+    },
+    {
+      label: doorCount === 1 ? L("الباب", "Door") : L(`الأبواب (${doorCount})`, `Doors (${doorCount})`),
+      value: openings.map((o) => t(`opening.${o}`)).join(L("، ", ", ")),
+    },
+  ];
+
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <p className="text-xs font-medium text-muted-foreground">{L("اسم التصميم", "Design name")}</p>
+        <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-foreground">{name}</h2>
+        <dl className="mt-4 grid gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map((f) => (
+            <div key={f.label}>
+              <dt className="text-xs text-muted-foreground">{f.label}</dt>
+              <dd className="mt-1 text-sm font-semibold text-foreground">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
   );
 }

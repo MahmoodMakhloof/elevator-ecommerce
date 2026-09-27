@@ -6,6 +6,7 @@ import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { Inspector } from "./Inspector";
+import { StartScreen } from "./StartScreen";
 import { StatusBar } from "./StatusBar";
 import { StudioCanvas } from "./StudioCanvas";
 import { StudioTopBar } from "./StudioTopBar";
@@ -81,6 +82,8 @@ function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
 function StudioWorkspace({ readOnly = false }: StudioShellProps) {
   const view3d = useRef<Cabin3DHandle>(null);
   const pro = useStudioUiStore((s) => s.mode === "pro");
+  const onboarded = useStudioUiStore((s) => s.onboarded);
+  const showStart = !readOnly && !pro && !onboarded;
 
   useEffect(() => {
     const s = useCabinDesignStore.getState();
@@ -111,22 +114,27 @@ function StudioWorkspace({ readOnly = false }: StudioShellProps) {
     <div className="fixed inset-0 flex flex-col bg-background text-foreground">
       <StudioTopBar readOnly={readOnly} />
 
-      <div
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto",
-          "lg:grid lg:overflow-hidden",
-          readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
-        )}
-      >
-        {!readOnly && <ToolRail className="order-2 shrink-0 lg:order-none" />}
-        <StudioCanvas
-          viewRef={view3d}
-          readOnly={readOnly}
-          className="order-1 h-[55vh] shrink-0 lg:order-none lg:h-auto lg:min-h-0"
-        />
-        {!readOnly && (
-          <Inspector className="order-3 lg:order-none lg:min-h-0 lg:overflow-y-auto lg:border-s lg:border-border" />
-        )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          // The start screen covers the workspace; nothing behind it is reachable until it closes.
+          inert={showStart || undefined}
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-y-auto",
+            "lg:grid lg:overflow-hidden",
+            readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
+          )}
+        >
+          {!readOnly && <ToolRail className="order-2 shrink-0 lg:order-none" />}
+          <StudioCanvas
+            viewRef={view3d}
+            readOnly={readOnly}
+            className="order-1 h-[55vh] shrink-0 lg:order-none lg:h-auto lg:min-h-0"
+          />
+          {!readOnly && (
+            <Inspector className="order-3 lg:order-none lg:min-h-0 lg:overflow-y-auto lg:border-s lg:border-border" />
+          )}
+        </div>
+        {showStart && <StartScreen />}
       </div>
 
       {pro && !readOnly && <StatusBar />}

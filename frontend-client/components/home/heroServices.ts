@@ -28,7 +28,7 @@ export const HERO_SERVICES: Record<BannerService, HeroService> = {
     desc: { ar: "اطلب عرض سعر متكامل لمشروعك", en: "Get one complete quote for your project" },
   },
   CABIN: {
-    href: "/design-cabin",
+    href: "/studio",
     icon: Boxes,
     title: { ar: "كابينة", en: "Cabin" },
     desc: { ar: "صمّم كابينتك واعرف سعرها فوراً", en: "Design your cabin and see its price" },

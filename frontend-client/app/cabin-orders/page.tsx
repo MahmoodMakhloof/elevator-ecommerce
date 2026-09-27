@@ -89,7 +89,7 @@ export default function CabinOrdersPage() {
           description={t.cabinOrders.emptyDescription}
           action={
             <Button variant="electric" asChild>
-              <Link href="/design-cabin">{t.cabinOrders.designCabin}</Link>
+              <Link href="/studio">{t.cabinOrders.designCabin}</Link>
             </Button>
           }
         />

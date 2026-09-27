@@ -85,15 +85,15 @@ export function Header() {
       icon: Wrench,
     },
     {
-      href: "/design-cabin",
-      label: ar ? "صمّم كابينتك" : "Design your cabin",
+      href: "/studio",
+      label: ar ? "استوديو الكبائن" : "Cabin Studio",
       icon: Boxes,
     },
   ];
 
   const navLinks = [
     { href: "/items", label: t.nav.items },
-    { href: "/design-cabin", label: ar ? "صمّم كابينتك" : "Design a cabin" },
+    { href: "/studio", label: ar ? "استوديو الكبائن" : "Cabin Studio" },
     { href: "/guides", label: ar ? "دليل الصيانة" : "Maintenance guides" },
     { href: "/blog", label: t.nav.blog },
     { href: "/rewards", label: t.loyalty.navLink },

@@ -54,7 +54,7 @@ const hex = (value: number) => `#${value.toString(16).padStart(6, "0")}`;
  * 3D cabin showcase: the cabin studio's promise in one glance. A lazily
  * loaded three.js cabin (never in the initial home JS) on a dark "showroom"
  * stage, with a material dock to swap finishes, and a CTA into the full
- * configurator at `/design-cabin`.
+ * Cabin Studio at `/studio`.
  *
  * The stage is always deep navy (`scrim`, identical in light and dark mode)
  * so the metallic finishes read the same whatever the site theme.
@@ -150,7 +150,7 @@ export function CabinShowcaseSection() {
 
             <div className="mt-auto">
               <Button size="lg" variant="electric" asChild className="w-full sm:w-auto">
-                <Link href="/design-cabin">
+                <Link href="/studio">
                   {L("ابدأ التصميم", "Start designing")}
                   <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>

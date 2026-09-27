@@ -130,8 +130,8 @@ export function MobileDrawer({
       icon: Wrench,
     },
     {
-      href: "/design-cabin",
-      label: L("صمّم كابينتك", "Design a cabin"),
+      href: "/studio",
+      label: L("استوديو الكبائن", "Cabin Studio"),
       icon: Boxes,
     },
   ];

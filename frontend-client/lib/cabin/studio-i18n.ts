@@ -188,6 +188,23 @@ const en = {
   "eng.pillReview": "Check design",
   "eng.dialog": "Engineering checks",
   "eng.dialogHint": "EN 81-20 guidance for this cabin.",
+
+  // Start screen and preferences (task 13)
+  "start.label": "Start a new cabin",
+  "start.step": "Step {n} of 2",
+  "start.title": "What are you designing?",
+  "start.subtitle": "Pick the kind of lift. We'll set a sensible size and doors for you to start from.",
+  "start.typical": "Typical",
+  "start.refsTitle": "Start from a reference",
+  "start.refsSubtitle": "Pick a Montra design and change anything you like, or start with a clean cabin.",
+  "start.back": "Change type",
+  "start.skip": "Skip",
+  "start.pro": "I'm an engineer — open Pro mode",
+  "pref.language": "Switch to Arabic",
+  "pref.languageShort": "ع",
+  "pref.languageName": "العربية",
+  "pref.dark": "Dark mode",
+  "pref.light": "Light mode",
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -361,6 +378,22 @@ const ar: Record<keyof typeof en, string> = {
   "eng.pillReview": "راجع التصميم",
   "eng.dialog": "الفحوصات الهندسية",
   "eng.dialogHint": "إرشادات EN 81-20 للكابينة دي.",
+
+  "start.label": "ابدأ كابينة جديدة",
+  "start.step": "الخطوة {n} من 2",
+  "start.title": "بتصمّم مصعد إيه؟",
+  "start.subtitle": "اختار نوع المصعد، وإحنا هنظبط لك مقاس وأبواب مناسبة تبدأ منها.",
+  "start.typical": "المعتاد",
+  "start.refsTitle": "ابدأ من تصميم جاهز",
+  "start.refsSubtitle": "اختار تصميم من مونترا وغيّر فيه اللي تحبه، أو ابدأ بكابينة فاضية.",
+  "start.back": "غيّر النوع",
+  "start.skip": "تخطّي",
+  "start.pro": "أنا مهندس — افتح الوضع الاحترافي",
+  "pref.language": "التبديل إلى الإنجليزية",
+  "pref.languageShort": "EN",
+  "pref.languageName": "English",
+  "pref.dark": "الوضع الداكن",
+  "pref.light": "الوضع الفاتح",
 };
 
 export type StudioKey = keyof typeof en;

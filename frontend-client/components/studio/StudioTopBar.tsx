@@ -7,11 +7,14 @@ import {
   ArrowRight,
   Download,
   Ellipsis,
+  Languages,
   Loader2,
+  Moon,
   Pencil,
   Redo2,
   Save,
   Share2,
+  Sun,
   Undo2,
 } from "lucide-react";
 import { MontraMark } from "@/components/brand/MontraLogo";
@@ -26,6 +29,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
+import { useTheme } from "@/lib/theme";
 import type { ElevatorType } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
@@ -59,8 +63,10 @@ function Divider({ className }: { className?: string }) {
 
 export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, onExport = noop }: StudioTopBarProps) {
   const t = useStudioText();
-  const { locale } = useI18n();
+  const { locale, setLocale } = useI18n();
+  const { isDark, toggle: toggleTheme } = useTheme();
   const router = useRouter();
+  const toggleLocale = () => setLocale(locale === "ar" ? "en" : "ar");
 
   const elevatorType = useCabinDesignStore((s) => s.elevatorType);
   const setElevatorType = useCabinDesignStore((s) => s.setElevatorType);
@@ -206,6 +212,38 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
     </div>
   );
 
+  // The site's own preferences: same locale and theme stores as the header.
+  const themeLabel = t(isDark ? "pref.light" : "pref.dark");
+  const ThemeIcon = isDark ? Sun : Moon;
+  const prefs = (
+    <div className={cn("items-center gap-0.5", readOnly ? "flex" : "hidden lg:flex")}>
+      <Tip label={t("pref.language")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-9 text-muted-foreground hover:text-foreground"
+          aria-label={t("pref.language")}
+          onClick={toggleLocale}
+        >
+          <span className={cn("font-semibold leading-none", locale === "ar" ? "text-[13px]" : "text-base")}>
+            {t("pref.languageShort")}
+          </span>
+        </Button>
+      </Tip>
+      <Tip label={themeLabel}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-9 text-muted-foreground hover:text-foreground"
+          aria-label={themeLabel}
+          onClick={toggleTheme}
+        >
+          <ThemeIcon />
+        </Button>
+      </Tip>
+    </div>
+  );
+
   const orderButton = (
     <Button
       variant="electric"
@@ -276,6 +314,7 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
         </div>
       )}
 
+      {prefs}
       {price}
       {!readOnly && <div className="hidden lg:block">{order}</div>}
 
@@ -313,6 +352,15 @@ export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, 
             <DropdownMenuItem onSelect={onExport}>
               <Download className="me-2 size-4" />
               {t("action.export")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={toggleLocale} aria-label={t("pref.language")}>
+              <Languages className="me-2 size-4" />
+              {t("pref.languageName")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={toggleTheme}>
+              <ThemeIcon className="me-2 size-4" />
+              {themeLabel}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
