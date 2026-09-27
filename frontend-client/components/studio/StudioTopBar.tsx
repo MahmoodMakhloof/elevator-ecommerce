@@ -1,0 +1,300 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Download,
+  Ellipsis,
+  Loader2,
+  Pencil,
+  Redo2,
+  Save,
+  Share2,
+  Undo2,
+} from "lucide-react";
+import { MontraMark } from "@/components/brand/MontraLogo";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useI18n } from "@/lib/i18n";
+import { useStudioText } from "@/lib/cabin/studio-i18n";
+import type { ElevatorType } from "@/lib/cabin/types";
+import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
+import { cn, formatCurrency } from "@/lib/utils";
+import { ELEVATOR_TYPES } from "./tools";
+import { Tip } from "./Tip";
+import { useEngineering } from "./useEngineering";
+
+export interface StudioTopBarProps {
+  readOnly?: boolean;
+  /** Wired by the save/share/export tasks; no-ops until then. */
+  onSave?: () => void;
+  onShare?: () => void;
+  onExport?: () => void;
+}
+
+const noop = () => {};
+
+function Divider({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("h-6 w-px shrink-0 bg-border", className)} />;
+}
+
+export function StudioTopBar({ readOnly = false, onSave = noop, onShare = noop, onExport = noop }: StudioTopBarProps) {
+  const t = useStudioText();
+  const { locale } = useI18n();
+  const router = useRouter();
+
+  const elevatorType = useCabinDesignStore((s) => s.elevatorType);
+  const setElevatorType = useCabinDesignStore((s) => s.setElevatorType);
+  const designName = useCabinDesignStore((s) => s.designName);
+  const setDesignName = useCabinDesignStore((s) => s.setDesignName);
+  const undo = useCabinDesignStore((s) => s.undo);
+  const redo = useCabinDesignStore((s) => s.redo);
+  const canUndo = useCabinDesignStore((s) => s.past.length > 0);
+  const canRedo = useCabinDesignStore((s) => s.future.length > 0);
+  const quote = useCabinDesignStore((s) => s.quote);
+  const quoteLoading = useCabinDesignStore((s) => s.quoteLoading);
+  const quoteError = useCabinDesignStore((s) => s.quoteError);
+
+  const mode = useStudioUiStore((s) => s.mode);
+  const setMode = useStudioUiStore((s) => s.setMode);
+  const pro = mode === "pro";
+
+  const { worst } = useEngineering();
+  const blocked = worst === "error";
+
+  const typeDef = ELEVATOR_TYPES.find((x) => x.id === elevatorType) ?? ELEVATOR_TYPES[0];
+  const TypeIcon = typeDef.icon;
+
+  /* ---------------------------------------------------------------- pieces */
+
+  const typeSelect = (
+    <Select value={elevatorType} onValueChange={(v) => setElevatorType(v as ElevatorType)} disabled={readOnly}>
+      <SelectTrigger
+        aria-label={t("studio.type")}
+        className="h-9 w-auto justify-start gap-2 rounded-md border-border bg-transparent px-2.5 font-medium shadow-none hover:bg-muted lg:px-3"
+      >
+        <TypeIcon className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="max-lg:sr-only">
+          <SelectValue>{t(typeDef.label)}</SelectValue>
+        </span>
+      </SelectTrigger>
+      <SelectContent align="start">
+        {ELEVATOR_TYPES.map(({ id, icon: Icon, label }) => (
+          <SelectItem key={id} value={id}>
+            <span className="flex items-center gap-2">
+              <Icon className="size-4 text-muted-foreground" aria-hidden />
+              {t(label)}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const modes: StudioMode[] = ["simple", "pro"];
+  const modeSwitch = (
+    <div role="radiogroup" aria-label={t("studio.mode")} className="flex h-9 shrink-0 items-center rounded-md bg-muted p-0.5">
+      {modes.map((m) => {
+        const on = mode === m;
+        return (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => setMode(m)}
+            className={cn(
+              "h-8 rounded-[calc(var(--radius)-2px)] px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t(m === "simple" ? "mode.simple" : "mode.pro")}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const history = (
+    <div className="flex items-center gap-0.5">
+      <Tip label={`${t("action.undo")} · Ctrl Z`}>
+        <Button variant="ghost" size="icon" className="size-9" aria-label={t("action.undo")} disabled={!canUndo} onClick={undo}>
+          <Undo2 className="rtl:-scale-x-100" />
+        </Button>
+      </Tip>
+      <Tip label={`${t("action.redo")} · Ctrl Shift Z`}>
+        <Button variant="ghost" size="icon" className="size-9" aria-label={t("action.redo")} disabled={!canRedo} onClick={redo}>
+          <Redo2 className="rtl:-scale-x-100" />
+        </Button>
+      </Tip>
+    </div>
+  );
+
+  const name =
+    pro && !readOnly ? (
+      <label className="group/name flex min-w-0 max-w-72 flex-1 items-center gap-1.5 rounded-md px-2 ring-1 ring-transparent transition-shadow hover:ring-border focus-within:bg-card focus-within:ring-electric/60">
+        <span className="sr-only">{t("design.name")}</span>
+        <input
+          value={designName}
+          onChange={(e) => setDesignName(e.target.value)}
+          placeholder={t("design.untitled")}
+          maxLength={120}
+          className="h-9 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-medium text-foreground shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:ring-0"
+        />
+        <Pencil className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/name:opacity-100" aria-hidden />
+      </label>
+    ) : (
+      <span className={cn("min-w-0 truncate px-2 text-sm font-medium", !designName && "text-muted-foreground")}>
+        {designName || t("design.untitled")}
+      </span>
+    );
+
+  const price = (
+    <div
+      className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-surface ps-3 pe-3.5"
+      aria-live="polite"
+    >
+      <span className="text-[11px] font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
+      {quoteError && !quoteLoading ? (
+        <Tip label={t("price.error")} align="end">
+          <span tabIndex={0} className="flex items-center gap-1.5 text-sm font-semibold text-warning outline-none">
+            <AlertTriangle className="size-4" aria-hidden />
+            <span className="sr-only">{t("price.error")}</span>
+            {quote ? <span className="tabular-nums">{formatCurrency(quote.total, locale, quote.currency)}</span> : "—"}
+          </span>
+        </Tip>
+      ) : quote ? (
+        <span className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
+          {quoteLoading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={t("price.loading")} />}
+          {formatCurrency(quote.total, locale, quote.currency)}
+        </span>
+      ) : (
+        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          {t("price.pending")}
+        </span>
+      )}
+    </div>
+  );
+
+  const orderButton = (
+    <Button
+      variant="electric"
+      size="sm"
+      disabled={blocked}
+      aria-describedby={blocked ? "studio-order-reason" : undefined}
+      onClick={() => router.push("/design-cabin/review")}
+    >
+      {t("action.order")}
+      <ArrowRight className="rtl:rotate-180" />
+    </Button>
+  );
+  const order = blocked ? (
+    <Tip label={t("order.blocked")} align="end" id="studio-order-reason">
+      {orderButton}
+    </Tip>
+  ) : (
+    orderButton
+  );
+
+  /* ---------------------------------------------------------------- layout */
+
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-3 lg:gap-3 lg:px-4">
+      <Link
+        href="/"
+        aria-label={t("studio.home")}
+        className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <MontraMark className="h-6" />
+        <span className="hidden items-baseline gap-1 text-[15px] tracking-tight lg:flex">
+          <span className="font-bold">Montra</span>
+          <span className="font-medium text-muted-foreground">{t("studio.name")}</span>
+        </span>
+      </Link>
+
+      <Divider className="max-lg:hidden" />
+      {typeSelect}
+      {!readOnly && modeSwitch}
+
+      {!readOnly && (
+        <>
+          <Divider className="max-lg:hidden" />
+          <div className="hidden lg:block">{history}</div>
+        </>
+      )}
+
+      <div className="hidden min-w-0 flex-1 items-center lg:flex">{name}</div>
+      <div className="flex-1 lg:hidden" />
+
+      {!readOnly && (
+        <div className="hidden items-center gap-1 lg:flex">
+          <Button variant="ghost" size="sm" onClick={onSave} aria-label={t("action.save")}>
+            <Save />
+            <span className="max-xl:hidden">{t("action.save")}</span>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onShare} aria-label={t("action.share")}>
+            <Share2 />
+            <span className="max-xl:hidden">{t("action.share")}</span>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onExport} aria-label={t("action.export")}>
+            <Download />
+            <span className="max-xl:hidden">{t("action.export")}</span>
+          </Button>
+        </div>
+      )}
+
+      {price}
+      {!readOnly && <div className="hidden lg:block">{order}</div>}
+
+      {!readOnly && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-9 lg:hidden" aria-label={t("action.more")}>
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-48">
+            <DropdownMenuItem disabled={blocked} onSelect={() => router.push("/design-cabin/review")} className="font-semibold text-electric">
+              <ArrowRight className="me-2 size-4 rtl:rotate-180" />
+              {t("action.order")}
+            </DropdownMenuItem>
+            {blocked && <p className="px-3 pb-2 text-xs text-muted-foreground">{t("order.blocked")}</p>}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!canUndo} onSelect={undo}>
+              <Undo2 className="me-2 size-4 rtl:-scale-x-100" />
+              {t("action.undo")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
+              <Redo2 className="me-2 size-4 rtl:-scale-x-100" />
+              {t("action.redo")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onSave}>
+              <Save className="me-2 size-4" />
+              {t("action.save")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onShare}>
+              <Share2 className="me-2 size-4" />
+              {t("action.share")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onExport}>
+              <Download className="me-2 size-4" />
+              {t("action.export")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </header>
+  );
+}

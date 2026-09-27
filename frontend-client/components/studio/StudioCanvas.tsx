@@ -1,0 +1,216 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useMemo, type Ref } from "react";
+import { AlertTriangle, CheckCircle2, RefreshCw, Users } from "lucide-react";
+import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3DView";
+import { CabinPlanView } from "@/components/cabin/CabinPlanView";
+import { CabinDrawing } from "@/components/cabin/CabinDrawing";
+import { Button } from "@/components/ui/button";
+import { elevationSheet } from "@/lib/cabin/drawings";
+import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
+import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
+import { DEFAULT_DOOR_WIDTH, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { useStudioUiStore, type StudioTool, type StudioView } from "@/lib/store/studioUi.store";
+import { cn } from "@/lib/utils";
+import { fill } from "./tools";
+import { useEngineering } from "./useEngineering";
+
+function Loading3D() {
+  const t = useStudioText();
+  return (
+    <div className="flex h-full items-center justify-center" aria-busy="true">
+      <span className="flex items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs font-medium text-muted-foreground">
+        <span className="size-2 animate-pulse rounded-full bg-electric" aria-hidden />
+        {t("canvas.loading3d")}
+      </span>
+    </div>
+  );
+}
+
+const Cabin3DView = dynamic(() => import("@/components/cabin/Cabin3DView"), {
+  ssr: false,
+  loading: () => <Loading3D />,
+});
+
+const VIEWS: Array<{ id: StudioView; label: StudioKey; pro?: boolean }> = [
+  { id: "3d", label: "view.3d" },
+  { id: "plan", label: "view.top" },
+  { id: "front", label: "view.front" },
+  { id: "side", label: "view.side" },
+  { id: "split", label: "view.split", pro: true },
+];
+
+/** A click on the model opens the tool that edits what was clicked. */
+const TOOL_FOR_SURFACE: Record<Extract<Cabin3DSelection, { kind: "surface" }>["slot"], StudioTool> = {
+  WALL: "walls",
+  CEILING: "ceiling",
+  FLOOR: "floor",
+  COP: "cop",
+};
+
+/** Studio backdrop: a faint drafting-dot grid under a soft centre light. */
+const BACKDROP: React.CSSProperties = {
+  backgroundImage:
+    "radial-gradient(ellipse 70% 60% at 50% 45%, hsl(var(--card) / 0.75), transparent 75%), radial-gradient(hsl(var(--border-strong) / 0.5) 1px, transparent 1.3px)",
+  backgroundSize: "100% 100%, 22px 22px",
+  backgroundPosition: "center, center",
+};
+
+export interface StudioCanvasProps {
+  /** Reaches the 3D view's imperative handle (snapshot for exports). */
+  viewRef?: Ref<Cabin3DHandle>;
+  readOnly?: boolean;
+  className?: string;
+}
+
+export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCanvasProps) {
+  const t = useStudioText();
+  const view = useStudioUiStore((s) => s.view);
+  const setView = useStudioUiStore((s) => s.setView);
+  const setTool = useStudioUiStore((s) => s.setTool);
+  const pro = useStudioUiStore((s) => s.mode === "pro");
+
+  const dimensions = useCabinDesignStore((s) => s.dimensions);
+  const doors = useCabinDesignStore((s) => s.doors);
+  const cop = useCabinDesignStore((s) => s.cop);
+  const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
+  const selectDoor = useCabinDesignStore((s) => s.selectDoor);
+  const moveDoor = useCabinDesignStore((s) => s.moveDoor);
+  const addDoorAt = useCabinDesignStore((s) => s.addDoorAt);
+  const catalogError = useCabinDesignStore((s) => s.catalogError);
+  const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
+
+  const drawingInput = useMemo(
+    () => ({ dimensions, doors, cop, copWidthMm: COP_WIDTH_MM }),
+    [dimensions, doors, cop],
+  );
+  const front = useMemo(() => elevationSheet(drawingInput, "FRONT"), [drawingInput]);
+  const side = useMemo(() => elevationSheet(drawingInput, "LEFT"), [drawingInput]);
+
+  const onSelect3D = (target: Cabin3DSelection) => {
+    if (readOnly) return;
+    setTool(target.kind === "door" ? "doors" : TOOL_FOR_SURFACE[target.slot]);
+  };
+
+  const active = view === "split" && !pro ? "3d" : view;
+
+  const three = (
+    <Cabin3DView ref={viewRef} compact className="h-full bg-transparent" onSelect={onSelect3D} />
+  );
+
+  const plan = (
+    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16 [&>svg]:h-full [&>svg]:max-h-none [&>svg]:w-full">
+      <CabinPlanView
+        dimensions={dimensions}
+        doors={doors}
+        cop={cop}
+        addMode={false}
+        selectedDoorId={selectedDoorId}
+        onPlaceDoor={(wall, offset) => {
+          if (!readOnly) addDoorAt(wall, offset - DEFAULT_DOOR_WIDTH / 2);
+        }}
+        onMoveDoor={(id, offset) => {
+          if (!readOnly) moveDoor(id, offset);
+        }}
+        onSelectDoor={(id) => {
+          selectDoor(id);
+          if (id && !readOnly) setTool("doors");
+        }}
+      />
+    </div>
+  );
+
+  const drawing = (sheet: typeof front, label: StudioKey) => (
+    <figure className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 pt-16 lg:p-12 lg:pt-20">
+      <CabinDrawing sheet={sheet} highlightDoorId={selectedDoorId} className="min-h-0 w-full flex-1 text-foreground/85" />
+      <figcaption className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {t(label)}
+      </figcaption>
+    </figure>
+  );
+
+  return (
+    <section
+      aria-label={t(VIEWS.find((v) => v.id === active)!.label)}
+      className={cn("relative isolate overflow-hidden bg-surface", className)}
+      style={BACKDROP}
+    >
+      {/* the active view */}
+      <div className="absolute inset-0">
+        {active === "3d" && three}
+        {active === "plan" && plan}
+        {active === "front" && drawing(front, "view.front")}
+        {active === "side" && drawing(side, "view.side")}
+        {active === "split" && (
+          <div className="grid h-full grid-cols-2">
+            <div className="relative min-w-0 border-e border-border">{three}</div>
+            <div className="relative min-w-0">{plan}</div>
+          </div>
+        )}
+      </div>
+
+      {/* view tabs */}
+      <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
+        <div
+          role="tablist"
+          aria-label={t("studio.views")}
+          className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card/90 p-1 shadow-xs backdrop-blur [scrollbar-width:none]"
+        >
+          {VIEWS.filter((v) => !v.pro || pro).map((v) => {
+            const on = active === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setView(v.id)}
+                className={cn(
+                  "h-7 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                {t(v.label)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Simple mode's friendly engineering read-out (Pro has the status bar) */}
+      {!pro && <FitPill />}
+
+      {catalogError && (
+        <div
+          role="alert"
+          className="absolute inset-x-3 top-14 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+          <span>{t("canvas.catalogError")}</span>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => void loadCatalog()}>
+            <RefreshCw className="size-3.5" />
+            {t("action.retry")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FitPill() {
+  const t = useStudioText();
+  const { persons, worst } = useEngineering();
+  const ok = worst === "ok";
+  return (
+    <div className="pointer-events-none absolute bottom-16 start-3 flex items-center gap-2 rounded-full border border-border bg-card/90 py-1 ps-2 pe-3 text-xs font-medium shadow-xs backdrop-blur lg:bottom-3">
+      <Users className="size-3.5 text-muted-foreground" aria-hidden />
+      <span>{fill(t("fit.persons"), { n: persons })}</span>
+      <span aria-hidden className="h-3 w-px bg-border" />
+      <span className={cn("flex items-center gap-1", ok ? "text-success" : worst === "error" ? "text-destructive" : "text-warning")}>
+        {ok ? <CheckCircle2 className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
+        {t(ok ? "fit.ok" : "fit.review")}
+      </span>
+    </div>
+  );
+}

@@ -177,9 +177,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded };
+    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact };
   });
 
   useImperativeHandle(ref, () => ({
@@ -398,7 +398,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       camera.updateProjectionMatrix();
       const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
       const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-      const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * 0.92;
+      // The studio floats its view tabs and camera pill over the frame: leave them room.
+      const snug = live.current.compact ? 1.08 : 0.92;
+      const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * snug;
       const direction = keepDirection
         ? camera.position.clone().sub(controls.target).normalize()
         : new THREE.Vector3(-0.55, 0.12, 1).normalize();

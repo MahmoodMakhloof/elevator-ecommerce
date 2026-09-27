@@ -9,6 +9,7 @@ import { Toaster } from "sonner";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { getSiteConfig } from "@/lib/site-config";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
 import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
@@ -131,15 +132,23 @@ export default async function RootLayout({
         <AppProvider>
           <NotificationAlerts />
           <div className="flex min-h-screen flex-col">
-            <Header />
+            {/* The studio is a full-screen app: no site header/footer there. */}
+            <SiteChrome>
+              <Header />
+            </SiteChrome>
             <main className="flex-1 overflow-x-clip">
               {children}
             </main>
-            <Footer />
+            <SiteChrome>
+              <Footer />
+            </SiteChrome>
           </div>
           <Toaster position="top-right" richColors />
-          <ChatWidget />
-          <WhatsAppButton />
+          {/* Floating buttons would sit on the studio's canvas and inspector. */}
+          <SiteChrome>
+            <ChatWidget />
+            <WhatsAppButton />
+          </SiteChrome>
         </AppProvider>
         </SiteConfigProvider>
       </body>
