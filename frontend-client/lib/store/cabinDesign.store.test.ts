@@ -236,6 +236,12 @@ describe("elevator types", () => {
     expect(added).toMatchObject({ opening: "CENTER", widthMm: 800, heightMm: 2100 });
   });
 
+  it("a new door opens like the existing doors when they all agree", () => {
+    store.getState().setAllDoorOpenings("SIDE_2");
+    store.getState().addDoor("BACK");
+    expect(store.getState().doors.map((d) => d.opening)).toEqual(["SIDE_2", "SIDE_2"]);
+  });
+
   it("setDimensions keeps every door at least 100 mm under the ceiling", () => {
     store.getState().setDoorHeight("front", 2700);
     store.getState().setDimensions({ heightMm: 2150 });
@@ -254,6 +260,25 @@ describe("elevator types", () => {
     expect(store.getState().doors[0].opening).toBe("SIDE_2");
     store.getState().setDoorOpening("front", "SWING");
     expect(store.getState().doors[0].opening).toBe("SIDE_2");
+  });
+
+  it("setAllDoorOpenings changes every door as one undo step", () => {
+    store.getState().addDoor("BACK");
+    expect(store.getState().doors).toHaveLength(2);
+    store.setState({ past: [], future: [] });
+    store.getState().setAllDoorOpenings("SIDE_2");
+    expect(store.getState().doors.map((d) => d.opening)).toEqual(["SIDE_2", "SIDE_2"]);
+    expect(store.getState().past).toHaveLength(1);
+    store.getState().undo();
+    expect(store.getState().doors.map((d) => d.opening)).not.toContain("SIDE_2");
+    expect(store.getState().canUndo()).toBe(false);
+  });
+
+  it("setAllDoorOpenings ignores an opening the type does not allow, without a history entry", () => {
+    store.setState({ past: [] });
+    store.getState().setAllDoorOpenings("SWING");
+    expect(store.getState().doors[0].opening).not.toBe("SWING");
+    expect(store.getState().past).toHaveLength(0);
   });
 
   it("applySizePreset sets the size and load", () => {

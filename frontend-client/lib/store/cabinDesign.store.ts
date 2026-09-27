@@ -249,6 +249,8 @@ interface CabinDesignState {
   setDoorWidth: (id: string, widthMm: number) => void;
   /** Ignored when the active type does not offer `opening`. */
   setDoorOpening: (id: string, opening: DoorOpening) => void;
+  /** Every door gets `opening`, as one undo step. Ignored when the type does not offer it. */
+  setAllDoorOpenings: (opening: DoorOpening) => void;
   setDoorHeight: (id: string, heightMm: number) => void;
   selectDoor: (id: string | null) => void;
   removeDoor: (id: string) => void;
@@ -768,6 +770,15 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           get().scheduleQuote();
         },
 
+        setAllDoorOpenings: (opening) => {
+          const { doors } = get();
+          if (!get().profile().openings.includes(opening)) return;
+          if (doors.every((d) => d.opening === opening)) return;
+          get().checkpoint();
+          set({ doors: doors.map((d) => ({ ...d, opening })) });
+          get().scheduleQuote();
+        },
+
         setDoorHeight: (id, heightMm) => {
           const door = get().doors.find((d) => d.id === id);
           if (!door) return;
@@ -1147,7 +1158,8 @@ function normaliseDoors(
 }
 
 /**
- * A new door for `wall` near `offsetMm`, shaped by the profile; null when the
+ * A new door for `wall` near `offsetMm`, shaped by the profile (and opening
+ * like the existing doors when they all agree); null when the
  * type allows no more doors or the wall has no room at the minimum width.
  */
 function placeDoor(
@@ -1172,8 +1184,15 @@ function placeDoor(
     wall,
     ...slot,
     heightMm: clampDoorHeight(profile.defaults.doorHeightMm, d, l),
-    opening: profile.defaults.opening,
+    opening: sharedOpening(doors, profile) ?? profile.defaults.opening,
   };
+}
+
+/** The opening every existing door shares, when the type offers it — a new door matches it. */
+function sharedOpening(doors: DoorPlacement[], profile: ElevatorTypeProfile): DoorOpening | null {
+  const first = doors[0]?.opening;
+  if (!first || !profile.openings.includes(first)) return null;
+  return doors.every((d) => d.opening === first) ? first : null;
 }
 
 /** `doors` plus a default door centred on the front wall, when one fits. */

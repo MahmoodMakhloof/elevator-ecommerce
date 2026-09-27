@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useStudioUiStore as ui } from "./studioUi.store";
 
 beforeEach(() => {
-  ui.setState({ mode: "simple", tool: "references", view: "3d", onboarded: false });
+  ui.setState({ mode: "simple", tool: "references", view: "3d", onboarded: false, placingDoor: false });
 });
 
 describe("studio UI store", () => {
@@ -31,5 +31,13 @@ describe("studio UI store", () => {
     expect(opts.name).toBe("montra-studio-ui");
     ui.getState().setOnboarded(true);
     expect(opts.partialize!(ui.getState())).toEqual({ mode: "simple", onboarded: true });
+  });
+
+  it("placing a door is never persisted and ends when another tool opens", () => {
+    ui.getState().setTool("doors");
+    ui.getState().setPlacingDoor(true);
+    expect(ui.persist.getOptions().partialize!(ui.getState())).not.toHaveProperty("placingDoor");
+    ui.getState().setTool("walls");
+    expect(ui.getState().placingDoor).toBe(false);
   });
 });

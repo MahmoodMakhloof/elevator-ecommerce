@@ -31,10 +31,13 @@ export interface StudioUiState {
   view: StudioView;
   /** Whether the customer has seen the first-visit tour. */
   onboarded: boolean;
+  /** The next click on a wall (3D or plan) places a door. Never persisted. */
+  placingDoor: boolean;
   setMode: (m: StudioMode) => void;
   setTool: (t: StudioTool) => void;
   setView: (v: StudioView) => void;
   setOnboarded: (v: boolean) => void;
+  setPlacingDoor: (v: boolean) => void;
 }
 
 export const useStudioUiStore = create<StudioUiState>()(
@@ -44,6 +47,7 @@ export const useStudioUiStore = create<StudioUiState>()(
       tool: "references",
       view: "3d",
       onboarded: false,
+      placingDoor: false,
       setMode: (mode) =>
         set((s) => ({
           mode,
@@ -54,9 +58,11 @@ export const useStudioUiStore = create<StudioUiState>()(
             ? { tool: "references" as const }
             : {}),
         })),
-      setTool: (tool) => set({ tool }),
+      // Leaving the doors tool drops a pending "place a door" click.
+      setTool: (tool) => set((s) => ({ tool, placingDoor: tool === "doors" && s.placingDoor })),
       setView: (view) => set({ view }),
       setOnboarded: (onboarded) => set({ onboarded }),
+      setPlacingDoor: (placingDoor) => set({ placingDoor }),
     }),
     {
       name: "montra-studio-ui",
