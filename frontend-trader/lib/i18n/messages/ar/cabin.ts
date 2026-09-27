@@ -10,6 +10,24 @@ export const cabin = {
     days: "يوم",
     dimensions: "{width} × {depth} × {height} مم",
     doors: "{count} باب",
+    load: "{kg} كجم",
+    loadPersons: "{kg} كجم ({persons} أفراد)",
+  },
+
+  elevatorTypes: {
+    PASSENGER: "مصعد ركاب",
+    BED: "مصعد مستشفى / أسرّة",
+    FREIGHT: "مصعد بضائع",
+    HOME: "مصعد منزلي",
+  },
+
+  doorOpenings: {
+    CENTER: "فتح من النص",
+    SIDE_2: "فتح جانبي ضلفتين",
+    SIDE_3: "فتح جانبي ٣ ضلف",
+    VERTICAL_BIPARTING: "فتح رأسي ضلفتين",
+    SWING: "باب مفصلي",
+    unknown: "نوع الفتح مش محدد",
   },
 
   walls: {
@@ -32,6 +50,10 @@ export const cabin = {
     date: "التاريخ",
     model: "الموديل",
     customDesign: "تصميم خاص",
+    designName: "اسم التصميم",
+    elevatorType: "نوع المصعد",
+    ratedLoad: "الحمولة المقررة",
+    ratedLoadUnknown: "مش محددة",
     dimensions: "المقاسات",
     doors: "الأبواب",
     deliveryArea: "منطقة التسليم",
@@ -125,6 +147,8 @@ export const cabin = {
     design: "التصميم",
     doorPlacements: "أماكن الأبواب",
     doorPlacement: "باب {n}: {wall}، على بعد {offset} مم، عرض {width} مم",
+    doorSpec: "باب {n}: {wall} — {opening}، مقاس الفتحة {width} × {height} مم، على بعد {offset} مم من ركن الحيطة",
+    doorSpecNoHeight: "باب {n}: {wall} — {opening}، عرض الفتحة {width} مم، على بعد {offset} مم من ركن الحيطة",
     copPlacement: "مكان لوحة التحكم",
     copPlacementValue: "{wall}، على بعد {offset} مم من ركن الحيطة، فتحة بعرض {width} مم",
     options: "الخامات والتشطيبات",

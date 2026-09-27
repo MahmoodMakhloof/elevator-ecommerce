@@ -23,6 +23,9 @@ export const MANUFACTURER_ORDER_INCLUDE = {
       widthMm: true,
       depthMm: true,
       heightMm: true,
+      elevatorType: true,
+      ratedLoadKg: true,
+      name: true,
       doorPlacements: true,
       copPlacement: true,
       model: { select: { name: true, nameAr: true } },
@@ -46,8 +49,34 @@ export type ManufacturerOrderRow = Prisma.CabinOrderGetPayload<{
   include: typeof MANUFACTURER_ORDER_INCLUDE;
 }>;
 
+/** EN 81-20: one person per 75 kg of rated load. */
+const KG_PER_PERSON = 75;
+const ELEVATOR_TYPE_CODES = ['PASSENGER', 'BED', 'FREIGHT', 'HOME'];
+
+/**
+ * The lift the factory builds: type, rated load and the customer's design name.
+ * Frozen into configSnapshot at placement; orders placed before that fall back
+ * to the design row, and an unknown type reads as PASSENGER.
+ */
+export function orderLiftSpec(snap: any, design: any) {
+  const pick = (key: string) =>
+    snap && Object.prototype.hasOwnProperty.call(snap, key) ? snap[key] : design?.[key];
+  const rawType = pick('elevatorType');
+  const elevatorType = ELEVATOR_TYPE_CODES.includes(rawType) ? rawType : 'PASSENGER';
+  const load = Number(pick('ratedLoadKg'));
+  const ratedLoadKg = Number.isFinite(load) && load > 0 ? Math.round(load) : null;
+  const rawName = pick('name');
+  const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : null;
+  return {
+    elevatorType,
+    ratedLoadKg,
+    ratedPersons: ratedLoadKg != null ? Math.floor(ratedLoadKg / KG_PER_PERSON) : null,
+    name,
+  };
+}
+
 /** Deposit states in which the customer's deposit counts against what they still owe. */
-const DEPOSIT_PAID_OR_DUE = ['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED', 'SETTLED'];
+const DEPOSIT_PAID_OR_DUE =['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED', 'SETTLED'];
 
 export interface ManufacturerDesignLine {
   groupCode: string | null;
@@ -130,6 +159,7 @@ export function toManufacturerOrderView(
   const deposit = toDecimal(order.depositAmount);
   const collect = round2(toDecimal(order.total).minus(depositCounts ? deposit : 0));
   const yourPrice = round2(toDecimal(opts.yourPrice));
+  const liftSpec = orderLiftSpec(snap, design);
 
   return {
     id: order.id,
@@ -146,6 +176,10 @@ export function toManufacturerOrderView(
 
     design: {
       model: design?.model ? { name: design.model.name, nameAr: design.model.nameAr } : null,
+      ...liftSpec,
+      // The design name is free text the customer typed ("Dad's villa, Zamalek")
+      // and can identify them, so it follows the same gate as the customer's name.
+      name: opts.revealCustomer ? liftSpec.name : null,
       dimensions: {
         widthMm: dimensions.widthMm,
         depthMm: dimensions.depthMm,
@@ -155,6 +189,8 @@ export function toManufacturerOrderView(
         wall: d.wall,
         offsetMm: d.offsetMm,
         widthMm: d.widthMm,
+        heightMm: typeof d.heightMm === 'number' ? d.heightMm : null,
+        opening: typeof d.opening === 'string' ? d.opening : null,
       })),
       doorCount: doorPlacements.length,
       /** Where to cut the control panel opening; null on legacy orders. */

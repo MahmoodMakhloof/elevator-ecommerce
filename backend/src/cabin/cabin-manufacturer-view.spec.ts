@@ -68,3 +68,62 @@ describe('toManufacturerOrderView control panel', () => {
     expect(view.design.copPlacement).toBeNull();
   });
 });
+
+describe('toManufacturerOrderView lift spec', () => {
+  const base = {
+    id: 'o1',
+    orderNumber: 'CAB-1',
+    status: 'PENDING',
+    total: 10000,
+    depositAmount: 0,
+    depositStatus: 'NOT_REQUIRED',
+    depositPercent: 0,
+    shippingAddress: null,
+    user: null,
+    cabinDesign: null,
+  };
+
+  it('shows the frozen type, load, persons and per-door opening + size', () => {
+    const view = toManufacturerOrderView(
+      {
+        ...base,
+        configSnapshot: {
+          elevatorType: 'FREIGHT',
+          ratedLoadKg: 2000,
+          name: 'Warehouse A',
+          doorPlacements: [{ wall: 'FRONT', offsetMm: 50, widthMm: 1400, heightMm: 2100, opening: 'SIDE_2' }],
+        },
+      } as any,
+      { yourPrice: 9000, revealCustomer: true },
+    );
+    expect(view.design.elevatorType).toBe('FREIGHT');
+    expect(view.design.ratedLoadKg).toBe(2000);
+    expect(view.design.ratedPersons).toBe(26);
+    expect(view.design.name).toBe('Warehouse A');
+    expect(view.design.doorPlacements).toEqual([
+      { wall: 'FRONT', offsetMm: 50, widthMm: 1400, heightMm: 2100, opening: 'SIDE_2' },
+    ]);
+  });
+
+  it('hides the free-text design name until the factory has taken the job', () => {
+    const view = toManufacturerOrderView(
+      { ...base, configSnapshot: { name: "Dad's villa" } } as any,
+      { yourPrice: 9000, revealCustomer: false },
+    );
+    expect(view.design.name).toBeNull();
+  });
+
+  it('reads an order placed before the spec was frozen as an unknown-load passenger lift', () => {
+    const view = toManufacturerOrderView(
+      { ...base, configSnapshot: { doorPlacements: [{ wall: 'FRONT', offsetMm: 0, widthMm: 800 }] } } as any,
+      { yourPrice: 9000, revealCustomer: true },
+    );
+    expect(view.design.elevatorType).toBe('PASSENGER');
+    expect(view.design.ratedLoadKg).toBeNull();
+    expect(view.design.ratedPersons).toBeNull();
+    expect(view.design.name).toBeNull();
+    expect(view.design.doorPlacements[0]).toEqual({
+      wall: 'FRONT', offsetMm: 0, widthMm: 800, heightMm: null, opening: null,
+    });
+  });
+});

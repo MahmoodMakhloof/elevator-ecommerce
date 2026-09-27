@@ -48,6 +48,9 @@ import {
   doorsText,
   isOfferExpired,
   modelName,
+  elevatorTypeText,
+  ratedLoadText,
+  doorOpeningText,
   OfferCountdown,
   useNow,
 } from "../_components/cabin-shared";
@@ -464,6 +467,9 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
     <Section title={d.design} icon={<Package />} contentClassName="flex flex-col gap-5">
       <InfoList>
         <InfoRow label={t.cabin.common.model} value={modelName(order, t, locale)} />
+        {order.design?.name ? <InfoRow label={t.cabin.common.designName} value={order.design.name} /> : null}
+        <InfoRow label={t.cabin.common.elevatorType} value={elevatorTypeText(order, t)} />
+        <InfoRow label={t.cabin.common.ratedLoad} value={ratedLoadText(order, t, locale)} />
         <InfoRow label={t.cabin.common.dimensions} value={dimensionsText(order, t, locale)} ltr />
         <InfoRow label={t.cabin.common.doors} value={doorsText(order, t, locale)} />
         {order.design?.estimatedLeadTimeDays != null ? (
@@ -480,11 +486,13 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
           <ol className="flex flex-col gap-1.5 text-sm text-foreground/90">
             {doors.map((door, index) => (
               <li key={`${door.wall}-${door.offsetMm}-${index}`} className="rounded bg-surface px-3 py-2">
-                {interpolate(d.doorPlacement, {
+                {interpolate(door.heightMm ? d.doorSpec : d.doorSpecNoHeight, {
                   n: n(index + 1),
                   wall: wallLabel(door.wall),
+                  opening: doorOpeningText(door.opening, t),
                   offset: n(door.offsetMm),
                   width: n(door.widthMm),
+                  height: n(door.heightMm ?? 0),
                 })}
               </li>
             ))}

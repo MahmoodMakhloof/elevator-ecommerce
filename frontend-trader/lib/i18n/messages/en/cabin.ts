@@ -7,6 +7,24 @@ export const cabin: typeof Ar = {
     days: "days",
     dimensions: "{width} × {depth} × {height} mm",
     doors: "{count} door(s)",
+    load: "{kg} kg",
+    loadPersons: "{kg} kg ({persons} persons)",
+  },
+
+  elevatorTypes: {
+    PASSENGER: "Passenger lift",
+    BED: "Hospital / bed lift",
+    FREIGHT: "Freight / goods lift",
+    HOME: "Home lift",
+  },
+
+  doorOpenings: {
+    CENTER: "Centre opening",
+    SIDE_2: "Two-panel side opening",
+    SIDE_3: "Three-panel side opening",
+    VERTICAL_BIPARTING: "Vertical bi-parting",
+    SWING: "Swing door",
+    unknown: "Opening not specified",
   },
 
   walls: {
@@ -28,6 +46,10 @@ export const cabin: typeof Ar = {
     date: "Date",
     model: "Model",
     customDesign: "Custom design",
+    designName: "Design name",
+    elevatorType: "Lift type",
+    ratedLoad: "Rated load",
+    ratedLoadUnknown: "Not specified",
     dimensions: "Dimensions",
     doors: "Doors",
     deliveryArea: "Delivery area",
@@ -121,6 +143,8 @@ export const cabin: typeof Ar = {
     design: "Design",
     doorPlacements: "Door positions",
     doorPlacement: "Door {n}: {wall}, {offset} mm from the corner, {width} mm wide",
+    doorSpec: "Door {n}: {wall} — {opening}, clear opening {width} × {height} mm, {offset} mm from the wall corner",
+    doorSpecNoHeight: "Door {n}: {wall} — {opening}, {width} mm wide, {offset} mm from the wall corner",
     copPlacement: "Control panel position",
     copPlacementValue: "{wall}, {offset} mm from the wall corner, {width} mm opening",
     options: "Materials & finishes",

@@ -73,6 +73,49 @@ const depositLabel: Record<string, string> = {
   NOT_REQUIRED: "لا يوجد عربون",
 };
 
+const ELEVATOR_TYPE_AR: Record<string, string> = {
+  PASSENGER: "مصعد ركاب",
+  BED: "مصعد مستشفى / أسرّة",
+  FREIGHT: "مصعد بضائع",
+  HOME: "مصعد منزلي",
+};
+
+const DOOR_OPENING_AR: Record<string, string> = {
+  CENTER: "فتح مركزي",
+  SIDE_2: "فتح جانبي (ضلفتين)",
+  SIDE_3: "فتح جانبي (٣ ضلف)",
+  VERTICAL_BIPARTING: "فتح رأسي (ضلفتين)",
+  SWING: "باب مفصلي",
+};
+
+/**
+ * Type, load and name frozen into the order at placement. Orders placed before
+ * they were frozen fall back to the design row; no type at all means PASSENGER.
+ */
+type SpecSource = Record<string, unknown> | null | undefined;
+
+function liftSpec(snap: SpecSource, design: SpecSource) {
+  const pick = (k: string): unknown => (snap && k in snap ? snap[k] : design?.[k]);
+  const type = pick("elevatorType");
+  const load = Number(pick("ratedLoadKg"));
+  const ratedLoadKg = Number.isFinite(load) && load > 0 ? Math.round(load) : null;
+  const rawName = pick("name");
+  const name = typeof rawName === "string" && rawName.trim() ? rawName.trim() : null;
+  return {
+    elevatorType: typeof type === "string" && ELEVATOR_TYPE_AR[type] ? type : "PASSENGER",
+    ratedLoadKg,
+    persons: ratedLoadKg != null ? Math.floor(ratedLoadKg / 75) : null,
+    name,
+  };
+}
+
+interface SnapshotDoor {
+  wall: string;
+  widthMm: number;
+  heightMm?: number | null;
+  opening?: string | null;
+}
+
 function swatchColor(name = ""): string {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
@@ -553,6 +596,35 @@ export default function AdminCabinOrderDetail() {
               {snap.dimensions?.widthMm} × {snap.dimensions?.depthMm} × {snap.dimensions?.heightMm} مم
             </p>
             <p className="text-xs text-muted-foreground">{(snap.doorPlacements ?? []).length} أبواب</p>
+            {(() => {
+              const spec = liftSpec(snap, (order as { cabinDesign?: SpecSource }).cabinDesign);
+              return (
+                <div className="w-full space-y-1 rounded-lg border px-3 py-2 text-xs">
+                  {spec.name && (
+                    <p><span className="text-muted-foreground">اسم التصميم:</span> <span className="font-medium">{spec.name}</span></p>
+                  )}
+                  <p><span className="text-muted-foreground">نوع المصعد:</span> <span className="font-medium">{ELEVATOR_TYPE_AR[spec.elevatorType]}</span></p>
+                  <p>
+                    <span className="text-muted-foreground">الحمولة المقررة:</span>{" "}
+                    <span className="font-medium">
+                      {spec.ratedLoadKg != null
+                        ? `${spec.ratedLoadKg.toLocaleString("ar-EG")} كجم${spec.elevatorType !== "FREIGHT" && spec.persons ? ` (${spec.persons.toLocaleString("ar-EG")} أشخاص)` : ""}`
+                        : "غير محددة"}
+                    </span>
+                  </p>
+                  {((snap.doorPlacements ?? []) as SnapshotDoor[]).map((dr, i) => (
+                    <p key={i}>
+                      <span className="text-muted-foreground">باب {(i + 1).toLocaleString("ar-EG")} ({COP_WALL_AR[dr.wall] ?? dr.wall}):</span>{" "}
+                      <span className="font-medium">
+                        {dr.opening ? DOOR_OPENING_AR[dr.opening] ?? dr.opening : "فتح غير محدد"} —{" "}
+                        {Number(dr.widthMm).toLocaleString("ar-EG")}
+                        {dr.heightMm ? ` × ${Number(dr.heightMm).toLocaleString("ar-EG")}` : ""} مم
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              );
+            })()}
             {snap.copPlacement ? (
               <p className="text-xs text-muted-foreground">
                 <span className="inline-block h-2 w-2 rounded-sm bg-amber-500 align-middle" /> لوحة التحكم:{" "}

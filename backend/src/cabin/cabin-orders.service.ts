@@ -160,6 +160,12 @@ export class CabinOrdersService {
     // invoice, the manufacturer's job sheet, and any later dispute — none of which
     // may be affected by a subsequent catalog or price-book edit.
     const configSnapshot = {
+      // What kind of lift the factory is building and for what load. Orders
+      // placed before these were frozen lack them: readers treat an absent
+      // elevatorType as PASSENGER and an absent ratedLoadKg/name as unknown.
+      elevatorType: design.elevatorType ?? 'PASSENGER',
+      ratedLoadKg: design.ratedLoadKg ?? null,
+      name: design.name ?? null,
       dimensions: quote.dimensions,
       doorPlacements: design.doorPlacements,
       // Frozen with the doors: the factory cuts the panel opening from this.

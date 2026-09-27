@@ -119,6 +119,8 @@ describe('CabinOrdersService', () => {
       expect(createData.chainSnapshot).toEqual(quote.chain);
       expect(createData.configSnapshot.lines).toEqual(quote.lines);
       expect(createData.configSnapshot.baseAmount).toEqual(quote.baseAmount);
+      // A draft with no type/load/name freezes as an unknown-load passenger lift.
+      expect(createData.configSnapshot).toMatchObject({ elevatorType: 'PASSENGER', ratedLoadKg: null, name: null });
       expect(prisma.cabinDesign.update).toHaveBeenCalledWith({
         where: { id: 'd1' },
         data: { status: 'SUBMITTED', estimatedPrice: 21883.75 },

@@ -64,6 +64,10 @@ export interface CabinDoorPlacement {
   wall: string;
   offsetMm: number;
   widthMm: number;
+  /** Door leaf height; null on orders placed before it was drawn. */
+  heightMm?: number | null;
+  /** CENTER | SIDE_2 | SIDE_3 | VERTICAL_BIPARTING | SWING; null when unknown. */
+  opening?: string | null;
 }
 
 export interface CabinDesignLine {
@@ -76,6 +80,12 @@ export interface CabinDesignLine {
 
 export interface CabinOrderDesign {
   model: { name: string; nameAr: string | null } | null;
+  /** PASSENGER | BED | FREIGHT | HOME — older orders read as PASSENGER. */
+  elevatorType?: string;
+  ratedLoadKg?: number | null;
+  ratedPersons?: number | null;
+  /** The customer's label for the design; only once the job is yours. */
+  name?: string | null;
   dimensions: { widthMm: number; depthMm: number; heightMm: number };
   doorPlacements: CabinDoorPlacement[];
   doorCount: number;

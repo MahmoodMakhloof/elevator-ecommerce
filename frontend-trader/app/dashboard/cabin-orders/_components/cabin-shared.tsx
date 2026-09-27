@@ -151,6 +151,31 @@ export function doorsText(order: Pick<CabinOrder, "design">, t: Messages, locale
   return interpolate(t.cabin.units.doors, { count: formatNumber(order.design?.doorCount ?? 0, locale) });
 }
 
+/** Lift type; an order placed before the type was recorded is a passenger lift. */
+export function elevatorTypeText(order: Pick<CabinOrder, "design">, t: Messages): string {
+  const types = t.cabin.elevatorTypes as Record<string, string>;
+  return types[order.design?.elevatorType ?? ""] ?? types.PASSENGER;
+}
+
+/** "2٬000 كجم" — persons only for lifts that carry people. */
+export function ratedLoadText(order: Pick<CabinOrder, "design">, t: Messages, locale: Locale): string {
+  const kg = order.design?.ratedLoadKg;
+  if (kg == null) return t.cabin.common.ratedLoadUnknown;
+  const persons = order.design?.ratedPersons;
+  if (persons && order.design?.elevatorType !== "FREIGHT") {
+    return interpolate(t.cabin.units.loadPersons, {
+      kg: formatNumber(kg, locale),
+      persons: formatNumber(persons, locale),
+    });
+  }
+  return interpolate(t.cabin.units.load, { kg: formatNumber(kg, locale) });
+}
+
+export function doorOpeningText(opening: string | null | undefined, t: Messages): string {
+  const openings = t.cabin.doorOpenings as Record<string, string>;
+  return (opening && openings[opening]) || openings.unknown;
+}
+
 export function deliveryAreaText(order: Pick<CabinOrder, "deliveryArea">, locale: Locale): string | null {
   const area = order.deliveryArea;
   if (!area) return null;

@@ -50,7 +50,11 @@ describe('Cabin manufacturer (e2e)', () => {
    * Create a real CabinOrder for `mfg` by submitting a design as `customer`.
    * Returns the order row.
    */
-  const makeOrderFor = async (mfg: SeededCabinManufacturer, actor: TestActor) => {
+  const makeOrderFor = async (
+    mfg: SeededCabinManufacturer,
+    actor: TestActor,
+    designOverrides: Record<string, any> = {},
+  ) => {
     const design = await prisma.cabinDesign.create({
       data: {
         userId: actor.id,
@@ -59,6 +63,7 @@ describe('Cabin manufacturer (e2e)', () => {
         heightMm: 2100, // PASSENGER minimum (elevator-types.ts) — matches PINNED_STANDARD
         doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
         status: 'DRAFT',
+        ...designOverrides,
         selections: {
           create: [
             { groupId: catalog.groups.wall, optionId: catalog.options.wall },
@@ -418,6 +423,58 @@ describe('Cabin manufacturer (e2e)', () => {
       const list = await http().get(`${P}/cabin/manufacturer/orders`).set(auth(mfgAActor)).expect(200);
       const mine = list.body.find((o: any) => o.id === order.id);
       expectSafe(mine, row);
+    });
+
+    it('a FREIGHT order freezes type, load, name and door openings and shows them to the factory, nothing more', async () => {
+      const doors = [{ wall: 'FRONT', offsetMm: 250, widthMm: 1000, heightMm: 2000, opening: 'SIDE_2' }];
+      const order = await makeOrderFor(mfgA, customer, {
+        depthMm: 1400, // FREIGHT minimum depth
+        elevatorType: 'FREIGHT',
+        ratedLoadKg: 1600,
+        name: 'Warehouse goods lift',
+        doorPlacements: doors,
+      });
+      const row = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      const snap = row.configSnapshot as any;
+      expect(snap).toMatchObject({ elevatorType: 'FREIGHT', ratedLoadKg: 1600, name: 'Warehouse goods lift' });
+      expect(snap.doorPlacements).toEqual(doors);
+
+      // The snapshot is frozen: a later edit of the design row does not move it.
+      await prisma.cabinDesign.update({
+        where: { id: row.cabinDesignId },
+        data: { elevatorType: 'PASSENGER', ratedLoadKg: 630, name: 'changed' },
+      });
+
+      const res = await http()
+        .get(`${P}/cabin/manufacturer/orders/${order.id}`)
+        .set(auth(mfgAActor))
+        .expect(200);
+      const view = res.body;
+      expect(view.design).toMatchObject({
+        elevatorType: 'FREIGHT',
+        ratedLoadKg: 1600,
+        ratedPersons: 21,
+        name: 'Warehouse goods lift',
+      });
+      expect(view.design.doorPlacements).toEqual(doors);
+
+      // Nothing margin-related or about other factories / the customer account leaks.
+      for (const key of FORBIDDEN) expect(view).not.toHaveProperty(key);
+      for (const key of ['commissionRate', 'baseAmount', 'hasFallback', 'total', 'platformMarkup', 'userId', 'email'])
+        expect(view.design).not.toHaveProperty(key);
+      for (const line of view.design.lines) expect(line).not.toHaveProperty('amount');
+      const json = JSON.stringify(view);
+      expect(json).not.toContain(mfgB.manufacturerId);
+      expect(json).not.toContain(customer.email);
+
+      // The admin order detail carries the same frozen spec.
+      const adminRes = await http().get(`${P}/admin/cabin/orders/${order.id}`).set(auth(admin)).expect(200);
+      expect(adminRes.body.configSnapshot).toMatchObject({
+        elevatorType: 'FREIGHT',
+        ratedLoadKg: 1600,
+        name: 'Warehouse goods lift',
+      });
+      expect(adminRes.body.configSnapshot.doorPlacements).toEqual(doors);
     });
 
     it('a status change answers with the same safe shape', async () => {
