@@ -10,6 +10,7 @@ import {
   type PrintPayload,
   type Seg,
 } from "@/lib/cabin/export/print-payload";
+import { BRAND_COLORS, BRAND_GLYPHS, brandCredit } from "@/lib/cabin/export/brand";
 import { toSvgString } from "@/lib/cabin/export/svg";
 import { studioText } from "@/lib/cabin/studio-i18n";
 import { formatCurrency } from "@/lib/utils";
@@ -78,8 +79,34 @@ const SHEET_CSS = `
 .mcs-foot strong { color: var(--ink-2); font-weight: 600; }
 @media print {
   .mcs-sheet { width: auto; min-height: 0; margin: 0; padding: 0; }
+  /* On paper the credit runs in every page's footer (see pageFooterCss). */
+  .mcs-foot-credit { display: none; }
 }
 `;
+
+/** CSS string literal: quotes and backslashes escaped. */
+function cssString(s: string): string {
+  return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+/** The mark as a tiny data-URL image for the page footer. */
+const FOOTER_MARK = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 406 387" width="12" height="11.4">` +
+    `<path fill="${BRAND_COLORS.wing}" d="${BRAND_GLYPHS.markWings}"/>` +
+    `<path fill="${BRAND_COLORS.shaft}" d="${BRAND_GLYPHS.markShafts}"/></svg>`,
+)}")`;
+
+/**
+ * A footer on every printed page, in the page margin (CSS page-margin boxes):
+ * the Montra mark and credit line at the start, "page / pages" at the end.
+ */
+function pageFooterCss(locale: "ar" | "en"): string {
+  const rtl = locale === "ar";
+  const box = `font-family: var(--font-sans), sans-serif; font-size: 7pt; color: #6b7485; vertical-align: middle;`;
+  const credit = `@bottom-${rtl ? "right" : "left"} { content: ${FOOTER_MARK} "  " ${cssString(brandCredit(locale))}; ${box} }`;
+  const page = `@bottom-${rtl ? "left" : "right"} { content: counter(page) " / " counter(pages); ${box} direction: ltr; }`;
+  return `@page { ${credit} ${page} }`;
+}
 
 function Value({ segs }: { segs: Seg[] }) {
   return (
@@ -127,7 +154,7 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
 
   return (
     <article className="mcs-sheet" dir={dir} lang={p.locale}>
-      <style>{SHEET_CSS}</style>
+      <style>{SHEET_CSS + pageFooterCss(p.locale)}</style>
 
       <header className="mcs-head">
         <div className="mcs-brand">
@@ -231,7 +258,7 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
       </section>
 
       <footer className="mcs-foot">
-        <strong>{t("sheet.footer")}</strong>
+        <strong className="mcs-foot-credit">{brandCredit(p.locale)}</strong>
         <span>{t("eng.disclaimer")}</span>
       </footer>
     </article>
