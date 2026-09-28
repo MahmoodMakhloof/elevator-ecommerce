@@ -285,6 +285,17 @@ test("the old designer URL redirects to the studio", async ({ page }) => {
   await expect(page).toHaveURL(/\/studio$/);
 });
 
+test("a ?tool=references link opens References without the start screen, for that visit only", async ({ page }) => {
+  // A first-time visitor (not onboarded), arriving from the home page's "Browse ready designs".
+  await page.goto("/studio?tool=references");
+  await expect(page.locator("[data-studio-rail] button[aria-pressed='true']")).toHaveAccessibleName(/References/);
+  await expect(page.getByRole("heading", { name: "Classic Residence" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are you designing?" })).toHaveCount(0);
+  // The deep link did not mark them onboarded: a plain visit still offers the start screen.
+  await page.goto("/studio");
+  await expect(page.getByRole("heading", { name: "What are you designing?" })).toBeVisible();
+});
+
 test("the Montra badge sits on the studio canvas", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");

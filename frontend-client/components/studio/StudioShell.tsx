@@ -117,7 +117,8 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   const [shareLink, setShareLink] = useState<SharedLink | null>(null);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const onboarded = useStudioUiStore((s) => s.onboarded);
-  const showStart = !readOnly && !pro && !onboarded;
+  const startDismissed = useStudioUiStore((s) => s.startDismissed);
+  const showStart = !readOnly && !pro && !onboarded && !startDismissed;
   const workspace = useRef<HTMLDivElement>(null);
   const startWasShown = useRef(showStart);
   // When the start screen closes, focus would otherwise fall to <body>: hand it

@@ -11,7 +11,7 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
  * screen does not cover it); `?tool=engineering` opens that tool
  * (Pro-only tools only take effect in Pro). A tool deep link is a deliberate
  * choice too (the home page's "Browse ready designs" opens `?tool=references`),
- * so it also skips the start screen. Read once, on arrival; both are the
+ * so it skips the start screen for this visit (not persisted). Read once, on arrival; both are the
  * user's to change after that.
  */
 function ModeFromQuery() {
@@ -27,7 +27,9 @@ function ModeFromQuery() {
     }
     if (tool && (!tool.pro || useStudioUiStore.getState().mode === "pro")) {
       ui.setTool(tool.id);
-      ui.setOnboarded(true);
+      // Skip the start screen for this visit only: a deep link is not the
+      // visitor finishing the tour, so a plain later visit still offers it.
+      ui.setStartDismissed(true);
     }
     // Once, on arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
