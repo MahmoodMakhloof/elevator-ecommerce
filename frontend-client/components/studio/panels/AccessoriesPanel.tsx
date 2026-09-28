@@ -5,7 +5,7 @@ import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { CabinOptionGroup } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
-import { OptionSwatchGrid } from "./OptionSwatchGrid";
+import { MaterialBrowser } from "./MaterialBrowser";
 import { PanelNote, PanelSection, useLocalizedName } from "./shared";
 import { SwatchSkeleton } from "./SwatchSkeleton";
 
@@ -43,7 +43,7 @@ export function AccessoriesPanel() {
             </span>
           }
         >
-          <OptionSwatchGrid group={group} variant={pro ? "compact" : "large"} detail={pro} />
+          <MaterialBrowser group={group} variant={pro ? "compact" : "large"} detail={pro} />
         </PanelSection>
       ))}
     </div>

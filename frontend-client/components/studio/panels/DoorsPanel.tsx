@@ -13,7 +13,7 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { OpeningGlyph } from "./OpeningGlyph";
-import { OptionSwatchGrid } from "./OptionSwatchGrid";
+import { MaterialBrowser } from "./MaterialBrowser";
 import {
   NumberField,
   OffsetSlider,
@@ -406,7 +406,7 @@ function DoorFinish() {
   const title = leaves ? nameOf(group) : t("doors.frameFinish");
   return (
     <PanelSection title={title}>
-      <OptionSwatchGrid group={group} label={title} variant={pro ? "compact" : "large"} detail={pro} />
+      <MaterialBrowser group={group} label={title} variant={pro ? "compact" : "large"} detail={pro} />
     </PanelSection>
   );
 }
