@@ -11,6 +11,8 @@ import {
 } from "@/lib/store/cabinDesign.store";
 import { brandedSnapshot } from "@/lib/cabin/export/brand-canvas";
 import { materialAppearance } from "@/lib/cabin/materials";
+import { ceilingMaskCanvas, whenProceduralReady } from "@/lib/cabin/materials-gen/browser";
+import { specHash } from "@/lib/cabin/materials-gen";
 import { pickBySlot } from "@/lib/cabin/slots";
 import {
   cabinCarriesDoorLeaves,
@@ -104,6 +106,18 @@ function whenTextureReady(url: string, onReady: (texture: THREE.Texture) => void
   texture.anisotropy = 4;
   textureCache.set(url, texture);
   whenTextureReady(url, onReady);
+}
+
+/** A three.js texture over a generated canvas, shared through the same cache as photos. */
+function canvasTexture(key: string, canvas: HTMLCanvasElement, color: boolean): THREE.Texture {
+  const hit = textureCache.get(key);
+  if (hit) return hit;
+  const texture = new THREE.CanvasTexture(canvas);
+  if (color) texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  textureCache.set(key, texture);
+  return texture;
 }
 
 /** Box whose UVs are in world units, so grain and veins keep their scale on any panel size. */
@@ -899,6 +913,8 @@ function buildCabin(
         ...tweak,
       });
       m.userData.fades = [];
+      // Real-world size of one texture repeat; `box` reads it for the UVs.
+      if (look.tileMm) m.userData.tileM = look.tileMm / 1000;
       if (look.texture)
         whenTextureReady(look.texture, (texture) => {
           // Binding a texture before it decodes would paint the panel black.
@@ -908,6 +924,30 @@ function buildCabin(
           }
           s.requestRender();
         });
+      else if (look.procedural) {
+        const spec = look.procedural;
+        // Generated off the critical path: the flat colour shows until it is ready.
+        whenProceduralReady(spec, 512, ({ canvas, generated }) => {
+          // Safe after an unmount: the cache outlives the studio and
+          // requestRender is a no-op once it is disposed.
+          const texture = canvasTexture(`proc:${specHash(spec)}`, canvas, true);
+          for (const target of [m, ...(m.userData.fades as THREE.Material[])]) {
+            const t = target as THREE.MeshStandardMaterial;
+            const faded = t !== m;
+            t.map = texture;
+            t.color.set("#ffffff");
+            t.metalness = tweak?.metalness ?? generated.metalness;
+            t.roughness = tweak?.roughness ?? generated.roughness;
+            if (!faded && generated.transparent !== undefined) {
+              t.transparent = true;
+              t.opacity = generated.transparent;
+              t.depthWrite = false;
+            }
+            t.needsUpdate = true;
+          }
+          s.requestRender();
+        });
+      }
       return m;
     });
   };
@@ -931,7 +971,7 @@ function buildCabin(
     material: THREE.Material,
     userData: Record<string, unknown> = {},
   ) => {
-    const tile = material === floor ? 0.9 : TEXTURE_TILE_M;
+    const tile = (material.userData.tileM as number | undefined) ?? (material === floor ? 0.9 : TEXTURE_TILE_M);
     const mesh = new THREE.Mesh(worldBox(sx, sy, sz, tile), material);
     mesh.position.set(x, y, z);
     Object.assign(mesh.userData, userData);
@@ -969,6 +1009,34 @@ function buildCabin(
   box(ceilingGroup, [w, 0.012, d], [0, h - 0.006, 0], ceiling);
   const underside = h - 0.02;
   const ceilingCode = ceilingOption?.code ?? "";
+  // A perforated design: a cut panel hung under the roof, lit (or dark) behind.
+  const perforation = materialAppearance(ceilingOption).ceilingPattern;
+  const mask = perforation ? ceilingMaskCanvas(perforation.id, 512) : null;
+  if (perforation && mask) {
+    const pw = w * 0.9;
+    const pd = d * 0.9;
+    const alpha = canvasTexture(`mask:${perforation.id}`, mask, false);
+    alpha.wrapS = alpha.wrapT = THREE.ClampToEdgeWrapping;
+    const panelMat = s.material(`perforated:${perforation.id}:${ceiling.uuid}`, () => {
+      const m = ceiling.clone();
+      m.userData = {};
+      m.alphaMap = alpha;
+      m.alphaTest = 0.5;
+      m.side = THREE.DoubleSide;
+      return m;
+    });
+    const behind = perforation.lit
+      ? glow
+      : plain("ceiling-void", { color: "#1d2024", metalness: 0, roughness: 1 });
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), panelMat);
+    panel.rotation.x = Math.PI / 2; // faces down into the car
+    panel.position.set(0, h - 0.03, 0);
+    ceilingGroup.add(panel);
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.98, pd * 0.98), behind);
+    light.rotation.x = Math.PI / 2;
+    light.position.set(0, h - 0.018, 0);
+    ceilingGroup.add(light);
+  }
   const lightCode = pick("LIGHTING")?.code ?? "";
   if (ceilingCode === "WOODEN_SLAT")
     for (let i = 0, n = Math.max(5, Math.round(w / 0.16)); i < n; i++)
@@ -993,7 +1061,7 @@ function buildCabin(
       }
   }
   ceilingGroup.traverse((obj) => (obj.userData.surface = "CEILING"));
-  const lit = /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
+  const lit = !!perforation?.lit || /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
   s.interiorLight.position.set(0, h - 0.15, 0);
   s.interiorLight.intensity = lit ? 4 : 2;
   s.interiorLight.distance = Math.max(w, d, h) * 1.6;

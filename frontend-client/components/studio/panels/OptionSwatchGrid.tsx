@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Ban, Check } from "lucide-react";
 import { appearanceOf } from "@/lib/cabin/appearance";
+import { ceilingPatternSvg } from "@/lib/cabin/ceiling-patterns";
+import { useProceduralSwatch } from "@/lib/cabin/materials-gen/browser";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { CabinOption, CabinOptionGroup } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -15,11 +17,28 @@ import { rovingRadioKeyDown, rovingTabIndex, useLocalizedName } from "./shared";
  * image multiplied over the colour. These are material colours (product data),
  * not chrome, so they are drawn as-is.
  */
-export function swatchBackground(option: CabinOption): CSSProperties {
+export function swatchBackground(option: CabinOption, generatedUrl?: string | null): CSSProperties {
   if (option.image) {
     return { backgroundImage: `url("${option.image}")`, backgroundSize: "cover", backgroundPosition: "center" };
   }
   const a = appearanceOf(option);
+  if (a.ceilingPattern) {
+    // The design itself: cut-outs over the panel finish, lit or dark behind.
+    const svg = ceilingPatternSvg(a.ceilingPattern.id, {
+      panel: a.color,
+      hole: a.ceilingPattern.lit ? "#fff4d6" : "#1d2024",
+      size: 128,
+    });
+    return {
+      backgroundColor: a.color,
+      backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+    };
+  }
+  if (generatedUrl) {
+    return { backgroundColor: a.color, backgroundImage: `url("${generatedUrl}")`, backgroundSize: "cover", backgroundPosition: "center" };
+  }
   const layers: string[] = [];
   const blends: string[] = [];
   if (a.finish === "METAL") {
@@ -42,6 +61,25 @@ export function swatchBackground(option: CabinOption): CSSProperties {
     backgroundPosition: "center",
     backgroundBlendMode: blends.length ? blends.join(", ") : undefined,
   };
+}
+
+/** A swatch face: the flat look at once, the generated material once it is ready. */
+export function SwatchFace({
+  option,
+  className,
+  children,
+}: {
+  option: CabinOption;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const a = appearanceOf(option);
+  const url = useProceduralSwatch(option.image || a.ceilingPattern ? undefined : a.procedural);
+  return (
+    <span aria-hidden className={className} style={swatchBackground(option, url)}>
+      {children}
+    </span>
+  );
 }
 
 const FINISH_KEYS = new Set(["METAL", "WOOD", "STONE", "GLASS", "PAINT", "LAMINATE", "FABRIC"]);
@@ -146,26 +184,30 @@ export function OptionSwatchGrid({ group, variant, detail = false, label, classN
           on ? "bg-accent/60" : "hover:bg-muted",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
+        {(() => {
+          const faceClass = cn(
             "relative block w-full overflow-hidden rounded-md border border-border-strong/60 transition-shadow",
             large ? "aspect-[4/3]" : "aspect-square",
             on && "ring-2 ring-ring ring-offset-2 ring-offset-card",
-          )}
-          style={option ? swatchBackground(option) : undefined}
-        >
-          {!option && (
-            <span className="flex size-full items-center justify-center bg-muted text-muted-foreground">
-              <Ban className={large ? "size-6" : "size-4"} strokeWidth={1.5} />
-            </span>
-          )}
-          {on && (
+          );
+          const check = on && (
             <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
               <Check className="size-3" strokeWidth={3} />
             </span>
-          )}
-        </span>
+          );
+          return option ? (
+            <SwatchFace option={option} className={faceClass}>
+              {check}
+            </SwatchFace>
+          ) : (
+            <span aria-hidden className={faceClass}>
+              <span className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+                <Ban className={large ? "size-6" : "size-4"} strokeWidth={1.5} />
+              </span>
+              {check}
+            </span>
+          );
+        })()}
         <span aria-hidden className="block px-0.5">
           <span
             className={cn(
