@@ -115,6 +115,8 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
         // Name and type already head the sheet (and tiny Arabic SVG text shapes poorly):
         // the drawing's own title block keeps only the date.
         combinedSheet(drawingInputOf(p), { name: "", type: "", date }),
+        // The page carries the logo and the credit footer: the drawing keeps only the watermark.
+        { brand: { locale: p.locale, titleBlock: false } },
       ),
     [p, date],
   );

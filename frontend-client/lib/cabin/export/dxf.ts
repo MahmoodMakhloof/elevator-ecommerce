@@ -16,8 +16,17 @@
  * R12 is ASCII-only: TEXT content is stripped of non-ASCII characters, and a
  * label that becomes empty after stripping is skipped entirely (no TEXT
  * entity is emitted for it).
+ *
+ * Branding (./brand owns the wording): by default a framed title block
+ * "MONTRA CABIN STUDIO · montralift.com" is drawn under the drawing on its
+ * own grey layer MONTRA, so a CAD user can freeze it but it travels with the
+ * file. `brand: false` gives the bare drawing.
  */
 import { sheetBounds, type Layer, type Prim, type Sheet } from "../drawings";
+import { brandTitleBlock, DXF_BRAND } from "./brand";
+
+/** A primitive on any layer: the drawing's own, or the MONTRA brand layer. */
+type DxfPrim = Prim extends infer P ? (P extends Prim ? Omit<P, "layer"> & { layer: string } : never) : never;
 
 /** ACI colour index per layer. */
 const LAYER_COLOR: Record<Layer, number> = {
@@ -56,8 +65,7 @@ class Writer {
   }
 }
 
-function writeHeader(w: Writer, sheet: Sheet): void {
-  const b = sheetBounds(sheet);
+function writeHeader(w: Writer, b: { minX: number; minY: number; maxX: number; maxY: number }): void {
   w.pair(0, "SECTION");
   w.pair(2, "HEADER");
   w.pair(9, "$ACADVER");
@@ -73,7 +81,7 @@ function writeHeader(w: Writer, sheet: Sheet): void {
   w.pair(0, "ENDSEC");
 }
 
-function writeTables(w: Writer): void {
+function writeTables(w: Writer, branded: boolean): void {
   w.pair(0, "SECTION");
   w.pair(2, "TABLES");
 
@@ -101,15 +109,17 @@ function writeTables(w: Writer): void {
   w.pair(74, "0");
   w.pair(0, "ENDTAB");
 
-  // LAYER table: the five drawing layers.
+  // LAYER table: the five drawing layers (+ MONTRA when branded).
   w.pair(0, "TABLE");
   w.pair(2, "LAYER");
-  w.pair(70, String(LAYERS.length));
-  for (const layer of LAYERS) {
+  const layers: Array<[string, number]> = LAYERS.map((l) => [l, LAYER_COLOR[l]]);
+  if (branded) layers.push([DXF_BRAND.layer, DXF_BRAND.color]);
+  w.pair(70, String(layers.length));
+  for (const [layer, color] of layers) {
     w.pair(0, "LAYER");
     w.pair(2, layer);
     w.pair(70, "0");
-    w.pair(62, String(LAYER_COLOR[layer]));
+    w.pair(62, String(color));
     w.pair(6, "CONTINUOUS");
   }
   w.pair(0, "ENDTAB");
@@ -122,7 +132,7 @@ function hJustifyCode(anchor: "start" | "middle" | "end" | undefined): string {
   return anchor === "middle" ? "1" : anchor === "end" ? "2" : "0";
 }
 
-function writeEntities(w: Writer, prims: Prim[]): void {
+function writeEntities(w: Writer, prims: DxfPrim[]): void {
   w.pair(0, "SECTION");
   w.pair(2, "ENTITIES");
 
@@ -200,11 +210,37 @@ function writeEntities(w: Writer, prims: Prim[]): void {
   w.pair(0, "ENDSEC");
 }
 
-export function toDxf(sheet: Sheet): string {
+/**
+ * The brand title block, bottom-right under the drawing as on a CAD sheet: a
+ * frame of two cells, "MONTRA CABIN STUDIO" | "montralift.com", on the MONTRA
+ * layer. (R12 has no "·", so the frame's divider stands in for it.)
+ */
+function brandPrims(sheet: Sheet): DxfPrim[] {
+  const b = sheetBounds(sheet);
+  const { y, h, pad, titleSize, urlSize } = brandTitleBlock(b);
+  const layer = DXF_BRAND.layer;
+  const mid = y + h / 2;
+  // Cell widths from the text's own advance (~0.6 of its size per glyph, as sheetBounds assumes).
+  const titleCell = pad * 2 + DXF_BRAND.title.length * titleSize * 0.6;
+  const urlCell = pad * 2 + DXF_BRAND.url.length * urlSize * 0.6;
+  const x = b.maxX - titleCell - urlCell;
+  const divider = x + titleCell;
+  return [
+    { t: "rect", x, y, w: titleCell + urlCell, h, layer },
+    { t: "line", x1: divider, y1: y, x2: divider, y2: y + h, layer },
+    { t: "text", x: x + pad, y: mid - titleSize / 2, text: DXF_BRAND.title, size: titleSize, layer, anchor: "start" },
+    { t: "text", x: divider + pad, y: mid - urlSize / 2, text: DXF_BRAND.url, size: urlSize, layer, anchor: "start" },
+  ];
+}
+
+export function toDxf(sheet: Sheet, opts?: { /** default true */ brand?: boolean }): string {
+  const branded = opts?.brand ?? true;
+  const extra = branded ? brandPrims(sheet) : [];
+  const prims: DxfPrim[] = [...sheet.prims, ...extra];
   const w = new Writer();
-  writeHeader(w, sheet);
-  writeTables(w);
-  writeEntities(w, sheet.prims);
+  writeHeader(w, sheetBounds({ prims: prims as Prim[] }));
+  writeTables(w, branded);
+  writeEntities(w, prims);
   w.pair(0, "EOF");
   return w.text();
 }
