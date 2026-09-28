@@ -63,7 +63,7 @@ export class CabinDesignsService {
       data: {
         userId,
         modelId: dto.modelId,
-        name: dto.name ?? null,
+        name: designName(dto.name) ?? null,
         elevatorType,
         ratedLoadKg: dto.ratedLoadKg ?? base.ratedLoadKg ?? null,
         widthMm: base.widthMm,
@@ -165,7 +165,7 @@ export class CabinDesignsService {
         heightMm: dto.heightMm,
         doorPlacements: dto.doorPlacements ? (dto.doorPlacements as any) : undefined,
         copPlacement: copPlacement === undefined ? undefined : (copPlacement as any),
-        name: dto.name !== undefined ? dto.name : undefined,
+        name: designName(dto.name),
         elevatorType: dto.elevatorType,
         ratedLoadKg: dto.ratedLoadKg !== undefined ? dto.ratedLoadKg : undefined,
         estimatedPrice: await this.estimate(merged),
@@ -190,12 +190,19 @@ export class CabinDesignsService {
   async share(userId: string, id: string) {
     const design = await this.getMyDesign(userId, id);
     if (design.shareToken) return { token: design.shareToken };
-    const token = newShareToken();
-    await this.prisma.cabinDesign.update({
-      where: { id },
-      data: { shareToken: token, sharedAt: new Date() },
+    // Two concurrent shares must hand out the SAME link: only the first write
+    // (still-null token) lands, and both return whatever is stored.
+    await this.prisma.cabinDesign.updateMany({
+      where: { id, userId, shareToken: null },
+      data: { shareToken: newShareToken(), sharedAt: new Date() },
     });
-    return { token };
+    const stored = await this.prisma.cabinDesign.findUnique({
+      where: { id },
+      select: { shareToken: true },
+    });
+    // Unshared or deleted in between: there is no link to hand out.
+    if (!stored?.shareToken) throw new NotFoundException('Cabin design not found');
+    return { token: stored.shareToken };
   }
 
   async unshare(userId: string, id: string) {
@@ -329,4 +336,16 @@ export class CabinDesignsService {
       return 0;
     }
   }
+}
+
+/**
+ * A design's free-text name: trimmed, and blank means "no name" (null), so a
+ * cleared name field never stores "" (which the UI would show as a name).
+ * `undefined` passes through: a PATCH that does not mention the name keeps it.
+ */
+export function designName(name: string | null | undefined): string | null | undefined {
+  if (name === undefined) return undefined;
+  if (name === null) return null;
+  const trimmed = name.trim();
+  return trimmed === '' ? null : trimmed;
 }

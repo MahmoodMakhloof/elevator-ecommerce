@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CabinDesignsService } from './cabin-designs.service';
+import { CabinDesignsService, designName } from './cabin-designs.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
@@ -279,6 +279,54 @@ describe('CabinDesignsService (standard catalog)', () => {
     it('deletes the caller own draft', async () => {
       await service.deleteDesign(userId, designId);
       expect(prisma.cabinDesign.delete).toHaveBeenCalledWith({ where: { id: designId } });
+    });
+  });
+
+  describe('design name', () => {
+    it('trims, and stores a blank name as null', () => {
+      expect(designName('  Tower A  ')).toBe('Tower A');
+      expect(designName('')).toBeNull();
+      expect(designName('   ')).toBeNull();
+      expect(designName(null)).toBeNull();
+      expect(designName(undefined)).toBeUndefined();
+    });
+
+    it('POST with name "" stores null', async () => {
+      await service.createDesign(userId, { name: '', widthMm: 1400, depthMm: 1100, heightMm: 2300, doorPlacements, optionIds: ['o-wall', 'o-floor'] } as any);
+      expect(prisma.cabinDesign.create.mock.calls[0][0].data.name).toBeNull();
+    });
+
+    it('PATCH with name "  " clears it to null; a PATCH without name leaves it', async () => {
+      await service.updateDesign(userId, designId, { name: '  ' } as any);
+      expect(prisma.cabinDesign.update.mock.calls[0][0].data.name).toBeNull();
+      await service.updateDesign(userId, designId, { widthMm: 1400 } as any);
+      expect(prisma.cabinDesign.update.mock.calls[1][0].data.name).toBeUndefined();
+    });
+  });
+
+  describe('share', () => {
+    it('assigns a token only while none is stored, and returns the stored one', async () => {
+      prisma.cabinDesign.findUnique
+        .mockResolvedValueOnce(design({ shareToken: null })) // ownership check
+        .mockResolvedValueOnce({ shareToken: 'won-by-the-other-request' }); // re-read
+      prisma.cabinDesign.updateMany.mockResolvedValue({ count: 0 }); // lost the race
+      await expect(service.share(userId, designId)).resolves.toEqual({ token: 'won-by-the-other-request' });
+      expect(prisma.cabinDesign.updateMany.mock.calls[0][0].where).toEqual({ id: designId, userId, shareToken: null });
+      expect(prisma.cabinDesign.update).not.toHaveBeenCalled();
+    });
+
+    it('returns an existing token without writing', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValueOnce(design({ shareToken: 'tok' }));
+      await expect(service.share(userId, designId)).resolves.toEqual({ token: 'tok' });
+      expect(prisma.cabinDesign.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('404s when the design was unshared/deleted before the re-read', async () => {
+      prisma.cabinDesign.findUnique
+        .mockResolvedValueOnce(design({ shareToken: null }))
+        .mockResolvedValueOnce(null);
+      prisma.cabinDesign.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.share(userId, designId)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

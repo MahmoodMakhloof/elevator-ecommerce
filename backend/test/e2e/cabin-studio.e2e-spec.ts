@@ -95,6 +95,37 @@ describe('Cabin studio (e2e)', () => {
       .send({ name: 'Tower B' })
       .expect(200);
     expect(upd.body.name).toBe('Tower B');
+
+    // A cleared name is stored as null, never "" (POST and PATCH alike).
+    const cleared = await http()
+      .patch(`${P}/cabin/designs/${res.body.id}`)
+      .set(auth(customer))
+      .send({ name: '   ' })
+      .expect(200);
+    expect(cleared.body.name).toBeNull();
+    const blank = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send({ ...validStandardDesignBody(catalog), name: '' })
+      .expect(201);
+    expect(blank.body.name).toBeNull();
+  });
+
+  it('two concurrent share requests hand out the same link', async () => {
+    const created = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send(validStandardDesignBody(catalog))
+      .expect(201);
+    const [a, b] = await Promise.all([
+      http().post(`${P}/cabin/designs/${created.body.id}/share`).set(auth(customer)),
+      http().post(`${P}/cabin/designs/${created.body.id}/share`).set(auth(customer)),
+    ]);
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(a.body.token).toBe(b.body.token);
+    const row = await prisma.cabinDesign.findUniqueOrThrow({ where: { id: created.body.id } });
+    expect(row.shareToken).toBe(a.body.token);
   });
 
   it('filters models by type and style', async () => {
