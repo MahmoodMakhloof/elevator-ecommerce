@@ -125,6 +125,9 @@ export default function HomeCabinShowcase({
   useEffect(() => {
     const container = host.current;
     if (!container) return;
+    // RTL readers get the mirrored composition: panel on -x, camera at +azimuth.
+    const rtl = container.closest("[dir]")?.getAttribute("dir") === "rtl";
+    const copSide = rtl ? -1 : 1;
     let renderer: THREE.WebGLRenderer;
     const dpr = window.devicePixelRatio || 1;
     try {
@@ -182,12 +185,13 @@ export default function HomeCabinShowcase({
     cubeCamera.position.set(0, 1.35, 0.35);
     scene.add(cubeCamera);
     const mirror = new THREE.MeshStandardMaterial({
-      color: 0xc9ced4,
+      color: 0xaeb4bb,
       metalness: 1,
-      roughness: 0.05,
+      roughness: 0.08,
       envMap: mirrorTarget.texture,
-      // The capture sees the bright studio room through the open front; tone it down.
-      envMapIntensity: 0.6,
+      // The capture dims the studio room itself (see captureMirror), so the
+      // reflection reads at full strength like real mirror glass.
+      envMapIntensity: 1,
     });
     // Outer skin: galvanised sheet, fixed across presets.
     const skin = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.55, roughness: 0.5 });
@@ -317,14 +321,15 @@ export default function HomeCabinShowcase({
       }
     }
 
-    // Car operating panel on the right wall (+x), near the door.
+    // Car operating panel near the door, on the wall the opening 3/4 view
+    // faces: the right wall (+x) for LTR readers, mirrored to -x in RTL.
     const copW = 0.2;
     const copH = 0.86;
     const copY = 1.12;
     const copZ = D / 2 - 0.22;
-    const copX = sideFace - PANEL_T - 0.006;
+    const copX = copSide * (sideFace - PANEL_T - 0.006);
     cabin.add(box(0.012, copH, copW, steel, copX, copY, copZ));
-    cabin.add(box(0.004, 0.09, 0.13, glass, copX - 0.008, copY + copH / 2 - 0.1, copZ));
+    cabin.add(box(0.004, 0.09, 0.13, glass, copX - copSide * 0.008, copY + copH / 2 - 0.1, copZ));
     const buttonGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.006, 28);
     const ringGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.004, 28);
     for (let row = 0; row < 4; row++)
@@ -333,10 +338,10 @@ export default function HomeCabinShowcase({
         const z = copZ + (col === 0 ? -0.045 : 0.045);
         const ring = new THREE.Mesh(ringGeo, steel);
         ring.rotation.z = Math.PI / 2;
-        ring.position.set(copX - 0.007, y, z);
+        ring.position.set(copX - copSide * 0.007, y, z);
         const button = new THREE.Mesh(buttonGeo, mats.button);
         button.rotation.z = Math.PI / 2;
-        button.position.set(copX - 0.009, y, z);
+        button.position.set(copX - copSide * 0.009, y, z);
         cabin.add(ring, button);
       }
 
@@ -404,10 +409,16 @@ export default function HomeCabinShowcase({
     const captureMirror = () => {
       // Through the open front the capture would see the transparent void and
       // turn the mirror black; the studio room stands in for the landing.
+      // The room is HDR and the cube target is not tone-mapped, so shown as-is it
+      // blows the mirror out to white: dim and soften it for the capture only.
       mirrorPanel.visible = false;
       scene.background = environment.texture;
+      scene.backgroundIntensity = 0.45;
+      scene.backgroundBlurriness = 0.35;
       cubeCamera.update(renderer, scene);
       scene.background = null;
+      scene.backgroundIntensity = 1;
+      scene.backgroundBlurriness = 0;
       mirrorPanel.visible = true;
     };
 
@@ -433,15 +444,20 @@ export default function HomeCabinShowcase({
     // page so the canvas never traps a phone user. Horizontal drags still orbit.
     canvas.style.touchAction = "pan-y";
 
+    let placed = false;
     const radius = Math.hypot(W / 2, H / 2 + FLOOR_T, D / 2);
     const fit = () => {
       const vFov = THREE.MathUtils.degToRad(camera.fov);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
       const distance = (radius / Math.sin(Math.min(vFov, hFov) / 2)) * 0.94;
-      const dir = camera.position.clone().sub(target);
-      if (dir.lengthSq() < 1e-6) {
-        // First fit: slightly above eye level, a quarter turn off-axis.
-        dir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(76), THREE.MathUtils.degToRad(-28));
+      const dir = new THREE.Vector3();
+      if (!placed) {
+        // First fit: slightly above eye level, a 3/4 turn toward the operating
+        // panel's wall (within AZIMUTH_LIMIT). Later fits keep the viewer's angle.
+        dir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(72), THREE.MathUtils.degToRad(30 * -copSide));
+        placed = true;
+      } else {
+        dir.subVectors(camera.position, target);
       }
       camera.position.copy(target).add(dir.setLength(distance));
       controls.update();
