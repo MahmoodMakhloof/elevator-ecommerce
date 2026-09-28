@@ -9,7 +9,9 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 /**
  * `?mode=pro` opens the studio in Pro (and counts as onboarded, so the start
  * screen does not cover it); `?tool=engineering` opens that tool
- * (Pro-only tools only take effect in Pro). Read once, on arrival; both are the
+ * (Pro-only tools only take effect in Pro). A tool deep link is a deliberate
+ * choice too (the home page's "Browse ready designs" opens `?tool=references`),
+ * so it also skips the start screen. Read once, on arrival; both are the
  * user's to change after that.
  */
 function ModeFromQuery() {
@@ -23,7 +25,10 @@ function ModeFromQuery() {
       // A Pro deep link is a deliberate choice: skip the first-visit start screen.
       ui.setOnboarded(true);
     }
-    if (tool && (!tool.pro || useStudioUiStore.getState().mode === "pro")) ui.setTool(tool.id);
+    if (tool && (!tool.pro || useStudioUiStore.getState().mode === "pro")) {
+      ui.setTool(tool.id);
+      ui.setOnboarded(true);
+    }
     // Once, on arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
