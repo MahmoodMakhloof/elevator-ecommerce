@@ -9,6 +9,7 @@ import {
   DEFAULT_DOOR_WIDTH,
   useCabinDesignStore,
 } from "@/lib/store/cabinDesign.store";
+import { brandedSnapshot } from "@/lib/cabin/export/brand-canvas";
 import { materialAppearance } from "@/lib/cabin/materials";
 import { pickBySlot } from "@/lib/cabin/slots";
 import {
@@ -46,7 +47,7 @@ const CEILING_T = 0.06;
 const FLOOR_T = 0.08;
 const EXPLODE = 0.55;
 const TEXTURE_TILE_M = 2.4;
-const SNAPSHOT_BACKGROUND = 0xf4f5f7;
+const SNAPSHOT_BACKGROUND = "#f4f5f7";
 
 type Frame = { position: THREE.Vector3; rotation: number; flip: boolean };
 
@@ -128,7 +129,8 @@ export type Cabin3DSelection =
 export interface Cabin3DHandle {
   /** The current view as a PNG data URL, optionally at a fixed pixel size; null when 3D is unavailable. */
   /** `solid` (default true) captures every wall solid, as if x-ray were off. */
-  snapshot: (opts?: { width?: number; height?: number; solid?: boolean }) => string | null;
+  /** `brand` (default true) adds the Montra backdrop wordmark and corner lockup (see lib/cabin/export/brand). */
+  snapshot: (opts?: { width?: number; height?: number; solid?: boolean; brand?: boolean }) => string | null;
 }
 
 export interface Cabin3DViewProps {
@@ -186,6 +188,10 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   }, [failed]);
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const snapshotLocale = useRef(locale);
+  useEffect(() => {
+    snapshotLocale.current = locale;
+  }, [locale]);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
   const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact });
@@ -206,8 +212,11 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const clearColor = renderer.getClearColor(new THREE.Color());
       const clearAlpha = renderer.getClearAlpha();
       try {
+        const branded = opts?.brand ?? true;
         // An exported image needs an opaque backdrop: the live canvas is transparent.
-        renderer.setClearColor(SNAPSHOT_BACKGROUND, 1);
+        // Branded, the render stays transparent and the backdrop (with the faint
+        // MONTRA behind the cabin) is composed under it.
+        renderer.setClearColor(SNAPSHOT_BACKGROUND, branded ? 0 : 1);
         if (opts?.solid ?? true)
           // Every wall solid for the capture; the next draw re-applies x-ray.
           for (const wall of WALLS)
@@ -226,7 +235,12 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
         // Render and read back in one call stack: the drawing buffer is still
         // intact, so preserveDrawingBuffer is not needed and an idle loop is fine.
         renderer.render(scene, camera);
-        return renderer.domElement.toDataURL("image/png");
+        if (!branded) return renderer.domElement.toDataURL("image/png");
+        return brandedSnapshot(renderer.domElement, {
+          background: SNAPSHOT_BACKGROUND,
+          locale: snapshotLocale.current === "ar" ? "ar" : "en",
+          fontFamily: getComputedStyle(document.body).fontFamily,
+        });
       } catch {
         return null;
       } finally {
