@@ -489,7 +489,7 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
                 {interpolate(door.heightMm ? d.doorSpec : d.doorSpecNoHeight, {
                   n: n(index + 1),
                   wall: wallLabel(door.wall),
-                  opening: doorOpeningText(door.opening, t),
+                  opening: doorOpeningText(door.opening, t, order.design?.elevatorType),
                   offset: n(door.offsetMm),
                   width: n(door.widthMm),
                   height: n(door.heightMm ?? 0),

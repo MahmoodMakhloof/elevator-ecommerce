@@ -19,6 +19,7 @@ import { ELEVATOR_TYPES } from "@/components/studio/tools";
 import { useEngineering } from "@/components/studio/useEngineering";
 import { useStoresHydrated } from "@/components/studio/useStoresHydrated";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
+import { cabinCarriesDoorLeaves } from "@/lib/cabin/geometry";
 import type { DoorOpening } from "@/lib/cabin/types";
 import { formatCurrency } from "@/lib/utils";
 
@@ -378,7 +379,15 @@ function DesignFacts({
       ),
     },
     {
-      label: doorCount === 1 ? L("الباب", "Door") : L(`الأبواب (${doorCount})`, `Doors (${doorCount})`),
+      // Only a HOME car carries its own door; on the other types the opening
+      // type is the landing door's.
+      label: cabinCarriesDoorLeaves(type)
+        ? doorCount === 1
+          ? L("الباب", "Door")
+          : L(`الأبواب (${doorCount})`, `Doors (${doorCount})`)
+        : doorCount === 1
+          ? t("doors.landingShort")
+          : L(`أبواب الأدوار (${doorCount})`, `Landing doors (${doorCount})`),
       value: openings.map((o) => t(`opening.${o}`)).join(L("، ", ", ")),
     },
   ];

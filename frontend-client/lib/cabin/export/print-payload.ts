@@ -15,7 +15,7 @@
  */
 import { evaluateDesign, type CheckLevel, type EngineeringSummary } from "../engineering";
 import { COP_WIDTH_MM, type CopPlacement, type DoorOpening, type WallId } from "../geometry";
-import type { StudioKey } from "../studio-i18n";
+import { doorOpeningLabel, type StudioKey } from "../studio-i18n";
 import type { CabinCatalog, CabinQuote, ElevatorType, ElevatorTypeProfile } from "../types";
 import type { DrawingInput } from "../drawings";
 
@@ -258,7 +258,7 @@ export function specRows(p: PrintPayload, t: T): SpecRow[] {
     rows.push({
       label: t("sheet.door").replace("{n}", String(i + 1)),
       value: [
-        `${t("sheet.doorWall").replace("{wall}", t(`wall.${d.wall}` as StudioKey))} · ${t(`opening.${d.opening}` as StudioKey)} · `,
+        `${t("sheet.doorWall").replace("{wall}", t(`wall.${d.wall}` as StudioKey))} · ${doorOpeningLabel(t, p.elevatorType, d.opening)} · `,
         { n: `${mm(d.widthMm)} × ${mm(d.heightMm)}` },
         ` ${t("unit.mm")} · ${t("sheet.offset")} `,
         { n: mm(d.offsetMm) },

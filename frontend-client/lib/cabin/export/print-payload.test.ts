@@ -163,8 +163,22 @@ describe("specRows", () => {
     expect(byLabel["Floor area"]).toBe("1.54 m²");
     expect(byLabel["Rated load"]).toBe("630 kg");
     expect(byLabel["Persons"]).toBe("8");
-    expect(byLabel["Door 1"]).toBe(`Front wall · Centre opening · 800 × ${FALLBACK_PROFILE.defaults.doorHeightMm} mm · offset 150 mm`);
+    expect(byLabel["Door 1"]).toBe(
+      `Front wall · Landing door: Centre opening · 800 × ${FALLBACK_PROFILE.defaults.doorHeightMm} mm · offset 150 mm`,
+    );
     expect(byLabel["Car operating panel"]).toBe("Front wall · offset 980 mm · CONTROL_PANEL option");
+  });
+
+  it("a HOME car's door is its own: the opening reads without the landing-door prefix", () => {
+    const home = buildPrintPayload(source({ elevatorType: "HOME", doors: [{ wall: "FRONT", offsetMm: 150, widthMm: 800, opening: "SWING" }] }), {
+      locale: "en",
+      snapshot: null,
+    });
+    const door = specRows(home, studioText("en")).find((r) => r.label === "Door 1")!;
+    expect(text(door.value)).toMatch(/^Front wall · Swing door · /);
+    const ar = buildPrintPayload(source(), { locale: "ar", snapshot: null });
+    const arDoor = specRows(ar, studioText("ar")).find((r) => r.label === studioText("ar")("sheet.door").replace("{n}", "1"))!;
+    expect(text(arDoor.value)).toContain("باب الدور: فتح من المنتصف");
   });
 
   it("marks numbers as left-to-right runs and labels a recommended load", () => {
@@ -187,6 +201,7 @@ describe("helpers", () => {
     const p = buildPrintPayload(source(), { locale: "en", snapshot: null });
     const i = drawingInputOf(p);
     expect(i.doors[0].id).toBe("d0");
+    expect(i.elevatorType).toBe("PASSENGER");
     expect(i.cop).toEqual({ wall: "FRONT", offsetMm: 980 });
   });
 

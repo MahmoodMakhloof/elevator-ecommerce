@@ -616,7 +616,11 @@ export default function AdminCabinOrderDetail() {
                     <p key={i}>
                       <span className="text-muted-foreground">باب {(i + 1).toLocaleString("ar-EG")} ({COP_WALL_AR[dr.wall] ?? dr.wall}):</span>{" "}
                       <span className="font-medium">
-                        {dr.opening ? DOOR_OPENING_AR[dr.opening] ?? dr.opening : "فتح غير محدد"} —{" "}
+                        {dr.opening
+                          ? // Only a HOME car carries its own leaves; otherwise the opening is the landing door's.
+                            `${spec.elevatorType === "HOME" ? "" : "باب الدور: "}${DOOR_OPENING_AR[dr.opening] ?? dr.opening}`
+                          : "فتح غير محدد"}{" "}
+                        —{" "}
                         {Number(dr.widthMm).toLocaleString("ar-EG")}
                         {dr.heightMm ? ` × ${Number(dr.heightMm).toLocaleString("ar-EG")}` : ""} مم
                       </span>

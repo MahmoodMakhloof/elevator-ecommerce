@@ -29,6 +29,7 @@ export const cabin = {
     SWING: "باب مفصلي",
     unknown: "نوع الفتح مش محدد",
   },
+  landingDoorOpening: "باب الدور: {opening} (الكابينة حلق وعتبة بس)",
 
   walls: {
     FRONT: "الحيطة الأمامية",

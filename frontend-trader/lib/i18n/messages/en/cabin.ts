@@ -26,6 +26,8 @@ export const cabin: typeof Ar = {
     SWING: "Swing door",
     unknown: "Opening not specified",
   },
+  /** Passenger, bed and freight cars are an opening (frame + sill); the leaves are the landing door's. */
+  landingDoorOpening: "Landing door: {opening} (cabin has frame + sill only)",
 
   walls: {
     FRONT: "Front wall",

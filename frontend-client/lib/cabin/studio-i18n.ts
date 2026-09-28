@@ -1,4 +1,6 @@
 import { useI18n } from "@/lib/i18n";
+import { cabinCarriesDoorLeaves, type DoorOpening } from "./geometry";
+import type { ElevatorType } from "./types";
 
 /**
  * The Cabin Studio's own flat text dictionary — separate from the app-wide
@@ -159,6 +161,10 @@ const en = {
   "doors.width": "Width",
   "doors.height": "Height",
   "doors.openingShort": "Opening",
+  "doors.landingType": "Landing door type",
+  "doors.landingShort": "Landing door",
+  "doors.landingHint": "The cabin itself is an open entrance with a frame and a steel sill; the sliding panels belong to the landing door on each floor.",
+  "doors.landingValue": "Landing door: {opening}",
   "doors.remove": "Remove door",
   "doors.minOne": "A cabin needs at least one door",
   "doors.add": "Add door",
@@ -481,6 +487,10 @@ const ar: Record<keyof typeof en, string> = {
   "doors.width": "العرض",
   "doors.height": "الارتفاع",
   "doors.openingShort": "الفتح",
+  "doors.landingType": "نوع باب الدور",
+  "doors.landingShort": "باب الدور",
+  "doors.landingHint": "الكابينة نفسها مدخل مفتوح بحلق وعتبة استانلس؛ الضلف المنزلقة بتكون في باب الدور عند كل دور.",
+  "doors.landingValue": "باب الدور: {opening}",
   "doors.remove": "احذف الباب",
   "doors.minOne": "الكابينة محتاجة باب واحد على الأقل",
   "doors.add": "إضافة باب",
@@ -670,4 +680,18 @@ export function studioText(locale: "ar" | "en"): (key: StudioKey) => string {
 export function useStudioText(): (key: StudioKey) => string {
   const { locale } = useI18n();
   return (key: StudioKey) => TEXT[locale][key];
+}
+
+/**
+ * A door's opening type as the customer reads it. Only a HOME car carries its
+ * own leaves; on every other type the opening names the landing door
+ * ("Landing door: Centre opening"), since the cabin has an opening only.
+ */
+export function doorOpeningLabel(
+  t: (key: StudioKey) => string,
+  elevatorType: ElevatorType | null | undefined,
+  opening: DoorOpening,
+): string {
+  const name = t(`opening.${opening}` as StudioKey);
+  return cabinCarriesDoorLeaves(elevatorType) ? name : t("doors.landingValue").replace("{opening}", name);
 }

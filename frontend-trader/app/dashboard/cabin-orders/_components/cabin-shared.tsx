@@ -171,9 +171,20 @@ export function ratedLoadText(order: Pick<CabinOrder, "design">, t: Messages, lo
   return interpolate(t.cabin.units.load, { kg: formatNumber(kg, locale) });
 }
 
-export function doorOpeningText(opening: string | null | undefined, t: Messages): string {
+/**
+ * A door's opening type. Only a HOME car carries its own door leaves; on every
+ * other type the car is an opening (jamb frame + sill) and the opening type is
+ * the landing door's, so it reads "Landing door: …".
+ */
+export function doorOpeningText(
+  opening: string | null | undefined,
+  t: Messages,
+  elevatorType?: string | null,
+): string {
   const openings = t.cabin.doorOpenings as Record<string, string>;
-  return (opening && openings[opening]) || openings.unknown;
+  const name = opening && openings[opening];
+  if (!name) return openings.unknown;
+  return elevatorType === "HOME" ? name : interpolate(t.cabin.landingDoorOpening, { opening: name });
 }
 
 export function deliveryAreaText(order: Pick<CabinOrder, "deliveryArea">, locale: Locale): string | null {
