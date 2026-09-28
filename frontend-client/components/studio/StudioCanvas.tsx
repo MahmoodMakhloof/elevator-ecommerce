@@ -7,6 +7,7 @@ import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3D
 import { CabinPlanView } from "@/components/cabin/CabinPlanView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { Button } from "@/components/ui/button";
+import { StudioBrandBadge } from "./StudioBrandBadge";
 import { elevationSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
@@ -190,6 +191,9 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
           </div>
         )}
       </div>
+
+      {/* Montra badge: screenshots of the studio and of shared designs carry the name. */}
+      <StudioBrandBadge />
 
       {/* view tabs */}
       <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">

@@ -284,3 +284,42 @@ test("the old designer URL redirects to the studio", async ({ page }) => {
   await page.goto("/design-cabin");
   await expect(page).toHaveURL(/\/studio$/);
 });
+
+test("the Montra badge sits on the studio canvas", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  const canvas = page.locator("[data-studio-canvas]");
+  const badge = canvas.getByTestId("montra-badge");
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText("montralift.com");
+  // Inside the canvas, so a screenshot of the canvas carries it.
+  const [c, b] = [await canvas.boundingBox(), await badge.boundingBox()];
+  expect(b!.x).toBeGreaterThanOrEqual(c!.x);
+  expect(b!.y + b!.height).toBeLessThanOrEqual(c!.y + c!.height);
+  // Decorative: it never takes the canvas's clicks or drags.
+  await expect(badge).toHaveCSS("pointer-events", "none");
+});
+
+test("a shared design shows the Montra badge too", async ({ page }) => {
+  await page.route("**/cabin/shared/*", (route) =>
+    route.fulfill({
+      json: {
+        name: "Lobby car",
+        elevatorType: "PASSENGER",
+        ratedLoadKg: 630,
+        widthMm: 1100,
+        depthMm: 1400,
+        heightMm: 2300,
+        doorPlacements: frontDoor(800, "CENTER"),
+        copPlacement: null,
+        modelId: null,
+        optionIds: ["STAINLESS_304_BRUSHED", "CARRARA_MARBLE", "STAINLESS_LED_FRAME", "CENTRE_OPENING_STAINLESS"],
+        updatedAt: "2026-09-28T10:00:00.000Z",
+      },
+    }),
+  );
+  await page.goto("/studio/shared/tok-badge");
+  const badge = page.locator("[data-studio-canvas]").getByTestId("montra-badge");
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText("montralift.com");
+});
