@@ -163,6 +163,8 @@ test("simple flow: start screen → reference → finish → price → order", a
 
   await expect(page.getByRole("heading", { name: "Start from a reference" })).toHaveCount(0);
   await expect(page.locator("canvas")).toBeVisible();
+  // Focus is handed to the active tool-rail button, not dropped to <body>.
+  await expect(page.locator("[data-studio-rail] button[aria-pressed='true']")).toBeFocused();
 
   await page.getByRole("button", { name: "Walls" }).click();
   const wood = page.getByRole("radio", { name: "WOOD_VENEER_HPL" });
