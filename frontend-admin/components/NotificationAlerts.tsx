@@ -1,7 +1,7 @@
 "use client";
 
 import { arabicSystemText } from "@/lib/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 
@@ -10,16 +10,8 @@ export function NotificationAlerts() {
   const userId = useAuthStore((state) => state.user?.id);
   const [alerts, setAlerts] = useState<Notice[]>([]);
   const [alertUserId, setAlertUserId] = useState<string>();
-  const [sound, setSound] = useState(true);
-  const soundRef = useRef(sound);
-  soundRef.current = sound;
   useEffect(() => {
     setAlerts([]);
-    if (!userId) return;
-    try {
-      const saved = localStorage.getItem(`notification-sound-${userId}`);
-      setSound(saved !== "off");
-    } catch {}
   }, [userId]);
   useEffect(() => {
     if (!userId) return;
@@ -45,7 +37,7 @@ export function NotificationAlerts() {
         if (initialized && fresh.length) {
           setAlertUserId(userId);
           setAlerts((current) => [...fresh, ...current].slice(0, 5));
-          if (soundRef.current && audio?.state === "running") {
+          if (audio?.state === "running") {
             const tone = audio.createOscillator();
             const gain = audio.createGain();
             tone.connect(gain);
@@ -81,24 +73,6 @@ export function NotificationAlerts() {
       className="fixed bottom-4 end-4 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-2"
       dir="rtl"
     >
-      <button
-        type="button"
-        className="rounded-md border bg-background px-3 py-2 text-xs shadow"
-        onClick={() =>
-          setSound((current) => {
-            const next = !current;
-            try {
-              localStorage.setItem(
-                `notification-sound-${userId}`,
-                next ? "on" : "off",
-              );
-            } catch {}
-            return next;
-          })
-        }
-      >
-        {sound ? "🔔 صوت الإشعارات مفعّل" : "🔕 تفعيل صوت الإشعارات"}
-      </button>
       <div aria-live="polite" className="space-y-2">
         {(alertUserId === userId ? alerts : []).map((notice) => (
           <div

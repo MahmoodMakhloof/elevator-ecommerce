@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BellOff, CheckCheck, Volume2 } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { useAuthStore } from "@/lib/store/auth.store";
 import { useNotificationsStore } from "@/lib/store/notifications.store";
 import { cn, formatNumber } from "@/lib/utils";
 import { NotificationItem } from "./NotificationItem";
@@ -15,13 +14,11 @@ import { NOTIFICATIONS_HREF } from "./nav-config";
 
 /**
  * Top-bar bell: unread badge (fed by the NotificationAlerts poller) and a
- * dropdown with the latest notifications, mark-all-read and the sound toggle.
+ * dropdown with the latest notifications and mark-all-read. The sound toggle lives in settings.
  */
 export function NotificationBell() {
   const { t, locale } = useI18n();
-  const userId = useAuthStore((s) => s.user?.id);
-  const { unreadCount, items, itemsLoaded, soundEnabled, loadItems, markAllRead, setSoundEnabled } =
-    useNotificationsStore();
+  const { unreadCount, items, itemsLoaded, loadItems, markAllRead } = useNotificationsStore();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -86,19 +83,6 @@ export function NotificationBell() {
               ) : null}
             </div>
             <div className="flex items-center gap-1">
-              {userId ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setSoundEnabled(userId, !soundEnabled)}
-                  aria-pressed={soundEnabled}
-                  aria-label={t.notifications.toggleSound}
-                  title={soundEnabled ? t.notifications.soundOn : t.notifications.soundOff}
-                  className="text-muted-foreground"
-                >
-                  {soundEnabled ? <Volume2 aria-hidden="true" /> : <BellOff aria-hidden="true" />}
-                </Button>
-              ) : null}
               <Button
                 variant="ghost"
                 size="sm"

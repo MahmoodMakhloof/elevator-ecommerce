@@ -24,7 +24,7 @@ const TOAST_MS = 10000;
  * - Keeps the bell's unread count in the shared store.
  * - Pops a small toast for notifications that arrived since the last poll
  *   (never for the backlog present at page load), with an optional chime.
- *   The sound toggle lives in the bell menu — no floating button over content.
+ *   The sound toggle lives in settings — no floating button over content.
  */
 export function NotificationAlerts() {
   const router = useRouter();
