@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 
 /** The old configurator step: the Cabin Studio replaced it. */
 export default function ConfigureCabinPage() {
-  redirect("/studio");
+  permanentRedirect("/studio"); // 308: the old URL is gone for good
 }
