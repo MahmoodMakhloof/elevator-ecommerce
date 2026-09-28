@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { isStaleDesignError } from "@/lib/cabin/saved-designs";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
 import { ELEVATOR_TYPES } from "@/components/studio/tools";
@@ -53,7 +53,9 @@ function ReviewCabin() {
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
   const quote = useCabinDesignStore((s) => s.quote);
-  const quoteError = useCabinDesignStore((s) => s.quoteError);
+  const quoteErrorRaw = useCabinDesignStore((s) => s.quoteError);
+  // A rate-limited quote shows localized "retrying shortly" text, never the raw 429 message.
+  const quoteError = quoteErrorRaw === QUOTE_THROTTLED ? t("price.throttled") : quoteErrorRaw;
   const refreshQuote = useCabinDesignStore((s) => s.refreshQuote);
   const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
   const buildInput = useCabinDesignStore((s) => s.buildInput);

@@ -33,7 +33,7 @@ import { useI18n } from "@/lib/i18n";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useTheme } from "@/lib/theme";
 import type { ElevatorType } from "@/lib/cabin/types";
-import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { designHash } from "@/lib/cabin/saved-designs";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -104,7 +104,9 @@ export function StudioTopBar({
   );
   const quote = useCabinDesignStore((s) => s.quote);
   const quoteLoading = useCabinDesignStore((s) => s.quoteLoading);
-  const quoteError = useCabinDesignStore((s) => s.quoteError);
+  const quoteErrorRaw = useCabinDesignStore((s) => s.quoteError);
+  // A rate-limited quote shows localized "retrying shortly" text, never the raw 429 message.
+  const quoteError = quoteErrorRaw === QUOTE_THROTTLED ? t("price.throttled") : quoteErrorRaw;
 
   const mode = useStudioUiStore((s) => s.mode);
   const setMode = useStudioUiStore((s) => s.setMode);

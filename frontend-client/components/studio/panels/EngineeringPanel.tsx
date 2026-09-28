@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useI18n } from "@/lib/i18n";
 import type { CheckLevel } from "@/lib/cabin/engineering";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
-import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { useEngineering } from "../useEngineering";
@@ -62,7 +62,9 @@ export function CheckList() {
   const t = useStudioText();
   const { locale } = useI18n();
   const { checks } = useEngineering();
-  const quoteError = useCabinDesignStore((s) => s.quoteError);
+  const quoteErrorRaw = useCabinDesignStore((s) => s.quoteError);
+  // A rate-limited quote shows localized "retrying shortly" text, never the raw 429 message.
+  const quoteError = quoteErrorRaw === QUOTE_THROTTLED ? t("price.throttled") : quoteErrorRaw;
 
   return (
     <div className="space-y-3">

@@ -15,6 +15,7 @@ const {
   FALLBACK_PROFILE,
   FALLBACK_PROFILES,
   DIMENSION_LIMITS,
+  QUOTE_THROTTLED,
 } = await import("./cabinDesign.store");
 const useCabinDesignStore = store;
 const quote = {
@@ -98,6 +99,19 @@ describe("cabin design integrity", () => {
     expect(store.getState().quote).toBeNull();
     await vi.advanceTimersByTimeAsync(600);
     expect(quoteCabin).toHaveBeenCalledOnce();
+  });
+  it("a 429 shows the throttled sentinel (never the raw text) and retries on its own", async () => {
+    quoteCabin.mockRejectedValueOnce({
+      response: { status: 429, data: { message: "ThrottlerException: Too Many Requests" }, headers: {} },
+    });
+    quoteCabin.mockResolvedValueOnce(quote);
+    await store.getState().refreshQuote();
+    expect(store.getState().quoteError).toBe(QUOTE_THROTTLED);
+    expect(store.getState().quoteLoading).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(quoteCabin).toHaveBeenCalledTimes(2);
+    expect(store.getState().quote).toEqual(quote);
+    expect(store.getState().quoteError).toBeNull();
   });
 });
 describe("door editing", () => {

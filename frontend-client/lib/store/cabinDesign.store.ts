@@ -186,6 +186,14 @@ type PersistedDesign = ReturnType<typeof persistedSlice>;
  */
 let previewStash: PersistedDesign | null = null;
 
+/**
+ * `quoteError` when the API rate-limited the quote (429). Not shown verbatim:
+ * the UI swaps it for its localized "retrying shortly" text, and the store
+ * retries on its own.
+ */
+export const QUOTE_THROTTLED = "__quote_throttled__";
+const THROTTLE_RETRY_DEFAULT_MS = 5000;
+
 const DESIGN_STORAGE_KEY = "cabin-design-storage";
 
 /**
@@ -1138,6 +1146,20 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             set({ quote, quoteLoading: false, quoteError: null });
           } catch (e: any) {
             if (run !== quoteRun) return;
+            if (e?.response?.status === 429) {
+              // Rate limited: never show the raw ThrottlerException text; retry
+              // shortly (unless an edit reschedules first — it clears the timer).
+              const after = Number(e?.response?.headers?.["retry-after"]);
+              const waitMs = Number.isFinite(after) && after > 0
+                ? clamp(after * 1000, 2000, 30000)
+                : THROTTLE_RETRY_DEFAULT_MS;
+              set({ quote: null, quoteLoading: false, quoteError: QUOTE_THROTTLED });
+              if (quoteTimer) clearTimeout(quoteTimer);
+              quoteTimer = setTimeout(() => {
+                if (run === quoteRun) void get().refreshQuote();
+              }, waitMs);
+              return;
+            }
             // A 422 names the choice that no factory can build — show it verbatim,
             // it is the only thing that tells the customer what to change.
             set({
