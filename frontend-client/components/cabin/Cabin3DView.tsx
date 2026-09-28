@@ -12,6 +12,7 @@ import {
 import { materialAppearance } from "@/lib/cabin/materials";
 import { pickBySlot } from "@/lib/cabin/slots";
 import {
+  cabinCarriesDoorLeaves,
   COP_WIDTH_MM,
   findDoorSlot,
   wallLengthMm,
@@ -22,7 +23,7 @@ import {
   type DoorPlacement,
   type WallId,
 } from "@/lib/cabin/geometry";
-import type { CabinCatalog, CabinOption } from "@/lib/cabin/types";
+import type { CabinCatalog, CabinOption, ElevatorType } from "@/lib/cabin/types";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -171,6 +172,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
   const cop = useCabinDesignStore((s) => s.cop);
+  const elevatorType = useCabinDesignStore((s) => s.elevatorType);
   const [exploded, setExploded] = useState(false);
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
@@ -629,14 +631,14 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
-    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop);
+    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType);
     const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
     if (key !== lastDims.current) {
       s.fit(lastDims.current !== "");
       lastDims.current = key;
     }
     s.requestRender();
-  }, [dimensions, doors, catalog, selections, selectedDoorId, cop]);
+  }, [dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType]);
 
   /* ------------------------------------------------------ exploded view */
   useEffect(() => {
@@ -852,6 +854,7 @@ function buildCabin(
   selections: Record<string, string[]>,
   selectedDoorId: string | null,
   cop: CopPlacement | null,
+  elevatorType: ElevatorType,
 ) {
   const w = dimensions.widthMm / 1000,
     d = dimensions.depthMm / 1000,
@@ -982,6 +985,7 @@ function buildCabin(
   s.interiorLight.distance = Math.max(w, d, h) * 1.6;
 
   /* walls — with real openings where the doors are */
+  const leaves = cabinCarriesDoorLeaves(elevatorType);
   const doorWalls = new Set(doors.map((door) => door.wall));
   for (const wallId of WALLS) {
     const length = wallLengthMm(wallId, dimensions) / 1000;
@@ -1049,6 +1053,11 @@ function buildCabin(
       outline(box(holder, [o.width, jamb, WALL_T + 0.03], [o.start + o.width / 2, o.height + jamb / 2, WALL_T / 2], frameMat, tag));
       // Sill: the steel threshold that reads as "a way through" from any angle.
       box(holder, [o.width + jamb * 2, 0.012, WALL_T + 0.1], [o.start + o.width / 2, 0.006, WALL_T / 2], selected ? selectedFrame : trim, tag);
+
+      // Only a HOME car carries its own leaves. Passenger, bed and freight cars
+      // are an opening — jamb frame + sill — and their leaves are the landing
+      // door's, which isn't part of the cabin.
+      if (!leaves) continue;
 
       // Leaves parked open inside the cabin, so the opening stays clear.
       const opening: DoorOpening =
