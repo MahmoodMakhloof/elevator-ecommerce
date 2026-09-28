@@ -30,6 +30,7 @@
  */
 
 import {
+  cabinCarriesDoorLeaves,
   clampDoorOffset,
   wallLengthMm,
   type CopPlacement,
@@ -38,6 +39,7 @@ import {
   type DoorPlacement,
   type WallId,
 } from "./geometry";
+import type { ElevatorType } from "./types";
 
 /* ------------------------------------------------------------------ types */
 
@@ -74,6 +76,8 @@ export interface Sheet {
 }
 
 export interface DrawingInput {
+  /** Decides whether door leaves are drawn: only a HOME car carries its own (see cabinCarriesDoorLeaves). */
+  elevatorType: ElevatorType;
   dimensions: Dimensions;
   doors: DoorPlacement[];
   cop: CopPlacement | null;
@@ -309,7 +313,8 @@ function cut(from: number, to: number, holes: Array<[number, number]>): Array<[n
 
 /**
  * Top view: 40 mm walls as a double line with a gap per door opening (jambs
- * close the wall ends), leaf symbols per opening type, the COP plate on the
+ * close the wall ends), leaf symbols per opening type when the car carries
+ * its own leaves (HOME; other types show the opening only), the COP plate on the
  * inside face of its wall, overall width/depth and each door's width and
  * offset from its wall's start corner.
  */
@@ -332,8 +337,9 @@ export function planSheet(i: DrawingInput): Sheet {
     }
   }
 
+  const leaves = cabinCarriesDoorLeaves(i.elevatorType);
   for (const door of i.doors) {
-    prims.push(...doorSymbol(door, d));
+    if (leaves) prims.push(...doorSymbol(door, d));
     const f = wallFrame(door.wall, d);
     const { a, b, w } = seat(door, d);
     const off = outward(f, DOOR_DIM_MM);
@@ -389,7 +395,8 @@ function elevationSeams(x: number, w: number, h: number, opening: DoorOpening, r
 
 /**
  * Front (W × H) or left side (D × H) elevation seen from outside: the cabin
- * outline, the openings on that wall with their leaf seams, the COP when it is
+ * outline, the openings on that wall (with their leaf seams when the car
+ * carries its own leaves — HOME only), the COP when it is
  * on that wall (copWidthMm wide, 1100 → 1400 mm), overall width/height and each
  * door's width and height.
  */
@@ -398,6 +405,7 @@ export function elevationSheet(i: DrawingInput, wall: "FRONT" | "LEFT"): Sheet {
   const L = wallLengthMm(wall, d);
   const H = d.heightMm;
   const prims: Prim[] = [rectFrom([0, 0], [L, H], "CABIN")];
+  const leaves = cabinCarriesDoorLeaves(i.elevatorType);
 
   i.doors
     .filter((door) => door.wall === wall)
@@ -405,7 +413,7 @@ export function elevationSheet(i: DrawingInput, wall: "FRONT" | "LEFT"): Sheet {
       const { a, w, opening } = seat(door, d);
       const h = Math.min(door.heightMm ?? Math.round(H * 0.9), H);
       prims.push({ ...rectFrom([a, 0], [a + w, h], "DOORS"), ref: door.id });
-      prims.push(...elevationSeams(a, w, h, opening, door.id));
+      if (leaves) prims.push(...elevationSeams(a, w, h, opening, door.id));
       // Width under the cabin, height stacked out to the left of it.
       prims.push(...dimLine(a, 0, a + w, 0, -DOOR_DIM_MM, mm(w)));
       prims.push(...dimLine(a, 0, a, h, a + DOOR_DIM_MM + k * 150, mm(h)));

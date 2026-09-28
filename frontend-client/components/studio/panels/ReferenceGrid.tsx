@@ -292,6 +292,7 @@ function ModelCard({
 function ModelThumb({ model }: { model: CabinModel }) {
   const sheet = useMemo(() => {
     const full = planSheet({
+      elevatorType: model.elevatorType ?? "PASSENGER",
       dimensions: { widthMm: model.widthMm, depthMm: model.depthMm, heightMm: model.heightMm },
       doors: (model.defaultDoorPlacements ?? []).map((d, i) => ({ ...d, id: `${model.id}-door-${i}` })),
       cop: null,

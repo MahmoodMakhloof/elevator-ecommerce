@@ -13,10 +13,24 @@
  * All of this is deterministic and unit-testable.
  */
 
+import type { ElevatorType } from './types';
+
 export type WallId = 'FRONT' | 'BACK' | 'LEFT' | 'RIGHT';
 
 /** Door leaf mechanism. Mirrors backend/src/cabin/elevator-types.ts. */
 export type DoorOpening = 'CENTER' | 'SIDE_2' | 'SIDE_3' | 'VERTICAL_BIPARTING' | 'SWING';
+
+/**
+ * Whether the car itself carries door leaves. A home lift's car has its own
+ * door (swing or sliding) that we build. Passenger, bed and freight cars have
+ * an opening only — jamb frame and sill — and the sliding leaves belong to the
+ * landing door on each floor, so the 3D view, the plan and every drawing show
+ * the opening without leaves. The door's `opening` stays in the data as the
+ * landing-door type. Unknown/omitted type reads as PASSENGER.
+ */
+export function cabinCarriesDoorLeaves(type: ElevatorType | null | undefined): boolean {
+  return type === 'HOME';
+}
 
 export interface Dimensions {
   widthMm: number;

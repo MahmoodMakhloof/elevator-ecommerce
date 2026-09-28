@@ -3,6 +3,7 @@ import { toSvgString } from "./svg";
 import { planSheet, sheetBounds, type DrawingInput, type Sheet } from "../drawings";
 
 const input: DrawingInput = {
+  elevatorType: "HOME",
   dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
   doors: [{ id: "d", wall: "FRONT", offsetMm: 150, widthMm: 800, heightMm: 2100, opening: "CENTER" }],
   cop: null,

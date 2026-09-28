@@ -101,6 +101,7 @@ function ReviewCabin() {
   const summary: CabinSummaryData | null = useMemo(() => {
     if (!quote) return null;
     return {
+      elevatorType,
       dimensions,
       doors,
       cop,
@@ -114,7 +115,7 @@ function ReviewCabin() {
         amount: line.amount,
       })),
     };
-  }, [quote, dimensions, doors, cop]);
+  }, [quote, elevatorType, dimensions, doors, cop]);
 
   const handleSubmit = async () => {
     if (blocked) return;

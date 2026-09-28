@@ -150,6 +150,7 @@ export function buildPrintPayload(
 /** The drawings' input, rebuilt from a payload. */
 export function drawingInputOf(p: PrintPayload): DrawingInput {
   return {
+    elevatorType: p.elevatorType,
     dimensions: p.dimensions,
     doors: p.doors.map((d, i) => ({ id: `d${i}`, ...d })),
     cop: p.cop,

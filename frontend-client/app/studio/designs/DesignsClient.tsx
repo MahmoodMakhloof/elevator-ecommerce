@@ -41,6 +41,7 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 function PlanThumb({ design }: { design: CabinDesign }) {
   const sheet = useMemo(() => {
     const full = planSheet({
+      elevatorType: design.elevatorType ?? "PASSENGER",
       dimensions: { widthMm: design.widthMm, depthMm: design.depthMm, heightMm: design.heightMm },
       doors: (design.doorPlacements ?? []).map((d, i) => ({ ...d, id: `${design.id}-door-${i}` })),
       cop: null,

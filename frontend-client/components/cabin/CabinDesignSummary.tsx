@@ -3,6 +3,7 @@
 import { useI18n } from "@/lib/i18n";
 import { swatchColor } from "@/lib/cabin/swatch";
 import type { CopPlacement, Dimensions, DoorPlacement } from "@/lib/cabin/geometry";
+import type { ElevatorType } from "@/lib/cabin/types";
 import { CabinPlanView } from "./CabinPlanView";
 import { CabinElevationView } from "./CabinElevationView";
 
@@ -30,6 +31,8 @@ export interface CabinSummaryRow {
 }
 
 export interface CabinSummaryData {
+  /** Decides whether the plan draws door leaves (HOME only). Omitted ⇒ PASSENGER. */
+  elevatorType?: ElevatorType;
   dimensions: Dimensions;
   doors: DoorPlacement[];
   /** Control panel position; null on designs made before it could be placed. */
@@ -70,6 +73,7 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
             {L("مسقط أفقي", "Top view")}
           </p>
           <CabinPlanView
+            elevatorType={data.elevatorType ?? "PASSENGER"}
             dimensions={data.dimensions}
             doors={data.doors}
             cop={data.cop}

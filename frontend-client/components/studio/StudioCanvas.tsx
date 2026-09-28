@@ -72,6 +72,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
   const setPlacing = useStudioUiStore((s) => s.setPlacingDoor);
 
+  const elevatorType = useCabinDesignStore((s) => s.elevatorType);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
   const cop = useCabinDesignStore((s) => s.cop);
@@ -85,8 +86,8 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const doorWidth = useCabinDesignStore((s) => s.profile().defaults.doorWidthMm);
 
   const drawingInput = useMemo(
-    () => ({ dimensions, doors, cop, copWidthMm: COP_WIDTH_MM }),
-    [dimensions, doors, cop],
+    () => ({ elevatorType, dimensions, doors, cop, copWidthMm: COP_WIDTH_MM }),
+    [elevatorType, dimensions, doors, cop],
   );
   const front = useMemo(() => elevationSheet(drawingInput, "FRONT"), [drawingInput]);
   const side = useMemo(() => elevationSheet(drawingInput, "LEFT"), [drawingInput]);
@@ -138,6 +139,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const plan = (
     <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16 [&>svg]:h-full [&>svg]:max-h-none [&>svg]:w-full">
       <CabinPlanView
+        elevatorType={elevatorType}
         dimensions={dimensions}
         doors={doors}
         cop={cop}

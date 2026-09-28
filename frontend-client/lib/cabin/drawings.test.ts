@@ -10,8 +10,11 @@ import {
   type Prim,
 } from "./drawings";
 import type { DoorOpening, DoorPlacement, WallId } from "./geometry";
+import type { ElevatorType } from "./types";
 
+/** A HOME cabin: the one type whose car carries its own door leaves. */
 const input: DrawingInput = {
+  elevatorType: "HOME",
   dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
   doors: [{ id: "d", wall: "FRONT", offsetMm: 150, widthMm: 800, heightMm: 2100, opening: "CENTER" }],
   cop: { wall: "FRONT", offsetMm: 980 },
@@ -25,7 +28,14 @@ const is =
   (p: Prim): p is PrimOf<T> & { ref?: string } =>
     p.t === t;
 
-const withDoor = (wall: WallId, offsetMm: number, widthMm: number, opening?: DoorOpening): DrawingInput => ({
+const withDoor = (
+  wall: WallId,
+  offsetMm: number,
+  widthMm: number,
+  opening?: DoorOpening,
+  elevatorType: ElevatorType = "HOME",
+): DrawingInput => ({
+  elevatorType,
   dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
   doors: [{ id: "x", wall, offsetMm, widthMm, heightMm: 2100, opening }],
   cop: null,
@@ -143,6 +153,56 @@ describe("planSheet", () => {
     expect(s.height).toBeCloseTo(b.maxY - b.minY);
     expect(b.minX).toBeLessThan(0); // walls + dims sit outside the cabin
     expect(b.maxX).toBeGreaterThan(1100);
+  });
+});
+
+describe("landing-door types (PASSENGER / BED / FREIGHT): an opening only", () => {
+  const types: ElevatorType[] = ["PASSENGER", "BED", "FREIGHT"];
+  const openings: DoorOpening[] = ["CENTER", "SIDE_2", "SIDE_3", "VERTICAL_BIPARTING", "SWING"];
+
+  it.each(types)("%s plan: a gap closed by jambs, no leaf or arc prims", (type) => {
+    for (const o of openings) {
+      const prims = planSheet(withDoor("FRONT", 150, 800, o, type)).prims;
+      expect(prims.filter((p) => p.layer === "DOORS" && (p.t === "line" || p.t === "arc"))).toHaveLength(0);
+      expect(prims.some((p) => p.t === "arc")).toBe(false);
+      // The inner wall face stops at both jambs…
+      const inner = prims.filter(is("line")).filter((p) => p.layer === "CABIN" && p.y1 === 0 && p.y2 === 0);
+      expect(inner.some((p) => p.x2 === 150)).toBe(true);
+      expect(inner.some((p) => p.x1 === 950)).toBe(true);
+      expect(inner.some((p) => p.x1 < 900 && p.x2 > 200)).toBe(false);
+      // …and each jamb closes the wall across its thickness.
+      for (const x of [150, 950]) {
+        expect(prims.some((p) => p.t === "line" && p.layer === "CABIN" && p.x1 === x && p.x2 === x && p.y1 === -40 && p.y2 === 0)).toBe(true);
+      }
+      // The door's width is still dimensioned.
+      expect(texts(prims)).toContain("800");
+    }
+  });
+
+  it.each(types)("%s elevation: the opening outline with no leaf seams", (type) => {
+    for (const o of openings) {
+      const s = elevationSheet(withDoor("FRONT", 150, 800, o, type), "FRONT");
+      const doors = doorPrims(s.prims);
+      expect(doors.filter((p) => p.t === "rect")).toHaveLength(1);
+      expect(doors.filter((p) => p.t === "line" || p.t === "arc")).toHaveLength(0);
+      expect(doors.find(is("rect"))).toMatchObject({ x: 150, y: 0, w: 800, h: 2100, ref: "x" });
+    }
+  });
+
+  it("HOME SWING keeps its leaf and swing arc", () => {
+    const prims = doorPrims(planSheet(withDoor("FRONT", 150, 800, "SWING", "HOME")).prims);
+    expect(prims.filter((p) => p.t === "arc")).toHaveLength(1);
+    expect(prims.filter((p) => p.t === "line")).toHaveLength(1);
+  });
+
+  it("HOME SIDE_2 keeps its leaf seam in elevation", () => {
+    const s = elevationSheet(withDoor("FRONT", 150, 800, "SIDE_2", "HOME"), "FRONT");
+    expect(doorPrims(s.prims).filter((p) => p.t === "line")).toHaveLength(1);
+  });
+
+  it("the combined sheet follows the type too", () => {
+    const s = combinedSheet({ ...input, elevatorType: "PASSENGER" }, { name: "n", type: "t", date: "d" });
+    expect(doorPrims(s.prims).filter((p) => p.t === "line" || p.t === "arc")).toHaveLength(0);
   });
 });
 
