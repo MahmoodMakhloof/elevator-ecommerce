@@ -28,6 +28,8 @@ export const cabin: typeof Ar = {
   },
   /** Passenger, bed and freight cars are an opening (frame + sill); the leaves are the landing door's. */
   landingDoorOpening: "Landing door: {opening} (cabin has frame + sill only)",
+  /** Non-HOME cars: the DOOR_STYLE group finishes the door frame only. */
+  doorFrameFinish: "Door frame finish",
 
   walls: {
     FRONT: "Front wall",

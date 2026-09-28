@@ -33,6 +33,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import type { CabinOrder } from "@/lib/types/index";
+import { cabinFinishGroupAr } from "@/lib/orders/cabin-finish-label";
 
 /** Width of the control panel opening (mirrors backend COP_WIDTH_MM). */
 const COP_WIDTH_MM = 300;
@@ -326,8 +327,9 @@ export default function AdminCabinOrderDetail() {
   const snap = order.configSnapshot ?? {};
   const legacySelections = Object.entries(snap.selections ?? {}).map(([group, option]: [string, any]) => ({ groupName: group, groupNameAr: group, optionName: option?.name, optionNameAr: option?.nameAr }));
   const designLines = snap.lines?.length ? snap.lines : legacySelections;
+  const designType = liftSpec(snap, (order as { cabinDesign?: SpecSource }).cabinDesign).elevatorType;
   const rows: Array<[string, any]> = designLines.map((line: any) => [
-    line.groupNameAr || line.groupName,
+    cabinFinishGroupAr(designType, line),
     { name: line.optionName, nameAr: line.optionNameAr },
   ]);
 

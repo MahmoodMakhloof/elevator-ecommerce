@@ -14,6 +14,7 @@
  * currency only — never its lines — and no price at all for a shared preview.
  */
 import { evaluateDesign, type CheckLevel, type EngineeringSummary } from "../engineering";
+import { finishGroupName } from "../finish-labels";
 import { COP_WIDTH_MM, type CopPlacement, type DoorOpening, type WallId } from "../geometry";
 import { doorOpeningLabel, type StudioKey } from "../studio-i18n";
 import type { CabinCatalog, CabinQuote, ElevatorType, ElevatorTypeProfile } from "../types";
@@ -107,7 +108,7 @@ export function buildPrintPayload(
       if (!option) continue;
       optionIds.push(id);
       options.push({
-        group: pick(locale, group.name, group.nameAr),
+        group: finishGroupName(src.elevatorType, group, locale),
         option: pick(locale, option.name, option.nameAr),
         isCop: group.renderSlot === "COP" || (!group.renderSlot && group.code === "CONTROL_PANEL"),
       });

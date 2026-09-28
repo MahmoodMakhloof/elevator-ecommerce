@@ -86,6 +86,15 @@ describe("buildPrintPayload", () => {
     expect(p.typeName).toBe(FALLBACK_PROFILE.nameAr);
   });
 
+  it("labels the door group the door frame finish except on a HOME car", () => {
+    const withDoor: CabinCatalog = { groups: [group("g-door", "DOOR_STYLE", 0)] };
+    const src = (elevatorType: PrintSource["elevatorType"]) =>
+      source({ elevatorType, catalog: withDoor, selections: { "g-door": ["g-door-1"] } });
+    expect(buildPrintPayload(src("PASSENGER"), { locale: "en", snapshot: null }).options[0].group).toBe("Door frame finish");
+    expect(buildPrintPayload(src("FREIGHT"), { locale: "ar", snapshot: null }).options[0].group).toBe("تشطيب حلق الباب");
+    expect(buildPrintPayload(src("HOME"), { locale: "ar", snapshot: null }).options[0].group).toBe("DOOR_STYLE ar");
+  });
+
   it("carries only the total and currency of the quote — never its lines", () => {
     const p = buildPrintPayload(source(), { locale: "en", snapshot: null });
     expect(p.quote).toEqual({ total: 250000, currency: "EGP" });

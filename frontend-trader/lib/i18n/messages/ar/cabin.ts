@@ -30,6 +30,8 @@ export const cabin = {
     unknown: "نوع الفتح مش محدد",
   },
   landingDoorOpening: "باب الدور: {opening} (الكابينة حلق وعتبة بس)",
+  /** Non-HOME cars: the DOOR_STYLE group finishes the door frame only. */
+  doorFrameFinish: "تشطيب حلق الباب",
 
   walls: {
     FRONT: "الحيطة الأمامية",

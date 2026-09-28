@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
+import { finishGroupName } from "@/lib/cabin/finish-labels";
 import { swatchColor } from "@/lib/cabin/swatch";
 import type { CopPlacement, Dimensions, DoorPlacement } from "@/lib/cabin/geometry";
 import type { ElevatorType } from "@/lib/cabin/types";
@@ -127,7 +128,11 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
               className="flex items-center justify-between gap-3 px-3 py-2"
             >
               <dt className="text-xs text-muted-foreground">
-                {locale === "ar" && row.groupNameAr ? row.groupNameAr : row.groupName}
+                {finishGroupName(
+                  data.elevatorType,
+                  { code: row.groupCode, name: row.groupName, nameAr: row.groupNameAr },
+                  locale === "ar" ? "ar" : "en",
+                )}
               </dt>
               <dd className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <span

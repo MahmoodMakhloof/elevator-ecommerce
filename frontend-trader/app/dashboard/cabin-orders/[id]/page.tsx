@@ -39,6 +39,7 @@ import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import { interpolate, useI18n, type Messages } from "@/lib/i18n";
 import type { CabinDesignLine, CabinOrderDetail, CabinOrderStatus } from "@/lib/types";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
+import { isDoorFrameFinish } from "@/lib/cabin-finish";
 
 import {
   acceptErrorMessage,
@@ -435,14 +436,20 @@ interface LineGroup {
   options: string[];
 }
 
-function groupLines(lines: CabinDesignLine[], t: Messages, locale: "ar" | "en"): LineGroup[] {
+function groupLines(
+  lines: CabinDesignLine[],
+  t: Messages,
+  locale: "ar" | "en",
+  elevatorType: string | null | undefined,
+): LineGroup[] {
   const groups = new Map<string, LineGroup>();
   lines.forEach((line) => {
     // groupCode is the stable identity; names can repeat across groups.
     const key = line.groupCode ?? line.groupName ?? "__other";
-    const label =
-      (locale === "ar" ? line.groupNameAr || line.groupName : line.groupName || line.groupNameAr) ||
-      t.cabin.detail.otherGroup;
+    const label = isDoorFrameFinish(elevatorType, line.groupCode)
+      ? t.cabin.doorFrameFinish
+      : (locale === "ar" ? line.groupNameAr || line.groupName : line.groupName || line.groupNameAr) ||
+        t.cabin.detail.otherGroup;
     const option = (locale === "ar" ? line.optionNameAr || line.optionName : line.optionName || line.optionNameAr) || "";
     const existing = groups.get(key);
     if (existing) {
@@ -458,7 +465,7 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
   const { t, locale } = useI18n();
   const d = t.cabin.detail;
   const n = (v: number) => formatNumber(v, locale);
-  const groups = groupLines(order.design?.lines ?? [], t, locale);
+  const groups = groupLines(order.design?.lines ?? [], t, locale, order.design?.elevatorType);
   const doors = order.design?.doorPlacements ?? [];
   const cop = order.design?.copPlacement ?? null;
   const wallLabel = (wall: string) => (t.cabin.walls as Record<string, string>)[wall] ?? wall;
