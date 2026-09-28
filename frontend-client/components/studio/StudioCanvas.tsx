@@ -142,6 +142,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
         doors={doors}
         cop={cop}
         addMode={placing}
+        readOnly={readOnly}
         selectedDoorId={selectedDoorId}
         // The plan reports the tap point: centre the new door on it.
         onPlaceDoor={(wall, offset) => placeDoor(wall, offset - doorWidth / 2)}
@@ -167,8 +168,11 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
 
   return (
     <section
+      data-studio-canvas
+      // Programmatic focus target only (e.g. when the start screen closes).
+      tabIndex={-1}
       aria-label={t(VIEWS.find((v) => v.id === active)!.label)}
-      className={cn("relative isolate overflow-hidden bg-surface", className)}
+      className={cn("relative isolate overflow-hidden bg-surface focus:outline-none", className)}
       style={BACKDROP}
     >
       {/* the active view */}

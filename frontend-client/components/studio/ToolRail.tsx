@@ -53,6 +53,7 @@ export function ToolRail({ className }: { className?: string }) {
 
   return (
     <nav
+      data-studio-rail
       aria-label={t("studio.tools")}
       className={cn(
         "flex bg-card",

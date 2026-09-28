@@ -75,6 +75,7 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
             cop={data.cop}
             wallColor={colors.wall}
             addMode={false}
+            readOnly
             selectedDoorId={null}
             onPlaceDoor={() => {}}
             onMoveDoor={() => {}}

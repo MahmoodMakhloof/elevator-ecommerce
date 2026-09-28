@@ -118,6 +118,20 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const onboarded = useStudioUiStore((s) => s.onboarded);
   const showStart = !readOnly && !pro && !onboarded;
+  const workspace = useRef<HTMLDivElement>(null);
+  const startWasShown = useRef(showStart);
+  // When the start screen closes, focus would otherwise fall to <body>: hand it
+  // to the active tool-rail button (or the canvas when there is no rail).
+  useEffect(() => {
+    if (startWasShown.current && !showStart) {
+      const root = workspace.current;
+      const target =
+        root?.querySelector<HTMLElement>("[data-studio-rail] button[aria-pressed='true']") ??
+        root?.querySelector<HTMLElement>("[data-studio-canvas]");
+      target?.focus();
+    }
+    startWasShown.current = showStart;
+  }, [showStart]);
   const actions = useStudioActions();
   const { save, requireAuth } = actions;
   const exporter = useStudioExport(view3d);
@@ -186,6 +200,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
+          ref={workspace}
           // The start screen covers the workspace; nothing behind it is reachable until it closes.
           inert={showStart || undefined}
           className={cn(

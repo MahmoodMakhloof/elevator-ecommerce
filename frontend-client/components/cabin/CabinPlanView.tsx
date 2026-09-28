@@ -32,6 +32,9 @@ interface Props {
   onPlaceDoor: (wall: WallId, offsetMm: number) => void;
   onMoveDoor: (id: string, offsetMm: number) => void;
   onSelectDoor: (id: string | null) => void;
+  /** A view-only plan (shared preview, review summary): doors can be picked
+   * out but never dragged, and nothing lands in undo history. */
+  readOnly?: boolean;
 }
 
 /**
@@ -94,6 +97,7 @@ export function CabinPlanView({
   onPlaceDoor,
   onMoveDoor,
   onSelectDoor,
+  readOnly = false,
 }: Props) {
   const { locale } = useI18n();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -101,7 +105,7 @@ export function CabinPlanView({
   const g = fitScale(dimensions.widthMm, dimensions.depthMm, VB, VB, MARGIN);
 
   const handleSurfaceClick = (evt: React.PointerEvent) => {
-    if (!addMode || !svgRef.current) return;
+    if (!addMode || readOnly || !svgRef.current) return;
     const p = svgPoint(evt, svgRef.current);
     if (!p) return;
     const wall = nearestWall(p.x, p.y, g);
@@ -112,7 +116,7 @@ export function CabinPlanView({
   const handleDoorDown = (evt: React.PointerEvent, door: DoorPlacement) => {
     evt.stopPropagation();
     onSelectDoor(door.id);
-    if (addMode) return;
+    if (addMode || readOnly) return;
     (evt.target as Element).setPointerCapture?.(evt.pointerId);
     // One undo step per drag: moveDoor never checkpoints on its own.
     useCabinDesignStore.getState().checkpoint();
@@ -269,7 +273,7 @@ export function CabinPlanView({
         return (
           <g
             key={door.id}
-            style={{ cursor: addMode ? "copy" : dragId === door.id ? "grabbing" : "grab" }}
+            style={{ cursor: readOnly ? "default" : addMode ? "copy" : dragId === door.id ? "grabbing" : "grab" }}
             onPointerDown={(e) => handleDoorDown(e, door)}
           >
             {/* generous invisible hit area for touch */}
