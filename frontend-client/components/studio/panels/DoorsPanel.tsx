@@ -390,16 +390,23 @@ function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
 
 /* ------------------------------------------------------------ door finish */
 
-/** The DOOR slot's finish, so the door leaves can be restyled from the doors tool. */
+/**
+ * The DOOR slot's finish, restyled from the doors tool. On a HOME car it
+ * finishes the door leaves (the catalog's own group name); every other car
+ * has no leaves, so there it only finishes the jamb frame and says so.
+ */
 function DoorFinish() {
+  const t = useStudioText();
   const nameOf = useLocalizedName();
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const catalog = useCabinDesignStore((s) => s.catalog);
+  const leaves = cabinCarriesDoorLeaves(useCabinDesignStore((s) => s.elevatorType));
   const group = groupForSlot(catalog, "DOOR");
   if (!group || !group.options.length) return null;
+  const title = leaves ? nameOf(group) : t("doors.frameFinish");
   return (
-    <PanelSection title={nameOf(group)}>
-      <OptionSwatchGrid group={group} variant={pro ? "compact" : "large"} detail={pro} />
+    <PanelSection title={title}>
+      <OptionSwatchGrid group={group} label={title} variant={pro ? "compact" : "large"} detail={pro} />
     </PanelSection>
   );
 }

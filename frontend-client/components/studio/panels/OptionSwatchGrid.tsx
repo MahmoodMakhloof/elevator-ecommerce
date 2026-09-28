@@ -78,7 +78,8 @@ export interface OptionSwatchGridProps {
   variant: "large" | "compact";
   /** Pro: the finish · colour spec line under each name. */
   detail?: boolean;
-  /** Label the grid with the group's name (default: the grid is labelled by its group name anyway). */
+  /** The grid's accessible name when the section shows something other than the group's name. */
+  label?: string;
   className?: string;
 }
 
@@ -88,7 +89,7 @@ export interface OptionSwatchGridProps {
  * Each swatch's accessible name is exactly the localized option name.
  * A SINGLE group that is not required adds a leading "None" choice.
  */
-export function OptionSwatchGrid({ group, variant, detail = false, className }: OptionSwatchGridProps) {
+export function OptionSwatchGrid({ group, variant, detail = false, label, className }: OptionSwatchGridProps) {
   const t = useStudioText();
   const nameOf = useLocalizedName();
   const selected = useCabinDesignStore((s) => s.selections[group.id]);
@@ -185,7 +186,7 @@ export function OptionSwatchGrid({ group, variant, detail = false, className }: 
     <div
       ref={listRef}
       role={single ? "radiogroup" : "group"}
-      aria-label={nameOf(group)}
+      aria-label={label ?? nameOf(group)}
       onKeyDown={onKeyDown}
       className={cn(
         "grid gap-1.5",
