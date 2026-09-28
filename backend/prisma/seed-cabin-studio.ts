@@ -21,15 +21,21 @@
  *      picking a new option never 422s a quote for lack of a price. Never
  *      overwrites a price a manufacturer already entered (create-only, same
  *      rule as seed-cabin-catalog-content.ts).
- *   4. Upserts ~12 reference `CabinModel` rows (by code) spanning the four
- *      elevator types and seven styles, and updates three pre-existing models
- *      (ECONOMY_PAINTED, CLASSIC_STAINLESS, LUXURY_GOLD_MIRROR) in place with an
- *      elevatorType + styleCode. Every design's dimensions and door placement
- *      are asserted against `designProblem()` — a design that fails the type's
- *      own engineering limits throws rather than seeding silently.
+ *   4. Creates ~12 reference `CabinModel` rows (by code, create-only) spanning
+ *      the four elevator types and seven styles, and gives three pre-existing
+ *      models (ECONOMY_PAINTED, CLASSIC_STAINLESS, LUXURY_GOLD_MIRROR) a
+ *      styleCode when they have none. Every design's dimensions and door
+ *      placement are asserted against `designProblem()` up front — a design
+ *      that fails the type's own engineering limits throws before any write.
  *
- * Idempotent: groups/options are upserted or merged, models are upserted by
- * code, and prices are create-only — re-running is a no-op.
+ * Re-run safe, and it never undoes admin curation: every reference design (and
+ * every pick it names) is validated BEFORE the first write, so a bad design
+ * throws with nothing written. A reference model that already exists is only
+ * gap-filled (styleCode / ratedLoadKg when null) — its isActive, isFeatured,
+ * names, descriptions, dimensions, doors, elevatorType and option links are
+ * the admin's. Existing finish options keep their name; appearance keys are
+ * re-merged into specs (an admin's other keys survive). Prices are
+ * create-only.
  *
  * Deliberately NOT run automatically on deploy, same as seed-cabin-catalog-content.ts:
  * `npm run prisma:seed:cabin-studio` (or `node dist/prisma/seed-cabin-studio.js`
@@ -394,7 +400,10 @@ export interface StudioSeedSummary {
   pricesCreated: number;
   pricesLeftAlone: number;
   modelsCreated: number;
+  /** Existing reference models that had a null styleCode/ratedLoadKg filled. */
   modelsUpdated: number;
+  /** Existing reference models left exactly as the admin has them. */
+  modelsLeftAlone: number;
   stylesUpdated: number;
 }
 
@@ -411,6 +420,7 @@ export const seedCabinStudio = async (
     pricesLeftAlone: 0,
     modelsCreated: 0,
     modelsUpdated: 0,
+    modelsLeftAlone: 0,
     stylesUpdated: 0,
   };
 
@@ -427,6 +437,60 @@ export const seedCabinStudio = async (
             'and seed-cabin-catalog-content.ts before seed-cabin-studio.ts.',
         );
       }
+    }
+
+    // ── 1b. Validate every reference design BEFORE the first write ───────
+    // A design that fails its own type's engineering limits, or names a pick
+    // that is neither an existing option nor one this run adds, throws here
+    // with nothing written.
+    const newOptionKeys = new Set(NEW_OPTIONS.map((o) => `${o.group}:${o.code}`));
+    const existingOptionKeys = new Set(
+      (
+        await prisma.cabinOption.findMany({
+          where: { groupId: { in: groupRows.map((g) => g.id) } },
+          select: { code: true, groupId: true },
+        })
+      ).map((o) => `${groupRows.find((g) => g.id === o.groupId)!.code}:${o.code}`),
+    );
+    const plannedModels = MODELS.map((model) => {
+      const { profile, preset } = presetFor(model.elevatorType, model.preset);
+      const doorPlacements = frontDoor(profile, preset.widthMm, model.doorOpening);
+      const problem = designProblem({
+        elevatorType: model.elevatorType,
+        widthMm: preset.widthMm,
+        depthMm: preset.depthMm,
+        heightMm: preset.heightMm,
+        doorPlacements,
+      });
+      if (problem) throw new Error(`Reference design ${model.code} fails its own elevator type: ${problem}`);
+      for (const key of model.picks) {
+        if (!existingOptionKeys.has(key) && !newOptionKeys.has(key)) {
+          throw new Error(`Reference design ${model.code}: unknown/unseeded option ${key}`);
+        }
+      }
+      return { model, preset, doorPlacements };
+    });
+
+    const styleTargets = [];
+    for (const update of STYLE_UPDATES) {
+      const existing = await prisma.cabinModel.findUnique({ where: { code: update.code } });
+      if (!existing) {
+        throw new Error(
+          `Reference design update ${update.code}: model not found — run seed-cabin-catalog-content.ts first.`,
+        );
+      }
+      if (existing.styleCode !== null) continue; // already styled (by us or an admin) — leave it
+      const problem = designProblem({
+        elevatorType: existing.elevatorType,
+        widthMm: existing.widthMm,
+        depthMm: existing.depthMm,
+        heightMm: existing.heightMm,
+        doorPlacements: (existing.defaultDoorPlacements as any[]) ?? [],
+      });
+      if (problem) {
+        throw new Error(`Existing model ${update.code} does not fit its ${existing.elevatorType} profile: ${problem}`);
+      }
+      styleTargets.push({ id: existing.id, styleCode: update.styleCode });
     }
 
     // ── 2. Render slots ────────────────────────────────────────────────────
@@ -491,11 +555,8 @@ export const seedCabinStudio = async (
           sortOrder: maxSortOrder + 1 + index,
           isActive: true,
         },
-        update: {
-          name: spec.name,
-          nameAr: spec.nameAr,
-          specs: merged as Prisma.InputJsonValue,
-        },
+        // An existing option's name is the admin's; only appearance is re-merged.
+        update: { specs: merged as Prisma.InputJsonValue },
       });
       if (existing) summary.optionsLeftAlone++;
       else summary.optionsCreated++;
@@ -546,18 +607,22 @@ export const seedCabinStudio = async (
     for (const o of allOptions) optionIdByKey.set(`${o.group.code}:${o.code}`, o.id);
 
     // ── 6. Reference designs ───────────────────────────────────────────────
-    for (const model of MODELS) {
-      const { profile, preset } = presetFor(model.elevatorType, model.preset);
-      const doorPlacements = frontDoor(profile, preset.widthMm, model.doorOpening);
+    for (const { model, preset, doorPlacements } of plannedModels) {
+      const existing = await prisma.cabinModel.findUnique({ where: { code: model.code } });
 
-      const problem = designProblem({
-        elevatorType: model.elevatorType,
-        widthMm: preset.widthMm,
-        depthMm: preset.depthMm,
-        heightMm: preset.heightMm,
-        doorPlacements,
-      });
-      if (problem) throw new Error(`Reference design ${model.code} fails its own elevator type: ${problem}`);
+      if (existing) {
+        // Never undo admin curation: only fill what is still null.
+        const fill: Prisma.CabinModelUpdateInput = {};
+        if (existing.styleCode === null) fill.styleCode = model.styleCode;
+        if (existing.ratedLoadKg === null) fill.ratedLoadKg = preset.ratedLoadKg;
+        if (Object.keys(fill).length) {
+          await prisma.cabinModel.update({ where: { id: existing.id }, data: fill });
+          summary.modelsUpdated++;
+        } else {
+          summary.modelsLeftAlone++;
+        }
+        continue;
+      }
 
       const picks = model.picks.map((key) => {
         const id = optionIdByKey.get(key);
@@ -565,11 +630,8 @@ export const seedCabinStudio = async (
         return id;
       });
 
-      const existedBefore = await prisma.cabinModel.findUnique({ where: { code: model.code } });
-
-      const row = await prisma.cabinModel.upsert({
-        where: { code: model.code },
-        create: {
+      await prisma.cabinModel.create({
+        data: {
           code: model.code,
           name: model.name,
           nameAr: model.nameAr,
@@ -587,60 +649,15 @@ export const seedCabinStudio = async (
           styleCode: model.styleCode,
           isFeatured: model.isFeatured,
           ratedLoadKg: preset.ratedLoadKg,
-        },
-        update: {
-          name: model.name,
-          nameAr: model.nameAr,
-          description: model.description,
-          descriptionAr: model.descriptionAr,
-          widthMm: preset.widthMm,
-          depthMm: preset.depthMm,
-          heightMm: preset.heightMm,
-          defaultDoorPlacements: doorPlacements as unknown as Prisma.InputJsonValue,
-          capacityKg: preset.ratedLoadKg,
-          personCount: Math.floor(preset.ratedLoadKg / 75),
-          sortOrder: model.sortOrder,
-          isActive: true,
-          elevatorType: model.elevatorType,
-          styleCode: model.styleCode,
-          isFeatured: model.isFeatured,
-          ratedLoadKg: preset.ratedLoadKg,
+          modelOptions: { create: picks.map((optionId) => ({ optionId })) },
         },
       });
-
-      if (existedBefore) summary.modelsUpdated++;
-      else summary.modelsCreated++;
-
-      await prisma.cabinModelOption.deleteMany({ where: { modelId: row.id } });
-      await prisma.cabinModelOption.createMany({
-        data: picks.map((optionId) => ({ modelId: row.id, optionId })),
-      });
+      summary.modelsCreated++;
     }
 
-    // ── 7. Existing models updated in place ────────────────────────────────
-    for (const update of STYLE_UPDATES) {
-      const existing = await prisma.cabinModel.findUnique({ where: { code: update.code } });
-      if (!existing) {
-        throw new Error(
-          `Reference design update ${update.code}: model not found — run seed-cabin-catalog-content.ts first.`,
-        );
-      }
-
-      const problem = designProblem({
-        elevatorType: 'PASSENGER',
-        widthMm: existing.widthMm,
-        depthMm: existing.depthMm,
-        heightMm: existing.heightMm,
-        doorPlacements: (existing.defaultDoorPlacements as any[]) ?? [],
-      });
-      if (problem) {
-        throw new Error(`Existing model ${update.code} does not fit the PASSENGER profile: ${problem}`);
-      }
-
-      await prisma.cabinModel.update({
-        where: { id: existing.id },
-        data: { elevatorType: 'PASSENGER', styleCode: update.styleCode },
-      });
+    // ── 7. Existing standard models: style them once (validated above) ─────
+    for (const target of styleTargets) {
+      await prisma.cabinModel.update({ where: { id: target.id }, data: { styleCode: target.styleCode } });
       summary.stylesUpdated++;
     }
 
@@ -661,7 +678,8 @@ if (require.main === module) {
         `Pricing: ${s.pricesCreated} new-option rate(s) created, ${s.pricesLeftAlone} left untouched.`,
       );
       console.log(
-        `Reference designs: ${s.modelsCreated} created, ${s.modelsUpdated} updated, ` +
+        `Reference designs: ${s.modelsCreated} created, ${s.modelsUpdated} gap-filled, ` +
+          `${s.modelsLeftAlone} left as curated, ` +
           `${s.stylesUpdated} existing model(s) restyled.`,
       );
     })

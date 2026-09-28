@@ -292,4 +292,55 @@ describe('Cabin studio seed data (e2e)', () => {
     expect(specsAfter.adminNote).toBe('do-not-remove');
     expect(specsAfter.colorHex).toBeTruthy(); // the merge itself still ran
   });
+
+  it('a re-run leaves an admin-curated reference model exactly as the admin left it', async () => {
+    const model = await prisma.cabinModel.findUniqueOrThrow({
+      where: { code: 'PAX_MODERN_GRAPHITE' },
+      include: { modelOptions: true },
+    });
+    expect(model.isFeatured).toBe(true); // sanity: seeded featured + active
+    expect(model.isActive).toBe(true);
+    const keptOption = model.modelOptions[0];
+
+    // Admin deactivates, unfeatures, renames, resizes and trims its picks.
+    await prisma.cabinModelOption.deleteMany({ where: { modelId: model.id, id: { not: keptOption.id } } });
+    await prisma.cabinModel.update({
+      where: { id: model.id },
+      data: {
+        isActive: false,
+        isFeatured: false,
+        name: 'Admin name',
+        nameAr: 'اسم المشرف',
+        description: 'Admin copy',
+        widthMm: model.widthMm - 100,
+        styleCode: 'CLASSIC',
+      },
+    });
+    const curated = await prisma.cabinModel.findUniqueOrThrow({ where: { id: model.id } });
+
+    const summary = await seedCabinStudio(prisma, { disconnect: false });
+    expect(summary.modelsCreated).toBe(0);
+
+    const after = await prisma.cabinModel.findUniqueOrThrow({
+      where: { id: model.id },
+      include: { modelOptions: true },
+    });
+    const { updatedAt: _a, modelOptions, ...afterFields } = after as any;
+    const { updatedAt: _b, ...curatedFields } = curated as any;
+    expect(afterFields).toEqual(curatedFields);
+    expect(modelOptions.map((o: any) => o.id)).toEqual([keptOption.id]);
+  });
+
+  it('a re-run only fills a null styleCode / ratedLoadKg on an existing reference model', async () => {
+    const model = await prisma.cabinModel.findUniqueOrThrow({ where: { code: 'BED_CARE_STANDARD' } });
+    await prisma.cabinModel.update({
+      where: { id: model.id },
+      data: { styleCode: null, ratedLoadKg: null, isActive: false },
+    });
+    await seedCabinStudio(prisma, { disconnect: false });
+    const after = await prisma.cabinModel.findUniqueOrThrow({ where: { id: model.id } });
+    expect(after.styleCode).toBe(model.styleCode);
+    expect(after.ratedLoadKg).toBe(model.ratedLoadKg);
+    expect(after.isActive).toBe(false);
+  });
 });

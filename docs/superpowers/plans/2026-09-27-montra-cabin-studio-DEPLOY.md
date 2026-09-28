@@ -40,7 +40,7 @@ If the workflow's migrate step failed, it stops the deploy. Fix the cause, then 
 
 ## 2. Seed the studio catalog data (manual, once)
 
-The studio seeder needs all eight standard groups (WALL_MATERIAL, CEILING_DESIGN, FLOOR_MARBLE, DOOR_STYLE, CONTROL_PANEL, HANDRAIL, MIRROR, LIGHTING). If one is missing it throws and writes nothing, so it is safe to run first as a check. CONTROL_PANEL, HANDRAIL, MIRROR and LIGHTING come from `seed-cabin-catalog-content`, which is not run on deploy. If prod has never had it, run it first:
+The studio seeder needs all eight standard groups (WALL_MATERIAL, CEILING_DESIGN, FLOOR_MARBLE, DOOR_STYLE, CONTROL_PANEL, HANDRAIL, MIRROR, LIGHTING). It checks the groups, every reference design (against its type's engineering limits) and every option a design names before its first write, so if any of those fail it throws with nothing written. That makes it safe to run first as a check. CONTROL_PANEL, HANDRAIL, MIRROR and LIGHTING come from `seed-cabin-catalog-content`, which is not run on deploy. If prod has never had it, run it first:
 
 ```sh
 cd /var/www/elevator-ecommerce
@@ -50,11 +50,11 @@ docker compose exec -T backend node dist/prisma/seed-cabin-catalog-content.js
 docker compose exec -T backend node dist/prisma/seed-cabin-studio.js
 ```
 
-What `seed-cabin-studio.js` does (idempotent, so re-running is a no-op):
+What `seed-cabin-studio.js` does. Re-running it is safe and never undoes admin curation, but it is not a strict no-op (step 2 re-applies the seed's appearance keys):
 1. Sets `renderSlot` on the eight groups.
 2. Merges appearance specs (`colorHex`, `finish`, metalness, roughness and so on) into existing options' `specs`. It merges rather than replaces, so an admin's own keys survive.
-3. Upserts the new finish options the reference designs need. For every manufacturer that already prices the group, it prices each new option at that manufacturer's median for the group. It never overwrites an entered price.
-4. Upserts the reference designs (about 12 new ones across the four types and seven styles) and tags three existing models (ECONOMY_PAINTED, CLASSIC_STAINLESS, LUXURY_GOLD_MIRROR) with a type and style. Every design is checked against the type's engineering limits, and the seeder throws on a bad one.
+3. Creates the new finish options the reference designs need (an existing one keeps its name; only its appearance keys are merged). For every manufacturer that already prices the group, it prices each new option at that manufacturer's median for the group. It never overwrites an entered price.
+4. Creates the reference designs that do not exist yet (about 12 across the four types and seven styles) and gives three existing models (ECONOMY_PAINTED, CLASSIC_STAINLESS, LUXURY_GOLD_MIRROR) a style if they have none. A reference design that already exists is left as the admin has it: active/featured flags, names, descriptions, dimensions, doors, type and option picks are never touched. Only a missing (null) style or rated load is filled in.
 
 Precedent: production catalog data is never seeded by the deploy (see the catalog/brand seeding notes). This is a deliberate manual step, run from the compiled `dist/` because the prod image has no ts-node.
 
