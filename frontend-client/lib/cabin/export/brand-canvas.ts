@@ -60,8 +60,10 @@ function drawSceneWordmark(ctx: CanvasRenderingContext2D, width: number, height:
 }
 
 /**
- * Bottom-right: the duotone mark beside a two-line column — the MONTRA
- * wordmark over the credit line — the same lockup as <MontraLogo descriptor>.
+ * The duotone mark beside a two-line column — the MONTRA wordmark over the
+ * credit line — the same lockup as <MontraLogo descriptor>. It sits in the
+ * reading end corner: bottom-right with the mark first on the left for LTR,
+ * mirrored to bottom-left with the mark on the right for Arabic.
  */
 function drawCornerLockup(ctx: CanvasRenderingContext2D, width: number, height: number, opts: BrandSnapshotOptions) {
   const unit = Math.max(width, height * 1.6) / 1920; // 1 at the 1920 × 1200 export
@@ -82,11 +84,13 @@ function drawCornerLockup(ctx: CanvasRenderingContext2D, width: number, height: 
   const markW = (MARK_BOX.w / MARK_BOX.h) * markH;
   const columnW = Math.max(textW, wordW);
 
-  const right = width - margin;
   const bottom = height - margin;
-  const colX = right - columnW;
-  const markX = colX - gap - markW;
   const top = bottom - markH;
+  // LTR: [mark][column] flush right. RTL: [column][mark] flush left.
+  const colX = rtl ? margin : width - margin - columnW;
+  const markX = rtl ? colX + columnW + gap : colX - gap - markW;
+  // The column's start edge: its left in LTR, its right in RTL.
+  const colStart = rtl ? colX + columnW : colX;
 
   ctx.globalAlpha = BRAND_OPACITY.lockup;
 
@@ -103,16 +107,19 @@ function drawCornerLockup(ctx: CanvasRenderingContext2D, width: number, height: 
   // Wordmark, top of the column, its cap line level with the mark's top third.
   const wordTop = top + (markH - wordH - lineGap - textSize) / 2;
   ctx.save();
-  ctx.translate(colX, wordTop);
+  ctx.translate(rtl ? colStart - wordW : colStart, wordTop);
   ctx.scale(wordH / 100, wordH / 100);
   ctx.fillStyle = BRAND_COLORS.ink;
   ctx.fill(new Path2D(BRAND_GLYPHS.wordmark));
   ctx.restore();
 
-  // Credit line under it, starting where the wordmark starts.
+  // Credit line under it, starting where the wordmark starts. `direction`
+  // (set above) only orders the mixed Arabic/Latin runs; the anchor uses the
+  // physical "left"/"right" rather than "start", because "start" follows
+  // `direction` and older engines without ctx.direction would read it as left.
   ctx.fillStyle = BRAND_COLORS.inkMuted;
   ctx.textBaseline = "top";
-  ctx.textAlign = "left";
-  ctx.fillText(credit, colX, wordTop + wordH + lineGap);
+  ctx.textAlign = rtl ? "right" : "left";
+  ctx.fillText(credit, colStart, wordTop + wordH + lineGap);
   ctx.restore();
 }

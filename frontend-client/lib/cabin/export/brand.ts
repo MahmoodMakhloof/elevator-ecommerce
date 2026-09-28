@@ -65,7 +65,7 @@ export const BRAND_OPACITY = {
   /** PNG corner lockup (logo + credit). */
   lockup: 0.72,
   /** PNG: the big MONTRA wordmark in the scene background, behind the cabin. */
-  sceneWordmark: 0.055,
+  sceneWordmark: 0.07,
   /** SVG/PDF: the diagonal MONTRA behind the drawings. */
   drawingWatermark: 0.05,
 } as const;
