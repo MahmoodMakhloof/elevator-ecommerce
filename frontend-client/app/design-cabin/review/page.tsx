@@ -73,6 +73,13 @@ function ReviewCabin() {
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // The engineering checks and limits shown here must be the API's, not the
+  // bundled fallback copy — a direct visit or reload lands here without the
+  // studio having fetched them.
+  useEffect(() => {
+    if (!useCabinDesignStore.getState().profiles) void useCabinDesignStore.getState().loadProfiles();
+  }, []);
+
   useEffect(() => {
     if (!catalog) {
       void loadCatalog();
