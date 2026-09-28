@@ -179,6 +179,37 @@ describe("shared-link preview", () => {
     expect(quoteCabin).toHaveBeenCalled();
   });
 
+  it("never writes the design key during a preview, and leaving picks up another tab's newer save", () => {
+    store.getState().beginSharedPreview(SHARED);
+    // Another tab saves its own, newer design while this tab previews.
+    const otherTab = JSON.stringify({
+      state: { ...stored(), designName: "Saved in tab 2", savedDesignId: "mine-2", savedHash: "hash-2" },
+      version: 2,
+    });
+    memory.set(KEY, otherTab);
+
+    // Changes during the preview must not touch storage at all.
+    store.setState({ selectedDoorId: null });
+    store.getState().setDesignName("renamed in preview");
+    vi.advanceTimersByTime(2000);
+    expect(memory.get(KEY)).toBe(otherTab);
+
+    store.getState().endSharedPreview();
+    const s = store.getState();
+    expect(s.sharedPreview).toBe(false);
+    expect(s.designName).toBe("Saved in tab 2");
+    expect(s.savedDesignId).toBe("mine-2");
+    expect(stored()).toMatchObject({ designName: "Saved in tab 2", savedDesignId: "mine-2" });
+  });
+
+  it("falls back to the stash when storage is empty on leaving", () => {
+    store.getState().beginSharedPreview(SHARED);
+    memory.clear();
+    store.getState().endSharedPreview();
+    expect(store.getState().designName).toBe("My villa lift");
+    expect(stored()).toMatchObject({ designName: "My villa lift", savedDesignId: "mine-1" });
+  });
+
   it("outside a preview, end and adopt do nothing", () => {
     store.getState().endSharedPreview();
     store.getState().adoptSharedPreview("x");

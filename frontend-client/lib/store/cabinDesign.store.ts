@@ -186,6 +186,23 @@ type PersistedDesign = ReturnType<typeof persistedSlice>;
  */
 let previewStash: PersistedDesign | null = null;
 
+const DESIGN_STORAGE_KEY = "cabin-design-storage";
+
+/**
+ * True while a shared design is on show: the design key in localStorage is
+ * not written at all, so this tab can never overwrite a design another tab
+ * saved meanwhile. Leaving the preview re-reads storage instead.
+ */
+let holdDesignStorage = false;
+
+function storedDesignRaw(): string | null {
+  try {
+    return typeof window === "undefined" ? null : localStorage.getItem(DESIGN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Everything undo/redo restores. */
 export type DesignSnapshot = Pick<
   CabinDesignState,
@@ -341,7 +358,7 @@ interface CabinDesignState {
 
 export const useCabinDesignStore = create<CabinDesignState>()(
   persist(
-    (set, get) => {
+    (set, get, api) => {
       /** Re-seat the panel and ask for a new price — after every design change. */
       const settle = () => {
         get().reseatCop();
@@ -699,6 +716,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           // the stash must always be the visitor's own design.
           if (!get().sharedPreview) {
             previewStash = persistedSlice(get());
+            holdDesignStorage = true;
             set({ sharedPreview: true });
           }
           get().loadDesign({ ...d, id: null });
@@ -711,8 +729,10 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           if (quoteTimer) clearTimeout(quoteTimer);
           quoteRun += 1;
           pendingOptionIds = null;
+          // Storage still holds this visitor's design — or a newer one another
+          // tab saved during the preview. Re-read it rather than writing the
+          // stash over it; the stash is only the fallback for empty storage.
           set({
-            ...(stash ?? {}),
             sharedPreview: false,
             designEpoch: get().designEpoch + 1,
             quote: null,
@@ -723,12 +743,18 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             past: [],
             future: [],
           });
+          const fromStorage = storedDesignRaw() != null;
+          if (fromStorage) void api.persist.rehydrate();
+          holdDesignStorage = false;
+          if (!fromStorage && stash) set({ ...stash });
           if (get().catalog) settle();
         },
 
         adoptSharedPreview: (name) => {
           if (!get().sharedPreview) return;
           previewStash = null;
+          // The copy becomes this visitor's design: from here on it persists.
+          holdDesignStorage = false;
           set({
             sharedPreview: false,
             designName: name,
@@ -1161,7 +1187,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
       };
     },
     {
-      name: "cabin-design-storage",
+      name: DESIGN_STORAGE_KEY,
       version: 2,
       storage: createJSONStorage(() => ({
         getItem: (key) => {
@@ -1174,6 +1200,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           }
         },
         setItem: (key, value) => {
+          if (holdDesignStorage && key === DESIGN_STORAGE_KEY) return;
           try {
             if (typeof window !== "undefined") localStorage.setItem(key, value);
           } catch {
