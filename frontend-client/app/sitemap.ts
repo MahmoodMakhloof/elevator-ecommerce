@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
+import { PRICE_SCENARIOS, scenarioPath } from '@/content/calculator'
 import { fetchBlogPosts } from '@/lib/blog/api'
 import { fetchAllCategories, fetchAllItemsForSitemap } from '@/lib/catalog/server'
 import { fetchCompletedProjects } from '@/lib/trust/server'
@@ -17,6 +18,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${SITE}${p}`,
     changeFrequency: 'monthly' as const,
     priority: 0.8,
+  }))
+  // Price calculator + its scenario pages ("سعر اسانسير عمارة 4 أدوار"…).
+  const calculatorEntries = ['/elevator-price-calculator', ...PRICE_SCENARIOS.map((s) => scenarioPath(s.slug))].map((p) => ({
+    url: `${SITE}${p}`,
+    changeFrequency: 'weekly' as const,
+    priority: p === '/elevator-price-calculator' ? 0.9 : 0.8,
   }))
   const guideEntries = ALL_GUIDES.map((g) => ({
     url: `${SITE}/guides/${encodeURIComponent(g.slug)}`,
@@ -67,5 +74,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ]
     : []
 
-  return [...staticEntries, ...serviceEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...itemEntries]
+  return [...staticEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...itemEntries]
 }

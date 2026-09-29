@@ -35,6 +35,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   const servicesLinks = [
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
     { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
+    { label: locale === "ar" ? "حاسبة سعر الأسانسير" : "Elevator price calculator", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
     { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
   ];

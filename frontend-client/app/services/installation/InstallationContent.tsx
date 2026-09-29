@@ -139,6 +139,12 @@ export function InstallationContent() {
                   <ArrowRight className="size-4 rtl:rotate-180" />
                 </Link>
               </Button>
+              <Link
+                href="/elevator-price-calculator"
+                className="mt-3 text-center text-sm font-medium text-primary hover:underline"
+              >
+                {L("عايز تعرف السعر التقريبي الأول؟ جرّب حاسبة سعر الأسانسير", "Want a ballpark first? Try the elevator price calculator")}
+              </Link>
             </CardContent>
           </Card>
         </section>

@@ -76,6 +76,8 @@ const OWNED_ELSEWHERE = new Set([
   "order_deposit_percent",
   // Shipping tab's class-rate table
   "shipping_class_rates",
+  // Calculator tab's rate-card grid
+  "elevator_calculator_rates",
   // Superseded by contact.supportEmail on the contact tab; nothing reads it.
   "support_email",
 ]);

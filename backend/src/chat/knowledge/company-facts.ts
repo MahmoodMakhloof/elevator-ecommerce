@@ -270,6 +270,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         `- لبدء التنفيذ بتدفع مقدم ${f.serviceDepositPercent}% من صافي العرض (النسبة النهائية مكتوبة في العرض نفسه).`,
         f.emergencyPhone && { opt: `- طوارئ الأعطال: ${f.emergencyPhone}` },
         `- صفحات: كل الخدمات ${site}/services — التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
+        `- سعر تقريبي لأسانسير جديد أو للصيانة الشهرية من غير تسجيل: حاسبة سعر الأسانسير ${site}/elevator-price-calculator (السعر النهائي بعد المعاينة).`,
       ]);
     case 'cabins':
       return join([
@@ -307,6 +308,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         `- قطع الغيار: الفئات ${site}/categories — كل القطع ${site}/items — دليل الأسعار ${site}/prices`,
         `- أدلة صيانة وأعطال المصاعد ${site}/guides — المقالات ${site}/blog`,
         `- الخدمات (تركيب، إصلاح، عقد صيانة، تحديث) ${site}/services — الحجز ${site}/services/book — متابعة طلبات الخدمة ${site}/service-requests`,
+        `- حاسبة سعر الأسانسير (تركيب جديد وصيانة شهرية) ${site}/elevator-price-calculator`,
         `- استوديو تصميم الكبائن ${site}/studio — طلبات الكبائن ${site}/cabin-orders`,
         `- المشروعات وقوائم الكميات ${site}/projects — طلبات المشروعات ${site}/project-orders`,
         `- طلباتك ${site}/orders — الإرجاع ${site}/returns — الضمان ${site}/warranty`,
