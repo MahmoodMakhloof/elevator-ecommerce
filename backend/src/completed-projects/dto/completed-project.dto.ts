@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -76,6 +77,8 @@ export class CreateCompletedProjectDto {
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()
+  // Implicit conversion would turn the string "false" into `true` (publish).
+  @Transform(({ obj, key }) => obj[key])
   @IsBoolean()
   isPublished?: boolean;
 
