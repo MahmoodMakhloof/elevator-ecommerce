@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SettingsModule } from '../settings/settings.module';
+import { MaintenanceModule } from '../maintenance/maintenance.module';
 import { ServiceRequestsService } from './service-requests.service';
 import { ServiceRequestsAdminService } from './service-requests-admin.service';
 import { ServiceCoverageService } from './service-coverage.service';
@@ -11,7 +12,7 @@ import { ServiceRequestsAdminController } from './service-requests-admin.control
 import { ServicesConfigController } from './services-config.controller';
 
 @Module({
-  imports: [PrismaModule, NotificationsModule, SettingsModule],
+  imports: [PrismaModule, NotificationsModule, SettingsModule, MaintenanceModule],
   controllers: [ServicesConfigController, ServiceRequestsController, ServiceRequestsAdminController],
   providers: [ServiceRequestsService, ServiceRequestsAdminService, ServiceCoverageService, ServiceNotifier],
 })

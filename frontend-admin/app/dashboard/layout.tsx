@@ -101,6 +101,12 @@ const navigation = [
     key: "service-requests",
   },
   {
+    name: "عقود الصيانة",
+    href: "/dashboard/maintenance",
+    icon: Wrench,
+    key: "maintenance",
+  },
+  {
     name: "طلبات الكبائن",
     href: "/dashboard/cabin-orders",
     icon: Boxes,

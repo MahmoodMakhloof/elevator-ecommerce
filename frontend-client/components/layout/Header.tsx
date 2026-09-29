@@ -238,6 +238,9 @@ export function Header() {
           <Link href="/service-requests">{ar ? "طلبات الخدمة" : "Service requests"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
+          <Link href="/maintenance">{ar ? "عقود الصيانة" : "Maintenance contracts"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
           <Link href="/wallet">{t.nav.wallet}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

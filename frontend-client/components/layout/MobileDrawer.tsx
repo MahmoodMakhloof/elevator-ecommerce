@@ -160,6 +160,11 @@ export function MobileDrawer({
           label: L("طلبات الخدمة", "Service requests"),
           icon: ClipboardList,
         },
+        {
+          href: "/maintenance",
+          label: L("عقود الصيانة", "Maintenance contracts"),
+          icon: ClipboardList,
+        },
         { href: "/wallet", label: t.nav.wallet, icon: Wallet },
         { href: "/favorites", label: t.nav.favorites, icon: Heart },
       ]

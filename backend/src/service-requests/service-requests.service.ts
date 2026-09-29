@@ -13,6 +13,7 @@ import { nextStatus } from './service-request.state';
 import { readServicesConfig } from './service-settings';
 import { ServiceCoverageService } from './service-coverage.service';
 import { ServiceNotifier } from './service-notifier';
+import { MaintenanceService } from '../maintenance/maintenance.service';
 import { CreateServiceRequestDto, ServiceReceiptDto } from './dto/service-request.dto';
 
 export const WITH_QUOTE = { quote: true } as const;
@@ -24,6 +25,7 @@ export class ServiceRequestsService {
     private readonly settings: SettingsFacadeService,
     private readonly coverage: ServiceCoverageService,
     private readonly notifier: ServiceNotifier,
+    private readonly maintenance?: MaintenanceService,
   ) {}
 
   async getPublicConfig() {
@@ -140,6 +142,11 @@ export class ServiceRequestsService {
       return tx.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
     });
     await this.notifier.toAdmin(req, 'تمت الموافقة على عرض سعر', `العميل وافق على عرض السعر للطلب ${req.referenceCode}.`);
+    // Zero-deposit quote: accepting it is the confirmed first payment, so a
+    // maintenance contract starts right away.
+    if (req.type === 'MAINTENANCE_CONTRACT' && updated?.status === 'IN_PROGRESS') {
+      await this.maintenance?.createFromServiceRequestSafe(id);
+    }
     return updated;
   }
 
