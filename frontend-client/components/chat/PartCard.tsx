@@ -6,11 +6,13 @@ import { useCartStore } from "@/lib/store/cart.store";
 import type { ChatPart } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
+import { displayablePrice } from "@/lib/chat/price";
 
 export function PartCard({ part }: { part: ChatPart }) {
   const addItem = useCartStore((s) => s.addItem);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  const price = displayablePrice(part.price);
 
   const handleAdd = async () => {
     setAdding(true);
@@ -18,7 +20,7 @@ export function PartCard({ part }: { part: ChatPart }) {
       const item = (await apiClient.getItem(part.itemId)) as Item;
       // No supplierId: the bot is public and must not name the winning
       // supplier. Checkout re-plans suppliers server-side anyway.
-      addItem(item, 1, undefined, part.price);
+      addItem(item, 1, undefined, price ?? undefined);
       setAdded(true);
     } finally {
       setAdding(false);
@@ -35,15 +37,15 @@ export function PartCard({ part }: { part: ChatPart }) {
       <div className="flex-1">
         <p className="text-sm font-medium">{part.nameAr ?? part.name}</p>
         <p className="text-xs text-muted-foreground">{part.category}</p>
-        <p className="text-sm font-semibold">{formatCurrency(part.price)}</p>
+        {price !== null && <p className="text-sm font-semibold">{formatCurrency(price)}</p>}
       </div>
       <button
         type="button"
-        disabled={!part.inStock || adding || added}
+        disabled={price === null || !part.inStock || adding || added}
         onClick={handleAdd}
         className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
       >
-        {!part.inStock ? "غير متوفر" : added ? "تمت الإضافة ✓" : adding ? "..." : "أضف للسلة"}
+        {price === null || !part.inStock ? "غير متوفر" : added ? "تمت الإضافة ✓" : adding ? "..." : "أضف للسلة"}
       </button>
     </div>
   );
