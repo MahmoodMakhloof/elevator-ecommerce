@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640">
+<rect width="1200" height="640" fill="#0b1426"/>
+<text x="1170" y="54" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">من المعاينة إلى التشغيل: تركيب أسانسير في مبنى قائم</text>
+<text x="1170" y="88" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">الترتيب الصحيح — والإجراءات الحالية يؤكدها الحي أو مركز المدينة</text>
+<rect x="920" y="150" width="250" height="150" rx="16" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<circle cx="1136" cy="186" r="20" fill="#8fa3bf"/>
+<text x="1136" y="194" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">١</text>
+<text x="1104" y="195" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">معاينة</text>
+<text x="1146" y="254" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الأماكن المرشحة</text>
+<path d="M896 225 l16 -10 v20 z" fill="#8fa3bf"/>
+<rect x="640" y="150" width="250" height="150" rx="16" fill="#13213b" stroke="#f5b544" stroke-width="3"/>
+<circle cx="856" cy="186" r="20" fill="#f5b544"/>
+<text x="856" y="194" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٢</text>
+<text x="824" y="195" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">تقرير إنشائي</text>
+<text x="866" y="254" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">مهندس استشاري</text>
+<path d="M616 225 l16 -10 v20 z" fill="#8fa3bf"/>
+<rect x="360" y="150" width="250" height="150" rx="16" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<circle cx="576" cy="186" r="20" fill="#8fa3bf"/>
+<text x="576" y="194" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٣</text>
+<text x="544" y="195" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">التصميم</text>
+<text x="586" y="254" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الكابينة والماكينة</text>
+<path d="M336 225 l16 -10 v20 z" fill="#8fa3bf"/>
+<rect x="80" y="150" width="250" height="150" rx="16" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<circle cx="296" cy="186" r="20" fill="#8fa3bf"/>
+<text x="296" y="194" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٤</text>
+<text x="264" y="195" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">اتفاق السكان</text>
+<text x="306" y="254" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">التكلفة والتمثيل</text>
+<rect x="920" y="370" width="250" height="150" rx="16" fill="#13213b" stroke="#f5b544" stroke-width="3"/>
+<circle cx="1136" cy="406" r="20" fill="#f5b544"/>
+<text x="1136" y="414" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٥</text>
+<text x="1104" y="415" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">رخصة التركيب</text>
+<text x="1146" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">من الحي</text>
+<path d="M896 445 l16 -10 v20 z" fill="#8fa3bf"/>
+<rect x="640" y="370" width="250" height="150" rx="16" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<circle cx="856" cy="406" r="20" fill="#8fa3bf"/>
+<text x="856" y="414" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٦</text>
+<text x="824" y="415" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">التنفيذ</text>
+<text x="866" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">إنشائي ثم تركيب</text>
+<path d="M616 445 l16 -10 v20 z" fill="#8fa3bf"/>
+<rect x="360" y="370" width="250" height="150" rx="16" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<circle cx="576" cy="406" r="20" fill="#8fa3bf"/>
+<text x="576" y="414" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٧</text>
+<text x="544" y="415" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">الاختبار</text>
+<text x="586" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">شهادة الصلاحية</text>
+<path d="M336 445 l16 -10 v20 z" fill="#8fa3bf"/>
+<rect x="80" y="370" width="250" height="150" rx="16" fill="#13213b" stroke="#f5b544" stroke-width="3"/>
+<circle cx="296" cy="406" r="20" fill="#f5b544"/>
+<text x="296" y="414" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">٨</text>
+<text x="264" y="415" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="23" fill="#ffffff">رخصة التشغيل</text>
+<text x="306" y="474" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">تأمين وعقد صيانة</text>
+<path d="M60 300 v20 q0 20 20 20 h1060 q20 0 20 20 v20" fill="none" stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="4"/>
+<path d="M1160 368 l-10 -16 h20 z" fill="#8fa3bf"/>
+<rect x="30" y="555" width="1140" height="60" rx="14" fill="#ff6b6b" fill-opacity="0.15" stroke="#ff6b6b" stroke-opacity="0.7"/>
+<text x="1150" y="594" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">لا شراء معدات ولا تكسير قبل التقرير الإنشائي والتصميم ورخصة التركيب</text>
+<rect x="226" y="113" width="16" height="16" rx="3" fill="#f5b544"/><text x="216" y="127" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#8fa3bf">محطات إلزامية لا تُتخطى</text>
+</svg>

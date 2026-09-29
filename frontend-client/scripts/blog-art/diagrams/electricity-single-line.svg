@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+<rect width="1200" height="760" fill="#0b1426"/>
+<text x="1170" y="54" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">تأسيس كهرباء الأسانسير — مخطط أحادي الخط</text>
+<text x="1170" y="90" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">مبسّط للتوضيح؛ المقاسات والتقنين من بيانات الماكينة والانفرتر ومهندس التركيب</text>
+
+<!-- power chain, right to left -->
+<!-- 1 meter -->
+<rect x="990" y="150" width="180" height="120" rx="14" fill="#1c2f52" stroke="#c9d4e3" stroke-width="3"/>
+<text x="1080" y="198" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">عداد الخدمات</text>
+<text x="1080" y="232" text-anchor="middle" direction="rtl" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">ثلاثي الأوجه 380 فولت</text>
+<!-- 2 main breaker -->
+<rect x="770" y="150" width="180" height="120" rx="14" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="860" y="192" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">القاطع الرئيسي</text>
+<text x="860" y="222" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">في غرفة الماكينات</text>
+<text x="860" y="248" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#f5b544">يُقفل أثناء الصيانة</text>
+<!-- 3 phase relay -->
+<rect x="550" y="150" width="180" height="120" rx="14" fill="#1c2f52" stroke="#c9d4e3" stroke-width="3"/>
+<text x="640" y="192" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">ريلاي الفاز</text>
+<text x="640" y="222" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">سقوط وتتابع الأوجه</text>
+<text x="640" y="248" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">يمنع التشغيل عند الخلل</text>
+<!-- 4 controller -->
+<rect x="330" y="150" width="180" height="120" rx="14" fill="#1c2f52" stroke="#c9d4e3" stroke-width="3"/>
+<text x="420" y="192" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">لوحة الكنترول</text>
+<text x="420" y="222" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">محول ودوائر جهد</text>
+<text x="420" y="248" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">تحكم وأمان وفرامل</text>
+<!-- 5 inverter -->
+<rect x="110" y="150" width="180" height="120" rx="14" fill="#1c2f52" stroke="#c9d4e3" stroke-width="3"/>
+<text x="200" y="198" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">الانفرتر</text>
+<text x="200" y="232" text-anchor="middle" direction="rtl" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">VVVF أو كونتاكتورات</text>
+<!-- 6 motor -->
+<circle cx="200" cy="400" r="62" fill="#1c2f52" stroke="#f5b544" stroke-width="4"/>
+<text x="200" y="395" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#ffffff">M</text>
+<text x="200" y="425" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">الماكينة</text>
+
+<!-- 3-phase connectors with triple slash -->
+<g stroke="#f5b544" stroke-width="4">
+  <line x1="990" y1="210" x2="950" y2="210"/>
+  <line x1="770" y1="210" x2="730" y2="210"/>
+  <line x1="550" y1="210" x2="510" y2="210"/>
+  <line x1="330" y1="210" x2="290" y2="210"/>
+  <line x1="200" y1="270" x2="200" y2="338"/>
+</g>
+<g stroke="#f5b544" stroke-width="2">
+  <line x1="962" y1="220" x2="970" y2="200"/><line x1="968" y1="220" x2="976" y2="200"/><line x1="974" y1="220" x2="982" y2="200"/>
+  <line x1="190" y1="306" x2="210" y2="298"/><line x1="190" y1="312" x2="210" y2="304"/><line x1="190" y1="318" x2="210" y2="310"/>
+</g>
+
+<!-- separate lighting branch from the meter side (before main breaker) -->
+<path d="M1080 270 V420 H900" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+<rect x="690" y="370" width="210" height="100" rx="14" fill="#13213b" stroke="#3ecf8e" stroke-width="3"/>
+<text x="795" y="410" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">قاطع دائرة الإنارة</text>
+<text x="795" y="442" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">منفصل عن القاطع الرئيسي</text>
+<path d="M690 420 H620" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+<rect x="330" y="340" width="290" height="190" rx="14" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<text x="600" y="376" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#ffffff">• إنارة ومروحة الكابينة</text>
+<text x="600" y="408" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#ffffff">• إنارة البئر</text>
+<text x="600" y="440" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#ffffff">• إنارة غرفة الماكينات</text>
+<text x="600" y="472" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#ffffff">• البريزة وجرس الإنذار</text>
+<text x="600" y="508" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#3ecf8e">تبقى شغالة والقاطع الرئيسي مفصول</text>
+
+<!-- earthing bar -->
+<rect x="110" y="600" width="1060" height="16" rx="8" fill="#3ecf8e" fill-opacity="0.35" stroke="#3ecf8e" stroke-width="2"/>
+<g stroke="#3ecf8e" stroke-width="2" stroke-dasharray="6 5">
+  <line x1="200" y1="462" x2="200" y2="600"/>
+  <line x1="130" y1="270" x2="130" y2="600"/>
+  <line x1="420" y1="530" x2="420" y2="600"/>
+  <line x1="1080" y1="420" x2="1080" y2="600"/>
+</g>
+<g stroke="#3ecf8e" stroke-width="4" stroke-linecap="round">
+  <line x1="640" y1="616" x2="640" y2="650"/>
+  <line x1="610" y1="650" x2="670" y2="650"/><line x1="620" y1="664" x2="660" y2="664"/><line x1="632" y1="678" x2="648" y2="678"/>
+</g>
+<text x="1170" y="660" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#3ecf8e">الأرضي: موصل بالكنترول والماكينة والانفرتر والأجزاء المعدنية</text>
+<text x="1170" y="692" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">مقاومته تُقاس ولا تُفترض — سوء الأرضي من أسباب أعطال الانفرتر الغريبة</text>
+
+<!-- legend -->
+<line x1="560" y1="118" x2="520" y2="118" stroke="#f5b544" stroke-width="4"/>
+<text x="510" y="124" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">تغذية القوى ثلاثية</text>
+<line x1="330" y1="118" x2="290" y2="118" stroke="#3ecf8e" stroke-width="4"/>
+<text x="280" y="124" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#c9d4e3">دائرة الإنارة</text>
+</svg>

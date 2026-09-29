@@ -28,6 +28,11 @@ import hydraulic from './hydraulic';
 import usedElevator from './used-elevator';
 import freightCarLifts from './freight-car-lifts';
 import machineOil from './machine-oil';
+import renovation from './renovation';
+import elderlyLift from './elderly-lift';
+import electricity from './electricity';
+import oldBuilding from './old-building';
+import dumbwaiter from './dumbwaiter';
 
 export const ARTICLES: SeoArticle[] = [
   sparePartsPrices,
@@ -55,4 +60,9 @@ export const ARTICLES: SeoArticle[] = [
   usedElevator,
   freightCarLifts,
   machineOil,
+  renovation,
+  elderlyLift,
+  electricity,
+  oldBuilding,
+  dumbwaiter,
 ];

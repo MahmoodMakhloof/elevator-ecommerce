@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#0b1426"/>
+<text x="1170" y="54" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">الأسانسير القديم قبل التجديد وبعده</text>
+<text x="1170" y="88" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">مقارنة نوعية لمصعد عمارة سكنية نموذجي بعد تحديث شامل</text>
+<rect x="600" y="120" width="400" height="50" rx="12" fill="#ff6b6b"/>
+<text x="980" y="153" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">قبل: المصعد القديم</text>
+<rect x="180" y="120" width="400" height="50" rx="12" fill="#3ecf8e"/>
+<text x="560" y="153" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#0b1426">بعد: المصعد المجدَّد</text>
+<rect x="1016" y="186" width="154" height="54" rx="10" fill="#1c2f52"/>
+<text x="1154" y="221" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">الكنترول</text>
+<rect x="600" y="186" width="400" height="54" rx="10" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<text x="984" y="220" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">ريليهات وكونتاكتورات، عطل يصعب تشخيصه</text>
+<rect x="180" y="186" width="400" height="54" rx="10" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35"/>
+<text x="564" y="220" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">كارت إلكتروني برسائل أعطال</text>
+<path d="M584 213 l12 -8 v16 z" fill="#8fa3bf"/>
+<rect x="1016" y="250" width="154" height="54" rx="10" fill="#1c2f52"/>
+<text x="1154" y="285" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">الماكينة</text>
+<rect x="600" y="250" width="400" height="54" rx="10" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<text x="984" y="284" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">سرعة أو سرعتان وهزة عند البدء</text>
+<rect x="180" y="250" width="400" height="54" rx="10" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35"/>
+<text x="564" y="284" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">إنفرتر: تسارع متدرج ووقوف أدق</text>
+<path d="M584 277 l12 -8 v16 z" fill="#8fa3bf"/>
+<rect x="1016" y="314" width="154" height="54" rx="10" fill="#1c2f52"/>
+<text x="1154" y="349" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">الأبواب</text>
+<rect x="600" y="314" width="400" height="54" rx="10" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<text x="984" y="348" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">باب مفصلي وكامة وكالون متآكلة</text>
+<rect x="180" y="314" width="400" height="54" rx="10" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35"/>
+<text x="564" y="348" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">أوتوماتيك أو مشغّل وستارة ضوئية</text>
+<path d="M584 341 l12 -8 v16 z" fill="#8fa3bf"/>
+<rect x="1016" y="378" width="154" height="54" rx="10" fill="#1c2f52"/>
+<text x="1154" y="413" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">الطوارئ</text>
+<rect x="600" y="378" width="400" height="54" rx="10" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<text x="984" y="412" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الكابينة تقف بين الأدوار عند الانقطاع</text>
+<rect x="180" y="378" width="400" height="54" rx="10" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35"/>
+<text x="564" y="412" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">إنقاذ آلي وإضاءة طوارئ وإنتركم</text>
+<path d="M584 405 l12 -8 v16 z" fill="#8fa3bf"/>
+<rect x="1016" y="442" width="154" height="54" rx="10" fill="#1c2f52"/>
+<text x="1154" y="477" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">لوحات الطلب</text>
+<rect x="600" y="442" width="400" height="54" rx="10" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<text x="984" y="476" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">أزرار ميكانيكية وإشارات محدودة</text>
+<rect x="180" y="442" width="400" height="54" rx="10" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35"/>
+<text x="564" y="476" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">أزرار حديثة ومؤشر دور واتجاه</text>
+<path d="M584 469 l12 -8 v16 z" fill="#8fa3bf"/>
+<rect x="1016" y="506" width="154" height="54" rx="10" fill="#1c2f52"/>
+<text x="1154" y="541" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">الكابينة</text>
+<rect x="600" y="506" width="400" height="54" rx="10" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<text x="984" y="540" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">تشطيب متهالك وإضاءة ضعيفة</text>
+<rect x="180" y="506" width="400" height="54" rx="10" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.35"/>
+<text x="564" y="540" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">ديكور جديد وإضاءة LED بوزن محسوب</text>
+<path d="M584 533 l12 -8 v16 z" fill="#8fa3bf"/>
+<rect x="30" y="120" width="134" height="434" rx="12" fill="#1c2f52"/>
+<text x="97" y="153" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#f5b544">يبقى</text>
+<text x="97" y="220" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">البئر</text>
+<text x="97" y="286" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">السكك</text>
+<text x="97" y="352" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">الدعامات</text>
+<text x="97" y="418" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">إطار الكابينة</text>
+<text x="97" y="484" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">إطار الثقل</text>
+<text x="97" y="540" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">بعد الفحص</text>
+<rect x="30" y="590" width="1140" height="70" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.6"/>
+<text x="1150" y="634" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ffffff">التجديد الجزئي ممكن لأي صف وحده، بشرط توافق الكنترول الجديد مع الماكينة والأبواب الموجودة</text>
+</svg>

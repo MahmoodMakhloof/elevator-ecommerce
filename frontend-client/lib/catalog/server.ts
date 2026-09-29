@@ -41,24 +41,39 @@ export async function fetchCategories(): Promise<Category[]> {
  * hub). Cached like a category page; degrades to [] rather than throwing.
  */
 export async function fetchAllItems(): Promise<Item[]> {
+  // The API caps a page at 50 (each item runs a pricing query), so walk the
+  // pages. Hourly revalidation keeps that fan-out to one sweep an hour.
+  const PAGE = 50;
+  const items: Item[] = [];
   try {
-    const res = await fetchFromApi<{ items: Item[] }>(`/client/items?limit=2000`, undefined, {
-      revalidate: 300,
-    });
-    return Array.isArray(res.items) ? res.items : [];
+    for (let page = 1; page <= 100; page++) {
+      const res = await fetchFromApi<{ items: Item[]; total?: number }>(
+        `/client/items?page=${page}&limit=${PAGE}`,
+        undefined,
+        { revalidate: 3600 },
+      );
+      const batch = Array.isArray(res.items) ? res.items : [];
+      items.push(...batch);
+      if (batch.length < PAGE || (res.total !== undefined && items.length >= res.total)) break;
+    }
+    return items;
   } catch {
-    return [];
+    return items;
   }
 }
 
-/** Lightweight item list for the sitemap — slug/id + updatedAt only. */
+/**
+ * Lightweight item list for the sitemap — slug/id + updatedAt only, from the
+ * dedicated no-pricing endpoint. (The paged listing caps at 50, which silently
+ * dropped ~1,050 products from the sitemap.)
+ */
 export async function fetchAllItemsForSitemap(): Promise<
   { id: string; slug?: string; updatedAt?: string }[]
 > {
   try {
     const res = await fetchFromApi<{
       items: { id: string; slug?: string; updatedAt?: string }[];
-    }>(`/client/items?limit=2000`, undefined, { revalidate: 3600 });
+    }>(`/client/items/sitemap`, undefined, { revalidate: 3600 });
     return Array.isArray(res.items) ? res.items : [];
   } catch {
     return [];
