@@ -18,7 +18,7 @@ describe('WhatsAppLinkService', () => {
   const working = { status: 'WORKING', me: { id: '201000000000@c.us', phone: '201000000000', pushName: 'Montra' } };
 
   beforeEach(() => {
-    prisma = createMockPrisma(['traderProfile', 'whatsAppConversation']);
+    prisma = createMockPrisma(['traderProfile', 'whatsAppConversation', 'user', 'order', 'whatsAppOrderNotice']);
     session = {
       status: jest.fn().mockResolvedValue(working),
       montraNumber: jest.fn().mockResolvedValue('201000000000'),
@@ -171,6 +171,83 @@ describe('WhatsAppLinkService', () => {
       prisma.traderProfile.findUnique.mockResolvedValue(null);
       expect(await service.optOut('201111111111@c.us')).toBe(false);
       expect(prisma.traderProfile.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('customers', () => {
+    const chat = { conversationId: 'c1', chatId: '201333333333@c.us', phone: '201333333333' };
+
+    beforeEach(() => {
+      prisma.traderProfile.findFirst.mockResolvedValue(null);
+      prisma.user.update.mockResolvedValue({});
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+      prisma.order.findMany.mockResolvedValue([]);
+      prisma.whatsAppOrderNotice.createMany.mockResolvedValue({ count: 0 });
+    });
+
+    it('a customer code links the chat to that account and switches updates on', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: 'u1', name: 'أحمد' });
+      expect(await service.linkByCode(chat, 'K7QX4MPA', NOW)).toEqual({ ok: true, customerName: 'أحمد' });
+      expect(prisma.user.findFirst).toHaveBeenCalledWith({
+        where: { whatsappLinkCode: 'K7QX4MPA', whatsappLinkCodeExpires: { gt: NOW }, isActive: true },
+        select: { id: true, name: true },
+      });
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: expect.objectContaining({ whatsappChatId: chat.chatId, whatsappNotify: true, whatsappLinkCode: null }),
+      });
+      // The chat is taken from any other account that held it.
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { whatsappChatId: chat.chatId, NOT: { id: 'u1' } } }),
+      );
+    });
+
+    it('marks milestones reached before linking as already announced', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: 'u1', name: 'أحمد' });
+      prisma.order.findMany.mockResolvedValue([
+        { id: 'o1', status: 'DELIVERED', paymentStatus: 'PAID', depositStatus: 'CONFIRMED' },
+        { id: 'o2', status: 'PENDING', paymentStatus: 'PENDING', depositStatus: 'PENDING' },
+      ]);
+      await service.linkByCode(chat, 'K7QX4MPA', NOW);
+      expect(prisma.order.findMany.mock.calls[0][0].where).toEqual({ userId: 'u1' });
+      expect(prisma.whatsAppOrderNotice.createMany).toHaveBeenCalledWith({
+        data: [{ orderId: 'o1', event: 'DELIVERED' }],
+        skipDuplicates: true,
+      });
+    });
+
+    it('a code matching neither a trader nor a customer counts as a failure', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+      expect(await service.linkByCode(chat, 'ZZZZZZZZ', NOW)).toEqual({ ok: false });
+    });
+
+    it('issues customer codes on the user row with customer wording', async () => {
+      const res = await service.createCustomerLinkCode('u1', NOW);
+      const call = prisma.user.update.mock.calls[0][0];
+      expect(call.where).toEqual({ id: 'u1' });
+      expect(res.waLink).toContain(encodeURIComponent('ربط حسابي على مونترا'));
+      expect(prisma.traderProfile.update).not.toHaveBeenCalled();
+    });
+
+    it('customerForChat only returns an active, non-anonymized account', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({ id: 'u1', name: 'A', isActive: true, anonymizedAt: null });
+      expect(await service.customerForChat('x@c.us')).toEqual({ id: 'u1', name: 'A' });
+      prisma.user.findUnique.mockResolvedValueOnce({ id: 'u1', name: 'A', isActive: false, anonymizedAt: null });
+      expect(await service.customerForChat('x@c.us')).toBeNull();
+      prisma.user.findUnique.mockResolvedValueOnce(null);
+      expect(await service.customerForChat('x@c.us')).toBeNull();
+    });
+
+    it('optOutCustomer switches updates off only for the linked chat', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+      expect(await service.optOutCustomer('x@c.us')).toBe(true);
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { whatsappChatId: 'x@c.us', whatsappNotify: true },
+        data: { whatsappNotify: false },
+      });
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+      prisma.user.findUnique.mockResolvedValue(null);
+      expect(await service.optOutCustomer('y@c.us')).toBe(false);
     });
   });
 

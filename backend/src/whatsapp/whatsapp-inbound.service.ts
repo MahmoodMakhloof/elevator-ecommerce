@@ -169,7 +169,7 @@ export class WhatsAppInboundService {
     if (code) {
       const res = await this.link.linkByCode({ conversationId: conv.id, chatId, phone: ref.phone ?? null }, code, now);
       if (res.ok) {
-        await reply(WA_TEXT.linkConfirmed(res.companyName));
+        await reply('companyName' in res ? WA_TEXT.linkConfirmed(res.companyName) : WA_TEXT.customerLinkConfirmed(res.customerName));
         return 'linked';
       }
       if ('locked' in res && res.locked) {
@@ -179,9 +179,14 @@ export class WhatsAppInboundService {
       await reply(WA_TEXT.linkInvalid);
       return 'link-invalid';
     }
-    if (isOptOut(text) && (await this.link.optOut(chatId))) {
-      await reply(WA_TEXT.optOutAck);
-      return 'opted-out';
+    if (isOptOut(text)) {
+      // Opt out of both roles at once; the trader wording wins when both apply.
+      const trader = await this.link.optOut(chatId);
+      const customer = await this.link.optOutCustomer(chatId);
+      if (trader || customer) {
+        await reply(trader ? WA_TEXT.optOutAck : WA_TEXT.customerOptOutAck);
+        return 'opted-out';
+      }
     }
 
     // (2) a human owns the conversation

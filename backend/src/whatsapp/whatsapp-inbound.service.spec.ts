@@ -12,7 +12,7 @@ describe('WhatsAppInboundService', () => {
   let provider: FakeWhatsAppProvider;
   let session: { markStatus: jest.Mock };
   let config: { get: jest.Mock };
-  let link: { linkByCode: jest.Mock; optOut: jest.Mock };
+  let link: { linkByCode: jest.Mock; optOut: jest.Mock; optOutCustomer: jest.Mock };
   let bot: { reply: jest.Mock };
   let outbox: { enqueue: jest.Mock };
   let inbox: { handoff: jest.Mock; notifyAdmin: jest.Mock };
@@ -60,7 +60,7 @@ describe('WhatsAppInboundService', () => {
     provider = new FakeWhatsAppProvider();
     session = { markStatus: jest.fn() };
     config = { get: jest.fn().mockResolvedValue({ botEnabled: true, handoffHours: 12 }) };
-    link = { linkByCode: jest.fn(), optOut: jest.fn().mockResolvedValue(false) };
+    link = { linkByCode: jest.fn(), optOut: jest.fn().mockResolvedValue(false), optOutCustomer: jest.fn().mockResolvedValue(false) };
     bot = { reply: jest.fn().mockResolvedValue('replied') };
     outbox = { enqueue: jest.fn().mockResolvedValue({ id: 'out' }) };
     inbox = { handoff: jest.fn().mockResolvedValue(undefined), notifyAdmin: jest.fn().mockResolvedValue(undefined) };
@@ -193,6 +193,23 @@ describe('WhatsAppInboundService', () => {
       expect(await service.processMessage(payload({ body: 'إيقاف' }), NOW)).toBe('opted-out');
       expect(link.optOut).toHaveBeenCalledWith(CHAT);
       expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.optOutAck }, NOW);
+      expect(bot.reply).not.toHaveBeenCalled();
+    });
+
+    it('(1) links a customer account and confirms in customer wording', async () => {
+      link.linkByCode.mockResolvedValue({ ok: true, customerName: 'أحمد' });
+      expect(await service.processMessage(payload({ body: 'ربط حسابي على مونترا MONTRA-K7QX4MPA' }), NOW)).toBe('linked');
+      expect(outbox.enqueue).toHaveBeenCalledWith(
+        { conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.customerLinkConfirmed('أحمد') },
+        NOW,
+      );
+    });
+
+    it('(1) opts a linked customer out on stop with the customer wording', async () => {
+      link.optOutCustomer.mockResolvedValue(true);
+      expect(await service.processMessage(payload({ body: 'STOP' }), NOW)).toBe('opted-out');
+      expect(link.optOutCustomer).toHaveBeenCalledWith(CHAT);
+      expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.customerOptOutAck }, NOW);
       expect(bot.reply).not.toHaveBeenCalled();
     });
 

@@ -10,6 +10,7 @@ import { WhatsAppSessionService } from './whatsapp-session.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
 import { formatLinkCode, generateLinkCode } from './commands';
 import { WA_TEXT } from './texts';
+import { orderMilestone } from './order-status';
 
 export const LINK_CODE_TTL_MS = 15 * 60_000;
 /** Retries on a unique-code collision when issuing a code. */
@@ -174,7 +175,7 @@ export class WhatsAppLinkService {
     chat: { conversationId: string; chatId: string; phone: string | null },
     code: string,
     now: Date = new Date(),
-  ): Promise<{ ok: true; companyName: string } | { ok: false; locked?: true }> {
+  ): Promise<{ ok: true; companyName: string } | { ok: true; customerName: string } | { ok: false; locked?: true }> {
     const key = this.senderKey(chat);
     const t = now.getTime();
     if (this.isLocked(key, t)) return { ok: false, locked: true };
@@ -184,6 +185,11 @@ export class WhatsAppLinkService {
       select: { id: true, companyName: true },
     });
     if (!trader) {
+      const customer = await this.linkCustomerByCode(chat, code, now);
+      if (customer) {
+        this.failures.delete(key);
+        return { ok: true, customerName: customer.name };
+      }
       this.recordFailure(key, t);
       return { ok: false };
     }
@@ -227,5 +233,143 @@ export class WhatsAppLinkService {
     if (!trader) return false;
     await this.prisma.traderProfile.update({ where: { id: trader.id }, data: { whatsappNotify: false } });
     return true;
+  }
+
+  // ───────────────────────── customers (storefront accounts) ─────────────────────────
+  //
+  // Same opt-in as traders: the storefront issues a short-lived code, the
+  // customer sends it from their own phone, and only then may that chat read
+  // their orders or receive order updates. A phone number alone never unlocks
+  // anything (numbers on accounts are unverified).
+
+  async getCustomerStatus(userId: string): Promise<TraderWhatsAppStatus> {
+    const u = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { whatsappChatId: true, whatsappPhone: true, whatsappNotify: true, whatsappLinkedAt: true },
+    });
+    if (!u) throw new NotFoundException('User not found');
+    const s = this.env.enabled ? await this.session.status() : null;
+    const available = s?.status === 'WORKING';
+    const linked = !!u.whatsappChatId;
+    return {
+      available,
+      montraNumber: available ? s?.me?.phone ?? null : null,
+      linked,
+      phone: linked ? u.whatsappPhone ?? null : null,
+      notify: linked && !!u.whatsappNotify,
+      linkedAt: linked ? u.whatsappLinkedAt ?? null : null,
+    };
+  }
+
+  async createCustomerLinkCode(userId: string, now: Date = new Date()): Promise<LinkCodeResult> {
+    const number = this.env.enabled ? await this.session.montraNumber() : null;
+    if (!number) throw new ConflictException('WhatsApp is not available right now');
+
+    const expiresAt = new Date(now.getTime() + LINK_CODE_TTL_MS);
+    for (let attempt = 1; ; attempt++) {
+      const code = generateLinkCode();
+      try {
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { whatsappLinkCode: code, whatsappLinkCodeExpires: expiresAt },
+        });
+      } catch (err) {
+        if (isUniqueViolation(err) && attempt < MAX_CODE_ATTEMPTS) continue;
+        throw err;
+      }
+      const display = formatLinkCode(code);
+      return {
+        code: display,
+        expiresAt,
+        waLink: `https://wa.me/${number}?text=${encodeURIComponent(WA_TEXT.customerLinkPrefill(display))}`,
+      };
+    }
+  }
+
+  async setCustomerNotify(userId: string, notify: boolean): Promise<TraderWhatsAppStatus> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { whatsappChatId: true } });
+    if (!u) throw new NotFoundException('User not found');
+    if (notify && !u.whatsappChatId) throw new BadRequestException('Link WhatsApp first to enable notifications');
+    await this.prisma.user.update({ where: { id: userId }, data: { whatsappNotify: notify } });
+    return this.getCustomerStatus(userId);
+  }
+
+  async unlinkCustomer(userId: string): Promise<TraderWhatsAppStatus> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!u) throw new NotFoundException('User not found');
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        whatsappChatId: null,
+        whatsappPhone: null,
+        whatsappNotify: false,
+        whatsappLinkedAt: null,
+        whatsappLinkCode: null,
+        whatsappLinkCodeExpires: null,
+      },
+    });
+    return this.getCustomerStatus(userId);
+  }
+
+  /** The active customer account this chat is linked to, or null. */
+  async customerForChat(chatId: string): Promise<{ id: string; name: string } | null> {
+    const u = await this.prisma.user.findUnique({
+      where: { whatsappChatId: chatId },
+      select: { id: true, name: true, isActive: true, anonymizedAt: true },
+    });
+    if (!u || !u.isActive || u.anonymizedAt) return null;
+    return { id: u.id, name: u.name };
+  }
+
+  private async linkCustomerByCode(
+    chat: { conversationId: string; chatId: string; phone: string | null },
+    code: string,
+    now: Date,
+  ): Promise<{ id: string; name: string } | null> {
+    const user = await this.prisma.user.findFirst({
+      where: { whatsappLinkCode: code, whatsappLinkCodeExpires: { gt: now }, isActive: true },
+      select: { id: true, name: true },
+    });
+    if (!user) return null;
+    await this.prisma.$transaction([
+      // A chat belongs to one customer account: take it from whoever had it.
+      this.prisma.user.updateMany({
+        where: { whatsappChatId: chat.chatId, NOT: { id: user.id } },
+        data: { whatsappChatId: null, whatsappPhone: null, whatsappNotify: false, whatsappLinkedAt: null },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          whatsappChatId: chat.chatId,
+          whatsappPhone: chat.phone,
+          whatsappNotify: true,
+          whatsappLinkedAt: now,
+          whatsappLinkCode: null,
+          whatsappLinkCodeExpires: null,
+        },
+      }),
+    ]);
+    // Milestones reached before linking are history, not news: mark them sent.
+    const orders = await this.prisma.order.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: { id: true, status: true, paymentStatus: true, depositStatus: true },
+    });
+    const seen = orders
+      .map((o) => ({ orderId: o.id, event: orderMilestone(o) }))
+      .filter((n): n is { orderId: string; event: NonNullable<ReturnType<typeof orderMilestone>> } => !!n.event);
+    if (seen.length) await this.prisma.whatsAppOrderNotice.createMany({ data: seen, skipDuplicates: true });
+    return user;
+  }
+
+  /** `إيقاف` / `stop` from a chat linked to a customer. Returns false if none is. */
+  async optOutCustomer(chatId: string): Promise<boolean> {
+    const res = await this.prisma.user.updateMany({
+      where: { whatsappChatId: chatId, whatsappNotify: true },
+      data: { whatsappNotify: false },
+    });
+    if (res.count > 0) return true;
+    return !!(await this.prisma.user.findUnique({ where: { whatsappChatId: chatId }, select: { id: true } }));
   }
 }

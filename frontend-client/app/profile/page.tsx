@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
+import { WhatsAppLinkCard } from "@/components/whatsapp/WhatsAppLinkCard";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
@@ -159,6 +160,9 @@ export default function ProfilePage() {
 
         {/* Wallet balance — links through to full history + top-up */}
         <WalletSummaryCard />
+
+        {/* WhatsApp order follow-up — link by code, then ask the bot / get updates */}
+        <WhatsAppLinkCard />
 
         {/* Personal information — the only editable section */}
         <Card>

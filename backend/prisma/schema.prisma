@@ -379,6 +379,15 @@ model User {
   trustStatus      CustomerTrustStatus @default(NORMAL)
   blockedAt        DateTime?
 
+  // WhatsApp order follow-up (opt-in: the customer sends a MONTRA-XXXXXXXX
+  // code from their own phone). Only a linked chat may read this user's orders.
+  whatsappChatId          String?   @unique
+  whatsappPhone           String?
+  whatsappNotify          Boolean   @default(false)
+  whatsappLinkedAt        DateTime?
+  whatsappLinkCode        String?   @unique
+  whatsappLinkCodeExpires DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -874,6 +883,7 @@ model Order {
   exchangeReturnRequests ReturnRequest[]      @relation("ExchangeOrders")
   paymentTransactions    PaymentTransaction[]
   reviewRequest          ReviewRequest?
+  whatsappNotices        WhatsAppOrderNotice[]
 
   @@index([userId])
   @@index([status])
@@ -2857,6 +2867,31 @@ model WhatsAppMessage {
   @@index([status, sendAfter])
   @@index([conversationId, createdAt])
   @@map("whatsapp_messages")
+}
+
+/// One proactive order-status message per (order, milestone): the idempotency key.
+model WhatsAppOrderNotice {
+  id        String   @id @default(uuid())
+  orderId   String
+  event     String // CONFIRMED | SHIPPED | DELIVERED | CANCELLED | DELIVERY_FAILED
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, event])
+  @@map("whatsapp_order_notices")
+}
+
+/// A ready cart link the WhatsApp bot hands a technician. The id IS the
+/// unguessable token (128 random bits); items are re-validated and re-priced
+/// on every read, so the stored JSON is only { itemId, quantity }.
+model CartShare {
+  id        String   @id
+  items     Json
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("cart_shares")
 }
 
 // Single row, id = "default"
