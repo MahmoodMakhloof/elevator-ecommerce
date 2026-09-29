@@ -11,6 +11,7 @@ import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { getSiteConfig } from "@/lib/site-config";
+import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
 import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
 import { Analytics, AnalyticsNoScript } from "@/components/analytics/Analytics";
@@ -96,7 +97,11 @@ export default async function RootLayout({
 }) {
   // One fetch per render pass: the footer, the WhatsApp button and the
   // structured data all read the same admin-managed values.
-  const siteConfig = await getSiteConfig();
+  const [siteConfig, reviewSummary, completedProjects] = await Promise.all([
+    getSiteConfig(),
+    fetchReviewSummary(),
+    fetchCompletedProjects(),
+  ]);
 
   return (
     <html
@@ -127,7 +132,7 @@ export default async function RootLayout({
       </head>
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
         <AnalyticsNoScript />
-        <SiteJsonLd config={siteConfig} />
+        <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>
         <AppProvider>
           <NotificationAlerts />
@@ -140,7 +145,7 @@ export default async function RootLayout({
               {children}
             </main>
             <SiteChrome>
-              <Footer />
+              <Footer showProjectsGallery={completedProjects.length > 0} />
             </SiteChrome>
           </div>
           <Toaster position="top-right" richColors />

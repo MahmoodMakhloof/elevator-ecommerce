@@ -4,6 +4,8 @@ import type { HeroBanner } from "@/components/home/HomeHero";
 import { fetchFromApi } from "@/lib/api/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
+import { fetchReviewSummary } from "@/lib/trust/server";
+import { MontraReviewsSection } from "@/components/trust/MontraReviewsSection";
 
 /**
  * The homepage was force-dynamic and read the locale cookie, so it was
@@ -65,11 +67,12 @@ async function getData() {
 }
 
 export default async function HomePage() {
-  const data = await getData();
+  const [data, reviewSummary] = await Promise.all([getData(), fetchReviewSummary()]);
 
   return (
     <div>
       <HomeContent banners={data.banners} featuredItems={data.featuredItems} />
+      <MontraReviewsSection summary={reviewSummary} />
     </div>
   );
 }

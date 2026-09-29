@@ -30,6 +30,8 @@ import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceh
 import { categoryPath } from "@/lib/seo/site";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
+import { MontraRatingLine } from "@/components/trust/MontraRatingLine";
+import type { ReviewSummary } from "@/lib/trust/types";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -37,7 +39,13 @@ import { CONVERSION_EVENTS } from "@/lib/analytics/config";
  * carries the product — this component only layers on interactivity (cart,
  * favorites, gallery) and lazily loads related products on the client.
  */
-export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
+export function ItemDetailClient({
+  initialItem,
+  montraRating,
+}: {
+  initialItem: Item;
+  montraRating?: ReviewSummary | null;
+}) {
   const { t, locale } = useI18n();
   const [item, setItem] = useState<Item>(initialItem);
   const [activeImage, setActiveImage] = useState(0);
@@ -267,6 +275,7 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
             <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground md:text-3xl">
               {itemName}
             </h1>
+            <MontraRatingLine summary={montraRating} />
             {!unpriced && (
               <p className="flex items-center gap-2 text-sm">
                 <span
