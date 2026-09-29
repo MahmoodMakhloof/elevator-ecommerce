@@ -85,11 +85,12 @@ describe('renderCompanyCard', () => {
   it('carries the live facts in a compact card', () => {
     const card = renderCompanyCard(FACTS);
     expect(card.startsWith('## بطاقة Montra')).toBe(true);
+    expect(card).not.toContain('مفيش دفع عند الاستلام');
     for (const needle of [
       'https://montralift.com',
       '+201016180477',
       'info@montralift.com',
-      'مفيش دفع عند الاستلام',
+      'كل طلب لازم يتدفع مقدماً',
       'عربون 25%',
       'الباقي كاش عند الاستلام',
       LINK,
@@ -109,6 +110,7 @@ describe('renderCompanyCard', () => {
     const card = renderCompanyCard(noDeposit);
     expect(card).toContain('بالمبلغ كامل');
     expect(card).not.toContain('عربون');
+    expect(card).not.toContain('عند الاستلام'); // prepaid only: no COD, no balance-at-delivery
   });
 
   it('omits missing contact lines instead of printing undefined', () => {
@@ -141,7 +143,8 @@ describe('get_company_info topics', () => {
 
   it('payment: no COD, FULL or DEPOSIT with the balance in cash, bank details and the InstaPay link', () => {
     const text = renderCompanyInfo('payment', FACTS);
-    expect(text).toContain('مفيش دفع عند الاستلام');
+    expect(text).toContain('لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي (المبلغ كامل أو عربون)');
+    expect(text).not.toContain('مفيش دفع عند الاستلام'); // no self-contradiction with the deposit balance
     expect(text).toContain('عربون 25%');
     expect(text).toContain('الباقي كاش عند الاستلام');
     expect(text).toContain('1234567890');
@@ -153,6 +156,8 @@ describe('get_company_info topics', () => {
   it('payment without deposits or bank details stays honest', () => {
     const text = renderCompanyInfo('payment', blank);
     expect(text).not.toContain('عربون');
+    expect(text).not.toContain('عند الاستلام'); // no COD, and no deposit balance either
+    expect(text).toContain('لازم يتدفع مقدماً');
     expect(text).toContain('بتظهر في صفحة الطلب');
     expect(text).not.toContain('ساعة');
   });

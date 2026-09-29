@@ -177,7 +177,7 @@ function paymentLine(f: CompanyFacts): string {
     ? `: المبلغ كامل، أو عربون ${pct(f.payment.depositPercent)}% والباقي كاش عند الاستلام.`
     : ' بالمبلغ كامل.';
   const link = f.payment.instapayLink ? ` رابط الدفع بإنستاباي: ${f.payment.instapayLink}` : '';
-  return `الدفع: مفيش دفع عند الاستلام. التحويل بنكي أو إنستاباي لحساب ${f.name}${choice}${link}`;
+  return `الدفع: كل طلب لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي لحساب ${f.name}${choice}${link}`;
 }
 
 /** ≤ ~300 tokens. Goes AFTER the static prompt, BEFORE the per-request memory block. */
@@ -222,8 +222,10 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
       const p = f.payment;
       return join([
         `طرق الدفع في ${f.name}:`,
-        '- مفيش دفع عند الاستلام لأي طلب قطع غيار جديد.',
-        `- الدفع تحويل بنكي أو إنستاباي لحساب ${f.name}، وبعدها ترفع صورة إيصال التحويل من صفحة الطلب (${site}/orders).`,
+        p.depositEnabled
+          ? '- كل طلب قطع غيار جديد لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي (المبلغ كامل أو عربون).'
+          : '- كل طلب قطع غيار جديد لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي (المبلغ كامل).',
+        `- التحويل لحساب ${f.name}، وبعدها ترفع صورة إيصال التحويل من صفحة الطلب (${site}/orders).`,
         p.depositEnabled
           ? `- تقدر تختار: تدفع المبلغ كامل، أو عربون ${pct(p.depositPercent)}% من إجمالي الطلب والباقي كاش عند الاستلام.`
           : '- الدفع بالمبلغ كامل.',
