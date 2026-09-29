@@ -1,5 +1,107 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
+
+/** Largest spreadsheet upload accepted for parsing. */
+export const MAX_WORKBOOK_BYTES = 5 * 1024 * 1024;
+/** Cap on the total uncompressed size of an .xlsx (zip) — zip-bomb guard. */
+export const MAX_WORKBOOK_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+/** Most data rows a single import may contain. */
+export const MAX_WORKBOOK_ROWS = 5000;
+
+const EOCD_SIGNATURE = 0x06054b50;
+const CENTRAL_DIR_SIGNATURE = 0x02014b50;
+
+/**
+ * Sum of the uncompressed sizes declared in a zip's central directory, or
+ * null when the buffer is not a zip (legacy .xls / CSV). Reads only the
+ * directory — nothing is inflated — so it is cheap even for hostile input.
+ * ZIP64 archives (sizes of 0xFFFFFFFF) count as infinitely large: no genuine
+ * spreadsheet upload under 5MB needs ZIP64.
+ */
+export function zipUncompressedSize(buffer: Buffer): number | null {
+  if (buffer.length < 22 || buffer.readUInt32LE(0) !== 0x04034b50) return null;
+
+  // The End Of Central Directory record sits in the last 22 + 65535 bytes.
+  const floor = Math.max(0, buffer.length - 22 - 0xffff);
+  let eocd = -1;
+  for (let i = buffer.length - 22; i >= floor; i--) {
+    if (buffer.readUInt32LE(i) === EOCD_SIGNATURE) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return Infinity;
+
+  const entries = buffer.readUInt16LE(eocd + 10);
+  let offset = buffer.readUInt32LE(eocd + 16);
+  if (entries === 0xffff || offset === 0xffffffff) return Infinity;
+
+  let total = 0;
+  for (let n = 0; n < entries; n++) {
+    if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== CENTRAL_DIR_SIGNATURE) {
+      return Infinity;
+    }
+    const size = buffer.readUInt32LE(offset + 24);
+    if (size === 0xffffffff) return Infinity;
+    total += size;
+    const nameLen = buffer.readUInt16LE(offset + 28);
+    const extraLen = buffer.readUInt16LE(offset + 30);
+    const commentLen = buffer.readUInt16LE(offset + 32);
+    offset += 46 + nameLen + extraLen + commentLen;
+  }
+  return total;
+}
+
+/**
+ * Size/zip-bomb/row-count limits applied before any spreadsheet is parsed.
+ * SheetJS builds the whole workbook in memory, so an unbounded upload is a
+ * one-request memory exhaustion. Returns the first sheet, parsed with a row
+ * ceiling. Throws 400 with a clear message on any limit breach.
+ */
+export function readWorkbookSafely(buffer: Buffer): XLSX.WorkSheet | undefined {
+  if (!buffer || buffer.length === 0) {
+    throw new BadRequestException('The uploaded file is empty');
+  }
+  if (buffer.length > MAX_WORKBOOK_BYTES) {
+    throw new BadRequestException(
+      `Spreadsheet is too large (max ${MAX_WORKBOOK_BYTES / 1024 / 1024}MB)`,
+    );
+  }
+  const unzipped = zipUncompressedSize(buffer);
+  if (unzipped !== null && unzipped > MAX_WORKBOOK_UNCOMPRESSED_BYTES) {
+    throw new BadRequestException('Spreadsheet expands to too much data to process');
+  }
+
+  let workbook: XLSX.WorkBook;
+  try {
+    workbook = XLSX.read(buffer, {
+      type: 'buffer',
+      // Parse at most header + MAX rows (+1 so an over-limit file is
+      // detectable); '!fullref' still reports the real extent.
+      sheetRows: MAX_WORKBOOK_ROWS + 2,
+      cellFormula: false,
+      cellHTML: false,
+    });
+  } catch (error) {
+    throw new BadRequestException(
+      `Failed to parse Excel file: ${(error as Error)?.message ?? 'unreadable file'}`,
+    );
+  }
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet) return undefined;
+
+  const ref = (sheet['!fullref'] as string | undefined) ?? sheet['!ref'];
+  if (ref) {
+    const range = XLSX.utils.decode_range(ref);
+    const dataRows = range.e.r - range.s.r; // minus the header row
+    if (dataRows > MAX_WORKBOOK_ROWS) {
+      throw new BadRequestException(
+        `Spreadsheet has too many rows (${dataRows}); the limit is ${MAX_WORKBOOK_ROWS} per import`,
+      );
+    }
+  }
+  return sheet;
+}
 
 export interface ListingRow {
   item_id: string;
@@ -46,10 +148,12 @@ export class ExcelService {
    * Parse Excel file and extract listing data
    */
   parseListingsFromExcel(buffer: Buffer): ListingRow[] {
+    // Limits first, outside the try: they are already 400s with clear text.
+    const worksheet = readWorkbookSafely(buffer);
+    if (!worksheet) {
+      throw new BadRequestException('The spreadsheet has no sheets');
+    }
     try {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const sheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[sheetName];
 
       // Convert to JSON
       const rawData = XLSX.utils.sheet_to_json(worksheet, {
@@ -75,7 +179,8 @@ export class ExcelService {
 
       return listings;
     } catch (error) {
-      throw new Error(`Failed to parse Excel file: ${error.message}`);
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException(`Failed to parse Excel file: ${(error as Error).message}`);
     }
   }
 }

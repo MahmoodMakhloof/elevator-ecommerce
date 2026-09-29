@@ -1,10 +1,17 @@
 import { randomUUID } from "crypto";
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { Prisma, WalletTopupMethod, WalletTopupStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { WalletService } from "./wallet.service";
 import { getPlatformBankDetails } from "../common/platform-settings.util";
 import { toNumber } from "../common/money.util";
+import { MAX_TOPUP_AMOUNT } from "./dto/wallet.dto";
 
 @Injectable()
 export class WalletTopupService {
@@ -15,6 +22,9 @@ export class WalletTopupService {
 
   async createTopup(userId: string, dto: { amount: number; method?: WalletTopupMethod }) {
     if (!(dto.amount > 0)) throw new BadRequestException("amount must be greater than 0");
+    if (dto.amount > MAX_TOPUP_AMOUNT) {
+      throw new BadRequestException(`amount must not exceed ${MAX_TOPUP_AMOUNT}`);
+    }
     const walletRecord = await this.wallet.getOrCreateWallet(userId);
     const referenceCode = `WALLET-${randomUUID().slice(0, 8).toUpperCase()}`;
     const topup = await this.prisma.walletTopup.create({
@@ -44,6 +54,21 @@ export class WalletTopupService {
     const topup = await this.loadOwnedTopup(userId, topupId);
     if (topup.status !== "PENDING" && topup.status !== "RECEIPT_SUBMITTED") {
       throw new BadRequestException(`Cannot attach a receipt to a ${topup.status} top-up`);
+    }
+    // One transfer, one top-up: a receipt already attached to another top-up
+    // (any status, any wallet) cannot be replayed to get the same money
+    // credited twice. Matched on the generated filename, so the same file
+    // behind a different host prefix is still caught.
+    const filename = dto.proofImageUrl.slice(dto.proofImageUrl.lastIndexOf("/") + 1);
+    const reused = await this.prisma.walletTopup.findFirst({
+      where: {
+        id: { not: topupId },
+        proofImageUrl: { endsWith: `/files/receipts/${filename}` },
+      },
+      select: { id: true },
+    });
+    if (reused) {
+      throw new ConflictException("This receipt is already attached to another top-up");
     }
     return this.prisma.walletTopup.update({
       where: { id: topupId },

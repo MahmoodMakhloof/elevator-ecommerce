@@ -71,11 +71,30 @@ export function toCustomerCabinOrderView(order: any) {
     cancelledBy,
     cancellationOutcome,
     escalatedAt,
+    // Internal assignment machinery (OFFERING / ESCALATED would tell the
+    // customer that factories are refusing the job). The customer pages key
+    // off `status` only.
+    assignmentState,
     user,
     ...safe
   } = order;
-  const { commissionRate: _rate, baseAmount: _base, hasFallback: _fallback, ...snapshot } =
-    (order.configSnapshot ?? {}) as Record<string, any>;
+  const {
+    commissionRate: rate,
+    baseAmount: _base,
+    hasFallback: _fallback,
+    lines,
+    ...snapshot
+  } = (order.configSnapshot ?? {}) as Record<string, any>;
+  // The snapshot lines are the price-setting factory's NET costs. Gross them up
+  // by the frozen commission exactly as toPublicQuote does, so the customer
+  // sees the same breakdown they were quoted, and drop the internal groupId.
+  if (Array.isArray(lines)) {
+    const factor = 1 + (Number(rate) || 0) / 100;
+    snapshot.lines = lines.map(({ groupId: _groupId, ...line }: Record<string, any>) => ({
+      ...line,
+      amount: toNumber(round2(toDecimal(line.amount ?? 0).mul(factor))),
+    }));
+  }
   // Supplier anonymity: no factory identity and no internal cost field ever
   // reaches the customer, whatever the row happened to include.
   return stripInternalCostFields(

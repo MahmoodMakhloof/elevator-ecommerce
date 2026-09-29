@@ -129,6 +129,20 @@ export class ClientItemsService {
   }
 
   /**
+   * Every active item's public URL keys for the sitemap. No pricing (the
+   * sitemap needs none), so it stays one cheap query however large the
+   * catalogue grows — the paginated list above is capped at 50 per page.
+   */
+  async findAllForSitemap(): Promise<{ id: string; slug: string | null; updatedAt: Date }[]> {
+    return this.prisma.item.findMany({
+      where: { isActive: true },
+      select: { id: true, slug: true, updatedAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 50_000, // the sitemap protocol's own per-file ceiling
+    });
+  }
+
+  /**
    * Attach pricing-engine data (finalPrice + stockAvailability) to a raw item
    * row and strip it down to the public client DTO. Any consumer that surfaces
    * items to customers (catalog, favorites, …) MUST funnel through this so the

@@ -309,6 +309,43 @@ describe('ProjectsService', () => {
       });
       expect(prisma.projectSpecification.update).toHaveBeenCalled();
     });
+
+    it('a spec change on a QUOTED project supersedes the live quote and reverts to DRAFT under the lock', async () => {
+      const project = projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() });
+      prisma.project.findFirst.mockResolvedValue({ ...project, _count: { projectOrders: 0 } });
+      prisma.project.update.mockResolvedValue(project);
+      prisma.projectSpecification.findFirst.mockResolvedValue(specRow());
+      prisma.projectSpecification.update.mockResolvedValue(specRow({ stops: 8 }));
+      prisma.billOfMaterialItem.deleteMany.mockResolvedValue({ count: 2 });
+      prisma.projectOrder.count.mockResolvedValue(0);
+      prisma.projectQuote.updateMany.mockResolvedValue({ count: 1 });
+      prisma.bomPattern.findFirst.mockResolvedValue(null);
+
+      await service.update('proj-1', 'user-1', { spec: baseSpecDto } as any);
+
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.projectQuote.updateMany).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1', status: 'PUBLISHED' },
+        data: { status: 'SUPERSEDED' },
+      });
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'proj-1' },
+        data: { bomConfirmedAt: null, status: 'DRAFT' },
+      });
+    });
+
+    it('a spec change refuses (and deletes nothing) once a live order appeared under the lock', async () => {
+      const project = projectRow({ status: 'QUOTED', bomConfirmedAt: new Date() });
+      prisma.project.findFirst.mockResolvedValue({ ...project, _count: { projectOrders: 0 } });
+      prisma.project.update.mockResolvedValue(project);
+      prisma.projectSpecification.findFirst.mockResolvedValue(specRow());
+      prisma.projectOrder.count.mockResolvedValue(1);
+
+      await expect(
+        service.update('proj-1', 'user-1', { spec: baseSpecDto } as any),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.billOfMaterialItem.deleteMany).not.toHaveBeenCalled();
+    });
   });
 
   // ---------------- addBomItem ----------------
@@ -1204,6 +1241,31 @@ describe('ProjectsService', () => {
         lowestLeadTime: 2,
         isAvailable: true,
       });
+    });
+
+    it('prices items through the storefront pricing engine when available', async () => {
+      const pricingEngine = { getItemPrice: jest.fn().mockResolvedValue({ finalPrice: 71.5 }) };
+      const priced = new ProjectsService(
+        prisma as any,
+        matchingService as any,
+        offersService as any,
+        undefined,
+        pricingEngine as any,
+      );
+      prisma.project.findFirst.mockResolvedValue({
+        ...projectRow({ bomConfirmedAt: new Date() }),
+        bomItems: [{ id: 'bom-1', category: 'DOOR' }],
+      });
+      const item = {
+        id: 'item-1',
+        supplierListings: [{ supplierPrice: 60, stock: 3, leadTimeDays: 2 }],
+      };
+      matchingService.matchItemsToBomItem.mockResolvedValueOnce([{ item, score: 70 }]);
+
+      const res = await priced.getMatchingItems('proj-1', 'user-1');
+
+      expect(pricingEngine.getItemPrice).toHaveBeenCalledWith('item-1', 'user-1');
+      expect(res.matchingItems[0].finalPrice).toBe(71.5);
     });
   });
 });

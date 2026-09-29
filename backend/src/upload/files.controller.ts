@@ -14,8 +14,11 @@ import { join } from "path";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
-
-const FILENAME_PATTERN = /^[0-9]+-[a-f0-9]+\.(jpg|png|webp|gif)$/;
+import {
+  RECEIPT_FILENAME_PATTERN as FILENAME_PATTERN,
+  isReceiptUrlFor,
+  receiptPathFor,
+} from "./files-receipt-url";
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
@@ -28,7 +31,8 @@ const CONTENT_TYPES: Record<string, string> = {
  * Serves payment receipts (wallet top-ups, cabin deposits) from the private
  * upload tree. Unlike /uploads (public product images), each request is
  * authorized: finance/admin staff can view any receipt; a customer can view
- * only receipts attached to their own top-ups or cabin orders.
+ * only receipts attached to their own top-ups, cabin orders, marketplace
+ * orders or service requests.
  */
 @ApiTags("files")
 @Controller("files")
@@ -75,33 +79,60 @@ export class FilesController {
     // Owner check: the receipt must be attached to one of the caller's own
     // records. Unattached receipts (uploaded but never submitted) are only
     // visible to staff — the uploader still has the local file.
-    const [topup, cabinOrder, order] = await Promise.all([
+    //
+    // The DB filter narrows on the full receipts path; isReceiptUrlFor then
+    // requires the stored URL's path to be exactly that path (a bare
+    // `/<filename>` suffix used to match any URL ending in the same name).
+    const path = receiptPathFor(filename);
+    const [topup, cabinOrder, order, serviceRequests] = await Promise.all([
       this.prisma.walletTopup.findFirst({
         where: {
-          proofImageUrl: { endsWith: `/${filename}` },
+          proofImageUrl: { endsWith: path },
           wallet: { userId: user.id },
         },
-        select: { id: true },
+        select: { proofImageUrl: true },
       }),
       this.prisma.cabinOrder.findFirst({
         where: {
-          depositReceiptUrl: { endsWith: `/${filename}` },
+          depositReceiptUrl: { endsWith: path },
           userId: user.id,
         },
-        select: { id: true },
+        select: { depositReceiptUrl: true },
       }),
       // A deposit-held marketplace order takes a bank-transfer receipt too
       // (Order.paymentReceiptUrl). Without this the buyer who had just
       // uploaded one got a 404 opening their own receipt back.
       this.prisma.order.findFirst({
         where: {
-          paymentReceiptUrl: { endsWith: `/${filename}` },
+          paymentReceiptUrl: { endsWith: path },
           userId: user.id,
         },
-        select: { id: true },
+        select: { paymentReceiptUrl: true },
+      }),
+      // Service requests carry two receipts: the inspection fee
+      // (receiptUrl) and the job deposit (depositReceiptUrl).
+      this.prisma.serviceRequest.findMany({
+        where: {
+          customerId: user.id,
+          OR: [
+            { receiptUrl: { endsWith: path } },
+            { depositReceiptUrl: { endsWith: path } },
+          ],
+        },
+        select: { receiptUrl: true, depositReceiptUrl: true },
+        take: 5,
       }),
     ]);
 
-    return Boolean(topup || cabinOrder || order);
+    return (
+      isReceiptUrlFor(topup?.proofImageUrl, filename) ||
+      isReceiptUrlFor(cabinOrder?.depositReceiptUrl, filename) ||
+      isReceiptUrlFor(order?.paymentReceiptUrl, filename) ||
+      serviceRequests.some(
+        (sr) =>
+          isReceiptUrlFor(sr.receiptUrl, filename) ||
+          isReceiptUrlFor(sr.depositReceiptUrl, filename),
+      )
+    );
   }
 }

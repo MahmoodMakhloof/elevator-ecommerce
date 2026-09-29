@@ -34,10 +34,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const portalName =
     user?.role === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
 
-  const handleLogout = () => {
-    logout();
-    toast.success(t.shell.loggedOut);
+  const handleLogout = async () => {
+    const serverEnded = logout();
     router.push("/login");
+    if (await serverEnded) toast.success(t.shell.loggedOut);
+    else toast.error(t.shell.logoutServerFailed);
   };
 
   const brand = (

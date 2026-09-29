@@ -26,6 +26,7 @@ import { CommissionService } from "../commissions/commission.service";
 import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import { toNumber, toDecimal } from "../common/money.util";
+import { toCustomerSafe } from "../sub-orders/customer-view.util";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -97,9 +98,11 @@ export class ReturnsService {
   /**
    * Generate return number (format: RET-2025-000001)
    */
-  private async generateReturnNumber(): Promise<string> {
+  private async generateReturnNumber(
+    client: Prisma.TransactionClient | PrismaService = this.prisma
+  ): Promise<string> {
     const currentYear = new Date().getFullYear();
-    const count = await this.prisma.returnRequest.count({
+    const count = await client.returnRequest.count({
       where: {
         returnNumber: {
           startsWith: `RET-${currentYear}-`,
@@ -111,28 +114,76 @@ export class ReturnsService {
   }
 
   /**
-   * Sanitize return data for client frontend (remove trader/supplier information)
+   * Sanitize return data for the customer: supplier identity, supplier cost and
+   * platform margin are removed at every depth (order, order.orderItems,
+   * returnItems[].orderItem, exchangeOrder, splitReturns), and the return's
+   * `notes` — free text the supplier/admin writes while reviewing — never
+   * reaches the customer.
    */
   private sanitizeReturnForClient(returnData: any): any {
-    const sanitized = { ...returnData };
-    
-    // Remove trader information
-    delete sanitized.trader;
-    delete sanitized.traderId;
-    delete sanitized.traderName;
-    
-    // If it has splitReturns, sanitize those too
-    if (sanitized.splitReturns && Array.isArray(sanitized.splitReturns)) {
+    const sanitized = toCustomerSafe(returnData);
+    if (!sanitized || typeof sanitized !== "object") return sanitized;
+    delete sanitized.notes;
+    if (Array.isArray(sanitized.splitReturns)) {
       sanitized.splitReturns = sanitized.splitReturns.map((split: any) => {
-        const clean = { ...split };
-        delete clean.trader;
-        delete clean.traderId;
-        delete clean.traderName;
+        if (!split || typeof split !== "object") return split;
+        const { notes, ...clean } = split;
         return clean;
       });
     }
-    
     return sanitized;
+  }
+
+  /**
+   * Per return line, the quantity this completion may actually refund and
+   * restock: never more than the order item's ordered quantity minus the units
+   * already taken back by other COMPLETED returns (and by earlier lines of this
+   * same return). Must run inside the completion transaction.
+   */
+  private async capReturnQuantities(
+    tx: Prisma.TransactionClient,
+    freshReturn: {
+      id: string;
+      returnItems: Array<{
+        id: string;
+        orderItemId: string;
+        quantity: number;
+        orderItem?: { quantity: number } | null;
+      }>;
+    }
+  ): Promise<Map<string, number>> {
+    const orderItemIds = Array.from(
+      new Set(freshReturn.returnItems.map((ri) => ri.orderItemId))
+    );
+    const completedElsewhere = orderItemIds.length
+      ? await tx.returnRequestItem.findMany({
+          where: {
+            orderItemId: { in: orderItemIds },
+            returnRequestId: { not: freshReturn.id },
+            returnRequest: { status: ReturnStatus.COMPLETED },
+          },
+          select: { orderItemId: true, quantity: true },
+        })
+      : [];
+    const taken = new Map<string, number>();
+    for (const ri of completedElsewhere) {
+      taken.set(ri.orderItemId, (taken.get(ri.orderItemId) ?? 0) + ri.quantity);
+    }
+
+    const effective = new Map<string, number>();
+    for (const ri of freshReturn.returnItems) {
+      const ordered = ri.orderItem?.quantity ?? 0;
+      const already = taken.get(ri.orderItemId) ?? 0;
+      const qty = Math.max(0, Math.min(ri.quantity || 0, ordered - already));
+      if (qty < (ri.quantity || 0)) {
+        this.logger.warn(
+          `Return line ${ri.id}: capped from ${ri.quantity} to ${qty} unit(s) — order item ${ri.orderItemId} already returned ${already}/${ordered}`
+        );
+      }
+      effective.set(ri.id, qty);
+      taken.set(ri.orderItemId, already + qty);
+    }
+    return effective;
   }
 
   /**
@@ -281,21 +332,18 @@ export class ReturnsService {
       throw new BadRequestException("Order has no subOrders. Cannot process return.");
     }
 
-    // Aggregate already-requested return quantities per order item so a customer
-    // cannot return the same units more than once across multiple requests.
-    const existingReturnItems = await this.prisma.returnRequestItem.findMany({
-      where: {
-        orderItemId: { in: dto.items.map((i) => i.orderItemId) },
-        returnRequest: {
-          orderId: dto.orderId,
-          status: { not: ReturnStatus.CANCELLED },
-        },
-      },
-    });
-    const returnedQtyByOrderItem = existingReturnItems.reduce((acc, ri) => {
-      acc[ri.orderItemId] = (acc[ri.orderItemId] || 0) + ri.quantity;
-      return acc;
-    }, {} as Record<string, number>);
+    // One line per order item: two lines for the same item would each pass the
+    // remaining-quantity check on their own and together return more units
+    // than were ordered.
+    const seenOrderItems = new Set<string>();
+    for (const item of dto.items) {
+      if (seenOrderItems.has(item.orderItemId)) {
+        throw new BadRequestException(
+          `Order item ${item.orderItemId} appears more than once in the return request`
+        );
+      }
+      seenOrderItems.add(item.orderItemId);
+    }
 
     // Validate return items and map to subOrders
     const orderItemToSubOrderMap = new Map<string, { subOrder: any; traderId: string }>();
@@ -334,11 +382,9 @@ export class ReturnsService {
         );
       }
 
-      const alreadyReturned = returnedQtyByOrderItem[item.orderItemId] || 0;
-      const remainingQty = orderItem.quantity - alreadyReturned;
-      if (item.quantity > remainingQty) {
+      if (item.quantity > orderItem.quantity) {
         throw new BadRequestException(
-          `Return quantity (${item.quantity}) exceeds remaining returnable quantity (${remainingQty}) for item ${orderItem.items?.name || item.orderItemId}`
+          `Return quantity (${item.quantity}) exceeds remaining returnable quantity (${orderItem.quantity}) for item ${orderItem.item?.name || item.orderItemId}`
         );
       }
 
@@ -354,6 +400,13 @@ export class ReturnsService {
       if (item.exchangeItemId && !item.exchangeQuantity) {
         throw new BadRequestException(
           "Exchange quantity is required when exchange item is specified"
+        );
+      }
+      // The replacement may be a different product (the client offers "other
+      // item"), but never more units than are being handed back.
+      if (item.exchangeQuantity && item.exchangeQuantity > item.quantity) {
+        throw new BadRequestException(
+          "Exchange quantity cannot exceed the returned quantity"
         );
       }
 
@@ -413,62 +466,102 @@ export class ReturnsService {
     // Generate returnGroupId (UUID for grouping all split returns)
     const returnGroupId = require("crypto").randomUUID();
 
-    // Create return requests for each trader
-    const createdReturns = [];
-    const tradersToNotify = new Set<string>();
+    // Create return requests for each trader. The remaining-quantity check and
+    // the inserts share one transaction holding the order row lock, so two
+    // concurrent requests for the same order serialize: the second one sees
+    // the first one's lines and cannot return the same units again.
+    // Number allocation is count-then-insert; a concurrent return on another
+    // order can pick the same number, so the @unique constraint + retry reruns
+    // the whole transaction and regenerates it.
+    const createdReturns = await retryOnUniqueCollision(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM orders WHERE id = ${dto.orderId} FOR UPDATE`;
 
-    for (const [traderId, traderData] of traderReturnItemsMap.entries()) {
-      // Number allocation is count-then-insert; a concurrent return can pick
-      // the same number, so the @unique constraint + retry regenerates it.
-      const returnRequest = await retryOnUniqueCollision(async () => {
-        const returnNumber = await this.generateReturnNumber();
-        return this.prisma.returnRequest.create({
-        data: {
-          returnNumber,
-          orderId: dto.orderId,
-          traderId,
-          userId,
-          returnType,
-          status: ReturnStatus.REQUESTED,
-          reason: dto.reason,
-          isShippingError: dto.isShippingError || false,
-          returnGroupId, // Link all split returns together
-          returnItems: {
-            create: traderData.returnItems,
-          },
-        },
-        include: {
-          order: {
-            include: {
-              orderItems: {
-                include: { item: true },
+          // Aggregate already-requested return quantities per order item so a
+          // customer cannot return the same units more than once across requests.
+          const existingReturnItems = await tx.returnRequestItem.findMany({
+            where: {
+              orderItemId: { in: dto.items.map((i) => i.orderItemId) },
+              returnRequest: {
+                orderId: dto.orderId,
+                status: { not: ReturnStatus.CANCELLED },
               },
             },
-          },
-          returnItems: {
-            include: {
-              orderItem: {
-                include: { item: true },
-              },
-              exchangeItem: true,
-            },
-          },
-          trader: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true },
-              },
-            },
-          },
-          user: {
-            select: { id: true, name: true, email: true },
-          },
-        },
-        });
-      });
+          });
+          const returnedQtyByOrderItem = existingReturnItems.reduce((acc, ri) => {
+            acc[ri.orderItemId] = (acc[ri.orderItemId] || 0) + ri.quantity;
+            return acc;
+          }, {} as Record<string, number>);
+          for (const item of dto.items) {
+            const orderItem = (order as any).orderItems.find(
+              (oi: any) => oi.id === item.orderItemId
+            );
+            const alreadyReturned = returnedQtyByOrderItem[item.orderItemId] || 0;
+            const remainingQty = orderItem.quantity - alreadyReturned;
+            if (item.quantity > remainingQty) {
+              throw new BadRequestException(
+                `Return quantity (${item.quantity}) exceeds remaining returnable quantity (${remainingQty}) for item ${orderItem.item?.name || item.orderItemId}`
+              );
+            }
+          }
 
-      createdReturns.push(returnRequest);
-      tradersToNotify.add(traderId);
+          const created: any[] = [];
+          for (const [traderId, traderData] of traderReturnItemsMap.entries()) {
+            const returnNumber = await this.generateReturnNumber(tx);
+            const returnRequest = await tx.returnRequest.create({
+              data: {
+                returnNumber,
+                orderId: dto.orderId,
+                traderId,
+                userId,
+                returnType,
+                status: ReturnStatus.REQUESTED,
+                reason: dto.reason,
+                isShippingError: dto.isShippingError || false,
+                returnGroupId, // Link all split returns together
+                returnItems: {
+                  create: traderData.returnItems,
+                },
+              },
+              include: {
+                order: {
+                  include: {
+                    orderItems: {
+                      include: { item: true },
+                    },
+                  },
+                },
+                returnItems: {
+                  include: {
+                    orderItem: {
+                      include: { item: true },
+                    },
+                    exchangeItem: true,
+                  },
+                },
+                trader: {
+                  include: {
+                    user: {
+                      select: { id: true, name: true, email: true },
+                    },
+                  },
+                },
+                user: {
+                  select: { id: true, name: true, email: true },
+                },
+              },
+            });
+            created.push(returnRequest);
+          }
+          return created;
+        },
+        { timeout: 20000, maxWait: 10000 }
+      )
+    );
+
+    for (const returnRequest of createdReturns) {
+      const traderId = returnRequest.traderId;
 
       // Send notification to trader
       try {
@@ -1032,6 +1125,10 @@ export class ReturnsService {
     // rolls the whole completion back so nothing is half-committed.
     if (dto.status === ReturnStatus.COMPLETED) {
       const completionResult = await this.prisma.$transaction(async (tx) => {
+        // Lock the order row first (same order as return creation takes it), so
+        // sibling returns of one order complete one at a time and the
+        // per-item quantity cap below sees every earlier completion.
+        await tx.$queryRaw`SELECT id FROM orders WHERE id = ${returnRequest.orderId} FOR UPDATE`;
         // Lock the return row so concurrent status updates serialize.
         await tx.$queryRaw`SELECT id FROM return_requests WHERE id = ${returnId} FOR UPDATE`;
 
@@ -1064,6 +1161,12 @@ export class ReturnsService {
           );
         }
 
+        // Cap what this completion may refund / restock per order item at the
+        // ordered quantity minus what earlier COMPLETED returns already took —
+        // a second line for the same units (legacy duplicates, or a request
+        // that slipped past the creation check) can never pay out twice.
+        const effectiveQty = await this.capReturnQuantities(tx, freshReturn);
+
         let reversed = 0;
         let heldReversed = 0;
         let commissionReversedAt = freshReturn.commissionReversedAt;
@@ -1076,7 +1179,8 @@ export class ReturnsService {
         if (freshReturn.returnType === ReturnType.REFUND_ONLY) {
           const refundedValue = toNumber(
             freshReturn.returnItems.reduce(
-              (acc, ri) => acc.plus(toDecimal(ri.orderItem?.price ?? 0).mul(ri.quantity)),
+              (acc, ri) =>
+                acc.plus(toDecimal(ri.orderItem?.price ?? 0).mul(effectiveQty.get(ri.id) ?? 0)),
               toDecimal(0)
             )
           );
@@ -1157,7 +1261,7 @@ export class ReturnsService {
         // Restore stock exactly once inside the same transaction.
         for (const ri of freshReturn.returnItems) {
           const itemId = ri.orderItem?.itemId;
-          const qty = ri.quantity || 0;
+          const qty = effectiveQty.get(ri.id) ?? 0;
           if (!itemId || qty <= 0) continue;
           const restored = await tx.supplierListing.updateMany({
             where: { itemId, supplierId: freshReturn.traderId },
@@ -1549,11 +1653,15 @@ export class ReturnsService {
       refundReference,
       exchangeOrder,
       order,
+      user,
       ...rest
     } = returnRequest;
 
     return {
       ...rest,
+      // The customer as a supplier may see them: a name, never their email or
+      // phone (the platform coordinates return pickup).
+      user: user ? { id: user.id, name: user.name } : user,
       order: order
         ? {
             id: order.id,
@@ -1562,7 +1670,7 @@ export class ReturnsService {
             paymentMethod: order.paymentMethod,
             shippingAddress: order.shippingAddress,
             createdAt: order.createdAt,
-            ...(order.user ? { user: order.user } : {}),
+            ...(order.user ? { user: { id: order.user.id, name: order.user.name } } : {}),
             orderItems: (order.orderItems || [])
               .filter((oi: any) => ownOrderItemIds.has(oi.id))
               .map((oi: any) => this.toTraderOrderItem(oi)),
@@ -1709,6 +1817,7 @@ export class ReturnsService {
     // Check if user is a customer (not admin or trader)
     let isCustomer = false;
     let isTrader = false;
+    let isAdmin = false;
     let traderId: string | null = null;
     if (userId) {
       const user = await this.prisma.user.findUnique({
@@ -1716,6 +1825,7 @@ export class ReturnsService {
         select: { role: true },
       });
       isCustomer = user?.role === "CUSTOMER";
+      isAdmin = user?.role === "ADMIN";
       isTrader = user?.role === "TRADER";
       
       if (isTrader) {
@@ -1880,8 +1990,8 @@ export class ReturnsService {
       if (isTrader) {
         return this.toTraderView(returnRequest, subOrder);
       }
-      // Sanitize for customers
-      return isCustomer ? this.sanitizeReturnForClient(result) : result;
+      // Default-deny: only an admin gets the unsanitized row.
+      return isAdmin ? result : this.sanitizeReturnForClient(result);
     }
 
     // For non-grouped returns, also find suborder for traders
@@ -1914,8 +2024,8 @@ export class ReturnsService {
       return this.toTraderView(returnRequest, subOrder);
     }
 
-    // Sanitize for customers
-    return isCustomer ? this.sanitizeReturnForClient(result) : result;
+    // Default-deny: only an admin gets the unsanitized row.
+    return isAdmin ? result : this.sanitizeReturnForClient(result);
   }
 
   /**

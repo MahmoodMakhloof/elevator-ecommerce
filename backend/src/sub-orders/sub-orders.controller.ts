@@ -19,6 +19,7 @@ import { AssignSubOrderDto } from "./dto/assign-suborder.dto";
 import {
   AdminSubOrderStatusDto,
   ReassignSubOrderDto,
+  ReviewCustomerFaultDto,
   UnassignSubOrderDto,
 } from "./dto/admin-sub-order.dto";
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
@@ -252,8 +253,23 @@ export class SubOrdersController {
       id,
       traderId,
       dto.reason,
-      dto.notes
+      dto.notes,
+      { reportedByAdmin: user.role === "ADMIN" }
     );
+  }
+
+  @Post(":id/delivery-failure/review")
+  @Roles("ADMIN")
+  @ApiOperation({
+    summary:
+      "Confirm or dismiss a supplier-reported customer-fault delivery failure (admin only)",
+  })
+  async reviewCustomerFaultPenalty(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ReviewCustomerFaultDto,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.reviewCustomerFaultPenalty(id, user.id, dto.action, dto.note);
   }
 
   @Post(":id/reschedule")

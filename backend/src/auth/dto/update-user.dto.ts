@@ -16,5 +16,13 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Required when `email` changes to a different address',
+  })
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
 }
 

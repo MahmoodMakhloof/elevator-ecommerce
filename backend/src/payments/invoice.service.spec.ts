@@ -84,10 +84,61 @@ describe('InvoiceService', () => {
       prisma.invoice.findUnique.mockResolvedValue(inv);
       await expect(
         service.getInvoice('inv-1', { userId: 'owner', role: 'CUSTOMER' }),
-      ).resolves.toBe(inv);
+      ).resolves.toEqual(inv);
       await expect(
         service.getInvoice('inv-1', { userId: 'someone-else', role: 'ADMIN' }),
       ).resolves.toBe(inv);
+    });
+  });
+
+  describe('getInvoice — customer-safe payload', () => {
+    const inv = () => ({
+      id: 'inv-1',
+      userId: 'owner',
+      subOrder: { traderId: 'tr-1' },
+      order: {
+        userId: 'owner',
+        traderId: 'tr-1',
+        internalSupplierPrice: 80,
+        adminMargin: 20,
+        orderItems: [
+          {
+            id: 'oi-1',
+            price: 100,
+            internalSupplierPrice: 80,
+            adminMargin: 20,
+            reservedSupplierId: 'sup-1',
+            item: { id: 'it-1', name: 'Rope' },
+          },
+        ],
+      },
+    });
+
+    it('strips supplier identity and internal costs for the owning customer', async () => {
+      prisma.invoice.findUnique.mockResolvedValue(inv());
+      const res: any = await service.getInvoice('inv-1', {
+        userId: 'owner',
+        role: 'CUSTOMER',
+      });
+      const json = JSON.stringify(res);
+      for (const key of [
+        'traderId',
+        'internalSupplierPrice',
+        'adminMargin',
+        'reservedSupplierId',
+      ]) {
+        expect(json).not.toContain(key);
+      }
+      expect(res.order.orderItems[0].price).toBe(100);
+    });
+
+    it('keeps the internal fields for an ADMIN', async () => {
+      prisma.invoice.findUnique.mockResolvedValue(inv());
+      const res: any = await service.getInvoice('inv-1', {
+        userId: 'a',
+        role: 'ADMIN',
+      });
+      expect(res.order.orderItems[0].adminMargin).toBe(20);
     });
   });
 

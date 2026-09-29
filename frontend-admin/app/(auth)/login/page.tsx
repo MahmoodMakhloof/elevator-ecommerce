@@ -50,7 +50,7 @@ export default function LoginPage() {
 
       if (loggedInUser?.role !== "ADMIN") {
         toast.error("هذه اللوحة متاحة للمسؤولين فقط");
-        useAuthStore.getState().logout();
+        void useAuthStore.getState().logout();
         return;
       }
 

@@ -7,8 +7,10 @@ import {
   UseGuards,
   ParseUUIDPipe,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -17,6 +19,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionInvoiceStatus } from '@prisma/client';
+import { clampQueryInt } from './query-limit.util';
 
 @Controller('trader/commissions')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -82,6 +85,8 @@ export class TraderCommissionController {
    * Download invoice PDF
    */
   @Get('invoices/:id/pdf')
+  // Each call spins up a headless-Chromium render; cap it per client.
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   async downloadInvoicePDF(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
@@ -121,16 +126,19 @@ export class TraderCommissionController {
     const traderId = await this.getTraderIdFromUser(user.id);
 
     if (year && month) {
-      return this.traderLedgerService.getLedgerForTrader(
-        traderId,
-        parseInt(year),
-        parseInt(month)
-      );
+      const y = parseInt(year, 10);
+      const m = parseInt(month, 10);
+      if (!Number.isFinite(y) || !Number.isFinite(m) || y < 2000 || y > 2100 || m < 0 || m > 12) {
+        throw new BadRequestException('Invalid year/month');
+      }
+      return this.traderLedgerService.getLedgerForTrader(traderId, y, m);
     }
 
+    // Every row is rebuilt from the ledger chain, so the window is capped at
+    // two years of months.
     return this.traderLedgerService.getLedgerHistory(
       traderId,
-      limit ? parseInt(limit) : undefined
+      clampQueryInt(limit, 12, 1, 24)
     );
   }
 
@@ -157,8 +165,8 @@ export class TraderCommissionController {
     const traderId = await this.getTraderIdFromUser(user.id);
     return this.traderLedgerService.getTraderStatement(
       traderId,
-      page ? parseInt(page, 10) : 1,
-      limit ? parseInt(limit, 10) : 50
+      clampQueryInt(page, 1, 1, 100000),
+      clampQueryInt(limit, 50, 1, 200)
     );
   }
 

@@ -64,7 +64,7 @@ describe('Wallet (e2e)', () => {
     await http()
       .post(`${P}/wallet/topups/${topupId}/receipt`)
       .set(auth(customer))
-      .send({ proofImageUrl: 'https://img/r.png' })
+      .send({ proofImageUrl: 'https://api.montralift.com/api/v1/files/receipts/1700000000000-ab.png' })
       .expect(201);
 
     // A customer cannot confirm; only FINANCE/ADMIN.
@@ -99,7 +99,7 @@ describe('Wallet (e2e)', () => {
     await http()
       .post(`${P}/wallet/topups/${id}/receipt`)
       .set(auth(customer))
-      .send({ proofImageUrl: 'https://img/double.png' })
+      .send({ proofImageUrl: 'https://api.montralift.com/api/v1/files/receipts/1700000000001-abab.png' })
       .expect(201);
 
     await http().post(`${P}/admin/wallet/topups/${id}/confirm`).set(auth(finance)).expect(201);
@@ -161,7 +161,7 @@ describe('Wallet (e2e)', () => {
     await http()
       .post(`${P}/wallet/topups/${create.body.topup.id}/receipt`)
       .set(auth(other))
-      .send({ proofImageUrl: 'https://img/x.png' })
+      .send({ proofImageUrl: 'https://api.montralift.com/api/v1/files/receipts/1700000000002-ababab.png' })
       .expect(403);
   });
 
@@ -175,7 +175,7 @@ describe('Wallet (e2e)', () => {
     await http()
       .post(`${P}/wallet/topups/${id}/receipt`)
       .set(auth(other))
-      .send({ proofImageUrl: 'https://img/y.png' })
+      .send({ proofImageUrl: 'https://api.montralift.com/api/v1/files/receipts/1700000000003-abababab.png' })
       .expect(201);
     const rejected = await http()
       .post(`${P}/admin/wallet/topups/${id}/reject`)

@@ -1,19 +1,38 @@
 "use client";
 
+import axios from "axios";
 import { create } from "zustand";
 import { User, AuthResponse } from "../types";
 import { apiClient } from "@/lib/api/client";
-import { removeTokenCookie } from "@/lib/auth-cookie";
 
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
+  /**
+   * Clears the local session immediately, then waits for the server to end
+   * it. Resolves false when the server could not confirm (network error,
+   * 5xx): the httpOnly session cookie may still be live, so callers should
+   * tell the user. A 401 counts as success — there was no session to end.
+   */
+  logout: () => Promise<boolean>;
   checkAuth: () => Promise<void>;
   isAdmin: () => boolean;
   isSuperAdmin: () => boolean;
+}
+
+/**
+ * Ask the API to end the session. True when it did, or when there was no
+ * session to end (401); false when the answer never came back usable.
+ */
+async function endServerSession(): Promise<boolean> {
+  try {
+    await apiClient.logout();
+    return true;
+  } catch (err) {
+    return axios.isAxiosError(err) && err.response?.status === 401;
+  }
 }
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
@@ -53,13 +72,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  logout: () => {
-    removeTokenCookie();
+  logout: async () => {
     set({
       user: null,
       isAuthenticated: false,
     });
-    apiClient.logout().catch(() => undefined);
+    // The httpOnly session cookie lives on the API host; only the server can
+    // clear it, so wait for the answer instead of firing and forgetting.
+    return endServerSession();
   },
 
   checkAuth: async () => {
@@ -70,7 +90,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         isAuthenticated: true,
       });
     } catch (error) {
-      removeTokenCookie();
       set({
         user: null,
         isAuthenticated: false,

@@ -44,9 +44,9 @@ Your domain registrar/DNS provider might still point to the wrong server IP.
 ```bash
 dig montralifts.com +short
 ```
-Should return: `158.220.116.112`
+Should return: `<VPS_IP>`
 
-**Fix:** Update DNS A records to point to `158.220.116.112`
+**Fix:** Update DNS A records to point to `<VPS_IP>`
 
 ---
 
@@ -144,7 +144,7 @@ Three new scripts to help diagnose the issue:
 ```bash
 # From your LOCAL machine (not the server):
 dig montralifts.com +short
-# Should show: 158.220.116.112
+# Should show: <VPS_IP>
 ```
 
 ### Option 2: Clear CloudFlare

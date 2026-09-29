@@ -25,9 +25,17 @@ describe('Health (e2e)', () => {
 
   it('GET /api/v1/health -> 200 without auth', async () => {
     const res = await http().get(`${P}/health`).expect(200);
-    expect(res.body.status).toBe('ok');
-    expect(typeof res.body.timestamp).toBe('string');
-    expect(typeof res.body.uptime).toBe('number');
+    // Liveness only: no uptime / NODE_ENV reconnaissance.
+    expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  it('GET /api/v1/health/readiness -> public ok/degraded without naming config', async () => {
+    const res = await http().get(`${P}/health/readiness`).expect(200);
+    expect(Object.keys(res.body)).toEqual(['status']);
+  });
+
+  it('GET /api/v1/health/readiness/details -> 401 anonymously', async () => {
+    await http().get(`${P}/health/readiness/details`).expect(401);
   });
 
   it('GET /api/v1/api/v1/health -> 200 (double-prefixed legacy route)', async () => {

@@ -1,4 +1,5 @@
-import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, MaxLength, Matches } from 'class-validator';
+import { RECEIPT_URL, RECEIPT_URL_MESSAGE } from '../../upload/files-receipt-url';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** Customer submits proof of their deposit transfer to the platform account. */
@@ -6,6 +7,8 @@ export class SubmitDepositReceiptDto {
   @ApiProperty({ description: 'URL of the uploaded transfer receipt image (from /upload/image)' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500)
+  @Matches(RECEIPT_URL, { message: RECEIPT_URL_MESSAGE })
   receiptUrl: string;
 
   @ApiProperty({ description: 'Bank / InstaPay transfer reference number' })

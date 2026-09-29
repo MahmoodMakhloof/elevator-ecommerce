@@ -21,8 +21,11 @@ import {
  * Access tokens are fixed-lifetime and there is no refresh token, so without
  * this every dashboard silently expired mid-use and dumped the user on /login.
  * Any successful authenticated request re-issues the cookie once the token is
- * past the halfway mark of its life, which means an active session never
- * expires and an abandoned one still dies on schedule.
+ * past the halfway mark of its life, so an active session stays alive and an
+ * abandoned one still dies on schedule. Renewal is capped: the original login
+ * time (`oiat`) is carried through every renewal, and once the session is
+ * older than MAX_SESSION_AGE_MS it is no longer renewed — a stolen cookie
+ * cannot be kept alive forever just by using it.
  *
  * It also migrates sessions that predate per-dashboard cookies onto the cookie
  * their app now reads, so an admin who was signed in across the deploy is not
@@ -32,6 +35,9 @@ import {
 export class SessionRefreshInterceptor implements NestInterceptor {
   /** Renew once less than this share of the token's life is left. */
   private static readonly RENEW_BELOW = 0.5;
+
+  /** Absolute cap on a session's age, measured from the original login. */
+  static readonly MAX_SESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
   constructor(private readonly jwtService: JwtService) {}
 
@@ -74,6 +80,13 @@ export class SessionRefreshInterceptor implements NestInterceptor {
 
     if (!isStale && !isOnWrongCookie) return;
 
+    // Tokens minted before `oiat` existed are treated as starting now.
+    const nowSec = Math.floor(Date.now() / 1000);
+    const oiat = typeof payload.oiat === 'number' ? payload.oiat : nowSec;
+    if ((nowSec - oiat) * 1000 >= SessionRefreshInterceptor.MAX_SESSION_AGE_MS) {
+      return;
+    }
+
     setSessionCookie(
       req,
       res,
@@ -82,6 +95,7 @@ export class SessionRefreshInterceptor implements NestInterceptor {
         email: payload.email,
         role: payload.role,
         tokenVersion: payload.tokenVersion ?? 0,
+        oiat,
       }),
     );
   }

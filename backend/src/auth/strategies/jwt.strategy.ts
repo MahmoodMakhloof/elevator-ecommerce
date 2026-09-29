@@ -35,6 +35,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException();
     }
 
+    // Suppliers and cabin manufacturers share TraderProfile. An admin
+    // deactivating the profile (not the user row) must lock them out at once;
+    // otherwise a deactivated supplier keeps a working session until expiry.
+    if (user.traderProfile && user.traderProfile.isActive === false) {
+      throw new UnauthorizedException('Account deactivated');
+    }
+
     if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
       throw new UnauthorizedException('Token revoked');
     }

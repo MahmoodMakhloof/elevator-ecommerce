@@ -1,5 +1,11 @@
 # Test Credentials
 
+> **WARNING: never use these in production.** The seeded `Admin@123` admin (and
+> every other password below) is a public, well-known default for local
+> development only. Production must never be seeded with it; if it ever was,
+> change that account's password immediately (see `USER_ACTIONS.md`, security
+> audit 2026-09-25).
+
 ## ✅ All Systems Working
 
 Backend is now fully operational with all CORS issues resolved and user authentication working.
@@ -87,7 +93,7 @@ CORS_ORIGINS="https://montralifts.com,https://admin.montralifts.com,https://trad
 
 **Solution:** Updated database with correct bcrypt hash:
 ```bash
-docker exec elevator-mysql mysql -u elevator -p'fdsajkl;' elevator-marketplace-db -e \
+docker exec elevator-mysql mysql -u elevator -p"${MYSQL_PASSWORD:?set MYSQL_PASSWORD}" elevator-marketplace-db -e \
   "UPDATE users SET password = '\$2b\$10\$96nWI.X2/oktM/x93rHAeuxO2RvMRUDj51p.YH2563sSKuyKOA0Pm' WHERE email = 'admin@montralifts.com';"
 ```
 

@@ -186,3 +186,55 @@ describe('ShippingCostService.calculateShippingCost', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+/**
+ * GET /shipping/order/:id and /shipping/suborder/:id used to answer anyone
+ * with a token. Only ADMIN, the owning customer or the assigned supplier may
+ * read them; everyone else gets a 404.
+ */
+describe('ShippingCostService.assertShippingAccess', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let service: ShippingCostService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['order', 'subOrder', 'traderProfile']);
+    service = new ShippingCostService(prisma as any, {} as any);
+    prisma.order.findUnique.mockResolvedValue({
+      userId: 'cust-1',
+      subOrders: [{ traderId: 'trader-1' }],
+    });
+    prisma.subOrder.findUnique.mockResolvedValue({
+      traderId: 'trader-1',
+      order: { userId: 'cust-1' },
+    });
+    prisma.traderProfile.findUnique.mockImplementation(async ({ where }: any) =>
+      where.userId === 'trader-user-1' ? { id: 'trader-1' } : { id: 'trader-9' },
+    );
+  });
+
+  it.each([
+    ['order', { orderId: 'o-1' }],
+    ['sub-order', { subOrderId: 'so-1' }],
+  ])('allows admin, owner and assigned supplier on an %s', async (_label, target) => {
+    await expect(service.assertShippingAccess(target, { id: 'a', role: 'ADMIN' })).resolves.toBeUndefined();
+    await expect(service.assertShippingAccess(target, { id: 'cust-1', role: 'CUSTOMER' })).resolves.toBeUndefined();
+    await expect(
+      service.assertShippingAccess(target, { id: 'trader-user-1', role: 'TRADER' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['order', { orderId: 'o-1' }],
+    ['sub-order', { subOrderId: 'so-1' }],
+  ])('404s another customer, another supplier and unknown roles on an %s', async (_label, target) => {
+    await expect(
+      service.assertShippingAccess(target, { id: 'cust-2', role: 'CUSTOMER' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.assertShippingAccess(target, { id: 'trader-user-9', role: 'TRADER' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.assertShippingAccess(target, { id: 'x', role: 'SUPPORT' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

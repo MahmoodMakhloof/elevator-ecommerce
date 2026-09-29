@@ -647,7 +647,13 @@ export class ProjectOrdersService {
       await this.commissionService.accrueProjectOrderCommission(projectOrderId);
 
       // Update paymentStatus to PAID for COD orders when delivered
-      // This ensures revenue is counted in analytics
+      // This ensures revenue is counted in analytics.
+      //
+      // Only COD: the supplier marks DELIVERED themselves, so on any other
+      // method that mark is not evidence the customer paid — PAID there comes
+      // from finance, never from a supplier's self-report. Project-order
+      // accrual books dues the supplier owes (ACCRUED), never a payable the
+      // platform owes the supplier, so this mark cannot release money either.
       if (projectOrder?.paymentMethod === 'CASH_ON_DELIVERY' && projectOrder.paymentStatus !== 'PAID') {
         await this.prisma.projectOrder.update({
           where: { id: projectOrderId },

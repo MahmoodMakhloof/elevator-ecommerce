@@ -2,7 +2,7 @@
 # Data lives on tmpfs: fast and wiped on container stop.
 services:
   mysql-test:
-    image: mysql:8.0
+    image: mysql:8.0.46
     container_name: montra-mysql-test
     ports:
       - "127.0.0.1:3307:3306"
@@ -19,7 +19,7 @@ services:
       retries: 30
 
   redis-test:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine3.21
     container_name: montra-redis-test
     ports:
       - "127.0.0.1:6380:6379"

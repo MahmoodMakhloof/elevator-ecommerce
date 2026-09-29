@@ -1,15 +1,17 @@
-import { IsNumber, IsString, IsOptional, Min, Max } from "class-validator";
+import { IsNumber, IsString, IsOptional, Min, Max, MaxLength, IsInt } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class CreateReviewDto {
   @ApiProperty({ example: "order-id", required: false })
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   orderId?: string;
 
   @ApiProperty({ example: "item-id", required: false })
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   itemId?: string;
 
   // No traderId. The customer rates "Montra", never a specific supplier —
@@ -21,6 +23,7 @@ export class CreateReviewDto {
 
   @ApiProperty({ example: 5, minimum: 1, maximum: 5 })
   @IsNumber()
+  @IsInt()
   @Min(1)
   @Max(5)
   rating: number;
@@ -28,5 +31,6 @@ export class CreateReviewDto {
   @ApiProperty({ example: "Great item!", required: false })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   comment?: string;
 }

@@ -1,22 +1,31 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Don't advertise the framework in an `X-Powered-By` response header.
+  poweredByHeader: false,
   // Disable standalone mode in development for faster hot reload
   ...(process.env.NODE_ENV === "production" && { output: "standalone" }),
   images: {
     remotePatterns: [
-      {
-        protocol: "http",
-        hostname: "localhost",
-        port: "4422",
-        pathname: "/uploads/**",
-      },
-      {
-        protocol: "http",
-        hostname: "127.0.0.1",
-        port: "4422",
-        pathname: "/uploads/**",
-      },
+      // Local backend uploads are only reachable in development. Allowing
+      // loopback hosts in production would let the image optimiser be
+      // pointed at the container's own network.
+      ...(process.env.NODE_ENV !== "production"
+        ? ([
+            {
+              protocol: "http",
+              hostname: "localhost",
+              port: "4422",
+              pathname: "/uploads/**",
+            },
+            {
+              protocol: "http",
+              hostname: "127.0.0.1",
+              port: "4422",
+              pathname: "/uploads/**",
+            },
+          ] as const)
+        : []),
       {
         protocol: "https",
         hostname: "api.montralift.com",

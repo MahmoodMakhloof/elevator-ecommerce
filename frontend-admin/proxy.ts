@@ -23,7 +23,7 @@ const decodeBase64 = (value: string) => {
   return Buffer.from(value, "base64").toString("utf-8");
 };
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (!USERNAME || !PASSWORD) {
     // Fail closed in production: an unconfigured gate must not silently
     // expose the admin panel. Locally the gate is simply disabled.

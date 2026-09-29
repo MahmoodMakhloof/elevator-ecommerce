@@ -1,6 +1,6 @@
 #!/bin/bash
 # Quick fix script to run on VPS
-# Run this: ssh root@158.220.116.112 'bash -s' < fix-vps-now.sh
+# Run this: ssh root@<VPS_IP> 'bash -s' < fix-vps-now.sh
 
 set -e
 

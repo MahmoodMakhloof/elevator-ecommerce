@@ -19,6 +19,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
+import { assertNotProductionSeed } from './seed-guard';
 
 const MARKUP = 1.12; // platform margin: client price = supplierPrice * 1.12
 const round = (n: number) => Math.round(n);
@@ -84,6 +85,11 @@ async function ensureCustomers(prisma: PrismaClient) {
 type Listing = { id: string; itemId: string; supplierPrice: number; item: { id: string; name: string } };
 
 export async function seedFinancials(prisma: PrismaClient) {
+  assertNotProductionSeed(
+    'prisma/seed-financials.ts',
+    'deletes all orders, invoices, commission records and ledger entries, and creates demo customers with a known password',
+  );
+
   console.log("💰 Seeding orders, invoices, returns & commission ledger...\n");
   await clean(prisma);
 

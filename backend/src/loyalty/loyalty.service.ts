@@ -1,4 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { ConflictException, Injectable, Logger } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { Decimal, DecimalLike, max, min, round2, toDecimal } from "../common/money.util";
 
@@ -115,10 +116,13 @@ export class LoyaltyService {
   }
 
   /** Loyalty discount already granted this calendar month (cancelled orders don't count). */
-  private async monthlyDiscountUsed(userId: string): Promise<number> {
+  private async monthlyDiscountUsed(
+    userId: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma
+  ): Promise<number> {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const agg = await this.prisma.order.aggregate({
+    const agg = await client.order.aggregate({
       where: {
         userId,
         createdAt: { gte: monthStart },
@@ -230,5 +234,36 @@ export class LoyaltyService {
       );
     }
     return { tier, discount: round2(discount).toNumber() };
+  }
+
+  /**
+   * Re-check the monthly cap inside the order-placement transaction.
+   *
+   * computeOrderDiscount runs before the transaction, so two checkouts placed
+   * at the same moment each read the same "used this month" figure and could
+   * together spend past the cap. Call this inside the transaction that creates
+   * the order, BEFORE the order row is written: it locks the customer's user
+   * row (FOR UPDATE), so concurrent checkouts by the same customer serialize
+   * here, and the second one re-reads a total that already includes the first
+   * order once it commits. Throws 409 when the discount no longer fits — the
+   * item prices were already built around it, so it cannot be shrunk here.
+   */
+  async assertMonthlyCapInTx(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    discount: DecimalLike
+  ): Promise<void> {
+    const amount = toDecimal(discount);
+    if (amount.lte(0)) return;
+    const config = await this.getConfig();
+    if (!config.enabled || config.monthlyCap <= 0) return;
+
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+    const used = await this.monthlyDiscountUsed(userId, tx);
+    if (amount.gt(max(0, config.monthlyCap - used))) {
+      throw new ConflictException(
+        "Your monthly loyalty discount changed while you were checking out. Please review your order and try again."
+      );
+    }
   }
 }

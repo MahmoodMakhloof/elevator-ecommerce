@@ -59,7 +59,7 @@ export default function LoginPage() {
 
       // canUsePortal, not a TRADER check: cabin factories sign in here too.
       if (!canUsePortal(user?.role)) {
-        useAuthStore.getState().logout();
+        void useAuthStore.getState().logout();
         setError(t.auth.login.onlyTraders);
         return;
       }

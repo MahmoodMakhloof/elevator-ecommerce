@@ -6,6 +6,7 @@ import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { configureApp } from "./common/configure-app";
+import { originCheckMiddleware } from "./common/origin-check.middleware";
 
 // Use require for compression to handle CommonJS module
 const compression = require("compression");
@@ -17,7 +18,14 @@ async function bootstrap() {
     // body) so the WhatsApp webhook can verify WAHA's HMAC. Parsing and the
     // default size limits are unchanged.
     rawBody: true,
+    // Only JSON (and multipart via multer) is accepted. Nothing posts
+    // urlencoded forms, and dropping that parser removes the classic
+    // "simple request" CSRF body type entirely.
+    bodyParser: false,
   });
+  // Re-register JSON parsing (same defaults as Nest's built-in; rawBody is
+  // honoured from the option above).
+  app.useBodyParser("json");
 
   // Security
   app.use(
@@ -127,8 +135,16 @@ async function bootstrap() {
     optionsSuccessStatus: 204,
   });
 
-  // Global prefix, validation pipe, exception filter (shared with e2e factory)
+  // Global prefix, validation pipe, exception filter, trust proxy (shared
+  // with the e2e factory)
   configureApp(app);
+
+  // CSRF defence in depth: cookie-authenticated writes must come from an
+  // allow-listed Origin/Referer. Runs after cookie-parser (configureApp).
+  // In "*" mode credentials are disabled, so there is nothing to protect.
+  if (!allowAllOrigins) {
+    app.use(originCheckMiddleware(allowedOrigins));
+  }
 
   // Swagger Documentation
   // SECURITY: Don't expose the full API surface in production by default. Enable

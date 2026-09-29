@@ -123,4 +123,36 @@ describe("LoyaltyService", () => {
       expect(r.discount).toBe(0);
     });
   });
+
+  describe("assertMonthlyCapInTx — concurrent checkouts", () => {
+    const tx = () => ({
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      order: { aggregate: jest.fn() },
+    });
+
+    it("locks the user row and passes when the discount still fits", async () => {
+      const t = tx();
+      t.order.aggregate.mockResolvedValue({ _sum: { loyaltyDiscount: 4000 } });
+      await expect(service.assertMonthlyCapInTx(t as any, "u1", 1000)).resolves.toBeUndefined();
+      expect(t.$queryRaw).toHaveBeenCalledTimes(1);
+      // The re-read goes through the transaction client, not the pool.
+      expect(t.order.aggregate).toHaveBeenCalled();
+      expect(prisma.order.aggregate).not.toHaveBeenCalled();
+    });
+
+    it("409s when a concurrent order already used the rest of the cap", async () => {
+      const t = tx();
+      // Default cap 5000; another checkout committed 4500 in the meantime.
+      t.order.aggregate.mockResolvedValue({ _sum: { loyaltyDiscount: 4500 } });
+      await expect(service.assertMonthlyCapInTx(t as any, "u1", 1000)).rejects.toThrow(
+        /monthly loyalty discount/
+      );
+    });
+
+    it("is a no-op for an order with no discount", async () => {
+      const t = tx();
+      await service.assertMonthlyCapInTx(t as any, "u1", 0);
+      expect(t.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
 });

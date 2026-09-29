@@ -43,3 +43,19 @@ export class AdminSubOrderStatusDto {
   @IsIn(["SMALL", "MEDIUM", "LARGE", "VERY_LARGE"])
   shippingClass?: string;
 }
+
+/**
+ * Admin decision on a supplier-reported customer-fault delivery failure:
+ * CONFIRM applies the wallet penalty + trust event, DISMISS drops it.
+ */
+export class ReviewCustomerFaultDto {
+  @ApiProperty({ enum: ["CONFIRM", "DISMISS"] })
+  @IsIn(["CONFIRM", "DISMISS"])
+  action: "CONFIRM" | "DISMISS";
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}

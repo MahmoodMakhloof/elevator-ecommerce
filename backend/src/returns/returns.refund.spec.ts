@@ -47,7 +47,7 @@ describe("ReturnsService customer refund", () => {
         id: "ri-1",
         orderItemId: "oi-1",
         quantity: 2,
-        orderItem: { id: "oi-1", itemId: "item-1", price: 100 },
+        orderItem: { id: "oi-1", itemId: "item-1", price: 100, quantity: 5 },
       },
     ],
   };
@@ -67,6 +67,7 @@ describe("ReturnsService customer refund", () => {
       customerWallet: {
         upsert: jest.fn().mockResolvedValue({ id: "wallet-1", userId: returnRow.userId }),
       },
+      returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn(),
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
     };

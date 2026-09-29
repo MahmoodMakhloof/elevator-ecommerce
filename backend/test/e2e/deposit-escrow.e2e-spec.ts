@@ -107,7 +107,7 @@ describe('Deposit escrow (e2e)', () => {
     http()
       .post(`${P}/cabin/orders/${orderId}/deposit-receipt`)
       .set(auth(actor))
-      .send({ receiptUrl: 'http://x/receipt.png', reference: 'TRX-IN-1' });
+      .send({ receiptUrl: 'https://api.montralift.com/api/v1/files/receipts/1700000000100-cafe01.png', reference: 'TRX-IN-1' });
 
   const adminConfirm = (orderId: string) =>
     http().patch(`${P}/admin/cabin/orders/${orderId}/confirm-deposit`).set(auth(admin));
@@ -136,6 +136,10 @@ describe('Deposit escrow (e2e)', () => {
     const submitted = (await submitReceipt(order.id).expect(201)).body;
     expect(submitted.depositStatus).toBe('RECEIPT_SUBMITTED');
     expect(submitted.depositReference).toBe('TRX-IN-1');
+    // The response is the customer view: no factory chain or internal costs.
+    for (const key of ['chainSnapshot', 'manufacturerPrice', 'platformMarkup', 'commissionRate', 'assignmentState']) {
+      expect(submitted).not.toHaveProperty(key);
+    }
 
     const confirmed = (await adminConfirm(order.id).expect(200)).body;
     expect(confirmed.depositStatus).toBe('CONFIRMED');
@@ -145,6 +149,15 @@ describe('Deposit escrow (e2e)', () => {
     expect(txns[0].type).toBe('RECEIVED');
     expect(toNumber(txns[0].amount)).toBe(order.depositAmount);
     expect(txns[0].reference).toBe('TRX-IN-1');
+  });
+
+  it('rejects a receipt URL that is not one of our uploaded receipts', async () => {
+    const order = await makeOrder();
+    await http()
+      .post(`${P}/cabin/orders/${order.id}/deposit-receipt`)
+      .set(auth(customer))
+      .send({ receiptUrl: 'https://evil.example/receipt.png', reference: 'TRX-IN-1' })
+      .expect(400);
   });
 
   it('manufacturing is gated on a confirmed deposit — nobody is even offered the job', async () => {

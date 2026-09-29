@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Don't advertise the framework in an `X-Powered-By` response header.
+  poweredByHeader: false,
   // Disable standalone mode in development for faster hot reload
   ...(process.env.NODE_ENV === "production" && { output: "standalone" }),
   experimental: {
@@ -8,32 +10,34 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: "http",
-        hostname: "localhost",
-        port: "4422",
-        pathname: "/uploads/**",
-      },
-      {
-        protocol: "http",
-        hostname: "127.0.0.1",
-        port: "4422",
-        pathname: "/uploads/**",
-      },
+      // Local backend uploads are only reachable in development. Allowing
+      // loopback hosts in production would let the image optimiser be
+      // pointed at the container's own network.
+      ...(process.env.NODE_ENV !== "production"
+        ? ([
+            {
+              protocol: "http",
+              hostname: "localhost",
+              port: "4422",
+              pathname: "/uploads/**",
+            },
+            {
+              protocol: "http",
+              hostname: "127.0.0.1",
+              port: "4422",
+              pathname: "/uploads/**",
+            },
+          ] as const)
+        : []),
       {
         protocol: "https",
         hostname: "api.montralift.com",
         pathname: "/uploads/**",
       },
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-        pathname: "/**",
-      },
     ],
     /**
      * Optimisation ON. It was disabled, so 1,282 supplier-scraped photos were
-     * served at full size with no AVIF/WebP conversion, no responsive srcset
+     * served at full size with no WebP conversion, no responsive srcset
      * and no intrinsic sizing — the single largest Core Web Vitals cost on the
      * catalogue.
      *
@@ -53,7 +57,10 @@ const nextConfig: NextConfig = {
     // (no container runtime available), so ops keeps a one-flag way out if
     // the optimiser misbehaves on the VPS.
     unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === "true",
-    formats: ["image/avif", "image/webp"],
+    // WebP only. AVIF encoding was the attack surface of GHSA-2xp9-vwfh-vxw4
+    // (unauthenticated RCE in the image optimiser); the patched Next.js fixes
+    // it, and dropping AVIF keeps that code path unreachable regardless.
+    formats: ["image/webp"],
     deviceSizes: [640, 828, 1080, 1920],
     imageSizes: [96, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days
