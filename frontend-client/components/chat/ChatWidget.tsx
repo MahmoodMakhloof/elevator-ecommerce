@@ -7,13 +7,15 @@ import { PartCard } from "./PartCard";
 import { useCartStore } from "@/lib/store/cart.store";
 import type { ChatTurn, ChatPart, ChatAction } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
-import { EMPTY_CHAT_MEMORY, nextMemory, sendStart, type ChatMemory } from "@/lib/chat/memory";
+import { EMPTY_CHAT_MEMORY, nextMemory, sendableTurns, sendStart, type ChatMemory } from "@/lib/chat/memory";
 import { downscaleImage } from "@/lib/chat/image";
 
 interface DisplayMessage extends ChatTurn {
   parts?: ChatPart[];
   actions?: ChatAction[];
   imagePreview?: string;
+  /** Client-only failure bubble; never sent to the server. */
+  isError?: true;
 }
 
 export function ChatWidget() {
@@ -36,7 +38,7 @@ export function ChatWidget() {
   const send = async () => {
     const text = input.trim();
     if (!text || loading) return;
-    const all: ChatTurn[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text }];
+    const all: ChatTurn[] = [...sendableTurns(messages), { role: "user", text }];
     // Turns the server's summary already covers are not sent again.
     const sentFrom = sendStart(all.length, memory);
     setMessages((prev) => [...prev, { role: "user", text }]);
@@ -48,7 +50,7 @@ export function ChatWidget() {
       setConversationId(res.conversationId);
       setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
-      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول تاني." }]);
+      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول تاني.", isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -60,7 +62,7 @@ export function ChatWidget() {
     if (!file || loading) return;
     const preview = URL.createObjectURL(file);
     const caption = input.trim();
-    const all: ChatTurn[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text: caption }];
+    const all: ChatTurn[] = [...sendableTurns(messages), { role: "user", text: caption }];
     const sentFrom = sendStart(all.length, memory);
     const history = all.slice(sentFrom, -1);
     setMessages((prev) => [...prev, { role: "user", text: caption || "📷 صورة قطعة", imagePreview: preview }]);
@@ -73,7 +75,7 @@ export function ChatWidget() {
       setConversationId(res.conversationId);
       setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
-      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول تاني." }]);
+      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول تاني.", isError: true }]);
     } finally {
       setLoading(false);
     }

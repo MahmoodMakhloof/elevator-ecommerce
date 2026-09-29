@@ -69,6 +69,27 @@ describe('ChatController.sendImage', () => {
     expect(await summaryFor('ملخص')).toBe('ملخص');
   });
 
+  it('accepts model turns in the image history', async () => {
+    const history = JSON.stringify([{ role: 'user', text: 'a' }, { role: 'model', text: 'b' }]);
+    await controller.sendImage(undefined, file(PNG, 'image/png'), 'x', history);
+    const args = chatService.sendMessage.mock.calls[0][0];
+    expect(args.messages.slice(0, 2)).toEqual([{ role: 'user', text: 'a' }, { role: 'model', text: 'b' }]);
+  });
+
+  it('rejects an unknown role in the image history', async () => {
+    const history = JSON.stringify([{ role: 'system', text: 'a' }]);
+    await expect(
+      controller.sendImage(undefined, file(PNG, 'image/png'), 'x', history),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects more than 50 history turns', async () => {
+    const history = JSON.stringify(Array.from({ length: 51 }, () => ({ role: 'user', text: 'a' })));
+    await expect(
+      controller.sendImage(undefined, file(PNG, 'image/png'), 'x', history),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rejects recentProducts that are not JSON', async () => {
     await expect(
       controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, undefined, '{nope'),

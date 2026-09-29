@@ -101,7 +101,7 @@ export class ChatController {
       }
     }
 
-    let priorTurns: { role: 'user'; text: string }[] = [];
+    let priorTurns: { role: 'user' | 'model'; text: string }[] = [];
     if (history) {
       try {
         const parsed = JSON.parse(history);
@@ -109,17 +109,18 @@ export class ChatController {
       } catch {
         throw new BadRequestException('history must be valid JSON');
       }
-      // Same contract as ChatMessageDto: only user turns with bounded text may
-      // be replayed, so a client cannot inject model-role turns into the prompt.
+      // Same contract as ChatMessageDto: user/model turns with bounded text.
+      // Model turns are safe to accept: ChatService replaces the history with
+      // the stored record for signed-in users, as it does for the JSON endpoint.
       if (priorTurns.length > 50) {
         throw new BadRequestException('history must contain at most 50 turns');
       }
       for (const turn of priorTurns) {
-        if (!turn || turn.role !== 'user' || typeof turn.text !== 'string' || turn.text.length > 2000) {
-          throw new BadRequestException('history turns must be { role: "user", text: string (max 2000 chars) }');
+        if (!turn || (turn.role !== 'user' && turn.role !== 'model') || typeof turn.text !== 'string' || turn.text.length > 2000) {
+          throw new BadRequestException('history turns must be { role: "user" | "model", text: string (max 2000 chars) }');
         }
       }
-      priorTurns = priorTurns.map((t) => ({ role: 'user', text: t.text }));
+      priorTurns = priorTurns.map((t) => ({ role: t.role, text: t.text }));
     }
 
     const messages = [

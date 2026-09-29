@@ -1,4 +1,4 @@
-import type { ChatResponse, RecentProduct } from './types'
+import type { ChatResponse, ChatTurn, RecentProduct } from './types'
 
 /** Mirrors the backend ChatMessageDto @ArrayMaxSize(50). */
 export const MAX_SENT_TURNS = 50
@@ -32,4 +32,13 @@ export function nextMemory(
     coveredCount: summarized > 0 ? sentFrom + summarized : memory.coveredCount,
     recentProducts: res.recentProducts ?? memory.recentProducts,
   }
+}
+
+/**
+ * The transcript as the server should see it: client-only error bubbles are
+ * dropped BEFORE indexing, so `coveredCount`/`sendStart` always refer to this
+ * filtered sequence.
+ */
+export function sendableTurns(messages: Array<ChatTurn & { isError?: true }>): ChatTurn[] {
+  return messages.filter((m) => !m.isError).map((m) => ({ role: m.role, text: m.text }))
 }
