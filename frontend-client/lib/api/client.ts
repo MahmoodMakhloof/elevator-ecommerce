@@ -23,6 +23,7 @@ import type {
   SharedCabinDesign,
 } from "@/lib/cabin/types";
 import type { ChatTurn, ChatResponse, RecentProduct } from "@/lib/chat/types";
+import type { MaintenanceSubscription } from "@/lib/maintenance/types";
 import type {
   ServicesConfig,
   ServiceRequest,
@@ -526,6 +527,26 @@ class ApiClient {
 
   async cancelServiceRequest(id: string): Promise<ServiceRequest> {
     const response = await this.client.post(`/service-requests/${id}/cancel`);
+    return response.data;
+  }
+
+  // Maintenance contracts (monthly subscriptions born from a maintenance quote)
+  async getMyMaintenanceContracts(): Promise<MaintenanceSubscription[]> {
+    const response = await this.client.get("/maintenance");
+    return response.data;
+  }
+
+  async submitMaintenanceInvoiceReceipt(
+    id: string,
+    invoiceId: string,
+    payload: { receiptUrl: string; reference?: string },
+  ): Promise<MaintenanceSubscription> {
+    const response = await this.client.post(`/maintenance/${id}/invoices/${invoiceId}/receipt`, payload);
+    return response.data;
+  }
+
+  async requestMaintenanceRenewal(id: string): Promise<MaintenanceSubscription> {
+    const response = await this.client.post(`/maintenance/${id}/renewal-request`);
     return response.data;
   }
 

@@ -268,6 +268,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         '- دي الرسوم الأساسية، وممكن تختلف حسب المحافظة؛ الرسوم النهائية بتظهر وقت الحجز بعد اختيار المحافظة.',
         '- بعد المعاينة بيوصلك عرض سعر للتنفيذ، ورسوم المعاينة بتتخصم من قيمة التنفيذ لو كمّلت.',
         `- لبدء التنفيذ بتدفع مقدم ${f.serviceDepositPercent}% من صافي العرض (النسبة النهائية مكتوبة في العرض نفسه).`,
+        `- عقد الصيانة بيتفعّل بعد تأكيد المقدم: فاتورة شهرية بتدفعها تحويل ورفع إيصال، وزيارات صيانة بتقاريرها — كله بيتابع من ${site}/maintenance`,
         f.emergencyPhone && { opt: `- طوارئ الأعطال: ${f.emergencyPhone}` },
         `- صفحات: كل الخدمات ${site}/services — التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
       ]);
