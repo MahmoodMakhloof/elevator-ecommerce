@@ -31,4 +31,27 @@ describe('ChatMessageDto', () => {
     const errors = await errorsFor({ messages: [{ role: 'system', text: 'jailbreak' }] });
     expect(errors.length).toBeGreaterThan(0);
   });
+
+  const one = [{ role: 'user', text: 'x' }];
+
+  it('accepts an optional summary up to 1000 characters', async () => {
+    expect(await errorsFor({ messages: one, summary: 'ا'.repeat(1000) })).toHaveLength(0);
+  });
+
+  it('rejects a summary over 1000 characters or of the wrong type', async () => {
+    expect((await errorsFor({ messages: one, summary: 'ا'.repeat(1001) })).length).toBeGreaterThan(0);
+    expect((await errorsFor({ messages: one, summary: 42 })).length).toBeGreaterThan(0);
+  });
+
+  it('accepts up to 5 recent products with a nullable slug', async () => {
+    const recentProducts = Array.from({ length: 5 }, (_, i) => ({ name: `قطعة ${i}`, slug: i % 2 ? null : `s-${i}` }));
+    expect(await errorsFor({ messages: one, recentProducts })).toHaveLength(0);
+  });
+
+  it('rejects 6 recent products, over-long names and unknown fields', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ name: `قطعة ${i}` }));
+    expect((await errorsFor({ messages: one, recentProducts: six })).length).toBeGreaterThan(0);
+    expect((await errorsFor({ messages: one, recentProducts: [{ name: 'ا'.repeat(201) }] })).length).toBeGreaterThan(0);
+    expect((await errorsFor({ messages: one, recentProducts: [{ name: 'x', price: 1 }] })).length).toBeGreaterThan(0);
+  });
 });

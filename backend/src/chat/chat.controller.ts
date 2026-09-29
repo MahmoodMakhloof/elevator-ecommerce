@@ -12,6 +12,7 @@ import { ChatService } from './chat.service';
 import { ChatMessageDto } from './dto/chat-message.dto';
 import { ChatAnalyticsService } from './analytics/chat-analytics.service';
 import { detectImageMime } from './upload/image-magic';
+import { MAX_INCOMING_SUMMARY_CHARS, sanitizeRecentProducts } from './memory/memory-block';
 
 @ApiTags('Chat')
 @Controller('chat')
@@ -27,7 +28,13 @@ export class ChatController {
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Send a chat message; get a reply with recommended parts and proposed actions' })
   sendMessage(@CurrentUser('id') userId: string | undefined, @Body() dto: ChatMessageDto) {
-    return this.chatService.sendMessage({ userId, conversationId: dto.conversationId, messages: dto.messages });
+    return this.chatService.sendMessage({
+      userId,
+      conversationId: dto.conversationId,
+      messages: dto.messages,
+      summary: dto.summary,
+      recentProducts: dto.recentProducts?.map((p) => ({ name: p.name, slug: p.slug ?? null })),
+    });
   }
 
   @Post('image')
@@ -39,8 +46,8 @@ export class ChatController {
       limits: {
         fileSize: 6 * 1024 * 1024, // 6MB cap
         files: 1,
-        // text + history + conversationId. history is ≤50 turns × 2000 chars
-        // plus JSON framing, so 128KB per field is generous but bounded.
+        // text + history + conversationId + summary + recentProducts. history is
+        // ≤50 turns × 2000 chars plus JSON framing, so 128KB per field is generous but bounded.
         fields: 5,
         fieldSize: 128 * 1024,
         parts: 6,
@@ -63,6 +70,8 @@ export class ChatController {
     @Body('text') text?: string,
     @Body('history') history?: string,
     @Body('conversationId') conversationId?: string,
+    @Body('summary') summary?: string,
+    @Body('recentProducts') recentProductsRaw?: string,
   ) {
     if (!file) {
       throw new BadRequestException('image file is required');
@@ -73,6 +82,17 @@ export class ChatController {
     const detectedMime = detectImageMime(file.buffer);
     if (!detectedMime) {
       throw new BadRequestException('Only JPEG, PNG, WEBP or GIF images are allowed');
+    }
+    if (summary !== undefined && (typeof summary !== 'string' || summary.length > MAX_INCOMING_SUMMARY_CHARS)) {
+      throw new BadRequestException(`summary must be a string of at most ${MAX_INCOMING_SUMMARY_CHARS} characters`);
+    }
+    let recentProducts: { name: string; slug: string | null }[] = [];
+    if (recentProductsRaw) {
+      try {
+        recentProducts = sanitizeRecentProducts(JSON.parse(recentProductsRaw));
+      } catch {
+        throw new BadRequestException('recentProducts must be valid JSON');
+      }
     }
 
     let priorTurns: { role: 'user'; text: string }[] = [];
@@ -105,7 +125,7 @@ export class ChatController {
       },
     ];
 
-    return this.chatService.sendMessage({ userId, conversationId, messages });
+    return this.chatService.sendMessage({ userId, conversationId, messages, summary, recentProducts });
   }
 
   @Get('analytics')

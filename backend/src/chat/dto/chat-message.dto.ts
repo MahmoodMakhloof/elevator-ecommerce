@@ -15,6 +15,19 @@ export class ChatTurnDto {
   text: string;
 }
 
+export class RecentProductDto {
+  @ApiProperty({ example: 'كالون باب' })
+  @IsString()
+  @MaxLength(200)
+  name: string;
+
+  @ApiProperty({ required: false, nullable: true, example: 'كالون-باب' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  slug?: string | null;
+}
+
 export class ChatMessageDto {
   @ApiProperty({ required: false, description: 'معرّف المحادثة لاستكمالها (اختياري)' })
   @IsOptional()
@@ -28,4 +41,21 @@ export class ChatMessageDto {
   @ValidateNested({ each: true })
   @Type(() => ChatTurnDto)
   messages: ChatTurnDto[];
+
+  @ApiProperty({
+    required: false,
+    description: 'ملخص المحادثة السابقة كما رجع من السيرفر. بيتعامل كسياق غير موثوق من العميل.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  summary?: string;
+
+  @ApiProperty({ required: false, type: [RecentProductDto], description: 'آخر منتجات اتكلم عنها البوت (حد أقصى 5)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => RecentProductDto)
+  recentProducts?: RecentProductDto[];
 }

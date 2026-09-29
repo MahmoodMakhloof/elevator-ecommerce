@@ -33,4 +33,58 @@ describe('ChatController.sendImage', () => {
   it('still requires a file', async () => {
     await expect(controller.sendImage(undefined, undefined as any)).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('rejects an oversized summary on the image endpoint', async () => {
+    await expect(
+      controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, 'ا'.repeat(1001)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(chatService.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('passes a summary and sanitized recent products through to the service', async () => {
+    await controller.sendImage(
+      undefined,
+      file(PNG, 'image/png'),
+      'x',
+      undefined,
+      undefined,
+      'ملخص',
+      JSON.stringify([{ name: 'كالون\n<باب>', slug: 'k' }]),
+    );
+    const args = chatService.sendMessage.mock.calls[0][0];
+    expect(args.summary).toBe('ملخص');
+    expect(args.recentProducts).toEqual([{ name: 'كالون باب', slug: 'k' }]);
+  });
+
+  it('rejects recentProducts that are not JSON', async () => {
+    await expect(
+      controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, undefined, '{nope'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('ChatController.sendMessage summary forwarding', () => {
+  let chatService: { sendMessage: jest.Mock };
+  let controller: ChatController;
+  const messages = [{ role: 'user' as const, text: 'x' }];
+
+  beforeEach(() => {
+    chatService = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) };
+    controller = new ChatController(chatService as any, {} as any);
+  });
+
+  it('forwards an omitted summary as undefined (not null)', async () => {
+    await controller.sendMessage(undefined, { messages } as any);
+    expect(chatService.sendMessage.mock.calls[0][0].summary).toBeUndefined();
+  });
+
+  it('forwards a null summary as null', async () => {
+    await controller.sendMessage(undefined, { messages, summary: null } as any);
+    expect(chatService.sendMessage.mock.calls[0][0].summary).toBeNull();
+  });
+
+  it('forwards a string summary unchanged', async () => {
+    await controller.sendMessage(undefined, { messages, summary: 'ملخص' } as any);
+    expect(chatService.sendMessage.mock.calls[0][0].summary).toBe('ملخص');
+  });
 });
