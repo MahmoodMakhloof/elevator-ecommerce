@@ -61,10 +61,10 @@ export function reviewRequestTexts(args: { orderNumber: string; firstName?: stri
   const hello = args.firstName ? `أهلاً ${args.firstName}،` : 'أهلاً بحضرتك،';
   return {
     title: 'قيّم تجربتك مع مونترا',
-    message: `طلبك رقم ${args.orderNumber} وصل من يومين. رأيك يهمنا — قيّم تجربتك في دقيقة واحدة.`,
+    message: `طلبك رقم ${args.orderNumber} وصلك. رأيك يهمنا — قيّم تجربتك في دقيقة واحدة.`,
     whatsapp:
       `${hello}\n` +
-      `طلبك رقم *${args.orderNumber}* من مونترا وصل من يومين، ونتمنى يكون كل حاجة تمام.\n` +
+      `طلبك رقم *${args.orderNumber}* من مونترا وصلك، ونتمنى يكون كل حاجة تمام.\n` +
       `ممكن تقيّم تجربتك في دقيقة؟ رأيك بيساعدنا نحسّن الخدمة:\n${args.link}`,
     emailSubject: `قيّم تجربتك مع مونترا — طلب رقم ${args.orderNumber}`,
   };
@@ -89,7 +89,7 @@ export function reviewRequestEmailHtml(args: { orderNumber: string; firstName?: 
       <h1 style="margin:0 0 16px;font-size:20px;">قيّم تجربتك مع مونترا</h1>
       <p style="margin:0 0 12px;line-height:1.7;">${greeting}</p>
       <p style="margin:0 0 20px;line-height:1.7;">
-        طلبك رقم <strong dir="ltr">${escapeHtml(args.orderNumber)}</strong> وصل من يومين، ونتمنى يكون كل حاجة تمام.
+        طلبك رقم <strong dir="ltr">${escapeHtml(args.orderNumber)}</strong> وصلك، ونتمنى يكون كل حاجة تمام.
         رأيك بيساعدنا نحسّن الخدمة، والتقييم مش هياخد أكتر من دقيقة.
       </p>
       <p style="margin:0 0 24px;">
