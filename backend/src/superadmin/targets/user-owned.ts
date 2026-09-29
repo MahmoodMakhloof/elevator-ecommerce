@@ -22,6 +22,8 @@ export interface UserOwned {
   reviewIds: string[];
   returnRequestIds: string[];
   serviceRequestIds: string[];
+  /** Maintenance contracts; their invoices and visits cascade with them. */
+  maintenanceSubscriptionIds: string[];
   /**
    * Commission records reachable from this user's orders. They belong to the
    * SUPPLYING trader, not to this user — deleting the user's orders destroys
@@ -97,6 +99,9 @@ export async function collectUserOwned(tx: PurgeTx, userId: string): Promise<Use
     serviceRequestIds: ids(
       await tx.serviceRequest.findMany({ where: { customerId: userId }, select: { id: true } }),
     ),
+    maintenanceSubscriptionIds: ids(
+      await tx.maintenanceSubscription.findMany({ where: { customerId: userId }, select: { id: true } }),
+    ),
     actorAuditTrailCount:
       (await tx.walletTransaction.count({ where: { createdById: userId } })) +
       (await tx.depositTransaction.count({ where: { performedById: userId } })),
@@ -138,6 +143,10 @@ export async function snapshotUserOwned(
     serviceRequests: await tx.serviceRequest.findMany({
       where: { id: { in: o.serviceRequestIds } },
       include: { quote: true },
+    }),
+    maintenanceSubscriptions: await tx.maintenanceSubscription.findMany({
+      where: { id: { in: o.maintenanceSubscriptionIds } },
+      include: { invoices: true, visits: true },
     }),
   };
 }
@@ -253,6 +262,12 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
   );
   add('reviews', (await tx.review.deleteMany({ where: { id: { in: o.reviewIds } } })).count);
   add('invoices', (await tx.invoice.deleteMany({ where: { id: { in: o.invoiceIds } } })).count);
+  // MaintenanceSubscription restricts both ServiceRequest and User.
+  add(
+    'maintenanceSubscriptions',
+    (await tx.maintenanceSubscription.deleteMany({ where: { id: { in: o.maintenanceSubscriptionIds } } }))
+      .count,
+  );
   add(
     'serviceQuotes',
     (await tx.serviceQuote.deleteMany({ where: { requestId: { in: o.serviceRequestIds } } })).count,
