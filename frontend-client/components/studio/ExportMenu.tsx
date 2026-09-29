@@ -49,17 +49,23 @@ const AT = { position: "bottom-center" } as const;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+type SnapshotOptions = NonNullable<Parameters<Cabin3DHandle["snapshot"]>[0]>;
+
 /**
- * A PNG of the 3D view. The 3D view is only mounted while it is the active
- * view, so from the plan or an elevation it is shown for a moment, captured,
- * and the previous view is put back.
+ * PNGs of the 3D view, one per option set (null where a shot is unavailable).
+ * The 3D view is only mounted while it is the active view, so from the plan or
+ * an elevation it is shown for a moment, captured, and the previous view is
+ * put back.
  */
 async function capture3D(
   viewRef: RefObject<Cabin3DHandle | null>,
-  opts: { width: number; height: number; walls?: "solid" | "xray" },
-): Promise<string | null> {
-  const direct = viewRef.current?.snapshot(opts);
-  if (direct) return direct;
+  shots: SnapshotOptions[],
+): Promise<Array<string | null>> {
+  const take = () => shots.map((opts) => viewRef.current?.snapshot(opts) ?? null);
+  if (viewRef.current) {
+    const direct = take();
+    if (direct[0]) return direct;
+  }
   const ui = useStudioUiStore.getState();
   const previous = ui.view;
   if (previous !== "3d" && previous !== "split") ui.setView("3d");
@@ -67,16 +73,16 @@ async function capture3D(
     // Kept short: a popup opened after this still counts as the user's click.
     const deadline = Date.now() + 2500;
     while (!viewRef.current && Date.now() < deadline) await sleep(100);
-    if (!viewRef.current) return null;
+    if (!viewRef.current) return shots.map(() => null);
     await sleep(500); // let materials and textures land
-    return viewRef.current.snapshot(opts);
+    return take();
   } finally {
     if (useStudioUiStore.getState().view !== previous) useStudioUiStore.getState().setView(previous);
   }
 }
 
 /** The payload for the print page, from the design on screen (the shared one during a preview). */
-function currentPayload(locale: "ar" | "en", snapshot: string | null): PrintPayload {
+function currentPayload(locale: "ar" | "en", snapshot: string | null, interior: string | null = null): PrintPayload {
   const s = useCabinDesignStore.getState();
   return buildPrintPayload(
     {
@@ -94,7 +100,7 @@ function currentPayload(locale: "ar" | "en", snapshot: string | null): PrintPayl
       quoteStale: s.quoteLoading || !!s.quoteError,
       sharedPreview: s.sharedPreview,
     },
-    { locale, snapshot },
+    { locale, snapshot, interior },
   );
 }
 
@@ -152,7 +158,7 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
         }
 
         if (kind === "png") {
-          const png = await capture3D(viewRef, { width: 1920, height: 1200 });
+          const [png] = await capture3D(viewRef, [{ width: 1920, height: 1200 }]);
           if (!png) {
             toast.error(t("export.no3d"), AT);
             return;
@@ -166,8 +172,12 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
         // Shared preview: the design on screen is not the persisted one, so the
         // current tab must never navigate away, and there is no store fallback.
         const shared = useCabinDesignStore.getState().sharedPreview;
-        const snapshot = await capture3D(viewRef, { width: 1600, height: 1000, walls: "xray" });
-        const payload = currentPayload(locale, snapshot);
+        // Outside with the front walls see-through and the sizes marked, and from inside.
+        const [snapshot, interior] = await capture3D(viewRef, [
+          { width: 1600, height: 1000, walls: "xray", dimensions: true },
+          { width: 1600, height: 1000, view: "inside" },
+        ]);
+        const payload = currentPayload(locale, snapshot, interior);
         let stored: PrintPayload | null = null;
         try {
           stored = storePrintPayload(window.sessionStorage, payload);

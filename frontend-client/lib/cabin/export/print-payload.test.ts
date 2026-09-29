@@ -147,6 +147,15 @@ describe("storage round trip", () => {
     expect(readPrintPayload(s)?.snapshot).toBeNull();
   });
 
+  it("drops the inside view before the outside one when space is short", () => {
+    const img = "data:image/png;base64," + "A".repeat(6000);
+    const s = memory(10000);
+    const stored = storePrintPayload(s, buildPrintPayload(source(), { locale: "en", snapshot: img, interior: img }));
+    expect(stored?.interior).toBeNull();
+    expect(stored?.snapshot).toBe(img);
+    expect(readPrintPayload(s)?.snapshot).toBe(img);
+  });
+
   it("returns null when storage refuses even the lean payload", () => {
     const s = memory(10);
     expect(storePrintPayload(s, buildPrintPayload(source(), { locale: "en", snapshot: null }))).toBeNull();

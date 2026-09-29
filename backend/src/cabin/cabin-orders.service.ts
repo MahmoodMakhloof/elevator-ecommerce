@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ForbiddenException,
   InternalServerErrorException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, Prisma } from '@prisma/client';
@@ -23,6 +24,7 @@ import {
 } from './cabin-manufacturer-view';
 import { stripSupplierIdentity, stripInternalCostFields } from '../common/supplier-privacy';
 import { defaultCopPlacement } from './cop-placement';
+import { layoutProblem, type LayoutInput } from './layout-check';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -127,6 +129,35 @@ export class CabinOrdersService {
    * Convert a saved design into a real cabin order.
    * Re-quotes server-side (authoritative) — the client-side estimate is never trusted.
    */
+  /** A layout the factory can build: fixtures clear of doors and the panel, and a real wall finish on the feature panel. */
+  private async assertBuildableLayout(design: {
+    widthMm: number;
+    depthMm: number;
+    heightMm: number;
+    doorPlacements: unknown;
+    copPlacement?: unknown;
+    layout?: unknown;
+  }) {
+    const layout = (design.layout ?? null) as LayoutInput | null;
+    if (!layout) return;
+    const problem = layoutProblem(layout, {
+      widthMm: design.widthMm,
+      depthMm: design.depthMm,
+      heightMm: design.heightMm,
+      doorPlacements: (design.doorPlacements as any) ?? [],
+      copPlacement: (design.copPlacement as any) ?? null,
+    });
+    if (problem) throw new UnprocessableEntityException(`${problem}. Fix it in Placement before ordering.`);
+    const finishId = layout.featurePanel?.optionId;
+    if (finishId) {
+      const finish = await this.prisma.cabinOption.findFirst({
+        where: { id: finishId, isActive: true, group: { renderSlot: 'WALL', isActive: true } },
+        select: { id: true },
+      });
+      if (!finish) throw new UnprocessableEntityException('The feature panel finish is not a wall finish in the catalog');
+    }
+  }
+
   async createFromDesign(userId: string, designId: string, dto: SubmitCabinOrderDto) {
     const design = await this.prisma.cabinDesign.findUnique({
       where: { id: designId },
@@ -138,6 +169,9 @@ export class CabinOrdersService {
     if (design.status !== 'DRAFT') {
       throw new BadRequestException('This design has already been submitted');
     }
+
+    // The layout is frozen onto the order and built as-is: refuse one that cannot be.
+    await this.assertBuildableLayout(design);
 
     // Authoritative re-quote against the whole market. The draft estimate is never
     // trusted, and this is the moment the chain and the price are frozen together.

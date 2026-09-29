@@ -10,6 +10,7 @@ import {
   useCabinDesignStore,
 } from "@/lib/store/cabinDesign.store";
 import { brandedSnapshot } from "@/lib/cabin/export/brand-canvas";
+import { drawDimensionLines, mmLabel, type DimensionLine, type Px } from "@/lib/cabin/export/dimension-overlay";
 import { materialAppearance } from "@/lib/cabin/materials";
 import { ceilingMaskCanvas, whenProceduralReady } from "@/lib/cabin/materials-gen/browser";
 import { specHash } from "@/lib/cabin/materials-gen";
@@ -97,6 +98,34 @@ function fadeFacingWalls(
   }
 }
 
+/**
+ * Width, depth and height lines for an outside view, on the floor edges nearest
+ * the camera (set off from the car so they never cross it) and up the corner
+ * at the far end of the width line, projected to canvas pixels.
+ */
+function dimensionLines(
+  camera: THREE.Camera,
+  size: { w: number; d: number; h: number },
+  mm: { widthMm: number; depthMm: number; heightMm: number },
+  canvas: { width: number; height: number },
+): DimensionLine[] {
+  const { w, d, h } = size;
+  const xs = camera.position.x >= 0 ? 1 : -1;
+  const zs = camera.position.z >= 0 ? 1 : -1;
+  const gap = 0.12;
+  const px = (x: number, y: number, z: number): Px => {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return [((v.x + 1) / 2) * canvas.width, ((1 - v.y) / 2) * canvas.height];
+  };
+  const zFront = zs * (d / 2 + gap);
+  const xSide = xs * (w / 2 + gap);
+  return [
+    { a: px(-w / 2, 0, zFront), b: px(w / 2, 0, zFront), label: mmLabel(mm.widthMm) },
+    { a: px(xSide, 0, -d / 2), b: px(xSide, 0, d / 2), label: mmLabel(mm.depthMm) },
+    { a: px(-xs * (w / 2 + gap), 0, zs * (d / 2)), b: px(-xs * (w / 2 + gap), h, zs * (d / 2)), label: mmLabel(mm.heightMm) },
+  ];
+}
+
 /** Textures outlive a studio mount: switching to the plan and back reuses the decoded image. */
 const textureCache = new Map<string, THREE.Texture>();
 function whenTextureReady(url: string, onReady: (texture: THREE.Texture) => void) {
@@ -169,9 +198,19 @@ export interface Cabin3DHandle {
    * `walls`: "solid" (default) captures every wall solid, as if x-ray were off;
    * "xray" makes the walls facing the camera see-through so the inside shows,
    * whatever the live x-ray toggle says. Standing inside, walls stay solid.
+   * `view`: "inside" captures from the doorway looking down the car (null
+   * while the live view already stands inside).
+   * `dimensions`: width, depth and height lines over an outside view.
    */
   /** `brand` (default true) adds the Montra backdrop wordmark and corner lockup (see lib/cabin/export/brand). */
-  snapshot: (opts?: { width?: number; height?: number; walls?: "solid" | "xray"; brand?: boolean }) => string | null;
+  snapshot: (opts?: {
+    width?: number;
+    height?: number;
+    walls?: "solid" | "xray";
+    view?: "current" | "inside";
+    dimensions?: boolean;
+    brand?: boolean;
+  }) => string | null;
 }
 
 export interface Cabin3DViewProps {
@@ -260,6 +299,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const aspect = camera.aspect;
       const clearColor = renderer.getClearColor(new THREE.Color());
       const clearAlpha = renderer.getClearAlpha();
+      const inside = opts?.view === "inside";
+      if (inside && live.current.inside) return null;
+      const pose = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov };
       try {
         const branded = opts?.brand ?? true;
         // An exported image needs an opaque backdrop: the live canvas is transparent.
@@ -267,7 +309,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
         // MONTRA behind the cabin) is composed under it.
         renderer.setClearColor(SNAPSHOT_BACKGROUND, branded ? 0 : 1);
         // Walls for the capture only; the next draw re-applies the live x-ray.
-        const xray = opts?.walls === "xray" && !live.current.inside;
+        const xray = opts?.walls === "xray" && !live.current.inside && !inside;
+        if (inside) {
+          // Standing in the doorway, a little off-centre and above eye height,
+          // looking down the car: floor, both side walls and the back wall in one shot.
+          const { w, d, h } = s.size;
+          camera.fov = 80;
+          camera.position.set(-w * 0.22, Math.min(1.7, h * 0.7), d / 2 - 0.05);
+          camera.lookAt(w * 0.08, h * 0.4, -d / 2);
+        }
         fadeFacingWalls(s.parts, camera, s.controls.target, xray);
         if (resized) {
           const width = Math.round(opts?.width ?? (opts!.height! * aspect));
@@ -281,15 +331,34 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
         // Render and read back in one call stack: the drawing buffer is still
         // intact, so preserveDrawingBuffer is not needed and an idle loop is fine.
         renderer.render(scene, camera);
-        if (!branded) return renderer.domElement.toDataURL("image/png");
-        return brandedSnapshot(renderer.domElement, {
+        let render: HTMLCanvasElement = renderer.domElement;
+        const fontFamily = getComputedStyle(document.body).fontFamily;
+        if (opts?.dimensions && !inside && !live.current.inside && !live.current.exploded) {
+          // Copy the frame out while the drawing buffer is intact, then draw on the copy.
+          const copy = document.createElement("canvas");
+          copy.width = render.width;
+          copy.height = render.height;
+          const ctx = copy.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(render, 0, 0);
+            // Sized for the spec sheet, where the capture prints about 85 mm wide.
+            drawDimensionLines(ctx, dimensionLines(camera, s.size, live.current.dimensions, copy), copy.width / 750, fontFamily);
+            render = copy;
+          }
+        }
+        if (!branded) return render.toDataURL("image/png");
+        return brandedSnapshot(render, {
           background: SNAPSHOT_BACKGROUND,
           locale: snapshotLocale.current === "ar" ? "ar" : "en",
-          fontFamily: getComputedStyle(document.body).fontFamily,
+          fontFamily,
         });
       } catch {
         return null;
       } finally {
+        camera.position.copy(pose.position);
+        camera.quaternion.copy(pose.quaternion);
+        camera.fov = pose.fov;
+        camera.updateProjectionMatrix();
         renderer.setClearColor(clearColor, clearAlpha);
         if (resized) {
           renderer.setPixelRatio(ratio);

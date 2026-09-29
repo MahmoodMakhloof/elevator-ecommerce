@@ -53,6 +53,8 @@ const SHEET_CSS = `
 .mcs-hero.mcs-noimg { grid-template-columns: 1fr; }
 .mcs-shot { margin: 0; border: 0.25mm solid var(--rule); background: var(--band); }
 .mcs-shot img { display: block; width: 100%; height: auto; }
+.mcs-shots { display: grid; gap: 3mm; }
+.mcs-shot figcaption { padding: 1.2mm 2mm; font-size: 7pt; color: var(--ink-3); border-top: 0.25mm solid var(--rule); background: #fff; }
 .mcs-table { width: 100%; border-collapse: collapse; }
 .mcs-table th, .mcs-table td { text-align: start; vertical-align: top; padding: 1.3mm 2mm; border-bottom: 0.25mm solid var(--rule-2); }
 .mcs-table th { width: 40%; font-weight: 500; color: var(--ink-3); }
@@ -178,10 +180,19 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
 
       <section className={p.snapshot ? "mcs-section mcs-keep mcs-hero" : "mcs-section mcs-keep mcs-hero mcs-noimg"}>
         {p.snapshot && (
-          <figure className="mcs-shot">
-            {/* A data URL made at export time: next/image can't optimise it. */}
-            <img src={p.snapshot} alt={t("sheet.view3d")} />
-          </figure>
+          <div className="mcs-shots">
+            <figure className="mcs-shot">
+              {/* Data URLs made at export time: next/image can't optimise them. */}
+              <img src={p.snapshot} alt={t("sheet.view3d")} />
+              {p.interior && <figcaption>{t("sheet.viewOutside")}</figcaption>}
+            </figure>
+            {p.interior && (
+              <figure className="mcs-shot">
+                <img src={p.interior} alt={t("sheet.viewInside")} />
+                <figcaption>{t("sheet.viewInside")}</figcaption>
+              </figure>
+            )}
+          </div>
         )}
         <div>
           <h2 className="mcs-h2">{t("sheet.specs")}</h2>
