@@ -128,3 +128,13 @@ Check afterwards:
 - `/studio` → **Floor** shows about 35 finishes, with the search box, category chips and colour dots.
 - **Ceiling** → a "سقف مفرّغ" option renders lit in 3D.
 - Admin → **كتالوج الكبائن**: the option editor shows «الخامة في الاستوديو», with a preview link to `/studio/material-lab`. Unpriced options show «غير مسعّر».
+
+## Phase D — fixture placement (2026-09-29)
+
+The pipeline applies migration `20260929120000_cabin_layout` (`cabin_designs.layout JSON NULL`) automatically. Phase D needs no seed. Existing designs keep `layout = NULL`, which means "Montra's recommended placement".
+
+Check afterwards:
+
+- `/studio` → **Accessories**: pick a mirror and a handrail. Then **Placement** (التوزيع) should show «كل حاجة في مكانها الصح».
+- Move the mirror to the front (door) wall. It should be flagged in red, **Order** should be blocked, and «صلّح» should clear it.
+- A saved or shared design keeps its placement, and the plan and elevation drawings show a FIXTURES layer.
