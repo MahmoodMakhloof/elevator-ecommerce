@@ -86,6 +86,12 @@ export class ChatController {
     if (summary !== undefined && (typeof summary !== 'string' || summary.length > MAX_INCOMING_SUMMARY_CHARS)) {
       throw new BadRequestException(`summary must be a string of at most ${MAX_INCOMING_SUMMARY_CHARS} characters`);
     }
+    // Multipart convention: an absent field means the client does not take part in
+    // the memory protocol (undefined -> no summarization). An empty field, or the
+    // literal 'null'/'undefined' a naive form client stringifies, means it opted in
+    // with no summary yet (null). Those literals are never summary text.
+    const summaryForService: string | null | undefined =
+      summary === undefined ? undefined : ['', 'null', 'undefined'].includes(summary) ? null : summary;
     let recentProducts: { name: string; slug: string | null }[] = [];
     if (recentProductsRaw) {
       try {
@@ -125,7 +131,7 @@ export class ChatController {
       },
     ];
 
-    return this.chatService.sendMessage({ userId, conversationId, messages, summary, recentProducts });
+    return this.chatService.sendMessage({ userId, conversationId, messages, summary: summaryForService, recentProducts });
   }
 
   @Get('analytics')

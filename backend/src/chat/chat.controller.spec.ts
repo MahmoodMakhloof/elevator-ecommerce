@@ -56,6 +56,19 @@ describe('ChatController.sendImage', () => {
     expect(args.recentProducts).toEqual([{ name: 'كالون باب', slug: 'k' }]);
   });
 
+  it('multipart summary: absent -> undefined, empty/"null"/"undefined" -> null, real string -> string', async () => {
+    const summaryFor = async (raw?: string) => {
+      chatService.sendMessage.mockClear();
+      await controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, raw);
+      return chatService.sendMessage.mock.calls[0][0].summary;
+    };
+    expect(await summaryFor(undefined)).toBeUndefined();
+    expect(await summaryFor('')).toBeNull();
+    expect(await summaryFor('null')).toBeNull();
+    expect(await summaryFor('undefined')).toBeNull();
+    expect(await summaryFor('ملخص')).toBe('ملخص');
+  });
+
   it('rejects recentProducts that are not JSON', async () => {
     await expect(
       controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, undefined, '{nope'),
