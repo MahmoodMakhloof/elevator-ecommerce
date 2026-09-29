@@ -27,6 +27,13 @@ describe('SYSTEM_PROMPT — conversation memory', () => {
   });
 });
 
+describe('WHATSAPP_PROMPT_ADDENDUM — formatting', () => {
+  it('forbids Markdown and zero prices on WhatsApp', () => {
+    expect(WHATSAPP_PROMPT_ADDENDUM).toContain('ماتكتبش Markdown خالص');
+    expect(WHATSAPP_PROMPT_ADDENDUM).toContain('ماتكتبش "0 ج.م"');
+  });
+});
+
 describe('ChatService', () => {
   const tools = {
     searchParts: jest.fn(),

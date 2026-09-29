@@ -15,7 +15,8 @@ export interface FormattablePart {
   itemId: string;
   name: string;
   nameAr?: string | null;
-  price: number;
+  /** 0 or null = no supplier offer yet (most of the catalog). */
+  price: number | null;
   slug?: string | null;
 }
 
@@ -82,10 +83,52 @@ function trimBase(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-function formatPrice(price: number): string {
-  const n = Number(price);
-  if (!Number.isFinite(n)) return '0';
-  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+/** Price text for one part, or null when there is no real price to show. */
+export function priceLabel(price: unknown): string | null {
+  const n = typeof price === 'number' ? price : typeof price === 'string' && price.trim() ? Number(price) : NaN;
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`;
+}
+
+const MD_IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/;
+/** "0 ج.م" / "بسعر 0 جنيه" / "السعر: 0.00 ج.م". A lone zero is never a real Montra price. */
+const ZERO_PRICE = /(?:(?:ب?(?:ال)?سعر[هاـ]*|بـ)\s*:?\s*)?(?<![\d,.])0(?:[.,]0+)?\s*(?:ج\.?\s?م|جنيه)\.?/;
+
+/**
+ * gpt-4o-mini sometimes answers in Markdown even when told to use HTML. WhatsApp
+ * shows Markdown literally, so convert what has a WhatsApp equivalent and drop
+ * the rest. Runs AFTER htmlToWhatsApp, on the prose only (never on the parts list).
+ */
+export function markdownToWhatsApp(text: string): string {
+  let s = String(text ?? '');
+  // Code: keep the text, drop the backticks and fences.
+  s = s.replace(/```[a-z]*\n?/gi, '').replace(/`([^`\n]+)`/g, '$1');
+  // Images: WhatsApp cannot show them inline, and the parts list already links each product.
+  s = s.replace(new RegExp(`^[ \\t]*(?:[-*+•][ \\t]+)?${MD_IMAGE.source}[ \\t]*(?:\\n|$)`, 'gm'), '');
+  s = s.replace(new RegExp(MD_IMAGE.source, 'g'), '');
+  // Zero prices: most of the catalog has no offer yet; "0 ج.م" reads as a real price.
+  s = s.replace(new RegExp(`^[ \\t]*(?:[-*+•][ \\t]+)?${ZERO_PRICE.source}[ \\t]*(?:\\n|$)`, 'gm'), '');
+  s = s.replace(new RegExp(ZERO_PRICE.source, 'g'), '');
+  // Links: WhatsApp auto-links a bare URL, so keep "label: url" (label alone for non-http targets).
+  s = s.replace(/\[([^\]\n]+)\]\(([^)\s]*)\)/g, (_m, label: string, url: string) => {
+    const l = label.trim();
+    if (!/^https?:\/\//i.test(url)) return l;
+    return l === url ? url : `${l}: ${url}`;
+  });
+  // Headings → a bold line.
+  s = s.replace(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t#]*$/gm, '*$1*');
+  // Horizontal rules → a blank line (before bullets, so "- - -" is not read as a bullet).
+  s = s.replace(/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '');
+  // **bold** / __bold__ → WhatsApp *bold*.
+  s = s.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '*$1*').replace(/__(?=\S)([^_\n]*?\S)__/g, '*$1*');
+  // "- x" / "* x" / "+ x" bullets → "• x".
+  s = s.replace(/^[ \t]*[-*+][ \t]+/gm, '• ');
+  s = s
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .filter((line) => line !== '•')
+    .join('\n');
+  return s.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function productLink(part: Pick<FormattablePart, 'itemId' | 'slug'>, clientUrl: string): string {
@@ -93,12 +136,17 @@ export function productLink(part: Pick<FormattablePart, 'itemId' | 'slug'>, clie
   return `${trimBase(clientUrl)}/items/${encodeURIComponent(key)}`;
 }
 
-/** The AI reply plus up to 4 recommended parts, each with a storefront link. */
+/**
+ * The AI reply plus up to 4 recommended parts, each with a storefront link.
+ * An unpriced part gets no price at all: its product page says why it cannot
+ * be ordered yet, and a printed "0 ج.م" would read as a real price.
+ */
 export function formatBotReply(replyHtml: string, parts: FormattablePart[], clientUrl: string): string {
-  const text = htmlToWhatsApp(replyHtml);
+  const text = markdownToWhatsApp(htmlToWhatsApp(replyHtml));
   const lines = (parts ?? []).slice(0, MAX_PARTS_IN_REPLY).map((p) => {
     const name = (p.nameAr && p.nameAr.trim()) || p.name;
-    return `• ${name} — ${formatPrice(p.price)} ج.م\n  ${productLink(p, clientUrl)}`;
+    const price = priceLabel(p.price);
+    return `• ${name}${price ? ` — ${price}` : ''}\n  ${productLink(p, clientUrl)}`;
   });
   if (!lines.length) return capMessage(text);
 

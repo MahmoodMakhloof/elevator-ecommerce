@@ -3,6 +3,8 @@ import {
   formatBotReply,
   formatNotification,
   capMessage,
+  markdownToWhatsApp,
+  priceLabel,
   MAX_MESSAGE_CHARS,
 } from './format';
 
@@ -131,5 +133,96 @@ describe('formatNotification', () => {
 
   it('removes markup from title and message', () => {
     expect(formatNotification({ title: '<b>T</b>', message: '<p>M</p>' }, traderUrl)).toBe('🔔 *T*\nM');
+  });
+});
+
+/**
+ * The prod reply that triggered T12 (2026-09, WhatsApp): the bot answered
+ * «عندك كوالين؟» with inline Markdown product images while every part carried
+ * a zero price, because nearly the whole catalog has no supplier offer yet.
+ */
+const PROD_KALON_REPLY = [
+  'عندنا بعض أنواع الكوالين لكن كلها للأسف غير متوفرة حالياً. إليك الأنواع اللي كنا نعرضها:',
+  '',
+  '• *كامة تي تي أي رفيعة - تركي* ![صورة](https://api.montralift.com/uploads/catalog/media/products/door-cam-onersan-turkish/cc49cb1b3fc2.webp)',
+  '  — 0 ج.م',
+  '• **كالون باب نصف أوتوماتيك** ![صورة](https://api.montralift.com/uploads/catalog/media/products/door-lock-semi/aa11bb22cc33.webp)',
+  '  السعر: 0 ج.م',
+  '',
+  'لو محتاج تفاصيل أكتر، شوف [صفحة الكوالين](https://montralift.com/categories/kalon).',
+].join('\n');
+
+const UNPRICED_PARTS = [
+  { itemId: 'k1', name: 'Cam', nameAr: 'كامة تي تي أي رفيعة - تركي', price: 0, slug: 'كامة-تركي' },
+  { itemId: 'k2', name: 'Semi-auto lock', nameAr: 'كالون باب نصف أوتوماتيك', price: null, slug: 'كالون-نصف-اوتوماتيك' },
+];
+
+describe('markdownToWhatsApp', () => {
+  it('drops Markdown images entirely', () => {
+    expect(markdownToWhatsApp('قبل ![صورة](https://x.com/a.jpg) بعد')).toBe('قبل بعد');
+    expect(markdownToWhatsApp('سطر\n![صورة](https://x.com/a.jpg)\nسطر')).toBe('سطر\nسطر');
+  });
+
+  it('turns **bold** and __bold__ into WhatsApp *bold*', () => {
+    expect(markdownToWhatsApp('ده **موتور** و __ترس__')).toBe('ده *موتور* و *ترس*');
+  });
+
+  it('turns headings into a bold line and dash or star bullets into •', () => {
+    expect(markdownToWhatsApp('### الأسعار\n- واحد\n* اتنين\n+ تلاتة')).toBe('*الأسعار*\n• واحد\n• اتنين\n• تلاتة');
+  });
+
+  it('keeps a link as "label: url" so WhatsApp can open it', () => {
+    expect(markdownToWhatsApp('شوف [الضمان](https://montralift.com/warranty)')).toBe(
+      'شوف الضمان: https://montralift.com/warranty',
+    );
+    expect(markdownToWhatsApp('[https://montralift.com](https://montralift.com)')).toBe('https://montralift.com');
+    expect(markdownToWhatsApp('[نص](javascript:void)')).toBe('نص');
+  });
+
+  it('removes backticks, code fences and horizontal rules', () => {
+    expect(markdownToWhatsApp('```\nكود\n```\nاكتب `موظف`\n---\nتم')).toBe('كود\nاكتب موظف\n\nتم');
+  });
+
+  it('removes a zero price the model wrote in prose', () => {
+    expect(markdownToWhatsApp('كالون\nالسعر: 0 ج.م\nمتوفر')).toBe('كالون\nمتوفر');
+    expect(markdownToWhatsApp('كالون بسعر 0 جنيه')).toBe('كالون');
+    expect(markdownToWhatsApp('كالون بـ 1,200 ج.م و 10 ج.م')).toBe('كالون بـ 1,200 ج.م و 10 ج.م');
+  });
+
+  it('leaves WhatsApp-style text from htmlToWhatsApp untouched', () => {
+    expect(markdownToWhatsApp('*موتور* و _مهم_\n• واحد')).toBe('*موتور* و _مهم_\n• واحد');
+  });
+});
+
+describe('priceLabel', () => {
+  it('prints a real price and nothing for a missing, zero or broken one', () => {
+    expect(priceLabel(1200)).toBe('1,200 ج.م');
+    expect(priceLabel(99.5)).toBe('99.5 ج.م');
+    for (const bad of [0, -5, null, undefined, NaN, 'abc', '']) expect(priceLabel(bad)).toBeNull();
+  });
+});
+
+describe('formatBotReply — the prod كوالين reply', () => {
+  const base = 'https://montralift.com';
+
+  it('sends no image Markdown, no ** and no "0 ج.م", and keeps every product link', () => {
+    const out = formatBotReply(PROD_KALON_REPLY, UNPRICED_PARTS, base);
+
+    expect(out).not.toContain('![');
+    expect(out).not.toContain('](');
+    expect(out).not.toContain('**');
+    expect(out).not.toContain('.webp');
+    expect(out).not.toMatch(/(?<![\d,.])0\s*ج\.م/);
+    expect(out).toContain('عندنا بعض أنواع الكوالين');
+    expect(out).toContain('• *كامة تي تي أي رفيعة - تركي*');
+    expect(out).toContain('• *كالون باب نصف أوتوماتيك*');
+    expect(out).toContain('صفحة الكوالين: https://montralift.com/categories/kalon');
+    expect(out).toContain(`• كامة تي تي أي رفيعة - تركي\n  ${base}/items/${encodeURIComponent('كامة-تركي')}`);
+    expect(out).toContain(`• كالون باب نصف أوتوماتيك\n  ${base}/items/${encodeURIComponent('كالون-نصف-اوتوماتيك')}`);
+  });
+
+  it('still prints the price of a priced part', () => {
+    const out = formatBotReply('x', [{ itemId: 'm', name: 'Motor', nameAr: 'موتور', price: 9000, slug: null }], base);
+    expect(out).toContain('• موتور — 9,000 ج.م');
   });
 });
