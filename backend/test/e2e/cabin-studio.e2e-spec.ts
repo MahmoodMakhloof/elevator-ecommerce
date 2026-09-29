@@ -229,6 +229,30 @@ describe('Cabin studio (e2e)', () => {
     await http().post(`${P}/cabin/quote`).send({ ...validStandardDesignBody(catalog), layout: null }).expect(201);
   });
 
+  it('refuses to order a layout that cannot be built, and orders once it is fixed', async () => {
+    const mirror = { wall: 'BACK', offsetMm: 5000, widthMm: 700, bottomMm: 960, heightMm: 1000 };
+    const layout = { handrail: { walls: [], heightMm: 900 }, mirror, featurePanel: null, skirtingMm: 100 };
+    const { body: design } = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send({ ...validStandardDesignBody(catalog), layout })
+      .expect(201);
+    const off = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
+    expect(off.body.message).toMatch(/mirror does not fit/);
+
+    const fakeFinish = { wall: 'LEFT', offsetMm: 300, widthMm: 400, optionId: '00000000-0000-4000-8000-000000000000', led: false };
+    await http()
+      .patch(`${P}/cabin/designs/${design.id}`)
+      .set(auth(customer))
+      .send({ layout: { ...layout, mirror: null, featurePanel: fakeFinish } })
+      .expect(200);
+    const bad = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
+    expect(bad.body.message).toMatch(/not a wall finish/);
+
+    await http().patch(`${P}/cabin/designs/${design.id}`).set(auth(customer)).send({ layout: null }).expect(200);
+    await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(201);
+  });
+
   it('an admin turns a share link into a reference design; others cannot', async () => {
     const admin = await createActor(app, 'ADMIN');
     const body = { ...validStandardDesignBody(catalog), name: 'Lobby idea', elevatorType: 'PASSENGER', ratedLoadKg: 630 };
