@@ -141,6 +141,11 @@ describe('CompanyCardService', () => {
     }
   });
 
+  it('exposes the site URL the card links use', async () => {
+    expect(await service.getSiteUrl()).toBe((await service.getFacts()).siteUrl);
+    expect(await service.getSiteUrl()).toMatch(/^https?:\/\//);
+  });
+
   it('clamps very long admin text when building facts', async () => {
     settings.getValues.mockImplementation(async (keys: string[]) =>
       Object.fromEntries(keys.map((k) => [k, k === 'company.name' ? 'م'.repeat(500) : VALUES[k] ?? ''])),

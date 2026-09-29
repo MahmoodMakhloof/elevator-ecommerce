@@ -86,7 +86,7 @@ describe('ChatService', () => {
   } as any;
   const llm = { generate: jest.fn() } as any;
   let persistence: any;
-  let companyCard: { getCompanyCard: jest.Mock };
+  let companyCard: { getCompanyCard: jest.Mock; getSiteUrl: jest.Mock };
   let summarizer: { summarize: jest.Mock };
   let service: ChatService;
 
@@ -96,7 +96,10 @@ describe('ChatService', () => {
       recordTurn: jest.fn().mockResolvedValue({ conversationId: 'conv1' }),
       loadHistory: jest.fn().mockResolvedValue(null),
     } as any;
-    companyCard = { getCompanyCard: jest.fn().mockResolvedValue('') };
+    companyCard = {
+      getCompanyCard: jest.fn().mockResolvedValue(''),
+      getSiteUrl: jest.fn().mockResolvedValue('https://montralift.com'),
+    };
     summarizer = { summarize: jest.fn().mockResolvedValue(null) };
     service = new ChatService(llm, tools, persistence, companyCard as any, summarizer as any);
   });
@@ -490,7 +493,8 @@ describe('ChatService', () => {
         recentProducts: [{ name: 'ريلاي', slug: 'ريلاي' }],
       });
 
-      expect(call(0).system).toContain('- ريلاي (/items/ريلاي)');
+      expect(call(0).system).toContain(`- ريلاي (https://montralift.com/items/${encodeURIComponent('ريلاي')})`);
+      expect(call(0).system).not.toContain('(/items/');
       expect(res.recentProducts).toEqual([
         { name: 'ريلاي', slug: 'ريلاي' },
         { name: 'كالون', slug: 'كالون-باب' },

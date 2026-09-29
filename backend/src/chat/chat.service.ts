@@ -199,7 +199,8 @@ export class ChatService {
       this.logger.warn(`Company card unavailable: ${(err as Error).message}`);
       return '';
     });
-    const system = [staticPromptFor(channel), card, buildMemoryBlock(summary, recentProducts)]
+    const siteUrl = recentProducts.length ? await this.companyCard.getSiteUrl().catch(() => undefined) : undefined;
+    const system = [staticPromptFor(channel), card, buildMemoryBlock(summary, recentProducts, siteUrl)]
       .filter(Boolean)
       .join('\n\n');
 

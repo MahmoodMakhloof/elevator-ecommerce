@@ -73,6 +73,11 @@ export class CompanyCardService {
     return this.inflight;
   }
 
+  /** The base URL the card links use. */
+  async getSiteUrl(): Promise<string> {
+    return (await this.getFacts()).siteUrl;
+  }
+
   async getCompanyCard(): Promise<string> {
     return renderCompanyCard(await this.getFacts());
   }
