@@ -23,6 +23,7 @@ import {
   UpsertCoverageEntry,
   UpsertServiceQuoteInput,
 } from "../service-requests";
+import type { AdminCompletedProject, AdminOrderReviewPage, CompletedProjectInput } from "../trust";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -887,6 +888,32 @@ class ApiClient {
       },
     });
     return response.data;
+  }
+
+  // Review moderation (public Montra rating)
+  async getAdminReviews(params?: { page?: number; limit?: number }) {
+    return (await this.client.get("/admin/reviews", { params })).data as AdminOrderReviewPage;
+  }
+
+  async setReviewVisibility(orderId: string, isPublic: boolean) {
+    return (await this.client.patch(`/admin/reviews/order/${orderId}/visibility`, { isPublic })).data;
+  }
+
+  // Completed projects gallery
+  async getCompletedProjects() {
+    return (await this.client.get("/admin/completed-projects")).data as AdminCompletedProject[];
+  }
+
+  async createCompletedProject(data: CompletedProjectInput) {
+    return (await this.client.post("/admin/completed-projects", data)).data as AdminCompletedProject;
+  }
+
+  async updateCompletedProject(id: string, data: Partial<CompletedProjectInput>) {
+    return (await this.client.patch(`/admin/completed-projects/${id}`, data)).data as AdminCompletedProject;
+  }
+
+  async deleteCompletedProject(id: string) {
+    return (await this.client.delete(`/admin/completed-projects/${id}`)).data;
   }
 
   // Banner methods
