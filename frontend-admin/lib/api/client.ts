@@ -23,6 +23,10 @@ import {
   UpsertCoverageEntry,
   UpsertServiceQuoteInput,
 } from "../service-requests";
+import type {
+  MaintenanceListParams,
+  MaintenanceSubscription,
+} from "../maintenance";
 
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
@@ -1896,6 +1900,60 @@ class ApiClient {
 
   async debitWallet(userId: string, data: { amount: number; reason: string; note: string; reference?: string }) {
     return (await this.client.post(`/admin/wallet/${userId}/debit`, data)).data;
+  }
+
+  // --- Maintenance contracts (admin) ----------------------------------------
+
+  async getMaintenanceContracts(params: MaintenanceListParams = {}): Promise<Paged<MaintenanceSubscription>> {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") qs.set(key, String(value));
+    });
+    return (await this.client.get(`/admin/maintenance?${qs.toString()}`)).data;
+  }
+
+  async getMaintenanceContract(id: string): Promise<MaintenanceSubscription> {
+    return (await this.client.get(`/admin/maintenance/${id}`)).data;
+  }
+
+  async confirmMaintenanceInvoice(id: string, invoiceId: string): Promise<MaintenanceSubscription> {
+    return (await this.client.patch(`/admin/maintenance/${id}/invoices/${invoiceId}/confirm`)).data;
+  }
+
+  async rejectMaintenanceInvoice(id: string, invoiceId: string, reason: string): Promise<MaintenanceSubscription> {
+    return (await this.client.patch(`/admin/maintenance/${id}/invoices/${invoiceId}/reject`, { reason })).data;
+  }
+
+  async addMaintenanceVisit(id: string, dto: { scheduledFor: string; technicianName?: string }): Promise<MaintenanceSubscription> {
+    return (await this.client.post(`/admin/maintenance/${id}/visits`, dto)).data;
+  }
+
+  async updateMaintenanceVisit(
+    id: string,
+    visitId: string,
+    dto: { scheduledFor?: string; technicianName?: string },
+  ): Promise<MaintenanceSubscription> {
+    return (await this.client.patch(`/admin/maintenance/${id}/visits/${visitId}`, dto)).data;
+  }
+
+  async completeMaintenanceVisit(
+    id: string,
+    visitId: string,
+    dto: { report: string; photoUrls?: string[]; technicianName?: string },
+  ): Promise<MaintenanceSubscription> {
+    return (await this.client.patch(`/admin/maintenance/${id}/visits/${visitId}/complete`, dto)).data;
+  }
+
+  async missMaintenanceVisit(id: string, visitId: string): Promise<MaintenanceSubscription> {
+    return (await this.client.patch(`/admin/maintenance/${id}/visits/${visitId}/missed`)).data;
+  }
+
+  async setMaintenanceContractState(
+    id: string,
+    action: "pause" | "resume" | "cancel",
+    reason?: string,
+  ): Promise<MaintenanceSubscription> {
+    return (await this.client.patch(`/admin/maintenance/${id}/${action}`, action === "cancel" ? { reason } : undefined)).data;
   }
 
   // --- Service requests (admin) ---------------------------------------------
