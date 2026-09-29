@@ -13,6 +13,7 @@ import {
   MAX_UNSUMMARIZED_TURNS,
   RecentProduct,
   buildMemoryBlock,
+  previousUserQuestion,
   mergeRecentProducts,
   overflowToSummarize,
   productsFromParts,
@@ -46,9 +47,9 @@ export const SYSTEM_PROMPT_POLICY_RULES = `
  * question and answer are right there in the history (prod WhatsApp, 2026-09).
  */
 export const SYSTEM_PROMPT_MEMORY_RULES = `
-- الرسائل اللي قبل رسالة العميل الأخيرة هي نفس المحادثة دي وإنت شايفها. لو العميل سأل عن حاجة اتقالت قبل كده (سؤاله أو ردك أو قطعة رشّحتها)، جاوب منها على طول.
-- ممنوع تقول إنك مش قادر تفتكر أو تسترجع الرسائل أو المحادثات السابقة.
-- لو اللي بيسأل عنه أقدم من الرسائل اللي قدامك ومش موجود في "ملخص ما سبق من المحادثة"، قوله إنه مش ظاهر في آخر المحادثة واطلب منه يفكّرك بيه.`;
+- المحادثة دي كلها قدامك: كل رسالة فوق رسالة العميل الأخيرة حصلت فعلاً في نفس الجلسة. لو العميل سأل "سألتك عن إيه؟" أو "قلتلي إيه؟"، ارجع للرسائل اللي فوق وجاوبه بالتحديد (مثلاً: "آخر حاجة سألت عنها كانت الكوالين").
+- ممنوع تقول إنك مش قادر تفتكر أو تسترجع، أو إن المعلومة مش موجودة، لو هي ظاهرة في الرسائل اللي فوق أو في ملخص المحادثة.
+- بس لو الحاجة مش ظاهرة خالص في الرسائل ولا في الملخص، اطلب من العميل يفكّرك.`;
 
 export const SYSTEM_PROMPT = `أنت مساعد Montra، منصة المصاعد في مصر: قطع غيار، خدمات تركيب وإصلاح وصيانة وتحديث، تصميم وطلب كبائن، مشروعات، ودفع ومتابعة طلبات. مهمتك:
 - تفهم العطل اللي العميل بيوصفه وترشّح قطع غيار مناسبة من الكتالوج بتاعنا.
@@ -200,7 +201,7 @@ export class ChatService {
       return '';
     });
     const siteUrl = recentProducts.length ? await this.companyCard.getSiteUrl().catch(() => undefined) : undefined;
-    const system = [staticPromptFor(channel), card, buildMemoryBlock(summary, recentProducts, siteUrl)]
+    const system = [staticPromptFor(channel), card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
       .filter(Boolean)
       .join('\n\n');
 
