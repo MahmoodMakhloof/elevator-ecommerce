@@ -11,6 +11,7 @@ import { WhatsAppOutboxService } from './whatsapp-outbox.service';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WhatsAppLinkService } from './whatsapp-link.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
+import { WhatsAppMemoryService } from './whatsapp-memory.service';
 import { WhatsAppInboundService } from './whatsapp-inbound.service';
 import { WhatsAppNotifierService } from './whatsapp-notifier.service';
 import { WhatsAppAdminService } from './whatsapp-admin.service';
@@ -35,6 +36,7 @@ import { WhatsAppTraderController } from './whatsapp-trader.controller';
     WhatsAppInboxService,
     WhatsAppLinkService,
     WhatsAppBotService,
+    WhatsAppMemoryService,
     WhatsAppInboundService,
     WhatsAppNotifierService,
     WhatsAppAdminService,

@@ -1,38 +1,18 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ChatService, ChatRequestMessage } from '../chat/chat.service';
+import { ChatService } from '../chat/chat.service';
 import { WhatsAppOutboxService } from './whatsapp-outbox.service';
 import { ConversationRef, WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
 import { formatBotReply } from './format';
 import { overAiHourlyCap } from './scheduling';
 import { ADMIN_TEXT, WA_TEXT } from './texts';
+import { buildHistory } from './history';
+import { WhatsAppMemoryService, WhatsAppMemory } from './whatsapp-memory.service';
 
-export const HISTORY_LIMIT = 12;
+export { buildHistory } from './history';
 
-interface StoredMessage {
-  direction: string;
-  kind: string;
-  status: string;
-  body: string;
-}
-
-/** Stored WhatsApp messages (oldest first) → the assistant's chat history. */
-export function buildHistory(messages: StoredMessage[]): ChatRequestMessage[] {
-  const out: ChatRequestMessage[] = [];
-  for (const m of messages) {
-    if (m.kind === 'NOTIFICATION') continue;
-    if (m.direction === 'OUT' && (m.status === 'FAILED' || m.status === 'SKIPPED')) continue;
-    const text = (m.body ?? '').trim();
-    if (!text) continue;
-    const role: ChatRequestMessage['role'] = m.direction === 'IN' ? 'user' : 'model';
-    if (!out.length && role === 'model') continue;
-    const last = out[out.length - 1];
-    if (last && last.role === role) last.text = `${last.text}\n${text}`;
-    else out.push({ role, text });
-  }
-  return out;
-}
+export const HISTORY_LIMIT = 8;
 
 /** The AI reply path: history → ChatService (whatsapp channel) → outbox. */
 @Injectable()
@@ -44,6 +24,7 @@ export class WhatsAppBotService {
     private readonly chat: ChatService,
     private readonly outbox: WhatsAppOutboxService,
     private readonly inbox: WhatsAppInboxService,
+    private readonly memory: WhatsAppMemoryService,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
   ) {}
 
@@ -60,16 +41,32 @@ export class WhatsAppBotService {
       where: { conversationId: conv.id },
       orderBy: { createdAt: 'desc' },
       take: HISTORY_LIMIT,
-      select: { direction: true, kind: true, status: true, body: true },
+      select: { direction: true, kind: true, status: true, body: true, createdAt: true },
     });
-    const messages = buildHistory(recent.reverse());
+    // Oldest message of a FULL window; anything older is summary territory.
+    const windowOldestAt = recent.length === HISTORY_LIMIT ? recent[recent.length - 1].createdAt : null;
+    const messages = buildHistory([...recent].reverse());
     if (!messages.length || messages[messages.length - 1].role !== 'user') return 'failed';
 
+    const memory: WhatsAppMemory = await this.memory.load(conv.id, windowOldestAt, now).catch((err) => {
+      this.logger.warn(`WhatsApp memory unavailable for ${conv.id}: ${(err as Error).message}`);
+      return { summary: null, recentProducts: [] };
+    });
+
     try {
-      const res = await this.chat.sendMessage({ channel: 'whatsapp', messages });
+      const res = await this.chat.sendMessage({
+        channel: 'whatsapp',
+        messages,
+        summary: memory.summary,
+        recentProducts: memory.recentProducts,
+      });
       const body = formatBotReply(res.reply, res.parts ?? [], this.env.clientUrl);
       if (!body.trim()) return 'failed';
       await this.outbox.enqueue({ conversationId: conv.id, kind: 'AI', body }, now);
+      const products = res.recentProducts ?? [];
+      if (JSON.stringify(products) !== JSON.stringify(memory.recentProducts)) {
+        await this.memory.saveRecentProducts(conv.id, products).catch(() => undefined);
+      }
       return 'replied';
     } catch (err) {
       this.logger.error(`WhatsApp AI reply failed for ${conv.id}: ${(err as Error).message}`);

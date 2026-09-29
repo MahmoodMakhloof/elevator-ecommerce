@@ -48,6 +48,7 @@ describe('WhatsAppBotService', () => {
   let chat: { sendMessage: jest.Mock };
   let outbox: { enqueue: jest.Mock };
   let inbox: { handoff: jest.Mock };
+  let memory: { load: jest.Mock; saveRecentProducts: jest.Mock };
   let service: WhatsAppBotService;
   const env = { ...readWhatsAppEnv({}), enabled: true };
   const conv = { id: 'c1', chatId: '201111111111@c.us', phone: '201111111111', displayName: 'أحمد' };
@@ -57,7 +58,11 @@ describe('WhatsAppBotService', () => {
     chat = { sendMessage: jest.fn() };
     outbox = { enqueue: jest.fn().mockResolvedValue({ id: 'm9' }) };
     inbox = { handoff: jest.fn().mockResolvedValue(undefined) };
-    service = new WhatsAppBotService(prisma as any, chat as any, outbox as any, inbox as any, env);
+    memory = {
+      load: jest.fn().mockResolvedValue({ summary: null, recentProducts: [] }),
+      saveRecentProducts: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new WhatsAppBotService(prisma as any, chat as any, outbox as any, inbox as any, memory as any, env);
     prisma.whatsAppMessage.count.mockResolvedValue(0);
     prisma.whatsAppMessage.findMany.mockResolvedValue([
       { direction: 'IN', kind: 'CUSTOMER', status: 'RECEIVED', body: 'عايز موتور كوني' },
@@ -74,11 +79,14 @@ describe('WhatsAppBotService', () => {
         take: HISTORY_LIMIT,
       }),
     );
-    expect(HISTORY_LIMIT).toBe(12);
+    expect(HISTORY_LIMIT).toBe(8);
     expect(chat.sendMessage).toHaveBeenCalledWith({
       channel: 'whatsapp',
       messages: [{ role: 'user', text: 'عايز موتور كوني' }],
+      summary: null,
+      recentProducts: [],
     });
+    expect(memory.load).toHaveBeenCalledWith('c1', null, NOW); // window not full
   });
 
   it('formats the reply with product links and queues it as an AI reply', async () => {
@@ -109,5 +117,41 @@ describe('WhatsAppBotService', () => {
     chat.sendMessage.mockRejectedValue(new Error('LLM down'));
     expect(await service.reply(conv, NOW)).toBe('failed');
     expect(outbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('passes the stored memory and the oldest window timestamp when the window is full', async () => {
+    const at = (m: number) => new Date(NOW.getTime() - m * 60_000);
+    prisma.whatsAppMessage.findMany.mockResolvedValue(
+      Array.from({ length: 8 }, (_, i) => ({
+        direction: i % 2 === 0 ? 'IN' : 'OUT',
+        kind: i % 2 === 0 ? 'CUSTOMER' : 'AI',
+        status: 'SENT',
+        body: `m${i}`,
+        createdAt: at(i), // desc: i = 0 is the newest
+      })),
+    );
+    memory.load.mockResolvedValue({ summary: 'ملخص', recentProducts: [{ name: 'كالون', slug: null }] });
+    chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [], recentProducts: [{ name: 'كالون', slug: null }] });
+
+    await service.reply(conv, NOW);
+
+    expect(memory.load).toHaveBeenCalledWith('c1', at(7), NOW);
+    expect(chat.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: 'ملخص', recentProducts: [{ name: 'كالون', slug: null }] }),
+    );
+    expect(memory.saveRecentProducts).not.toHaveBeenCalled(); // unchanged
+  });
+
+  it('saves the recent products when they changed', async () => {
+    chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [], recentProducts: [{ name: 'ريلاي', slug: 'ريلاي' }] });
+    await service.reply(conv, NOW);
+    expect(memory.saveRecentProducts).toHaveBeenCalledWith('c1', [{ name: 'ريلاي', slug: 'ريلاي' }]);
+  });
+
+  it('still replies when loading memory fails', async () => {
+    memory.load.mockRejectedValue(new Error('db down'));
+    chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [], recentProducts: [] });
+    expect(await service.reply(conv, NOW)).toBe('replied');
+    expect(chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ summary: null, recentProducts: [] }));
   });
 });

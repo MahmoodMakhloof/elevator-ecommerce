@@ -130,6 +130,7 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
   let trader: TestActor;
   const saved: Record<string, string | undefined> = {};
   let seq = 0;
+  const llmGenerate = jest.fn().mockResolvedValue({ text: '<b>أهلاً</b> بيك في مونترا' });
 
   beforeAll(async () => {
     for (const k of WA_KEYS) saved[k] = process.env[k];
@@ -138,9 +139,7 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
     provider = new FakeWhatsAppProvider();
     app = await boot((b) => {
       b.overrideProvider(WhatsAppProvider).useValue(provider);
-      b.overrideProvider(LlmService).useValue({
-        generate: jest.fn().mockResolvedValue({ text: '<b>أهلاً</b> بيك في مونترا' }),
-      });
+      b.overrideProvider(LlmService).useValue({ generate: llmGenerate });
     });
     prisma = app.get(PrismaService);
     await truncateAll(prisma);
@@ -287,5 +286,36 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
   it('unlink clears the trader link', async () => {
     const res = await http().delete(`${P}/trader/whatsapp`).set(bearer(trader)).expect(200);
     expect(res.body).toMatchObject({ linked: false, notify: false, phone: null });
+  });
+
+  it('folds a long conversation into a stored summary before replying', async () => {
+    const LONG_CHAT = '201333333333@c.us';
+    const conv = await prisma.whatsAppConversation.create({ data: { chatId: LONG_CHAT, phone: '201333333333' } });
+    // Two hours ago, so the seeded AI replies do not count toward the hourly AI cap.
+    const start = Date.now() - 2 * 3_600_000;
+    for (let i = 0; i < 16; i++) {
+      await prisma.whatsAppMessage.create({
+        data: {
+          conversationId: conv.id,
+          direction: i % 2 === 0 ? 'IN' : 'OUT',
+          kind: i % 2 === 0 ? 'CUSTOMER' : 'AI',
+          status: i % 2 === 0 ? 'RECEIVED' : 'SENT',
+          body: `رسالة ${i + 1}`,
+          createdAt: new Date(start + i * 60_000),
+        },
+      });
+    }
+    llmGenerate.mockClear();
+
+    await signedMessage(LONG_CHAT, 'وعايز كمان كالون').expect(200);
+    await drain();
+
+    // Window = the new message + seeded #10..#16; seeded #1..#9 overflowed (9 ≥ 8).
+    const after = await prisma.whatsAppConversation.findUnique({ where: { id: conv.id } });
+    expect(after!.summary).toBe('أهلاً بيك في مونترا');
+    expect(after!.summaryUpdatedAt!.getTime()).toBe(start + 8 * 60_000);
+    expect(llmGenerate.mock.calls.filter(([p]: any[]) => p.tools.length === 0)).toHaveLength(1);
+    const ai = await prisma.whatsAppMessage.findFirst({ where: { conversationId: conv.id, kind: 'AI', status: 'QUEUED' } });
+    expect(ai).not.toBeNull();
   });
 });

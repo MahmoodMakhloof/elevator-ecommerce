@@ -2756,6 +2756,9 @@ model WhatsAppConversation {
   unread        Int                      @default(0)
   lastInboundAt DateTime?
   lastMessageAt DateTime?
+  summary          String?   @db.Text // rolling bot memory; never phone numbers or addresses
+  summaryUpdatedAt DateTime? // createdAt of the newest message folded into `summary`
+  recentProducts   Json? // [{ name, slug }] last products the bot showed, max 5
   createdAt     DateTime                 @default(now())
   updatedAt     DateTime                 @updatedAt
   messages      WhatsAppMessage[]
