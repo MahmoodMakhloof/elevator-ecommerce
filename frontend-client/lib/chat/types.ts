@@ -11,6 +11,12 @@ export interface ChatPart {
   inStock: boolean;
   image: string | null;
   category: string | null;
+  slug?: string | null;
+}
+
+export interface RecentProduct {
+  name: string;
+  slug: string | null;
 }
 
 export interface ChatAction {
@@ -25,4 +31,9 @@ export interface ChatResponse {
   parts: ChatPart[];
   actions: ChatAction[];
   conversationId: string;
+  /** Conversation summary to send back next turn (server-built, ≤ 500 chars). */
+  summary?: string | null;
+  /** How many leading turns of the SENT array the summary now covers. */
+  summarizedCount?: number;
+  recentProducts?: RecentProduct[];
 }

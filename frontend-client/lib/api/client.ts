@@ -22,7 +22,7 @@ import type {
   CabinStyle,
   SharedCabinDesign,
 } from "@/lib/cabin/types";
-import type { ChatTurn, ChatResponse } from "@/lib/chat/types";
+import type { ChatTurn, ChatResponse, RecentProduct } from "@/lib/chat/types";
 import type {
   ServicesConfig,
   ServiceRequest,
@@ -201,17 +201,37 @@ class ApiClient {
     return response.data;
   }
 
-  async sendChatMessage(messages: ChatTurn[], conversationId?: string): Promise<ChatResponse> {
-    const res = await this.client.post("/chat/message", { messages, conversationId });
+  async sendChatMessage(
+    messages: ChatTurn[],
+    conversationId?: string,
+    memory?: { summary: string | null; recentProducts: RecentProduct[] },
+  ): Promise<ChatResponse> {
+    // `summary` is always present (null before the first one): it is how the
+    // server knows this caller speaks the memory protocol and may summarize.
+    const res = await this.client.post("/chat/message", {
+      messages,
+      conversationId,
+      summary: memory?.summary ?? null,
+      ...(memory?.recentProducts?.length ? { recentProducts: memory.recentProducts } : {}),
+    });
     return res.data;
   }
 
-  async sendChatImage(image: Blob, text: string, history: ChatTurn[], conversationId?: string): Promise<ChatResponse> {
+  async sendChatImage(
+    image: Blob,
+    text: string,
+    history: ChatTurn[],
+    conversationId?: string,
+    memory?: { summary: string | null; recentProducts: RecentProduct[] },
+  ): Promise<ChatResponse> {
     const form = new FormData();
     form.append("image", image, "part.jpg");
     form.append("text", text);
     form.append("history", JSON.stringify(history));
     if (conversationId) form.append("conversationId", conversationId);
+    // '' = opted in with no summary yet (server maps ''/'null' to null).
+    form.append("summary", memory?.summary ?? "");
+    if (memory?.recentProducts?.length) form.append("recentProducts", JSON.stringify(memory.recentProducts));
     const res = await this.client.post("/chat/image", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });

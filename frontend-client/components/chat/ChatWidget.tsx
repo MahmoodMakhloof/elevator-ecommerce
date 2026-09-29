@@ -7,6 +7,7 @@ import { PartCard } from "./PartCard";
 import { useCartStore } from "@/lib/store/cart.store";
 import type { ChatTurn, ChatPart, ChatAction } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
+import { EMPTY_CHAT_MEMORY, nextMemory, sendStart, type ChatMemory } from "@/lib/chat/memory";
 import { downscaleImage } from "@/lib/chat/image";
 
 interface DisplayMessage extends ChatTurn {
@@ -21,6 +22,7 @@ export function ChatWidget() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+  const [memory, setMemory] = useState<ChatMemory>(EMPTY_CHAT_MEMORY);
   const addItem = useCartStore((s) => s.addItem);
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
@@ -34,14 +36,17 @@ export function ChatWidget() {
   const send = async () => {
     const text = input.trim();
     if (!text || loading) return;
-    const history: ChatTurn[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text }];
+    const all: ChatTurn[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text }];
+    // Turns the server's summary already covers are not sent again.
+    const sentFrom = sendStart(all.length, memory);
     setMessages((prev) => [...prev, { role: "user", text }]);
     setInput("");
     setLoading(true);
     try {
-      const res = await apiClient.sendChatMessage(history, conversationId);
+      const res = await apiClient.sendChatMessage(all.slice(sentFrom), conversationId, memory);
       setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
       setConversationId(res.conversationId);
+      setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
       setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول تاني." }]);
     } finally {
@@ -55,15 +60,18 @@ export function ChatWidget() {
     if (!file || loading) return;
     const preview = URL.createObjectURL(file);
     const caption = input.trim();
-    const history = messages.map((m) => ({ role: m.role, text: m.text }));
+    const all: ChatTurn[] = [...messages.map((m) => ({ role: m.role, text: m.text })), { role: "user", text: caption }];
+    const sentFrom = sendStart(all.length, memory);
+    const history = all.slice(sentFrom, -1);
     setMessages((prev) => [...prev, { role: "user", text: caption || "📷 صورة قطعة", imagePreview: preview }]);
     setInput("");
     setLoading(true);
     try {
       const blob = await downscaleImage(file);
-      const res = await apiClient.sendChatImage(blob, caption, history, conversationId);
+      const res = await apiClient.sendChatImage(blob, caption, history, conversationId, memory);
       setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
       setConversationId(res.conversationId);
+      setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
       setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول تاني." }]);
     } finally {
