@@ -48,6 +48,7 @@ cd /var/www/elevator-ecommerce
 docker compose exec -T backend node dist/prisma/seed-cabin-catalog-content.js
 
 docker compose exec -T backend node dist/prisma/seed-cabin-studio.js
+docker compose exec -T backend node dist/prisma/seed-cabin-library.js   # phase C: materials & references library
 ```
 
 What `seed-cabin-studio.js` does. Re-running it is safe and never undoes admin curation, but it is not a strict no-op (step 2 re-applies the seed's appearance keys):
@@ -100,3 +101,30 @@ A design is only quotable by a factory whose `CabinPricingProfile` bounds (max w
 - **Schema**: leave the migration in place. It is purely additive, with defaults on every new NOT NULL column, so the previous backend runs unchanged against the new columns. Do not hand-drop columns. If a real reversal is ever needed, write a new forward migration.
 - **Seeded data**: harmless to the old code. New options and models are ordinary catalog rows, render slots and specs are ignored by the old UI, and new option prices are create-only. To hide reference designs, deactivate them in the admin rather than deleting rows.
 - **Share links** created before a rollback stop resolving, because the old client has no `/studio/shared` route. They start working again after a re-deploy.
+
+
+## Phase C — materials & references library (2026-09-29)
+
+Run after `seed-cabin-studio.js` (the command above already lists it):
+
+```bash
+docker compose exec -T backend node dist/prisma/seed-cabin-library.js
+```
+
+What it does:
+
+- It gives the 25 standard finishes a generated material and removes the shared stock photos from them. It never touches a photo an admin uploaded.
+- It adds 75 options: about 28 floors, 19 walls, 24 perforated ceilings, 2 door frames and 2 handrails.
+- It prices each new option for every factory that already prices its group, at that factory's median for the group. This is create-only.
+- It adds 20 reference designs.
+- Re-running it keeps admin names, photos, prices and curated references.
+
+This phase needs no migration.
+
+`seed-cabin-catalog-content` no longer deletes any option that carries appearance data (`colorHex`, `category` or `procedural`), so re-running it is safe for the library.
+
+Check afterwards:
+
+- `/studio` → **Floor** shows about 35 finishes, with the search box, category chips and colour dots.
+- **Ceiling** → a "سقف مفرّغ" option renders lit in 3D.
+- Admin → **كتالوج الكبائن**: the option editor shows «الخامة في الاستوديو», with a preview link to `/studio/material-lab`. Unpriced options show «غير مسعّر».

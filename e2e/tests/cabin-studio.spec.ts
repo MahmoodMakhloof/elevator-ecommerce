@@ -334,3 +334,71 @@ test("a shared design shows the Montra badge too", async ({ page }) => {
   await expect(badge).toBeVisible();
   await expect(badge).toContainText("montralift.com");
 });
+
+test("a large finish group browses by search, category, colour and favourites", async ({ page }) => {
+  const floors = [
+    ["FLR_CARRARA", "Carrara marble", "#eeede9", "STONE", ["veined"]],
+    ["FLR_GALAXY", "Black Galaxy granite", "#121212", "STONE", ["speckled"]],
+    ["FLR_TRAVERTINE", "Travertine", "#d8c4a0", "STONE", []],
+    ["FLR_EMPERADOR", "Emperador dark", "#5b3d2a", "STONE", ["veined"]],
+    ["FLR_OAK", "Oak planks", "#c9a676", "WOOD", []],
+    ["FLR_WALNUT", "Walnut planks", "#6e4a32", "WOOD", []],
+    ["FLR_CHECKER", "Aluminium checker plate", "#c9ced3", "PATTERN", ["heavy-duty"]],
+    ["FLR_RUBBER", "Studded rubber", "#55595e", "SOLID", []],
+    ["FLR_VINYL", "Hospital vinyl", "#9fb5b0", "SOLID", []],
+    ["FLR_WHITE", "Pure white stone", "#ecebe7", "STONE", []],
+    ["FLR_ROSA", "Rosa marble", "#efe3dd", "STONE", ["veined"]],
+  ] as const;
+  const big = groups.map((g) =>
+    g.code !== "FLOOR_MARBLE"
+      ? g
+      : {
+          ...g,
+          options: floors.map(([code, name, colorHex, category, tags], i) => ({
+            id: code,
+            groupId: g.id,
+            code,
+            name,
+            sortOrder: i,
+            specs: { colorHex, category, tags },
+          })),
+        },
+  );
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: big } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+  await page.getByRole("button", { name: "Floor" }).click();
+
+  await expect(page.getByText("11 finishes")).toBeVisible();
+  await page.getByPlaceholder("Marble, walnut, gold…").fill("veined");
+  await expect(page.getByText("3 finishes")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Rosa marble" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Oak planks" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "Wood", exact: true }).click();
+  await expect(page.getByText("2 finishes")).toBeVisible();
+
+  await page.getByRole("button", { name: "Wood", exact: true }).click();
+  await page.getByRole("button", { name: "Black", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Black Galaxy granite" })).toBeVisible();
+  await expect(page.getByText("1 finishes")).toBeVisible();
+
+  await page.getByRole("button", { name: "Black", exact: true }).click();
+  await page.getByRole("radio", { name: "Walnut planks" }).hover();
+  await page.getByRole("button", { name: "Add to favourites: Walnut planks" }).click();
+  await page.getByRole("button", { name: /Favourites/ }).click();
+  await expect(page.getByText("1 finishes")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Walnut planks" })).toBeVisible();
+});
+
+test("the material lab previews a finish from its specs", async ({ page }) => {
+  const specs = { colorHex: "#eeede9", category: "STONE", procedural: { family: "MARBLE", params: {}, seed: 7 }, tileMm: 1200 };
+  const spec = Buffer.from(JSON.stringify(specs)).toString("base64url");
+  await page.goto(`/studio/material-lab?name=Carrara&spec=${spec}`);
+  await expect(page.getByRole("heading", { name: "Carrara" })).toBeVisible();
+  await expect(page.getByText("Generated · MARBLE")).toBeVisible();
+  await expect(page.getByText("1200 mm")).toBeVisible();
+  await page.goto("/studio/material-lab?spec=not-json");
+  await expect(page.getByText("This link does not describe a material.")).toBeVisible();
+});
