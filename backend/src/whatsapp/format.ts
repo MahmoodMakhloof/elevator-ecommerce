@@ -92,7 +92,7 @@ export function priceLabel(price: unknown): string | null {
 
 const MD_IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/;
 /** "0 ج.م" / "بسعر 0 جنيه" / "السعر: 0.00 ج.م". A lone zero is never a real Montra price. */
-const ZERO_PRICE = /(?:(?:ب?(?:ال)?سعر[هاـ]*|بـ)\s*:?\s*)?(?<![\d,.])0(?:[.,]0+)?\s*(?:ج\.?\s?م|جنيه)\.?/;
+const ZERO_PRICE = /(?:(?:ب?(?:ال)?سعر[هاـ]*|بـ)\s*:?\s*)?(?<![\d,.])0(?:[.,]0+)?\s*(?:ج\.?\s?م|جنيه)(?![ء-ي])\.?/;
 
 /**
  * gpt-4o-mini sometimes answers in Markdown even when told to use HTML. WhatsApp
@@ -102,13 +102,13 @@ const ZERO_PRICE = /(?:(?:ب?(?:ال)?سعر[هاـ]*|بـ)\s*:?\s*)?(?<![\d,.])
 export function markdownToWhatsApp(text: string): string {
   let s = String(text ?? '');
   // Code: keep the text, drop the backticks and fences.
-  s = s.replace(/```[a-z]*\n?/gi, '').replace(/`([^`\n]+)`/g, '$1');
+  s = s.replace(/```[a-z]*(?=\n)\n?|```/gi, '').replace(/`([^`\n]+)`/g, '$1');
   // Images: WhatsApp cannot show them inline, and the parts list already links each product.
   s = s.replace(new RegExp(`^[ \\t]*(?:[-*+•][ \\t]+)?${MD_IMAGE.source}[ \\t]*(?:\\n|$)`, 'gm'), '');
   s = s.replace(new RegExp(MD_IMAGE.source, 'g'), '');
   // Zero prices: most of the catalog has no offer yet; "0 ج.م" reads as a real price.
   s = s.replace(new RegExp(`^[ \\t]*(?:[-*+•][ \\t]+)?${ZERO_PRICE.source}[ \\t]*(?:\\n|$)`, 'gm'), '');
-  s = s.replace(new RegExp(ZERO_PRICE.source, 'g'), '');
+  s = s.replace(new RegExp(ZERO_PRICE.source, 'g'), '').replace(/\(\s*\)/g, '');
   // Links: WhatsApp auto-links a bare URL, so keep "label: url" (label alone for non-http targets).
   s = s.replace(/\[([^\]\n]+)\]\(([^)\s]*)\)/g, (_m, label: string, url: string) => {
     const l = label.trim();

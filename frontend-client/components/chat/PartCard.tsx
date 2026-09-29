@@ -45,7 +45,7 @@ export function PartCard({ part }: { part: ChatPart }) {
         onClick={handleAdd}
         className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
       >
-        {price === null || !part.inStock ? "غير متوفر" : added ? "تمت الإضافة ✓" : adding ? "..." : "أضف للسلة"}
+        {price === null ? "غير متاح حاليًا" : !part.inStock ? "غير متوفر" : added ? "تمت الإضافة ✓" : adding ? "..." : "أضف للسلة"}
       </button>
     </div>
   );

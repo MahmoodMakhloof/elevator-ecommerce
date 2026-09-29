@@ -189,6 +189,16 @@ describe('markdownToWhatsApp', () => {
     expect(markdownToWhatsApp('كالون بـ 1,200 ج.م و 10 ج.م')).toBe('كالون بـ 1,200 ج.م و 10 ج.م');
   });
 
+  it('keeps a Latin fault code after an inline code fence', () => {
+    expect(markdownToWhatsApp('```Error E12``` ظهر')).toBe('Error E12 ظهر');
+    expect(markdownToWhatsApp('```js\nE12\n```')).toBe('E12');
+  });
+
+  it('does not eat the start of a longer Arabic word or leave empty parens', () => {
+    expect(markdownToWhatsApp('رقم 0 جنيهات')).toBe('رقم 0 جنيهات');
+    expect(markdownToWhatsApp('كالون (0 ج.م) متوفر')).toBe('كالون متوفر');
+  });
+
   it('leaves WhatsApp-style text from htmlToWhatsApp untouched', () => {
     expect(markdownToWhatsApp('*موتور* و _مهم_\n• واحد')).toBe('*موتور* و _مهم_\n• واحد');
   });
