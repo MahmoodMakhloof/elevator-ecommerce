@@ -25,8 +25,9 @@ describe('SYSTEM_PROMPT', () => {
     expect(SYSTEM_PROMPT).toContain('ماتذكرش أي مورد أو مصنع بالاسم');
   });
   it('never sends the customer into the machine room, pit, car top or control panel', () => {
-    expect(SYSTEM_PROMPT).toContain('ماتطلبش من العميل يفتح لوحة التحكم');
-    expect(SYSTEM_PROMPT).toContain('فني الصيانة');
+    expect(SYSTEM_PROMPT).toContain(
+      'ماتطلبش من العميل يفتح لوحة التحكم ولا يدخل غرفة الماكينات أو البئر أو سقف الكابينة ولا يفتح أبواب الأدوار؛ أي صورة أو قياس من الأماكن دي يجيبها فني الصيانة بتاع العمارة.',
+    );
   });
 });
 

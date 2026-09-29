@@ -45,7 +45,7 @@ export const SYSTEM_PROMPT = `أنت مساعد ذكي لمتجر قطع غيا�
 - لما العميل يطلب يضيف قطعة للسلة، استخدم أداة add_to_cart.
 - لو مش لاقي قطعة مناسبة، قول كده بوضوح واقترح إنه يكلّم الدعم.
 - لو العميل رفع صورة قطعة، اوصفها (نوع، ماركة، شكل مميز) واستخدم search_parts بالوصف عشان تلاقي الأقرب في الكتالوج.
-- خليك في مجال قطع غيار وصيانة المصاعد فقط.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_MEMORY_RULES}${SYSTEM_PROMPT_POLICY_RULES}
+- خليك في مجال قطع غيار وصيانة المصاعد وخدمات Montra بس.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_MEMORY_RULES}${SYSTEM_PROMPT_POLICY_RULES}
 
 ${ELEVATOR_FAULTS_KB}
 
