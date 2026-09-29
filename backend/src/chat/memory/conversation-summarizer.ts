@@ -21,14 +21,19 @@ export const SUMMARIZER_INSTRUCTIONS = `إنت بتلخّص محادثة بين 
 
 const TAGS = /<[^>]*>/g;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
-/** A run of digits, spaces and dashes; only removed when it holds 8+ digits (a phone, not "630 كيلو"). */
-const PHONE_CANDIDATE = /(?:\+|00)?[0-9٠-٩][0-9٠-٩\s-]{6,}[0-9٠-٩]/g;
+/** A run of digits (Latin, Arabic-Indic, Persian) and separators; only removed when it holds 8+ digits (a phone, not "630 كيلو"). */
+const DIGIT = '0-9\u0660-\u0669\u06F0-\u06F9';
+const PHONE_CANDIDATE = new RegExp(
+  `(?:\\+|00)?\\(?[${DIGIT}][${DIGIT}\\s.\\-/()\u200E\u200F\u200C\u200D]{6,}[${DIGIT}]\\)?`,
+  'g',
+);
+const NON_DIGIT = new RegExp(`[^${DIGIT}]`, 'g');
 
 export function cleanSummary(raw: string): string {
   const text = String(raw ?? '')
     .replace(TAGS, ' ')
     .replace(EMAIL, '')
-    .replace(PHONE_CANDIDATE, (m) => (m.replace(/[^0-9٠-٩]/g, '').length >= 8 ? '' : m))
+    .replace(PHONE_CANDIDATE, (m) => (m.replace(NON_DIGIT, '').length >= 8 ? '' : m))
     .replace(/\s+/g, ' ')
     .trim();
   return text.slice(0, SUMMARY_MAX_CHARS).trim();
@@ -65,10 +70,10 @@ export class ConversationSummarizer {
   ) {}
 
   async summarize(previousSummary: string | null | undefined, dropped: SummarizableTurn[]): Promise<string | null> {
-    const transcript = renderTranscript(dropped);
-    if (!transcript) return null;
-    const previous = (previousSummary ?? '').trim();
     try {
+      const transcript = renderTranscript(dropped ?? []);
+      if (!transcript) return null;
+      const previous = (previousSummary ?? '').trim();
       const turn = await this.llm.generate({
         system: SUMMARIZER_INSTRUCTIONS,
         history: [

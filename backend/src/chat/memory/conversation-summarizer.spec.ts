@@ -15,8 +15,19 @@ describe('cleanSummary', () => {
     expect(cleanSummary('كلمني على ٠١٠١٢٣٤٥٦٧٨ أو +20 100 000 0000')).toBe('كلمني على أو');
   });
 
+  it.each([
+    ['dots', 'رقمي 010.1234.5678 كلمني'],
+    ['slashes', 'رقمي 010/1234/5678 كلمني'],
+    ['parentheses', 'رقمي (010) 1234 5678 كلمني'],
+    ['RLM mark', 'رقمي 010\u200F1234\u200F5678 كلمني'],
+    ['Persian digits', 'رقمي ۰۱۰۱۲۳۴۵۶۷۸ كلمني'],
+  ])('removes phone numbers written with %s', (_n, input) => {
+    expect(cleanSummary(input)).toBe('رقمي كلمني');
+  });
+
   it('keeps short numbers such as floors and loads', () => {
     expect(cleanSummary('مصعد 8 أدوار حمولة 630 كيلو')).toBe('مصعد 8 أدوار حمولة 630 كيلو');
+    expect(cleanSummary('630 1000 كيلو 8 أدوار')).toBe('630 1000 كيلو 8 أدوار');
   });
 
   it(`caps the summary at ${SUMMARY_MAX_CHARS} characters`, () => {
