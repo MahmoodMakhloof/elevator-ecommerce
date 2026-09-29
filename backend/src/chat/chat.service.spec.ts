@@ -385,7 +385,7 @@ describe('ChatService', () => {
       const res = await service.sendMessage({ messages, summary: null });
 
       expect(summarizer.summarize).toHaveBeenCalledWith(null, messages.slice(0, 9));
-      expect(call().history).toEqual(messages.slice(-8));
+      expect(call().history).toEqual(messages.slice(9)); // exactly the unsummarized tail
       expect(call().system).toContain('ملخص جديد');
       expect(res).toMatchObject({ summary: 'ملخص جديد', summarizedCount: 9 });
     });
@@ -397,7 +397,7 @@ describe('ChatService', () => {
       const res = await service.sendMessage({ messages });
 
       expect(summarizer.summarize).not.toHaveBeenCalled();
-      expect(call().history).toEqual(messages.slice(-8));
+      expect(call().history).toEqual(messages.slice(-15));
       expect(res).toMatchObject({ summary: null, summarizedCount: 0 });
     });
 
@@ -418,14 +418,14 @@ describe('ChatService', () => {
       expect(res.summarizedCount).toBe(12);
     });
 
-    it('does not summarize below the batch, but still keeps only the last 8', async () => {
+    it('does not summarize below the batch: the model still sees all 15 (nothing is unsummarized AND hidden)', async () => {
       llm.generate.mockResolvedValue({ text: 'تمام' });
       const messages = turns(15);
 
       const res = await service.sendMessage({ messages, summary: 'قديم' });
 
       expect(summarizer.summarize).not.toHaveBeenCalled();
-      expect(call().history).toEqual(messages.slice(-8));
+      expect(call().history).toEqual(messages);
       expect(res).toMatchObject({ summary: 'قديم', summarizedCount: 0 });
     });
 
@@ -445,7 +445,16 @@ describe('ChatService', () => {
       const res = await service.sendMessage({ messages: turns(17), summary: 'قديم' });
 
       expect(res).toMatchObject({ reply: 'تمام', summary: 'قديم', summarizedCount: 0 });
-      expect(call().history).toHaveLength(8);
+      expect(call().history).toEqual(turns(17).slice(-15)); // fold failed: keep the last 15 verbatim
+    });
+
+    it('does not re-truncate a WhatsApp history the bot already windowed (15 kept, none dropped)', async () => {
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+      const messages = turns(15);
+
+      await service.sendMessage({ channel: 'whatsapp', messages, summary: null });
+
+      expect(call().history).toEqual(messages);
     });
 
     it('never runs the summarizer on WhatsApp (the bot service owns that)', async () => {

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ChatRequestMessage } from '../chat/chat.service';
 
 export interface StoredMessage {
@@ -6,6 +7,12 @@ export interface StoredMessage {
   status: string;
   body: string;
 }
+
+/** The same messages buildHistory keeps — for queries, so unusable rows never eat a window. */
+export const USABLE: Prisma.WhatsAppMessageWhereInput = {
+  kind: { not: 'NOTIFICATION' },
+  NOT: { direction: 'OUT', status: { in: ['FAILED', 'SKIPPED'] } },
+};
 
 /** Stored WhatsApp messages (oldest first) → the assistant's chat history. */
 export function buildHistory(messages: StoredMessage[]): ChatRequestMessage[] {

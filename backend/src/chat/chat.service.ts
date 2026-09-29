@@ -10,7 +10,7 @@ import { ChatPersistenceService } from './persistence/chat-persistence.service';
 import { CompanyCardService } from './knowledge/company-card.service';
 import { ConversationSummarizer } from './memory/conversation-summarizer';
 import {
-  HISTORY_WINDOW,
+  MAX_UNSUMMARIZED_TURNS,
   RecentProduct,
   buildMemoryBlock,
   mergeRecentProducts,
@@ -176,15 +176,21 @@ export class ChatService {
     // Only callers that take part in the memory protocol (they send `summary`,
     // null before their first one) may trigger a summarizer call.
     const toSummarize = channel === 'web' && params.summary !== undefined ? overflowToSummarize(history.length) : 0;
+    let folded = false;
     if (toSummarize > 0) {
       const next = await this.summarizer.summarize(summary, history.slice(0, toSummarize));
       if (next) {
         summary = next;
         // Signed-in history may be shorter than what the client sent; count only what the summary covers.
         summarizedCount = Math.max(0, toSummarize + (clientHistory.length - history.length));
+        folded = true;
       }
     }
-    if (history.length > HISTORY_WINDOW) history = history.slice(-HISTORY_WINDOW);
+    // Only trim what the summary really covers. Turns that overflowed the
+    // window but were not folded yet (below the batch, guest not opted in, or
+    // the summarizer failed) stay visible, so nothing is both hidden and
+    // unsummarized. WhatsApp callers pass an already-windowed history.
+    history = folded ? history.slice(toSummarize) : history.slice(-MAX_UNSUMMARIZED_TURNS);
     let recentProducts = sanitizeRecentProducts(params.recentProducts ?? []);
 
     // Prompt order keeps the longest stable prefix cacheable:

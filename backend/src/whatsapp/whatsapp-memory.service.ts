@@ -9,7 +9,7 @@ import {
   isMemoryExpired,
   sanitizeRecentProducts,
 } from '../chat/memory/memory-block';
-import { buildHistory } from './history';
+import { USABLE, buildHistory } from './history';
 
 /**
  * Cap on how many overflowed messages one summary call reads. Overflow beyond
@@ -21,13 +21,9 @@ export const MAX_SUMMARY_SOURCE_MESSAGES = 40;
 export interface WhatsAppMemory {
   summary: string | null;
   recentProducts: RecentProduct[];
+  /** Messages at or before this instant are covered by `summary`; null when nothing is summarized. */
+  coveredUntil: Date | null;
 }
-
-/** The same messages buildHistory would keep. */
-const USABLE: Prisma.WhatsAppMessageWhereInput = {
-  kind: { not: 'NOTIFICATION' },
-  NOT: { direction: 'OUT', status: { in: ['FAILED', 'SKIPPED'] } },
-};
 
 /**
  * Server-held memory for a WhatsApp conversation: a rolling summary of what
@@ -42,7 +38,7 @@ export class WhatsAppMemoryService {
     private readonly summarizer: ConversationSummarizer,
   ) {}
 
-  /** `windowOldestAt`: createdAt of the oldest message in a FULL history window; null when the window is not full. */
+  /** `windowOldestAt`: createdAt of the oldest of the newest HISTORY_WINDOW usable messages; null when fewer exist. */
   async load(conversationId: string, windowOldestAt: Date | null, now: Date): Promise<WhatsAppMemory> {
     const conv = await this.prisma.whatsAppConversation.findUnique({
       where: { id: conversationId },
@@ -72,7 +68,7 @@ export class WhatsAppMemoryService {
       }
     }
 
-    if (!windowOldestAt) return { summary, recentProducts };
+    if (!windowOldestAt) return { summary, recentProducts, coveredUntil: summary ? watermark : null };
 
     const horizon = new Date(now.getTime() - SUMMARY_TTL_MS);
     const floor = watermark && watermark > horizon ? watermark : horizon;
@@ -82,7 +78,7 @@ export class WhatsAppMemoryService {
       ...USABLE,
     };
     const pending = await this.prisma.whatsAppMessage.count({ where });
-    if (pending < SUMMARY_BATCH) return { summary, recentProducts };
+    if (pending < SUMMARY_BATCH) return { summary, recentProducts, coveredUntil: summary ? watermark : null };
 
     const rows = await this.prisma.whatsAppMessage.findMany({
       where,
@@ -92,7 +88,7 @@ export class WhatsAppMemoryService {
     });
     rows.reverse();
     const next = await this.summarizer.summarize(summary, buildHistory(rows));
-    if (!next) return { summary, recentProducts };
+    if (!next) return { summary, recentProducts, coveredUntil: summary ? watermark : null };
 
     // Compare-and-set on the watermark we read, so an older/concurrent fold
     // cannot overwrite a newer summary. Assumes one process serializes replies
@@ -101,8 +97,8 @@ export class WhatsAppMemoryService {
       where: { id: conversationId, summaryUpdatedAt: watermark },
       data: { summary: next, summaryUpdatedAt: rows[rows.length - 1].createdAt },
     });
-    if (written.count === 0) return { summary, recentProducts };
-    return { summary: next, recentProducts };
+    if (written.count === 0) return { summary, recentProducts, coveredUntil: summary ? watermark : null };
+    return { summary: next, recentProducts, coveredUntil: rows[rows.length - 1].createdAt };
   }
 
   async saveRecentProducts(conversationId: string, products: RecentProduct[]): Promise<void> {

@@ -7,6 +7,8 @@
 export const HISTORY_WINDOW = 8;
 /** The summarizer runs only once this many messages have left the window. */
 export const SUMMARY_BATCH = 8;
+/** Most turns that can be neither summarized nor dropped: the window plus a batch that has not filled yet. */
+export const MAX_UNSUMMARIZED_TURNS = HISTORY_WINDOW + SUMMARY_BATCH - 1;
 /** Upper bound for a summary the web client sends back (untrusted). */
 export const MAX_INCOMING_SUMMARY_CHARS = 1000;
 export const RECENT_PRODUCTS_LIMIT = 5;

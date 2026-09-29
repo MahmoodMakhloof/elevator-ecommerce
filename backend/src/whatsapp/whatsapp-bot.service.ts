@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { MAX_UNSUMMARIZED_TURNS } from '../chat/memory/memory-block';
 import { ChatService } from '../chat/chat.service';
 import { WhatsAppOutboxService } from './whatsapp-outbox.service';
 import { ConversationRef, WhatsAppInboxService } from './whatsapp-inbox.service';
@@ -7,12 +8,15 @@ import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
 import { formatBotReply } from './format';
 import { overAiHourlyCap } from './scheduling';
 import { ADMIN_TEXT, WA_TEXT } from './texts';
-import { buildHistory } from './history';
+import { USABLE, buildHistory } from './history';
 import { WhatsAppMemoryService, WhatsAppMemory } from './whatsapp-memory.service';
 
 export { buildHistory } from './history';
 
+/** Newest messages the model always sees; older ones are folded into the summary. */
 export const HISTORY_LIMIT = 8;
+/** Usable rows fetched: everything newer than the summary watermark, up to the window plus an unfilled batch. */
+export const HISTORY_FETCH_LIMIT = MAX_UNSUMMARIZED_TURNS;
 
 /** The AI reply path: history → ChatService (whatsapp channel) → outbox. */
 @Injectable()
@@ -38,20 +42,27 @@ export class WhatsAppBotService {
     }
 
     const recent = await this.prisma.whatsAppMessage.findMany({
-      where: { conversationId: conv.id },
+      where: { conversationId: conv.id, ...USABLE },
       orderBy: { createdAt: 'desc' },
-      take: HISTORY_LIMIT,
+      take: HISTORY_FETCH_LIMIT,
       select: { direction: true, kind: true, status: true, body: true, createdAt: true },
     });
-    // Oldest message of a FULL window; anything older is summary territory.
-    const windowOldestAt = recent.length === HISTORY_LIMIT ? recent[recent.length - 1].createdAt : null;
-    const messages = buildHistory([...recent].reverse());
-    if (!messages.length || messages[messages.length - 1].role !== 'user') return 'failed';
+    // Oldest of the newest HISTORY_LIMIT rows: anything older may be folded into the summary.
+    const windowOldestAt = recent.length >= HISTORY_LIMIT ? recent[HISTORY_LIMIT - 1].createdAt : null;
+    const chronological = [...recent].reverse();
+    const all = buildHistory(chronological);
+    if (!all.length || all[all.length - 1].role !== 'user') return 'failed';
 
     const memory: WhatsAppMemory = await this.memory.load(conv.id, windowOldestAt, now).catch((err) => {
       this.logger.warn(`WhatsApp memory unavailable for ${conv.id}: ${(err as Error).message}`);
-      return { summary: null, recentProducts: [] };
+      return { summary: null, recentProducts: [], coveredUntil: null };
     });
+
+    // Show every row newer than the summary watermark (all of them when there is no summary).
+    const covered = memory.coveredUntil;
+    const visible = covered ? chronological.filter((r) => !r.createdAt || r.createdAt > covered) : chronological;
+    const messages = buildHistory(visible);
+    if (!messages.length || messages[messages.length - 1].role !== 'user') return 'failed';
 
     try {
       const res = await this.chat.sendMessage({

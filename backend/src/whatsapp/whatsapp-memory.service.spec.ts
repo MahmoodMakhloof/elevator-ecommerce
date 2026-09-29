@@ -39,6 +39,7 @@ describe('WhatsAppMemoryService', () => {
     expect(await service.load('c1', WINDOW_OLDEST, NOW)).toEqual({
       summary: 'ملخص قديم',
       recentProducts: [{ name: 'كالون', slug: 'كالون-باب' }],
+      coveredUntil: ago(5 * HOUR),
     });
     expect(summarizer.summarize).not.toHaveBeenCalled();
     expect(prisma.whatsAppMessage.findFirst).toHaveBeenCalledWith({
@@ -52,7 +53,7 @@ describe('WhatsAppMemoryService', () => {
   it('clears the memory after 7 days without inbound', async () => {
     prisma.whatsAppMessage.findFirst.mockResolvedValue({ createdAt: ago(SUMMARY_TTL_MS + HOUR) });
 
-    expect(await service.load('c1', WINDOW_OLDEST, NOW)).toEqual({ summary: null, recentProducts: [] });
+    expect(await service.load('c1', WINDOW_OLDEST, NOW)).toEqual({ summary: null, recentProducts: [], coveredUntil: null });
     expect(prisma.whatsAppConversation.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
       data: { summary: null, summaryUpdatedAt: null, recentProducts: Prisma.DbNull },
@@ -111,6 +112,7 @@ describe('WhatsAppMemoryService', () => {
       data: { summary: 'ملخص جديد', summaryUpdatedAt: found[7].createdAt },
     });
     expect(out.summary).toBe('ملخص جديد');
+    expect(out.coveredUntil).toEqual(found[7].createdAt); // the bot hides rows the summary now covers
   });
 
   it('does not summarize 7 overflowed messages', async () => {

@@ -1,5 +1,5 @@
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
-import { WhatsAppBotService, buildHistory, HISTORY_LIMIT } from './whatsapp-bot.service';
+import { WhatsAppBotService, buildHistory, HISTORY_LIMIT, HISTORY_FETCH_LIMIT } from './whatsapp-bot.service';
 import { readWhatsAppEnv } from './whatsapp.env';
 import { WA_TEXT } from './texts';
 
@@ -59,7 +59,7 @@ describe('WhatsAppBotService', () => {
     outbox = { enqueue: jest.fn().mockResolvedValue({ id: 'm9' }) };
     inbox = { handoff: jest.fn().mockResolvedValue(undefined) };
     memory = {
-      load: jest.fn().mockResolvedValue({ summary: null, recentProducts: [] }),
+      load: jest.fn().mockResolvedValue({ summary: null, recentProducts: [], coveredUntil: null }),
       saveRecentProducts: jest.fn().mockResolvedValue(undefined),
     };
     service = new WhatsAppBotService(prisma as any, chat as any, outbox as any, inbox as any, memory as any, env);
@@ -74,12 +74,17 @@ describe('WhatsAppBotService', () => {
     await service.reply(conv, NOW);
     expect(prisma.whatsAppMessage.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { conversationId: 'c1' },
+        where: {
+          conversationId: 'c1',
+          kind: { not: 'NOTIFICATION' },
+          NOT: { direction: 'OUT', status: { in: ['FAILED', 'SKIPPED'] } },
+        },
         orderBy: { createdAt: 'desc' },
-        take: HISTORY_LIMIT,
+        take: HISTORY_FETCH_LIMIT,
       }),
     );
     expect(HISTORY_LIMIT).toBe(8);
+    expect(HISTORY_FETCH_LIMIT).toBe(15);
     expect(chat.sendMessage).toHaveBeenCalledWith({
       channel: 'whatsapp',
       messages: [{ role: 'user', text: 'عايز موتور كوني' }],
@@ -130,7 +135,7 @@ describe('WhatsAppBotService', () => {
         createdAt: at(i), // desc: i = 0 is the newest
       })),
     );
-    memory.load.mockResolvedValue({ summary: 'ملخص', recentProducts: [{ name: 'كالون', slug: null }] });
+    memory.load.mockResolvedValue({ summary: 'ملخص', recentProducts: [{ name: 'كالون', slug: null }], coveredUntil: null });
     chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [], recentProducts: [{ name: 'كالون', slug: null }] });
 
     await service.reply(conv, NOW);
@@ -140,6 +145,37 @@ describe('WhatsAppBotService', () => {
       expect.objectContaining({ summary: 'ملخص', recentProducts: [{ name: 'كالون', slug: null }] }),
     );
     expect(memory.saveRecentProducts).not.toHaveBeenCalled(); // unchanged
+  });
+
+  describe('history window', () => {
+    const at = (m: number) => new Date(NOW.getTime() - m * 60_000);
+    // desc, i = 0 newest; alternating so the newest is a customer message.
+    const desc = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        direction: i % 2 === 0 ? 'IN' : 'OUT',
+        kind: i % 2 === 0 ? 'CUSTOMER' : 'AI',
+        status: 'SENT',
+        body: `m${i}`,
+        createdAt: at(i),
+      }));
+    const sent = () => chat.sendMessage.mock.calls[0][0].messages as { text: string }[];
+
+    it('shows all 15 rows when there is no summary (no blind spot)', async () => {
+      prisma.whatsAppMessage.findMany.mockResolvedValue(desc(15));
+      chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [] });
+      await service.reply(conv, NOW);
+      expect(memory.load).toHaveBeenCalledWith('c1', at(7), NOW); // fold boundary = 8th newest
+      expect(sent()).toHaveLength(15);
+    });
+
+    it('drops rows at or before the summary watermark (they are in the summary)', async () => {
+      prisma.whatsAppMessage.findMany.mockResolvedValue(desc(15));
+      memory.load.mockResolvedValue({ summary: 'ملخص', recentProducts: [], coveredUntil: at(9) });
+      chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [] });
+      await service.reply(conv, NOW);
+      // rows i = 0..8 are newer than at(9); i = 9 is exactly at the watermark, so covered.
+      expect(sent().map((m) => m.text)).toEqual(['m8', 'm7', 'm6', 'm5', 'm4', 'm3', 'm2', 'm1', 'm0']);
+    });
   });
 
   it('saves the recent products when they changed', async () => {
