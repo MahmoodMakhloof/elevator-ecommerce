@@ -46,7 +46,9 @@ export const COMPANY_INFO_TOPICS = [
   'returns_warranty',
   'services',
   'cabins',
+  'studio',
   'projects',
+  'platform',
   'contact',
 ] as const;
 export type CompanyInfoTopic = (typeof COMPANY_INFO_TOPICS)[number];
@@ -190,11 +192,11 @@ export function renderCompanyCard(raw: CompanyFacts): string {
     `- الموقع: ${site}`,
     contact && { opt: `- ${contact}` },
     f.businessHours && { opt: `- مواعيد العمل: ${f.businessHours}` },
-    `- خدماتنا: قطع غيار المصاعد أونلاين، تركيب مصعد جديد، إصلاح أعطال، عقد صيانة دورية، تحديث وتجديد (احجز: ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new).`,
+    `- خدماتنا: قطع غيار المصاعد (${site}/categories)، تركيب وإصلاح وعقود صيانة وتحديث (${site}/services، الحجز ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new)، أدلة صيانة (${site}/guides).`,
     `- ${paymentLine(f)}`,
     `- الإرجاع: خلال ${f.returnWindowDays} يوم من الاستلام (${site}/warranty).`,
     `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
-    '- التفاصيل بأداة get_company_info.',
+    '- التفاصيل بأداة get_company_info، وكل صفحات المنصة بالموضوع platform.',
   ], CARD_MAX_CHARS);
 }
 
@@ -265,7 +267,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         '- بعد المعاينة بيوصلك عرض سعر للتنفيذ، ورسوم المعاينة بتتخصم من قيمة التنفيذ لو كمّلت.',
         `- لبدء التنفيذ بتدفع مقدم ${f.serviceDepositPercent}% من صافي العرض (النسبة النهائية مكتوبة في العرض نفسه).`,
         f.emergencyPhone && { opt: `- طوارئ الأعطال: ${f.emergencyPhone}` },
-        `- صفحات: التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
+        `- صفحات: كل الخدمات ${site}/services — التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
       ]);
     case 'cabins':
       return join([
@@ -278,6 +280,16 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         '- مدة التصنيع بتتحدد مع كل طلب.',
         `- متابعة طلبات الكبائن: ${site}/cabin-orders`,
       ]);
+    case 'studio':
+      return join([
+        `استوديو الكبائن من ${f.name} — ${site}/studio`,
+        '- بتصمم كابينة المصعد بنفسك وتشوفها ثلاثي الأبعاد: ركاب، سرير (مستشفيات)، بضائع، أو مصعد منزلي.',
+        `- تبدأ من تصميم جاهز من تصميمات ${f.name} أو من كابينة فاضية، وتختار: المقاس والحمولة، الأبواب وطريقة فتحها، الحوائط، السقف والإضاءة، الأرضية، لوحة التحكم ومكانها، والإكسسوارات (الدرابزين والمراية) ومكانها.`,
+        '- وضعين: «بسيط» لأي عميل، و«احترافي» للمهندسين وفيه فحص هندسي للمساحة والحمولة والأبواب.',
+        '- السعر التقديري بيتحدّث مع كل تعديل، والسعر النهائي بيتأكد عند الطلب.',
+        `- بحساب عميل تقدر تحفظ تصميماتك (${site}/studio/designs)، وتشارك التصميم برابط للعرض بس من غير سعر، وتنزّل ملف مواصفات PDF أو رسم CAD.`,
+        `- لما تطلب التصميم بيتحول لطلب كابينة تتابعه من ${site}/cabin-orders، وطريقة الدفع في الموضوع cabins.`,
+      ]);
     case 'projects':
       return join([
         `مشروعات التركيب وقوائم الكميات مع ${f.name} — ابدأ من ${site}/projects/new`,
@@ -286,6 +298,19 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         '- لما توافق على العرض بيتحول لطلب مشروع وبتتابعه من حسابك.',
         `- متابعة مشروعاتك: ${site}/projects — وطلبات المشروعات: ${site}/project-orders`,
         f.phone && { opt: `- للاستفسار: ${f.phone}` },
+      ]);
+    case 'platform':
+      return join([
+        `صفحات ${f.name} للعملاء:`,
+        `- قطع الغيار: الفئات ${site}/categories — كل القطع ${site}/items — دليل الأسعار ${site}/prices`,
+        `- أدلة صيانة وأعطال المصاعد ${site}/guides — المقالات ${site}/blog`,
+        `- الخدمات (تركيب، إصلاح، عقد صيانة، تحديث) ${site}/services — الحجز ${site}/services/book — متابعة طلبات الخدمة ${site}/service-requests`,
+        `- استوديو تصميم الكبائن ${site}/studio — طلبات الكبائن ${site}/cabin-orders`,
+        `- المشروعات وقوائم الكميات ${site}/projects — طلبات المشروعات ${site}/project-orders`,
+        `- طلباتك ${site}/orders — الإرجاع ${site}/returns — الضمان ${site}/warranty`,
+        `- المحفظة (رصيدك وشحنه بتحويل) ${site}/wallet — مكافآت ${f.name} (خصم تلقائي حسب مشترياتك) ${site}/rewards`,
+        `- الدعم والشكاوى ${site}/support — إزاي المنصة بتشتغل ${site}/how-it-works`,
+        '- صفحات الطلبات والمحفظة والدعم محتاجة تسجيل دخول.',
       ]);
     case 'contact': {
       const wa = f.whatsapp.replace(/\D/g, '');

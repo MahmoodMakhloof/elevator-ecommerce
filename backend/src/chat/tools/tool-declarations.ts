@@ -62,14 +62,14 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: 'get_company_info',
     description:
-      'هات معلومات Montra الحية عن موضوع معيّن: الدفع، الشحن، الإرجاع والضمان، الخدمات، الكبائن، المشروعات، التواصل. استخدمها لأي سؤال عن سياسة أو رسوم أو طريقة، واعرض الرابط اللي بيرجع. ماتخترعش أرقام.',
+      'هات معلومات Montra الحية عن موضوع معيّن: الدفع، الشحن، الإرجاع والضمان، الخدمات، الكبائن، استوديو الكبائن، المشروعات، خريطة صفحات المنصة، التواصل. استخدمها لأي سؤال عن سياسة أو رسوم أو طريقة أو صفحة، واعرض الرابط اللي بيرجع. ماتخترعش أرقام.',
     parameters: {
       type: 'object',
       properties: {
         topic: {
           type: 'string',
           enum: [...COMPANY_INFO_TOPICS],
-          description: 'payment | shipping | returns_warranty | services | cabins | projects | contact',
+          description: 'payment | shipping | returns_warranty | services | cabins | studio | projects | platform | contact',
         },
       },
       required: ['topic'],

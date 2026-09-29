@@ -55,6 +55,27 @@ describe('WHATSAPP_PROMPT_ADDENDUM — formatting', () => {
   });
 });
 
+describe('SYSTEM_PROMPT — whole platform scope', () => {
+  it('introduces Montra as the whole elevator platform, not a spare-parts shop', () => {
+    expect(SYSTEM_PROMPT.startsWith('أنت مساعد Montra، منصة المصاعد في مصر')).toBe(true);
+    expect(SYSTEM_PROMPT).not.toContain('لمتجر قطع غيار مصاعد');
+    expect(SYSTEM_PROMPT).not.toContain('خليك في مجال قطع غيار وصيانة المصاعد');
+    expect(SYSTEM_PROMPT).toContain('إنت بتخدم المنصة كلها مش قطع الغيار بس');
+  });
+
+  it('still refuses unrelated topics', () => {
+    expect(SYSTEM_PROMPT).toContain('أي موضوع بعيد عن المصاعد وMontra اعتذر عنه بلطف');
+  });
+
+  it('informs and links; never books, confirms, takes payment or opens tickets', () => {
+    expect(SYSTEM_PROMPT).toContain('ماتحجزش خدمة ولا تأكد طلب ولا تستلم دفع ولا تفتح تذكرة');
+  });
+
+  it('routes studio and platform questions to get_company_info', () => {
+    expect(SYSTEM_PROMPT).toContain('واستوديو الكبائن والمشروعات وصفحات المنصة والتواصل');
+  });
+});
+
 describe('ChatService', () => {
   const tools = {
     searchParts: jest.fn(),

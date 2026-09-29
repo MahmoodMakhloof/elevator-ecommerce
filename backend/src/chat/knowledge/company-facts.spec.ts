@@ -119,8 +119,10 @@ describe('renderCompanyCard', () => {
 });
 
 describe('get_company_info topics', () => {
-  it('lists exactly the seven topics', () => {
-    expect([...COMPANY_INFO_TOPICS]).toEqual(['payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'projects', 'contact']);
+  it('lists exactly the nine topics', () => {
+    expect([...COMPANY_INFO_TOPICS]).toEqual([
+      'payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'studio', 'projects', 'platform', 'contact',
+    ]);
     expect(isCompanyInfoTopic('payment')).toBe(true);
     expect(isCompanyInfoTopic('prices')).toBe(false);
     expect(isCompanyInfoTopic(3)).toBe(false);
@@ -187,6 +189,29 @@ describe('get_company_info topics', () => {
     expect(text).toContain('https://montralift.com/studio');
     expect(text).not.toContain('/design-cabin');
     expect(text).not.toMatch(/مصنع/);
+  });
+
+  it('studio: what the customer can do there, and no price or factory', () => {
+    const text = renderCompanyInfo('studio', FACTS);
+    for (const needle of ['https://montralift.com/studio', 'ثلاثي الأبعاد', 'سرير', 'بضائع', 'منزلي', 'تصميم جاهز', 'لوحة التحكم', '«بسيط»', '«احترافي»', 'PDF', 'https://montralift.com/studio/designs', 'https://montralift.com/cabin-orders']) {
+      expect(text).toContain(needle);
+    }
+    expect(text).not.toMatch(/مصنع|ج\.م/);
+  });
+
+  it('platform: one line per customer area, every page linked', () => {
+    const text = renderCompanyInfo('platform', FACTS);
+    for (const route of ['/categories', '/items', '/prices', '/guides', '/blog', '/services', '/services/book', '/service-requests', '/studio', '/cabin-orders', '/projects', '/project-orders', '/orders', '/returns', '/warranty', '/wallet', '/rewards', '/support', '/how-it-works']) {
+      expect(text).toContain(`https://montralift.com${route}`);
+    }
+  });
+
+  it('the card names every service line and points to the platform topic', () => {
+    const card = renderCompanyCard(FACTS);
+    for (const needle of ['https://montralift.com/categories', 'https://montralift.com/services', 'https://montralift.com/studio', 'https://montralift.com/guides', 'platform']) {
+      expect(card).toContain(needle);
+    }
+    expect(card.length).toBeLessThanOrEqual(1000);
   });
 
   it('projects and contact link their pages', () => {

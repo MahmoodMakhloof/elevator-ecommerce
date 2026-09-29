@@ -107,7 +107,7 @@ describe('CompanyCardService', () => {
 
   it('refuses an unknown topic with the list of valid ones', async () => {
     expect(await service.getCompanyInfo({ topic: 'prices' })).toEqual({
-      error: 'unknown topic; use one of: payment, shipping, returns_warranty, services, cabins, projects, contact',
+      error: 'unknown topic; use one of: payment, shipping, returns_warranty, services, cabins, studio, projects, platform, contact',
     });
     expect(await service.getCompanyInfo({})).toHaveProperty('error');
   });
