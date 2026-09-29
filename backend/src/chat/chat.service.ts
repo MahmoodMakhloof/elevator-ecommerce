@@ -173,12 +173,15 @@ export class ChatService {
     // cheap call per 8 overflowed turns). WhatsApp does its own folding.
     let summary = sanitizeIncomingSummary(params.summary);
     let summarizedCount = 0;
-    const toSummarize = channel === 'web' ? overflowToSummarize(history.length) : 0;
+    // Only callers that take part in the memory protocol (they send `summary`,
+    // null before their first one) may trigger a summarizer call.
+    const toSummarize = channel === 'web' && params.summary !== undefined ? overflowToSummarize(history.length) : 0;
     if (toSummarize > 0) {
       const next = await this.summarizer.summarize(summary, history.slice(0, toSummarize));
       if (next) {
         summary = next;
-        summarizedCount = Math.max(0, clientHistory.length - HISTORY_WINDOW);
+        // Signed-in history may be shorter than what the client sent; count only what the summary covers.
+        summarizedCount = Math.max(0, toSummarize + (clientHistory.length - history.length));
       }
     }
     if (history.length > HISTORY_WINDOW) history = history.slice(-HISTORY_WINDOW);

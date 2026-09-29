@@ -382,12 +382,40 @@ describe('ChatService', () => {
       llm.generate.mockResolvedValue({ text: 'تمام' });
       const messages = turns(17);
 
-      const res = await service.sendMessage({ messages });
+      const res = await service.sendMessage({ messages, summary: null });
 
       expect(summarizer.summarize).toHaveBeenCalledWith(null, messages.slice(0, 9));
       expect(call().history).toEqual(messages.slice(-8));
       expect(call().system).toContain('ملخص جديد');
       expect(res).toMatchObject({ summary: 'ملخص جديد', summarizedCount: 9 });
+    });
+
+    it('omitted summary: windowing only, no summarizer call', async () => {
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+      const messages = turns(17);
+
+      const res = await service.sendMessage({ messages });
+
+      expect(summarizer.summarize).not.toHaveBeenCalled();
+      expect(call().history).toEqual(messages.slice(-8));
+      expect(res).toMatchObject({ summary: null, summarizedCount: 0 });
+    });
+
+    it('signed-in summarizedCount never overstates: shorter stored history is accounted for', async () => {
+      persistence.loadHistory.mockResolvedValue(turns(15));
+      summarizer.summarize.mockResolvedValue('ملخص');
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      const res = await service.sendMessage({
+        userId: 'u1',
+        conversationId: 'c1',
+        messages: [...turns(19), { role: 'user' as const, text: 'الأخيرة' }],
+        summary: null,
+      });
+
+      // history = 15 stored + latest = 16 -> 8 summarized; client sent 20, so 4 extra leading turns are gone too.
+      expect(summarizer.summarize.mock.calls[0][1]).toHaveLength(8);
+      expect(res.summarizedCount).toBe(12);
     });
 
     it('does not summarize below the batch, but still keeps only the last 8', async () => {
