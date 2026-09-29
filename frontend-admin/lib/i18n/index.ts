@@ -18,6 +18,7 @@ const labels: Record<string, string> = {
   REJECTED: "مرفوض", COMPLETED: "مكتمل", EXCHANGE: "استبدال",
   REFUND_ONLY: "إرجاع واسترداد المبلغ", ACCRUED: "مستحقة", INVOICED: "تمت فوترتها",
   WAIVED: "معفى", REVERSED: "تم عكس القيد", NOT_REQUIRED: "غير مطلوب",
+  PAUSED: "موقوف مؤقتاً", EXPIRED: "منتهي", UNPAID: "غير مدفوع", VOID: "ملغاة", DONE: "تمت", MISSED: "فائتة",
   RECEIPT_SUBMITTED: "تم إرسال الإيصال", SETTLED: "تمت التسوية", FORFEITED: "تمت المصادرة",
   RECEIVED: "تم الاستلام", NORMAL: "طبيعي", WARNING: "تحذير", BLOCKED: "محظور",
   DRAFT: "مسودة", ISSUED: "صادرة", OVERDUE: "متأخرة", CREDIT: "إضافة رصيد",
