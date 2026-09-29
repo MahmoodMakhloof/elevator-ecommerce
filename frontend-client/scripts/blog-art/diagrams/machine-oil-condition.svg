@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+<rect width="1200" height="720" fill="#0b1426"/>
+<text x="1170" y="52" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">فحص زيت ماكينة الاسانسير: طبيعي، راقب، غيّر الآن</text>
+<text x="1170" y="86" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">يقوم به الفني والمصعد متوقف والتيار مفصول — قارن دائمًا بعينة زيت جديد من نفس النوع</text>
+<rect x="30" y="120" width="1140" height="52" rx="12" fill="#1c2f52"/>
+<text x="1150" y="153" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#f5b544">البند</text>
+<circle cx="920" cy="146" r="9" fill="#3ecf8e"/>
+<text x="902" y="153" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#3ecf8e">طبيعي</text>
+<circle cx="640" cy="146" r="9" fill="#f5b544"/>
+<text x="622" y="153" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#f5b544">راقب</text>
+<circle cx="360" cy="146" r="9" fill="#ff6b6b"/>
+<text x="342" y="153" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ff6b6b">غيّر الآن وابحث عن السبب</text>
+<rect x="30" y="186" width="1140" height="80" rx="12" fill="#13213b"/>
+<text x="1150" y="234" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">المستوى</text>
+<rect x="660" y="198" width="4" height="56" rx="2" fill="#3ecf8e"/>
+<text x="920" y="234" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">بين علامتي الحد الأدنى والأعلى</text>
+<rect x="380" y="198" width="4" height="56" rx="2" fill="#f5b544"/>
+<text x="640" y="234" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">قرب الحد الأدنى أو تكملة متكررة</text>
+<rect x="100" y="198" width="4" height="56" rx="2" fill="#ff6b6b"/>
+<text x="360" y="234" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">تحت الحد الأدنى أو فوق الأعلى بكثير</text>
+<rect x="30" y="278" width="1140" height="80" rx="12" fill="#13213b"/>
+<text x="1150" y="326" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">اللون</text>
+<rect x="660" y="290" width="4" height="56" rx="2" fill="#3ecf8e"/>
+<text x="920" y="326" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">شفاف وقريب من لون الزيت الجديد</text>
+<rect x="380" y="290" width="4" height="56" rx="2" fill="#f5b544"/>
+<text x="640" y="326" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">غمقان تدريجي أو تعكر خفيف</text>
+<rect x="100" y="290" width="4" height="56" rx="2" fill="#ff6b6b"/>
+<text x="360" y="326" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">أسود أو شديد التعكر</text>
+<rect x="30" y="370" width="1140" height="80" rx="12" fill="#13213b"/>
+<text x="1150" y="418" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">البرادة</text>
+<rect x="660" y="382" width="4" height="56" rx="2" fill="#3ecf8e"/>
+<text x="920" y="418" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">لا شيء ظاهر</text>
+<rect x="380" y="382" width="4" height="56" rx="2" fill="#f5b544"/>
+<text x="640" y="418" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">لمعة خفيفة على السدادة المغناطيسية</text>
+<rect x="100" y="382" width="4" height="56" rx="2" fill="#ff6b6b"/>
+<text x="360" y="418" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">برادة ذهبية أو رمادية واضحة في الزيت</text>
+<rect x="30" y="462" width="1140" height="80" rx="12" fill="#13213b"/>
+<text x="1150" y="510" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">الماء</text>
+<rect x="660" y="474" width="4" height="56" rx="2" fill="#3ecf8e"/>
+<text x="920" y="510" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">لا رغوة ولا عكارة</text>
+<rect x="380" y="474" width="4" height="56" rx="2" fill="#f5b544"/>
+<text x="640" y="510" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">رغوة خفيفة تختفي</text>
+<rect x="100" y="474" width="4" height="56" rx="2" fill="#ff6b6b"/>
+<text x="360" y="510" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">لون لبني أو رغوة ثابتة</text>
+<rect x="30" y="554" width="1140" height="80" rx="12" fill="#13213b"/>
+<text x="1150" y="602" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">الرائحة والحرارة</text>
+<rect x="660" y="566" width="4" height="56" rx="2" fill="#3ecf8e"/>
+<text x="920" y="602" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">رائحة زيت عادية</text>
+<rect x="380" y="566" width="4" height="56" rx="2" fill="#f5b544"/>
+<text x="640" y="602" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">حرارة أعلى من المعتاد بعد التشغيل</text>
+<rect x="100" y="566" width="4" height="56" rx="2" fill="#ff6b6b"/>
+<text x="360" y="602" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">رائحة احتراق أو سخونة شديدة</text>
+<text x="1170" y="680" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ff6b6b">تسريب يصل إلى طارة الجر أو الوايرات أو الفرامل = أوقف المصعد واطلب فنيًا فورًا</text>
+</svg>

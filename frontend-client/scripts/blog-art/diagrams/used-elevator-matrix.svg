@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#0b1426"/>
+<text x="1170" y="52" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">قطع الأسانسير المستعمل: ماذا تقبل وماذا تشتري جديدًا؟</text>
+<text x="1170" y="86" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">توصية مهنية لا نص قانوني — القرار النهائي لشركة المصاعد المسؤولة عن التركيب</text>
+<rect x="810" y="120" width="360" height="470" rx="18" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="810" y="120" width="360" height="92" rx="18" fill="#3ecf8e"/>
+<rect x="810" y="190" width="360" height="22" fill="#3ecf8e"/>
+<text x="1146" y="164" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#0b1426">مقبول مستعملًا بعد الفحص</text>
+<text x="1146" y="196" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#0b1426">فحص بالعين والقياس</text>
+<circle cx="1138" cy="263" r="8" fill="#3ecf8e"/>
+<text x="1118" y="270" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">هيكل الكابينة وديكورها</text>
+<line x1="834" y1="302" x2="1146" y2="302" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="1138" cy="341" r="8" fill="#3ecf8e"/>
+<text x="1118" y="348" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">ضلف الأبواب والحلوق</text>
+<line x1="834" y1="380" x2="1146" y2="380" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="1138" cy="419" r="8" fill="#3ecf8e"/>
+<text x="1118" y="426" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الريلات المستقيمة غير المتآكلة</text>
+<line x1="834" y1="458" x2="1146" y2="458" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="1138" cy="497" r="8" fill="#3ecf8e"/>
+<text x="1118" y="504" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">إطار الثقل وقطع الأثقال</text>
+<line x1="834" y1="536" x2="1146" y2="536" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="1138" cy="575" r="8" fill="#3ecf8e"/>
+<text x="1118" y="582" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الكمرات والحوامل</text>
+<rect x="420" y="120" width="360" height="470" rx="18" fill="#13213b" stroke="#f5b544" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="420" y="120" width="360" height="92" rx="18" fill="#f5b544"/>
+<rect x="420" y="190" width="360" height="22" fill="#f5b544"/>
+<text x="756" y="164" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#0b1426">افحص بعناية مع فني</text>
+<text x="756" y="196" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#0b1426">فحص تشغيلي وتوافق وقطع غيار</text>
+<circle cx="748" cy="263" r="8" fill="#f5b544"/>
+<text x="728" y="270" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الماكينة وطارة الجر</text>
+<line x1="444" y1="302" x2="756" y2="302" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="748" cy="341" r="8" fill="#f5b544"/>
+<text x="728" y="348" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الشاسيه الحامل للكابينة</text>
+<line x1="444" y1="380" x2="756" y2="380" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="748" cy="419" r="8" fill="#f5b544"/>
+<text x="728" y="426" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">مشغّل الباب (موتور الباب)</text>
+<line x1="444" y1="458" x2="756" y2="458" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="748" cy="497" r="8" fill="#f5b544"/>
+<text x="728" y="504" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الكنترول والانفرتر</text>
+<line x1="444" y1="536" x2="756" y2="536" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="748" cy="575" r="8" fill="#f5b544"/>
+<text x="728" y="582" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">المخمدات</text>
+<rect x="30" y="120" width="360" height="470" rx="18" fill="#13213b" stroke="#ff6b6b" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="30" y="120" width="360" height="92" rx="18" fill="#ff6b6b"/>
+<rect x="30" y="190" width="360" height="22" fill="#ff6b6b"/>
+<text x="366" y="164" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="25" fill="#0b1426">جديد دائمًا</text>
+<text x="366" y="196" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#0b1426">جديد بمستندات وشهادة مطابقة</text>
+<circle cx="358" cy="263" r="8" fill="#ff6b6b"/>
+<text x="338" y="270" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">منظم السرعة وحبله والباراشوت</text>
+<line x1="54" y1="302" x2="366" y2="302" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="358" cy="341" r="8" fill="#ff6b6b"/>
+<text x="338" y="348" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">أقفال الأبواب والكامات</text>
+<line x1="54" y1="380" x2="366" y2="380" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="358" cy="419" r="8" fill="#ff6b6b"/>
+<text x="338" y="426" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الوايرات (حبال الجر)</text>
+<line x1="54" y1="458" x2="366" y2="458" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="358" cy="497" r="8" fill="#ff6b6b"/>
+<text x="338" y="504" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">تيل الفرامل</text>
+<line x1="54" y1="536" x2="366" y2="536" stroke="#1c2f52" stroke-width="2"/>
+<circle cx="358" cy="575" r="8" fill="#ff6b6b"/>
+<text x="338" y="582" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="20" fill="#ffffff">الكابل المرن ومفاتيح الأمان</text>
+<line x1="1140" y1="630" x2="80" y2="630" stroke="#8fa3bf" stroke-width="3"/>
+<path d="M84 622 L66 630 L84 638 Z" fill="#8fa3bf"/>
+<text x="1140" y="668" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="19" fill="#c9d4e3">كلما كانت القطعة مسؤولة عن إيقاف المصعد أو تتآكل دون أن يظهر ذلك ← كلما وجب أن تكون جديدة</text>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<defs>
+<marker id="ag" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="17" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 Z" fill="#3ecf8e"/></marker>
+<marker id="aa" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="17" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 Z" fill="#f5b544"/></marker>
+</defs>
+<rect width="1200" height="800" fill="#0b1426"/>
+<text x="1160" y="60" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">أين يُركّب جهاز الأكسس؟ على إشارة الطلب فقط</text>
+<text x="1160" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">الجهاز يسمح بمرور الطلب إلى الكارت بعد التعرّف على الشفرة، ولا يلمس أي دائرة أمان</text>
+
+<g font-family="Geeza Pro">
+<!-- call button -->
+<rect x="930" y="150" width="230" height="120" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<text x="1140" y="198" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">زر الطلب</text>
+<text x="1140" y="236" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">في الدور أو الكابينة</text>
+
+<!-- access unit -->
+<rect x="620" y="150" width="250" height="120" rx="14" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="850" y="198" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#f5b544">جهاز الأكسس</text>
+<text x="850" y="236" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">ريلاي يسمح أو يمنع الطلب</text>
+
+<!-- card -->
+<rect x="310" y="150" width="250" height="120" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<text x="540" y="198" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">كارت الكنترول</text>
+<text x="540" y="236" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">يسجّل الطلب ويقرر الحركة</text>
+
+<!-- motion -->
+<rect x="40" y="150" width="210" height="120" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-width="2"/>
+<text x="230" y="198" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">حركة المصعد</text>
+<text x="230" y="236" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">بعد تحقق شروط الأمان</text>
+
+<!-- credential -->
+<rect x="575" y="320" width="340" height="110" rx="14" fill="#13213b" stroke="#3ecf8e" stroke-width="2"/>
+<text x="895" y="364" direction="rtl" text-anchor="start" font-weight="700" font-size="22" fill="#3ecf8e">الشفرة أو الريموت أو الكود</text>
+<text x="895" y="402" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">يتعرّف عليها الجهاز من ذاكرته</text>
+</g>
+<g stroke-width="4" fill="none">
+<line x1="928" y1="210" x2="874" y2="210" stroke="#f5b544" marker-end="url(#aa)"/>
+<line x1="618" y1="210" x2="564" y2="210" stroke="#f5b544" marker-end="url(#aa)"/>
+<line x1="308" y1="210" x2="254" y2="210" stroke="#f5b544" marker-end="url(#aa)"/>
+<line x1="745" y1="318" x2="745" y2="274" stroke="#3ecf8e" marker-end="url(#ag)"/>
+</g>
+
+<!-- independent zone -->
+<rect x="40" y="480" width="1120" height="280" rx="16" fill="#13213b" stroke="#3ecf8e" stroke-width="3"/>
+<text x="1130" y="524" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#3ecf8e">خارج جهاز الأكسس دائمًا — تعمل بلا شفرة</text>
+<g font-family="Geeza Pro">
+<rect x="850" y="550" width="280" height="80" rx="12" fill="#1c2f52"/>
+<text x="1110" y="600" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">دائرة الأمان وأقفال الأبواب</text>
+<rect x="560" y="550" width="270" height="80" rx="12" fill="#1c2f52"/>
+<text x="810" y="600" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">زر الإنذار والاتصال بالطوارئ</text>
+<rect x="290" y="550" width="250" height="80" rx="12" fill="#1c2f52"/>
+<text x="520" y="600" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">جهاز الطوارئ والإنقاذ</text>
+<rect x="70" y="550" width="200" height="80" rx="12" fill="#1c2f52"/>
+<text x="250" y="600" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">أوضاع الصيانة</text>
+</g>
+<text x="1130" y="690" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#c9d4e3">وزر فتح الباب عند الوقوف، ويُترك دور الخروج متاحًا في كثير من التركيبات</text>
+<!-- forbidden link -->
+<g transform="translate(745 0)">
+<line x1="0" y1="432" x2="0" y2="478" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="8 6"/>
+<circle cx="0" cy="455" r="17" fill="#0b1426" stroke="#ff6b6b" stroke-width="4"/>
+<line x1="-8" y1="447" x2="8" y2="463" stroke="#ff6b6b" stroke-width="4"/><line x1="8" y1="447" x2="-8" y2="463" stroke="#ff6b6b" stroke-width="4"/>
+</g>
+<text x="1130" y="740" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ff6b6b">ممنوع توصيل الأكسس على أي منها — التركيب على يد فني يعرف مخطط الكنترول</text>
+</svg>

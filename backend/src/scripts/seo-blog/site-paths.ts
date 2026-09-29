@@ -1,6 +1,6 @@
 /**
  * Every internal URL an article may link to. Snapshot of the live sitemap
- * (2026-09-26) — the quality spec fails on any other href, so a typo'd or
+ * (2026-09-29) — the quality spec fails on any other href, so a typo'd or
  * invented link can't ship as a soft-404. Add here when new pages go live.
  */
 export const STATIC_PATHS = [
@@ -13,7 +13,7 @@ export const STATIC_PATHS = [
   '/services',
   '/services/installation',
   '/services/maintenance',
-  '/design-cabin',
+  '/studio',
   '/how-it-works',
   '/warranty',
   '/about',

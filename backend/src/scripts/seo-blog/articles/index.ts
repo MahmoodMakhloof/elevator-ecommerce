@@ -17,6 +17,17 @@ import license from './license';
 import shaftDimensions from './shaft-dimensions';
 import doors from './doors';
 import homeElevator from './home-elevator';
+// Wave 3 (2026-09-29) — autocomplete-demand ranked, see the plan's section ج.
+import cabinDecor from './cabin-decor';
+import externalPanoramic from './external-panoramic';
+import controlCard from './control-card';
+import accessControl from './access-control';
+import chooseCompany from './choose-company';
+import emergency from './emergency';
+import hydraulic from './hydraulic';
+import usedElevator from './used-elevator';
+import freightCarLifts from './freight-car-lifts';
+import machineOil from './machine-oil';
 
 export const ARTICLES: SeoArticle[] = [
   sparePartsPrices,
@@ -34,4 +45,14 @@ export const ARTICLES: SeoArticle[] = [
   shaftDimensions,
   doors,
   homeElevator,
+  cabinDecor,
+  externalPanoramic,
+  controlCard,
+  accessControl,
+  chooseCompany,
+  emergency,
+  hydraulic,
+  usedElevator,
+  freightCarLifts,
+  machineOil,
 ];

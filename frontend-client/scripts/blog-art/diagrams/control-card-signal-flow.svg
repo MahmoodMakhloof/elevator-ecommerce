@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="830" viewBox="0 0 1200 830">
+<defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f5b544"/></marker>
+<marker id="arr" markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" refX="20" refY="11" orient="auto"><path d="M0 0 L22 11 L0 22 Z" fill="#ff6b6b"/></marker></defs>
+<rect width="1200" height="830" fill="#0b1426"/>
+<text x="1160" y="60" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">كيف يعمل كنترول الأسانسير؟ رحلة الإشارة</text>
+<text x="1160" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">المداخل تصل إلى الكارت فيقرر، والمخارج تنفّذ، ودائرة الأمان تملك حق الفصل المباشر</text>
+
+<!-- column headings -->
+<text x="1150" y="148" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#3ecf8e">المداخل: ما يعرفه الكارت</text>
+<text x="740" y="148" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#f5b544">القرار</text>
+<text x="330" y="148" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#c9d4e3">المخارج: ما ينفّذ الأمر</text>
+
+<!-- inputs -->
+<g font-family="Geeza Pro">
+<rect x="850" y="168" width="310" height="96" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.7" stroke-width="2"/>
+<text x="1140" y="208" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">لوحات الطلبات</text>
+<text x="1140" y="244" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">أزرار الأدوار والكابينة (عادي أو سيريال)</text>
+
+<rect x="850" y="284" width="310" height="96" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.7" stroke-width="2"/>
+<text x="1140" y="324" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">حساسات المكان والتسوية</text>
+<text x="1140" y="360" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">مفاتيح مغناطيسية في البئر أو انكودر</text>
+
+<rect x="850" y="400" width="310" height="96" rx="12" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.7" stroke-width="2"/>
+<text x="1140" y="440" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">الأبواب والحمولة</text>
+<text x="1140" y="476" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">أقفال الأبواب، الفوتوسل، جهاز الحمولة</text>
+
+<!-- card -->
+<rect x="440" y="168" width="330" height="328" rx="16" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+<text x="740" y="214" direction="rtl" text-anchor="start" font-weight="700" font-size="28" fill="#f5b544">الكارت (كارت التشغيل)</text>
+<text x="740" y="264" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">١. يسجّل الطلب ويضيء الزر</text>
+<text x="740" y="306" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">٢. يحدد الاتجاه وترتيب الوقفات</text>
+<text x="740" y="348" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">٣. يتحقق من الأبواب والأمان</text>
+<text x="740" y="390" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">٤. يرسل أمر الحركة والسرعة</text>
+<text x="740" y="432" direction="rtl" text-anchor="start" font-size="21" fill="#ffffff">٥. يتابع المكان ويبطّئ ويقف</text>
+<text x="740" y="474" direction="rtl" text-anchor="start" font-size="21" fill="#8fa3bf">ويحفظ سجل أكواد الأعطال</text>
+
+<!-- outputs -->
+<rect x="40" y="168" width="310" height="96" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.7" stroke-width="2"/>
+<text x="330" y="208" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">الانفرتر أو الكونتاكتورات</text>
+<text x="330" y="244" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">الاتجاه والسرعة والتسارع الناعم</text>
+
+<rect x="40" y="284" width="310" height="96" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.7" stroke-width="2"/>
+<text x="330" y="324" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">الماكينة والفرامل</text>
+<text x="330" y="360" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">تفتح مع الحركة وتقفل عند الوقوف</text>
+
+<rect x="40" y="400" width="310" height="96" rx="12" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.7" stroke-width="2"/>
+<text x="330" y="440" direction="rtl" text-anchor="start" font-weight="700" font-size="24" fill="#ffffff">الباب والمبيّنات</text>
+<text x="330" y="476" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">فتح وغلق الباب وعرض رقم الدور</text>
+</g>
+
+<!-- arrows in -->
+<g stroke="#3ecf8e" stroke-width="3" fill="none">
+<line x1="848" y1="216" x2="782" y2="216" marker-end="url(#ar)"/>
+<line x1="848" y1="332" x2="782" y2="332" marker-end="url(#ar)"/>
+<line x1="848" y1="448" x2="782" y2="448" marker-end="url(#ar)"/>
+</g>
+<!-- arrows out -->
+<g stroke="#f5b544" stroke-width="3" fill="none">
+<line x1="438" y1="216" x2="362" y2="216" marker-end="url(#ar)"/>
+<line x1="438" y1="332" x2="362" y2="332" marker-end="url(#ar)"/>
+<line x1="438" y1="448" x2="362" y2="448" marker-end="url(#ar)"/>
+</g>
+
+<!-- safety chain -->
+<rect x="40" y="560" width="1120" height="240" rx="16" fill="#13213b" stroke="#ff6b6b" stroke-width="3"/>
+<text x="1130" y="604" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ff6b6b">دائرة الأمان: تلامسات موصّلة على التوالي</text>
+<g stroke="#ff6b6b" stroke-width="4" fill="none">
+<path d="M1110 660 H1030 L1000 642 M996 660 H880 L850 642 M846 660 H730 L700 642 M696 660 H580 L550 642 M546 660 H430"/>
+</g>
+<g fill="#ff6b6b"><circle cx="1030" cy="660" r="6"/><circle cx="996" cy="660" r="6"/><circle cx="880" cy="660" r="6"/><circle cx="846" cy="660" r="6"/><circle cx="730" cy="660" r="6"/><circle cx="696" cy="660" r="6"/><circle cx="580" cy="660" r="6"/><circle cx="546" cy="660" r="6"/></g>
+<g font-family="Geeza Pro" font-size="18" fill="#c9d4e3" text-anchor="middle">
+<text x="1013" y="696">زر الإيقاف</text>
+<text x="863" y="696">منظم السرعة</text><text x="863" y="720">والبراشوت</text>
+<text x="713" y="696">نهايات</text><text x="713" y="720">المشوار</text>
+<text x="563" y="696">أقفال</text><text x="563" y="720">الأبواب</text>
+</g>
+<path d="M430 660 H20 V216 H36" stroke="#ff6b6b" stroke-width="4" fill="none" marker-end="url(#arr)"/>
+<path d="M20 332 H36" stroke="#ff6b6b" stroke-width="4" fill="none" marker-end="url(#arr)"/>
+<text x="410" y="645" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="19" fill="#ffffff">تقطع تغذية الكونتاكتورات والفرامل مباشرة</text>
+<text x="1130" y="776" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#f5b544">لا تُجسَّر أبدًا: الكارت يراقبها ويعرض الكود، لكن السلسلة هي التي تفصل</text>
+</svg>
