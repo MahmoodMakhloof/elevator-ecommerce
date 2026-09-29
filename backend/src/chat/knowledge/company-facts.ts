@@ -1,0 +1,236 @@
+import { ServiceType } from '@prisma/client';
+import { PlatformBankDetails } from '../../common/platform-settings.util';
+import {
+  SHIPPING_CLASS_DEFAULTS,
+  SHIPPING_CLASS_ORDER,
+  ShippingClass,
+} from '../../shipping/shipping-class-defaults';
+
+export const DEFAULT_SITE_URL = 'https://montralift.com';
+
+/** Everything the bot may state about Montra, read from live settings. */
+export interface CompanyFacts {
+  name: string;
+  siteUrl: string;
+  phone: string;
+  phoneSecondary: string;
+  whatsapp: string;
+  email: string;
+  supportEmail: string;
+  businessHours: string;
+  address: string;
+  emergencyPhone: string;
+  returnWindowDays: number;
+  vatPercent: number;
+  serviceFees: Record<ServiceType, number>;
+  /** Percent points, e.g. 30. */
+  serviceDepositPercent: number;
+  /** Fraction, e.g. 0.4. 0 = no cabin deposit. */
+  cabinDepositPercent: number;
+  /** 0 = held orders never expire. */
+  orderHoldHours: number;
+  payment: {
+    depositEnabled: boolean;
+    /** Fraction, e.g. 0.25. */
+    depositPercent: number;
+    bank: PlatformBankDetails | null;
+    /** Already validated; null when unset or unsafe. */
+    instapayLink: string | null;
+  };
+  shippingRanges: Record<ShippingClass, [number, number]>;
+}
+
+export const COMPANY_INFO_TOPICS = [
+  'payment',
+  'shipping',
+  'returns_warranty',
+  'services',
+  'cabins',
+  'projects',
+  'contact',
+] as const;
+export type CompanyInfoTopic = (typeof COMPANY_INFO_TOPICS)[number];
+
+export const isCompanyInfoTopic = (t: unknown): t is CompanyInfoTopic =>
+  typeof t === 'string' && (COMPANY_INFO_TOPICS as readonly string[]).includes(t);
+
+const SERVICE_ORDER: ServiceType[] = ['NEW_INSTALLATION', 'REPAIR', 'MAINTENANCE_CONTRACT', 'MODERNIZATION'];
+const SERVICE_LABELS: Record<ServiceType, string> = {
+  NEW_INSTALLATION: 'تركيب مصعد جديد',
+  REPAIR: 'إصلاح عطل',
+  MAINTENANCE_CONTRACT: 'عقد صيانة دورية',
+  MODERNIZATION: 'تحديث وتجديد',
+};
+const SHIPPING_LABELS: Record<ShippingClass, string> = {
+  SMALL: 'صغير (قطع خفيفة لحد حوالي 25 كجم)',
+  MEDIUM: 'متوسط (لحد حوالي 250 كجم)',
+  LARGE: 'كبير (لحد حوالي طن)',
+  VERY_LARGE: 'كبير جداً (ماكينات وكبائن وأحمال أتقل)',
+};
+
+const pct = (fraction: number) => Math.round(fraction * 100);
+const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ج.م`;
+const join = (lines: Array<string | false | null | undefined | ''>) => lines.filter(Boolean).join('\n');
+
+export function normalizeSiteUrl(raw?: string): string {
+  const t = (raw ?? '').trim();
+  if (!t) return DEFAULT_SITE_URL;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`;
+  try {
+    const u = new URL(withScheme);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? `${u.protocol}//${u.host}` : DEFAULT_SITE_URL;
+  } catch {
+    return DEFAULT_SITE_URL;
+  }
+}
+
+export function resolveShippingRanges(raw: unknown): Record<ShippingClass, [number, number]> {
+  const out = { ...SHIPPING_CLASS_DEFAULTS };
+  const configured =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { defaults?: Record<string, unknown> }).defaults : null;
+  for (const c of SHIPPING_CLASS_ORDER) {
+    const r = configured?.[c];
+    if (
+      Array.isArray(r) &&
+      r.length === 2 &&
+      r.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0) &&
+      r[1] >= r[0]
+    ) {
+      out[c] = [r[0], r[1]];
+    }
+  }
+  return out;
+}
+
+function paymentLine(f: CompanyFacts): string {
+  const choice = f.payment.depositEnabled
+    ? `: المبلغ كامل، أو عربون ${pct(f.payment.depositPercent)}% والباقي كاش عند الاستلام.`
+    : ' بالمبلغ كامل.';
+  const link = f.payment.instapayLink ? ` رابط الدفع بإنستاباي: ${f.payment.instapayLink}` : '';
+  return `الدفع: مفيش دفع عند الاستلام. التحويل بنكي أو إنستاباي لحساب ${f.name}${choice}${link}`;
+}
+
+/** ≤ ~300 tokens. Goes AFTER the static prompt, BEFORE the per-request memory block. */
+export function renderCompanyCard(f: CompanyFacts): string {
+  const site = f.siteUrl;
+  const contact = [f.phone && `تليفون: ${f.phone}`, f.whatsapp && `واتساب: ${f.whatsapp}`, f.email && `بريد: ${f.email}`]
+    .filter(Boolean)
+    .join(' | ');
+  return join([
+    `## بطاقة ${f.name} (بيانات حية — المصدر الوحيد للأرقام والسياسات)`,
+    `- الموقع: ${site}`,
+    contact && `- ${contact}`,
+    f.businessHours && `- مواعيد العمل: ${f.businessHours}`,
+    `- خدماتنا: قطع غيار المصاعد أونلاين، تركيب مصعد جديد، إصلاح أعطال، عقد صيانة دورية، تحديث وتجديد (احجز: ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new).`,
+    `- ${paymentLine(f)}`,
+    `- الإرجاع: خلال ${f.returnWindowDays} يوم من الاستلام (${site}/warranty).`,
+    `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
+    '- التفاصيل بأداة get_company_info.',
+  ]);
+}
+
+function bankLine(f: CompanyFacts): string {
+  const b = f.payment.bank;
+  if (!b || !b.isConfigured) return '- بيانات حساب التحويل بتظهر في صفحة الطلب بعد تأكيده.';
+  const parts = [
+    `البنك: ${b.bankName}`,
+    `اسم الحساب: ${b.accountName}`,
+    `رقم الحساب: ${b.accountNumber}`,
+    b.iban && `IBAN: ${b.iban}`,
+    b.instapay && `إنستاباي: ${b.instapay}`,
+  ].filter(Boolean);
+  return `- بيانات التحويل: ${parts.join('، ')}`;
+}
+
+export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): string {
+  const site = f.siteUrl;
+  switch (topic) {
+    case 'payment': {
+      const p = f.payment;
+      return join([
+        `طرق الدفع في ${f.name}:`,
+        '- مفيش دفع عند الاستلام لأي طلب قطع غيار جديد.',
+        `- الدفع تحويل بنكي أو إنستاباي لحساب ${f.name}، وبعدها ترفع صورة إيصال التحويل من صفحة الطلب (${site}/orders).`,
+        p.depositEnabled
+          ? `- تقدر تختار: تدفع المبلغ كامل، أو عربون ${pct(p.depositPercent)}% من إجمالي الطلب والباقي كاش عند الاستلام.`
+          : '- الدفع بالمبلغ كامل.',
+        '- الطلب بيتجهز بعد ما فريقنا يأكد وصول التحويل.',
+        f.orderHoldHours > 0 && `- لو التحويل ماوصلش خلال ${f.orderHoldHours} ساعة من الطلب، الطلب بيتلغي تلقائياً.`,
+        bankLine(f),
+        p.instapayLink && `- رابط الدفع بإنستاباي: ${p.instapayLink}`,
+        p.bank?.notes && `- ملاحظة: ${p.bank.notes}`,
+        `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
+        '- الكبائن والخدمات ليها نظام دفع خاص (الموضوع cabins أو services).',
+      ]);
+    }
+    case 'shipping':
+      return join([
+        `الشحن في ${f.name}:`,
+        '- تكلفة الشحن بتتحسب حسب حجم ووزن الطلب (فئة الشحن) ومحافظة التوصيل، والتكلفة النهائية بتظهر في صفحة الدفع قبل ما تأكد الطلب.',
+        '- نطاقات عامة لكل فئة (المحافظة بتفرق):',
+        ...SHIPPING_CLASS_ORDER.map((c) => {
+          const [min, max] = f.shippingRanges[c];
+          return `  • ${SHIPPING_LABELS[c]}: من ${egp(min)} لـ ${egp(max)}`;
+        }),
+        '- ماعندناش مدة توصيل ثابتة نوعد بيها؛ الموعد بيتحدد مع كل طلب وبتتابعه من صفحة الطلب.',
+        `- متابعة الطلبات: ${site}/orders`,
+      ]);
+    case 'returns_warranty':
+      return join([
+        `الإرجاع والضمان في ${f.name}:`,
+        `- تقدر تطلب إرجاع أي قطعة خلال ${f.returnWindowDays} يوم من الاستلام لو معيوبة أو تالفة أو مش مطابقة للمواصفات المعلنة.`,
+        '- الاستبدال (لو القطعة سليمة بس مش مناسبة، مقاس أو موديل مختلف) في نفس المدة، بشرط تكون بحالتها الأصلية وبغلافها.',
+        '- مش بيدخل في الإرجاع: التلف من سوء التركيب أو الاستخدام بعد الاستلام، والقطع اللي اتفتحت أو اتركبت أو اتعدّل عليها (إلا العيوب المصنعية)، والطلبات بعد انتهاء المدة.',
+        `- إزاي: من صفحة طلباتك (${site}/orders) اختار الطلب واضغط «طلب إرجاع»، وتابع طلبات الإرجاع من ${site}/returns.`,
+        `- ${f.name} بتتابع أي مشكلة بنفسها لحد ما تتحل، من غير ما تتعامل مع أي طرف تاني.`,
+        `- تفاصيل الضمان والشروط: ${site}/warranty`,
+      ]);
+    case 'services':
+      return join([
+        `خدمات المصاعد من ${f.name} — الحجز من ${site}/services/book`,
+        '- رسوم المعاينة الأساسية لكل نوع خدمة:',
+        ...SERVICE_ORDER.map((t) => `  • ${SERVICE_LABELS[t]}: ${egp(f.serviceFees[t])}`),
+        '- دي الرسوم الأساسية، وممكن تختلف حسب المحافظة؛ الرسوم النهائية بتظهر وقت الحجز بعد اختيار المحافظة.',
+        '- بعد المعاينة بيوصلك عرض سعر للتنفيذ، ورسوم المعاينة بتتخصم من قيمة التنفيذ لو كمّلت.',
+        `- لبدء التنفيذ بتدفع مقدم ${f.serviceDepositPercent}% من صافي العرض (النسبة النهائية مكتوبة في العرض نفسه).`,
+        f.emergencyPhone && `- طوارئ الأعطال: ${f.emergencyPhone}`,
+        `- صفحات: التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
+      ]);
+    case 'cabins':
+      return join([
+        `تصميم الكابينة مع ${f.name} — ابدأ من استوديو الكبائن ${site}/studio`,
+        '- بتختار المقاسات والخامات والتشطيبات في الاستوديو، والسعر التقديري بيظهرلك قبل الطلب.',
+        f.cabinDepositPercent > 0
+          ? `- لتأكيد الطلب بتدفع عربون ${pct(f.cabinDepositPercent)}% من سعر الكابينة تحويل بنكي أو إنستاباي لحساب ${f.name}، والباقي كاش عند الاستلام.`
+          : '- طريقة الدفع بتظهر في صفحة الطلب قبل التأكيد.',
+        `- ${f.name} بتتابع التصنيع والتسليم بنفسها لحد ما الكابينة توصلك.`,
+        '- مدة التصنيع بتتحدد مع كل طلب.',
+        `- متابعة طلبات الكبائن: ${site}/cabin-orders`,
+      ]);
+    case 'projects':
+      return join([
+        `مشروعات التركيب وقوائم الكميات مع ${f.name} — ابدأ من ${site}/projects/new`,
+        '- لو عندك مشروع (عمارة أو أكتر من مصعد أو تجهيز كامل)، املأ مواصفات المشروع في النموذج.',
+        `- ${f.name} بتجهّز الأسعار وبتبعتلك عرض سعر واحد للمشروع كله.`,
+        '- لما توافق على العرض بيتحول لطلب مشروع وبتتابعه من حسابك.',
+        `- متابعة مشروعاتك: ${site}/projects — وطلبات المشروعات: ${site}/project-orders`,
+        f.phone && `- للاستفسار: ${f.phone}`,
+      ]);
+    case 'contact': {
+      const wa = f.whatsapp.replace(/\D/g, '');
+      return join([
+        `التواصل مع ${f.name}:`,
+        f.phone && `- تليفون: ${f.phone}`,
+        f.phoneSecondary && `- تليفون إضافي: ${f.phoneSecondary}`,
+        wa && `- واتساب: https://wa.me/${wa}`,
+        f.email && `- البريد: ${f.email}`,
+        f.supportEmail && f.supportEmail !== f.email && `- بريد الدعم والشكاوى: ${f.supportEmail}`,
+        f.businessHours && `- مواعيد العمل: ${f.businessHours}`,
+        f.address && `- العنوان: ${f.address}`,
+        f.emergencyPhone && `- طوارئ أعطال المصاعد: ${f.emergencyPhone}`,
+        `- تذاكر الدعم والشكاوى من حسابك: ${site}/support`,
+        `- الموقع: ${site}`,
+      ]);
+    }
+  }
+}

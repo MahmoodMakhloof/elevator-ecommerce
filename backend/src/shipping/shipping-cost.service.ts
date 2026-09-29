@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SectionsService } from '../sections/sections.service';
 import { CalculateShippingCostDto, ShippingItemDto } from './dto/calculate-shipping-cost.dto';
 import { Decimal, round2, toDecimal } from '../common/money.util';
+import { SHIPPING_CLASS_DEFAULTS } from './shipping-class-defaults';
 
 @Injectable()
 export class ShippingCostService {
@@ -54,7 +55,7 @@ export class ShippingCostService {
     const weight = legacy.breakdown.totalWeight;
     const volume = legacy.breakdown.totalVolume;
     const shippingClass = selectedClass || (weight > 1000 || volume > 4000000 ? 'VERY_LARGE' : weight > 250 || volume > 1000000 ? 'LARGE' : weight > 25 || volume > 100000 ? 'MEDIUM' : 'SMALL');
-    const defaults: Record<string, [number, number]> = { SMALL: [100, 200], MEDIUM: [500, 1000], LARGE: [1500, 3000], VERY_LARGE: [3500, 5000] };
+    const defaults: Record<string, [number, number]> = SHIPPING_CLASS_DEFAULTS;
     if (!defaults[shippingClass]) throw new BadRequestException('Invalid shipping class');
     const setting = await this.prisma.systemSetting.findUnique({ where: { key: 'shipping_class_rates' } });
     let configured: any = {};
