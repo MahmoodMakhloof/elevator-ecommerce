@@ -71,7 +71,14 @@ export class CabinStandardCatalogService {
 
   listGroups() {
     return this.prisma.cabinOptionGroup.findMany({
-      include: { options: { orderBy: { sortOrder: 'asc' } } },
+      // The count of factories offering each option lets the admin spot finishes
+      // no one prices yet (a customer who picks one could not get a quote).
+      include: {
+        options: {
+          orderBy: { sortOrder: 'asc' },
+          include: { _count: { select: { manufacturerPrices: { where: { isOffered: true } } } } },
+        },
+      },
       orderBy: { sortOrder: 'asc' },
     });
   }
