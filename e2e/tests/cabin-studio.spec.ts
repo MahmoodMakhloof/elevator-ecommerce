@@ -402,3 +402,41 @@ test("the material lab previews a finish from its specs", async ({ page }) => {
   await page.goto("/studio/material-lab?spec=not-json");
   await expect(page.getByText("This link does not describe a material.")).toBeVisible();
 });
+
+test("placement: a mirror moved over the door is flagged, blocks ordering, and one click fixes it", async ({ page }) => {
+  const withFixtures = [
+    ...groups,
+    ...(["MIRROR", "HANDRAIL"] as const).map((slot, g) => ({
+      id: slot,
+      code: slot,
+      name: slot,
+      renderSlot: slot,
+      selectionMode: "SINGLE",
+      isRequired: false,
+      pricingBasis: "FIXED",
+      sortOrder: 10 + g,
+      options: [{ id: `${slot}_1`, groupId: slot, code: `${slot}_1`, name: `${slot} one`, sortOrder: 0 }],
+    })),
+  ];
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtures } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await page.getByRole("radio", { name: "MIRROR one" }).click();
+  await page.getByRole("radio", { name: "HANDRAIL one" }).click();
+
+  await page.getByRole("button", { name: "Placement" }).click();
+  await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
+  const order = page.getByRole("button", { name: "Order", exact: true });
+
+  const mirrorWall = page.getByRole("radiogroup", { name: "Wall" }).first();
+  await mirrorWall.getByRole("radio", { name: "Front" }).click();
+  await expect(page.getByText(/door/i).first()).toBeVisible();
+  await expect(order).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("button", { name: "Fix" }).first().click();
+  await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Back to Montra's recommended placement" })).toBeVisible();
+});

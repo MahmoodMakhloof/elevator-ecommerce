@@ -88,6 +88,14 @@ describe("validateLayout", () => {
     expect(codes({ ...base, featurePanel: onBack })).toContain("MIRROR_OVER_PANEL");
   });
 
+  it("moves a mirror off a door without landing it on the feature panel", () => {
+    const fp = { wall: "BACK" as const, offsetMm: 250, widthMm: 600, optionId: null, led: true };
+    const l = { ...base, featurePanel: fp, mirror: { wall: "FRONT" as const, offsetMm: 100, widthMm: 700, bottomMm: 960, heightMm: 1000 } };
+    const fix = validateLayout(l, ctx()).find((i) => i.code === "MIRROR_OVER_DOOR")!.fix!;
+    const after = normalizeLayout({ ...l, ...fix }, dims);
+    expect(validateLayout(after, ctx()).filter((i) => i.level === "error")).toEqual([]);
+  });
+
   it("warns about a placed mirror nobody chose, and a mirror behind the rail", () => {
     expect(codes(base, ctx({ hasMirror: false }))).toContain("MIRROR_NOT_CHOSEN");
     const low = { ...base, mirror: { ...base.mirror!, bottomMm: 500 } };

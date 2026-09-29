@@ -1084,21 +1084,23 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         effectiveLayout: () => {
           const s = get();
           const ctx = s.layoutContext();
-          if (!s.layout) return recommendedLayout(ctx);
+          const recommended = recommendedLayout(ctx);
+          if (!s.layout) return recommended;
           const layout = normalizeLayout(s.layout, s.dimensions);
-          // A fixture whose option was since removed stops being drawn.
+          // A fixture whose option was since removed stops being drawn; one chosen
+          // after the layout was edited starts at the recommended spot.
+          const walls = layout.handrail.walls.length ? layout.handrail.walls : recommended.handrail.walls;
           return {
             ...layout,
-            handrail: ctx.hasHandrail ? layout.handrail : { ...layout.handrail, walls: [] },
+            handrail: { ...layout.handrail, walls: ctx.hasHandrail ? walls : [] },
+            mirror: ctx.hasMirror ? (layout.mirror ?? recommended.mirror) : null,
           };
         },
 
         layoutIssues: () => validateLayout(get().effectiveLayout(), get().layoutContext()),
 
-        drawnLayout: () => {
-          const layout = get().effectiveLayout();
-          return get().layoutContext().hasMirror ? layout : { ...layout, mirror: null };
-        },
+        // effectiveLayout already leaves out the fixtures the design does not include.
+        drawnLayout: () => get().effectiveLayout(),
 
         setLayout: (patch) => {
           const next = normalizeLayout({ ...get().effectiveLayout(), ...patch }, get().dimensions);

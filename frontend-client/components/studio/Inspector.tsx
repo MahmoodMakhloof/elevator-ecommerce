@@ -8,6 +8,7 @@ import { CopPanel } from "./panels/CopPanel";
 import { DoorsPanel } from "./panels/DoorsPanel";
 import { EngineeringPanel, EngineeringPill } from "./panels/EngineeringPanel";
 import { FinishPanel } from "./panels/FinishPanel";
+import { LayoutPanel } from "./panels/LayoutPanel";
 import { ReferencesPanel } from "./panels/ReferencesPanel";
 import { SizePanel } from "./panels/SizePanel";
 import { toolDef } from "./tools";
@@ -31,6 +32,8 @@ function ToolPanel({ tool }: { tool: StudioTool }) {
       return <CopPanel />;
     case "accessories":
       return <AccessoriesPanel />;
+    case "layout":
+      return <LayoutPanel />;
     case "engineering":
       return <EngineeringPanel />;
     default: {

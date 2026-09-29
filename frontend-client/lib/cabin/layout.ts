@@ -182,10 +182,26 @@ export function normalizeLayout(layout: CabinLayout, dims: Dimensions): CabinLay
 const W_AR: Record<WallId, string> = { FRONT: "الأمامي", BACK: "الخلفي", LEFT: "الأيسر", RIGHT: "الأيمن" };
 const W_EN: Record<WallId, string> = { FRONT: "front", BACK: "back", LEFT: "left", RIGHT: "right" };
 
-/** Re-seat a panel-like fixture into the widest free run of its wall (or another). */
-function reseat<T extends { wall: WallId; offsetMm: number; widthMm: number }>(p: T, band: Span, ctx: LayoutContext): T | null {
+/** Cut `avoid` (plus clearance) out of a list of runs. */
+function without(runs: Span[], avoid: Span): Span[] {
+  const [a, b] = [avoid[0] - CLEARANCE_MM, avoid[1] + CLEARANCE_MM];
+  return runs.flatMap(([x, y]): Span[] => (y <= a || x >= b ? [[x, y]] : ([[x, a], [b, y]] as Span[]).filter(([p, q]) => q - p > 0)));
+}
+
+/**
+ * Re-seat a panel-like fixture into the widest free run of its wall (or another),
+ * keeping clear of `avoid` (another fixture) on its wall.
+ */
+function reseat<T extends { wall: WallId; offsetMm: number; widthMm: number }>(
+  p: T,
+  band: Span,
+  ctx: LayoutContext,
+  avoid?: { wall: WallId; span: Span } | null,
+): T | null {
   for (const wall of [p.wall, ...doorlessWalls(ctx.doors).filter((w) => w !== p.wall)]) {
-    const run = widestRun(wall, band, ctx);
+    let runs = freeRuns(wall, band, ctx);
+    if (avoid && avoid.wall === wall) runs = without(runs, avoid.span);
+    const run = runs.reduce<Span | null>((best, r) => (!best || r[1] - r[0] > best[1] - best[0] ? r : best), null);
     if (!run || run[1] - run[0] < 300) continue;
     const width = Math.min(p.widthMm, run[1] - run[0]);
     return { ...p, wall, widthMm: Math.round(width), offsetMm: Math.round((run[0] + run[1] - width) / 2) };
@@ -233,8 +249,9 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
   if (m && ctx.hasMirror) {
     const band: Span = [m.bottomMm, m.bottomMm + m.heightMm];
     const span: Span = [m.offsetMm, m.offsetMm + m.widthMm];
+    const fpAvoid = layout.featurePanel && { wall: layout.featurePanel.wall, span: [layout.featurePanel.offsetMm, layout.featurePanel.offsetMm + layout.featurePanel.widthMm] as Span };
     const clash = (reason: "door" | "cop" | "panel") => {
-      const fixed = reseat(m, band, ctx);
+      const fixed = reseat(m, band, ctx, fpAvoid);
       issues.push({
         level: "error",
         code: reason === "door" ? "MIRROR_OVER_DOOR" : reason === "cop" ? "MIRROR_OVER_COP" : "MIRROR_OVER_PANEL",
@@ -292,7 +309,8 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
     const c = copSpan(fp.wall, ctx.cop);
     const hitsCop = !!c && overlaps(span, c, CLEARANCE_MM);
     if (hitsDoor || hitsCop) {
-      const fixed = reseat(fp, [0, h], ctx);
+      const mAvoid = layout.mirror && { wall: layout.mirror.wall, span: [layout.mirror.offsetMm, layout.mirror.offsetMm + layout.mirror.widthMm] as Span };
+      const fixed = reseat(fp, [0, h], ctx, mAvoid);
       issues.push({
         level: "error",
         code: hitsDoor ? "PANEL_OVER_DOOR" : "PANEL_OVER_COP",

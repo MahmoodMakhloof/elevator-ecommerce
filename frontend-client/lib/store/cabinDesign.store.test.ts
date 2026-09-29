@@ -698,6 +698,18 @@ describe("fixtures layout", () => {
     expect(store.getState().layoutIssues().filter((i) => i.level === "error")).toEqual([]);
   });
 
+  it("places a mirror or handrail chosen after the layout was edited, and hides unchosen ones", () => {
+    withMirror();
+    store.setState({ selections: {} });
+    store.getState().setLayout({ skirtingMm: 150 });
+    expect(store.getState().effectiveLayout().mirror).toBeNull();
+    expect(store.getState().effectiveLayout().handrail.walls).toEqual([]);
+    store.setState({ selections: { m: ["half"], h: ["round"] } });
+    expect(store.getState().effectiveLayout().mirror?.wall).toBe("BACK");
+    expect(store.getState().effectiveLayout().handrail.walls).toEqual(["BACK"]);
+    expect(store.getState().effectiveLayout().skirtingMm).toBe(150);
+  });
+
   it("goes back to the recommendation on a new lift type or resetLayout", () => {
     withMirror();
     store.getState().setLayout({ skirtingMm: 150 });

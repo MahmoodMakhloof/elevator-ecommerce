@@ -8,6 +8,7 @@ import {
   House,
   LampCeiling,
   LayoutTemplate,
+  Move3d,
   Package,
   PanelsTopLeft,
   Ruler,
@@ -37,6 +38,7 @@ export const TOOLS: ToolDef[] = [
   { id: "floor", icon: Grid2x2, label: "tool.floor", hint: "hint.floor" },
   { id: "cop", icon: PanelsTopLeft, label: "tool.cop", hint: "hint.cop" },
   { id: "accessories", icon: Gem, label: "tool.accessories", hint: "hint.accessories" },
+  { id: "layout", icon: Move3d, label: "tool.layout", hint: "hint.layout" },
   { id: "engineering", icon: DraftingCompass, label: "tool.engineering", hint: "hint.engineering", pro: true },
 ];
 
