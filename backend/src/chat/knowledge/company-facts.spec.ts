@@ -196,3 +196,60 @@ describe('get_company_info topics', () => {
     expect(contact).toContain('https://montralift.com/support');
   });
 });
+
+describe('worst-case admin free text', () => {
+  const long = 'س'.repeat(500);
+  const huge: CompanyFacts = {
+    ...FACTS,
+    name: long,
+    phone: '1'.repeat(200),
+    phoneSecondary: long,
+    whatsapp: '2'.repeat(200),
+    email: 'a'.repeat(300) + '@x.com',
+    supportEmail: long,
+    businessHours: long,
+    address: long,
+    emergencyPhone: '3'.repeat(200),
+    payment: {
+      ...FACTS.payment,
+      bank: {
+        bankName: long,
+        accountName: long,
+        accountNumber: '9'.repeat(200),
+        iban: 'E'.repeat(200),
+        instapay: long,
+        instapayLink: LINK,
+        notes: long,
+        isConfigured: true,
+      } as any,
+    },
+  };
+
+  it('keeps the card within 1000 characters and never cuts a URL', () => {
+    const card = renderCompanyCard(huge);
+    expect(card.length).toBeLessThanOrEqual(1000);
+    expect(card).toContain('https://montralift.com/services/book');
+    expect(card).toContain('get_company_info');
+    expect(card).toContain(LINK);
+  });
+
+  it.each(COMPANY_INFO_TOPICS.map((t) => [t]))('%s stays within 1400 characters', (topic) => {
+    const text = renderCompanyInfo(topic, huge);
+    expect(text.length).toBeLessThanOrEqual(1400);
+    expect(text).toContain('https://montralift.com/');
+    expect(text).not.toMatch(/undefined|null/);
+  });
+
+  it('drops optional lines whole when over budget', () => {
+    const text = renderCompanyInfo('payment', { ...huge, payment: { ...huge.payment, bank: { ...(huge.payment.bank as any), notes: long } } });
+    expect(text.length).toBeLessThanOrEqual(1400);
+    expect(text).toContain(LINK);
+  });
+});
+
+describe('wording', () => {
+  it('does not claim a third party is excluded', () => {
+    expect(renderCompanyInfo('returns_warranty', FACTS)).not.toContain('طرف تاني');
+    expect(renderCompanyInfo('returns_warranty', FACTS)).toContain('بنتابع الموضوع معاك مباشرة');
+  });
+});

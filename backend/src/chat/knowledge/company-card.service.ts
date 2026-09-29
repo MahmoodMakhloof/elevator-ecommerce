@@ -4,6 +4,7 @@ import { SettingsFacadeService } from '../../settings/settings-facade.service';
 import { PaymentOptionsService } from '../../settings/payment-options.service';
 import { readServicesConfig } from '../../service-requests/service-settings';
 import {
+  POLICY_DEFAULTS,
   POLICY_KEYS,
   getJsonSetting,
   getNumericSettings,
@@ -14,6 +15,7 @@ import {
   COMPANY_INFO_TOPICS,
   CompanyFacts,
   CompanyInfoTopic,
+  clampFacts,
   isCompanyInfoTopic,
   normalizeSiteUrl,
   renderCompanyCard,
@@ -34,6 +36,7 @@ const CARD_SETTING_KEYS = [
 ];
 
 const clampFraction = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+const positiveOr = (n: number, fallback: number) => (Number.isFinite(n) && n >= 1 ? Math.round(n) : fallback);
 const wholeNonNegative = (n: number) => (Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
 
 /**
@@ -102,7 +105,7 @@ export class CompanyCardService {
     const link = bank?.instapayLink && isValidInstapayLink(bank.instapayLink) ? bank.instapayLink : null;
     const depositPercent = clampFraction(payment.depositPercent);
 
-    return {
+    return clampFacts({
       name: v('company.name') || 'Montra',
       siteUrl: normalizeSiteUrl(v('company.website')),
       phone: v('contact.phonePrimary'),
@@ -113,7 +116,10 @@ export class CompanyCardService {
       businessHours: v('contact.businessHours'),
       address: v('contact.address'),
       emergencyPhone: (services.emergencyPhone ?? '').trim(),
-      returnWindowDays: wholeNonNegative(numbers[POLICY_KEYS.RETURN_WINDOW_DAYS]),
+      returnWindowDays: positiveOr(
+        numbers[POLICY_KEYS.RETURN_WINDOW_DAYS],
+        POLICY_DEFAULTS[POLICY_KEYS.RETURN_WINDOW_DAYS],
+      ),
       vatPercent: VAT_PERCENTAGE,
       serviceFees: services.fees,
       serviceDepositPercent: services.depositPercent,
@@ -126,6 +132,6 @@ export class CompanyCardService {
         instapayLink: link,
       },
       shippingRanges: resolveShippingRanges(shippingRates),
-    };
+    });
   }
 }

@@ -70,7 +70,75 @@ const SHIPPING_LABELS: Record<ShippingClass, string> = {
 
 const pct = (fraction: number) => Math.round(fraction * 100);
 const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ج.م`;
-const join = (lines: Array<string | false | null | undefined | ''>) => lines.filter(Boolean).join('\n');
+type Line = string | false | null | undefined | { opt: string };
+
+/** Max characters of the rendered card / of one get_company_info topic. */
+export const CARD_MAX_CHARS = 1000;
+export const TOPIC_MAX_CHARS = 1400;
+
+/**
+ * Joins lines; while the result exceeds `max`, drops the LAST optional line
+ * ({ opt }) until it fits. Whole lines only, so a URL is never cut in half.
+ */
+function fit(lines: Line[], max: number): string {
+  const render = (ls: Line[]) =>
+    ls
+      .map((l) => (l && typeof l === 'object' ? l.opt : l))
+      .filter(Boolean)
+      .join('\n');
+  let cur = lines.filter((l) => l && (typeof l !== 'object' || l.opt));
+  let text = render(cur);
+  while (text.length > max) {
+    let idx = -1;
+    for (let i = cur.length - 1; i >= 0; i--) {
+      if (typeof cur[i] === 'object') {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) break;
+    cur = cur.filter((_, i) => i !== idx);
+    text = render(cur);
+  }
+  return text;
+}
+
+const cap = (s: string, n: number) => {
+  const t = (s ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? t.slice(0, n).trim() : t;
+};
+
+/** Bounds every admin free-text field so the card/topic budgets hold. Idempotent. */
+export function clampFacts(f: CompanyFacts): CompanyFacts {
+  const b = f.payment.bank;
+  return {
+    ...f,
+    name: cap(f.name, 30) || 'Montra',
+    phone: cap(f.phone, 20),
+    phoneSecondary: cap(f.phoneSecondary, 20),
+    whatsapp: cap(f.whatsapp, 20),
+    email: cap(f.email, 60),
+    supportEmail: cap(f.supportEmail, 60),
+    businessHours: cap(f.businessHours, 60),
+    address: cap(f.address, 100),
+    emergencyPhone: cap(f.emergencyPhone, 20),
+    payment: {
+      ...f.payment,
+      bank: b
+        ? {
+            ...b,
+            bankName: cap(b.bankName, 40),
+            accountName: cap(b.accountName, 50),
+            accountNumber: cap(b.accountNumber, 34),
+            iban: cap(b.iban, 34),
+            instapay: cap(b.instapay, 50),
+            notes: cap(b.notes, 120),
+          }
+        : b,
+      instapayLink: f.payment.instapayLink && f.payment.instapayLink.length <= 200 ? f.payment.instapayLink : null,
+    },
+  };
+}
 
 export function normalizeSiteUrl(raw?: string): string {
   const t = (raw ?? '').trim();
@@ -111,22 +179,23 @@ function paymentLine(f: CompanyFacts): string {
 }
 
 /** ≤ ~300 tokens. Goes AFTER the static prompt, BEFORE the per-request memory block. */
-export function renderCompanyCard(f: CompanyFacts): string {
+export function renderCompanyCard(raw: CompanyFacts): string {
+  const f = clampFacts(raw);
   const site = f.siteUrl;
   const contact = [f.phone && `تليفون: ${f.phone}`, f.whatsapp && `واتساب: ${f.whatsapp}`, f.email && `بريد: ${f.email}`]
     .filter(Boolean)
     .join(' | ');
-  return join([
+  return fit([
     `## بطاقة ${f.name} (بيانات حية — المصدر الوحيد للأرقام والسياسات)`,
     `- الموقع: ${site}`,
-    contact && `- ${contact}`,
-    f.businessHours && `- مواعيد العمل: ${f.businessHours}`,
+    contact && { opt: `- ${contact}` },
+    f.businessHours && { opt: `- مواعيد العمل: ${f.businessHours}` },
     `- خدماتنا: قطع غيار المصاعد أونلاين، تركيب مصعد جديد، إصلاح أعطال، عقد صيانة دورية، تحديث وتجديد (احجز: ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new).`,
     `- ${paymentLine(f)}`,
     `- الإرجاع: خلال ${f.returnWindowDays} يوم من الاستلام (${site}/warranty).`,
     `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
     '- التفاصيل بأداة get_company_info.',
-  ]);
+  ], CARD_MAX_CHARS);
 }
 
 function bankLine(f: CompanyFacts): string {
@@ -142,7 +211,9 @@ function bankLine(f: CompanyFacts): string {
   return `- بيانات التحويل: ${parts.join('، ')}`;
 }
 
-export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): string {
+export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): string {
+  const f = clampFacts(raw);
+  const join = (lines: Line[]) => fit(lines, TOPIC_MAX_CHARS);
   const site = f.siteUrl;
   switch (topic) {
     case 'payment': {
@@ -155,12 +226,12 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): str
           ? `- تقدر تختار: تدفع المبلغ كامل، أو عربون ${pct(p.depositPercent)}% من إجمالي الطلب والباقي كاش عند الاستلام.`
           : '- الدفع بالمبلغ كامل.',
         '- الطلب بيتجهز بعد ما فريقنا يأكد وصول التحويل.',
-        f.orderHoldHours > 0 && `- لو التحويل ماوصلش خلال ${f.orderHoldHours} ساعة من الطلب، الطلب بيتلغي تلقائياً.`,
+        f.orderHoldHours > 0 && { opt: `- لو التحويل ماوصلش خلال ${f.orderHoldHours} ساعة من الطلب، الطلب بيتلغي تلقائياً.` },
         bankLine(f),
         p.instapayLink && `- رابط الدفع بإنستاباي: ${p.instapayLink}`,
-        p.bank?.notes && `- ملاحظة: ${p.bank.notes}`,
+        p.bank?.notes && { opt: `- ملاحظة: ${p.bank.notes}` },
         `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
-        '- الكبائن والخدمات ليها نظام دفع خاص (الموضوع cabins أو services).',
+        { opt: '- الكبائن والخدمات ليها نظام دفع خاص (الموضوع cabins أو services).' },
       ]);
     }
     case 'shipping':
@@ -182,7 +253,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): str
         '- الاستبدال (لو القطعة سليمة بس مش مناسبة، مقاس أو موديل مختلف) في نفس المدة، بشرط تكون بحالتها الأصلية وبغلافها.',
         '- مش بيدخل في الإرجاع: التلف من سوء التركيب أو الاستخدام بعد الاستلام، والقطع اللي اتفتحت أو اتركبت أو اتعدّل عليها (إلا العيوب المصنعية)، والطلبات بعد انتهاء المدة.',
         `- إزاي: من صفحة طلباتك (${site}/orders) اختار الطلب واضغط «طلب إرجاع»، وتابع طلبات الإرجاع من ${site}/returns.`,
-        `- ${f.name} بتتابع أي مشكلة بنفسها لحد ما تتحل، من غير ما تتعامل مع أي طرف تاني.`,
+        `- ${f.name} بتتابع أي مشكلة بنفسها لحد ما تتحل، وبنتابع الموضوع معاك مباشرة.`,
         `- تفاصيل الضمان والشروط: ${site}/warranty`,
       ]);
     case 'services':
@@ -193,7 +264,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): str
         '- دي الرسوم الأساسية، وممكن تختلف حسب المحافظة؛ الرسوم النهائية بتظهر وقت الحجز بعد اختيار المحافظة.',
         '- بعد المعاينة بيوصلك عرض سعر للتنفيذ، ورسوم المعاينة بتتخصم من قيمة التنفيذ لو كمّلت.',
         `- لبدء التنفيذ بتدفع مقدم ${f.serviceDepositPercent}% من صافي العرض (النسبة النهائية مكتوبة في العرض نفسه).`,
-        f.emergencyPhone && `- طوارئ الأعطال: ${f.emergencyPhone}`,
+        f.emergencyPhone && { opt: `- طوارئ الأعطال: ${f.emergencyPhone}` },
         `- صفحات: التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
       ]);
     case 'cabins':
@@ -214,20 +285,20 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): str
         `- ${f.name} بتجهّز الأسعار وبتبعتلك عرض سعر واحد للمشروع كله.`,
         '- لما توافق على العرض بيتحول لطلب مشروع وبتتابعه من حسابك.',
         `- متابعة مشروعاتك: ${site}/projects — وطلبات المشروعات: ${site}/project-orders`,
-        f.phone && `- للاستفسار: ${f.phone}`,
+        f.phone && { opt: `- للاستفسار: ${f.phone}` },
       ]);
     case 'contact': {
       const wa = f.whatsapp.replace(/\D/g, '');
       return join([
         `التواصل مع ${f.name}:`,
         f.phone && `- تليفون: ${f.phone}`,
-        f.phoneSecondary && `- تليفون إضافي: ${f.phoneSecondary}`,
+        f.phoneSecondary && { opt: `- تليفون إضافي: ${f.phoneSecondary}` },
         wa && `- واتساب: https://wa.me/${wa}`,
         f.email && `- البريد: ${f.email}`,
         f.supportEmail && f.supportEmail !== f.email && `- بريد الدعم والشكاوى: ${f.supportEmail}`,
-        f.businessHours && `- مواعيد العمل: ${f.businessHours}`,
-        f.address && `- العنوان: ${f.address}`,
-        f.emergencyPhone && `- طوارئ أعطال المصاعد: ${f.emergencyPhone}`,
+        f.businessHours && { opt: `- مواعيد العمل: ${f.businessHours}` },
+        f.address && { opt: `- العنوان: ${f.address}` },
+        f.emergencyPhone && { opt: `- طوارئ أعطال المصاعد: ${f.emergencyPhone}` },
         `- تذاكر الدعم والشكاوى من حسابك: ${site}/support`,
         `- الموقع: ${site}`,
       ]);

@@ -118,4 +118,35 @@ describe('CompanyCardService', () => {
     expect(card).toContain('## بطاقة Montra');
     expect(card).toContain('https://montralift.com');
   });
+
+  it('keeps an invalid InstaPay link out of the payment topic and deposit-off out of every topic', async () => {
+    paymentOptions.getPaymentOptions.mockResolvedValue({
+      depositEnabled: false,
+      depositPercent: 0,
+      bank: bank({ instapayLink: 'http://evil.example/pay' }),
+    });
+    const res = (await service.getCompanyInfo({ topic: 'payment' })) as { text: string };
+    expect(res.text).not.toContain('evil.example');
+    expect(res.text).not.toContain('عربون');
+    expect(res.text).toContain('بالمبلغ كامل');
+  });
+
+  it('falls back to the default return window when the stored one is 0 or not numeric', async () => {
+    for (const value of ['0', 'abc']) {
+      service = new CompanyCardService(prisma as any, settings as any, paymentOptions as any);
+      prisma.systemSetting.findMany.mockResolvedValue([{ key: 'return_window_days', value }]);
+      const card = await service.getCompanyCard();
+      expect(card).toContain('14 يوم');
+      expect(card).not.toContain('خلال 0 يوم');
+    }
+  });
+
+  it('clamps very long admin text when building facts', async () => {
+    settings.getValues.mockImplementation(async (keys: string[]) =>
+      Object.fromEntries(keys.map((k) => [k, k === 'company.name' ? 'م'.repeat(500) : VALUES[k] ?? ''])),
+    );
+    const facts = await service.getFacts();
+    expect(facts.name.length).toBeLessThanOrEqual(30);
+    expect((await service.getCompanyCard()).length).toBeLessThanOrEqual(1000);
+  });
 });
