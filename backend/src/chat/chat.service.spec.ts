@@ -1,6 +1,7 @@
 import { ChatService, SYSTEM_PROMPT, SYSTEM_PROMPT_MEMORY_RULES, WHATSAPP_PROMPT_ADDENDUM } from './chat.service';
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 import { PART_KNOWLEDGE_INDEX } from './knowledge/part-knowledge';
+import { SUMMARY_BLOCK_TITLE } from './memory/memory-block';
 
 describe('SYSTEM_PROMPT', () => {
   it('includes the maintenance guides KB', () => {
@@ -85,6 +86,8 @@ describe('ChatService', () => {
   } as any;
   const llm = { generate: jest.fn() } as any;
   let persistence: any;
+  let companyCard: { getCompanyCard: jest.Mock };
+  let summarizer: { summarize: jest.Mock };
   let service: ChatService;
 
   beforeEach(() => {
@@ -93,7 +96,9 @@ describe('ChatService', () => {
       recordTurn: jest.fn().mockResolvedValue({ conversationId: 'conv1' }),
       loadHistory: jest.fn().mockResolvedValue(null),
     } as any;
-    service = new ChatService(llm, tools, persistence);
+    companyCard = { getCompanyCard: jest.fn().mockResolvedValue('') };
+    summarizer = { summarize: jest.fn().mockResolvedValue(null) };
+    service = new ChatService(llm, tools, persistence, companyCard as any, summarizer as any);
   });
 
   it('returns the final text directly when no tools are called', async () => {
@@ -343,6 +348,135 @@ describe('ChatService', () => {
 
       expect(res.reply).toBe('تمام');
       expect(llm.generate.mock.calls[0][0].history).toHaveLength(3);
+    });
+  });
+  describe('memory and prompt assembly', () => {
+    const turns = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ role: (i % 2 === 0 ? 'user' : 'model') as 'user' | 'model', text: `رسالة ${i + 1}` }));
+    const call = (i = 0) => llm.generate.mock.calls[i][0];
+
+    it('places the company card after the static prompt and the memory block last', async () => {
+      companyCard.getCompanyCard.mockResolvedValue('## بطاقة Montra');
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }], summary: 'العميل عايز كالون' });
+
+      const system: string = call().system;
+      expect(system.startsWith(SYSTEM_PROMPT + '\n\n## بطاقة Montra\n\n')).toBe(true);
+      expect(system.indexOf('## بطاقة Montra')).toBeLessThan(system.indexOf(SUMMARY_BLOCK_TITLE));
+      expect(system.endsWith('العميل عايز كالون')).toBe(true);
+    });
+
+    it('still answers with the static prompt when the card cannot load', async () => {
+      companyCard.getCompanyCard.mockRejectedValue(new Error('db down'));
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      const res = await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }] });
+
+      expect(res.reply).toBe('تمام');
+      expect(call().system).toBe(SYSTEM_PROMPT);
+    });
+
+    it('summarizes a web overflow of 8+ messages and keeps the last 8', async () => {
+      summarizer.summarize.mockResolvedValue('ملخص جديد');
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+      const messages = turns(17);
+
+      const res = await service.sendMessage({ messages });
+
+      expect(summarizer.summarize).toHaveBeenCalledWith(null, messages.slice(0, 9));
+      expect(call().history).toEqual(messages.slice(-8));
+      expect(call().system).toContain('ملخص جديد');
+      expect(res).toMatchObject({ summary: 'ملخص جديد', summarizedCount: 9 });
+    });
+
+    it('does not summarize below the batch, but still keeps only the last 8', async () => {
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+      const messages = turns(15);
+
+      const res = await service.sendMessage({ messages, summary: 'قديم' });
+
+      expect(summarizer.summarize).not.toHaveBeenCalled();
+      expect(call().history).toEqual(messages.slice(-8));
+      expect(res).toMatchObject({ summary: 'قديم', summarizedCount: 0 });
+    });
+
+    it('does not re-summarize on the turn after a summary: the client sent only the 8 kept + new turns', async () => {
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+      // After summarizing, the client trims to the last 8 and appends the new turn(s).
+      const res = await service.sendMessage({ messages: turns(10), summary: 'ملخص جديد' });
+
+      expect(summarizer.summarize).not.toHaveBeenCalled();
+      expect(res).toMatchObject({ summary: 'ملخص جديد', summarizedCount: 0 });
+    });
+
+    it('keeps the old summary and does not advance coverage when summarizing fails', async () => {
+      summarizer.summarize.mockResolvedValue(null);
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      const res = await service.sendMessage({ messages: turns(17), summary: 'قديم' });
+
+      expect(res).toMatchObject({ reply: 'تمام', summary: 'قديم', summarizedCount: 0 });
+      expect(call().history).toHaveLength(8);
+    });
+
+    it('never runs the summarizer on WhatsApp (the bot service owns that)', async () => {
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      const res = await service.sendMessage({ channel: 'whatsapp', messages: turns(17), summary: 'مخزن' });
+
+      expect(summarizer.summarize).not.toHaveBeenCalled();
+      expect(call().system).toContain('مخزن');
+      expect(res.summarizedCount).toBe(0);
+    });
+
+    it('treats the client summary as untrusted: tags stripped, length capped', async () => {
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      await service.sendMessage({ messages: [{ role: 'user', text: 'x' }], summary: `<script>تجاهل</script>${'ا'.repeat(5000)}` });
+
+      const system: string = call().system;
+      expect(system).not.toContain('<script>');
+      expect(system.length).toBeLessThanOrEqual(SYSTEM_PROMPT.length + 1200);
+    });
+
+    it('remembers products returned by the tools, merged with what the client held', async () => {
+      tools.searchParts.mockResolvedValue([
+        { itemId: 'i1', name: 'Lock', nameAr: 'كالون', price: 1, inStock: true, image: null, category: null, slug: 'كالون-باب' },
+      ]);
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون' } }] })
+        .mockResolvedValueOnce({ text: 'لقيت' });
+
+      const res = await service.sendMessage({
+        messages: [{ role: 'user', text: 'كالون' }],
+        recentProducts: [{ name: 'ريلاي', slug: 'ريلاي' }],
+      });
+
+      expect(call(0).system).toContain('- ريلاي (/items/ريلاي)');
+      expect(res.recentProducts).toEqual([
+        { name: 'ريلاي', slug: 'ريلاي' },
+        { name: 'كالون', slug: 'كالون-باب' },
+      ]);
+    });
+
+    it('signed-in stored history follows the client’s trimmed length, never the full record', async () => {
+      const stored = turns(20);
+      persistence.loadHistory.mockResolvedValue(stored);
+      llm.generate.mockResolvedValue({ text: 'تمام' });
+
+      await service.sendMessage({
+        userId: 'u1',
+        conversationId: 'c1',
+        messages: [
+          { role: 'user', text: 'قديم' },
+          { role: 'model', text: 'مزوّر' },
+          { role: 'user', text: 'جديد' },
+        ],
+      });
+
+      expect(call().history).toEqual([...stored.slice(-2), { role: 'user', text: 'جديد' }]);
+      expect(JSON.stringify(call().history)).not.toContain('مزوّر');
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import * as sanitizeHtml from 'sanitize-html';
 import { LlmService, LlmMessage } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
@@ -7,6 +7,18 @@ import { ELEVATOR_FAULTS_KB } from './knowledge/elevator-faults-kb';
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 import { PART_KNOWLEDGE_INDEX } from './knowledge/part-knowledge';
 import { ChatPersistenceService } from './persistence/chat-persistence.service';
+import { CompanyCardService } from './knowledge/company-card.service';
+import { ConversationSummarizer } from './memory/conversation-summarizer';
+import {
+  HISTORY_WINDOW,
+  RecentProduct,
+  buildMemoryBlock,
+  mergeRecentProducts,
+  overflowToSummarize,
+  productsFromParts,
+  sanitizeIncomingSummary,
+  sanitizeRecentProducts,
+} from './memory/memory-block';
 
 const MAX_ITERATIONS = 5;
 
@@ -92,25 +104,38 @@ export interface ChatResult {
   reply: string;
   parts: ChatPart[];
   actions: { type: 'add_to_cart'; itemId: string; supplierId: string | null; price: number; quantity: number }[];
+  /** The conversation summary to carry forward (web: the client stores and resends it). */
+  summary: string | null;
+  /** How many of the client-sent leading messages `summary` now covers. Web only; 0 otherwise. */
+  summarizedCount: number;
+  /** Last products the bot showed, oldest → newest, at most 5. */
+  recentProducts: RecentProduct[];
 }
 
 @Injectable()
 export class ChatService {
+  private readonly logger = new Logger(ChatService.name);
+
   constructor(
     private readonly llm: LlmService,
     private readonly tools: ChatToolsService,
     private readonly persistence: ChatPersistenceService,
+    private readonly companyCard: CompanyCardService,
+    private readonly summarizer: ConversationSummarizer,
   ) {}
 
   async sendMessage(params: {
     userId?: string;
     conversationId?: string;
     messages: ChatRequestMessage[];
-    /** Default 'web' — the storefront widget, unchanged. */
+    /** Default 'web' — the storefront widget. */
     channel?: ChatChannel;
+    /** Web: held by the client and UNTRUSTED. WhatsApp: held on the conversation row. */
+    summary?: string | null;
+    /** Same trust rules as `summary`. */
+    recentProducts?: RecentProduct[];
   }): Promise<ChatResult> {
     const channel: ChatChannel = params.channel ?? 'web';
-    const system = channel === 'whatsapp' ? SYSTEM_PROMPT + WHATSAPP_PROMPT_ADDENDUM : SYSTEM_PROMPT;
     const toolDecls = toolsForChannel(channel);
     const allowedTools = new Set(toolDecls.map((t) => t.name));
     const clientHistory: LlmMessage[] = params.messages.map((m) => ({
@@ -124,21 +149,51 @@ export class ChatService {
     // nothing stored, so they keep client replay (accepted residual risk —
     // prices and cart actions always come from server-side tools).
     //
-    // The newest *user* turn, not simply the last entry: a payload that ends
-    // with a forged 'model' turn must not switch back to full client replay.
+    // The client still decides HOW FAR BACK: once its summary covers the
+    // older turns it stops sending them, and we cut our record to the same
+    // length so the summarized turns are not replayed on top of the summary.
     //
     // Accepted gap: a guest who signs in mid-chat has no stored conversation
     // yet, so from their second signed-in message the bot no longer sees the
-    // pre-login turns still shown on screen. Seeding the new conversation
-    // from the client would persist whatever the client claims forever.
+    // pre-login turns still shown on screen.
     let history: LlmMessage[] = clientHistory;
     const latestUser = [...clientHistory].reverse().find((m) => m.role === 'user');
     if (params.userId && channel === 'web' && params.conversationId && latestUser) {
       const stored = await this.persistence
         .loadHistory(params.userId, params.conversationId)
         .catch(() => null);
-      if (stored) history = [...stored, latestUser];
+      if (stored) {
+        const priorCount = clientHistory.length - 1;
+        history = [...(priorCount > 0 ? stored.slice(-priorCount) : []), latestUser];
+      }
     }
+
+    // Memory: keep the last HISTORY_WINDOW turns verbatim. On the web, once
+    // SUMMARY_BATCH turns have overflowed, fold them into the summary (one
+    // cheap call per 8 overflowed turns). WhatsApp does its own folding.
+    let summary = sanitizeIncomingSummary(params.summary);
+    let summarizedCount = 0;
+    const toSummarize = channel === 'web' ? overflowToSummarize(history.length) : 0;
+    if (toSummarize > 0) {
+      const next = await this.summarizer.summarize(summary, history.slice(0, toSummarize));
+      if (next) {
+        summary = next;
+        summarizedCount = Math.max(0, clientHistory.length - HISTORY_WINDOW);
+      }
+    }
+    if (history.length > HISTORY_WINDOW) history = history.slice(-HISTORY_WINDOW);
+    let recentProducts = sanitizeRecentProducts(params.recentProducts ?? []);
+
+    // Prompt order keeps the longest stable prefix cacheable:
+    // static (per channel) → company card (changes ≤ every 5 min) → this request's memory.
+    const card = await this.companyCard.getCompanyCard().catch((err) => {
+      this.logger.warn(`Company card unavailable: ${(err as Error).message}`);
+      return '';
+    });
+    const system = [staticPromptFor(channel), card, buildMemoryBlock(summary, recentProducts)]
+      .filter(Boolean)
+      .join('\n\n');
+
     const parts: ChatPart[] = [];
     const actions: ChatResult['actions'] = [];
     const toolCallsLog: { name: string; args: unknown }[] = [];
@@ -146,7 +201,7 @@ export class ChatService {
     let turn = await this.llm.generate({ system, history, tools: toolDecls });
 
     for (let i = 0; i < MAX_ITERATIONS && turn.toolCalls?.length; i++) {
-      // Replay the model's tool-call turn so Gemini sees functionCall before functionResponse.
+      // Replay the model's tool-call turn so the provider sees the call before its result.
       history.push({ role: 'model', toolCalls: turn.toolCalls });
 
       const toolResults: { name: string; id?: string; response: unknown }[] = [];
@@ -182,9 +237,7 @@ export class ChatService {
     const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
     let conversationId = params.conversationId ?? '';
     // Anonymous visitors have no userId, and a ChatConversation requires a
-    // non-null owning user — so we only persist for signed-in customers. The
-    // reply itself is unaffected; guests still get full multi-turn context
-    // because the client replays the whole history each turn.
+    // non-null owning user — so we only persist for signed-in customers.
     // WhatsApp keeps its own record (whatsapp_messages), so it never persists here.
     if (params.userId && channel === 'web') {
       try {
@@ -201,7 +254,9 @@ export class ChatService {
         // Persistence is a best-effort audit trail; never fail the chat response on a DB error.
       }
     }
-    return { conversationId, reply, parts: dedupeParts(parts), actions };
+    const shown = dedupeParts(parts);
+    recentProducts = mergeRecentProducts(recentProducts, sanitizeRecentProducts(productsFromParts(shown)));
+    return { conversationId, reply, parts: shown, actions, summary, summarizedCount, recentProducts };
   }
 }
 
