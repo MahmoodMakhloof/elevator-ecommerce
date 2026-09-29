@@ -64,6 +64,38 @@ describe('part-knowledge encyclopedia', () => {
     }
   });
 
+  it('routes hazardous-access questions through the maintenance technician', () => {
+    const hazardous = [
+      'contactor', 'relay', 'overload-relay', 'transformer', 'rectifier-bridge', 'phase-monitor',
+      'control-card', 'circuit-breaker', 'machine-brake', 'overspeed-governor', 'traction-sheave',
+      'steel-wire-rope', 'safety-gear', 'buffer', 'limit-switch', 'magnetic-switch', 'guide-shoe',
+      'rail-bracket', 'guide-rail', 'landing-door-lock', 'door-cam',
+    ];
+    for (const key of hazardous) {
+      const e = PART_KNOWLEDGE.find((x) => x.key === key);
+      expect(e).toBeDefined();
+      for (const q of e!.askBeforeRecommending) expect({ key, q, tech: q.includes('فني') }).toEqual({ key, q, tech: true });
+    }
+  });
+
+  it('tells the user not to move the car after the safety gear trips', () => {
+    for (const key of ['safety-gear', 'overspeed-governor']) {
+      expect(PART_KNOWLEDGE.find((x) => x.key === key)!.whatItDoes).toContain('ماتحركش الكابينة');
+    }
+  });
+
+  it('article-stripped names do not collide across entries', () => {
+    const owner = new Map<string, string>();
+    for (const e of PART_KNOWLEDGE) {
+      for (const n of [e.key, e.nameAr, ...e.aliases]) {
+        const k = normalizePartName(n).split(' ').map((w) => (w.startsWith('ال') && w.length > 3 ? w.slice(2) : w)).join(' ');
+        const prev = owner.get(k);
+        if (prev && prev !== e.key) throw new Error(`"${n}" collides with ${prev} after stripping ال (${e.key})`);
+        owner.set(k, e.key);
+      }
+    }
+  });
+
   it('only links guides that exist', () => {
     const slugs = new Set(MAINTENANCE_GUIDES.map((g) => g.slug));
     for (const e of PART_KNOWLEDGE) {
