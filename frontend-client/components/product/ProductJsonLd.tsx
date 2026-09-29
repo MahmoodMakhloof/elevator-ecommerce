@@ -2,6 +2,22 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_URL, ORG_NAME_AR, clampDescription, productCanonical, categoryPath } from "@/lib/seo/site";
 import { isUnpriced } from "@/lib/utils";
 import type { Item } from "@/lib/types";
+import { realSpecs } from "@/lib/catalog/specs";
+
+/**
+ * The return policy published on /warranty: returns and exchanges within 14
+ * days of delivery, Egypt only. Return method and fees are not stated there,
+ * so they are not claimed here either. No `shippingDetails`: shipping is
+ * priced per governorate at checkout and finalised after preparation, so
+ * there is no fixed rate or transit time that would be true for every buyer.
+ */
+export const MONTRA_RETURN_POLICY = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "EG",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  merchantReturnDays: 14,
+  url: `${SITE_URL}/warranty`,
+} as const;
 
 /**
  * Product + BreadcrumbList structured data (Arabic-first). Server-rendered so
@@ -24,26 +40,17 @@ export function ProductJsonLd({ item }: { item: Item }) {
   const inStock = item.stockAvailability?.isAvailable;
 
   /**
-   * Real specification data, surfaced to Google as PropertyValue pairs.
-   *
-   * `specifications` is already on the Item model but was never marked up, so
-   * whatever spec data the catalogue holds was invisible to search. This is
-   * the schema half of the thin-content fix: as the catalogue gains real
-   * specs, the structured data gets richer without further code changes.
-   *
-   * Nothing is invented — an item with no specifications emits no
-   * additionalProperty at all.
+   * Real specification data, surfaced to Google as PropertyValue pairs — the
+   * same filtered rows the page's specs table shows. The raw map is mostly
+   * parser noise (the English name echoed as `model`, the brand again, a
+   * unitless `variant`), which must not be published as a "specification".
+   * An item with no real specs emits no additionalProperty at all.
    */
-  const specs = item.specifications ?? {};
-  const additionalProperty = Object.entries(specs)
-    .filter(([name, value]) =>
-      Boolean(name?.trim()) && value !== null && value !== undefined && String(value).trim() !== "",
-    )
-    .map(([name, value]) => ({
-      "@type": "PropertyValue",
-      name,
-      value: String(value),
-    }));
+  const additionalProperty = realSpecs(item.specifications, item, "ar").map((row) => ({
+    "@type": "PropertyValue",
+    name: row.label,
+    value: row.value,
+  }));
 
   const product: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -83,6 +90,7 @@ export function ProductJsonLd({ item }: { item: Item }) {
         : "https://schema.org/OutOfStock",
       url,
       seller: { "@type": "Organization", name: ORG_NAME_AR },
+      hasMerchantReturnPolicy: MONTRA_RETURN_POLICY,
     };
   }
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Item } from "@/lib/types";
-import { fetchItem, fetchItemBySlug } from "@/lib/catalog/server";
+import { fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import { productCanonical } from "@/lib/seo/site";
@@ -94,10 +94,12 @@ export default async function ItemDetailsPage({
     permanentRedirect(`/items/${encodeURIComponent(item.slug)}`);
   }
 
+  const governorateCount = await fetchOrderGovernorateCount();
+
   return (
     <>
       <ProductJsonLd item={item} />
-      <ItemDetailClient initialItem={item} />
+      <ItemDetailClient initialItem={item} governorateCount={governorateCount} />
     </>
   );
 }

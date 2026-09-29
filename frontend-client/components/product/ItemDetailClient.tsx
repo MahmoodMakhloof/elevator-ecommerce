@@ -24,12 +24,18 @@ import {
   RotateCcw,
   PackageX,
   Tag,
+  BadgeCheck,
+  Handshake,
+  Clock,
+  Receipt,
+  MapPin,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { categoryPath } from "@/lib/seo/site";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
+import { realSpecs } from "@/lib/catalog/specs";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -37,7 +43,14 @@ import { CONVERSION_EVENTS } from "@/lib/analytics/config";
  * carries the product — this component only layers on interactivity (cart,
  * favorites, gallery) and lazily loads related products on the client.
  */
-export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
+export function ItemDetailClient({
+  initialItem,
+  governorateCount = null,
+}: {
+  initialItem: Item;
+  /** Governorates accepting parts orders (checkout's list); null = unknown. */
+  governorateCount?: number | null;
+}) {
   const { t, locale } = useI18n();
   const [item, setItem] = useState<Item>(initialItem);
   const [activeImage, setActiveImage] = useState(0);
@@ -127,41 +140,48 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
   const leadTime = item.stockAvailability?.lowestLeadTime;
   const unpriced = isUnpriced(item);
   const favorited = mounted && isFavorite(item.id);
-  const specEntries =
-    item.specifications && typeof item.specifications === "object"
-      ? Object.entries(item.specifications).filter(([, v]) => v != null && v !== "")
-      : [];
-
   const isAr = locale === "ar";
+  // Only specs the catalogue actually backs — the parser's name echo, brand
+  // duplicate and unitless "variant" never reach the table.
+  const specRows = realSpecs(item.specifications, item, isAr ? "ar" : "en");
   // 999 is the backend's "no supplier listing" sentinel, not a real lead time.
   const hasLeadTime =
     !unpriced && typeof leadTime === "number" && leadTime > 0 && leadTime < 999;
 
-  // One consolidated assurance list instead of several overlapping strips.
-  const assurances = [
-    {
-      icon: Truck,
-      title: isAr ? "التوصيل" : "Delivery",
-      sub: hasLeadTime
-        ? isAr
-          ? `يُشحن خلال ${formatDaysAr(leadTime!)}`
-          : `Ships in ${leadTime} business day${leadTime === 1 ? "" : "s"}`
-        : isAr
-        ? "توصيل لكل محافظات مصر"
-        : "Delivery across Egypt",
-    },
-    {
-      icon: RotateCcw,
-      title: t.guarantee.returnsTitle,
-      sub: t.guarantee.mediationTitle,
-    },
-    {
-      icon: ShieldCheck,
-      title: t.guarantee.compactAuthenticity,
-      sub: isAr
-        ? "كل القطع من موردين تم فحصهم واعتمادهم"
-        : "Every part comes from vetted suppliers",
-    },
+  // "ضمان مونترا" — exactly the three commitments published on /warranty,
+  // including its exclusion for installed parts.
+  const guarantees = [
+    { icon: RotateCcw, title: t.guarantee.returnsTitle, sub: t.guarantee.productReturnsSub },
+    { icon: BadgeCheck, title: t.guarantee.productAuthenticityTitle, sub: t.guarantee.productAuthenticitySub },
+    { icon: Handshake, title: t.guarantee.mediationTitle, sub: t.guarantee.productMediationSub },
+  ];
+
+  // Delivery: only facts the platform holds. No day count is promised for the
+  // courier leg — the only real timing field is the supplier's lead time.
+  const delivery = [
+    ...(governorateCount
+      ? [
+          {
+            icon: MapPin,
+            text: t.productDelivery.coverage.replace(
+              "{count}",
+              isAr ? formatGovernoratesAr(governorateCount) : `${governorateCount} governorates`
+            ),
+          },
+        ]
+      : []),
+    ...(hasLeadTime
+      ? [
+          {
+            icon: Clock,
+            text: t.productDelivery.shipsIn.replace(
+              "{days}",
+              isAr ? formatDaysAr(leadTime!) : `${leadTime} business day${leadTime === 1 ? "" : "s"}`
+            ),
+          },
+        ]
+      : []),
+    { icon: Receipt, text: t.productDelivery.costAtCheckout },
   ];
 
   return (
@@ -346,34 +366,81 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
             </div>
           )}
 
-          {/* Assurances — delivery, returns, authenticity in one quiet list */}
-          <div className="rounded-2xl border border-border">
+          {/* ضمان مونترا — links to the full policy on /warranty */}
+          <section
+            aria-labelledby="montra-guarantee-title"
+            className="overflow-hidden rounded-2xl border border-border bg-card"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
+              <h2
+                id="montra-guarantee-title"
+                className="flex items-center gap-2 text-sm font-semibold text-foreground"
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-primary">
+                  <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+                </span>
+                {t.guarantee.title}
+              </h2>
+              <Link
+                href="/warranty"
+                className="shrink-0 text-xs font-medium text-primary hover:underline"
+              >
+                {t.guarantee.details}
+              </Link>
+            </div>
             <ul className="divide-y divide-border">
-              {assurances.map((a) => {
-                const Icon = a.icon;
+              {guarantees.map((g) => {
+                const Icon = g.icon;
                 return (
-                  <li key={a.title} className="flex items-center gap-3.5 px-4 py-3.5">
-                    <Icon className="h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
+                  <li key={g.title} className="flex items-start gap-3.5 px-4 py-3.5">
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">{a.title}</p>
-                      <p className="text-xs text-muted-foreground">{a.sub}</p>
+                      <p className="text-sm font-medium text-foreground">{g.title}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{g.sub}</p>
                     </div>
                   </li>
                 );
               })}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-surface px-4 py-2.5 text-[11px] text-muted-foreground rounded-b-2xl">
-              <span>{t.guarantee.onPlatformOnly}</span>
-              <Link href="/warranty" className="font-medium text-primary hover:underline">
-                {t.guarantee.title}
-              </Link>
-            </div>
-          </div>
+            <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
+              {t.guarantee.onPlatformOnly}
+            </p>
+          </section>
+
+          {/* Delivery — coverage, supplier lead time, how shipping is priced */}
+          <section
+            aria-labelledby="delivery-info-title"
+            className="rounded-2xl border border-border bg-card px-4 py-3.5"
+          >
+            <h2
+              id="delivery-info-title"
+              className="flex items-center gap-2 text-sm font-semibold text-foreground"
+            >
+              <Truck className="h-5 w-5 text-primary" strokeWidth={1.75} />
+              {t.productDelivery.title}
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {delivery.map((d) => {
+                const Icon = d.icon;
+                return (
+                  <li key={d.text} className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
+                    <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{d.text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
       </div>
 
-      {/* Details — description and specs side by side, both always rendered */}
-      <section className="mt-14 grid gap-10 border-t border-border pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
+      {/* Details — description, plus a specs table only when real specs exist */}
+      <section
+        className={cn(
+          "mt-14 grid gap-10 border-t border-border pt-10",
+          specRows.length > 0 && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14"
+        )}
+      >
         <div>
           <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.description}</h2>
           {itemDescription ? (
@@ -387,20 +454,20 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
           )}
         </div>
 
-        <div>
-          <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.specifications}</h2>
-          <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
-            {categoryName && (
-              <SpecRow label={t.items.category} value={categoryName} />
-            )}
-            {item.brand && (
-              <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={item.brand} />
-            )}
-            {specEntries.map(([key, value]) => (
-              <SpecRow key={key} label={key} value={String(value)} />
-            ))}
-          </dl>
-        </div>
+        {specRows.length > 0 && (
+          <div>
+            <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.specifications}</h2>
+            <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
+              {categoryName && <SpecRow label={t.items.category} value={categoryName} />}
+              {item.brand && (
+                <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={item.brand} />
+              )}
+              {specRows.map((row) => (
+                <SpecRow key={row.key} label={row.label} value={row.value} />
+              ))}
+            </dl>
+          </div>
+        )}
       </section>
 
       {/* Related Products */}
@@ -470,6 +537,14 @@ export function ItemDetailClient({ initialItem }: { initialItem: Item }) {
       )}
     </div>
   );
+}
+
+/** "27 محافظة" / "محافظتين" / "5 محافظات" — Arabic counted-noun agreement. */
+function formatGovernoratesAr(n: number): string {
+  if (n === 1) return "محافظة واحدة";
+  if (n === 2) return "محافظتين";
+  if (n <= 10) return `${n} محافظات`;
+  return `${n} محافظة`;
 }
 
 /** "3 أيام عمل" / "يومين عمل" / "15 يوم عمل" — Arabic counted-noun agreement. */

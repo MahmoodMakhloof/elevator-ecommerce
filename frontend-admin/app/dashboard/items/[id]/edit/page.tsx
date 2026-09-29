@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Item, CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { buildItemUpdatePayload } from "@/lib/items/item-payload";
+import { rowsToSpecs, specsToRows, type SpecRowValue } from "@/lib/items/spec-rows";
+import { SpecsEditor } from "@/components/items/SpecsEditor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +36,7 @@ export default function EditItemPage() {
   const [uploading, setUploading] = useState(false);
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [item, setItem] = useState<Item | null>(null);
+  const [specRows, setSpecRows] = useState<SpecRowValue[]>([]);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -43,7 +46,6 @@ export default function EditItemPage() {
     categoryId: "",
     brand: "",
     brandId: "",
-    specifications: "",
     images: [] as string[],
     isActive: true,
     length: "",
@@ -66,6 +68,7 @@ export default function EditItemPage() {
         apiClient.getCategoryTree(),
       ]);
       setItem(itemData);
+      setSpecRows(specsToRows(itemData.specifications));
       setTree(categoriesData || []);
 
       // Populate form
@@ -77,9 +80,6 @@ export default function EditItemPage() {
         categoryId: itemData.categoryId || "",
         brand: itemData.brand || "",
         brandId: itemData.brandId || "",
-        specifications: itemData.specifications
-          ? JSON.stringify(itemData.specifications, null, 2)
-          : "",
         images: Array.isArray(itemData.images) ? itemData.images : [],
         isActive: itemData.isActive ?? true,
         length: itemData.length ? String(itemData.length) : "",
@@ -130,15 +130,8 @@ export default function EditItemPage() {
 
     setSaving(true);
     try {
-      let specifications: Record<string, any> | undefined;
-      if (formData.specifications.trim()) {
-        try {
-          specifications = JSON.parse(formData.specifications);
-        } catch {
-          toast.error("صيغة JSON للمواصفات غير صالحة");
-          return;
-        }
-      }
+      // Always sent (as {} when every row was removed) so clearing sticks.
+      const specifications = rowsToSpecs(specRows, item?.specifications);
 
       await apiClient.updateItem(
         itemId,
@@ -283,20 +276,7 @@ export default function EditItemPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="specifications">المواصفات (JSON)</Label>
-              <Textarea
-                id="specifications"
-                value={formData.specifications}
-                onChange={(e) =>
-                  setFormData({ ...formData, specifications: e.target.value })
-                }
-                rows={4}
-              />
-              <p className="text-xs text-muted-foreground">
-                أدخل المواصفات بصيغة JSON (اختياري)
-              </p>
-            </div>
+            <SpecsEditor rows={specRows} onChange={setSpecRows} />
 
             <div className="border-t pt-4">
               <h3 className="text-lg font-semibold mb-4">أبعاد الشحن والوزن</h3>
