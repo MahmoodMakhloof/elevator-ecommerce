@@ -3,7 +3,7 @@ import { TOOL_DECLARATIONS, executeTool } from './tool-declarations';
 describe('tool declarations', () => {
   it('declares the chat tools', () => {
     expect(TOOL_DECLARATIONS.map((t) => t.name).sort()).toEqual(
-      ['add_to_cart', 'get_maintenance_guide', 'get_part_details', 'list_categories', 'search_parts'],
+      ['add_to_cart', 'get_company_info', 'get_maintenance_guide', 'get_part_details', 'get_part_knowledge', 'list_categories', 'search_parts'],
     );
     for (const decl of TOOL_DECLARATIONS) {
       expect(typeof decl.description).toBe('string');
@@ -18,6 +18,8 @@ describe('tool declarations', () => {
       listCategories: jest.fn().mockResolvedValue(['محركات']),
       addToCart: jest.fn().mockResolvedValue({ ok: true }),
       getMaintenanceGuide: jest.fn().mockReturnValue({ slug: 'الأوفرلود' }),
+      getCompanyInfo: jest.fn().mockResolvedValue({ topic: 'payment', text: 'x' }),
+      getPartKnowledge: jest.fn().mockReturnValue({ key: 'contactor' }),
     } as any;
 
     it('routes each tool name to the matching service method', async () => {
@@ -29,6 +31,28 @@ describe('tool declarations', () => {
 
       await executeTool(tools, 'get_maintenance_guide', { slug: 'الأوفرلود' });
       expect(tools.getMaintenanceGuide).toHaveBeenCalledWith({ slug: 'الأوفرلود' });
+    });
+
+    it('routes the knowledge tools', async () => {
+      await executeTool(tools, 'get_company_info', { topic: 'payment' });
+      expect(tools.getCompanyInfo).toHaveBeenCalledWith({ topic: 'payment' });
+
+      await executeTool(tools, 'get_part_knowledge', { type: 'contactor' });
+      expect(tools.getPartKnowledge).toHaveBeenCalledWith({ type: 'contactor' });
+    });
+
+    it('offers get_company_info only the seven topics', () => {
+      const decl = TOOL_DECLARATIONS.find((t) => t.name === 'get_company_info')!;
+      expect(decl.parameters.properties.topic.enum).toEqual([
+        'payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'projects', 'contact',
+      ]);
+      expect(decl.parameters.required).toEqual(['topic']);
+    });
+
+    it('tells the model hazardous-area photos come from the maintenance technician', () => {
+      const decl = TOOL_DECLARATIONS.find((t) => t.name === 'get_part_knowledge')!;
+      expect(decl.description).toContain('فني الصيانة');
+      expect(decl.description).toContain('ماتطلبش من العميل يفتح');
     });
 
     it('returns an error object for an unknown tool', async () => {

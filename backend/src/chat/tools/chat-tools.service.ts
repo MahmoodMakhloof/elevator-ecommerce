@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingEngineService } from '../../pricing-engine/pricing-engine.service';
+import { CompanyCardService } from '../knowledge/company-card.service';
+import { PART_CATEGORY_NAMES_AR, findPartKnowledge } from '../knowledge/part-knowledge';
 import { MAINTENANCE_GUIDES, MaintenanceGuideEntry } from '../knowledge/maintenance-guides.generated';
 
 export interface ChatPart {
@@ -27,11 +29,24 @@ export interface AddToCartResult {
   action?: { type: 'add_to_cart'; itemId: string; price: number; quantity: number };
 }
 
+export interface PartKnowledgeResult {
+  key: string;
+  nameAr: string;
+  aliases: string[];
+  category: string;
+  whatItDoes: string;
+  keySpecs: string[];
+  askBeforeRecommending: string[];
+  commonFailures: string[];
+  guides: { slug: string; titleAr: string; url: string }[];
+}
+
 @Injectable()
 export class ChatToolsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingEngineService,
+    private readonly companyCard: CompanyCardService,
   ) {}
 
   async searchParts(args: SearchPartsArgs): Promise<ChatPart[]> {
@@ -154,5 +169,29 @@ export class ChatToolsService {
 
   getMaintenanceGuide(args: { slug: string }): MaintenanceGuideEntry | null {
     return MAINTENANCE_GUIDES.find((g) => g.slug === args.slug) ?? null;
+  }
+
+  getCompanyInfo(args: { topic?: unknown }) {
+    return this.companyCard.getCompanyInfo(args ?? {});
+  }
+
+  getPartKnowledge(args: { type?: unknown }): PartKnowledgeResult | { error: string } {
+    const entry = findPartKnowledge(args?.type);
+    if (!entry) return { error: 'نوع القطعة ده مش في الموسوعة — اختار key من فهرس الموسوعة.' };
+    const guides = entry.guideSlugs
+      .map((slug) => MAINTENANCE_GUIDES.find((g) => g.slug === slug))
+      .filter((g): g is MaintenanceGuideEntry => !!g)
+      .map((g) => ({ slug: g.slug, titleAr: g.titleAr, url: g.url }));
+    return {
+      key: entry.key,
+      nameAr: entry.nameAr,
+      aliases: entry.aliases,
+      category: PART_CATEGORY_NAMES_AR[entry.category],
+      whatItDoes: entry.whatItDoes,
+      keySpecs: entry.keySpecs,
+      askBeforeRecommending: entry.askBeforeRecommending,
+      commonFailures: entry.commonFailures,
+      guides,
+    };
   }
 }

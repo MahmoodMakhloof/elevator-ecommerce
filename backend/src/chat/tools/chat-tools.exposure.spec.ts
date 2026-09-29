@@ -25,7 +25,7 @@ describe('ChatToolsService public exposure', () => {
         stockAvailability: { totalStock: 4, lowestLeadTime: 3 },
       }),
     };
-    service = new ChatToolsService(prisma as any, pricing as any);
+    service = new ChatToolsService(prisma as any, pricing as any, {} as any);
   });
 
   const activeItem = {

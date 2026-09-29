@@ -1,4 +1,5 @@
 import { ChatToolsService } from './chat-tools.service';
+import { COMPANY_INFO_TOPICS } from '../knowledge/company-facts';
 
 export interface ToolDeclaration {
   name: string;
@@ -58,6 +59,32 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
       required: ['slug'],
     },
   },
+  {
+    name: 'get_company_info',
+    description:
+      'هات معلومات Montra الحية عن موضوع معيّن: الدفع، الشحن، الإرجاع والضمان، الخدمات، الكبائن، المشروعات، التواصل. استخدمها لأي سؤال عن سياسة أو رسوم أو طريقة، واعرض الرابط اللي بيرجع. ماتخترعش أرقام.',
+    parameters: {
+      type: 'object',
+      properties: {
+        topic: {
+          type: 'string',
+          enum: [...COMPANY_INFO_TOPICS],
+          description: 'payment | shipping | returns_warranty | services | cabins | projects | contact',
+        },
+      },
+      required: ['topic'],
+    },
+  },
+  {
+    name: 'get_part_knowledge',
+    description:
+      'هات شرح نوع قطعة من موسوعة القطع: بتعمل إيه، أهم المواصفات، الأسئلة اللي تسألها قبل الترشيح، الأعطال الشائعة، وأدلة الصيانة المرتبطة. ابعت الـ key من فهرس الموسوعة (أو اسم القطعة). اعرض أسئلة askBeforeRecommending زي ما هي بالنص. أمان: أي صورة أو قياس من جوّه لوحة التحكم أو غرفة الماكينة أو سقف الكابينة أو البيت (الحفرة) أو أبواب الأدوار لازم تيجي من فني الصيانة بتاع العمارة — ماتطلبش من العميل يفتح أو يدخل أي مكان من دول أبدًا.',
+    parameters: {
+      type: 'object',
+      properties: { type: { type: 'string', description: 'key من فهرس الموسوعة، مثل: door-operator' } },
+      required: ['type'],
+    },
+  },
 ];
 
 export async function executeTool(
@@ -76,6 +103,10 @@ export async function executeTool(
       return tools.addToCart(args);
     case 'get_maintenance_guide':
       return tools.getMaintenanceGuide(args);
+    case 'get_company_info':
+      return tools.getCompanyInfo(args);
+    case 'get_part_knowledge':
+      return tools.getPartKnowledge(args);
     default:
       return { error: `unknown tool: ${name}` };
   }

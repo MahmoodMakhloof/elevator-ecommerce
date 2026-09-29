@@ -4,12 +4,14 @@ import { createMockPrisma } from '../../../test/helpers/prisma.mock';
 describe('ChatToolsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let pricing: { getItemPrice: jest.Mock };
+  let companyCard: { getCompanyInfo: jest.Mock };
   let service: ChatToolsService;
 
   beforeEach(() => {
     prisma = createMockPrisma(['item', 'category']);
     pricing = { getItemPrice: jest.fn() };
-    service = new ChatToolsService(prisma as any, pricing as any);
+    companyCard = { getCompanyInfo: jest.fn().mockResolvedValue({ topic: 'contact', text: 'التواصل' }) };
+    service = new ChatToolsService(prisma as any, pricing as any, companyCard as any);
   });
 
   describe('searchParts', () => {
@@ -175,6 +177,36 @@ describe('ChatToolsService', () => {
     });
     it('returns null for unknown slug', () => {
       expect(service.getMaintenanceGuide({ slug: 'لا-يوجد' })).toBeNull();
+    });
+  });
+
+  describe('getCompanyInfo', () => {
+    it('delegates to the company card service', async () => {
+      expect(await service.getCompanyInfo({ topic: 'contact' })).toEqual({ topic: 'contact', text: 'التواصل' });
+      expect(companyCard.getCompanyInfo).toHaveBeenCalledWith({ topic: 'contact' });
+    });
+  });
+
+  describe('getPartKnowledge', () => {
+    it('returns the entry with its Arabic category and linked guides', () => {
+      const res: any = service.getPartKnowledge({ type: 'كالون' });
+      expect(res.key).toBe('landing-door-lock');
+      expect(res.category).toBe('الأبواب');
+      expect(res.guides).toEqual(
+        expect.arrayContaining([expect.objectContaining({ slug: 'أقفال-الأبواب', url: '/guides/أقفال-الأبواب' })]),
+      );
+      expect(res.guides[0].titleAr).toEqual(expect.any(String));
+    });
+
+    it('accepts the key the prompt index shows', () => {
+      expect((service.getPartKnowledge({ type: 'overload-relay' }) as any).nameAr).toBe('الأوفرلود');
+    });
+
+    it('answers an unknown type with an error, not a guess', () => {
+      expect(service.getPartKnowledge({ type: 'غسالة' })).toEqual({
+        error: 'نوع القطعة ده مش في الموسوعة — اختار key من فهرس الموسوعة.',
+      });
+      expect(service.getPartKnowledge(undefined as any)).toHaveProperty('error');
     });
   });
 });
