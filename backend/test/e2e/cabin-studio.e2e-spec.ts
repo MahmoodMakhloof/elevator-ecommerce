@@ -11,6 +11,7 @@ import {
 } from '../helpers/cabin.fixtures';
 import { seedCabinCatalogContent } from '../../prisma/seed-cabin-catalog-content';
 import { seedCabinStudio } from '../../prisma/seed-cabin-studio';
+import { seedCabinLibrary, LIBRARY } from '../../prisma/seed-cabin-library';
 import { STUDIO_PRICING_BOUNDS } from '../../prisma/seed-cabin';
 
 const P = '/api/v1';
@@ -175,6 +176,91 @@ describe('Cabin studio (e2e)', () => {
       .set(auth(customer))
       .expect(200);
     await http().get(`${P}/cabin/shared/${s1.body.token}`).expect(404);
+  });
+
+  it('saves the fixtures layout, shares it, and rejects a malformed one', async () => {
+    const layout = {
+      handrail: { walls: ['BACK', 'LEFT'], heightMm: 900 },
+      mirror: { wall: 'BACK', offsetMm: 200, widthMm: 700, bottomMm: 960, heightMm: 1000 },
+      featurePanel: { wall: 'LEFT', offsetMm: 300, widthMm: 600, optionId: null, led: true },
+      skirtingMm: 120,
+    };
+    const created = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send({ ...validStandardDesignBody(catalog), layout })
+      .expect(201);
+    expect(created.body.layout).toEqual(layout);
+    const { body: share } = await http().post(`${P}/cabin/designs/${created.body.id}/share`).set(auth(customer)).expect(201);
+    const pub = await http().get(`${P}/cabin/shared/${share.token}`).expect(200);
+    expect(pub.body.layout).toEqual(layout);
+
+    await http().post(`${P}/cabin/quote`).send({ ...validStandardDesignBody(catalog), layout }).expect(201);
+    await http()
+      .post(`${P}/cabin/quote`)
+      .send({ ...validStandardDesignBody(catalog), layout: { ...layout, handrail: { walls: ['ROOF'], heightMm: 900 } } })
+      .expect(400);
+    await http()
+      .post(`${P}/cabin/quote`)
+      .send({ ...validStandardDesignBody(catalog), layout: { ...layout, skirtingMm: 900 } })
+      .expect(400);
+    await http()
+      .post(`${P}/cabin/quote`)
+      .send({ ...validStandardDesignBody(catalog), layout: { ...layout, handrail: { walls: ['BACK', 'BACK'], heightMm: 900 } } })
+      .expect(400);
+  });
+
+  it('a null layout clears a saved placement back to Montra\'s default', async () => {
+    const layout = { handrail: { walls: ['BACK'], heightMm: 900 }, mirror: null, featurePanel: null, skirtingMm: 100 };
+    const created = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send({ ...validStandardDesignBody(catalog), layout: null })
+      .expect(201);
+    expect(created.body.layout).toBeNull();
+
+    await http().patch(`${P}/cabin/designs/${created.body.id}`).set(auth(customer)).send({ layout }).expect(200);
+    const cleared = await http()
+      .patch(`${P}/cabin/designs/${created.body.id}`)
+      .set(auth(customer))
+      .send({ layout: null })
+      .expect(200);
+    expect(cleared.body.layout).toBeNull();
+    await http().post(`${P}/cabin/quote`).send({ ...validStandardDesignBody(catalog), layout: null }).expect(201);
+  });
+
+  it('an admin turns a share link into a reference design; others cannot', async () => {
+    const admin = await createActor(app, 'ADMIN');
+    const body = { ...validStandardDesignBody(catalog), name: 'Lobby idea', elevatorType: 'PASSENGER', ratedLoadKg: 630 };
+    const created = await http().post(`${P}/cabin/designs`).set(auth(customer)).send(body).expect(201);
+    const { body: share } = await http().post(`${P}/cabin/designs/${created.body.id}/share`).set(auth(customer)).expect(201);
+
+    await http().post(`${P}/admin/cabin/models/from-shared/${share.token}`).set(auth(customer)).send({ code: 'REF_FROM_SHARE', name: 'X' }).expect(403);
+
+    const res = await http()
+      .post(`${P}/admin/cabin/models/from-shared/${share.token}`)
+      .set(auth(admin))
+      .send({ code: 'REF_FROM_SHARE', name: 'From a share', nameAr: 'من مشاركة', styleCode: 'MODERN', isFeatured: true })
+      .expect(201);
+    expect(res.body).toMatchObject({
+      code: 'REF_FROM_SHARE',
+      elevatorType: 'PASSENGER',
+      ratedLoadKg: 630,
+      widthMm: created.body.widthMm,
+      styleCode: 'MODERN',
+      isFeatured: true,
+    });
+    expect(res.body.modelOptions.map((o: any) => o.optionId).sort()).toEqual(body.optionIds.slice().sort());
+    expect(JSON.stringify(res.body)).not.toContain(customer.email);
+    expect(JSON.stringify(res.body)).not.toContain(customer.id);
+
+    await http()
+      .post(`${P}/admin/cabin/models/from-shared/${share.token}`)
+      .set(auth(admin))
+      .send({ code: 'REF_FROM_SHARE', name: 'Again' })
+      .expect(409);
+    await http().post(`${P}/admin/cabin/models/from-shared/not-a-token`).set(auth(admin)).send({ code: 'REF_BAD', name: 'X' }).expect(404);
+    await http().post(`${P}/admin/cabin/models/from-shared/${share.token}`).set(auth(admin)).send({ code: 'bad code', name: 'X' }).expect(400);
   });
 
   it("another customer cannot share someone else's design", async () => {
@@ -373,5 +459,135 @@ describe('Cabin studio seed data (e2e)', () => {
     expect(after.styleCode).toBe(model.styleCode);
     expect(after.ratedLoadKg).toBe(model.ratedLoadKg);
     expect(after.isActive).toBe(false);
+  });
+});
+
+/**
+ * The materials & references library (prisma/seed-cabin-library.ts): it runs on
+ * top of the studio seed, every option it adds is priced, every reference it
+ * adds quotes, and a re-run changes nothing an admin curated.
+ */
+describe('Cabin library seed data (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+    const user = await prisma.user.create({
+      data: { email: 'library-mfg@test.local', password: 'x', name: 'Library Manufacturer', role: 'CABIN_MANUFACTURER', isActive: true },
+    });
+    const manufacturer = await prisma.traderProfile.create({
+      data: {
+        userId: user.id,
+        companyName: 'Library Manufacturer Co',
+        companySlug: 'library-manufacturer-co',
+        isVerified: true,
+        isActive: true,
+        isCabinManufacturer: true,
+      },
+    });
+    await prisma.cabinPricingProfile.create({
+      data: {
+        manufacturerId: manufacturer.id,
+        currency: 'EGP',
+        basePrice: 10000,
+        pricePerCubicMeter: 1000,
+        pricePerExtraDoor: 500,
+        leadTimeDays: 14,
+        maxOpenOrders: 50,
+        isActive: true,
+        ...STUDIO_PRICING_BOUNDS,
+      },
+    });
+    await seedCabinCatalogContent(prisma, { disconnect: false });
+    await seedCabinStudio(prisma, { disconnect: false });
+    await seedCabinLibrary(prisma, { disconnect: false });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  it('adds every library option with a generated look, and prices each one', async () => {
+    const codes = LIBRARY.NEW_OPTIONS.map((o) => o.code);
+    const options = await prisma.cabinOption.findMany({ where: { code: { in: codes } }, include: { manufacturerPrices: true } as any });
+    expect(options).toHaveLength(codes.length);
+    for (const o of options as any[]) {
+      expect({ code: o.code, category: !!o.specs.category, generated: !!o.specs.procedural?.family, priced: o.manufacturerPrices.length > 0 }).toEqual({
+        code: o.code,
+        category: true,
+        generated: true,
+        priced: true,
+      });
+    }
+    expect(options.filter((o: any) => o.specs.ceilingPattern).length).toBe(24);
+  });
+
+  it('upgrades the standard finishes and drops the shared stock photos', async () => {
+    const carrara = await prisma.cabinOption.findFirstOrThrow({ where: { code: 'CARRARA_MARBLE' } });
+    const specs = carrara.specs as any;
+    expect(specs.procedural.family).toBe('MARBLE');
+    expect(specs.textureUrl).toBeUndefined();
+  });
+
+  it('quotes every library reference design', async () => {
+    const refs = await prisma.cabinModel.findMany({
+      where: { code: { in: LIBRARY.REFERENCES.map((r) => r.code) } },
+      include: { modelOptions: true },
+    });
+    expect(refs).toHaveLength(LIBRARY.REFERENCES.length);
+    for (const model of refs as any[]) {
+      const res = await http().post(`${P}/cabin/quote`).send({
+        widthMm: model.widthMm,
+        depthMm: model.depthMm,
+        heightMm: model.heightMm,
+        doorPlacements: model.defaultDoorPlacements,
+        optionIds: model.modelOptions.map((o: any) => o.optionId),
+        elevatorType: model.elevatorType,
+      });
+      expect({ code: model.code, status: res.status, error: res.status === 201 ? null : res.body }).toEqual({
+        code: model.code,
+        status: 201,
+        error: null,
+      });
+    }
+  });
+
+  it('a re-run keeps admin edits: names, uploaded photos, looks, prices and curated references', async () => {
+    const option = await prisma.cabinOption.findFirstOrThrow({ where: { code: 'FLR_CALACATTA' } });
+    const edited = { ...(option.specs as any), colorHex: '#123456', tileMm: 1200, textureUrl: 'https://cdn.example/calacatta.webp' };
+    await prisma.cabinOption.update({ where: { id: option.id }, data: { name: 'Admin name', specs: edited } });
+    const carrara = await prisma.cabinOption.findFirstOrThrow({ where: { code: 'CARRARA_MARBLE' } });
+    const carraraLook = { ...(carrara.specs as any), procedural: { ...(carrara.specs as any).procedural, seed: 999 } };
+    await prisma.cabinOption.update({ where: { id: carrara.id }, data: { specs: carraraLook } });
+    const price = await prisma.cabinManufacturerOptionPrice.findFirstOrThrow({ where: { optionId: option.id } });
+    await prisma.cabinManufacturerOptionPrice.update({ where: { id: price.id }, data: { price: 4321 } });
+    const ref = await prisma.cabinModel.findUniqueOrThrow({ where: { code: 'PAX_ISLAMIC_GOLD' } });
+    await prisma.cabinModel.update({ where: { id: ref.id }, data: { isActive: false, name: 'Curated' } });
+
+    const summary = await seedCabinLibrary(prisma, { disconnect: false });
+    expect(summary.optionsCreated).toBe(0);
+    expect(summary.pricesCreated).toBe(0);
+    expect(summary.referencesCreated).toBe(0);
+
+    const after = await prisma.cabinOption.findUniqueOrThrow({ where: { id: option.id } });
+    expect(after.name).toBe('Admin name');
+    expect(after.specs).toEqual(edited);
+    expect((await prisma.cabinOption.findUniqueOrThrow({ where: { id: carrara.id } })).specs).toEqual(carraraLook);
+    expect(Number((await prisma.cabinManufacturerOptionPrice.findUniqueOrThrow({ where: { id: price.id } })).price)).toBe(4321);
+    const refAfter = await prisma.cabinModel.findUniqueOrThrow({ where: { id: ref.id } });
+    expect(refAfter.isActive).toBe(false);
+    expect(refAfter.name).toBe('Curated');
+  });
+
+  it('re-running the catalog-content seeder no longer deletes library finishes', async () => {
+    const before = await prisma.cabinOption.count({ where: { code: { in: LIBRARY.NEW_OPTIONS.map((o) => o.code) } } });
+    await seedCabinCatalogContent(prisma, { disconnect: false });
+    const after = await prisma.cabinOption.count({ where: { code: { in: LIBRARY.NEW_OPTIONS.map((o) => o.code) } } });
+    expect(after).toBe(before);
   });
 });

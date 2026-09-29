@@ -364,6 +364,11 @@ export const seedCabinCatalogContent = async (
 
     for (const option of allOptions) {
       if (knownCodes.has(`${option.group.code}:${option.code}`)) continue;
+      // Options that describe their look (the studio and library seeders' finishes,
+      // or one an admin set a colour on) are the catalog, not leftovers: a re-run
+      // of this seeder must never delete them.
+      const specs = (option.specs as Record<string, unknown> | null) ?? {};
+      if (specs.colorHex !== undefined || specs.category !== undefined || specs.procedural !== undefined) continue;
 
       const [inModels, inDesigns] = await Promise.all([
         prisma.cabinModelOption.count({ where: { optionId: option.id } }),

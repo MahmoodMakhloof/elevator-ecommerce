@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { Check, LayoutTemplate, Sparkles, Star, Users } from "lucide-react";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
+import { CabinIllustration } from "@/components/cabin/CabinIllustration";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
@@ -172,12 +173,19 @@ function StyleChips({
   );
 }
 
-/** The colour of the model's option in a slot's group, when the catalog knows it. */
-function slotColor(catalog: CabinCatalog | null, model: CabinModel, slot: "WALL" | "FLOOR" | "CEILING") {
+type Slot = "WALL" | "FLOOR" | "CEILING" | "HANDRAIL" | "MIRROR";
+
+/** The model's option in a slot's group, when the catalog knows it. */
+function slotOption(catalog: CabinCatalog | null, model: CabinModel, slot: Slot) {
   const group = groupForSlot(catalog, slot);
   if (!group) return null;
   const ids = new Set((model.modelOptions ?? []).map((o) => o.optionId));
-  const option = group.options.find((o) => ids.has(o.id));
+  return group.options.find((o) => ids.has(o.id)) ?? null;
+}
+
+/** The colour of the model's option in a slot's group, when the catalog knows it. */
+function slotColor(catalog: CabinCatalog | null, model: CabinModel, slot: Slot) {
+  const option = slotOption(catalog, model, slot);
   return option ? appearanceOf(option).color : null;
 }
 
@@ -220,6 +228,18 @@ function ModelCard({
       >
         {model.heroImage ? (
           <img src={model.heroImage} alt="" loading="lazy" className="size-full object-cover" />
+        ) : catalog ? (
+          <CabinIllustration
+            widthMm={model.widthMm}
+            depthMm={model.depthMm}
+            heightMm={model.heightMm}
+            wall={slotOption(catalog, model, "WALL")}
+            floor={slotOption(catalog, model, "FLOOR")}
+            ceiling={slotOption(catalog, model, "CEILING")}
+            handrail={slotOption(catalog, model, "HANDRAIL")}
+            mirror={slotOption(catalog, model, "MIRROR")}
+            className="size-full"
+          />
         ) : (
           <ModelThumb model={model} />
         )}
@@ -292,6 +312,7 @@ function ModelCard({
 function ModelThumb({ model }: { model: CabinModel }) {
   const sheet = useMemo(() => {
     const full = planSheet({
+      elevatorType: model.elevatorType ?? "PASSENGER",
       dimensions: { widthMm: model.widthMm, depthMm: model.depthMm, heightMm: model.heightMm },
       doors: (model.defaultDoorPlacements ?? []).map((d, i) => ({ ...d, id: `${model.id}-door-${i}` })),
       cop: null,

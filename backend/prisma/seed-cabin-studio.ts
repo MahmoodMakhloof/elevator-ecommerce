@@ -75,25 +75,25 @@ interface Appearance {
 const APPEARANCE: Record<string, Appearance> = {
   // WALL_MATERIAL
   PAINTED_STEEL: { colorHex: '#c4c8cb', finish: 'PAINT', metalness: 0.05, roughness: 0.5 },
-  WOOD_VENEER_HPL: { colorHex: '#8a5a36', finish: 'WOOD', metalness: 0, roughness: 0.6, textureUrl: '/materials/cabin/walnut.webp' },
-  STAINLESS_304_BRUSHED: { colorHex: '#c9ced3', finish: 'METAL', metalness: 0.85, roughness: 0.34, textureUrl: '/materials/cabin/steel.webp', pattern: 'hairline' },
-  STAINLESS_MIRROR: { colorHex: '#d8dcdf', finish: 'METAL', metalness: 0.95, roughness: 0.08, textureUrl: '/materials/cabin/steel.webp', pattern: 'mirror' },
+  WOOD_VENEER_HPL: { colorHex: '#8a5a36', finish: 'WOOD', metalness: 0, roughness: 0.6 },
+  STAINLESS_304_BRUSHED: { colorHex: '#c9ced3', finish: 'METAL', metalness: 0.85, roughness: 0.34, pattern: 'hairline' },
+  STAINLESS_MIRROR: { colorHex: '#d8dcdf', finish: 'METAL', metalness: 0.95, roughness: 0.08, pattern: 'mirror' },
   GOLD_MIRROR_PVD: { colorHex: '#d4af37', finish: 'METAL', metalness: 0.9, roughness: 0.15, pattern: 'mirror' },
   ROSE_GOLD_HAIRLINE_PVD: { colorHex: '#b76e79', finish: 'METAL', metalness: 0.85, roughness: 0.3, pattern: 'hairline' },
   // CEILING_DESIGN
   PAINTED_WITH_SPOTS: { colorHex: '#f2f2ef', finish: 'PAINT', metalness: 0.05, roughness: 0.4 },
-  STAINLESS_LED_FRAME: { colorHex: '#cfd3d6', finish: 'METAL', metalness: 0.8, roughness: 0.3, textureUrl: '/materials/cabin/steel.webp' },
-  WOODEN_SLAT: { colorHex: '#9c6b3f', finish: 'WOOD', metalness: 0, roughness: 0.55, textureUrl: '/materials/cabin/walnut.webp', pattern: 'slat' },
+  STAINLESS_LED_FRAME: { colorHex: '#cfd3d6', finish: 'METAL', metalness: 0.8, roughness: 0.3 },
+  WOODEN_SLAT: { colorHex: '#9c6b3f', finish: 'WOOD', metalness: 0, roughness: 0.55, pattern: 'slat' },
   BACKLIT_ACRYLIC: { colorHex: '#fbfbf6', finish: 'LAMINATE', metalness: 0, roughness: 0.2 },
   // FLOOR_MARBLE
   PVC_VINYL: { colorHex: '#8f9296', finish: 'LAMINATE', metalness: 0, roughness: 0.45 },
-  GRANITE: { colorHex: '#6f7379', finish: 'STONE', metalness: 0, roughness: 0.3, textureUrl: '/materials/cabin/granite.webp' },
-  BOTTICINO_MARBLE: { colorHex: '#d9cdb8', finish: 'STONE', metalness: 0, roughness: 0.28, textureUrl: '/materials/cabin/marble.webp' },
-  CARRARA_MARBLE: { colorHex: '#eceae6', finish: 'STONE', metalness: 0, roughness: 0.25, textureUrl: '/materials/cabin/marble.webp' },
+  GRANITE: { colorHex: '#6f7379', finish: 'STONE', metalness: 0, roughness: 0.3 },
+  BOTTICINO_MARBLE: { colorHex: '#d9cdb8', finish: 'STONE', metalness: 0, roughness: 0.28 },
+  CARRARA_MARBLE: { colorHex: '#eceae6', finish: 'STONE', metalness: 0, roughness: 0.25 },
   // DOOR_STYLE
   CENTRE_OPENING_PAINTED: { colorHex: '#e7e7e2', finish: 'PAINT', metalness: 0.05, roughness: 0.45 },
-  CENTRE_OPENING_STAINLESS: { colorHex: '#c9ced3', finish: 'METAL', metalness: 0.8, roughness: 0.32, textureUrl: '/materials/cabin/steel.webp' },
-  TELESCOPIC_SIDE: { colorHex: '#c3c7cb', finish: 'METAL', metalness: 0.8, roughness: 0.3, textureUrl: '/materials/cabin/steel.webp' },
+  CENTRE_OPENING_STAINLESS: { colorHex: '#c9ced3', finish: 'METAL', metalness: 0.8, roughness: 0.32 },
+  TELESCOPIC_SIDE: { colorHex: '#c3c7cb', finish: 'METAL', metalness: 0.8, roughness: 0.3 },
   GLASS_AUTOMATIC: { colorHex: '#cfe7ea', finish: 'GLASS', metalness: 0.1, roughness: 0.05 },
   // CONTROL_PANEL
   STAINLESS_BUTTONS_DOT_MATRIX: { colorHex: '#c9ced3', finish: 'METAL', metalness: 0.75, roughness: 0.35 },
@@ -126,10 +126,10 @@ interface NewOptionSeed {
  * at median-of-group so an existing manufacturer can quote them immediately. */
 const NEW_OPTIONS: NewOptionSeed[] = [
   { group: 'WALL_MATERIAL', code: 'LAMINATE_WHITE_GLOSS', name: 'White gloss laminate', nameAr: 'لامينيت أبيض لامع', appearance: { colorHex: '#f3f3f1', finish: 'LAMINATE', metalness: 0, roughness: 0.18 } },
-  { group: 'WALL_MATERIAL', code: 'STAINLESS_HAIRLINE_BLACK', name: 'Black hairline stainless (PVD)', nameAr: 'ستانلس أسود مخطط (PVD)', appearance: { colorHex: '#2a2c30', finish: 'METAL', metalness: 0.85, roughness: 0.32, textureUrl: '/materials/cabin/steel.webp' } },
-  { group: 'WALL_MATERIAL', code: 'WOOD_OAK_LIGHT', name: 'Light oak veneer', nameAr: 'قشرة بلوط فاتح', appearance: { colorHex: '#c8a27a', finish: 'WOOD', metalness: 0, roughness: 0.6, textureUrl: '/materials/cabin/walnut.webp' } },
+  { group: 'WALL_MATERIAL', code: 'STAINLESS_HAIRLINE_BLACK', name: 'Black hairline stainless (PVD)', nameAr: 'ستانلس أسود مخطط (PVD)', appearance: { colorHex: '#2a2c30', finish: 'METAL', metalness: 0.85, roughness: 0.32 } },
+  { group: 'WALL_MATERIAL', code: 'WOOD_OAK_LIGHT', name: 'Light oak veneer', nameAr: 'قشرة بلوط فاتح', appearance: { colorHex: '#c8a27a', finish: 'WOOD', metalness: 0, roughness: 0.6 } },
   { group: 'WALL_MATERIAL', code: 'PAINTED_HOSPITAL_WHITE', name: 'Antibacterial white paint', nameAr: 'دهان أبيض مضاد للبكتيريا', appearance: { colorHex: '#eef1f0', finish: 'PAINT', metalness: 0.05, roughness: 0.45 } },
-  { group: 'WALL_MATERIAL', code: 'STAINLESS_CHECKER_HEAVY', name: 'Heavy-duty patterned stainless', nameAr: 'ستانلس منقوش شديد التحمل', appearance: { colorHex: '#aeb3b8', finish: 'METAL', metalness: 0.75, roughness: 0.45, textureUrl: '/materials/cabin/steel.webp', pattern: 'checker' } },
+  { group: 'WALL_MATERIAL', code: 'STAINLESS_CHECKER_HEAVY', name: 'Heavy-duty patterned stainless', nameAr: 'ستانلس منقوش شديد التحمل', appearance: { colorHex: '#aeb3b8', finish: 'METAL', metalness: 0.75, roughness: 0.45, pattern: 'checker' } },
   { group: 'FLOOR_MARBLE', code: 'RUBBER_STUD_GREY', name: 'Studded rubber (grey)', nameAr: 'مطاط منقّط رمادي', appearance: { colorHex: '#55595e', finish: 'FABRIC', metalness: 0, roughness: 0.9, pattern: 'studs' } },
   { group: 'FLOOR_MARBLE', code: 'VINYL_HOSPITAL', name: 'Hospital-grade vinyl', nameAr: 'فينيل طبي', appearance: { colorHex: '#9fb5b0', finish: 'LAMINATE', metalness: 0, roughness: 0.5 } },
   { group: 'FLOOR_MARBLE', code: 'CHECKER_PLATE_ALU', name: 'Aluminium checker plate', nameAr: 'ألومنيوم مضلع', appearance: { colorHex: '#b9bcbf', finish: 'METAL', metalness: 0.7, roughness: 0.4, pattern: 'checker' } },
@@ -362,13 +362,13 @@ const STYLE_UPDATES: Array<{ code: string; styleCode: string }> = [
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-function median(values: number[]): number {
+export function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function presetFor(elevatorType: ElevatorType, presetCode: string) {
+export function presetFor(elevatorType: ElevatorType, presetCode: string) {
   const profile = ELEVATOR_TYPES.find((t) => t.code === elevatorType);
   if (!profile) throw new Error(`Unknown elevator type ${elevatorType}`);
   const preset = profile.sizePresets.find((p) => p.code === presetCode);
@@ -379,7 +379,7 @@ function presetFor(elevatorType: ElevatorType, presetCode: string) {
 }
 
 /** One door, centred on FRONT, sized/placed at the type's own defaults. */
-function frontDoor(profile: (typeof ELEVATOR_TYPES)[number], widthMm: number, opening?: DoorOpening) {
+export function frontDoor(profile: (typeof ELEVATOR_TYPES)[number], widthMm: number, opening?: DoorOpening) {
   const doorWidthMm = profile.defaults.doorWidthMm;
   return [
     {

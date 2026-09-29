@@ -10,6 +10,9 @@ import {
   Loader2,
   EyeOff,
   AlertTriangle,
+  ExternalLink,
+  Link2,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -147,6 +150,8 @@ interface CabinOption {
   specs?: Record<string, unknown> | null;
   sortOrder: number;
   isActive: boolean;
+  /** Factories that offer this option at a price (admin list only). */
+  _count?: { manufacturerPrices: number };
 }
 
 interface OptionGroup {
@@ -328,7 +333,12 @@ function OptionGroups() {
                     style={
                       option.image
                         ? { backgroundImage: `url(${option.image})` }
-                        : { backgroundColor: swatchColor(option.name) }
+                        : {
+                            backgroundColor:
+                              typeof option.specs?.colorHex === "string"
+                                ? (option.specs.colorHex as string)
+                                : swatchColor(option.name),
+                          }
                     }
                     aria-hidden
                   />
@@ -339,6 +349,11 @@ function OptionGroups() {
                     </p>
                   </div>
                   {!option.isActive && <Badge variant="outline">مخفي</Badge>}
+                  {option._count && option._count.manufacturerPrices === 0 && (
+                    <Badge variant="destructive" title="لا يوجد مصنع يسعّر هذا الخيار — العميل اللي يختاره مش هيقدر ياخد سعر">
+                      غير مسعّر
+                    </Badge>
+                  )}
                   <button
                     onClick={() => setEditingOption({ group, option })}
                     className="rounded p-1.5 hover:bg-muted"
@@ -601,6 +616,59 @@ function GroupForm({
   );
 }
 
+
+// ───────────────────────── generated materials ─────────────────────────
+
+/** Studio material families (frontend-client lib/cabin/materials-gen), with starter params. */
+const MATERIAL_FAMILIES: Array<{ code: string; ar: string; en: string; params: Record<string, unknown> }> = [
+  { code: "MARBLE", ar: "رخام", en: "Marble", params: { baseColor: "#f1efeb", veinColor: "#6f7277", veinDensity: 0.5, veinScale: 1, veinSharpness: 0.6 } },
+  { code: "GRANITE", ar: "جرانيت / تيرازو", en: "Granite / terrazzo", params: { baseColor: "#8d8a86", speckleColors: ["#2a2a2c", "#e9e6e1"], speckleDensity: 0.5, speckleSize: 0.2, sparkle: 0 } },
+  { code: "TRAVERTINE", ar: "ترافرتينو", en: "Travertine", params: { baseColor: "#dccbb0", bandColor: "#c3a986", bandScale: 1, poreDensity: 0.5 } },
+  { code: "WOOD", ar: "خشب", en: "Wood", params: { baseColor: "#b98a5e", grainColor: "#6e4a2c", grainFrequency: 1, ringWarp: 0.5, plankWidth: 0 } },
+  { code: "BRUSHED_METAL", ar: "ستانلس هيرلاين / مراية", en: "Hairline / mirror metal", params: { tint: "steel", direction: "v", strength: 0.6, mirror: false } },
+  { code: "PATTERN_METAL", ar: "معدن منقوش", en: "Patterned metal", params: { tint: "steel", pattern: "checker" } },
+  { code: "SOLID", ar: "لون سادة", en: "Solid", params: { color: "#e4e1da", sheen: "satin", noise: 0.4 } },
+  { code: "FABRIC", ar: "قماش", en: "Fabric", params: { color: "#6d6a73", scale: 1 } },
+  { code: "LEATHER", ar: "جلد", en: "Leather", params: { color: "#5a3a2a", scale: 1 } },
+  { code: "GLASS", ar: "زجاج", en: "Glass", params: { tint: "#cfe3e2", opacity: 0.35, frosted: false } },
+];
+
+const MATERIAL_CATEGORIES: Array<{ code: string; ar: string }> = [
+  { code: "STONE", ar: "حجر ورخام" },
+  { code: "WOOD", ar: "خشب" },
+  { code: "METAL", ar: "معدن" },
+  { code: "SOLID", ar: "ألوان سادة" },
+  { code: "GLASS", ar: "زجاج" },
+  { code: "FABRIC", ar: "قماش وجلد" },
+  { code: "PATTERN", ar: "منقوش" },
+];
+
+const CEILING_PATTERN_IDS = [
+  "GRID_SQUARES", "GRID_MIXED", "SLOTS_H", "SLOTS_SPLIT", "FRAMES", "CHEVRONS", "DIAMONDS", "DOTS",
+  "DOTS_RADIAL", "RINGS", "ROSETTE_6", "ROSETTE_8", "STAR_8", "ISLAMIC_GRID", "HEXAGONS", "RADIAL_SLOTS",
+  "SUNBURST", "CROSSES", "WAVES", "LEAVES", "BRICKS", "NESTED_DIAMONDS", "QUATREFOIL", "SEED_OF_LIFE",
+];
+
+/** The storefront's origin, for the studio's material lab preview. */
+function clientOrigin(): string {
+  const api = process.env.NEXT_PUBLIC_API_URL ?? "";
+  try {
+    const u = new URL(api);
+    if (u.hostname.startsWith("api.")) return `${u.protocol}//${u.hostname.slice(4)}`;
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return `${u.protocol}//${u.hostname}:3004`;
+    return u.origin;
+  } catch {
+    return "https://montralift.com";
+  }
+}
+
+function base64Url(value: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 function OptionForm({
   group,
   option,
@@ -618,6 +686,7 @@ function OptionForm({
           ...option,
           colorHex: (option.specs?.colorHex as string | undefined) ?? "",
           finish: (option.specs?.finish as string | undefined) ?? "",
+          ...materialFields(option.specs),
         }
       : {
           code: "",
@@ -626,6 +695,7 @@ function OptionForm({
           image: "",
           colorHex: "",
           finish: "",
+          ...materialFields(null),
           sortOrder: 0,
           isActive: true,
         },
@@ -653,6 +723,14 @@ function OptionForm({
     else delete specs.colorHex;
     if (form.finish) specs.finish = form.finish;
     else delete specs.finish;
+    const material = materialSpecs(form);
+    if (typeof material === "string") {
+      toast.error(material);
+      setSaving(false);
+      return;
+    }
+    for (const key of MATERIAL_KEYS) delete specs[key];
+    Object.assign(specs, material);
 
     const payload = {
       groupId: group.id,
@@ -749,6 +827,8 @@ function OptionForm({
           </label>
         </div>
 
+        <MaterialEditor form={form} set={set} name={form.name} colorHex={form.colorHex} finish={form.finish} />
+
         <label className="text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">
             الترتيب داخل المجموعة
@@ -785,6 +865,223 @@ function OptionForm({
   );
 }
 
+
+const MATERIAL_KEYS = ["procedural", "category", "tileMm", "tags", "ceilingPattern", "textureUrl"] as const;
+
+/** The editor's fields, read from an option's specs. */
+function materialFields(specs: Record<string, unknown> | null | undefined) {
+  const p = (specs?.procedural ?? null) as { family?: string; params?: Record<string, unknown>; seed?: number } | null;
+  const cp = (specs?.ceilingPattern ?? null) as { id?: string; lit?: boolean } | null;
+  return {
+    category: (specs?.category as string | undefined) ?? "",
+    family: p?.family ?? "",
+    seed: p?.seed ?? 1,
+    paramsText: p?.params ? JSON.stringify(p.params, null, 2) : "",
+    tileMm: (specs?.tileMm as number | undefined) ?? "",
+    tagsText: Array.isArray(specs?.tags) ? (specs!.tags as string[]).join(", ") : "",
+    ceilingPattern: cp?.id ?? "",
+    ceilingLit: cp?.lit !== false,
+    textureUrl: (specs?.textureUrl as string | undefined) ?? "",
+  };
+}
+
+/** The specs keys the editor owns, or an error message to show. */
+function materialSpecs(form: any): Record<string, unknown> | string {
+  const out: Record<string, unknown> = {};
+  if (form.category) out.category = form.category;
+  if (form.family) {
+    let params: Record<string, unknown> = {};
+    if ((form.paramsText || "").trim()) {
+      try {
+        const parsed = JSON.parse(form.paramsText);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "الإعدادات لازم تكون كائن JSON";
+        params = parsed;
+      } catch {
+        return "صيغة JSON للإعدادات غير صحيحة";
+      }
+    }
+    const seed = Number(form.seed);
+    out.procedural = { family: form.family, params, seed: Number.isFinite(seed) ? Math.round(seed) : 1 };
+  }
+  const tile = Number(form.tileMm);
+  if (form.tileMm !== "" && Number.isFinite(tile) && tile > 0) out.tileMm = Math.min(6000, Math.max(50, Math.round(tile)));
+  const tags = String(form.tagsText || "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  if (tags.length) out.tags = tags;
+  if (form.ceilingPattern) out.ceilingPattern = { id: form.ceilingPattern, lit: !!form.ceilingLit };
+  const url = String(form.textureUrl || "").trim();
+  if (url) {
+    if (!url.startsWith("https://") && !(url.startsWith("/") && !url.startsWith("//"))) return "رابط الصورة لازم يبدأ بـ https://";
+    out.textureUrl = url;
+  }
+  return out;
+}
+
+/**
+ * How the studio draws this option: a generated material (family, params, seed),
+ * its real tile size, category and tags, a perforated ceiling pattern, or an
+ * uploaded photo that replaces the generated look. "Preview" opens the studio's
+ * material lab with exactly these specs.
+ */
+function MaterialEditor({
+  form,
+  set,
+  name,
+  colorHex,
+  finish,
+}: {
+  form: any;
+  set: (patch: any) => void;
+  name: string;
+  colorHex: string;
+  finish: string;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const specs = materialSpecs(form);
+  const previewHref =
+    typeof specs === "string"
+      ? null
+      : `${clientOrigin()}/studio/material-lab?name=${encodeURIComponent(name || "Preview")}&spec=${base64Url({
+          ...specs,
+          ...(colorHex ? { colorHex } : {}),
+          ...(finish ? { finish } : {}),
+        })}`;
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await apiClient.uploadImage(file);
+      set({ textureUrl: res.url });
+      toast.success("تم رفع الصورة — هتظهر بدل الخامة المولّدة");
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message ?? "تعذر رفع الصورة");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <fieldset className="space-y-3 rounded-lg border p-3">
+      <legend className="px-1 text-xs font-semibold">الخامة في الاستوديو</legend>
+
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">التصنيف (فلتر الاستوديو)</span>
+          <select className={field} value={form.category} onChange={(e) => set({ category: e.target.value })}>
+            <option value="">بدون</option>
+            {MATERIAL_CATEGORIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.ar}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">نوع الخامة المولّدة</span>
+          <select
+            className={field}
+            value={form.family}
+            onChange={(e) => {
+              const fam = MATERIAL_FAMILIES.find((f) => f.code === e.target.value);
+              set({ family: e.target.value, paramsText: fam ? JSON.stringify(fam.params, null, 2) : "" });
+            }}
+          >
+            <option value="">بدون (لون فقط)</option>
+            {MATERIAL_FAMILIES.map((f) => (
+              <option key={f.code} value={f.code}>
+                {f.ar} — {f.en}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {form.family && (
+        <div className="grid grid-cols-[1fr_7rem] gap-3">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الإعدادات (JSON)</span>
+            <textarea
+              className={`${field} h-32 font-mono text-xs`}
+              value={form.paramsText}
+              onChange={(e) => set({ paramsText: e.target.value })}
+              dir="ltr"
+              spellCheck={false}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">البذرة (seed)</span>
+            <input type="number" className={field} value={form.seed} onChange={(e) => set({ seed: e.target.value })} dir="ltr" />
+            <button type="button" className="mt-2 text-xs text-primary hover:underline" onClick={() => set({ seed: Math.floor(Math.random() * 100000) })}>
+              شكل مختلف
+            </button>
+          </label>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">مقاس البلاطة الحقيقي (مم)</span>
+          <input type="number" className={field} value={form.tileMm} onChange={(e) => set({ tileMm: e.target.value })} placeholder="1000" dir="ltr" />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">كلمات بحث (مفصولة بفاصلة)</span>
+          <input className={field} value={form.tagsText} onChange={(e) => set({ tagsText: e.target.value })} placeholder="warm, veined" dir="ltr" />
+        </label>
+      </div>
+
+      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+        <label className="text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">سقف مفرّغ (لمجموعة السقف فقط)</span>
+          <select className={field} value={form.ceilingPattern} onChange={(e) => set({ ceilingPattern: e.target.value })} dir="ltr">
+            <option value="">—</option>
+            {CEILING_PATTERN_IDS.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex h-10 items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!form.ceilingLit} onChange={(e) => set({ ceilingLit: e.target.checked })} disabled={!form.ceilingPattern} />
+          مضاء من الخلف
+        </label>
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="block text-xs text-muted-foreground">صورة حقيقية للخامة (تحل محل المولّدة)</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted">
+            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            رفع صورة
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
+          </label>
+          {form.textureUrl && (
+            <>
+              <span className="h-8 w-8 rounded border bg-cover bg-center" style={{ backgroundImage: `url(${form.textureUrl})` }} aria-hidden />
+              <button type="button" className="text-xs text-destructive hover:underline" onClick={() => set({ textureUrl: "" })}>
+                إزالة الصورة
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {previewHref ? (
+        <a href={previewHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+          <ExternalLink className="h-3.5 w-3.5" />
+          معاينة الخامة في الاستوديو
+        </a>
+      ) : (
+        <p className="text-xs text-destructive">{specs as string}</p>
+      )}
+    </fieldset>
+  );
+}
+
 // ───────────────────────── standard models ─────────────────────────
 
 /**
@@ -795,6 +1092,7 @@ function StandardModels() {
   const [models, setModels] = useState<any[] | null>(null);
   const [groups, setGroups] = useState<OptionGroup[] | null>(null);
   const [editing, setEditing] = useState<any | "new" | null>(null);
+  const [fromShare, setFromShare] = useState(false);
 
   const load = () => {
     apiClient
@@ -821,7 +1119,11 @@ function StandardModels() {
 
   return (
     <div className="mt-4 space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="outline" onClick={() => setFromShare(true)}>
+          <Link2 className="h-4 w-4" />
+          من رابط مشاركة الاستوديو
+        </Button>
         <Button size="sm" onClick={() => setEditing("new")} disabled={!groups?.length}>
           <Plus className="h-4 w-4" />
           إضافة نموذج
@@ -902,6 +1204,16 @@ function StandardModels() {
           </Card>
         ))}
       </div>
+
+      {fromShare && (
+        <FromShareForm
+          onClose={() => setFromShare(false)}
+          onSaved={() => {
+            setFromShare(false);
+            load();
+          }}
+        />
+      )}
 
       {editing && groups && (
         <ModelForm
@@ -1199,6 +1511,96 @@ function ModelForm({
           <Button onClick={submit} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             حفظ النموذج
+          </Button>
+        </div>
+      </div>
+    </FormDialog>
+  );
+}
+
+/**
+ * The quickest way to add a reference design: design it in the studio, press
+ * Share, and paste the link here. The cabin (type, size, doors, load, finishes)
+ * is copied; only the catalogue name, code and style are asked for.
+ */
+function FromShareForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ link: "", code: "", name: "", nameAr: "", styleCode: "", isFeatured: false });
+  const [saving, setSaving] = useState(false);
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+
+  const submit = async () => {
+    const token = form.link.trim().match(/([A-Za-z0-9_-]{22})\/?$/)?.[1];
+    if (!token) {
+      toast.error("الصق رابط مشاركة من الاستوديو (…/studio/shared/…)");
+      return;
+    }
+    if (!form.name.trim() || !/^[A-Z0-9_]{3,64}$/.test(form.code)) {
+      toast.error("الاسم مطلوب، والكود من 3 حروف على الأقل (A-Z و 0-9 و _)");
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiClient.createCabinModelFromShared(token, {
+        code: form.code,
+        name: form.name.trim(),
+        nameAr: form.nameAr.trim() || undefined,
+        styleCode: form.styleCode || undefined,
+        isFeatured: form.isFeatured,
+      });
+      toast.success("تمت إضافة التصميم الجاهز");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message ?? "تعذر إنشاء التصميم من الرابط");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <FormDialog title="تصميم جاهز من رابط مشاركة" onClose={onClose}>
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground">
+          صمّم الكابينة في الاستوديو، اضغط «مشاركة»، والصق الرابط هنا. المقاسات والأبواب والحمولة والتشطيبات بتتنقل كما هي.
+        </p>
+        <label className="block text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">رابط المشاركة</span>
+          <input className={field} value={form.link} onChange={(e) => set({ link: e.target.value })} placeholder="https://montralift.com/studio/shared/…" dir="ltr" />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الكود</span>
+            <input className={`${field} font-mono`} value={form.code} onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_") })} placeholder="PAX_NIGHT_GOLD" dir="ltr" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الستايل</span>
+            <select className={field} value={form.styleCode} onChange={(e) => set({ styleCode: e.target.value })}>
+              <option value="">بدون</option>
+              {CABIN_STYLES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.ar} — {s.en}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم</span>
+            <input className={field} value={form.name} onChange={(e) => set({ name: e.target.value })} />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">الاسم بالعربية</span>
+            <input className={field} value={form.nameAr} onChange={(e) => set({ nameAr: e.target.value })} dir="rtl" />
+          </label>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.isFeatured} onChange={(e) => set({ isFeatured: e.target.checked })} />
+          مميّز (يظهر أولاً)
+        </label>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onClose}>
+            إلغاء
+          </Button>
+          <Button onClick={submit} disabled={saving}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            إنشاء التصميم
           </Button>
         </div>
       </div>

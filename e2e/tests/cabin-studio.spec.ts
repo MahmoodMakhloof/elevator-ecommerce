@@ -284,3 +284,159 @@ test("the old designer URL redirects to the studio", async ({ page }) => {
   await page.goto("/design-cabin");
   await expect(page).toHaveURL(/\/studio$/);
 });
+
+test("a ?tool=references link opens References without the start screen, for that visit only", async ({ page }) => {
+  // A first-time visitor (not onboarded), arriving from the home page's "Browse ready designs".
+  await page.goto("/studio?tool=references");
+  await expect(page.locator("[data-studio-rail] button[aria-pressed='true']")).toHaveAccessibleName(/References/);
+  await expect(page.getByRole("heading", { name: "Classic Residence" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are you designing?" })).toHaveCount(0);
+  // The deep link did not mark them onboarded: a plain visit still offers the start screen.
+  await page.goto("/studio");
+  await expect(page.getByRole("heading", { name: "What are you designing?" })).toBeVisible();
+});
+
+test("the Montra badge sits on the studio canvas", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  const canvas = page.locator("[data-studio-canvas]");
+  const badge = canvas.getByTestId("montra-badge");
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText("montralift.com");
+  // Inside the canvas, so a screenshot of the canvas carries it.
+  const [c, b] = [await canvas.boundingBox(), await badge.boundingBox()];
+  expect(b!.x).toBeGreaterThanOrEqual(c!.x);
+  expect(b!.y + b!.height).toBeLessThanOrEqual(c!.y + c!.height);
+  // Decorative: it never takes the canvas's clicks or drags.
+  await expect(badge).toHaveCSS("pointer-events", "none");
+});
+
+test("a shared design shows the Montra badge too", async ({ page }) => {
+  await page.route("**/cabin/shared/*", (route) =>
+    route.fulfill({
+      json: {
+        name: "Lobby car",
+        elevatorType: "PASSENGER",
+        ratedLoadKg: 630,
+        widthMm: 1100,
+        depthMm: 1400,
+        heightMm: 2300,
+        doorPlacements: frontDoor(800, "CENTER"),
+        copPlacement: null,
+        modelId: null,
+        optionIds: ["STAINLESS_304_BRUSHED", "CARRARA_MARBLE", "STAINLESS_LED_FRAME", "CENTRE_OPENING_STAINLESS"],
+        updatedAt: "2026-09-28T10:00:00.000Z",
+      },
+    }),
+  );
+  await page.goto("/studio/shared/tok-badge");
+  const badge = page.locator("[data-studio-canvas]").getByTestId("montra-badge");
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText("montralift.com");
+});
+
+test("a large finish group browses by search, category, colour and favourites", async ({ page }) => {
+  const floors = [
+    ["FLR_CARRARA", "Carrara marble", "#eeede9", "STONE", ["veined"]],
+    ["FLR_GALAXY", "Black Galaxy granite", "#121212", "STONE", ["speckled"]],
+    ["FLR_TRAVERTINE", "Travertine", "#d8c4a0", "STONE", []],
+    ["FLR_EMPERADOR", "Emperador dark", "#5b3d2a", "STONE", ["veined"]],
+    ["FLR_OAK", "Oak planks", "#c9a676", "WOOD", []],
+    ["FLR_WALNUT", "Walnut planks", "#6e4a32", "WOOD", []],
+    ["FLR_CHECKER", "Aluminium checker plate", "#c9ced3", "PATTERN", ["heavy-duty"]],
+    ["FLR_RUBBER", "Studded rubber", "#55595e", "SOLID", []],
+    ["FLR_VINYL", "Hospital vinyl", "#9fb5b0", "SOLID", []],
+    ["FLR_WHITE", "Pure white stone", "#ecebe7", "STONE", []],
+    ["FLR_ROSA", "Rosa marble", "#efe3dd", "STONE", ["veined"]],
+  ] as const;
+  const big = groups.map((g) =>
+    g.code !== "FLOOR_MARBLE"
+      ? g
+      : {
+          ...g,
+          options: floors.map(([code, name, colorHex, category, tags], i) => ({
+            id: code,
+            groupId: g.id,
+            code,
+            name,
+            sortOrder: i,
+            specs: { colorHex, category, tags },
+          })),
+        },
+  );
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: big } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+  await page.getByRole("button", { name: "Floor" }).click();
+
+  await expect(page.getByText("11 finishes")).toBeVisible();
+  await page.getByPlaceholder("Marble, walnut, gold…").fill("veined");
+  await expect(page.getByText("3 finishes")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Rosa marble" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Oak planks" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: "Wood", exact: true }).click();
+  await expect(page.getByText("2 finishes")).toBeVisible();
+
+  await page.getByRole("button", { name: "Wood", exact: true }).click();
+  await page.getByRole("button", { name: "Black", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Black Galaxy granite" })).toBeVisible();
+  await expect(page.getByText("1 finishes")).toBeVisible();
+
+  await page.getByRole("button", { name: "Black", exact: true }).click();
+  await page.getByRole("radio", { name: "Walnut planks" }).hover();
+  await page.getByRole("button", { name: "Add to favourites: Walnut planks" }).click();
+  await page.getByRole("button", { name: /Favourites/ }).click();
+  await expect(page.getByText("1 finishes")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Walnut planks" })).toBeVisible();
+});
+
+test("the material lab previews a finish from its specs", async ({ page }) => {
+  const specs = { colorHex: "#eeede9", category: "STONE", procedural: { family: "MARBLE", params: {}, seed: 7 }, tileMm: 1200 };
+  const spec = Buffer.from(JSON.stringify(specs)).toString("base64url");
+  await page.goto(`/studio/material-lab?name=Carrara&spec=${spec}`);
+  await expect(page.getByRole("heading", { name: "Carrara" })).toBeVisible();
+  await expect(page.getByText("Generated · MARBLE")).toBeVisible();
+  await expect(page.getByText("1200 mm")).toBeVisible();
+  await page.goto("/studio/material-lab?spec=not-json");
+  await expect(page.getByText("This link does not describe a material.")).toBeVisible();
+});
+
+test("placement: a mirror moved over the door is flagged, blocks ordering, and one click fixes it", async ({ page }) => {
+  const withFixtures = [
+    ...groups,
+    ...(["MIRROR", "HANDRAIL"] as const).map((slot, g) => ({
+      id: slot,
+      code: slot,
+      name: slot,
+      renderSlot: slot,
+      selectionMode: "SINGLE",
+      isRequired: false,
+      pricingBasis: "FIXED",
+      sortOrder: 10 + g,
+      options: [{ id: `${slot}_1`, groupId: slot, code: `${slot}_1`, name: `${slot} one`, sortOrder: 0 }],
+    })),
+  ];
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtures } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await page.getByRole("radio", { name: "MIRROR one" }).click();
+  await page.getByRole("radio", { name: "HANDRAIL one" }).click();
+
+  await page.getByRole("button", { name: "Placement" }).click();
+  await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
+  const order = page.getByRole("button", { name: "Order", exact: true });
+
+  const mirrorWall = page.getByRole("radiogroup", { name: "Wall" }).first();
+  await mirrorWall.getByRole("radio", { name: "Front" }).click();
+  await expect(page.getByText(/door/i).first()).toBeVisible();
+  await expect(order).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("button", { name: "Fix" }).first().click();
+  await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Back to Montra's recommended placement" })).toBeVisible();
+});

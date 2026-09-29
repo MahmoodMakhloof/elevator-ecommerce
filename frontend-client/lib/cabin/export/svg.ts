@@ -17,8 +17,25 @@
  * not a general mirror, a CCW arc sweep in CAD space stays a "sweep-flag 0"
  * (counter-clockwise) arc on screen, and a CCW text rotation becomes
  * `rotate(-deg)` in SVG's clockwise-positive convention.
+ *
+ * Branding (./brand owns the wording and look): by default a faint diagonal
+ * MONTRA wordmark is painted behind the drawing and a title block (logo +
+ * credit line) is added under it, growing the canvas rather than overlapping
+ * the sheet. `brand: false` gives the bare drawing.
  */
 import { sheetBounds, type Prim, type Sheet } from "../drawings";
+import {
+  BRAND_COLORS,
+  BRAND_GLYPHS,
+  BRAND_OPACITY,
+  BRAND_URL,
+  brandCredit,
+  brandTitleBlock,
+  MARK_BOX,
+  WATERMARK_ANGLE_DEG,
+  WORDMARK_BOX,
+  type BrandLocale,
+} from "./brand";
 
 const DEFAULT_STROKE = "#000000";
 /** Line weight in mm — a visually reasonable default at cabin-drawing scale. */
@@ -40,29 +57,113 @@ function escapeXml(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export function toSvgString(sheet: Sheet, opts?: { stroke?: string }): string {
+/** How the Montra brand goes on the drawing: `false` for the bare drawing. */
+export type SvgBrand = false | { locale: BrandLocale; /** default true */ titleBlock?: boolean };
+
+export interface SvgOptions {
+  stroke?: string;
+  /** Default: branded, English, with the title block. */
+  brand?: SvgBrand;
+}
+
+export function toSvgString(sheet: Sheet, opts?: SvgOptions): string {
   const stroke = opts?.stroke ?? DEFAULT_STROKE;
+  const brand = opts?.brand === undefined ? { locale: "en" as const } : opts.brand;
   const b = sheetBounds(sheet);
-  const width = b.maxX - b.minX;
-  const height = b.maxY - b.minY;
   const k = b.minY + b.maxY; // reflect through the sheet's vertical mid-line
   const flipY = (y: number) => k - y;
 
+  // The title block sits under the drawing (CAD y-up), so the page grows
+  // downwards on screen; a margin all round lets it read as a finished sheet.
+  const block = brand && brand.titleBlock !== false ? brandTitleBlock(b) : null;
+  const margin = block ? block.pad * 1.6 : 0;
+  const content = block
+    ? { minX: b.minX, maxX: Math.max(b.maxX, block.x + block.w), minY: block.y, maxY: b.maxY }
+    : b;
+  const vx = content.minX - margin;
+  const vy = flipY(content.maxY) - margin;
+  const width = content.maxX - content.minX + margin * 2;
+  const height = content.maxY - content.minY + margin * 2;
+
   const parts: string[] = [];
-  parts.push(
-    `<rect x="${num(b.minX)}" y="${num(b.minY)}" width="${num(width)}" height="${num(height)}" fill="white"/>`,
-  );
+  parts.push(`<rect x="${num(vx)}" y="${num(vy)}" width="${num(width)}" height="${num(height)}" fill="white"/>`);
+  // Painted first, so every line and label of the drawing sits on top of it.
+  if (brand) parts.push(watermarkSvg(b, flipY));
 
   for (const p of sheet.prims) {
     parts.push(primToSvg(p, stroke, flipY));
   }
 
-  const viewBox = `${num(b.minX)} ${num(b.minY)} ${num(width)} ${num(height)}`;
+  if (block && brand) parts.push(titleBlockSvg(block, flipY, brand.locale));
+
+  const viewBox = `${num(vx)} ${num(vy)} ${num(width)} ${num(height)}`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" ` +
     `width="100%" height="100%" preserveAspectRatio="xMidYMid meet" ` +
     `font-family="sans-serif">\n${parts.join("\n")}\n</svg>`
   );
+}
+
+/** A big diagonal MONTRA wordmark, centred on the drawing, at a whisper of opacity. */
+function watermarkSvg(b: { minX: number; minY: number; maxX: number; maxY: number }, flipY: (y: number) => number): string {
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  const cx = b.minX + w / 2;
+  const cy = flipY(b.minY + h / 2);
+  // As wide as the drawing allows, but never taller than it once tilted.
+  const scale = Math.min((w * 0.6) / WORDMARK_BOX.w, (h * 0.55) / WORDMARK_BOX.h);
+  const tx = -(WORDMARK_BOX.x + WORDMARK_BOX.w / 2);
+  const ty = -(WORDMARK_BOX.y + WORDMARK_BOX.h / 2);
+  return (
+    `<g data-montra="watermark" aria-hidden="true" opacity="${BRAND_OPACITY.drawingWatermark}" fill="${BRAND_COLORS.watermark}" ` +
+    `transform="translate(${num(cx)} ${num(cy)}) rotate(${num(-WATERMARK_ANGLE_DEG)}) scale(${num(scale)}) translate(${num(tx)} ${num(ty)})">` +
+    `<path d="${BRAND_GLYPHS.wordmark}"/></g>`
+  );
+}
+
+/** Rule, logo lockup (start) and credit line (end) under the drawing. */
+function titleBlockSvg(
+  block: ReturnType<typeof brandTitleBlock>,
+  flipY: (y: number) => number,
+  locale: BrandLocale,
+): string {
+  const top = flipY(block.top); // screen y of the block's top edge
+  const bottom = flipY(block.y);
+  const mid = (top + bottom) / 2;
+  const left = block.x;
+  const right = block.x + block.w;
+
+  // Lockup proportions follow <MontraLogo>: mark height : wordmark cap height : gap = 120 : 50 : 44.
+  const markH = block.h * 0.56;
+  const markScale = markH / MARK_BOX.h;
+  const wordH = (markH * 50) / 120;
+  const wordScale = wordH / 100; // the wordmark's cap height is 100 units of its viewBox
+  const gap = (markH * 44) / 120;
+  const markW = MARK_BOX.w * markScale;
+
+  // The credit line in muted ink, its URL in full ink and bold so it reads as the address.
+  const rtl = locale === "ar";
+  const credit = brandCredit(locale);
+  const at = credit.lastIndexOf(BRAND_URL);
+  const lead = escapeXml(credit.slice(0, at));
+  const url = `<tspan font-weight="700" fill="${BRAND_COLORS.ink}">${escapeXml(BRAND_URL)}</tspan>`;
+  // Right-to-left, "start" is the right edge; left-to-right, "end" is.
+  const align = rtl ? `direction="rtl" text-anchor="start"` : `text-anchor="end"`;
+  const text =
+    `<text x="${num(right)}" y="${num(mid + block.urlSize * 0.36)}" font-size="${block.urlSize}" ${align} fill="${BRAND_COLORS.inkMuted}">` +
+    `${lead}${url}</text>`;
+
+  return [
+    `<g data-montra="title-block">`,
+    `<line x1="${num(left)}" y1="${num(top)}" x2="${num(right)}" y2="${num(top)}" stroke="${BRAND_COLORS.rule}" stroke-width="${num(STROKE_WIDTH_MM * 1.5)}"/>`,
+    `<g transform="translate(${num(left)} ${num(mid - markH / 2)}) scale(${num(markScale)})">` +
+      `<path d="${BRAND_GLYPHS.markWings}" fill="${BRAND_COLORS.wing}"/>` +
+      `<path d="${BRAND_GLYPHS.markShafts}" fill="${BRAND_COLORS.shaft}"/></g>`,
+    `<g transform="translate(${num(left + markW + gap)} ${num(mid - wordH / 2)}) scale(${num(wordScale)})" fill="${BRAND_COLORS.ink}">` +
+      `<path d="${BRAND_GLYPHS.wordmark}"/></g>`,
+    text,
+    `</g>`,
+  ].join("\n");
 }
 
 function primToSvg(p: Prim, stroke: string, flipY: (y: number) => number): string {

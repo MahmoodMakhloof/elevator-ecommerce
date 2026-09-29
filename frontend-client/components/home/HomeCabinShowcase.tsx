@@ -14,7 +14,8 @@ export { CABIN_PRESETS, type CabinPreset };
 
 /**
  * Home-page cabin showcase: one fixed, hand-modelled cabin whose finishes are
- * swapped by preset. Unlike the studio (`components/cabin/Cabin3DView.tsx`)
+ * swapped by preset — each preset one of the studio's reference designs,
+ * wearing the studio's own texture maps (see `cabinPresets.ts`). Unlike the studio (`components/cabin/Cabin3DView.tsx`)
  * nothing here reads the design store or the catalog — it is a marketing
  * visual, loaded lazily (see `sections/CabinShowcaseSection.tsx`) so three.js
  * never ships in the initial home bundle.
@@ -96,54 +97,8 @@ function writeState(m: PresetMaterials, a: PresetState, b: PresetState, t: numbe
   m.trim.color.lerpColors(a.trim, b.trim, t);
 }
 
-/** Fine vertical streaks: reads as hairline steel on metal and as grain on wood. */
-function hairlineTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 64;
-  const ctx = c.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = "rgb(236,236,236)";
-    ctx.fillRect(0, 0, c.width, c.height);
-    for (let i = 0; i < 900; i++) {
-      const x = Math.random() * c.width;
-      const light = Math.random() > 0.5;
-      ctx.fillStyle = light
-        ? `rgba(255,255,255,${0.15 + Math.random() * 0.3})`
-        : `rgba(0,0,0,${0.03 + Math.random() * 0.07})`;
-      ctx.fillRect(x, 0, Math.random() < 0.2 ? 2 : 1, c.height);
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-/** Soft speckle: polished granite / terrazzo. */
-function speckleTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const ctx = c.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = "rgb(232,232,232)";
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 2600; i++) {
-      const v = Math.random() > 0.55 ? 255 : 150;
-      ctx.fillStyle = `rgba(${v},${v},${v},${0.18 + Math.random() * 0.35})`;
-      const r = 0.4 + Math.random() * 1.3;
-      ctx.beginPath();
-      ctx.arc(Math.random() * size, Math.random() * size, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  return tex;
-}
+/** One texture tile spans this many metres, as in the studio (`Cabin3DView`'s TEXTURE_TILE_M). */
+const TEXTURE_TILE_M = 2.4;
 
 function box(w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -170,6 +125,9 @@ export default function HomeCabinShowcase({
   useEffect(() => {
     const container = host.current;
     if (!container) return;
+    // RTL readers get the mirrored composition: panel on -x, camera at +azimuth.
+    const rtl = container.closest("[dir]")?.getAttribute("dir") === "rtl";
+    const copSide = rtl ? -1 : 1;
     let renderer: THREE.WebGLRenderer;
     const dpr = window.devicePixelRatio || 1;
     try {
@@ -211,13 +169,9 @@ export default function HomeCabinShowcase({
 
     /* ------------------------------------------------------- materials */
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const hairline = hairlineTexture();
-    hairline.anisotropy = anisotropy;
-    const speckle = speckleTexture();
-    speckle.anisotropy = anisotropy;
     const mats: PresetMaterials = {
-      wall: new THREE.MeshStandardMaterial({ map: hairline, envMapIntensity: 0.75 }),
-      floor: new THREE.MeshStandardMaterial({ map: speckle, metalness: 0.1 }),
+      wall: new THREE.MeshStandardMaterial({ envMapIntensity: 0.85 }),
+      floor: new THREE.MeshStandardMaterial({ metalness: 0 }),
       trim: new THREE.MeshStandardMaterial({ metalness: 0.6, roughness: 0.45 }),
       downlight: new THREE.MeshStandardMaterial({ color: 0x000000, emissiveIntensity: 2.4 }),
       button: new THREE.MeshStandardMaterial({ color: 0x000000, emissiveIntensity: 1.3 }),
@@ -231,10 +185,13 @@ export default function HomeCabinShowcase({
     cubeCamera.position.set(0, 1.35, 0.35);
     scene.add(cubeCamera);
     const mirror = new THREE.MeshStandardMaterial({
-      color: 0xf2f4f6,
+      color: 0xaeb4bb,
       metalness: 1,
-      roughness: 0.05,
+      roughness: 0.08,
       envMap: mirrorTarget.texture,
+      // The capture dims the studio room itself (see captureMirror), so the
+      // reflection reads at full strength like real mirror glass.
+      envMapIntensity: 1,
     });
     // Outer skin: galvanised sheet, fixed across presets.
     const skin = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.55, roughness: 0.5 });
@@ -289,8 +246,6 @@ export default function HomeCabinShowcase({
         const z = backFace + sw / 2 + i * (sw + GAP);
         cabin.add(box(PANEL_T, panelH - GAP, sw, mats.wall, side * (sideFace - PANEL_T / 2), panelY, z));
       }
-    // Texture repeats so streaks stay fine on every panel size.
-    hairline.repeat.set(1.5, 1);
 
     // Mirror: the upper half of the back wall, above the handrail.
     const mirrorBottom = 1.12;
@@ -366,14 +321,15 @@ export default function HomeCabinShowcase({
       }
     }
 
-    // Car operating panel on the right wall (+x), near the door.
+    // Car operating panel near the door, on the wall the opening 3/4 view
+    // faces: the right wall (+x) for LTR readers, mirrored to -x in RTL.
     const copW = 0.2;
     const copH = 0.86;
     const copY = 1.12;
     const copZ = D / 2 - 0.22;
-    const copX = sideFace - PANEL_T - 0.006;
+    const copX = copSide * (sideFace - PANEL_T - 0.006);
     cabin.add(box(0.012, copH, copW, steel, copX, copY, copZ));
-    cabin.add(box(0.004, 0.09, 0.13, glass, copX - 0.008, copY + copH / 2 - 0.1, copZ));
+    cabin.add(box(0.004, 0.09, 0.13, glass, copX - copSide * 0.008, copY + copH / 2 - 0.1, copZ));
     const buttonGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.006, 28);
     const ringGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.004, 28);
     for (let row = 0; row < 4; row++)
@@ -382,10 +338,10 @@ export default function HomeCabinShowcase({
         const z = copZ + (col === 0 ? -0.045 : 0.045);
         const ring = new THREE.Mesh(ringGeo, steel);
         ring.rotation.z = Math.PI / 2;
-        ring.position.set(copX - 0.007, y, z);
+        ring.position.set(copX - copSide * 0.007, y, z);
         const button = new THREE.Mesh(buttonGeo, mats.button);
         button.rotation.z = Math.PI / 2;
-        button.position.set(copX - 0.009, y, z);
+        button.position.set(copX - copSide * 0.009, y, z);
         cabin.add(ring, button);
       }
 
@@ -410,13 +366,59 @@ export default function HomeCabinShowcase({
     shadow.renderOrder = -1;
     scene.add(shadow);
 
+    /* ------------------------------------------------ texture maps */
+    // The studio's own maps, loaded on demand (one decode per role and URL).
+    // Every panel is about the same size, so one repeat per role keeps the
+    // grain at the studio's scale.
+    const loader = new THREE.TextureLoader();
+    const loaded = new Map<string, THREE.Texture>();
+    const wanted: Record<"wall" | "floor", string | undefined> = { wall: undefined, floor: undefined };
+    const repeatOf = { wall: [bw / TEXTURE_TILE_M, panelH / TEXTURE_TILE_M], floor: [W / TEXTURE_TILE_M, D / TEXTURE_TILE_M] };
+    const bindMap = (role: "wall" | "floor", url: string | undefined) => {
+      wanted[role] = url;
+      const material = mats[role];
+      const bind = (texture: THREE.Texture | null) => {
+        if (disposed || wanted[role] !== url || material.map === texture) return;
+        material.map = texture;
+        material.needsUpdate = true;
+        // The mirror reflects the walls: refresh it once the new grain is on.
+        if (!tween) captureMirror();
+        requestRender();
+      };
+      if (!url) return bind(null);
+      const key = `${role}:${url}`;
+      const cached = loaded.get(key);
+      if (cached) return bind(cached);
+      loader.load(
+        url,
+        (texture) => {
+          if (disposed) return texture.dispose();
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+          texture.anisotropy = anisotropy;
+          texture.repeat.set(repeatOf[role][0], repeatOf[role][1]);
+          loaded.set(key, texture);
+          bind(texture);
+        },
+        undefined,
+        // A missing map leaves the solid finish, which still reads correctly.
+        () => bind(null),
+      );
+    };
+
     const captureMirror = () => {
       // Through the open front the capture would see the transparent void and
       // turn the mirror black; the studio room stands in for the landing.
+      // The room is HDR and the cube target is not tone-mapped, so shown as-is it
+      // blows the mirror out to white: dim and soften it for the capture only.
       mirrorPanel.visible = false;
       scene.background = environment.texture;
+      scene.backgroundIntensity = 0.45;
+      scene.backgroundBlurriness = 0.35;
       cubeCamera.update(renderer, scene);
       scene.background = null;
+      scene.backgroundIntensity = 1;
+      scene.backgroundBlurriness = 0;
       mirrorPanel.visible = true;
     };
 
@@ -442,15 +444,20 @@ export default function HomeCabinShowcase({
     // page so the canvas never traps a phone user. Horizontal drags still orbit.
     canvas.style.touchAction = "pan-y";
 
+    let placed = false;
     const radius = Math.hypot(W / 2, H / 2 + FLOOR_T, D / 2);
     const fit = () => {
       const vFov = THREE.MathUtils.degToRad(camera.fov);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-      const distance = (radius / Math.sin(Math.min(vFov, hFov) / 2)) * 0.8;
-      const dir = camera.position.clone().sub(target);
-      if (dir.lengthSq() < 1e-6) {
-        // First fit: slightly above eye level, a quarter turn off-axis.
-        dir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(76), THREE.MathUtils.degToRad(-28));
+      const distance = (radius / Math.sin(Math.min(vFov, hFov) / 2)) * 0.94;
+      const dir = new THREE.Vector3();
+      if (!placed) {
+        // First fit: slightly above eye level, a 3/4 turn toward the operating
+        // panel's wall (within AZIMUTH_LIMIT). Later fits keep the viewer's angle.
+        dir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(72), THREE.MathUtils.degToRad(30 * -copSide));
+        placed = true;
+      } else {
+        dir.subVectors(camera.position, target);
       }
       camera.position.copy(target).add(dir.setLength(distance));
       controls.update();
@@ -529,9 +536,13 @@ export default function HomeCabinShowcase({
     canvas.addEventListener("webglcontextlost", lost);
 
     writeState(mats, presetState(initial.current.preset), presetState(initial.current.preset), 1);
+    bindMap("wall", initial.current.preset.wall.texture);
+    bindMap("floor", initial.current.preset.floor.texture);
     captureMirror();
     api.current = {
       applyPreset: (p) => {
+        bindMap("wall", p.wall.texture);
+        bindMap("floor", p.floor.texture);
         tween = { from: readState(mats), to: presetState(p), start: performance.now() };
         requestRender();
       },
@@ -558,8 +569,7 @@ export default function HomeCabinShowcase({
       });
       geometries.forEach((g) => g.dispose());
       ownMaterials.forEach((m) => m.dispose());
-      hairline.dispose();
-      speckle.dispose();
+      loaded.forEach((texture) => texture.dispose());
       shadowTexture.dispose();
       mirrorTarget.dispose();
       environment.dispose();

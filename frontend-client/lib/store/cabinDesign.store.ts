@@ -27,6 +27,15 @@ import {
   wallLengthMm,
   type CopPlacement,
 } from "@/lib/cabin/geometry";
+import {
+  normalizeLayout,
+  recommendedLayout,
+  validateLayout,
+  type CabinLayout,
+  type LayoutContext,
+  type LayoutIssue,
+} from "@/lib/cabin/layout";
+import { groupForSlot } from "@/lib/cabin/slots";
 
 /**
  * The cabin the customer is designing.
@@ -176,6 +185,7 @@ function persistedSlice(s: CabinDesignState) {
     doors: s.doors,
     selections: s.selections,
     cop: s.cop,
+    layout: s.layout,
   };
 }
 type PersistedDesign = ReturnType<typeof persistedSlice>;
@@ -214,7 +224,7 @@ function storedDesignRaw(): string | null {
 /** Everything undo/redo restores. */
 export type DesignSnapshot = Pick<
   CabinDesignState,
-  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId"
+  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId" | "layout"
 >;
 
 type SizePreset = ElevatorTypeProfile["sizePresets"][number];
@@ -231,6 +241,7 @@ export interface LoadDesignInput {
   copPlacement?: CopPlacement | null;
   modelId?: string | null;
   optionIds: string[];
+  layout?: CabinLayout | null;
 }
 
 interface CabinDesignState {
@@ -277,6 +288,12 @@ interface CabinDesignState {
    * change re-seats it (see `fitCop`), so it is null only with no door.
    */
   cop: CopPlacement | null;
+  /**
+   * Where the handrails, mirror, feature panel and skirting go. Null means
+   * "Montra's recommendation for this car" (recommendedLayout), which follows
+   * the doors and panel automatically; set once the customer places anything.
+   */
+  layout: CabinLayout | null;
 
   quote: CabinQuote | null;
   quoteLoading: boolean;
@@ -347,6 +364,17 @@ interface CabinDesignState {
   resetCop: () => void;
   /** Re-seat the panel after the doors or the cabin changed. */
   reseatCop: () => void;
+  /** What the layout rules need to know about the car. */
+  layoutContext: () => LayoutContext;
+  /** The layout in force: the customer's, clamped to the car, or the recommendation. */
+  effectiveLayout: () => CabinLayout;
+  layoutIssues: () => LayoutIssue[];
+  /** The layout as drawn and exported: only fixtures the design includes. */
+  drawnLayout: () => CabinLayout;
+  /** Change any part of the layout (one undo step). A fix from an issue is such a patch. */
+  setLayout: (patch: Partial<CabinLayout>) => void;
+  /** Back to Montra's recommended placement. */
+  resetLayout: () => void;
   reset: () => void;
 
   /** Push the current design onto the undo stack and clear redo. */
@@ -439,6 +467,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         doors: [],
         selections: {},
         cop: null,
+        layout: null,
 
         quote: null,
         quoteLoading: false,
@@ -567,6 +596,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
               get().ratedLoadKg === null ? null : profile.defaults.ratedLoadKg,
             dimensions,
             doors,
+            // A new kind of car: fixtures go back to Montra's placement for it.
+            layout: null,
             selectedDoorId: keepSelected(doors),
             armedWall: null,
           });
@@ -640,6 +671,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selectedDoorId: null,
             armedWall: null,
             cop: null,
+            layout: null,
           });
           settle();
         },
@@ -708,6 +740,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             doors,
             selections: catalogReady ? selectionsFor(d.optionIds) : {},
             cop: d.copPlacement ?? null,
+            layout: d.layout ? normalizeLayout(d.layout, dimensions) : null,
             quote: null,
             quoteError: null,
             quoteLoading: false,
@@ -802,6 +835,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             doors,
             selections: requiredDefaults(),
             cop: null,
+            layout: null,
             armedWall: null,
             selectedDoorId: doors[0]?.id ?? null,
           });
@@ -1032,6 +1066,60 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           set({ cop: fitCop(cop, doors, dimensions) });
         },
 
+        layoutContext: () => {
+          const s = get();
+          const chosen = (slot: "MIRROR" | "HANDRAIL") => {
+            const group = groupForSlot(s.catalog, slot);
+            return !!group && (s.selections[group.id]?.length ?? 0) > 0;
+          };
+          return {
+            dimensions: s.dimensions,
+            doors: s.doors,
+            cop: s.cop,
+            hasMirror: chosen("MIRROR"),
+            hasHandrail: chosen("HANDRAIL"),
+          };
+        },
+
+        effectiveLayout: () => {
+          const s = get();
+          const ctx = s.layoutContext();
+          const recommended = recommendedLayout(ctx);
+          if (!s.layout) return recommended;
+          const layout = normalizeLayout(s.layout, s.dimensions);
+          // A fixture whose option was since removed stops being drawn; one chosen
+          // after the layout was edited starts at the recommended spot.
+          const walls = layout.handrail.walls.length ? layout.handrail.walls : recommended.handrail.walls;
+          return normalizeLayout(
+            {
+              ...layout,
+              handrail: { ...layout.handrail, walls: ctx.hasHandrail ? walls : [] },
+              mirror: ctx.hasMirror ? (layout.mirror ?? recommended.mirror) : null,
+            },
+            s.dimensions,
+          );
+        },
+
+        layoutIssues: () => validateLayout(get().effectiveLayout(), get().layoutContext()),
+
+        // effectiveLayout already leaves out the fixtures the design does not include.
+        drawnLayout: () => get().effectiveLayout(),
+
+        setLayout: (patch) => {
+          const next = normalizeLayout({ ...get().effectiveLayout(), ...patch }, get().dimensions);
+          if (JSON.stringify(next) === JSON.stringify(get().layout)) return;
+          get().checkpoint();
+          set({ layout: next });
+          get().scheduleQuote();
+        },
+
+        resetLayout: () => {
+          if (get().layout === null) return;
+          get().checkpoint();
+          set({ layout: null });
+          get().scheduleQuote();
+        },
+
         reset: () => {
           if (quoteTimer) clearTimeout(quoteTimer);
           quoteRun += 1;
@@ -1054,6 +1142,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             doors: [],
             selections: {},
             cop: null,
+            layout: null,
             quote: null,
             quoteError: null,
             quoteLoading: false,
@@ -1191,6 +1280,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             heightMm: s.dimensions.heightMm,
             doorPlacements: s.doors.map(({ id, ...rest }) => rest),
             ...(s.cop ? { copPlacement: s.cop } : {}),
+            // null = Montra's default; sent explicitly so a reset clears a saved layout.
+            layout: s.layout ? s.effectiveLayout() : null,
             optionIds: s.selectedOptionIds(),
             ...(s.modelId ? { modelId: s.modelId } : {}),
           };
@@ -1411,5 +1502,6 @@ function snapshotOf(s: DesignSnapshot): DesignSnapshot {
     selections: s.selections,
     cop: s.cop,
     modelId: s.modelId,
+    layout: s.layout,
   };
 }

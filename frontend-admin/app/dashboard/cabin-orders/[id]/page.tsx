@@ -33,6 +33,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import type { CabinOrder } from "@/lib/types/index";
+import { cabinFinishGroupAr } from "@/lib/orders/cabin-finish-label";
 
 /** Width of the control panel opening (mirrors backend COP_WIDTH_MM). */
 const COP_WIDTH_MM = 300;
@@ -326,8 +327,9 @@ export default function AdminCabinOrderDetail() {
   const snap = order.configSnapshot ?? {};
   const legacySelections = Object.entries(snap.selections ?? {}).map(([group, option]: [string, any]) => ({ groupName: group, groupNameAr: group, optionName: option?.name, optionNameAr: option?.nameAr }));
   const designLines = snap.lines?.length ? snap.lines : legacySelections;
+  const designType = liftSpec(snap, (order as { cabinDesign?: SpecSource }).cabinDesign).elevatorType;
   const rows: Array<[string, any]> = designLines.map((line: any) => [
-    line.groupNameAr || line.groupName,
+    cabinFinishGroupAr(designType, line),
     { name: line.optionName, nameAr: line.optionNameAr },
   ]);
 
@@ -616,7 +618,11 @@ export default function AdminCabinOrderDetail() {
                     <p key={i}>
                       <span className="text-muted-foreground">باب {(i + 1).toLocaleString("ar-EG")} ({COP_WALL_AR[dr.wall] ?? dr.wall}):</span>{" "}
                       <span className="font-medium">
-                        {dr.opening ? DOOR_OPENING_AR[dr.opening] ?? dr.opening : "فتح غير محدد"} —{" "}
+                        {dr.opening
+                          ? // Only a HOME car carries its own leaves; otherwise the opening is the landing door's.
+                            `${spec.elevatorType === "HOME" ? "" : "باب الدور: "}${DOOR_OPENING_AR[dr.opening] ?? dr.opening}`
+                          : "فتح غير محدد"}{" "}
+                        —{" "}
                         {Number(dr.widthMm).toLocaleString("ar-EG")}
                         {dr.heightMm ? ` × ${Number(dr.heightMm).toLocaleString("ar-EG")}` : ""} مم
                       </span>

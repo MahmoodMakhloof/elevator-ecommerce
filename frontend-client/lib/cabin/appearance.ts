@@ -1,17 +1,55 @@
 import type { CabinOption } from "./types";
+import { ceilingPatternById } from "./ceiling-patterns";
+import { normalizeProcedural, type ProceduralSpec } from "./materials-gen";
+
+export const MATERIAL_CATEGORIES = ["STONE", "WOOD", "METAL", "SOLID", "GLASS", "FABRIC", "PATTERN"] as const;
+export type MaterialCategory = (typeof MATERIAL_CATEGORIES)[number];
 
 /** How the studio's 2D swatches and 3D materials render one option. */
 export interface Appearance {
   color: string;
   metalness: number;
   roughness: number;
+  /** An uploaded photo. Wins over {@link procedural}. */
   texture?: string;
   finish: string;
   pattern?: string;
+  /** A generated material, used when there is no photo. */
+  procedural?: ProceduralSpec;
+  /** Real-world size of one texture tile, in millimetres. */
+  tileMm?: number;
+  category?: MaterialCategory;
+  /** A perforated ceiling design (CEILING slot only), optionally backlit. */
+  ceilingPattern?: { id: string; lit: boolean };
+  tags?: string[];
 }
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
-const APPEARANCE_KEYS = ["colorHex", "finish", "metalness", "roughness", "textureUrl", "pattern"] as const;
+const APPEARANCE_KEYS = [
+  "colorHex",
+  "finish",
+  "metalness",
+  "roughness",
+  "textureUrl",
+  "pattern",
+  "procedural",
+  "category",
+  "ceilingPattern",
+  "tileMm",
+] as const;
+/** Default tile size per generated family, so a material reads at its real scale. */
+const DEFAULT_TILE_MM: Record<string, number> = {
+  MARBLE: 1200,
+  GRANITE: 600,
+  TRAVERTINE: 900,
+  WOOD: 1100,
+  BRUSHED_METAL: 1000,
+  PATTERN_METAL: 800,
+  SOLID: 1000,
+  FABRIC: 400,
+  LEATHER: 500,
+  GLASS: 1000,
+};
 
 function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n));
@@ -118,6 +156,40 @@ export function appearanceOf(option?: CabinOption | null): Appearance {
   const roughness = typeof specs.roughness === "number" && Number.isFinite(specs.roughness) ? clamp01(specs.roughness) : legacy.roughness;
   const texture = isValidTextureUrl(specs.textureUrl) ? specs.textureUrl : undefined;
   const pattern = typeof specs.pattern === "string" ? specs.pattern : undefined;
+  // A photo wins; a generated material only stands in when there is none. The
+  // legacy stock textures (walnut/steel…) are dropped once specs describe the
+  // option, so a generated look is never multiplied over an unrelated photo.
+  const procedural = texture ? undefined : (normalizeProcedural(specs.procedural) ?? undefined);
+  const tileRaw = specs.tileMm;
+  const tileMm =
+    typeof tileRaw === "number" && Number.isFinite(tileRaw)
+      ? Math.min(6000, Math.max(50, tileRaw))
+      : procedural
+        ? DEFAULT_TILE_MM[procedural.family]
+        : undefined;
+  const category = MATERIAL_CATEGORIES.includes(specs.category as MaterialCategory)
+    ? (specs.category as MaterialCategory)
+    : undefined;
+  const cp = specs.ceilingPattern as { id?: unknown; lit?: unknown } | undefined;
+  const ceilingPattern =
+    cp && typeof cp === "object" && typeof cp.id === "string" && ceilingPatternById(cp.id)
+      ? { id: cp.id, lit: cp.lit !== false }
+      : undefined;
+  const tags = Array.isArray(specs.tags)
+    ? specs.tags.filter((t): t is string => typeof t === "string").slice(0, 12)
+    : undefined;
 
-  return { color: colorHex, finish, metalness, roughness, texture, pattern };
+  return {
+    color: colorHex,
+    finish,
+    metalness,
+    roughness,
+    texture,
+    pattern,
+    ...(procedural && { procedural }),
+    ...(tileMm !== undefined && { tileMm }),
+    ...(category && { category }),
+    ...(ceilingPattern && { ceilingPattern }),
+    ...(tags && { tags }),
+  };
 }

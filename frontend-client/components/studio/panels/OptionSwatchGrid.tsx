@@ -1,8 +1,15 @@
 "use client";
 
-import { useRef, type CSSProperties, type KeyboardEvent } from "react";
-import { Ban, Check } from "lucide-react";
+import {
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { Ban, Check, Star } from "lucide-react";
 import { appearanceOf } from "@/lib/cabin/appearance";
+import { ceilingPatternSvg } from "@/lib/cabin/ceiling-patterns";
+import { useProceduralSwatch } from "@/lib/cabin/materials-gen/browser";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { CabinOption, CabinOptionGroup } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -15,11 +22,40 @@ import { rovingRadioKeyDown, rovingTabIndex, useLocalizedName } from "./shared";
  * image multiplied over the colour. These are material colours (product data),
  * not chrome, so they are drawn as-is.
  */
-export function swatchBackground(option: CabinOption): CSSProperties {
+export function swatchBackground(
+  option: CabinOption,
+  generatedUrl?: string | null,
+): CSSProperties {
   if (option.image) {
-    return { backgroundImage: `url("${option.image}")`, backgroundSize: "cover", backgroundPosition: "center" };
+    return {
+      backgroundImage: `url("${option.image}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+    };
   }
   const a = appearanceOf(option);
+  if (a.ceilingPattern) {
+    // The design itself: cut-outs over the panel finish, lit or dark behind.
+    const svg = ceilingPatternSvg(a.ceilingPattern.id, {
+      panel: a.color,
+      hole: a.ceilingPattern.lit ? "#fff4d6" : "#1d2024",
+      size: 128,
+    });
+    return {
+      backgroundColor: a.color,
+      backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+    };
+  }
+  if (generatedUrl) {
+    return {
+      backgroundColor: a.color,
+      backgroundImage: `url("${generatedUrl}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+    };
+  }
   const layers: string[] = [];
   const blends: string[] = [];
   if (a.finish === "METAL") {
@@ -28,7 +64,9 @@ export function swatchBackground(option: CabinOption): CSSProperties {
     );
     blends.push("normal");
   } else if (a.finish === "GLASS") {
-    layers.push("linear-gradient(120deg, rgba(255,255,255,0.5), rgba(255,255,255,0) 45%)");
+    layers.push(
+      "linear-gradient(120deg, rgba(255,255,255,0.5), rgba(255,255,255,0) 45%)",
+    );
     blends.push("normal");
   }
   if (a.texture) {
@@ -38,13 +76,50 @@ export function swatchBackground(option: CabinOption): CSSProperties {
   return {
     backgroundColor: a.color,
     backgroundImage: layers.length ? layers.join(", ") : undefined,
-    backgroundSize: layers.length ? layers.map((l) => (l.startsWith("url") ? "cover" : "100% 100%")).join(", ") : undefined,
+    backgroundSize: layers.length
+      ? layers
+          .map((l) => (l.startsWith("url") ? "cover" : "100% 100%"))
+          .join(", ")
+      : undefined,
     backgroundPosition: "center",
     backgroundBlendMode: blends.length ? blends.join(", ") : undefined,
   };
 }
 
-const FINISH_KEYS = new Set(["METAL", "WOOD", "STONE", "GLASS", "PAINT", "LAMINATE", "FABRIC"]);
+/** A swatch face: the flat look at once, the generated material once it is ready. */
+export function SwatchFace({
+  option,
+  className,
+  children,
+}: {
+  option: CabinOption;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const a = appearanceOf(option);
+  const url = useProceduralSwatch(
+    option.image || a.ceilingPattern ? undefined : a.procedural,
+  );
+  return (
+    <span
+      aria-hidden
+      className={className}
+      style={swatchBackground(option, url)}
+    >
+      {children}
+    </span>
+  );
+}
+
+const FINISH_KEYS = new Set([
+  "METAL",
+  "WOOD",
+  "STONE",
+  "GLASS",
+  "PAINT",
+  "LAMINATE",
+  "FABRIC",
+]);
 
 /**
  * Pro's read-only spec line: finish · #hex (· thickness when the catalog
@@ -78,8 +153,16 @@ export interface OptionSwatchGridProps {
   variant: "large" | "compact";
   /** Pro: the finish · colour spec line under each name. */
   detail?: boolean;
-  /** Label the grid with the group's name (default: the grid is labelled by its group name anyway). */
+  /** The grid's accessible name when the section shows something other than the group's name. */
+  label?: string;
   className?: string;
+  /** Show only these options (the material browser's filtered page), in this order. */
+  visibleIds?: string[];
+  /** A star on each swatch to keep it among the visitor's favourites. */
+  favorites?: {
+    has: (optionId: string) => boolean;
+    toggle: (optionId: string) => void;
+  };
 }
 
 /**
@@ -88,7 +171,15 @@ export interface OptionSwatchGridProps {
  * Each swatch's accessible name is exactly the localized option name.
  * A SINGLE group that is not required adds a leading "None" choice.
  */
-export function OptionSwatchGrid({ group, variant, detail = false, className }: OptionSwatchGridProps) {
+export function OptionSwatchGrid({
+  group,
+  variant,
+  detail = false,
+  label,
+  className,
+  visibleIds,
+  favorites,
+}: OptionSwatchGridProps) {
   const t = useStudioText();
   const nameOf = useLocalizedName();
   const selected = useCabinDesignStore((s) => s.selections[group.id]);
@@ -118,66 +209,100 @@ export function OptionSwatchGrid({ group, variant, detail = false, className }: 
     if (current !== optionId) toggleOption(group.id, optionId);
   };
 
-  const ids: Array<string | null> = [...(withNone ? [null] : []), ...group.options.map((o) => o.id)];
+  const shown = visibleIds ?? group.options.map((o) => o.id);
+  const ids: Array<string | null> = [...(withNone ? [null] : []), ...shown];
   /** The checked radio, or -1 (then ArrowRight lands on the first). */
-  const checkedIndex = ids.findIndex((id) => (id === null ? chosen.length === 0 : chosen.includes(id)));
+  const checkedIndex = ids.findIndex((id) =>
+    id === null ? chosen.length === 0 : chosen.includes(id),
+  );
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (single) rovingRadioKeyDown(e, ids.length, checkedIndex, (i) => choose(ids[i]));
+    if (single)
+      rovingRadioKeyDown(e, ids.length, checkedIndex, (i) => choose(ids[i]));
   };
 
   const tile = (id: string | null, index: number) => {
     const option = id ? group.options.find((o) => o.id === id)! : null;
     const on = id === null ? chosen.length === 0 : chosen.includes(id);
     const name = option ? nameOf(option) : t("swatch.none");
-    return (
+    const starred = !!(option && favorites?.has(option.id));
+    const star = option && favorites && (
       <button
-        key={id ?? "none"}
         type="button"
-        data-swatch
-        role={single ? "radio" : "checkbox"}
-        aria-checked={on}
-        aria-label={name}
-        tabIndex={single ? rovingTabIndex(index, checkedIndex) : 0}
-        onClick={() => choose(id)}
+        onClick={() => favorites.toggle(option.id)}
+        aria-pressed={starred}
+        aria-label={`${t(starred ? "browser.unfavorite" : "browser.favorite")}: ${name}`}
         className={cn(
-          "group/sw flex min-w-0 flex-col gap-1.5 rounded-lg p-1 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-          on ? "bg-accent/60" : "hover:bg-muted",
+          "absolute start-2 top-2 flex size-6 items-center justify-center rounded-full bg-card/85 text-muted-foreground shadow-xs outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring",
+          starred
+            ? "text-warning opacity-100"
+            : "opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "relative block w-full overflow-hidden rounded-md border border-border-strong/60 transition-shadow",
-            large ? "aspect-[4/3]" : "aspect-square",
-            on && "ring-2 ring-ring ring-offset-2 ring-offset-card",
-          )}
-          style={option ? swatchBackground(option) : undefined}
-        >
-          {!option && (
-            <span className="flex size-full items-center justify-center bg-muted text-muted-foreground">
-              <Ban className={large ? "size-6" : "size-4"} strokeWidth={1.5} />
-            </span>
-          )}
-          {on && (
-            <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
-              <Check className="size-3" strokeWidth={3} />
-            </span>
-          )}
-        </span>
-        <span aria-hidden className="block px-0.5">
-          <span
-            className={cn(
-              "line-clamp-2 font-medium leading-snug",
-              large ? "text-xs" : "text-[11px]",
-              on ? "text-foreground" : "text-foreground/85",
-            )}
-          >
-            {name}
-          </span>
-          {detail && option && <SpecLine option={option} />}
-        </span>
+        <Star
+          className="size-3.5"
+          strokeWidth={2}
+          fill={starred ? "currentColor" : "none"}
+        />
       </button>
+    );
+    return (
+      <div key={id ?? "none"} className="group/tile relative min-w-0">
+        <button
+          type="button"
+          data-swatch
+          role={single ? "radio" : "checkbox"}
+          aria-checked={on}
+          aria-label={name}
+          tabIndex={single ? rovingTabIndex(index, checkedIndex) : 0}
+          onClick={() => choose(id)}
+          className={cn(
+            "group/sw flex w-full min-w-0 flex-col gap-1.5 rounded-lg p-1 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            on ? "bg-accent/60" : "hover:bg-muted",
+          )}
+        >
+          {(() => {
+            const faceClass = cn(
+              "relative block w-full overflow-hidden rounded-md border border-border-strong/60 transition-shadow",
+              large ? "aspect-[4/3]" : "aspect-square",
+              on && "ring-2 ring-ring ring-offset-2 ring-offset-card",
+            );
+            const check = on && (
+              <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+                <Check className="size-3" strokeWidth={3} />
+              </span>
+            );
+            return option ? (
+              <SwatchFace option={option} className={faceClass}>
+                {check}
+              </SwatchFace>
+            ) : (
+              <span aria-hidden className={faceClass}>
+                <span className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+                  <Ban
+                    className={large ? "size-6" : "size-4"}
+                    strokeWidth={1.5}
+                  />
+                </span>
+                {check}
+              </span>
+            );
+          })()}
+          <span aria-hidden className="block px-0.5">
+            <span
+              className={cn(
+                "line-clamp-2 font-medium leading-snug",
+                large ? "text-xs" : "text-[11px]",
+                on ? "text-foreground" : "text-foreground/85",
+              )}
+            >
+              {name}
+            </span>
+            {detail && option && <SpecLine option={option} />}
+          </span>
+        </button>
+        {star}
+      </div>
     );
   };
 
@@ -185,11 +310,13 @@ export function OptionSwatchGrid({ group, variant, detail = false, className }: 
     <div
       ref={listRef}
       role={single ? "radiogroup" : "group"}
-      aria-label={nameOf(group)}
+      aria-label={label ?? nameOf(group)}
       onKeyDown={onKeyDown}
       className={cn(
         "grid gap-1.5",
-        large ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-2" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-3",
+        large
+          ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-2"
+          : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-3",
         className,
       )}
     >

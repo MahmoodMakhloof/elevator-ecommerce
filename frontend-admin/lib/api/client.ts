@@ -1788,6 +1788,10 @@ class ApiClient {
   async updateCabinModel(id: string, data: any) {
     return (await this.client.patch(`/admin/cabin/models/${id}`, data)).data;
   }
+  /** Turn a customer/admin share link from the studio into a reference design. */
+  async createCabinModelFromShared(token: string, data: { code: string; name: string; nameAr?: string; styleCode?: string; isFeatured?: boolean }) {
+    return (await this.client.post(`/admin/cabin/models/from-shared/${token}`, data)).data;
+  }
   async deleteCabinModel(id: string) {
     return (await this.client.delete(`/admin/cabin/models/${id}`)).data;
   }

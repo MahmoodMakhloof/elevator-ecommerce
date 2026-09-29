@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -9,9 +9,14 @@ import {
   DEFAULT_DOOR_WIDTH,
   useCabinDesignStore,
 } from "@/lib/store/cabinDesign.store";
+import { brandedSnapshot } from "@/lib/cabin/export/brand-canvas";
 import { materialAppearance } from "@/lib/cabin/materials";
-import { pickBySlot } from "@/lib/cabin/slots";
+import { ceilingMaskCanvas, whenProceduralReady } from "@/lib/cabin/materials-gen/browser";
+import { specHash } from "@/lib/cabin/materials-gen";
+import { groupForSlot, pickBySlot } from "@/lib/cabin/slots";
+import { handrailRuns, type CabinLayout } from "@/lib/cabin/layout";
 import {
+  cabinCarriesDoorLeaves,
   COP_WIDTH_MM,
   findDoorSlot,
   wallLengthMm,
@@ -22,7 +27,7 @@ import {
   type DoorPlacement,
   type WallId,
 } from "@/lib/cabin/geometry";
-import type { CabinCatalog, CabinOption } from "@/lib/cabin/types";
+import type { CabinCatalog, CabinOption, ElevatorType } from "@/lib/cabin/types";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +50,7 @@ const CEILING_T = 0.06;
 const FLOOR_T = 0.08;
 const EXPLODE = 0.55;
 const TEXTURE_TILE_M = 2.4;
-const SNAPSHOT_BACKGROUND = 0xf4f5f7;
+const SNAPSHOT_BACKGROUND = "#f4f5f7";
 
 type Frame = { position: THREE.Vector3; rotation: number; flip: boolean };
 
@@ -104,6 +109,18 @@ function whenTextureReady(url: string, onReady: (texture: THREE.Texture) => void
   whenTextureReady(url, onReady);
 }
 
+/** A three.js texture over a generated canvas, shared through the same cache as photos. */
+function canvasTexture(key: string, canvas: HTMLCanvasElement, color: boolean): THREE.Texture {
+  const hit = textureCache.get(key);
+  if (hit) return hit;
+  const texture = new THREE.CanvasTexture(canvas);
+  if (color) texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  textureCache.set(key, texture);
+  return texture;
+}
+
 /** Box whose UVs are in world units, so grain and veins keep their scale on any panel size. */
 function worldBox(sx: number, sy: number, sz: number, tile = TEXTURE_TILE_M) {
   const geometry = new THREE.BoxGeometry(sx, sy, sz);
@@ -127,7 +144,8 @@ export type Cabin3DSelection =
 export interface Cabin3DHandle {
   /** The current view as a PNG data URL, optionally at a fixed pixel size; null when 3D is unavailable. */
   /** `solid` (default true) captures every wall solid, as if x-ray were off. */
-  snapshot: (opts?: { width?: number; height?: number; solid?: boolean }) => string | null;
+  /** `brand` (default true) adds the Montra backdrop wordmark and corner lockup (see lib/cabin/export/brand). */
+  snapshot: (opts?: { width?: number; height?: number; solid?: boolean; brand?: boolean }) => string | null;
 }
 
 export interface Cabin3DViewProps {
@@ -171,6 +189,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
   const cop = useCabinDesignStore((s) => s.cop);
+  const elevatorType = useCabinDesignStore((s) => s.elevatorType);
+  const rawLayout = useCabinDesignStore((s) => s.layout);
+  // The placement in force (the customer's, or Montra's recommendation), which
+  // follows doors, panel and chosen fixtures — recomputed only when they change.
+  const layout = useMemo(
+    () => useCabinDesignStore.getState().effectiveLayout(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawLayout, dimensions, doors, cop, selections, catalog],
+  );
   const [exploded, setExploded] = useState(false);
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
@@ -184,6 +211,10 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   }, [failed]);
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const snapshotLocale = useRef(locale);
+  useEffect(() => {
+    snapshotLocale.current = locale;
+  }, [locale]);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
   const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact });
@@ -204,8 +235,11 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const clearColor = renderer.getClearColor(new THREE.Color());
       const clearAlpha = renderer.getClearAlpha();
       try {
+        const branded = opts?.brand ?? true;
         // An exported image needs an opaque backdrop: the live canvas is transparent.
-        renderer.setClearColor(SNAPSHOT_BACKGROUND, 1);
+        // Branded, the render stays transparent and the backdrop (with the faint
+        // MONTRA behind the cabin) is composed under it.
+        renderer.setClearColor(SNAPSHOT_BACKGROUND, branded ? 0 : 1);
         if (opts?.solid ?? true)
           // Every wall solid for the capture; the next draw re-applies x-ray.
           for (const wall of WALLS)
@@ -224,7 +258,12 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
         // Render and read back in one call stack: the drawing buffer is still
         // intact, so preserveDrawingBuffer is not needed and an idle loop is fine.
         renderer.render(scene, camera);
-        return renderer.domElement.toDataURL("image/png");
+        if (!branded) return renderer.domElement.toDataURL("image/png");
+        return brandedSnapshot(renderer.domElement, {
+          background: SNAPSHOT_BACKGROUND,
+          locale: snapshotLocale.current === "ar" ? "ar" : "en",
+          fontFamily: getComputedStyle(document.body).fontFamily,
+        });
       } catch {
         return null;
       } finally {
@@ -629,14 +668,14 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
-    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop);
+    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout);
     const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
     if (key !== lastDims.current) {
       s.fit(lastDims.current !== "");
       lastDims.current = key;
     }
     s.requestRender();
-  }, [dimensions, doors, catalog, selections, selectedDoorId, cop]);
+  }, [dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout]);
 
   /* ------------------------------------------------------ exploded view */
   useEffect(() => {
@@ -852,6 +891,8 @@ function buildCabin(
   selections: Record<string, string[]>,
   selectedDoorId: string | null,
   cop: CopPlacement | null,
+  elevatorType: ElevatorType,
+  layout: CabinLayout,
 ) {
   const w = dimensions.widthMm / 1000,
     d = dimensions.depthMm / 1000,
@@ -882,6 +923,8 @@ function buildCabin(
         ...tweak,
       });
       m.userData.fades = [];
+      // Real-world size of one texture repeat; `box` reads it for the UVs.
+      if (look.tileMm) m.userData.tileM = look.tileMm / 1000;
       if (look.texture)
         whenTextureReady(look.texture, (texture) => {
           // Binding a texture before it decodes would paint the panel black.
@@ -891,6 +934,30 @@ function buildCabin(
           }
           s.requestRender();
         });
+      else if (look.procedural) {
+        const spec = look.procedural;
+        // Generated off the critical path: the flat colour shows until it is ready.
+        whenProceduralReady(spec, 512, ({ canvas, generated }) => {
+          // Safe after an unmount: the cache outlives the studio and
+          // requestRender is a no-op once it is disposed.
+          const texture = canvasTexture(`proc:${specHash(spec)}`, canvas, true);
+          for (const target of [m, ...(m.userData.fades as THREE.Material[])]) {
+            const t = target as THREE.MeshStandardMaterial;
+            const faded = t !== m;
+            t.map = texture;
+            t.color.set("#ffffff");
+            t.metalness = tweak?.metalness ?? generated.metalness;
+            t.roughness = tweak?.roughness ?? generated.roughness;
+            if (!faded && generated.transparent !== undefined) {
+              t.transparent = true;
+              t.opacity = generated.transparent;
+              t.depthWrite = false;
+            }
+            t.needsUpdate = true;
+          }
+          s.requestRender();
+        });
+      }
       return m;
     });
   };
@@ -914,7 +981,7 @@ function buildCabin(
     material: THREE.Material,
     userData: Record<string, unknown> = {},
   ) => {
-    const tile = material === floor ? 0.9 : TEXTURE_TILE_M;
+    const tile = (material.userData.tileM as number | undefined) ?? (material === floor ? 0.9 : TEXTURE_TILE_M);
     const mesh = new THREE.Mesh(worldBox(sx, sy, sz, tile), material);
     mesh.position.set(x, y, z);
     Object.assign(mesh.userData, userData);
@@ -952,6 +1019,34 @@ function buildCabin(
   box(ceilingGroup, [w, 0.012, d], [0, h - 0.006, 0], ceiling);
   const underside = h - 0.02;
   const ceilingCode = ceilingOption?.code ?? "";
+  // A perforated design: a cut panel hung under the roof, lit (or dark) behind.
+  const perforation = materialAppearance(ceilingOption).ceilingPattern;
+  const mask = perforation ? ceilingMaskCanvas(perforation.id, 512) : null;
+  if (perforation && mask) {
+    const pw = w * 0.9;
+    const pd = d * 0.9;
+    const alpha = canvasTexture(`mask:${perforation.id}`, mask, false);
+    alpha.wrapS = alpha.wrapT = THREE.ClampToEdgeWrapping;
+    const panelMat = s.material(`perforated:${perforation.id}:${ceiling.uuid}`, () => {
+      const m = ceiling.clone();
+      m.userData = {};
+      m.alphaMap = alpha;
+      m.alphaTest = 0.5;
+      m.side = THREE.DoubleSide;
+      return m;
+    });
+    const behind = perforation.lit
+      ? glow
+      : plain("ceiling-void", { color: "#1d2024", metalness: 0, roughness: 1 });
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), panelMat);
+    panel.rotation.x = Math.PI / 2; // faces down into the car
+    panel.position.set(0, h - 0.03, 0);
+    ceilingGroup.add(panel);
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.98, pd * 0.98), behind);
+    light.rotation.x = Math.PI / 2;
+    light.position.set(0, h - 0.018, 0);
+    ceilingGroup.add(light);
+  }
   const lightCode = pick("LIGHTING")?.code ?? "";
   if (ceilingCode === "WOODEN_SLAT")
     for (let i = 0, n = Math.max(5, Math.round(w / 0.16)); i < n; i++)
@@ -976,13 +1071,13 @@ function buildCabin(
       }
   }
   ceilingGroup.traverse((obj) => (obj.userData.surface = "CEILING"));
-  const lit = /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
+  const lit = !!perforation?.lit || /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
   s.interiorLight.position.set(0, h - 0.15, 0);
   s.interiorLight.intensity = lit ? 4 : 2;
   s.interiorLight.distance = Math.max(w, d, h) * 1.6;
 
   /* walls — with real openings where the doors are */
-  const doorWalls = new Set(doors.map((door) => door.wall));
+  const leaves = cabinCarriesDoorLeaves(elevatorType);
   for (const wallId of WALLS) {
     const length = wallLengthMm(wallId, dimensions) / 1000;
     const frame = wallFrame(wallId, w, d);
@@ -1027,8 +1122,9 @@ function buildCabin(
       // Skirting gives the finish a readable scale; it stops at the doorways.
       const a = Math.max(from, 0),
         b = Math.min(to, length);
-      if (bottom === 0 && b - a > 0.01)
-        solid(box(holder, [b - a, 0.06, 0.012], [(a + b) / 2, 0.03, -0.006], trim, { wall: wallId }));
+      const skirt = layout.skirtingMm / 1000;
+      if (bottom === 0 && b - a > 0.01 && skirt > 0.005)
+        solid(box(holder, [b - a, skirt, 0.012], [(a + b) / 2, skirt / 2, -0.006], trim, { wall: wallId }));
     };
     for (const o of openings) {
       piece(cursor, o.start, 0, h);
@@ -1049,6 +1145,11 @@ function buildCabin(
       outline(box(holder, [o.width, jamb, WALL_T + 0.03], [o.start + o.width / 2, o.height + jamb / 2, WALL_T / 2], frameMat, tag));
       // Sill: the steel threshold that reads as "a way through" from any angle.
       box(holder, [o.width + jamb * 2, 0.012, WALL_T + 0.1], [o.start + o.width / 2, 0.006, WALL_T / 2], selected ? selectedFrame : trim, tag);
+
+      // Only a HOME car carries its own leaves. Passenger, bed and freight cars
+      // are an opening — jamb frame + sill — and their leaves are the landing
+      // door's, which isn't part of the cabin.
+      if (!leaves) continue;
 
       // Leaves parked open inside the cabin, so the opening stays clear.
       const opening: DoorOpening =
@@ -1104,15 +1205,12 @@ function buildCabin(
 
   /* control panel — where the customer put it, in the type they picked */
   const panelOption = pick("COP");
-  /** The panel's span along its wall, in that wall's frame (metres). */
-  let copSpan: { wall: WallId; from: number; to: number } | null = null;
   if (cop) {
     const holder = s.parts.get(cop.wall)!.group.userData.frame as THREE.Group;
     const length = wallLengthMm(cop.wall, dimensions) / 1000;
     const opening = COP_WIDTH_MM / 1000;
     const start = cop.offsetMm / 1000;
     const from = s.parts.get(cop.wall)!.group.userData.flip ? length - start - opening : start;
-    copSpan = { wall: cop.wall, from, to: from + opening };
     buildControlPanel(holder, from + opening / 2, h, panelOption?.code ?? "", {
       box: (parent, size, position, material) => box(parent, size, position, material, { surface: "COP" }),
       steel: finish(panelOption ?? ({ code: "STAINLESS" } as CabinOption), { roughness: 0.28 }),
@@ -1122,52 +1220,60 @@ function buildCabin(
     });
   }
 
-  /* fixtures go on the first wall without a door */
+  /* fixtures — where the layout puts them (see lib/cabin/layout.ts) */
   const handrail = pick("HANDRAIL");
-  const railWall = (["BACK", "LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x));
-  if (handrail && railWall) {
-    const holder = s.parts.get(railWall)!.group.userData.frame as THREE.Group;
-    const length = wallLengthMm(railWall, dimensions) / 1000;
+  const mirror = pick("MIRROR");
+  const layoutCtx = { dimensions, doors, cop, hasMirror: !!mirror, hasHandrail: !!handrail };
+  /** A span along a wall in plan convention (mm from the start corner) → that wall's 3D frame (m). */
+  const onWall = (wall: WallId, fromMm: number, widthMm: number) => {
+    const length = wallLengthMm(wall, dimensions) / 1000;
+    const start = fromMm / 1000;
+    const width = widthMm / 1000;
+    const from = s.parts.get(wall)!.group.userData.flip ? length - start - width : start;
+    return { holder: s.parts.get(wall)!.group.userData.frame as THREE.Group, from, width };
+  };
+  const fixture = (mesh: THREE.Mesh, mat: THREE.MeshStandardMaterial, opacity?: number) => {
+    mesh.userData.solid = mat;
+    mesh.userData.faded = fadedOf(mat, opacity);
+    return mesh;
+  };
+
+  if (handrail) {
     const mat = finish(handrail, { roughness: 0.25 });
     const flat = handrail.code === "FLAT_STAINLESS";
-    // The rail stops short of a panel on the same wall rather than running through it.
-    let [railFrom, railTo] = [length * 0.11, length * 0.89];
-    if (copSpan?.wall === railWall && copSpan.to > railFrom && copSpan.from < railTo) {
-      const left = copSpan.from - 0.08 - railFrom;
-      const right = railTo - (copSpan.to + 0.08);
-      if (left >= right) railTo = railFrom + Math.max(left, 0);
-      else railFrom = railTo - Math.max(right, 0);
-    }
-    const railLength = railTo - railFrom;
-    if (railLength > 0.25) {
-      const rail = box(holder, [railLength, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [(railFrom + railTo) / 2, 0.9, -0.06], mat);
-      rail.userData.solid = mat;
-      rail.userData.faded = fadedOf(mat);
-      for (const x of [railFrom + railLength * 0.05, railTo - railLength * 0.05]) {
-        const bracket = box(holder, [0.02, 0.02, 0.05], [x, 0.9, -0.03], trim);
-        bracket.userData.solid = trim;
-        bracket.userData.faded = fadedOf(trim);
+    const y = layout.handrail.heightMm / 1000;
+    for (const wall of layout.handrail.walls) {
+      for (const [a, b] of handrailRuns(wall, layout, layoutCtx)) {
+        const { holder, from, width } = onWall(wall, a, b - a);
+        fixture(box(holder, [width, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [from + width / 2, y, -0.06], mat), mat);
+        for (const x of [from + width * 0.05, from + width * 0.95])
+          fixture(box(holder, [0.02, 0.02, 0.05], [x, y, -0.03], trim), trim);
       }
     }
   }
-  const mirror = pick("MIRROR");
-  if (mirror) {
-    const mirrorWall: WallId | undefined =
-      mirror.code === "SIDE_WALL"
-        ? (["LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x))
-        : doorWalls.has("BACK")
-          ? undefined
-          : "BACK";
-    if (mirrorWall) {
-      const holder = s.parts.get(mirrorWall)!.group.userData.frame as THREE.Group;
-      const length = wallLengthMm(mirrorWall, dimensions) / 1000;
-      const glassMat = plain("mirror", { color: "#dfe7ee", metalness: 1, roughness: 0.04, envMapIntensity: 1.4 });
-      const full = mirror.code === "FULL_BACK_WALL";
-      const mh = full ? h * 0.8 : h * 0.42;
-      const m = box(holder, [length * (full ? 0.86 : 0.7), mh, 0.008], [length / 2, full ? h * 0.48 : h * 0.62, -0.006], glassMat);
-      m.userData.solid = glassMat;
-      m.userData.faded = fadedOf(glassMat);
-    }
+
+  const panel = layout.featurePanel;
+  if (panel) {
+    const wallGroup = groupForSlot(catalog, "WALL");
+    const panelOption = panel.optionId ? wallGroup?.options.find((o) => o.id === panel.optionId) : undefined;
+    // Without a chosen finish the panel is a darker tone of the wall, so it still reads as an accent.
+    const mat = panelOption ? finish(panelOption) : plain("feature-contrast", { color: "#3a3d42", metalness: 0.2, roughness: 0.45 });
+    const skirt = layout.skirtingMm / 1000;
+    const top = h - 0.02;
+    const { holder, from, width } = onWall(panel.wall, panel.offsetMm, panel.widthMm);
+    fixture(box(holder, [width, top - skirt, 0.016], [from + width / 2, skirt + (top - skirt) / 2, -0.014], mat), mat);
+    if (panel.led)
+      for (const x of [from + 0.008, from + width - 0.008])
+        box(holder, [0.012, top - skirt - 0.04, 0.02], [x, skirt + (top - skirt) / 2, -0.02], glow);
+  }
+
+  if (mirror && layout.mirror) {
+    const m = layout.mirror;
+    const glassMat = plain("mirror", { color: "#dfe7ee", metalness: 1, roughness: 0.04, envMapIntensity: 1.4 });
+    const { holder, from, width } = onWall(m.wall, m.offsetMm, m.widthMm);
+    const bottom = m.bottomMm / 1000;
+    const height = Math.min(m.heightMm / 1000, h - bottom - 0.02);
+    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat), glassMat);
   }
 
   s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);

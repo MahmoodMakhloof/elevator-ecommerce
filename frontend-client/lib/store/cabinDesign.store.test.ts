@@ -658,3 +658,78 @@ describe("design epoch and edited flag (task 14 fix)", () => {
     expect(store.getState().edited).toBe(false);
   });
 });
+
+describe("fixtures layout", () => {
+  const withMirror = () =>
+    store.setState({
+      catalog: {
+        groups: [
+          { id: "m", code: "MIRROR", name: "Mirror", renderSlot: "MIRROR", selectionMode: "SINGLE", isRequired: false, pricingBasis: "FLAT", sortOrder: 0, options: [{ id: "half", groupId: "m", code: "HALF", name: "Half", sortOrder: 0 }] },
+          { id: "h", code: "HANDRAIL", name: "Handrail", renderSlot: "HANDRAIL", selectionMode: "SINGLE", isRequired: false, pricingBasis: "FLAT", sortOrder: 1, options: [{ id: "round", groupId: "h", code: "ROUND", name: "Round", sortOrder: 0 }] },
+        ],
+      } as never,
+      selections: { m: ["half"], h: ["round"] },
+    });
+
+  it("follows Montra's recommendation until the customer places something", () => {
+    withMirror();
+    const s = store.getState();
+    expect(s.layout).toBeNull();
+    expect(s.effectiveLayout().handrail.walls).toEqual(["BACK"]);
+    expect(s.effectiveLayout().mirror?.wall).toBe("BACK");
+    expect(s.buildInput().layout).toBeNull();
+  });
+
+  it("stores a placement as one undo step and sends it with the design", () => {
+    withMirror();
+    store.getState().setLayout({ handrail: { walls: ["LEFT", "RIGHT"], heightMm: 950 } });
+    expect(store.getState().layout?.handrail).toEqual({ walls: ["LEFT", "RIGHT"], heightMm: 950 });
+    expect(store.getState().buildInput().layout?.handrail.walls).toEqual(["LEFT", "RIGHT"]);
+    store.getState().undo();
+    expect(store.getState().layout).toBeNull();
+  });
+
+  it("reports issues with fixes, and applying a fix clears them", () => {
+    withMirror();
+    store.getState().setLayout({ mirror: { wall: "FRONT", offsetMm: 0, widthMm: 900, bottomMm: 1000, heightMm: 900 } });
+    const issue = store.getState().layoutIssues().find((i) => i.code === "MIRROR_OVER_DOOR");
+    expect(issue?.fix).toBeTruthy();
+    store.getState().setLayout(issue!.fix!);
+    expect(store.getState().layoutIssues().filter((i) => i.level === "error")).toEqual([]);
+  });
+
+  it("places a mirror or handrail chosen after the layout was edited, and hides unchosen ones", () => {
+    withMirror();
+    store.setState({ selections: {} });
+    store.getState().setLayout({ skirtingMm: 150 });
+    expect(store.getState().effectiveLayout().mirror).toBeNull();
+    expect(store.getState().effectiveLayout().handrail.walls).toEqual([]);
+    store.setState({ selections: { m: ["half"], h: ["round"] } });
+    expect(store.getState().effectiveLayout().mirror?.wall).toBe("BACK");
+    expect(store.getState().effectiveLayout().handrail.walls).toEqual(["BACK"]);
+    expect(store.getState().effectiveLayout().skirtingMm).toBe(150);
+  });
+
+  it("keeps a re-seated mirror inside the DTO bounds on a cramped wall", () => {
+    withMirror();
+    store.getState().setLayout({ skirtingMm: 150 });
+    store.getState().setDimensions({ widthMm: 800, depthMm: 800, heightMm: 2000 });
+    const mirror = store.getState().effectiveLayout().mirror;
+    if (mirror) {
+      expect(mirror.widthMm).toBeGreaterThanOrEqual(200);
+      expect(mirror.heightMm).toBeGreaterThanOrEqual(200);
+    }
+  });
+
+  it("goes back to the recommendation on a new lift type or resetLayout", () => {
+    withMirror();
+    store.getState().setLayout({ skirtingMm: 150 });
+    store.getState().resetLayout();
+    expect(store.getState().layout).toBeNull();
+    // Sent as an explicit null so saving clears a previously saved placement.
+    expect(store.getState().buildInput()).toHaveProperty("layout", null);
+    store.getState().setLayout({ skirtingMm: 150 });
+    store.getState().setElevatorType("BED");
+    expect(store.getState().layout).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import {
+  cabinCarriesDoorLeaves,
   fitScale,
   doorSegmentPlan,
   pointerToOffsetMm,
@@ -15,12 +16,15 @@ import {
   type WallId,
 } from "@/lib/cabin/geometry";
 import { doorSymbol, type Prim } from "@/lib/cabin/drawings";
+import type { ElevatorType } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 
 const VB = 400; // viewBox size
 const MARGIN = 60;
 
 interface Props {
+  /** Only a HOME car carries its own door leaves; other types show the opening only. */
+  elevatorType: ElevatorType;
   dimensions: Dimensions;
   doors: DoorPlacement[];
   /** The control panel, drawn as a plate on the inside face of its wall. */
@@ -89,6 +93,7 @@ function svgPoint(evt: React.PointerEvent, svg: SVGSVGElement) {
 }
 
 export function CabinPlanView({
+  elevatorType,
   dimensions,
   doors,
   cop,
@@ -103,6 +108,7 @@ export function CabinPlanView({
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const g = fitScale(dimensions.widthMm, dimensions.depthMm, VB, VB, MARGIN);
+  const leaves = cabinCarriesDoorLeaves(elevatorType);
 
   const handleSurfaceClick = (evt: React.PointerEvent) => {
     if (!addMode || readOnly || !svgRef.current) return;
@@ -307,10 +313,12 @@ export function CabinPlanView({
                 strokeLinecap="round"
               />
             ))}
-            {/* leaf symbol for the opening type — the same prims as the CAD plan */}
-            {doorSymbol(door, dimensions).map((p, i) => (
-              <PlanPrim key={i} p={p} g={g} d={dimensions} className={tone} />
-            ))}
+            {/* leaf symbol for the opening type — the same prims as the CAD plan.
+                A landing-door car (not HOME) is an opening only: no leaves. */}
+            {leaves &&
+              doorSymbol(door, dimensions).map((p, i) => (
+                <PlanPrim key={i} p={p} g={g} d={dimensions} className={tone} />
+              ))}
             <circle
               cx={mid.x + inward[0] * 12}
               cy={mid.y + inward[1] * 12}

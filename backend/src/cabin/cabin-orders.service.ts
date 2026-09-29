@@ -173,6 +173,8 @@ export class CabinOrdersService {
       copPlacement:
         (design as any).copPlacement ??
         defaultCopPlacement((design.doorPlacements as any) ?? [], design),
+      // Fixture placement as the customer set it; null = Montra's standard placement.
+      layout: (design as any).layout ?? null,
       lines: quote.lines,
       baseAmount: quote.baseAmount,
       commissionRate: quote.commissionRate,

@@ -7,6 +7,7 @@ import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3D
 import { CabinPlanView } from "@/components/cabin/CabinPlanView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { Button } from "@/components/ui/button";
+import { StudioBrandBadge } from "./StudioBrandBadge";
 import { elevationSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
@@ -72,6 +73,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
   const setPlacing = useStudioUiStore((s) => s.setPlacingDoor);
 
+  const elevatorType = useCabinDesignStore((s) => s.elevatorType);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
   const cop = useCabinDesignStore((s) => s.cop);
@@ -84,9 +86,21 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
 
   const doorWidth = useCabinDesignStore((s) => s.profile().defaults.doorWidthMm);
 
+  const rawLayout = useCabinDesignStore((s) => s.layout);
+  const selections = useCabinDesignStore((s) => s.selections);
+  const catalog = useCabinDesignStore((s) => s.catalog);
   const drawingInput = useMemo(
-    () => ({ dimensions, doors, cop, copWidthMm: COP_WIDTH_MM }),
-    [dimensions, doors, cop],
+    () => ({
+      elevatorType,
+      dimensions,
+      doors,
+      cop,
+      copWidthMm: COP_WIDTH_MM,
+      layout: useCabinDesignStore.getState().drawnLayout(),
+    }),
+    // The layout follows all of these, so they are its dependencies too.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [elevatorType, dimensions, doors, cop, rawLayout, selections, catalog],
   );
   const front = useMemo(() => elevationSheet(drawingInput, "FRONT"), [drawingInput]);
   const side = useMemo(() => elevationSheet(drawingInput, "LEFT"), [drawingInput]);
@@ -138,6 +152,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
   const plan = (
     <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16 [&>svg]:h-full [&>svg]:max-h-none [&>svg]:w-full">
       <CabinPlanView
+        elevatorType={elevatorType}
         dimensions={dimensions}
         doors={doors}
         cop={cop}
@@ -188,6 +203,9 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
           </div>
         )}
       </div>
+
+      {/* Montra badge: screenshots of the studio and of shared designs carry the name. */}
+      <StudioBrandBadge />
 
       {/* view tabs */}
       <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">

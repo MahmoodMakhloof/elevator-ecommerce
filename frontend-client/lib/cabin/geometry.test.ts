@@ -10,6 +10,7 @@ import {
   copFitsOn,
   defaultCopPlacement,
   fitCop,
+  cabinCarriesDoorLeaves,
   type DoorPlacement,
 } from "./geometry";
 
@@ -89,5 +90,17 @@ describe("control panel placement", () => {
 
   it("has no spot without a door", () => {
     expect(fitCop(null, [], cabin)).toBeNull();
+  });
+});
+
+describe("cabinCarriesDoorLeaves", () => {
+  it("only a HOME car carries its own door leaves; the rest get landing doors", () => {
+    expect(cabinCarriesDoorLeaves("HOME")).toBe(true);
+    for (const t of ["PASSENGER", "BED", "FREIGHT"] as const) expect(cabinCarriesDoorLeaves(t)).toBe(false);
+  });
+
+  it("an unknown type reads as PASSENGER (no leaves)", () => {
+    expect(cabinCarriesDoorLeaves(undefined)).toBe(false);
+    expect(cabinCarriesDoorLeaves(null)).toBe(false);
   });
 });

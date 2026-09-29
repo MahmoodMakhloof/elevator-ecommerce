@@ -83,3 +83,42 @@ describe("legacyAppearance", () => {
     );
   });
 });
+
+describe("appearanceOf — generated materials", () => {
+  const opt = (specs: Record<string, unknown>) => ({ id: "1", groupId: "g", code: "X", name: "X", sortOrder: 0, specs });
+
+  it("uses a valid procedural spec and defaults its tile to the family's real scale", () => {
+    const a = appearanceOf(opt({ colorHex: "#eeeeee", category: "STONE", procedural: { family: "MARBLE", seed: 3 } }));
+    expect(a.procedural?.family).toBe("MARBLE");
+    expect(a.procedural?.seed).toBe(3);
+    expect(a.tileMm).toBe(1200);
+    expect(a.category).toBe("STONE");
+    expect(a.texture).toBeUndefined();
+  });
+
+  it("lets an uploaded photo win over the generated material", () => {
+    const a = appearanceOf(opt({ textureUrl: "/uploads/x.webp", procedural: { family: "WOOD" }, tileMm: 900 }));
+    expect(a.texture).toBe("/uploads/x.webp");
+    expect(a.procedural).toBeUndefined();
+    expect(a.tileMm).toBe(900);
+  });
+
+  it("drops a malformed procedural spec, category, pattern and clamps the tile", () => {
+    const a = appearanceOf(
+      opt({ colorHex: "#111111", procedural: { family: "PLUTONIUM" }, category: "LAVA", ceilingPattern: { id: "NOPE" }, tileMm: 1e9 }),
+    );
+    expect(a.procedural).toBeUndefined();
+    expect(a.category).toBeUndefined();
+    expect(a.ceilingPattern).toBeUndefined();
+    expect(a.tileMm).toBe(6000);
+  });
+
+  it("reads a ceiling pattern, backlit unless told otherwise", () => {
+    expect(appearanceOf(opt({ ceilingPattern: { id: "STAR_8" } })).ceilingPattern).toEqual({ id: "STAR_8", lit: true });
+    expect(appearanceOf(opt({ ceilingPattern: { id: "DOTS", lit: false } })).ceilingPattern).toEqual({ id: "DOTS", lit: false });
+  });
+
+  it("keeps only string tags", () => {
+    expect(appearanceOf(opt({ colorHex: "#222222", tags: ["warm", 3, "veined"] })).tags).toEqual(["warm", "veined"]);
+  });
+});

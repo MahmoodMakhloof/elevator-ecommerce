@@ -17,6 +17,7 @@ export type StudioTool =
   | "floor"
   | "cop"
   | "accessories"
+  | "layout"
   | "engineering";
 export type StudioView = "3d" | "plan" | "front" | "side" | "split";
 export type StudioMode = "simple" | "pro";
@@ -31,12 +32,18 @@ export interface StudioUiState {
   view: StudioView;
   /** Whether the customer has seen the first-visit tour. */
   onboarded: boolean;
+  /**
+   * The start screen is skipped for this visit only (a `?tool=` deep link).
+   * Never persisted, so the visitor still sees it on a plain next visit.
+   */
+  startDismissed: boolean;
   /** The next click on a wall (3D or plan) places a door. Never persisted. */
   placingDoor: boolean;
   setMode: (m: StudioMode) => void;
   setTool: (t: StudioTool) => void;
   setView: (v: StudioView) => void;
   setOnboarded: (v: boolean) => void;
+  setStartDismissed: (v: boolean) => void;
   setPlacingDoor: (v: boolean) => void;
 }
 
@@ -47,6 +54,7 @@ export const useStudioUiStore = create<StudioUiState>()(
       tool: "references",
       view: "3d",
       onboarded: false,
+      startDismissed: false,
       placingDoor: false,
       setMode: (mode) =>
         set((s) => ({
@@ -64,6 +72,7 @@ export const useStudioUiStore = create<StudioUiState>()(
       setTool: (tool) => set((s) => ({ tool, placingDoor: tool === "doors" && s.placingDoor })),
       setView: (view) => set({ view }),
       setOnboarded: (onboarded) => set({ onboarded }),
+      setStartDismissed: (startDismissed) => set({ startDismissed }),
       setPlacingDoor: (placingDoor) => set({ placingDoor }),
     }),
     {

@@ -1,4 +1,11 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { designProblem, profileFor } from './elevator-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { toNumber } from '../common/money.util';
 import {
@@ -8,6 +15,7 @@ import {
   UpdateCabinOptionDto,
   CreateCabinModelDto,
   UpdateCabinModelDto,
+  CreateModelFromSharedDto,
   SaveOptionPricesDto,
 } from './dto/cabin-standard-catalog.dto';
 
@@ -63,7 +71,14 @@ export class CabinStandardCatalogService {
 
   listGroups() {
     return this.prisma.cabinOptionGroup.findMany({
-      include: { options: { orderBy: { sortOrder: 'asc' } } },
+      // The count of factories offering each option lets the admin spot finishes
+      // no one prices yet (a customer who picks one could not get a quote).
+      include: {
+        options: {
+          orderBy: { sortOrder: 'asc' },
+          include: { _count: { select: { manufacturerPrices: { where: { isOffered: true } } } } },
+        },
+      },
       orderBy: { sortOrder: 'asc' },
     });
   }
@@ -201,6 +216,62 @@ export class CabinStandardCatalogService {
         },
         include: { modelOptions: { include: { option: true } } },
       });
+    });
+  }
+
+  /**
+   * A reference design copied from a shared studio design. Nothing about who
+   * drew it is copied — only the cabin: type, size, doors, control panel, load
+   * and finishes. Validated against its lift type like any quote.
+   */
+  async createModelFromShared(token: string, dto: CreateModelFromSharedDto) {
+    if (!/^[A-Za-z0-9_-]{22}$/.test(token)) throw new NotFoundException('Shared design not found');
+    const design = await this.prisma.cabinDesign.findUnique({
+      where: { shareToken: token },
+      include: { selections: true },
+    });
+    if (!design) throw new NotFoundException('Shared design not found');
+    const doors = (design.doorPlacements as any[]) ?? [];
+    const problem = designProblem({
+      elevatorType: design.elevatorType,
+      widthMm: design.widthMm,
+      depthMm: design.depthMm,
+      heightMm: design.heightMm,
+      doorPlacements: doors,
+    });
+    if (problem) throw new UnprocessableEntityException(problem);
+    if (await this.prisma.cabinModel.findUnique({ where: { code: dto.code } })) {
+      throw new ConflictException(`A reference design with code ${dto.code} already exists`);
+    }
+    const load = design.ratedLoadKg ?? profileFor(design.elevatorType).defaults.ratedLoadKg;
+    const optionIds = [...new Set(design.selections.map((s) => s.optionId))];
+    const maxSort = (await this.prisma.cabinModel.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? 0;
+    return this.prisma.cabinModel.create({
+      data: {
+        code: dto.code,
+        name: dto.name,
+        nameAr: dto.nameAr ?? null,
+        styleCode: dto.styleCode ?? null,
+        isFeatured: dto.isFeatured ?? false,
+        isActive: true,
+        sortOrder: maxSort + 1,
+        elevatorType: design.elevatorType,
+        widthMm: design.widthMm,
+        depthMm: design.depthMm,
+        heightMm: design.heightMm,
+        defaultDoorPlacements: doors.map(({ wall, offsetMm, widthMm, heightMm, opening }) => ({
+          wall,
+          offsetMm,
+          widthMm,
+          ...(heightMm != null && { heightMm }),
+          ...(opening && { opening }),
+        })) as any,
+        ratedLoadKg: load,
+        capacityKg: load,
+        personCount: Math.floor(load / 75),
+        modelOptions: { create: optionIds.map((optionId) => ({ optionId })) },
+      },
+      include: { modelOptions: true },
     });
   }
 

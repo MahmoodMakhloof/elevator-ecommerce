@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { MousePointerClick, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { doorRange, findDoorSlot, WALLS, wallLengthMm } from "@/lib/cabin/geometry";
+import { cabinCarriesDoorLeaves, doorRange, findDoorSlot, WALLS, wallLengthMm } from "@/lib/cabin/geometry";
 import { groupForSlot } from "@/lib/cabin/slots";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { DoorOpening, DoorPlacement, WallId } from "@/lib/cabin/types";
@@ -13,7 +13,7 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { OpeningGlyph } from "./OpeningGlyph";
-import { OptionSwatchGrid } from "./OptionSwatchGrid";
+import { MaterialBrowser } from "./MaterialBrowser";
 import {
   NumberField,
   OffsetSlider,
@@ -51,6 +51,8 @@ function useWallHasRoom() {
 function SimpleDoors() {
   const t = useStudioText();
   const profile = useCabinDesignStore((s) => s.profile());
+  // Not HOME: the opening type is the landing door's, not the cabin's.
+  const landing = !cabinCarriesDoorLeaves(useCabinDesignStore((s) => s.elevatorType));
   const doors = useCabinDesignStore((s) => s.doors);
   const setAllDoorOpenings = useCabinDesignStore((s) => s.setAllDoorOpenings);
   const addDoor = useCabinDesignStore((s) => s.addDoor);
@@ -69,10 +71,10 @@ function SimpleDoors() {
 
   return (
     <>
-      <PanelSection title={t("doors.opening")}>
+      <PanelSection title={t(landing ? "doors.landingType" : "doors.opening")}>
         <div
           role="radiogroup"
-          aria-label={t("doors.opening")}
+          aria-label={t(landing ? "doors.landingType" : "doors.opening")}
           onKeyDown={(e) =>
             rovingRadioKeyDown(e, profile.openings.length, currentIndex, (i) => setAllDoorOpenings(profile.openings[i]))
           }
@@ -104,6 +106,7 @@ function SimpleDoors() {
         <p className="text-xs leading-relaxed text-muted-foreground">
           {t(`openingHint.${current}`)} {doors.length > 1 && t("doors.appliesAll")}
         </p>
+        {landing && <p className="text-xs leading-relaxed text-muted-foreground">{t("doors.landingHint")}</p>}
       </PanelSection>
 
       {canThrough && (
@@ -257,6 +260,9 @@ function ProDoors() {
 
 function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
   const t = useStudioText();
+  const openingLabel = cabinCarriesDoorLeaves(useCabinDesignStore((s) => s.elevatorType))
+    ? "doors.openingShort"
+    : "doors.landingShort";
   const doors = useCabinDesignStore((s) => s.doors);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const profile = useCabinDesignStore((s) => s.profile());
@@ -358,12 +364,12 @@ function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
       </div>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-muted-foreground">{t("doors.openingShort")}</span>
+        <span className="mb-1 block text-xs font-medium text-muted-foreground">{t(openingLabel)}</span>
         <Select
           value={door.opening ?? profile.defaults.opening}
           onValueChange={(v) => setDoorOpening(door.id, v as DoorOpening)}
         >
-          <SelectTrigger aria-label={`${t("doors.openingShort")} · ${fill(t("doors.door"), { n })}`} className="h-9 px-3">
+          <SelectTrigger aria-label={`${t(openingLabel)} · ${fill(t("doors.door"), { n })}`} className="h-9 px-3">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -384,16 +390,23 @@ function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
 
 /* ------------------------------------------------------------ door finish */
 
-/** The DOOR slot's finish, so the door leaves can be restyled from the doors tool. */
+/**
+ * The DOOR slot's finish, restyled from the doors tool. On a HOME car it
+ * finishes the door leaves (the catalog's own group name); every other car
+ * has no leaves, so there it only finishes the jamb frame and says so.
+ */
 function DoorFinish() {
+  const t = useStudioText();
   const nameOf = useLocalizedName();
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const catalog = useCabinDesignStore((s) => s.catalog);
+  const leaves = cabinCarriesDoorLeaves(useCabinDesignStore((s) => s.elevatorType));
   const group = groupForSlot(catalog, "DOOR");
   if (!group || !group.options.length) return null;
+  const title = leaves ? nameOf(group) : t("doors.frameFinish");
   return (
-    <PanelSection title={nameOf(group)}>
-      <OptionSwatchGrid group={group} variant={pro ? "compact" : "large"} detail={pro} />
+    <PanelSection title={title}>
+      <MaterialBrowser group={group} label={title} variant={pro ? "compact" : "large"} detail={pro} />
     </PanelSection>
   );
 }

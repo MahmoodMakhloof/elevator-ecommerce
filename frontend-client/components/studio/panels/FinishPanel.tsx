@@ -4,7 +4,7 @@ import { groupForSlot } from "@/lib/cabin/slots";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
-import { OptionSwatchGrid } from "./OptionSwatchGrid";
+import { MaterialBrowser } from "./MaterialBrowser";
 import { PanelNote, PanelSection, useLocalizedName } from "./shared";
 import { SwatchSkeleton } from "./SwatchSkeleton";
 
@@ -22,7 +22,7 @@ export function FinishPanel({ slot }: { slot: "WALL" | "CEILING" | "FLOOR" }) {
 
   return (
     <PanelSection title={nameOf(group)} aside={!group.isRequired && <span className="text-[11px] text-muted-foreground">{t("swatch.optional")}</span>}>
-      <OptionSwatchGrid group={group} variant={pro ? "compact" : "large"} detail={pro} />
+      <MaterialBrowser group={group} variant={pro ? "compact" : "large"} detail={pro} />
     </PanelSection>
   );
 }

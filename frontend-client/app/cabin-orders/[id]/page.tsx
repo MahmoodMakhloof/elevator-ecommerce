@@ -53,6 +53,7 @@ export default function CabinOrderPage() {
   const snap = order?.configSnapshot ?? {};
   const summary: CabinSummaryData | null = order
     ? {
+        elevatorType: snap.elevatorType ?? "PASSENGER",
         dimensions: snap.dimensions ?? { widthMm: 0, depthMm: 0, heightMm: 0 },
         doors: ((snap.doorPlacements ?? []) as any[]).map((d, i) => ({ id: `d-${i}`, ...d })) as DoorPlacement[],
         cop: snap.copPlacement ?? null,

@@ -86,6 +86,7 @@ function currentPayload(locale: "ar" | "en", snapshot: string | null): PrintPayl
       dimensions: s.dimensions,
       doors: s.doors,
       cop: s.cop,
+      layout: s.drawnLayout(),
       selections: s.selections,
       catalog: s.catalog,
       profile: s.profile(),
@@ -144,7 +145,7 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
             downloadText(exportFilename(name, "dxf"), toDxf(sheet), "application/dxf");
           } else {
             const sheet = combinedSheet(drawingInputOf(p), { name, type: p.typeName, date });
-            downloadText(exportFilename(name, "svg"), toSvgString(sheet), "image/svg+xml");
+            downloadText(exportFilename(name, "svg"), toSvgString(sheet, { brand: { locale } }), "image/svg+xml");
           }
           done();
           return;

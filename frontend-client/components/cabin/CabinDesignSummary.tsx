@@ -1,8 +1,10 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
+import { finishGroupName } from "@/lib/cabin/finish-labels";
 import { swatchColor } from "@/lib/cabin/swatch";
 import type { CopPlacement, Dimensions, DoorPlacement } from "@/lib/cabin/geometry";
+import type { ElevatorType } from "@/lib/cabin/types";
 import { CabinPlanView } from "./CabinPlanView";
 import { CabinElevationView } from "./CabinElevationView";
 
@@ -30,6 +32,8 @@ export interface CabinSummaryRow {
 }
 
 export interface CabinSummaryData {
+  /** Decides whether the plan draws door leaves (HOME only). Omitted ⇒ PASSENGER. */
+  elevatorType?: ElevatorType;
   dimensions: Dimensions;
   doors: DoorPlacement[];
   /** Control panel position; null on designs made before it could be placed. */
@@ -70,6 +74,7 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
             {L("مسقط أفقي", "Top view")}
           </p>
           <CabinPlanView
+            elevatorType={data.elevatorType ?? "PASSENGER"}
             dimensions={data.dimensions}
             doors={data.doors}
             cop={data.cop}
@@ -123,7 +128,11 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
               className="flex items-center justify-between gap-3 px-3 py-2"
             >
               <dt className="text-xs text-muted-foreground">
-                {locale === "ar" && row.groupNameAr ? row.groupNameAr : row.groupName}
+                {finishGroupName(
+                  data.elevatorType,
+                  { code: row.groupCode, name: row.groupName, nameAr: row.groupNameAr },
+                  locale === "ar" ? "ar" : "en",
+                )}
               </dt>
               <dd className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <span

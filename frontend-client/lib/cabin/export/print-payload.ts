@@ -13,9 +13,11 @@
  * Customers never see manufacturers: the payload carries the quote's total and
  * currency only — never its lines — and no price at all for a shared preview.
  */
+import type { CabinLayout } from "../layout";
 import { evaluateDesign, type CheckLevel, type EngineeringSummary } from "../engineering";
+import { finishGroupName } from "../finish-labels";
 import { COP_WIDTH_MM, type CopPlacement, type DoorOpening, type WallId } from "../geometry";
-import type { StudioKey } from "../studio-i18n";
+import { doorOpeningLabel, type StudioKey } from "../studio-i18n";
 import type { CabinCatalog, CabinQuote, ElevatorType, ElevatorTypeProfile } from "../types";
 import type { DrawingInput } from "../drawings";
 
@@ -64,6 +66,8 @@ export interface PrintPayload {
   quote: { total: number; currency: string } | null;
   /** Opaque PNG data URL of the 3D view; null when there is none (or it didn't fit in storage). */
   snapshot: string | null;
+  /** Fixtures as drawn (handrails, mirror, feature panel, skirting); absent on older payloads. */
+  layout?: CabinLayout | null;
 }
 
 /** What `buildPrintPayload` reads — the studio store's relevant slice. */
@@ -81,6 +85,7 @@ export interface PrintSource {
   /** The quote is for an older design (in flight or failed): leave it off. */
   quoteStale: boolean;
   sharedPreview: boolean;
+  layout?: CabinLayout | null;
 }
 
 const pick = (locale: Locale, en: string, ar?: string | null) => (locale === "ar" && ar ? ar : en);
@@ -107,7 +112,7 @@ export function buildPrintPayload(
       if (!option) continue;
       optionIds.push(id);
       options.push({
-        group: pick(locale, group.name, group.nameAr),
+        group: finishGroupName(src.elevatorType, group, locale),
         option: pick(locale, option.name, option.nameAr),
         isCop: group.renderSlot === "COP" || (!group.renderSlot && group.code === "CONTROL_PANEL"),
       });
@@ -144,16 +149,19 @@ export function buildPrintPayload(
     engineering,
     quote: showPrice ? { total: src.quote!.total, currency: src.quote!.currency } : null,
     snapshot: opts.snapshot,
+    layout: src.layout ?? null,
   };
 }
 
 /** The drawings' input, rebuilt from a payload. */
 export function drawingInputOf(p: PrintPayload): DrawingInput {
   return {
+    elevatorType: p.elevatorType,
     dimensions: p.dimensions,
     doors: p.doors.map((d, i) => ({ id: `d${i}`, ...d })),
     cop: p.cop,
     copWidthMm: COP_WIDTH_MM,
+    layout: p.layout ?? null,
   };
 }
 
@@ -257,7 +265,7 @@ export function specRows(p: PrintPayload, t: T): SpecRow[] {
     rows.push({
       label: t("sheet.door").replace("{n}", String(i + 1)),
       value: [
-        `${t("sheet.doorWall").replace("{wall}", t(`wall.${d.wall}` as StudioKey))} · ${t(`opening.${d.opening}` as StudioKey)} · `,
+        `${t("sheet.doorWall").replace("{wall}", t(`wall.${d.wall}` as StudioKey))} · ${doorOpeningLabel(t, p.elevatorType, d.opening)} · `,
         { n: `${mm(d.widthMm)} × ${mm(d.heightMm)}` },
         ` ${t("unit.mm")} · ${t("sheet.offset")} `,
         { n: mm(d.offsetMm) },

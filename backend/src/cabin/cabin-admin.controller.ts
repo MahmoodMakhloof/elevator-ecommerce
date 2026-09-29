@@ -32,6 +32,7 @@ import {
   UpdateCabinOptionDto,
   CreateCabinModelDto,
   UpdateCabinModelDto,
+  CreateModelFromSharedDto,
   AdminAssignCabinOrderDto,
   CancelCabinOrderDto,
 } from './dto/cabin-standard-catalog.dto';
@@ -118,6 +119,15 @@ export class CabinAdminController {
   @ApiOperation({ summary: 'Create a standard cabin model (a preset customers start from)' })
   createModel(@Body() dto: CreateCabinModelDto) {
     return this.standardCatalog.createModel(dto);
+  }
+
+  @Post('models/from-shared/:token')
+  @ApiOperation({
+    summary: 'Create a reference design from a shared studio design link',
+    description: 'Copies the cabin (type, size, doors, load, finishes) — never who designed it.',
+  })
+  createModelFromShared(@Param('token') token: string, @Body() dto: CreateModelFromSharedDto) {
+    return this.standardCatalog.createModelFromShared(token, dto);
   }
 
   @Patch('models/:id')
