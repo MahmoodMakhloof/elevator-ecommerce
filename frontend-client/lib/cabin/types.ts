@@ -1,4 +1,5 @@
 import type { CopPlacement, Dimensions, DoorOpening, DoorPlacement, WallId } from './geometry';
+import type { CabinLayout } from './layout';
 
 export type { CopPlacement, Dimensions, DoorOpening, DoorPlacement, WallId };
 
@@ -82,6 +83,7 @@ export interface SharedCabinDesign {
   heightMm: number;
   doorPlacements: Array<Omit<DoorPlacement, 'id'>>;
   copPlacement: CopPlacement | null;
+  layout?: CabinLayout | null;
   modelId: string | null;
   optionIds: string[];
   updatedAt: string;
@@ -165,6 +167,7 @@ export interface CabinDesignInput {
   heightMm: number;
   doorPlacements: Array<Omit<DoorPlacement, 'id'> & { id?: string }>;
   copPlacement?: CopPlacement;
+  layout?: CabinLayout;
   optionIds: string[];
   modelId?: string;
   elevatorType?: ElevatorType;
@@ -205,6 +208,7 @@ export interface CabinDesign {
   heightMm: number;
   doorPlacements: DoorPlacement[];
   copPlacement?: CopPlacement | null;
+  layout?: CabinLayout | null;
   selections?: Array<{ groupId: string; optionId: string; option?: CabinOption }>;
   estimatedPrice: number;
   currency: string;

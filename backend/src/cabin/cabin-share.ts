@@ -14,6 +14,7 @@ export interface SharedDesignView {
   heightMm: number;
   doorPlacements: unknown;
   copPlacement: unknown;
+  layout: unknown;
   modelId: string | null;
   optionIds: string[];
   updatedAt: Date;
@@ -30,6 +31,7 @@ export function toSharedDesignView(d: any): SharedDesignView {
     heightMm: d.heightMm,
     doorPlacements: d.doorPlacements ?? [],
     copPlacement: d.copPlacement ?? null,
+    layout: d.layout ?? null,
     modelId: d.modelId ?? null,
     optionIds: (d.selections ?? []).map((s: { optionId: string }) => s.optionId),
     updatedAt: d.updatedAt,

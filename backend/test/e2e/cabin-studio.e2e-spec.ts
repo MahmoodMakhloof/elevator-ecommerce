@@ -178,6 +178,34 @@ describe('Cabin studio (e2e)', () => {
     await http().get(`${P}/cabin/shared/${s1.body.token}`).expect(404);
   });
 
+  it('saves the fixtures layout, shares it, and rejects a malformed one', async () => {
+    const layout = {
+      handrail: { walls: ['BACK', 'LEFT'], heightMm: 900 },
+      mirror: { wall: 'BACK', offsetMm: 200, widthMm: 700, bottomMm: 960, heightMm: 1000 },
+      featurePanel: { wall: 'LEFT', offsetMm: 300, widthMm: 600, optionId: null, led: true },
+      skirtingMm: 120,
+    };
+    const created = await http()
+      .post(`${P}/cabin/designs`)
+      .set(auth(customer))
+      .send({ ...validStandardDesignBody(catalog), layout })
+      .expect(201);
+    expect(created.body.layout).toEqual(layout);
+    const { body: share } = await http().post(`${P}/cabin/designs/${created.body.id}/share`).set(auth(customer)).expect(201);
+    const pub = await http().get(`${P}/cabin/shared/${share.token}`).expect(200);
+    expect(pub.body.layout).toEqual(layout);
+
+    await http().post(`${P}/cabin/quote`).send({ ...validStandardDesignBody(catalog), layout }).expect(201);
+    await http()
+      .post(`${P}/cabin/quote`)
+      .send({ ...validStandardDesignBody(catalog), layout: { ...layout, handrail: { walls: ['ROOF'], heightMm: 900 } } })
+      .expect(400);
+    await http()
+      .post(`${P}/cabin/quote`)
+      .send({ ...validStandardDesignBody(catalog), layout: { ...layout, skirtingMm: 900 } })
+      .expect(400);
+  });
+
   it('an admin turns a share link into a reference design; others cannot', async () => {
     const admin = await createActor(app, 'ADMIN');
     const body = { ...validStandardDesignBody(catalog), name: 'Lobby idea', elevatorType: 'PASSENGER', ratedLoadKg: 630 };

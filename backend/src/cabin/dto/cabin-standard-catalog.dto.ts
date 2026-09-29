@@ -206,6 +206,81 @@ export class CabinDoorPlacementDto {
   opening?: DoorOpening;
 }
 
+
+const LAYOUT_WALLS = ['FRONT', 'BACK', 'LEFT', 'RIGHT'];
+
+export class CabinHandrailLayoutDto {
+  @ApiProperty({ enum: LAYOUT_WALLS, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(4)
+  @IsIn(LAYOUT_WALLS, { each: true })
+  walls: string[];
+
+  @ApiProperty({ description: 'Height of the rail top from the floor (mm)' })
+  @Transform(roundMm)
+  @IsNumber()
+  @Min(600)
+  @Max(1300)
+  heightMm: number;
+}
+
+export class CabinMirrorLayoutDto {
+  @ApiProperty({ enum: LAYOUT_WALLS })
+  @IsIn(LAYOUT_WALLS)
+  wall: string;
+
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(0) @Max(6000) offsetMm: number;
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(200) @Max(6000) widthMm: number;
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(0) @Max(3500) bottomMm: number;
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(200) @Max(3500) heightMm: number;
+}
+
+export class CabinFeaturePanelLayoutDto {
+  @ApiProperty({ enum: LAYOUT_WALLS })
+  @IsIn(LAYOUT_WALLS)
+  wall: string;
+
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(0) @Max(6000) offsetMm: number;
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(200) @Max(6000) widthMm: number;
+
+  @ApiPropertyOptional({ description: 'A wall finish for the panel; null = a contrast of the walls' })
+  @IsOptional()
+  @IsUUID()
+  optionId?: string | null;
+
+  @ApiProperty()
+  @ToBoolean()
+  @IsBoolean()
+  led: boolean;
+}
+
+/**
+ * Where the cabin's fixtures go: handrails, mirror, a feature panel and the
+ * skirting. Omitted = Montra's recommended placement for the car. The studio
+ * checks placement rules (overlaps with doors and the panel); the factory
+ * builds from this as frozen on the order.
+ */
+export class CabinLayoutDto {
+  @ApiProperty({ type: CabinHandrailLayoutDto })
+  @ValidateNested()
+  @Type(() => CabinHandrailLayoutDto)
+  handrail: CabinHandrailLayoutDto;
+
+  @ApiPropertyOptional({ type: CabinMirrorLayoutDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CabinMirrorLayoutDto)
+  mirror?: CabinMirrorLayoutDto | null;
+
+  @ApiPropertyOptional({ type: CabinFeaturePanelLayoutDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CabinFeaturePanelLayoutDto)
+  featurePanel?: CabinFeaturePanelLayoutDto | null;
+
+  @ApiProperty() @Transform(roundMm) @IsNumber() @Min(0) @Max(250) skirtingMm: number;
+}
+
 /**
  * Where the control panel (COP) sits: a wall and the distance from that wall's
  * start corner to the panel's leading edge — the same convention as a door.
@@ -447,6 +522,12 @@ export class CabinMarketQuoteDto {
   @Type(() => CabinCopPlacementDto)
   copPlacement?: CabinCopPlacementDto;
 
+  @ApiPropertyOptional({ type: CabinLayoutDto, description: 'Fixture placement. Montra default when omitted.' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CabinLayoutDto)
+  layout?: CabinLayoutDto;
+
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMaxSize(100)
@@ -554,6 +635,12 @@ export class CreateStandardCabinDesignDto {
   @ValidateNested()
   @Type(() => CabinCopPlacementDto)
   copPlacement?: CabinCopPlacementDto;
+
+  @ApiPropertyOptional({ type: CabinLayoutDto, description: 'Fixture placement. Montra default when omitted.' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CabinLayoutDto)
+  layout?: CabinLayoutDto;
 
   @ApiPropertyOptional({ type: [String], description: 'Standard option ids, any number of groups' })
   @IsOptional()

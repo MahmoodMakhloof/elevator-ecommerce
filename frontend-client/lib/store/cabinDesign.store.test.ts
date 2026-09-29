@@ -658,3 +658,53 @@ describe("design epoch and edited flag (task 14 fix)", () => {
     expect(store.getState().edited).toBe(false);
   });
 });
+
+describe("fixtures layout", () => {
+  const withMirror = () =>
+    store.setState({
+      catalog: {
+        groups: [
+          { id: "m", code: "MIRROR", name: "Mirror", renderSlot: "MIRROR", selectionMode: "SINGLE", isRequired: false, pricingBasis: "FLAT", sortOrder: 0, options: [{ id: "half", groupId: "m", code: "HALF", name: "Half", sortOrder: 0 }] },
+          { id: "h", code: "HANDRAIL", name: "Handrail", renderSlot: "HANDRAIL", selectionMode: "SINGLE", isRequired: false, pricingBasis: "FLAT", sortOrder: 1, options: [{ id: "round", groupId: "h", code: "ROUND", name: "Round", sortOrder: 0 }] },
+        ],
+      } as never,
+      selections: { m: ["half"], h: ["round"] },
+    });
+
+  it("follows Montra's recommendation until the customer places something", () => {
+    withMirror();
+    const s = store.getState();
+    expect(s.layout).toBeNull();
+    expect(s.effectiveLayout().handrail.walls).toEqual(["BACK"]);
+    expect(s.effectiveLayout().mirror?.wall).toBe("BACK");
+    expect(s.buildInput()).not.toHaveProperty("layout");
+  });
+
+  it("stores a placement as one undo step and sends it with the design", () => {
+    withMirror();
+    store.getState().setLayout({ handrail: { walls: ["LEFT", "RIGHT"], heightMm: 950 } });
+    expect(store.getState().layout?.handrail).toEqual({ walls: ["LEFT", "RIGHT"], heightMm: 950 });
+    expect(store.getState().buildInput().layout?.handrail.walls).toEqual(["LEFT", "RIGHT"]);
+    store.getState().undo();
+    expect(store.getState().layout).toBeNull();
+  });
+
+  it("reports issues with fixes, and applying a fix clears them", () => {
+    withMirror();
+    store.getState().setLayout({ mirror: { wall: "FRONT", offsetMm: 0, widthMm: 900, bottomMm: 1000, heightMm: 900 } });
+    const issue = store.getState().layoutIssues().find((i) => i.code === "MIRROR_OVER_DOOR");
+    expect(issue?.fix).toBeTruthy();
+    store.getState().setLayout(issue!.fix!);
+    expect(store.getState().layoutIssues().filter((i) => i.level === "error")).toEqual([]);
+  });
+
+  it("goes back to the recommendation on a new lift type or resetLayout", () => {
+    withMirror();
+    store.getState().setLayout({ skirtingMm: 150 });
+    store.getState().resetLayout();
+    expect(store.getState().layout).toBeNull();
+    store.getState().setLayout({ skirtingMm: 150 });
+    store.getState().setElevatorType("BED");
+    expect(store.getState().layout).toBeNull();
+  });
+});
