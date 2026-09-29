@@ -4,6 +4,11 @@
 
 **Goal:** The web and WhatsApp bots answer company, payment, service and part-type questions from live settings and a reviewed encyclopedia. They also remember long conversations through a cheap rolling summary, without growing the cached prompt.
 
+The 2026-09-29 addendum (Tasks 11–13) adds three things:
+- The bot answers from the conversation it can see, and never claims it cannot remember.
+- WhatsApp replies carry no `0 ج.م` prices and no raw Markdown.
+- The bot knows every customer-facing service and links its real page. It serves by informing and linking; it never books, confirms, takes payment or opens tickets.
+
 **Architecture:** Both channels go through `ChatService`, so every change lands once. The system prompt is assembled in a fixed order so that the stable prefix stays cacheable:
 
 1. static instructions
@@ -20,9 +25,9 @@ Two new tools, `get_company_info` and `get_part_knowledge`, return detail on dem
 - Jest 29: unit tests with mocked Prisma, and e2e tests against real MySQL on port 3307.
 - Next.js 14 and Vitest 2 in `frontend-client`.
 
-**Spec:** `docs/superpowers/specs/2026-09-26-prepaid-orders-and-bot-knowledge-design.md`. This plan implements **Part B only** (B1–B5, cost guardrails and Part B tests), plus the **"Bots" bullet** of the InstaPay subsection. Part A has its own plan: `docs/superpowers/plans/2026-09-26-prepaid-orders.md`.
+**Spec:** `docs/superpowers/specs/2026-09-26-prepaid-orders-and-bot-knowledge-design.md`. This plan implements **Part B only** (B1–B5, cost guardrails and Part B tests), plus the **"Bots" bullet** of the InstaPay subsection. Part A has its own plan: `docs/superpowers/plans/2026-09-26-prepaid-orders.md`. Tasks 11–13 come from the owner's production feedback of 2026-09-29, not from the spec. Each task states its evidence in its "Why" paragraph.
 
-**Dependency on Part A.** Part A is committed at 996ab1d5 and must be **merged before Task 4 starts**. It provides:
+**Dependency on Part A.** Part A (prepaid orders) is **merged into `master` and deployed** (merge `edd56db9`; last Part A commit `7a3493d8`). Its interfaces were re-verified against the code on 2026-09-29. It provides:
 - `PaymentOptionsService.getPaymentOptions(): Promise<PaymentOptions>`:
   - defined in `backend/src/settings/payment-options.service.ts`;
   - provided and exported by `SettingsModule`.
@@ -33,7 +38,7 @@ Two new tools, `get_company_info` and `get_part_knowledge`, return detail on dem
 - The public endpoint `GET /api/v1/public/payment-options`. The owner has approved making bank details public, so the bot may state them.
 - If a name differs when you execute, adapt the imports in Tasks 4 and 7 and say so in the commit message.
 
-Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in review. Tasks 4–10 need Part A merged.
+Part A being merged, every task can start from a fresh worktree off `master`. Task order is in "Execution order" under the notes at the end.
 
 ## Global Constraints
 
@@ -46,10 +51,12 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
 **Models and prompt**
 - The chat model is OpenAI `OPENAI_MODEL` (default `gpt-4o-mini`). The summarizer uses `OPENAI_SUMMARY_MODEL`, which defaults to `OPENAI_MODEL`.
 - The company card stays at or under about 300 tokens, enforced as ≤ 1000 characters. It is cached in memory for 5 minutes.
-- The prompt order is fixed: static instructions → KB index → encyclopedia index → company card → per-request summary block. Nothing per-request may appear before the company card.
+- The prompt order is fixed: static instructions (including the memory rules from Task 11) → KB index → encyclopedia index → company card → per-request summary block. Nothing per-request may appear before the company card.
+- Static prompt ceilings: 12,800 characters for the web and 13,600 for WhatsApp (Task 6). They already include Tasks 11–13.
 
 **Company info tool**
-- `get_company_info` topics are exactly `payment | shipping | returns_warranty | services | cabins | projects | contact`.
+- `get_company_info` topics are exactly `payment | shipping | returns_warranty | services | cabins | projects | contact` after Tasks 4–5. Task 13 makes them `payment | shipping | returns_warranty | services | cabins | studio | projects | platform | contact`.
+- Every page the card or a topic links must exist under `frontend-client/app` (Task 13's route test). `/design-cabin` is a permanent redirect to `/studio`, so the Cabin Studio link is `/studio`.
 - Each topic returns about 200–400 tokens, enforced as 150–1400 characters, and includes page URLs.
 - There are no delivery-time promises anywhere, because no delivery time is documented.
 
@@ -74,6 +81,10 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
 - Web: the backend keeps the last 8 messages, summarizes the overflow (in batches of 8 or more) and returns `summary`. Nothing is stored server-side for guests.
 
 **Copy and bot behaviour**
+- Scope (Task 13): the bot serves the whole platform — parts, services, cabins and the Cabin Studio, projects, payments and order guidance — and politely refuses topics unrelated to elevators and Montra.
+- "Serve" means inform and link. The bot never books a service, confirms an order, takes a payment or opens a ticket, on either channel. The only web action is `add_to_cart`, and WhatsApp has none, because an unverified number must never unlock account actions.
+- Memory (Task 11): the bot answers questions about earlier messages from the history it was sent, and never says it cannot remember or retrieve them. If something is older than the window and not in the summary, it says so and asks the customer to remind it.
+- WhatsApp output (Task 12): no Markdown, and no price for an unpriced part (`0`, `null` or unparseable). The price is omitted, never shown as «السعر عند الطلب».
 - Customers never see a supplier's or factory's identity (existing invariant). No bot text names a supplier or factory.
 - User-facing copy is Egyptian professional Arabic.
 - The bot never invents a number, price, fee, policy or delivery time. When it doesn't know, it points to the phone or WhatsApp, or to the word "موظف". Payment facts come only from the card or the tool.
@@ -99,6 +110,13 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
    - Clear the old summary and products.
    - Never fold messages older than the 7-day horizon into a new summary.
    - Pinned in Task 9.
+6. **A reply that mixes the HTML subset with Markdown**, such as `<b>` plus `**…**`, an image line, or a `- ` bullet, on WhatsApp.
+   - Convert the HTML first, then the Markdown. Drop image lines entirely.
+   - Keep `label: url` for links, and never touch the appended parts list.
+   - Pinned in Task 12, with the production «كالون» reply.
+7. **A frontend route renamed or retired after this ships**, as `/design-cabin` was.
+   - The bot must not keep sending customers to a 404 or a redirect.
+   - Pinned in Task 13: the route test reads `frontend-client/app`.
 
 ---
 
@@ -121,7 +139,7 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
 - `backend/src/shipping/shipping-class-defaults.ts` — the default shipping class ranges, extracted so that the bot and `ShippingCostService` share one source.
 - `backend/src/whatsapp/history.ts` — `buildHistory`, moved out of the bot service because the new memory service needs it without a circular import.
 - `backend/src/whatsapp/whatsapp-memory.service.ts` — loads, refreshes and expires the WhatsApp summary, and persists the recent products.
-- `backend/prisma/migrations/20260926150000_whatsapp_conversation_memory/migration.sql`
+- `backend/prisma/migrations/20260930100000_whatsapp_conversation_memory/migration.sql`
 - Tests:
   - `conversation-summarizer.spec.ts`
   - `memory-block.spec.ts`
@@ -131,6 +149,7 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
   - `prompt-budget.spec.ts`
   - `whatsapp-memory.service.spec.ts`
   - `backend/test/e2e/chat-memory.e2e-spec.ts`
+  - `backend/src/chat/knowledge/company-routes.spec.ts` (Task 13: every linked route exists under `frontend-client/app`)
 
 **Backend — modify**
 - `backend/src/chat/llm/llm.service.ts` and `llm/openai.service.ts` (plus spec) — an optional per-call `model`.
@@ -142,6 +161,8 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
 - `backend/src/shipping/shipping-cost.service.ts` — uses the extracted defaults.
 - `backend/prisma/schema.prisma` — adds `WhatsAppConversation.summary`, `summaryUpdatedAt` and `recentProducts`.
 - `backend/src/whatsapp/whatsapp-bot.service.ts` (plus spec), `whatsapp.module.ts` and `backend/test/e2e/whatsapp.e2e-spec.ts`.
+- `backend/src/whatsapp/format.ts` (plus spec), which gains `priceLabel` and `markdownToWhatsApp` (Task 12).
+- `backend/src/chat/chat.controller.spec.ts` (Task 8). It was added by the security audit, commit `6afa51fa`.
 - `backend/prisma/seed.ts` — `company.name` becomes `Montra`, and `support_email` becomes `info@montralift.com`.
 - `.env.example`, `backend/.env.example`, `docker-compose.yml` and `docker-compose.staging.yml` — add `OPENAI_SUMMARY_MODEL`.
 
@@ -150,12 +171,14 @@ Tasks 1, 2 and 3 have no Part A dependency and can be built while Part A is in r
 - Modify `frontend-client/lib/chat/types.ts`, `frontend-client/lib/api/client.ts` and `frontend-client/components/chat/ChatWidget.tsx`.
 
 **Commands used throughout.** Run these from `backend/`:
+- First, in a fresh worktree: `npm ci` (or reuse the main checkout's `node_modules`) and then `npx prisma generate`. Without a regenerated client, `tsc` reports unrelated errors such as "'layout' does not exist in type CabinDesignCreateInput" in `src/cabin/cabin-designs.service.ts`.
 - One unit spec: `npx jest <path-regex>`, for example `npx jest src/chat/memory/memory-block.spec.ts`. Jest's `rootDir` is `src`, so the path regex matches under it.
-- All unit specs: `npm test`.
+- All unit specs: `npm test`. Jest's `roots` also include `test/`, so this runs `test/seed-guard.spec.ts` too.
 - Type-check: `npx tsc --noEmit -p tsconfig.json`.
 - E2E:
-  - Run `npm run test:db:up` once. This starts MySQL on port 3307 with the database `montra_test_cov`. If the container name is taken, run `docker start montra-mysql-test` instead.
-  - Then run `npx jest --config ./test/jest-e2e.json --runInBand <files>`.
+  - Run `npm run test:db:up` once. This starts MySQL on port 3307 (`backend/.env.test` points at the database `montra_test_cov`). If the container name is taken, run `docker start montra-mysql-test` instead.
+  - Other sessions and worktrees share that MySQL. Give this branch its own database so another run's truncate or `db push` cannot delete rows under you: `export E2E_DATABASE_URL="mysql://root:testroot@127.0.0.1:3307/montra_test_botknowledge"`. The name must contain `montra_test`, and the URL must contain `3307`, or the global setup refuses to run. `test/global-setup.ts` and `test/setup-env.ts` both honour the variable.
+  - Then run `npx jest --config ./test/jest-e2e.json --runInBand <files>` in the same shell. Every e2e `Run:` line below assumes `E2E_DATABASE_URL` is exported.
   - The e2e global setup runs `prisma db push`, so schema changes apply without `migrate deploy`.
 
 From `frontend-client/`: `npx vitest run <file>` and `npx tsc --noEmit`.
@@ -1802,7 +1825,7 @@ describe('renderCompanyCard', () => {
       '14 يوم',
       'ضريبة القيمة المضافة 14%',
       'https://montralift.com/services/book',
-      'https://montralift.com/design-cabin',
+      'https://montralift.com/studio',
       'https://montralift.com/projects/new',
       'get_company_info',
     ]) {
@@ -1887,10 +1910,11 @@ describe('get_company_info topics', () => {
     expect(text).toContain('https://montralift.com/returns');
   });
 
-  it('cabins: deposit share and the designer page, no factory named', () => {
+  it('cabins: deposit share and the Cabin Studio page, no factory named', () => {
     const text = renderCompanyInfo('cabins', FACTS);
     expect(text).toContain('عربون 40%');
-    expect(text).toContain('https://montralift.com/design-cabin');
+    expect(text).toContain('https://montralift.com/studio');
+    expect(text).not.toContain('/design-cabin');
     expect(text).not.toMatch(/مصنع/);
   });
 
@@ -2036,7 +2060,7 @@ export function renderCompanyCard(f: CompanyFacts): string {
     `- الموقع: ${site}`,
     contact && `- ${contact}`,
     f.businessHours && `- مواعيد العمل: ${f.businessHours}`,
-    `- خدماتنا: قطع غيار المصاعد أونلاين، تركيب مصعد جديد، إصلاح أعطال، عقد صيانة دورية، تحديث وتجديد (احجز: ${site}/services/book)، تصميم كابينة (${site}/design-cabin)، مشروعات وقوائم كميات (${site}/projects/new).`,
+    `- خدماتنا: قطع غيار المصاعد أونلاين، تركيب مصعد جديد، إصلاح أعطال، عقد صيانة دورية، تحديث وتجديد (احجز: ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new).`,
     `- ${paymentLine(f)}`,
     `- الإرجاع: خلال ${f.returnWindowDays} يوم من الاستلام (${site}/warranty).`,
     `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
@@ -2113,8 +2137,8 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, f: CompanyFacts): str
       ]);
     case 'cabins':
       return join([
-        `تصميم الكابينة مع ${f.name} — ابدأ من ${site}/design-cabin`,
-        '- بتختار المقاسات والخامات والتشطيبات في المصمم، والسعر بيظهرلك قبل التأكيد.',
+        `تصميم الكابينة مع ${f.name} — ابدأ من استوديو الكبائن ${site}/studio`,
+        '- بتختار المقاسات والخامات والتشطيبات في الاستوديو، والسعر التقديري بيظهرلك قبل الطلب.',
         f.cabinDepositPercent > 0
           ? `- لتأكيد الطلب بتدفع عربون ${pct(f.cabinDepositPercent)}% من سعر الكابينة تحويل بنكي أو إنستاباي لحساب ${f.name}، والباقي كاش عند الاستلام.`
           : '- طريقة الدفع بتظهر في صفحة الطلب قبل التأكيد.',
@@ -2694,7 +2718,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Create: `backend/src/chat/prompt-budget.spec.ts`
 - Modify: `backend/src/chat/knowledge/elevator-faults-kb.ts` and `elevator-faults-kb.spec.ts`
 - Modify: `backend/src/chat/tools/tool-declarations.ts` (the example text for the search_parts `category` parameter)
-- Modify: `backend/prisma/seed.ts` (around line 1263 for `support_email`, around line 1291 for `company.name`)
+- Modify: `backend/prisma/seed.ts` (around line 1269 for `support_email`, around line 1297 for `company.name`)
 
 **Interfaces:**
 - Consumes: `PART_KNOWLEDGE_INDEX` and `PART_CATEGORY_NAMES_AR` (Task 3); `SUMMARY_BLOCK_TITLE` (Task 2).
@@ -2751,13 +2775,17 @@ import { SUMMARY_BLOCK_TITLE } from './memory/memory-block';
 
 /**
  * Cost guardrail. The static prompt rides (cached) in every single turn, so it
- * must not grow silently. Measured 2026-09-26 while planning: 6,894 chars
- * before Part B; ~11,300 with the policy rules and the 48-line encyclopedia
- * index. The ceiling leaves ~6% headroom. If this fails, trim content — do
- * not raise the ceiling without the owner's say-so.
+ * must not grow silently. Measured while planning: 6,894 chars before Part B
+ * (re-measured 2026-09-29, unchanged); ~11,300 with the policy rules and the
+ * 48-line encyclopedia index; +373 for the memory rules (Task 11), +284 on
+ * WhatsApp for the formatting rules (Task 12), and +338 for the whole-platform
+ * scope (Task 13), so ~12,010 web and ~12,730 WhatsApp once all land. The
+ * owner asked for Tasks 11–13, which is the say-so for these ceilings; they
+ * leave ~6% headroom. If this fails, trim content — do not raise the ceiling
+ * again without the owner's say-so.
  */
-const STATIC_PROMPT_BUDGET_CHARS = 12_000;
-const WHATSAPP_STATIC_PROMPT_BUDGET_CHARS = 12_600;
+const STATIC_PROMPT_BUDGET_CHARS = 12_800;
+const WHATSAPP_STATIC_PROMPT_BUDGET_CHARS = 13_600;
 
 describe('prompt budget', () => {
   it('keeps the static web prompt under its character budget', () => {
@@ -2815,6 +2843,8 @@ Expected: FAIL. `staticPromptFor` is not exported, and the policy-rule assertion
 
 - [ ] **Step 3: Update the prompt constants**
 
+**Task 11 must be merged before this step** (see "Execution order"): the new `SYSTEM_PROMPT` below interpolates its `SYSTEM_PROMPT_MEMORY_RULES`. Keep that constant and its `describe('SYSTEM_PROMPT — conversation memory')` block exactly as Task 11 left them.
+
 In `backend/src/chat/chat.service.ts`, add the import:
 
 ```ts
@@ -2845,7 +2875,7 @@ export const SYSTEM_PROMPT = `أنت مساعد ذكي لمتجر قطع غيا�
 - لما العميل يطلب يضيف قطعة للسلة، استخدم أداة add_to_cart.
 - لو مش لاقي قطعة مناسبة، قول كده بوضوح واقترح إنه يكلّم الدعم.
 - لو العميل رفع صورة قطعة، اوصفها (نوع، ماركة، شكل مميز) واستخدم search_parts بالوصف عشان تلاقي الأقرب في الكتالوج.
-- خليك في مجال قطع غيار وصيانة المصاعد وخدمات Montra بس.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_POLICY_RULES}
+- خليك في مجال قطع غيار وصيانة المصاعد وخدمات Montra بس.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_MEMORY_RULES}${SYSTEM_PROMPT_POLICY_RULES}
 
 ${ELEVATOR_FAULTS_KB}
 
@@ -2896,7 +2926,7 @@ Run: `cd backend && npx jest src/chat/chat.service.spec.ts src/chat/prompt-budge
 Expected: PASS.
 
 Run: `cd backend && npx ts-node -T -e "const m=require('./src/chat/chat.service'); console.log(m.SYSTEM_PROMPT.length, m.staticPromptFor('whatsapp').length)"`
-Expected: two numbers near `11300 11730`, both under their ceilings. Put the first number in the commit message.
+Expected: two numbers near `11670 12390` (Tasks 11 and 12 already landed), both under their ceilings. Put the first number in the commit message.
 
 - [ ] **Step 6: Seed cleanup**
 
@@ -2915,7 +2945,7 @@ git add backend/src/chat/chat.service.ts backend/src/chat/chat.service.spec.ts b
 git diff --cached --name-only
 git commit -m "feat(chat): policy rules, encyclopedia index and a static prompt budget
 
-Static web prompt: <measured> chars (ceiling 12,000).
+Static web prompt: <measured> chars (ceiling 12,800).
 Seed: company.name Montra, support_email info@montralift.com. Prod values
 are edited in the dashboard by the owner.
 
@@ -3117,7 +3147,7 @@ import {
 } from './memory/memory-block';
 ```
 
-Keep these exactly as Task 6 left them: `MAX_ITERATIONS`, `SYSTEM_PROMPT_INSTRUCTIONS_EXTRA`, `SYSTEM_PROMPT_POLICY_RULES`, `SYSTEM_PROMPT`, `WHATSAPP_PROMPT_ADDENDUM`, `ChatChannel` and `staticPromptFor`.
+Keep these exactly as Tasks 6, 11 and 13 left them: `MAX_ITERATIONS`, `SYSTEM_PROMPT_INSTRUCTIONS_EXTRA`, `SYSTEM_PROMPT_MEMORY_RULES`, `SYSTEM_PROMPT_POLICY_RULES`, `SYSTEM_PROMPT`, `WHATSAPP_PROMPT_ADDENDUM`, `ChatChannel` and `staticPromptFor`.
 
 Replace everything from `/** Tools the model may call on a given channel. */` to the end of the file with:
 
@@ -3367,6 +3397,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Modify: `backend/src/chat/dto/chat-message.dto.ts`
 - Modify: `backend/src/chat/dto/chat-message.dto.spec.ts`
 - Modify: `backend/src/chat/chat.controller.ts`
+- Modify: `backend/src/chat/chat.controller.spec.ts` (added by the security audit, commit `6afa51fa`)
 - Create: `backend/test/e2e/chat-memory.e2e-spec.ts`
 
 **Interfaces:**
@@ -3477,7 +3508,7 @@ In `sendImage`, add two parameters after `@Body('conversationId') conversationId
     @Body('recentProducts') recentProductsRaw?: string,
 ```
 
-Add this block right after the `if (!file) { ... }` check:
+Since the security audit (commit `6afa51fa`), `sendImage` first checks `if (!file)`, then sniffs the bytes with `detectImageMime(file.buffer)` and rejects a non-image with `if (!detectedMime) { ... }`. Add this block right after that `if (!detectedMime) { ... }` check, so a fake image is still refused for its bytes before anything else:
 
 ```ts
     if (summary !== undefined && (typeof summary !== 'string' || summary.length > MAX_INCOMING_SUMMARY_CHARS)) {
@@ -3498,6 +3529,47 @@ Replace the method's final `return this.chatService.sendMessage({ userId, conver
 ```ts
     return this.chatService.sendMessage({ userId, conversationId, messages, summary, recentProducts });
 ```
+
+The `FileInterceptor` limits allow `fields: 5`. The form now carries exactly five fields (`text`, `history`, `conversationId`, `summary`, `recentProducts`) plus the image, which is `parts: 6`. Keep both numbers, and update the comment above them to:
+
+```ts
+        // text + history + conversationId + summary + recentProducts. history is
+        // ≤50 turns × 2000 chars plus JSON framing, so 128KB per field is generous but bounded.
+```
+
+Append these tests inside `describe('ChatController.sendImage', ...)` in `backend/src/chat/chat.controller.spec.ts` (it already defines `PNG` and `file()`):
+
+```ts
+  it('rejects an oversized summary on the image endpoint', async () => {
+    await expect(
+      controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, 'ا'.repeat(1001)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(chatService.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('passes a summary and sanitized recent products through to the service', async () => {
+    await controller.sendImage(
+      undefined,
+      file(PNG, 'image/png'),
+      'x',
+      undefined,
+      undefined,
+      'ملخص',
+      JSON.stringify([{ name: 'كالون\n<باب>', slug: 'k' }]),
+    );
+    const args = chatService.sendMessage.mock.calls[0][0];
+    expect(args.summary).toBe('ملخص');
+    expect(args.recentProducts).toEqual([{ name: 'كالون باب', slug: 'k' }]);
+  });
+
+  it('rejects recentProducts that are not JSON', async () => {
+    await expect(
+      controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, undefined, '{nope'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+```
+
+The expected `name` follows `sanitizeRecentProducts` from Task 2: newlines, `<` and `>` become spaces, and runs of whitespace collapse.
 
 - [ ] **Step 5: Run the unit tests**
 
@@ -3587,11 +3659,15 @@ describe('Chat memory (e2e)', () => {
   });
 
   it('rejects an oversized summary on the image endpoint too', async () => {
-    await http()
+    // A full PNG signature, so the byte sniffer (detectImageMime) accepts the file
+    // and the 400 below can only come from the summary check.
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+    const res = await http()
       .post(`${P}/chat/image`)
       .field('summary', 'ا'.repeat(1001))
-      .attach('image', Buffer.from([0x89, 0x50, 0x4e, 0x47]), { filename: 'p.png', contentType: 'image/png' })
+      .attach('image', png, { filename: 'p.png', contentType: 'image/png' })
       .expect(400);
+    expect(JSON.stringify(res.body)).toContain('summary');
     expect(generate).not.toHaveBeenCalled();
   });
 });
@@ -3599,13 +3675,13 @@ describe('Chat memory (e2e)', () => {
 
 - [ ] **Step 7: Run the e2e**
 
-Run: `cd backend && npm run test:db:up && npx jest --config ./test/jest-e2e.json --runInBand test/e2e/chat-memory.e2e-spec.ts`
+Run: `cd backend && npm run test:db:up && npx jest --config ./test/jest-e2e.json --runInBand test/e2e/chat-memory.e2e-spec.ts` (with `E2E_DATABASE_URL` exported, see "Commands used throughout")
 Expected: PASS (5 tests).
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add backend/src/chat/dto/chat-message.dto.ts backend/src/chat/dto/chat-message.dto.spec.ts backend/src/chat/chat.controller.ts backend/test/e2e/chat-memory.e2e-spec.ts
+git add backend/src/chat/dto/chat-message.dto.ts backend/src/chat/dto/chat-message.dto.spec.ts backend/src/chat/chat.controller.ts backend/src/chat/chat.controller.spec.ts backend/test/e2e/chat-memory.e2e-spec.ts
 git diff --cached --name-only
 git commit -m "feat(chat): web chat accepts and returns conversation memory
 
@@ -3617,8 +3693,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 9: WhatsApp — stored summary, 8-message window, 7-day expiry
 
 **Files:**
-- Modify: `backend/prisma/schema.prisma` (`model WhatsAppConversation`, around line 2699)
-- Create: `backend/prisma/migrations/20260926150000_whatsapp_conversation_memory/migration.sql`
+- Modify: `backend/prisma/schema.prisma` (`model WhatsAppConversation`, around line 2748)
+- Create: `backend/prisma/migrations/20260930100000_whatsapp_conversation_memory/migration.sql`
 - Create: `backend/src/whatsapp/history.ts`
 - Create: `backend/src/whatsapp/whatsapp-memory.service.ts`
 - Create: `backend/src/whatsapp/whatsapp-memory.service.spec.ts`
@@ -3655,7 +3731,7 @@ In `backend/prisma/schema.prisma`, inside `model WhatsAppConversation`, add this
   recentProducts   Json? // [{ name, slug }] last products the bot showed, max 5
 ```
 
-Create `backend/prisma/migrations/20260926150000_whatsapp_conversation_memory/migration.sql`:
+Create `backend/prisma/migrations/20260930100000_whatsapp_conversation_memory/migration.sql`. The timestamp must sort after the newest folder in `backend/prisma/migrations` (on 2026-09-29 that is `20260929120000_cabin_layout`; the original `20260926150000` prefix is now taken by `20260926150000_cabin_cop_placement`). If a newer migration has landed by the time you execute, pick a later timestamp and use it in every path below:
 
 ```sql
 -- AlterTable
@@ -4169,13 +4245,13 @@ In `backend/test/e2e/whatsapp.e2e-spec.ts`, in the `'WhatsApp (e2e) — enabled 
 
 - [ ] **Step 12: Run the e2e**
 
-Run: `cd backend && npx jest --config ./test/jest-e2e.json --runInBand test/e2e/whatsapp.e2e-spec.ts`
+Run: `cd backend && npx jest --config ./test/jest-e2e.json --runInBand test/e2e/whatsapp.e2e-spec.ts` (with `E2E_DATABASE_URL` exported)
 Expected: PASS for all existing WhatsApp tests plus the new one.
 
 - [ ] **Step 13: Commit**
 
 ```bash
-git add backend/prisma/schema.prisma backend/prisma/migrations/20260926150000_whatsapp_conversation_memory/migration.sql backend/src/whatsapp/history.ts backend/src/whatsapp/whatsapp-memory.service.ts backend/src/whatsapp/whatsapp-memory.service.spec.ts backend/src/whatsapp/whatsapp-bot.service.ts backend/src/whatsapp/whatsapp-bot.service.spec.ts backend/src/whatsapp/whatsapp.module.ts backend/test/e2e/whatsapp.e2e-spec.ts
+git add backend/prisma/schema.prisma backend/prisma/migrations/20260930100000_whatsapp_conversation_memory/migration.sql backend/src/whatsapp/history.ts backend/src/whatsapp/whatsapp-memory.service.ts backend/src/whatsapp/whatsapp-memory.service.spec.ts backend/src/whatsapp/whatsapp-bot.service.ts backend/src/whatsapp/whatsapp-bot.service.spec.ts backend/src/whatsapp/whatsapp.module.ts backend/test/e2e/whatsapp.e2e-spec.ts
 git diff --cached --name-only
 git commit -m "feat(whatsapp): stored conversation summary, 8-message window, 7-day expiry
 
@@ -4190,7 +4266,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Modify: `frontend-client/lib/chat/types.ts`
 - Create: `frontend-client/lib/chat/memory.ts`
 - Create: `frontend-client/lib/chat/memory.test.ts`
-- Modify: `frontend-client/lib/api/client.ts` (`sendChatMessage` and `sendChatImage`, around lines 200–215)
+- Modify: `frontend-client/lib/api/client.ts` (`sendChatMessage` and `sendChatImage`, around lines 204–220)
 - Modify: `frontend-client/components/chat/ChatWidget.tsx`
 
 **Interfaces:**
@@ -4414,7 +4490,7 @@ Expected: all Vitest suites PASS, and `tsc` is clean.
 Run: `cd backend && npx tsc --noEmit -p tsconfig.json && npm test`
 Expected: a clean type-check, and all unit suites PASS.
 
-Run: `cd backend && npx jest --config ./test/jest-e2e.json --runInBand`
+Run: `cd backend && npx jest --config ./test/jest-e2e.json --runInBand` (with `E2E_DATABASE_URL` exported)
 Expected: the whole e2e suite PASSES. Run it serially, never with parallel filters. If a test outside chat or WhatsApp fails, compare against a run on `master` before blaming this branch.
 
 - [ ] **Step 9: Commit**
@@ -4429,7 +4505,771 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
+## Addendum (2026-09-29): Tasks 11–13
+
+These three tasks come from production feedback after Part A shipped. They share the Global Constraints above. Run order: see "Execution order" in the notes at the end. Tasks 11 and 12 go first; Task 13 goes after Task 6.
+
+---
+
+### Task 11: The bot answers from the conversation it can see
+
+**Why.** On production WhatsApp the bot answered «مش قادر أسترجع المحادثات السابقة», even though the earlier question and answer were inside the 12-message history it had just been sent. This is gpt-4o-mini's default disclaimer, and nothing in the prompt overrides it. The web channel has the same prompt, so the rule goes in the static prompt that both channels share.
+
+**Files:**
+- Modify: `backend/src/chat/chat.service.ts` (the prompt constants only)
+- Modify: `backend/src/chat/chat.service.spec.ts`
+
+**Interfaces:**
+- Consumes: nothing. The rule names the summary block by its title, «ملخص ما سبق من المحادثة», which Task 2's `SUMMARY_BLOCK_TITLE` starts with. The rule is still correct before Tasks 2 and 7 exist: with no summary block, "not in the summary" is simply true.
+- Produces: `SYSTEM_PROMPT_MEMORY_RULES: string`, exported from `chat.service.ts` and interpolated into `SYSTEM_PROMPT` right after `${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}`. Task 6's replacement `SYSTEM_PROMPT` keeps it in that position, and Task 13's does too.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `backend/src/chat/chat.service.spec.ts`, change the first import to:
+
+```ts
+import { ChatService, SYSTEM_PROMPT, SYSTEM_PROMPT_MEMORY_RULES, WHATSAPP_PROMPT_ADDENDUM } from './chat.service';
+```
+
+Insert this block directly above `describe('ChatService', () => {`. It is a separate `describe` on purpose: Task 6 replaces the whole top `describe('SYSTEM_PROMPT')` block and must not delete these tests.
+
+```ts
+describe('SYSTEM_PROMPT — conversation memory', () => {
+  it('tells the model it can see this conversation and must answer from it', () => {
+    expect(SYSTEM_PROMPT).toContain(SYSTEM_PROMPT_MEMORY_RULES);
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('نفس المحادثة دي وإنت شايفها');
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('ممنوع تقول إنك مش قادر تفتكر أو تسترجع الرسائل أو المحادثات السابقة');
+  });
+
+  it('asks the customer to remind it only when the thing is outside the visible window and the summary', () => {
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('ملخص ما سبق من المحادثة');
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('واطلب منه يفكّرك بيه');
+  });
+
+  it('sits in the static part, before the knowledge bases', () => {
+    expect(SYSTEM_PROMPT.indexOf(SYSTEM_PROMPT_MEMORY_RULES)).toBeLessThan(SYSTEM_PROMPT.indexOf('الأعطال قد تتداخل'));
+  });
+});
+```
+
+In the test `'whatsapp appends the WhatsApp prompt addendum'` (inside `describe('channel')`), add this after `expect(system).toContain(WHATSAPP_PROMPT_ADDENDUM);`:
+
+```ts
+      expect(system).toContain(SYSTEM_PROMPT_MEMORY_RULES);
+```
+
+- [ ] **Step 2: Run to verify it fails**
+
+Run: `cd backend && npx jest src/chat/chat.service.spec.ts`
+Expected: FAIL. ts-jest reports that `./chat.service` has no exported member `SYSTEM_PROMPT_MEMORY_RULES`.
+
+- [ ] **Step 3: Add the rule**
+
+In `backend/src/chat/chat.service.ts`, directly after the `SYSTEM_PROMPT_INSTRUCTIONS_EXTRA` constant, add:
+
+```ts
+/**
+ * The model sees this conversation's recent turns. Without this rule gpt-4o-mini
+ * falls back to "I can't retrieve previous conversations" even when the earlier
+ * question and answer are right there in the history (prod WhatsApp, 2026-09).
+ */
+export const SYSTEM_PROMPT_MEMORY_RULES = `
+- الرسائل اللي قبل رسالة العميل الأخيرة هي نفس المحادثة دي وإنت شايفها. لو العميل سأل عن حاجة اتقالت قبل كده (سؤاله أو ردك أو قطعة رشّحتها)، جاوب منها على طول.
+- ممنوع تقول إنك مش قادر تفتكر أو تسترجع الرسائل أو المحادثات السابقة.
+- لو اللي بيسأل عنه أقدم من الرسائل اللي قدامك ومش موجود في "ملخص ما سبق من المحادثة"، قوله إنه مش ظاهر في آخر المحادثة واطلب منه يفكّرك بيه.`;
+```
+
+In `SYSTEM_PROMPT`, replace
+
+```ts
+- خليك في مجال قطع غيار وصيانة المصاعد فقط.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}
+```
+
+with
+
+```ts
+- خليك في مجال قطع غيار وصيانة المصاعد فقط.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_MEMORY_RULES}
+```
+
+If Task 6 has already run (it should not have; see "Execution order"), the line reads `...وخدمات Montra بس.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_POLICY_RULES}` instead. Insert `${SYSTEM_PROMPT_MEMORY_RULES}` between the two, in the same way.
+
+- [ ] **Step 4: Run to verify it passes, and measure**
+
+Run: `cd backend && npx jest src/chat/chat.service.spec.ts`
+Expected: PASS. The existing `system` equality tests still pass, because `SYSTEM_PROMPT` itself now carries the rule.
+
+Run: `cd backend && npx ts-node -T -e "const m=require('./src/chat/chat.service'); console.log(m.SYSTEM_PROMPT.length)"`
+Expected: `7267` (6,894 + 373) on a `master` without Task 6.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add backend/src/chat/chat.service.ts backend/src/chat/chat.service.spec.ts
+git diff --cached --name-only
+git commit -m "fix(chat): the bot answers from the conversation it can see
+
+gpt-4o-mini told a WhatsApp customer it could not retrieve earlier
+messages although they were in the history it was sent.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+```
+
+---
+
+### Task 12: WhatsApp replies show no fake prices and no Markdown
+
+**Why.** Two production defects in one reply to «عايز كالون»:
+- `formatBotReply` printed `— 0 ج.م` under every part. Almost the whole catalog has no supplier offer, so `ChatToolsService` returns `price: pricing.finalPrice`, which is `0`, and also falls back to `finalPrice: 0` when pricing throws. `formatPrice` then turned `0` (or `NaN`) into `'0'`.
+- The model answered in Markdown (`**…**`, `![…](…)` images). `htmlToWhatsApp` only converts the HTML subset, so WhatsApp showed the raw symbols and image URLs.
+
+**Decision: omit the price, don't print «السعر عند الطلب».** An unpriced product's page (`ItemDetailClient`) says «لا يوجد مورد يعرض هذا المنتج الآن، لذلك لا يمكن عرض سعر أو إتمام الطلب». «السعر عند الطلب» would promise that the customer can order it and learn the price, which the page then refuses. Omitting the price keeps the name and the link, and the page tells the truth. The SEO layer already makes the same call: `isPriced` in `frontend-client/lib/seo/product-meta.ts` treats only `> 0` as a price.
+
+**Files:**
+- Modify: `backend/src/whatsapp/format.ts`
+- Modify: `backend/src/whatsapp/format.spec.ts`
+- Modify: `backend/src/chat/chat.service.ts` (`WHATSAPP_PROMPT_ADDENDUM` only)
+- Modify: `backend/src/chat/chat.service.spec.ts`
+
+**Interfaces:**
+- Consumes: `htmlToWhatsApp` and `productLink` (existing, in `format.ts`).
+- Produces:
+  - `priceLabel(price: unknown): string | null` — returns `'1,200 ج.م'`, or `null` for `0`, negative, `null`, `undefined`, `NaN` or a non-numeric string.
+  - `markdownToWhatsApp(text: string): string` — runs after `htmlToWhatsApp`, on the prose only.
+  - `FormattablePart.price` becomes `number | null`. `ChatPart.price: number` still satisfies it.
+  - `formatBotReply(replyHtml, parts, clientUrl)` keeps its signature.
+  - Two new lines at the end of `WHATSAPP_PROMPT_ADDENDUM`. They add 284 characters to the WhatsApp static prompt; Task 6's budget accounts for them.
+
+- [ ] **Step 1: Write the failing formatter tests**
+
+In `backend/src/whatsapp/format.spec.ts`, replace the import block with:
+
+```ts
+import {
+  htmlToWhatsApp,
+  formatBotReply,
+  formatNotification,
+  capMessage,
+  markdownToWhatsApp,
+  priceLabel,
+  MAX_MESSAGE_CHARS,
+} from './format';
+```
+
+Append at the end of the file:
+
+```ts
+/**
+ * The prod reply that triggered T12 (2026-09, WhatsApp): gpt-4o-mini answered a
+ * «عايز كالون» question in Markdown with inline product images and a zero
+ * price, because nearly the whole catalog has no supplier offer yet.
+ */
+const PROD_KALON_REPLY = [
+  'إليك بعض الكوالين المتاحة:',
+  '',
+  '1. **كالون باب أوتوماتيك فيرماتور**',
+  '   ![كالون باب أوتوماتيك فيرماتور](https://montralift.com/uploads/items/kalon-fermator.jpg)',
+  '   السعر: 0 ج.م',
+  '',
+  '2. **كالون باب نصف أوتوماتيك**',
+  '   ![كالون باب نصف أوتوماتيك](https://montralift.com/uploads/items/kalon-semi.jpg)',
+  '   - السعر: 0 ج.م',
+  '',
+  'لو محتاج تفاصيل أكتر، شوف [صفحة الكوالين](https://montralift.com/categories/kalon).',
+].join('\n');
+
+const UNPRICED_PARTS = [
+  { itemId: 'k1', name: 'Fermator lock', nameAr: 'كالون باب أوتوماتيك فيرماتور', price: 0, slug: 'كالون-فيرماتور' },
+  { itemId: 'k2', name: 'Semi-auto lock', nameAr: 'كالون باب نصف أوتوماتيك', price: null, slug: 'كالون-نصف-اوتوماتيك' },
+];
+
+describe('markdownToWhatsApp', () => {
+  it('drops Markdown images entirely', () => {
+    expect(markdownToWhatsApp('قبل ![صورة](https://x.com/a.jpg) بعد')).toBe('قبل بعد');
+    expect(markdownToWhatsApp('سطر\n![صورة](https://x.com/a.jpg)\nسطر')).toBe('سطر\nسطر');
+  });
+
+  it('turns **bold** and __bold__ into WhatsApp *bold*', () => {
+    expect(markdownToWhatsApp('ده **موتور** و __ترس__')).toBe('ده *موتور* و *ترس*');
+  });
+
+  it('turns headings into a bold line and dash or star bullets into •', () => {
+    expect(markdownToWhatsApp('### الأسعار\n- واحد\n* اتنين\n+ تلاتة')).toBe('*الأسعار*\n• واحد\n• اتنين\n• تلاتة');
+  });
+
+  it('keeps a link as "label: url" so WhatsApp can open it', () => {
+    expect(markdownToWhatsApp('شوف [الضمان](https://montralift.com/warranty)')).toBe(
+      'شوف الضمان: https://montralift.com/warranty',
+    );
+    expect(markdownToWhatsApp('[https://montralift.com](https://montralift.com)')).toBe('https://montralift.com');
+    expect(markdownToWhatsApp('[نص](javascript:void)')).toBe('نص');
+  });
+
+  it('removes backticks, code fences and horizontal rules', () => {
+    expect(markdownToWhatsApp('```\nكود\n```\nاكتب `موظف`\n---\nتم')).toBe('كود\nاكتب موظف\n\nتم');
+  });
+
+  it('removes a zero price the model wrote in prose', () => {
+    expect(markdownToWhatsApp('كالون\nالسعر: 0 ج.م\nمتوفر')).toBe('كالون\nمتوفر');
+    expect(markdownToWhatsApp('كالون بسعر 0 جنيه')).toBe('كالون');
+    expect(markdownToWhatsApp('كالون بـ 1,200 ج.م و 10 ج.م')).toBe('كالون بـ 1,200 ج.م و 10 ج.م');
+  });
+
+  it('leaves WhatsApp-style text from htmlToWhatsApp untouched', () => {
+    expect(markdownToWhatsApp('*موتور* و _مهم_\n• واحد')).toBe('*موتور* و _مهم_\n• واحد');
+  });
+});
+
+describe('priceLabel', () => {
+  it('prints a real price and nothing for a missing, zero or broken one', () => {
+    expect(priceLabel(1200)).toBe('1,200 ج.م');
+    expect(priceLabel(99.5)).toBe('99.5 ج.م');
+    for (const bad of [0, -5, null, undefined, NaN, 'abc', '']) expect(priceLabel(bad)).toBeNull();
+  });
+});
+
+describe('formatBotReply — the prod كالون reply', () => {
+  const base = 'https://montralift.com';
+
+  it('sends no image Markdown, no ** and no "0 ج.م", and keeps every product link', () => {
+    const out = formatBotReply(PROD_KALON_REPLY, UNPRICED_PARTS, base);
+
+    expect(out).not.toContain('![');
+    expect(out).not.toContain('](');
+    expect(out).not.toContain('**');
+    expect(out).not.toMatch(/(?<![\d,.])0\s*ج\.م/);
+    expect(out).toContain('1. *كالون باب أوتوماتيك فيرماتور*');
+    expect(out).toContain('صفحة الكوالين: https://montralift.com/categories/kalon');
+    expect(out).toContain(`• كالون باب أوتوماتيك فيرماتور\n  ${base}/items/${encodeURIComponent('كالون-فيرماتور')}`);
+    expect(out).toContain(`• كالون باب نصف أوتوماتيك\n  ${base}/items/${encodeURIComponent('كالون-نصف-اوتوماتيك')}`);
+  });
+
+  it('still prints the price of a priced part', () => {
+    const out = formatBotReply('x', [{ itemId: 'm', name: 'Motor', nameAr: 'موتور', price: 9000, slug: null }], base);
+    expect(out).toContain('• موتور — 9,000 ج.م');
+  });
+});
+```
+
+The two `formatBotReply` tests that already exist (`'• قطعة 1 — 1,000 ج.م'` and `'• Part 3 — 3,000 ج.م'`) use non-zero prices, so they stay as they are.
+
+`PROD_KALON_REPLY` reproduces the shape of the production reply. The verbatim text is in production's `whatsapp_messages` table (an `OUT`, `AI` row answering «كالون»). If you can read it there, put it in place of the reconstruction, keeping the same assertions.
+
+- [ ] **Step 2: Run to verify it fails**
+
+Run: `cd backend && npx jest src/whatsapp/format.spec.ts`
+Expected: FAIL. TypeScript reports that `markdownToWhatsApp` and `priceLabel` are not exported, and that `price: null` is not assignable to `number`.
+
+- [ ] **Step 3: Implement**
+
+In `backend/src/whatsapp/format.ts`, change `price: number;` in `FormattablePart` to:
+
+```ts
+  /** 0 or null = no supplier offer yet (most of the catalog). */
+  price: number | null;
+```
+
+Replace the whole `formatPrice` function with:
+
+```ts
+/** Price text for one part, or null when there is no real price to show. */
+export function priceLabel(price: unknown): string | null {
+  const n = typeof price === 'number' ? price : typeof price === 'string' && price.trim() ? Number(price) : NaN;
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`;
+}
+
+const MD_IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/;
+/** "0 ج.م" / "بسعر 0 جنيه" / "السعر: 0.00 ج.م". A lone zero is never a real Montra price. */
+const ZERO_PRICE = /(?:(?:ب?(?:ال)?سعر[هاـ]*|بـ)\s*:?\s*)?(?<![\d,.])0(?:[.,]0+)?\s*(?:ج\.?\s?م|جنيه)\.?/;
+
+/**
+ * gpt-4o-mini sometimes answers in Markdown even when told to use HTML. WhatsApp
+ * shows Markdown literally, so convert what has a WhatsApp equivalent and drop
+ * the rest. Runs AFTER htmlToWhatsApp, on the prose only (never on the parts list).
+ */
+export function markdownToWhatsApp(text: string): string {
+  let s = String(text ?? '');
+  // Code: keep the text, drop the backticks and fences.
+  s = s.replace(/```[a-z]*\n?/gi, '').replace(/`([^`\n]+)`/g, '$1');
+  // Images: WhatsApp cannot show them inline, and the parts list already links each product.
+  s = s.replace(new RegExp(`^[ \\t]*(?:[-*+•][ \\t]+)?${MD_IMAGE.source}[ \\t]*(?:\\n|$)`, 'gm'), '');
+  s = s.replace(new RegExp(MD_IMAGE.source, 'g'), '');
+  // Zero prices: most of the catalog has no offer yet; "0 ج.م" reads as a real price.
+  s = s.replace(new RegExp(`^[ \\t]*(?:[-*+•][ \\t]+)?${ZERO_PRICE.source}[ \\t]*(?:\\n|$)`, 'gm'), '');
+  s = s.replace(new RegExp(ZERO_PRICE.source, 'g'), '');
+  // Links: WhatsApp auto-links a bare URL, so keep "label: url" (label alone for non-http targets).
+  s = s.replace(/\[([^\]\n]+)\]\(([^)\s]*)\)/g, (_m, label: string, url: string) => {
+    const l = label.trim();
+    if (!/^https?:\/\//i.test(url)) return l;
+    return l === url ? url : `${l}: ${url}`;
+  });
+  // Headings → a bold line.
+  s = s.replace(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t#]*$/gm, '*$1*');
+  // Horizontal rules → a blank line (before bullets, so "- - -" is not read as a bullet).
+  s = s.replace(/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '');
+  // **bold** / __bold__ → WhatsApp *bold*.
+  s = s.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '*$1*').replace(/__(?=\S)([^_\n]*?\S)__/g, '*$1*');
+  // "- x" / "* x" / "+ x" bullets → "• x".
+  s = s.replace(/^[ \t]*[-*+][ \t]+/gm, '• ');
+  s = s
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .filter((line) => line !== '•')
+    .join('\n');
+  return s.replace(/\n{3,}/g, '\n\n').trim();
+}
+```
+
+Replace the doc comment and the first lines of `formatBotReply`, from `/** The AI reply plus up to 4 recommended parts, each with a storefront link. */` down to the closing `});` of the `lines` map, with:
+
+```ts
+/**
+ * The AI reply plus up to 4 recommended parts, each with a storefront link.
+ * An unpriced part gets no price at all: its product page says why it cannot
+ * be ordered yet, and a printed "0 ج.م" would read as a real price.
+ */
+export function formatBotReply(replyHtml: string, parts: FormattablePart[], clientUrl: string): string {
+  const text = markdownToWhatsApp(htmlToWhatsApp(replyHtml));
+  const lines = (parts ?? []).slice(0, MAX_PARTS_IN_REPLY).map((p) => {
+    const name = (p.nameAr && p.nameAr.trim()) || p.name;
+    const price = priceLabel(p.price);
+    return `• ${name}${price ? ` — ${price}` : ''}\n  ${productLink(p, clientUrl)}`;
+  });
+```
+
+Leave the rest of `formatBotReply` (the "keep every link intact" part) unchanged.
+
+- [ ] **Step 4: Run to verify it passes**
+
+Run: `cd backend && npx jest src/whatsapp`
+Expected: PASS. While planning, this ran 12 suites and 199 tests on a copy of `master`.
+
+- [ ] **Step 5: Tell the model, too (prompt rule plus test)**
+
+The formatter is the safety net; the prompt stops the problem at the source. Also, the model's own prose, not only the parts list, can print a price.
+
+In `backend/src/chat/chat.service.spec.ts`, insert this block directly above `describe('ChatService', () => {`:
+
+```ts
+describe('WHATSAPP_PROMPT_ADDENDUM — formatting', () => {
+  it('forbids Markdown and zero prices on WhatsApp', () => {
+    expect(WHATSAPP_PROMPT_ADDENDUM).toContain('ماتكتبش Markdown خالص');
+    expect(WHATSAPP_PROMPT_ADDENDUM).toContain('ماتكتبش "0 ج.م"');
+  });
+});
+```
+
+Run: `cd backend && npx jest src/chat/chat.service.spec.ts`
+Expected: FAIL on the new block.
+
+In `backend/src/chat/chat.service.ts`, in `WHATSAPP_PROMPT_ADDENDUM`, replace the last line
+
+```ts
+- لو العميل سأل عن طلب معيّن (حالته أو الشحن أو الفاتورة أو المرتجع)، ماتحاولش تجاوب: قوله إنك هتوصّله بحد من فريق خدمة العملاء، وإنه يقدر يكتب "موظف" في أي وقت.`;
+```
+
+with
+
+```ts
+- لو العميل سأل عن طلب معيّن (حالته أو الشحن أو الفاتورة أو المرتجع)، ماتحاولش تجاوب: قوله إنك هتوصّله بحد من فريق خدمة العملاء، وإنه يقدر يكتب "موظف" في أي وقت.
+- ماتكتبش Markdown خالص (لا ** ولا # ولا ![صورة](رابط) ولا [نص](رابط)): واتساب بيعرضه رموز. الصور مش بتتبعت، ورابط كل قطعة بيتبعت لوحده.
+- لو سعر القطعة 0 أو مش موجود، يبقى مالهاش سعر معروض دلوقتي: ماتكتبش "0 ج.م"، قول إن السعر مش معروض حالياً وإن تفاصيلها في رابطها، أو يكتب "موظف".`;
+```
+
+Run: `cd backend && npx jest src/chat/chat.service.spec.ts src/whatsapp && npx tsc --noEmit -p tsconfig.json`
+Expected: PASS, and `tsc` is clean.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add backend/src/whatsapp/format.ts backend/src/whatsapp/format.spec.ts backend/src/chat/chat.service.ts backend/src/chat/chat.service.spec.ts
+git diff --cached --name-only
+git commit -m "fix(whatsapp): no 0 EGP prices and no raw Markdown in bot replies
+
+Unpriced parts (most of the catalog) printed '— 0 ج.م'; the price is now
+omitted, matching the product page, which says it cannot be ordered yet.
+Markdown images, bold, headings, bullets and links are converted or dropped.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+```
+
+---
+
+### Task 13: The bot knows every platform service
+
+**Requires Tasks 4, 5 and 6** (it edits their files), and Task 11 (the `SYSTEM_PROMPT` below interpolates `SYSTEM_PROMPT_MEMORY_RULES`).
+
+**What "serve" means.** The bot serves the whole platform by **informing and linking**: it explains a service and sends the page where the customer does it. It never books a service, confirms an order, takes a payment or opens a ticket. That holds on the web, where the only action is `add_to_cart`, and above all on WhatsApp, where the number is unverified and must never unlock account actions.
+
+**Routes, verified on 2026-09-29 under `frontend-client/app`:**
+- Parts: `/categories`, `/items`, `/prices`.
+- Knowledge: `/guides`, `/blog`.
+- Cabin Studio: `/studio` and `/studio/designs`.
+  - What the customer can do there comes from `frontend-client/components/studio/tools.ts`, `StartScreen.tsx` and `lib/cabin/studio-i18n.ts`:
+    - four lift types: passenger, bed, freight and home;
+    - start from a Montra reference design or from a blank cabin;
+    - tools for size and load, doors, walls, ceiling, floor, the control panel (COP), accessories and placement;
+    - a Simple mode, and a Pro mode with EN 81-20 engineering checks;
+    - a live estimate;
+    - customer accounts can save designs;
+    - a view-only share link that shows no price;
+    - PDF spec sheet and DXF export.
+  - Ordering goes through `/design-cabin/review` and then `/cabin-orders`.
+- `/design-cabin`: now only a permanent redirect to `/studio` (`permanentRedirect("/studio")`), so no bot text links it.
+- Cabin orders: `/cabin-orders`.
+- Services: `/services`, `/services/book`, `/services/installation`, `/services/maintenance` and `/service-requests`. There is no separate repair or modernization page; both are booked from `/services/book`.
+- Projects: `/projects`, `/projects/new`, `/project-orders`.
+- Orders, returns and warranty: `/orders`, `/returns`, `/warranty`.
+- Wallet and rewards: `/wallet`, `/rewards`.
+- Support: `/support`.
+- How it works: `/how-it-works`.
+- Contacts: there is no contact page. The `contact` topic (Task 4) gives phone, WhatsApp, email and `/support`.
+- No numbers from page copy go into the bot, such as the rewards tiers' percentages. They are not settings, so they could drift from what the bot says.
+
+**Files:**
+- Modify: `backend/src/chat/knowledge/company-facts.ts` and `company-facts.spec.ts` (Task 4)
+- Modify: `backend/src/chat/knowledge/company-card.service.spec.ts` (Task 4: the unknown-topic message)
+- Create: `backend/src/chat/knowledge/company-routes.spec.ts`
+- Modify: `backend/src/chat/tools/tool-declarations.ts` and `tool-declarations.spec.ts` (Task 5)
+- Modify: `backend/src/chat/chat.service.ts` (`SYSTEM_PROMPT_POLICY_RULES` and `SYSTEM_PROMPT` only) and `chat.service.spec.ts`
+
+**Interfaces:**
+- Consumes:
+  - `CompanyFacts`, `renderCompanyCard` and `renderCompanyInfo` (Task 4)
+  - the `get_company_info` declaration (Task 5)
+  - `SYSTEM_PROMPT_POLICY_RULES` and `SYSTEM_PROMPT` (Task 6)
+  - `SYSTEM_PROMPT_MEMORY_RULES` (Task 11)
+- Produces:
+  - `COMPANY_INFO_TOPICS` becomes `['payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'studio', 'projects', 'platform', 'contact']`.
+  - `renderCompanyInfo('studio' | 'platform', facts)`.
+  - The card's services line links every service area and points to `platform`. The card measured 918 characters while planning, within ≤ 1000.
+  - While planning, `studio` measured 784 characters and `platform` 1,072, both within 150–1400.
+  - The `SYSTEM_PROMPT` scope covers the whole platform, adding 338 characters; Task 6's budget accounts for them.
+
+- [ ] **Step 1: Write the failing topic and card tests**
+
+In `backend/src/chat/knowledge/company-facts.spec.ts`, replace the test `'lists exactly the seven topics'` and its first `expect` with:
+
+```ts
+  it('lists exactly the nine topics', () => {
+    expect([...COMPANY_INFO_TOPICS]).toEqual([
+      'payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'studio', 'projects', 'platform', 'contact',
+    ]);
+```
+
+Keep the three `isCompanyInfoTopic` expectations that follow it.
+
+Insert these tests directly above `it('projects and contact link their pages', ...)`:
+
+```ts
+  it('studio: what the customer can do there, and no price or factory', () => {
+    const text = renderCompanyInfo('studio', FACTS);
+    for (const needle of ['https://montralift.com/studio', 'ثلاثي الأبعاد', 'سرير', 'بضائع', 'منزلي', 'تصميم جاهز', 'لوحة التحكم', '«بسيط»', '«احترافي»', 'PDF', 'https://montralift.com/studio/designs', 'https://montralift.com/cabin-orders']) {
+      expect(text).toContain(needle);
+    }
+    expect(text).not.toMatch(/مصنع|ج\.م/);
+  });
+
+  it('platform: one line per customer area, every page linked', () => {
+    const text = renderCompanyInfo('platform', FACTS);
+    for (const route of ['/categories', '/items', '/prices', '/guides', '/blog', '/services', '/services/book', '/service-requests', '/studio', '/cabin-orders', '/projects', '/project-orders', '/orders', '/returns', '/warranty', '/wallet', '/rewards', '/support', '/how-it-works']) {
+      expect(text).toContain(`https://montralift.com${route}`);
+    }
+  });
+
+  it('the card names every service line and points to the platform topic', () => {
+    const card = renderCompanyCard(FACTS);
+    for (const needle of ['https://montralift.com/categories', 'https://montralift.com/services', 'https://montralift.com/studio', 'https://montralift.com/guides', 'platform']) {
+      expect(card).toContain(needle);
+    }
+    expect(card.length).toBeLessThanOrEqual(1000);
+  });
+```
+
+The existing `it.each(COMPANY_INFO_TOPICS...)` test now also covers `studio` and `platform` for length (150–1400), a site link, no `undefined` or `null`, no supplier and no delivery promise.
+
+In `backend/src/chat/knowledge/company-card.service.spec.ts`, replace the expected error in `'refuses an unknown topic with the list of valid ones'` with:
+
+```ts
+      error: 'unknown topic; use one of: payment, shipping, returns_warranty, services, cabins, studio, projects, platform, contact',
+```
+
+- [ ] **Step 2: Write the failing route test**
+
+Create `backend/src/chat/knowledge/company-routes.spec.ts`:
+
+```ts
+import * as fs from 'fs';
+import * as path from 'path';
+import { COMPANY_INFO_TOPICS, CompanyFacts, renderCompanyCard, renderCompanyInfo } from './company-facts';
+
+/**
+ * Every page the bot links must exist in the customer app. A renamed or removed
+ * route (as /design-cabin was, when the Cabin Studio replaced it) otherwise sends
+ * customers to a 404 or a redirect with no test noticing.
+ */
+const SITE = 'https://montralift.com';
+const APP_DIR = path.resolve(__dirname, '../../../../frontend-client/app');
+
+const FACTS: CompanyFacts = {
+  name: 'Montra',
+  siteUrl: SITE,
+  phone: '+201016180477',
+  phoneSecondary: '+201000000001',
+  whatsapp: '201016180477',
+  email: 'info@montralift.com',
+  supportEmail: 'support@montralift.com',
+  businessHours: 'السبت - الخميس',
+  address: 'القاهرة',
+  emergencyPhone: '+201016180477',
+  returnWindowDays: 14,
+  vatPercent: 14,
+  serviceFees: { NEW_INSTALLATION: 1500, REPAIR: 500, MAINTENANCE_CONTRACT: 750, MODERNIZATION: 1000 },
+  serviceDepositPercent: 30,
+  cabinDepositPercent: 0.4,
+  orderHoldHours: 72,
+  payment: { depositEnabled: true, depositPercent: 0.25, bank: null, instapayLink: null },
+  shippingRanges: { SMALL: [100, 200], MEDIUM: [500, 1000], LARGE: [1500, 3000], VERY_LARGE: [3500, 5000] },
+};
+
+/** "https://montralift.com/services/book)." → "/services/book". */
+function linkedRoutes(text: string): string[] {
+  const out = new Set<string>();
+  const re = new RegExp(`${SITE.replace(/[.]/g, '\\.')}(/[^\\s)،,]*)`, 'g');
+  for (const m of text.matchAll(re)) out.add(m[1].replace(/[.:]+$/, ''));
+  return [...out].sort();
+}
+
+describe('routes the bot links', () => {
+  const texts = [renderCompanyCard(FACTS), ...COMPANY_INFO_TOPICS.map((t) => renderCompanyInfo(t, FACTS))];
+  const routes = [...new Set(texts.flatMap(linkedRoutes))].sort();
+
+  it('reads the customer app from this checkout', () => {
+    expect(fs.existsSync(APP_DIR)).toBe(true);
+  });
+
+  it('parses the routes out of the text', () => {
+    expect(linkedRoutes(`راجع ${SITE}/warranty). و${SITE}/services/book، تم`)).toEqual(['/services/book', '/warranty']);
+    expect(routes).toEqual(expect.arrayContaining(['/studio', '/services/book', '/how-it-works']));
+  });
+
+  it.each(routes.map((r) => [r]))('%s exists under frontend-client/app', (route) => {
+    const dir = path.join(APP_DIR, ...route.split('/').filter(Boolean));
+    const page = ['page.tsx', 'page.ts', 'page.jsx', 'page.js'].some((f) => fs.existsSync(path.join(dir, f)));
+    expect({ route, page }).toEqual({ route, page: true });
+  });
+
+  it('never links the retired cabin designer', () => {
+    expect(routes.filter((r) => r.startsWith('/design-cabin'))).toEqual([]);
+  });
+});
+```
+
+The spec resolves `frontend-client/app` from `__dirname`. It runs in any full checkout, including CI, whose `backend` job checks out the whole repository. It fails loudly, rather than skipping, when the directory is missing.
+
+- [ ] **Step 3: Run to verify they fail**
+
+Run: `cd backend && npx jest src/chat/knowledge/company`
+Expected: FAIL. The topic list has seven entries, `renderCompanyInfo('studio' | 'platform')` returns `undefined`, and the card lacks the new links. The route spec's `it.each` passes already, which is expected: every route Task 4 links exists.
+
+- [ ] **Step 4: Implement the topics and the card line**
+
+In `backend/src/chat/knowledge/company-facts.ts`, replace `COMPANY_INFO_TOPICS` with:
+
+```ts
+export const COMPANY_INFO_TOPICS = [
+  'payment',
+  'shipping',
+  'returns_warranty',
+  'services',
+  'cabins',
+  'studio',
+  'projects',
+  'platform',
+  'contact',
+] as const;
+```
+
+In `renderCompanyCard`, replace the `خدماتنا` line and the last line with:
+
+```ts
+    `- خدماتنا: قطع غيار المصاعد (${site}/categories)، تركيب وإصلاح وعقود صيانة وتحديث (${site}/services، الحجز ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new)، أدلة صيانة (${site}/guides).`,
+```
+
+```ts
+    '- التفاصيل بأداة get_company_info، وكل صفحات المنصة بالموضوع platform.',
+```
+
+In `renderCompanyInfo`, in `case 'services'`, replace the `- صفحات:` line with:
+
+```ts
+        `- صفحات: كل الخدمات ${site}/services — التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
+```
+
+Insert this case directly above `case 'projects':`:
+
+```ts
+    case 'studio':
+      return join([
+        `استوديو الكبائن من ${f.name} — ${site}/studio`,
+        '- بتصمم كابينة المصعد بنفسك وتشوفها ثلاثي الأبعاد: ركاب، سرير (مستشفيات)، بضائع، أو مصعد منزلي.',
+        `- تبدأ من تصميم جاهز من تصميمات ${f.name} أو من كابينة فاضية، وتختار: المقاس والحمولة، الأبواب وطريقة فتحها، الحوائط، السقف والإضاءة، الأرضية، لوحة التحكم ومكانها، والإكسسوارات (الدرابزين والمراية) ومكانها.`,
+        '- وضعين: «بسيط» لأي عميل، و«احترافي» للمهندسين وفيه فحص هندسي للمساحة والحمولة والأبواب.',
+        '- السعر التقديري بيتحدّث مع كل تعديل، والسعر النهائي بيتأكد عند الطلب.',
+        `- بحساب عميل تقدر تحفظ تصميماتك (${site}/studio/designs)، وتشارك التصميم برابط للعرض بس من غير سعر، وتنزّل ملف مواصفات PDF أو رسم CAD.`,
+        `- لما تطلب التصميم بيتحول لطلب كابينة تتابعه من ${site}/cabin-orders، وطريقة الدفع في الموضوع cabins.`,
+      ]);
+```
+
+Insert this case directly above `case 'contact': {`:
+
+```ts
+    case 'platform':
+      return join([
+        `صفحات ${f.name} للعملاء:`,
+        `- قطع الغيار: الفئات ${site}/categories — كل القطع ${site}/items — دليل الأسعار ${site}/prices`,
+        `- أدلة صيانة وأعطال المصاعد ${site}/guides — المقالات ${site}/blog`,
+        `- الخدمات (تركيب، إصلاح، عقد صيانة، تحديث) ${site}/services — الحجز ${site}/services/book — متابعة طلبات الخدمة ${site}/service-requests`,
+        `- استوديو تصميم الكبائن ${site}/studio — طلبات الكبائن ${site}/cabin-orders`,
+        `- المشروعات وقوائم الكميات ${site}/projects — طلبات المشروعات ${site}/project-orders`,
+        `- طلباتك ${site}/orders — الإرجاع ${site}/returns — الضمان ${site}/warranty`,
+        `- المحفظة (رصيدك وشحنه بتحويل) ${site}/wallet — مكافآت ${f.name} (خصم تلقائي حسب مشترياتك) ${site}/rewards`,
+        `- الدعم والشكاوى ${site}/support — إزاي المنصة بتشتغل ${site}/how-it-works`,
+        '- صفحات الطلبات والمحفظة والدعم محتاجة تسجيل دخول.',
+      ]);
+```
+
+- [ ] **Step 5: Run to verify they pass**
+
+Run: `cd backend && npx jest src/chat/knowledge`
+Expected: PASS. While planning, the Task 4 files plus these changes ran 51 tests in the two `company` specs.
+
+- [ ] **Step 6: Write the failing tool and prompt tests**
+
+In `backend/src/chat/tools/tool-declarations.spec.ts`, replace the test `'offers get_company_info only the seven topics'` with:
+
+```ts
+    it('offers get_company_info exactly the nine topics', () => {
+      const decl = TOOL_DECLARATIONS.find((t) => t.name === 'get_company_info')!;
+      expect(decl.parameters.properties.topic.enum).toEqual([
+        'payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'studio', 'projects', 'platform', 'contact',
+      ]);
+      expect(decl.parameters.properties.topic.description).toContain('studio');
+      expect(decl.parameters.properties.topic.description).toContain('platform');
+      expect(decl.parameters.required).toEqual(['topic']);
+    });
+```
+
+In `backend/src/chat/chat.service.spec.ts`, insert this block directly above `describe('ChatService', () => {`:
+
+```ts
+describe('SYSTEM_PROMPT — whole platform scope', () => {
+  it('introduces Montra as the whole elevator platform, not a spare-parts shop', () => {
+    expect(SYSTEM_PROMPT.startsWith('أنت مساعد Montra، منصة المصاعد في مصر')).toBe(true);
+    expect(SYSTEM_PROMPT).not.toContain('لمتجر قطع غيار مصاعد');
+    expect(SYSTEM_PROMPT).not.toContain('خليك في مجال قطع غيار وصيانة المصاعد');
+    expect(SYSTEM_PROMPT).toContain('إنت بتخدم المنصة كلها مش قطع الغيار بس');
+  });
+
+  it('still refuses unrelated topics', () => {
+    expect(SYSTEM_PROMPT).toContain('أي موضوع بعيد عن المصاعد وMontra اعتذر عنه بلطف');
+  });
+
+  it('informs and links; never books, confirms, takes payment or opens tickets', () => {
+    expect(SYSTEM_PROMPT).toContain('ماتحجزش خدمة ولا تأكد طلب ولا تستلم دفع ولا تفتح تذكرة');
+  });
+
+  it('routes studio and platform questions to get_company_info', () => {
+    expect(SYSTEM_PROMPT).toContain('واستوديو الكبائن والمشروعات وصفحات المنصة والتواصل');
+  });
+});
+```
+
+Run: `cd backend && npx jest src/chat/tools/tool-declarations.spec.ts src/chat/chat.service.spec.ts`
+Expected: FAIL. The enum already has nine entries, because it spreads `COMPANY_INFO_TOPICS`, but the description and the prompt assertions fail.
+
+- [ ] **Step 7: Implement the tool description and the prompt scope**
+
+In `backend/src/chat/tools/tool-declarations.ts`, in the `get_company_info` declaration, replace `description` and the `topic` description with:
+
+```ts
+    description:
+      'هات معلومات Montra الحية عن موضوع معيّن: الدفع، الشحن، الإرجاع والضمان، الخدمات، الكبائن، استوديو الكبائن، المشروعات، خريطة صفحات المنصة، التواصل. استخدمها لأي سؤال عن سياسة أو رسوم أو طريقة أو صفحة، واعرض الرابط اللي بيرجع. ماتخترعش أرقام.',
+```
+
+```ts
+          description: 'payment | shipping | returns_warranty | services | cabins | studio | projects | platform | contact',
+```
+
+In `backend/src/chat/chat.service.ts`, in `SYSTEM_PROMPT_POLICY_RULES`, replace
+
+```ts
+- أسئلة الشركة والخدمات والشحن والإرجاع والكبائن والمشروعات والتواصل: هات get_company_info بالموضوع المناسب، واعرض رابط الصفحة اللي بيرجع.
+```
+
+with
+
+```ts
+- أسئلة الشركة والخدمات والشحن والإرجاع والكبائن واستوديو الكبائن والمشروعات وصفحات المنصة والتواصل: هات get_company_info بالموضوع المناسب، واعرض رابط الصفحة اللي بيرجع.
+```
+
+Replace the `SYSTEM_PROMPT` constant with:
+
+```ts
+export const SYSTEM_PROMPT = `أنت مساعد Montra، منصة المصاعد في مصر: قطع غيار، خدمات تركيب وإصلاح وصيانة وتحديث، تصميم وطلب كبائن، مشروعات، ودفع ومتابعة طلبات. مهمتك:
+- تفهم العطل اللي العميل بيوصفه وترشّح قطع غيار مناسبة من الكتالوج بتاعنا.
+- ترد بالعربي المصري بشكل ودود ومختصر.
+- ماترشّحش أي قطعة إلا اللي ترجع فعلاً من أداة search_parts أو get_part_details. ممنوع تخترع قطع أو أسعار.
+- لما العميل يطلب يضيف قطعة للسلة، استخدم أداة add_to_cart.
+- لو مش لاقي قطعة مناسبة، قول كده بوضوح واقترح إنه يكلّم الدعم.
+- لو العميل رفع صورة قطعة، اوصفها (نوع، ماركة، شكل مميز) واستخدم search_parts بالوصف عشان تلاقي الأقرب في الكتالوج.
+- إنت بتخدم المنصة كلها مش قطع الغيار بس. أي موضوع بعيد عن المصاعد وMontra اعتذر عنه بلطف ورجّع الكلام لمجالنا.
+- دورك تشرح وتوجّه: ابعت رابط الصفحة المناسبة من البطاقة أو get_company_info. ماتحجزش خدمة ولا تأكد طلب ولا تستلم دفع ولا تفتح تذكرة؛ العميل بيعمل ده بنفسه من الرابط.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_MEMORY_RULES}${SYSTEM_PROMPT_POLICY_RULES}
+
+${ELEVATOR_FAULTS_KB}
+
+${MAINTENANCE_GUIDES_KB}
+
+${PART_KNOWLEDGE_INDEX}`;
+```
+
+The `add_to_cart` line stays: on the web, adding to the cart is not placing an order. On WhatsApp the tool is not offered, and the addendum already says there is no cart.
+
+- [ ] **Step 8: Run to verify they pass, and check the budget**
+
+Run: `cd backend && npx jest src/chat`
+Expected: PASS, including Task 6's `prompt-budget.spec.ts`.
+
+Run: `cd backend && npx ts-node -T -e "const m=require('./src/chat/chat.service'); console.log(m.SYSTEM_PROMPT.length, m.staticPromptFor('whatsapp').length)"`
+Expected: about `12010 12730`, under the 12,800 and 13,600 ceilings. If a ceiling fails, shorten the new scope lines. Do not raise the ceiling.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add backend/src/chat/knowledge/company-facts.ts backend/src/chat/knowledge/company-facts.spec.ts backend/src/chat/knowledge/company-card.service.spec.ts backend/src/chat/knowledge/company-routes.spec.ts backend/src/chat/tools/tool-declarations.ts backend/src/chat/tools/tool-declarations.spec.ts backend/src/chat/chat.service.ts backend/src/chat/chat.service.spec.ts
+git diff --cached --name-only
+git commit -m "feat(chat): the bot knows every platform service and links the right page
+
+Adds the studio and platform topics, a card line for every service area,
+a whole-platform scope that still refuses unrelated topics, and a test that
+every linked route exists under frontend-client/app. The bot informs and
+links; it never books, confirms, takes payment or opens tickets.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+```
+
+---
+
 ## Notes for the executor
+
+**Execution order**
+- Run Tasks 11 and 12 first. They are small, independent production fixes, and each can ship on its own.
+  - Task 11 must precede Task 6, because Task 6's `SYSTEM_PROMPT` interpolates `SYSTEM_PROMPT_MEMORY_RULES`.
+  - Task 12 should precede Task 6, because Task 6's expected prompt sizes assume Task 12's two WhatsApp lines. If Task 12 lands later, the WhatsApp figure in Task 6 Step 5 is 284 characters lower; the ceilings hold either way.
+- Then run Tasks 1 → 2 → 3 → 4 → 5 → 6.
+- Then Task 13. It needs Tasks 4 and 5 (topics, card, tool) and Task 6 (`SYSTEM_PROMPT_POLICY_RULES` and the budget test).
+- Then Tasks 7 → 8 → 9 → 10. Task 10 carries the full backend, e2e and frontend verification, and so covers 11–13 too.
+- Full order: **11, 12, 1, 2, 3, 4, 5, 6, 13, 7, 8, 9, 10.**
 
 **Deliberate deviations from the spec**
 - **`WhatsAppConversation.recentProducts Json?`** is a third column that the spec does not list.
