@@ -66,6 +66,8 @@ export interface PrintPayload {
   quote: { total: number; currency: string } | null;
   /** Opaque PNG data URL of the 3D view; null when there is none (or it didn't fit in storage). */
   snapshot: string | null;
+  /** PNG of the cabin from the passenger's eye; absent on older payloads, null when there is none. */
+  interior?: string | null;
   /** Fixtures as drawn (handrails, mirror, feature panel, skirting); absent on older payloads. */
   layout?: CabinLayout | null;
 }
@@ -92,7 +94,7 @@ const pick = (locale: Locale, en: string, ar?: string | null) => (locale === "ar
 
 export function buildPrintPayload(
   src: PrintSource,
-  opts: { locale: Locale; snapshot: string | null; now?: Date },
+  opts: { locale: Locale; snapshot: string | null; interior?: string | null; now?: Date },
 ): PrintPayload {
   const { locale } = opts;
   const doors: PrintDoor[] = src.doors.map((d) => ({
@@ -149,6 +151,7 @@ export function buildPrintPayload(
     engineering,
     quote: showPrice ? { total: src.quote!.total, currency: src.quote!.currency } : null,
     snapshot: opts.snapshot,
+    interior: opts.interior ?? null,
     layout: src.layout ?? null,
   };
 }
@@ -192,19 +195,17 @@ export function storePrintPayload(
     // A stale payload must never survive a failed write.
     storage.removeItem(PRINT_STORAGE_KEY);
   } catch {}
-  try {
-    storage.setItem(PRINT_STORAGE_KEY, JSON.stringify(payload));
-    return payload;
-  } catch {
-    if (!payload.snapshot) return null;
+  // Too big for storage: drop the inside view first, then the outside one too.
+  const attempts: PrintPayload[] = [payload];
+  if (payload.interior) attempts.push({ ...payload, interior: null });
+  if (payload.snapshot) attempts.push({ ...payload, interior: null, snapshot: null });
+  for (const attempt of attempts) {
+    try {
+      storage.setItem(PRINT_STORAGE_KEY, JSON.stringify(attempt));
+      return attempt;
+    } catch {}
   }
-  const lean = { ...payload, snapshot: null };
-  try {
-    storage.setItem(PRINT_STORAGE_KEY, JSON.stringify(lean));
-    return lean;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 /**
