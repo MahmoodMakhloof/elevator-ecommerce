@@ -753,6 +753,18 @@ export const translations = {
       compactReturns: 'إرجاع خلال ١٤ يوم',
       compactAuthenticity: 'ضمان الأصالة',
       compactMediation: 'وساطة في النزاعات',
+      // Product-page trust block — only what /warranty already commits to.
+      productReturnsSub: 'لو معيوبة أو مش مطابقة للوصف، أو مقاسها مش مناسب وهي لسه بغلافها. القطع اللي اتركّبت مستثناة إلا لو فيها عيب مصنعي.',
+      productAuthenticityTitle: 'أصلية من موردين معتمدين',
+      productAuthenticitySub: 'لو وصلتك قطعة غير أصلية أو مختلفة عن الوصف، فلوسك بترجع لك كاملة.',
+      productMediationSub: 'مش هتتعامل مع المورّد مباشرة — مونترا بتحلّ أي مشكلة نيابة عنك.',
+      details: 'تفاصيل الضمان',
+    },
+    productDelivery: {
+      title: 'التوصيل والشحن',
+      coverage: 'بنوصّل لـ {count}',
+      shipsIn: 'المورد بيجهّز الطلب خلال {days}',
+      costAtCheckout: 'مصاريف الشحن بتتحسب حسب محافظتك في صفحة إتمام الطلب، وبتتأكد نهائيًا بعد تجهيز الطلب.',
     },
 
     // Loyalty program (Montra Rewards)
@@ -1689,6 +1701,17 @@ export const translations = {
       compactReturns: '14-day returns',
       compactAuthenticity: 'Authenticity guarantee',
       compactMediation: 'Dispute mediation',
+      productReturnsSub: 'If defective or not as described, or the wrong size while still in its packaging. Installed parts are excluded unless there is a manufacturing defect.',
+      productAuthenticityTitle: 'Genuine, from verified suppliers',
+      productAuthenticitySub: 'If you receive a non-genuine part or one different from its description, you get a full refund.',
+      productMediationSub: 'You never deal with the supplier directly — Montra resolves any issue for you.',
+      details: 'Guarantee details',
+    },
+    productDelivery: {
+      title: 'Delivery & shipping',
+      coverage: 'We deliver to {count}',
+      shipsIn: 'The supplier prepares the order within {days}',
+      costAtCheckout: 'Shipping is calculated for your governorate at checkout and confirmed once the order is prepared.',
     },
 
     // Loyalty program (Montra Rewards)
