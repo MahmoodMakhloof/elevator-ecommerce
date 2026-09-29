@@ -5,7 +5,8 @@ import { ChatService } from '../chat/chat.service';
 import { WhatsAppOutboxService } from './whatsapp-outbox.service';
 import { ConversationRef, WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
-import { formatBotReply } from './format';
+import { formatBotReply, withCartLink } from './format';
+import { WhatsAppBotToolsService } from './whatsapp-bot-tools';
 import { overAiHourlyCap } from './scheduling';
 import { ADMIN_TEXT, WA_TEXT } from './texts';
 import { USABLE, buildHistory } from './history';
@@ -30,6 +31,7 @@ export class WhatsAppBotService {
     private readonly inbox: WhatsAppInboxService,
     private readonly memory: WhatsAppMemoryService,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
+    private readonly botTools: WhatsAppBotToolsService,
   ) {}
 
   async reply(conv: ConversationRef, now: Date = new Date()): Promise<'replied' | 'rate-limited' | 'failed'> {
@@ -65,13 +67,19 @@ export class WhatsAppBotService {
     if (!messages.length || messages[messages.length - 1].role !== 'user') return 'failed';
 
     try {
+      // Bound to this chat: order lookups can only ever see the linked account.
+      const tools = this.botTools.forChat(conv.chatId);
       const res = await this.chat.sendMessage({
         channel: 'whatsapp',
         messages,
         summary: memory.summary,
         recentProducts: memory.recentProducts,
+        channelTools: tools,
       });
-      const body = formatBotReply(res.reply, res.parts ?? [], this.env.clientUrl);
+      const body = withCartLink(
+        formatBotReply(res.reply, res.parts ?? [], this.env.clientUrl),
+        tools.cartLinks[tools.cartLinks.length - 1],
+      );
       if (!body.trim()) return 'failed';
       await this.outbox.enqueue({ conversationId: conv.id, kind: 'AI', body }, now);
       const products = res.recentProducts ?? [];

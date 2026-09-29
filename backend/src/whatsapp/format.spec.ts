@@ -6,6 +6,7 @@ import {
   markdownToWhatsApp,
   priceLabel,
   MAX_MESSAGE_CHARS,
+  withCartLink,
 } from './format';
 
 describe('htmlToWhatsApp', () => {
@@ -227,12 +228,40 @@ describe('formatBotReply — the prod كوالين reply', () => {
     expect(out).toContain('• *كامة تي تي أي رفيعة - تركي*');
     expect(out).toContain('• *كالون باب نصف أوتوماتيك*');
     expect(out).toContain('صفحة الكوالين: https://montralift.com/categories/kalon');
-    expect(out).toContain(`• كامة تي تي أي رفيعة - تركي\n  ${base}/items/${encodeURIComponent('كامة-تركي')}`);
-    expect(out).toContain(`• كالون باب نصف أوتوماتيك\n  ${base}/items/${encodeURIComponent('كالون-نصف-اوتوماتيك')}`);
+    expect(out).toContain(`• كامة تي تي أي رفيعة - تركي — السعر عند الطلب\n  ${base}/items/${encodeURIComponent('كامة-تركي')}`);
+    expect(out).toContain(`• كالون باب نصف أوتوماتيك — السعر عند الطلب\n  ${base}/items/${encodeURIComponent('كالون-نصف-اوتوماتيك')}`);
+  });
+
+  it('says "السعر عند الطلب" for an unpriced part', () => {
+    const out = formatBotReply('x', UNPRICED_PARTS, base);
+    expect(out).toContain('• كامة تي تي أي رفيعة - تركي — السعر عند الطلب');
+    expect(out).toContain('• كالون باب نصف أوتوماتيك — السعر عند الطلب');
   });
 
   it('still prints the price of a priced part', () => {
     const out = formatBotReply('x', [{ itemId: 'm', name: 'Motor', nameAr: 'موتور', price: 9000, slug: null }], base);
     expect(out).toContain('• موتور — 9,000 ج.م');
+  });
+});
+
+describe('withCartLink', () => {
+  const url = 'https://montralift.com/cart/share/AbCdEfGhIjKlMnOpQrStUv';
+
+  it('leaves a reply that already carries the link alone', () => {
+    expect(withCartLink(`اتفضل: ${url}`, url)).toBe(`اتفضل: ${url}`);
+  });
+
+  it('appends the link when the model dropped or mangled it', () => {
+    expect(withCartLink('سلتك جاهزة', url)).toBe(`سلتك جاهزة\n\n🛒 سلتك جاهزة: ${url}`);
+  });
+
+  it('never cuts the link off a long reply', () => {
+    const out = withCartLink('x'.repeat(5000), url);
+    expect(out.endsWith(url)).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(3500);
+  });
+
+  it('is a no-op without a link', () => {
+    expect(withCartLink('hi', null)).toBe('hi');
   });
 });

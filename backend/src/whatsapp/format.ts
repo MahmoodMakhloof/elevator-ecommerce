@@ -136,17 +136,20 @@ export function productLink(part: Pick<FormattablePart, 'itemId' | 'slug'>, clie
   return `${trimBase(clientUrl)}/items/${encodeURIComponent(key)}`;
 }
 
+/** Shown instead of a price for a part with no live offer (never "0 ج.م"). */
+export const UNPRICED_LABEL = 'السعر عند الطلب';
+
 /**
  * The AI reply plus up to 4 recommended parts, each with a storefront link.
- * An unpriced part gets no price at all: its product page says why it cannot
- * be ordered yet, and a printed "0 ج.م" would read as a real price.
+ * An unpriced part says "السعر عند الطلب": a printed "0 ج.م" would read as a
+ * real price.
  */
 export function formatBotReply(replyHtml: string, parts: FormattablePart[], clientUrl: string): string {
   const text = markdownToWhatsApp(htmlToWhatsApp(replyHtml));
   const lines = (parts ?? []).slice(0, MAX_PARTS_IN_REPLY).map((p) => {
     const name = (p.nameAr && p.nameAr.trim()) || p.name;
     const price = priceLabel(p.price);
-    return `• ${name}${price ? ` — ${price}` : ''}\n  ${productLink(p, clientUrl)}`;
+    return `• ${name} — ${price ?? UNPRICED_LABEL}\n  ${productLink(p, clientUrl)}`;
   });
   if (!lines.length) return capMessage(text);
 
@@ -191,4 +194,16 @@ export function formatNotification(
   const link = safeLink(n.link, traderUrl);
   const body = [`🔔 *${title}*`, message, link].filter((x) => x && x.length).join('\n');
   return capMessage(body);
+}
+
+/**
+ * Make sure a ready cart link the bot built reaches the customer verbatim,
+ * whatever the model did with it. Appended last, never truncated.
+ */
+export function withCartLink(body: string, url: string | null | undefined): string {
+  if (!url || body.includes(url)) return body;
+  const tail = `🛒 سلتك جاهزة: ${url}`;
+  const room = MAX_MESSAGE_CHARS - tail.length - 2;
+  const head = body.length > room ? capMessage(body, Math.max(room, 1)) : body;
+  return head.trim() ? `${head}\n\n${tail}` : tail;
 }

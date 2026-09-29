@@ -817,6 +817,29 @@ class ApiClient {
     return (await this.client.get(`/wallet/transactions?page=${page}`)).data;
   }
 
+  // ── WhatsApp ordering ──
+
+  /** A ready cart link from the WhatsApp bot (public). 404 unknown, 410 expired. */
+  async getCartShare(token: string): Promise<CartShare> {
+    return (await this.client.get(`/client/cart-shares/${encodeURIComponent(token)}`)).data;
+  }
+
+  async getCustomerWhatsApp(): Promise<CustomerWhatsAppStatus> {
+    return (await this.client.get("/client/whatsapp")).data;
+  }
+
+  async createCustomerWhatsAppLinkCode(): Promise<{ code: string; expiresAt: string; waLink: string }> {
+    return (await this.client.post("/client/whatsapp/link-code", {})).data;
+  }
+
+  async setCustomerWhatsAppNotify(notify: boolean): Promise<CustomerWhatsAppStatus> {
+    return (await this.client.patch("/client/whatsapp", { notify })).data;
+  }
+
+  async unlinkCustomerWhatsApp(): Promise<CustomerWhatsAppStatus> {
+    return (await this.client.delete("/client/whatsapp")).data;
+  }
+
   async getWalletTopups() {
     return (await this.client.get("/wallet/topups")).data;
   }
@@ -832,6 +855,32 @@ class ApiClient {
   async cancelWalletTopup(id: string) {
     return (await this.client.post(`/wallet/topups/${id}/cancel`, {})).data;
   }
+}
+
+export interface CartShareItem {
+  itemId: string;
+  slug: string | null;
+  name: string;
+  nameAr: string | null;
+  image: string | null;
+  price: number;
+  quantity: number;
+  inStock: boolean;
+}
+
+export interface CartShare {
+  items: CartShareItem[];
+  droppedCount: number;
+  expiresAt: string;
+}
+
+export interface CustomerWhatsAppStatus {
+  available: boolean;
+  montraNumber: string | null;
+  linked: boolean;
+  phone: string | null;
+  notify: boolean;
+  linkedAt: string | null;
 }
 
 export const apiClient = new ApiClient();

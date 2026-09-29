@@ -267,6 +267,46 @@ describe('ChatService', () => {
     });
   });
 
+  describe('channel tools', () => {
+    const decl = { name: 'get_my_orders', description: 'x', parameters: { type: 'object' as const, properties: {} } };
+
+    it('offers the channel tools and routes their calls to the channel executor', async () => {
+      const execute = jest.fn().mockResolvedValue({ linked: false });
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'get_my_orders', args: { reference: 'ORD-1' }, id: 'f1' }] })
+        .mockResolvedValueOnce({ text: 'اربط رقمك الأول' });
+      const res = await service.sendMessage({
+        channel: 'whatsapp',
+        messages: [{ role: 'user', text: 'طلبي فين' }],
+        channelTools: { declarations: [decl], execute },
+      });
+      expect(llm.generate.mock.calls[0][0].tools.map((t: any) => t.name)).toContain('get_my_orders');
+      expect(execute).toHaveBeenCalledWith('get_my_orders', { reference: 'ORD-1' });
+      expect(res.reply).toBe('اربط رقمك الأول');
+    });
+
+    it('without channel tools, the same call is refused', async () => {
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'get_my_orders', args: {}, id: 'f1' }] })
+        .mockResolvedValueOnce({ text: 'تمام' });
+      await service.sendMessage({ channel: 'web', messages: [{ role: 'user', text: 'طلبي فين' }] });
+      const results = llm.generate.mock.calls[1][0].history.at(-1).toolResults;
+      expect(results[0].response).toEqual({ error: 'tool not available on this channel: get_my_orders' });
+    });
+
+    it('a failing channel tool does not fail the reply', async () => {
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'get_my_orders', args: {}, id: 'f1' }] })
+        .mockResolvedValueOnce({ text: 'معلش' });
+      const res = await service.sendMessage({
+        channel: 'whatsapp',
+        messages: [{ role: 'user', text: 'x' }],
+        channelTools: { declarations: [decl], execute: jest.fn().mockRejectedValue(new Error('db')) },
+      });
+      expect(res.reply).toBe('معلش');
+    });
+  });
+
   describe('history source', () => {
     const clientMessages = [
       { role: 'user' as const, text: 'عايز موتور' },

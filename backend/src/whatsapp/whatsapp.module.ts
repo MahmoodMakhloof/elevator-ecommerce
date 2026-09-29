@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ChatModule } from '../chat/chat.module';
+import { CartSharesModule } from '../cart-shares/cart-shares.module';
 import { WHATSAPP_ENV, readWhatsAppEnv } from './whatsapp.env';
 import { WhatsAppProvider } from './providers/whatsapp.provider';
 import { WahaProvider } from './providers/waha.provider';
@@ -18,15 +19,19 @@ import { WhatsAppAdminService } from './whatsapp-admin.service';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 import { WhatsAppAdminController } from './whatsapp-admin.controller';
 import { WhatsAppTraderController } from './whatsapp-trader.controller';
+import { WhatsAppCustomerController } from './whatsapp-customer.controller';
+import { WhatsAppBotToolsService } from './whatsapp-bot-tools';
+import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service';
 
 /**
- * WhatsApp channel (AI customer support + opt-in trader notifications).
+ * WhatsApp channel (AI customer support + opt-in trader notifications +
+ * ready cart links and order updates for customers who linked their phone).
  * Dormant unless WHATSAPP_ENABLED=true: webhook 404s, the outbox never ticks,
  * the notifier ignores everything. Needs no env vars to boot.
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, ChatModule],
-  controllers: [WhatsAppWebhookController, WhatsAppAdminController, WhatsAppTraderController],
+  imports: [PrismaModule, NotificationsModule, ChatModule, CartSharesModule],
+  controllers: [WhatsAppWebhookController, WhatsAppAdminController, WhatsAppTraderController, WhatsAppCustomerController],
   providers: [
     { provide: WHATSAPP_ENV, useFactory: () => readWhatsAppEnv() },
     { provide: WhatsAppProvider, useClass: WahaProvider },
@@ -40,6 +45,8 @@ import { WhatsAppTraderController } from './whatsapp-trader.controller';
     WhatsAppInboundService,
     WhatsAppNotifierService,
     WhatsAppAdminService,
+    WhatsAppBotToolsService,
+    WhatsAppOrderNotifierService,
   ],
 })
 export class WhatsAppModule {}
