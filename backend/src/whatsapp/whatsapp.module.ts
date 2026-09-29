@@ -41,5 +41,8 @@ import { WhatsAppTraderController } from './whatsapp-trader.controller';
     WhatsAppNotifierService,
     WhatsAppAdminService,
   ],
+  // Other modules queue proactive customer messages (e.g. review requests)
+  // through the one outbox so every pacing/quiet-hours rule still applies.
+  exports: [WHATSAPP_ENV, WhatsAppOutboxService, WhatsAppConfigService],
 })
 export class WhatsAppModule {}

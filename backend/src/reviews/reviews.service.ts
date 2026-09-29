@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, Logger, NotFoundException } from "@nes
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateReviewDto } from "./dto/create-review.dto";
 import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
+import { buildPublicSummary, PublicReviewSummary } from "./review-request.util";
 
 @Injectable()
 export class ReviewsService {
@@ -89,6 +90,9 @@ export class ReviewsService {
                 traderId,
                 rating: dto.rating,
                 comment: dto.comment ?? null,
+                // Order reviews are verified purchases by construction:
+                // the order is this customer's and DELIVERED.
+                isVerified: true,
               },
               include: {
                 user: {
@@ -294,6 +298,89 @@ export class ReviewsService {
     if (reviews.length === 0) return [];
     const [{ id, rating, comment, createdAt, user }] = reviews;
     return [{ id, rating, comment, createdAt, user }];
+  }
+
+  /**
+   * Public "Montra rating": one entry per order review (the fanned-out
+   * per-supplier rows are collapsed), admin-hidden reviews excluded. Returns
+   * only rating/comment/date, a "first name + initial" and the governorate —
+   * never a supplier, trader id, item or order id.
+   */
+  async getPublicSummary(): Promise<PublicReviewSummary> {
+    const rows = await this.prisma.review.findMany({
+      where: { orderId: { not: null }, isPublic: true, order: { status: "DELIVERED" } },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
+      select: {
+        orderId: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        user: { select: { name: true, anonymizedAt: true } },
+        order: { select: { shippingAddress: true } },
+      },
+    });
+    return buildPublicSummary(
+      rows.map((r) => ({
+        orderId: r.orderId,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt,
+        userName: r.user?.name ?? null,
+        userAnonymized: !!r.user?.anonymizedAt,
+        shippingAddress: r.order?.shippingAddress ?? null,
+      })),
+    );
+  }
+
+  /** Admin moderation list: one row per order review, newest first. */
+  async adminListOrderReviews(page = 1, limit = 20) {
+    const take = Math.min(Math.max(Math.trunc(limit) || 20, 1), 100);
+    const skip = (Math.max(Math.trunc(page) || 1, 1) - 1) * take;
+    const groups = await this.prisma.review.groupBy({
+      by: ["orderId"],
+      where: { orderId: { not: null } },
+      _max: { createdAt: true },
+      orderBy: { _max: { createdAt: "desc" } },
+    });
+    const total = groups.length;
+    const pageIds = groups.slice(skip, skip + take).map((g) => g.orderId as string);
+    const rows = await this.prisma.review.findMany({
+      where: { orderId: { in: pageIds } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        orderId: true,
+        rating: true,
+        comment: true,
+        isPublic: true,
+        createdAt: true,
+        user: { select: { id: true, name: true } },
+        order: { select: { orderNumber: true } },
+      },
+    });
+    const byOrder = new Map<string, (typeof rows)[number]>();
+    for (const r of rows) if (r.orderId && !byOrder.has(r.orderId)) byOrder.set(r.orderId, r);
+    const items = pageIds
+      .map((id) => byOrder.get(id))
+      .filter((r): r is (typeof rows)[number] => !!r)
+      .map((r) => ({
+        orderId: r.orderId,
+        orderNumber: r.order?.orderNumber ?? null,
+        customerName: r.user?.name ?? null,
+        customerId: r.user?.id ?? null,
+        rating: r.rating,
+        comment: r.comment,
+        isPublic: r.isPublic,
+        createdAt: r.createdAt,
+      }));
+    return { items, total, page: Math.floor(skip / take) + 1, limit: take };
+  }
+
+  /** Show/hide an order review publicly (all its fanned-out rows at once). */
+  async setOrderReviewVisibility(orderId: string, isPublic: boolean) {
+    const res = await this.prisma.review.updateMany({ where: { orderId }, data: { isPublic } });
+    if (res.count === 0) throw new NotFoundException("Review not found");
+    return { orderId, isPublic };
   }
 
   private async updateItemRating(itemId: string) {
