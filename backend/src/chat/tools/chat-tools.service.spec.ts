@@ -185,6 +185,13 @@ describe('ChatToolsService', () => {
       expect(await service.getCompanyInfo({ topic: 'contact' })).toEqual({ topic: 'contact', text: 'التواصل' });
       expect(companyCard.getCompanyInfo).toHaveBeenCalledWith({ topic: 'contact' });
     });
+
+    it('returns an Arabic error instead of rejecting when settings/DB fail', async () => {
+      companyCard.getCompanyInfo.mockRejectedValue(new Error('db down'));
+      await expect(service.getCompanyInfo({ topic: 'payment' })).resolves.toEqual({
+        error: 'مش قادر أجيب البيانات دلوقتي، كلّم الدعم',
+      });
+    });
   });
 
   describe('getPartKnowledge', () => {

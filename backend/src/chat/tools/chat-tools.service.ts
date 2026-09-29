@@ -171,8 +171,13 @@ export class ChatToolsService {
     return MAINTENANCE_GUIDES.find((g) => g.slug === args.slug) ?? null;
   }
 
-  getCompanyInfo(args: { topic?: unknown }) {
-    return this.companyCard.getCompanyInfo(args ?? {});
+  async getCompanyInfo(args: { topic?: unknown }) {
+    try {
+      return await this.companyCard.getCompanyInfo(args ?? {});
+    } catch {
+      // A rejected tool would 500 the whole reply; let the model apologise instead.
+      return { error: 'مش قادر أجيب البيانات دلوقتي، كلّم الدعم' };
+    }
   }
 
   getPartKnowledge(args: { type?: unknown }): PartKnowledgeResult | { error: string } {
