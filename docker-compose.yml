@@ -130,6 +130,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       OPENAI_API_URL: ${OPENAI_API_URL:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_SUMMARY_MODEL: ${OPENAI_SUMMARY_MODEL:-}
       # Default to production, as docker-compose.staging.yml already does. An
       # unset variable used to override the image's NODE_ENV=production with
       # an empty string, so prod ran in development mode: session cookies went

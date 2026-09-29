@@ -105,6 +105,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       OPENAI_API_URL: ${OPENAI_API_URL:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_SUMMARY_MODEL: ${OPENAI_SUMMARY_MODEL:-}
       NODE_ENV: ${NODE_ENV:-production}
       BACKEND_URL: ${BACKEND_URL:-https://test-api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://test.montralift.com,https://test-admin.montralift.com,https://test-trader.montralift.com,https://test-api.montralift.com}

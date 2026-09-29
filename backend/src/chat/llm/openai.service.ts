@@ -115,7 +115,7 @@ export class OpenAiLlmService extends LlmService {
       const response = await axios.post(
         this.apiUrl,
         {
-          model: this.model,
+          model: params.model || this.model,
           messages,
           ...(tools.length > 0 ? { tools } : {}),
         },

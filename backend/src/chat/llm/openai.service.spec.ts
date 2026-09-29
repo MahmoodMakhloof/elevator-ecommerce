@@ -177,4 +177,20 @@ describe('OpenAiLlmService', () => {
       },
     );
   });
+
+  it('uses a per-call model override when one is given', async () => {
+    mockedAxios.post.mockResolvedValue({ data: { choices: [{ message: { content: 'ok' } }] } } as any);
+
+    await service.generate({ system: 's', history: [{ role: 'user', text: 'hi' }], tools: [], model: 'summary-model' });
+
+    expect(mockedAxios.post.mock.calls[0][1]).toMatchObject({ model: 'summary-model' });
+  });
+
+  it('falls back to OPENAI_MODEL without an override', async () => {
+    mockedAxios.post.mockResolvedValue({ data: { choices: [{ message: { content: 'ok' } }] } } as any);
+
+    await service.generate({ system: 's', history: [{ role: 'user', text: 'hi' }], tools: [] });
+
+    expect(mockedAxios.post.mock.calls[0][1]).toMatchObject({ model: 'test-model' });
+  });
 });

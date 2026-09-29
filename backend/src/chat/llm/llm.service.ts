@@ -22,6 +22,8 @@ export interface LlmGenerateParams {
   system: string;
   history: LlmMessage[];
   tools: { name: string; description: string; parameters: any }[];
+  /** Overrides the provider's default model for this one call (the summarizer uses it). */
+  model?: string;
 }
 
 export abstract class LlmService {
