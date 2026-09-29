@@ -280,3 +280,34 @@ describe("dimLine", () => {
     expect(label.y).toBe(500);
   });
 });
+
+describe("fixtures on the drawings", () => {
+  const layout = {
+    handrail: { walls: ["LEFT" as const], heightMm: 900 },
+    mirror: { wall: "LEFT" as const, offsetMm: 300, widthMm: 600, bottomMm: 1000, heightMm: 900 },
+    featurePanel: null,
+    skirtingMm: 100,
+  };
+  const withLayout = {
+    elevatorType: "PASSENGER" as const,
+    dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
+    doors: [{ id: "d", wall: "FRONT" as const, offsetMm: 150, widthMm: 800, heightMm: 2100 }],
+    cop: null,
+    copWidthMm: 300,
+    layout,
+  };
+
+  it("draws rails and the mirror in plan and on the side elevation, on their own layer", () => {
+    const plan = planSheet(withLayout).prims.filter((p) => p.layer === "FIXTURES");
+    expect(plan.length).toBeGreaterThanOrEqual(2);
+    const side = elevationSheet(withLayout, "LEFT").prims.filter((p) => p.layer === "FIXTURES");
+    const mirror = side.find((p) => p.t === "rect") as { y: number; h: number } | undefined;
+    expect(mirror).toMatchObject({ y: 1000, h: 900 });
+    expect(side.some((p) => p.t === "line" && p.y1 === 900 && p.y2 === 900)).toBe(true);
+  });
+
+  it("draws nothing extra without a layout", () => {
+    const { layout: _l, ...bare } = withLayout;
+    expect(planSheet(bare).prims.some((p) => p.layer === "FIXTURES")).toBe(false);
+  });
+});

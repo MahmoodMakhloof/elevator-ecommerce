@@ -86,9 +86,21 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
 
   const doorWidth = useCabinDesignStore((s) => s.profile().defaults.doorWidthMm);
 
+  const rawLayout = useCabinDesignStore((s) => s.layout);
+  const selections = useCabinDesignStore((s) => s.selections);
+  const catalog = useCabinDesignStore((s) => s.catalog);
   const drawingInput = useMemo(
-    () => ({ elevatorType, dimensions, doors, cop, copWidthMm: COP_WIDTH_MM }),
-    [elevatorType, dimensions, doors, cop],
+    () => ({
+      elevatorType,
+      dimensions,
+      doors,
+      cop,
+      copWidthMm: COP_WIDTH_MM,
+      layout: useCabinDesignStore.getState().drawnLayout(),
+    }),
+    // The layout follows all of these, so they are its dependencies too.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [elevatorType, dimensions, doors, cop, rawLayout, selections, catalog],
   );
   const front = useMemo(() => elevationSheet(drawingInput, "FRONT"), [drawingInput]);
   const side = useMemo(() => elevationSheet(drawingInput, "LEFT"), [drawingInput]);

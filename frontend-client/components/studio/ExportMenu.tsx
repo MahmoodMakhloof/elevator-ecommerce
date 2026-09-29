@@ -86,6 +86,7 @@ function currentPayload(locale: "ar" | "en", snapshot: string | null): PrintPayl
       dimensions: s.dimensions,
       doors: s.doors,
       cop: s.cop,
+      layout: s.drawnLayout(),
       selections: s.selections,
       catalog: s.catalog,
       profile: s.profile(),

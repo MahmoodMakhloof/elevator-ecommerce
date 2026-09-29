@@ -40,10 +40,11 @@ import {
   type WallId,
 } from "./geometry";
 import type { ElevatorType } from "./types";
+import { handrailRuns, type CabinLayout } from "./layout";
 
 /* ------------------------------------------------------------------ types */
 
-export type Layer = "CABIN" | "DOORS" | "COP" | "DIMS" | "TEXT";
+export type Layer = "CABIN" | "DOORS" | "COP" | "FIXTURES" | "DIMS" | "TEXT";
 
 /**
  * A drawing primitive. `ref` optionally tags the prims that belong to one
@@ -82,6 +83,11 @@ export interface DrawingInput {
   doors: DoorPlacement[];
   cop: CopPlacement | null;
   copWidthMm: number;
+  /**
+   * Handrails, mirror, feature panel and skirting to draw (the placement in
+   * force, with fixtures the design does not include already left out).
+   */
+  layout?: CabinLayout | null;
 }
 
 /* -------------------------------------------------------------- constants */
@@ -357,6 +363,8 @@ export function planSheet(i: DrawingInput): Sheet {
     prims.push(rectFrom(f.at(s, 0), f.at(s + i.copWidthMm, COP_PLAN_DEPTH_MM), "COP"));
   }
 
+  if (i.layout) prims.push(...planFixtures(i, i.layout));
+
   // Overall sizes, outside the FRONT (width) and RIGHT (depth) walls.
   const front = wallFrame("FRONT", d);
   const right = wallFrame("RIGHT", d);
@@ -424,10 +432,57 @@ export function elevationSheet(i: DrawingInput, wall: "FRONT" | "LEFT"): Sheet {
     prims.push(rectFrom([s, COP_BOTTOM_MM], [s + i.copWidthMm, COP_TOP_MM], "COP"));
   }
 
+  if (i.layout) prims.push(...elevationFixtures(i, i.layout, wall));
+
   prims.push(...dimLine(0, 0, L, 0, -OVERALL_DIM_MM, mm(L)));
   prims.push(...dimLine(L, 0, L, H, -OVERALL_DIM_MM, mm(H)));
 
   return withExtents(wall === "FRONT" ? "Front elevation" : "Side elevation (left)", prims);
+}
+
+/* -------------------------------------------------------------- fixtures */
+
+/** Handrail runs on a wall, from the same rules the 3D view uses. */
+function railRuns(i: DrawingInput, layout: CabinLayout, wall: WallId): Array<[number, number]> {
+  return handrailRuns(wall, layout, {
+    dimensions: i.dimensions,
+    doors: i.doors,
+    cop: i.cop,
+    hasMirror: true,
+    hasHandrail: true,
+  });
+}
+
+/** Seen from above: rails as a line 60 mm in from the wall, mirror and feature panel as thin bands on it. */
+function planFixtures(i: DrawingInput, layout: CabinLayout): Prim[] {
+  const d = i.dimensions;
+  const out: Prim[] = [];
+  for (const wall of layout.handrail.walls) {
+    const f = wallFrame(wall, d);
+    for (const [a, b] of railRuns(i, layout, wall)) out.push(line(f.at(a, 60), f.at(b, 60), "FIXTURES"));
+  }
+  const band = (p: { wall: WallId; offsetMm: number; widthMm: number }, depth: number) => {
+    const f = wallFrame(p.wall, d);
+    out.push(rectFrom(f.at(p.offsetMm, 0), f.at(p.offsetMm + p.widthMm, depth), "FIXTURES"));
+  };
+  if (layout.featurePanel) band(layout.featurePanel, 20);
+  if (layout.mirror) band(layout.mirror, 10);
+  return out;
+}
+
+/** On an elevation: the skirting line, rails, the mirror and the feature panel on that wall. */
+function elevationFixtures(i: DrawingInput, layout: CabinLayout, wall: WallId): Prim[] {
+  const L = wallLengthMm(wall, i.dimensions);
+  const H = i.dimensions.heightMm;
+  const out: Prim[] = [];
+  if (layout.skirtingMm > 0) out.push(line([0, layout.skirtingMm], [L, layout.skirtingMm], "FIXTURES", { dash: true }));
+  if (layout.handrail.walls.includes(wall))
+    for (const [a, b] of railRuns(i, layout, wall)) out.push(line([a, layout.handrail.heightMm], [b, layout.handrail.heightMm], "FIXTURES"));
+  const p = layout.featurePanel;
+  if (p && p.wall === wall) out.push(rectFrom([p.offsetMm, layout.skirtingMm], [p.offsetMm + p.widthMm, H - 20], "FIXTURES"));
+  const m = layout.mirror;
+  if (m && m.wall === wall) out.push(rectFrom([m.offsetMm, m.bottomMm], [m.offsetMm + m.widthMm, m.bottomMm + m.heightMm], "FIXTURES"));
+  return out;
 }
 
 /* -------------------------------------------------------------- combined */

@@ -14,12 +14,13 @@ const LAYER_CLASS: Record<Layer, string> = {
   CABIN: "text-foreground",
   DOORS: "text-primary",
   COP: "text-electric",
+  FIXTURES: "text-muted-foreground",
   DIMS: "text-muted-foreground",
   TEXT: "text-foreground",
 };
 
 /** Screen-px stroke widths (non-scaling). */
-const STROKE: Record<Layer, number> = { CABIN: 1.5, DOORS: 1.5, COP: 1.25, DIMS: 0.75, TEXT: 1 };
+const STROKE: Record<Layer, number> = { CABIN: 1.5, DOORS: 1.5, COP: 1.25, FIXTURES: 1, DIMS: 0.75, TEXT: 1 };
 
 const PAD_MM = 60;
 

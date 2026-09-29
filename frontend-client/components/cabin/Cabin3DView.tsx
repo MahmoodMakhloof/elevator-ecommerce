@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -13,7 +13,8 @@ import { brandedSnapshot } from "@/lib/cabin/export/brand-canvas";
 import { materialAppearance } from "@/lib/cabin/materials";
 import { ceilingMaskCanvas, whenProceduralReady } from "@/lib/cabin/materials-gen/browser";
 import { specHash } from "@/lib/cabin/materials-gen";
-import { pickBySlot } from "@/lib/cabin/slots";
+import { groupForSlot, pickBySlot } from "@/lib/cabin/slots";
+import { handrailRuns, type CabinLayout } from "@/lib/cabin/layout";
 import {
   cabinCarriesDoorLeaves,
   COP_WIDTH_MM,
@@ -189,6 +190,14 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
   const cop = useCabinDesignStore((s) => s.cop);
   const elevatorType = useCabinDesignStore((s) => s.elevatorType);
+  const rawLayout = useCabinDesignStore((s) => s.layout);
+  // The placement in force (the customer's, or Montra's recommendation), which
+  // follows doors, panel and chosen fixtures — recomputed only when they change.
+  const layout = useMemo(
+    () => useCabinDesignStore.getState().effectiveLayout(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawLayout, dimensions, doors, cop, selections, catalog],
+  );
   const [exploded, setExploded] = useState(false);
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
@@ -659,14 +668,14 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
-    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType);
+    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout);
     const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
     if (key !== lastDims.current) {
       s.fit(lastDims.current !== "");
       lastDims.current = key;
     }
     s.requestRender();
-  }, [dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType]);
+  }, [dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout]);
 
   /* ------------------------------------------------------ exploded view */
   useEffect(() => {
@@ -883,6 +892,7 @@ function buildCabin(
   selectedDoorId: string | null,
   cop: CopPlacement | null,
   elevatorType: ElevatorType,
+  layout: CabinLayout,
 ) {
   const w = dimensions.widthMm / 1000,
     d = dimensions.depthMm / 1000,
@@ -1068,7 +1078,6 @@ function buildCabin(
 
   /* walls — with real openings where the doors are */
   const leaves = cabinCarriesDoorLeaves(elevatorType);
-  const doorWalls = new Set(doors.map((door) => door.wall));
   for (const wallId of WALLS) {
     const length = wallLengthMm(wallId, dimensions) / 1000;
     const frame = wallFrame(wallId, w, d);
@@ -1113,8 +1122,9 @@ function buildCabin(
       // Skirting gives the finish a readable scale; it stops at the doorways.
       const a = Math.max(from, 0),
         b = Math.min(to, length);
-      if (bottom === 0 && b - a > 0.01)
-        solid(box(holder, [b - a, 0.06, 0.012], [(a + b) / 2, 0.03, -0.006], trim, { wall: wallId }));
+      const skirt = layout.skirtingMm / 1000;
+      if (bottom === 0 && b - a > 0.01 && skirt > 0.005)
+        solid(box(holder, [b - a, skirt, 0.012], [(a + b) / 2, skirt / 2, -0.006], trim, { wall: wallId }));
     };
     for (const o of openings) {
       piece(cursor, o.start, 0, h);
@@ -1195,15 +1205,12 @@ function buildCabin(
 
   /* control panel — where the customer put it, in the type they picked */
   const panelOption = pick("COP");
-  /** The panel's span along its wall, in that wall's frame (metres). */
-  let copSpan: { wall: WallId; from: number; to: number } | null = null;
   if (cop) {
     const holder = s.parts.get(cop.wall)!.group.userData.frame as THREE.Group;
     const length = wallLengthMm(cop.wall, dimensions) / 1000;
     const opening = COP_WIDTH_MM / 1000;
     const start = cop.offsetMm / 1000;
     const from = s.parts.get(cop.wall)!.group.userData.flip ? length - start - opening : start;
-    copSpan = { wall: cop.wall, from, to: from + opening };
     buildControlPanel(holder, from + opening / 2, h, panelOption?.code ?? "", {
       box: (parent, size, position, material) => box(parent, size, position, material, { surface: "COP" }),
       steel: finish(panelOption ?? ({ code: "STAINLESS" } as CabinOption), { roughness: 0.28 }),
@@ -1213,52 +1220,60 @@ function buildCabin(
     });
   }
 
-  /* fixtures go on the first wall without a door */
+  /* fixtures — where the layout puts them (see lib/cabin/layout.ts) */
   const handrail = pick("HANDRAIL");
-  const railWall = (["BACK", "LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x));
-  if (handrail && railWall) {
-    const holder = s.parts.get(railWall)!.group.userData.frame as THREE.Group;
-    const length = wallLengthMm(railWall, dimensions) / 1000;
+  const mirror = pick("MIRROR");
+  const layoutCtx = { dimensions, doors, cop, hasMirror: !!mirror, hasHandrail: !!handrail };
+  /** A span along a wall in plan convention (mm from the start corner) → that wall's 3D frame (m). */
+  const onWall = (wall: WallId, fromMm: number, widthMm: number) => {
+    const length = wallLengthMm(wall, dimensions) / 1000;
+    const start = fromMm / 1000;
+    const width = widthMm / 1000;
+    const from = s.parts.get(wall)!.group.userData.flip ? length - start - width : start;
+    return { holder: s.parts.get(wall)!.group.userData.frame as THREE.Group, from, width };
+  };
+  const fixture = (mesh: THREE.Mesh, mat: THREE.MeshStandardMaterial, opacity?: number) => {
+    mesh.userData.solid = mat;
+    mesh.userData.faded = fadedOf(mat, opacity);
+    return mesh;
+  };
+
+  if (handrail) {
     const mat = finish(handrail, { roughness: 0.25 });
     const flat = handrail.code === "FLAT_STAINLESS";
-    // The rail stops short of a panel on the same wall rather than running through it.
-    let [railFrom, railTo] = [length * 0.11, length * 0.89];
-    if (copSpan?.wall === railWall && copSpan.to > railFrom && copSpan.from < railTo) {
-      const left = copSpan.from - 0.08 - railFrom;
-      const right = railTo - (copSpan.to + 0.08);
-      if (left >= right) railTo = railFrom + Math.max(left, 0);
-      else railFrom = railTo - Math.max(right, 0);
-    }
-    const railLength = railTo - railFrom;
-    if (railLength > 0.25) {
-      const rail = box(holder, [railLength, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [(railFrom + railTo) / 2, 0.9, -0.06], mat);
-      rail.userData.solid = mat;
-      rail.userData.faded = fadedOf(mat);
-      for (const x of [railFrom + railLength * 0.05, railTo - railLength * 0.05]) {
-        const bracket = box(holder, [0.02, 0.02, 0.05], [x, 0.9, -0.03], trim);
-        bracket.userData.solid = trim;
-        bracket.userData.faded = fadedOf(trim);
+    const y = layout.handrail.heightMm / 1000;
+    for (const wall of layout.handrail.walls) {
+      for (const [a, b] of handrailRuns(wall, layout, layoutCtx)) {
+        const { holder, from, width } = onWall(wall, a, b - a);
+        fixture(box(holder, [width, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [from + width / 2, y, -0.06], mat), mat);
+        for (const x of [from + width * 0.05, from + width * 0.95])
+          fixture(box(holder, [0.02, 0.02, 0.05], [x, y, -0.03], trim), trim);
       }
     }
   }
-  const mirror = pick("MIRROR");
-  if (mirror) {
-    const mirrorWall: WallId | undefined =
-      mirror.code === "SIDE_WALL"
-        ? (["LEFT", "RIGHT"] as WallId[]).find((x) => !doorWalls.has(x))
-        : doorWalls.has("BACK")
-          ? undefined
-          : "BACK";
-    if (mirrorWall) {
-      const holder = s.parts.get(mirrorWall)!.group.userData.frame as THREE.Group;
-      const length = wallLengthMm(mirrorWall, dimensions) / 1000;
-      const glassMat = plain("mirror", { color: "#dfe7ee", metalness: 1, roughness: 0.04, envMapIntensity: 1.4 });
-      const full = mirror.code === "FULL_BACK_WALL";
-      const mh = full ? h * 0.8 : h * 0.42;
-      const m = box(holder, [length * (full ? 0.86 : 0.7), mh, 0.008], [length / 2, full ? h * 0.48 : h * 0.62, -0.006], glassMat);
-      m.userData.solid = glassMat;
-      m.userData.faded = fadedOf(glassMat);
-    }
+
+  const panel = layout.featurePanel;
+  if (panel) {
+    const wallGroup = groupForSlot(catalog, "WALL");
+    const panelOption = panel.optionId ? wallGroup?.options.find((o) => o.id === panel.optionId) : undefined;
+    // Without a chosen finish the panel is a darker tone of the wall, so it still reads as an accent.
+    const mat = panelOption ? finish(panelOption) : plain("feature-contrast", { color: "#3a3d42", metalness: 0.2, roughness: 0.45 });
+    const skirt = layout.skirtingMm / 1000;
+    const top = h - 0.02;
+    const { holder, from, width } = onWall(panel.wall, panel.offsetMm, panel.widthMm);
+    fixture(box(holder, [width, top - skirt, 0.016], [from + width / 2, skirt + (top - skirt) / 2, -0.014], mat), mat);
+    if (panel.led)
+      for (const x of [from + 0.008, from + width - 0.008])
+        box(holder, [0.012, top - skirt - 0.04, 0.02], [x, skirt + (top - skirt) / 2, -0.02], glow);
+  }
+
+  if (mirror && layout.mirror) {
+    const m = layout.mirror;
+    const glassMat = plain("mirror", { color: "#dfe7ee", metalness: 1, roughness: 0.04, envMapIntensity: 1.4 });
+    const { holder, from, width } = onWall(m.wall, m.offsetMm, m.widthMm);
+    const bottom = m.bottomMm / 1000;
+    const height = Math.min(m.heightMm / 1000, h - bottom - 0.02);
+    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat), glassMat);
   }
 
   s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);

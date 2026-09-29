@@ -13,6 +13,7 @@
  * Customers never see manufacturers: the payload carries the quote's total and
  * currency only — never its lines — and no price at all for a shared preview.
  */
+import type { CabinLayout } from "../layout";
 import { evaluateDesign, type CheckLevel, type EngineeringSummary } from "../engineering";
 import { finishGroupName } from "../finish-labels";
 import { COP_WIDTH_MM, type CopPlacement, type DoorOpening, type WallId } from "../geometry";
@@ -65,6 +66,8 @@ export interface PrintPayload {
   quote: { total: number; currency: string } | null;
   /** Opaque PNG data URL of the 3D view; null when there is none (or it didn't fit in storage). */
   snapshot: string | null;
+  /** Fixtures as drawn (handrails, mirror, feature panel, skirting); absent on older payloads. */
+  layout?: CabinLayout | null;
 }
 
 /** What `buildPrintPayload` reads — the studio store's relevant slice. */
@@ -82,6 +85,7 @@ export interface PrintSource {
   /** The quote is for an older design (in flight or failed): leave it off. */
   quoteStale: boolean;
   sharedPreview: boolean;
+  layout?: CabinLayout | null;
 }
 
 const pick = (locale: Locale, en: string, ar?: string | null) => (locale === "ar" && ar ? ar : en);
@@ -145,6 +149,7 @@ export function buildPrintPayload(
     engineering,
     quote: showPrice ? { total: src.quote!.total, currency: src.quote!.currency } : null,
     snapshot: opts.snapshot,
+    layout: src.layout ?? null,
   };
 }
 
@@ -156,6 +161,7 @@ export function drawingInputOf(p: PrintPayload): DrawingInput {
     doors: p.doors.map((d, i) => ({ id: `d${i}`, ...d })),
     cop: p.cop,
     copWidthMm: COP_WIDTH_MM,
+    layout: p.layout ?? null,
   };
 }
 

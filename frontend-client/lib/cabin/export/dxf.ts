@@ -33,11 +33,12 @@ const LAYER_COLOR: Record<Layer, number> = {
   CABIN: 7,
   DOORS: 5,
   COP: 3,
+  FIXTURES: 4,
   DIMS: 8,
   TEXT: 7,
 };
 
-const LAYERS: Layer[] = ["CABIN", "DOORS", "COP", "DIMS", "TEXT"];
+const LAYERS: Layer[] = ["CABIN", "DOORS", "COP", "FIXTURES", "DIMS", "TEXT"];
 
 /** Format a coordinate/measurement as a finite, non-exponential real with up to 3 decimals. */
 function num(n: number): string {

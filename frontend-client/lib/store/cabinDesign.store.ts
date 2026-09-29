@@ -369,6 +369,8 @@ interface CabinDesignState {
   /** The layout in force: the customer's, clamped to the car, or the recommendation. */
   effectiveLayout: () => CabinLayout;
   layoutIssues: () => LayoutIssue[];
+  /** The layout as drawn and exported: only fixtures the design includes. */
+  drawnLayout: () => CabinLayout;
   /** Change any part of the layout (one undo step). A fix from an issue is such a patch. */
   setLayout: (patch: Partial<CabinLayout>) => void;
   /** Back to Montra's recommended placement. */
@@ -1092,6 +1094,11 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         },
 
         layoutIssues: () => validateLayout(get().effectiveLayout(), get().layoutContext()),
+
+        drawnLayout: () => {
+          const layout = get().effectiveLayout();
+          return get().layoutContext().hasMirror ? layout : { ...layout, mirror: null };
+        },
 
         setLayout: (patch) => {
           const next = normalizeLayout({ ...get().effectiveLayout(), ...patch }, get().dimensions);
