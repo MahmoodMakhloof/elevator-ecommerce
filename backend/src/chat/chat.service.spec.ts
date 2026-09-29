@@ -1,5 +1,6 @@
 import { ChatService, SYSTEM_PROMPT, SYSTEM_PROMPT_MEMORY_RULES, WHATSAPP_PROMPT_ADDENDUM } from './chat.service';
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
+import { PART_KNOWLEDGE_INDEX } from './knowledge/part-knowledge';
 
 describe('SYSTEM_PROMPT', () => {
   it('includes the maintenance guides KB', () => {
@@ -7,6 +8,25 @@ describe('SYSTEM_PROMPT', () => {
   });
   it('mandates a safety warning with repair steps', () => {
     expect(SYSTEM_PROMPT).toMatch(/تحذير.*أمان|الأمان/);
+  });
+  it('forbids inventing numbers, prices, fees, policies and delivery times', () => {
+    expect(SYSTEM_PROMPT).toContain('ممنوع تخترع أي رقم أو سعر أو رسوم أو نسبة أو سياسة أو مدة توصيل');
+  });
+  it('sends unknowns to phone/WhatsApp or "موظف", and payment facts only to the card or the tool', () => {
+    expect(SYSTEM_PROMPT).toContain('"موظف"');
+    expect(SYSTEM_PROMPT).toContain('get_company_info بالموضوع payment');
+    expect(SYSTEM_PROMPT).toContain('مفيش دفع عند الاستلام');
+  });
+  it('points part-type questions at get_part_knowledge and ends with the encyclopedia index', () => {
+    expect(SYSTEM_PROMPT).toContain('get_part_knowledge');
+    expect(SYSTEM_PROMPT.endsWith(PART_KNOWLEDGE_INDEX)).toBe(true);
+  });
+  it('keeps supplier identity out of the bot', () => {
+    expect(SYSTEM_PROMPT).toContain('ماتذكرش أي مورد أو مصنع بالاسم');
+  });
+  it('never sends the customer into the machine room, pit, car top or control panel', () => {
+    expect(SYSTEM_PROMPT).toContain('ماتطلبش من العميل يفتح لوحة التحكم');
+    expect(SYSTEM_PROMPT).toContain('فني الصيانة');
   });
 });
 

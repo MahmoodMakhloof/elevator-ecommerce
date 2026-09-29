@@ -1,10 +1,20 @@
 import { ELEVATOR_FAULTS_KB, CATALOG_CATEGORIES } from './elevator-faults-kb';
+import { PART_CATEGORY_NAMES_AR } from './part-knowledge';
 
 describe('elevator faults KB', () => {
-  it('includes the real catalog categories', () => {
-    expect(CATALOG_CATEGORIES).toEqual(
-      expect.arrayContaining(['محركات', 'أبواب', 'لوحات تحكم', 'كابلات', 'قضبان', 'معدات سلامة', 'إكسسوارات']),
-    );
+  it('lists the nine catalog taxonomy roots', () => {
+    expect([...CATALOG_CATEGORIES]).toEqual([
+      'الأبواب',
+      'الدلائل والهيكل',
+      'الماكينات والجر',
+      'أنظمة التحكم',
+      'المكونات الكهربائية',
+      'مكونات الأمان',
+      'الكابلات والأسلاك',
+      'الكبائن والتجهيزات',
+      'المصاعد المنزلية',
+    ]);
+    expect([...CATALOG_CATEGORIES]).toEqual(Object.values(PART_CATEGORY_NAMES_AR));
   });
 
   // The KB is scope guidance only; diagnostic detail lives in the generated guide registry.

@@ -1,12 +1,14 @@
-/** Real catalog category names (Arabic) the bot may search within. */
+/** The nine catalog taxonomy roots (scripts/catalog-import/taxonomy.ts), in display order. */
 export const CATALOG_CATEGORIES = [
-  'محركات',
-  'أبواب',
-  'لوحات تحكم',
-  'كابلات',
-  'قضبان',
-  'معدات سلامة',
-  'إكسسوارات',
+  'الأبواب',
+  'الدلائل والهيكل',
+  'الماكينات والجر',
+  'أنظمة التحكم',
+  'المكونات الكهربائية',
+  'مكونات الأمان',
+  'الكابلات والأسلاك',
+  'الكبائن والتجهيزات',
+  'المصاعد المنزلية',
 ] as const;
 
 /** General scope only. Diagnostic knowledge comes from the generated guide registry. */

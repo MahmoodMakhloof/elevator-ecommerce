@@ -16,7 +16,7 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
       type: 'object',
       properties: {
         query: { type: 'string', description: 'وصف العطل أو اسم القطعة (عربي أو إنجليزي)' },
-        category: { type: 'string', description: 'فئة اختيارية للحصر (مثلاً: محركات، أبواب، لوحات تحكم)' },
+        category: { type: 'string', description: 'فئة اختيارية للحصر (مثلاً: أبواب أوتوماتيك، كونتاكتورات، كروت تحكم)' },
         brand: { type: 'string', description: 'ماركة اختيارية (مثلاً: Kone، Otis)' },
       },
       required: ['query'],

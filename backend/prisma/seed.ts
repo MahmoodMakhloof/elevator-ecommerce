@@ -1267,7 +1267,7 @@ async function main() {
     // ========== GENERAL SETTINGS ==========
     {
       key: "support_email",
-      value: "support@elevator-parts.com",
+      value: "info@montralift.com",
       category: "general",
       label: "Support Email",
       description: "Customer support email address (used in invoices and communications)",
@@ -1294,7 +1294,7 @@ async function main() {
   const cmsSettings = [
     { key: "site.title", value: "MontraLift - Elevator Parts Marketplace" },
     { key: "site.description", value: "Your trusted marketplace for elevator spare parts and components" },
-    { key: "company.name", value: "MontraLift" },
+    { key: "company.name", value: "Montra" },
     { key: "company.tagline", value: "سوق قطع غيار وتجهيزات المصاعد" },
     { key: "company.website", value: "montralift.com" },
     { key: "company.logo", value: "/logo.png" },
