@@ -154,4 +154,12 @@ describe('WhatsAppBotService', () => {
     expect(await service.reply(conv, NOW)).toBe('replied');
     expect(chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ summary: null, recentProducts: [] }));
   });
+
+  it('still replies, and logs, when saving recent products fails', async () => {
+    const warn = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+    memory.saveRecentProducts.mockRejectedValue(new Error('db down'));
+    chat.sendMessage.mockResolvedValue({ reply: 'تمام', parts: [], actions: [], recentProducts: [{ name: 'ريلاي', slug: null }] });
+    expect(await service.reply(conv, NOW)).toBe('replied');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('recentProducts save failed for c1'));
+  });
 });

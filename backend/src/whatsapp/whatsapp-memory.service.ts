@@ -11,7 +11,11 @@ import {
 } from '../chat/memory/memory-block';
 import { buildHistory } from './history';
 
-/** Cap on how many overflowed messages one summary call reads. */
+/**
+ * Cap on how many overflowed messages one summary call reads. Overflow beyond
+ * this is intentionally NOT folded: the watermark jumps to the newest message
+ * read, so the oldest excess is dropped rather than summarized.
+ */
 export const MAX_SUMMARY_SOURCE_MESSAGES = 40;
 
 export interface WhatsAppMemory {
@@ -90,10 +94,14 @@ export class WhatsAppMemoryService {
     const next = await this.summarizer.summarize(summary, buildHistory(rows));
     if (!next) return { summary, recentProducts };
 
-    await this.prisma.whatsAppConversation.update({
-      where: { id: conversationId },
+    // Compare-and-set on the watermark we read, so an older/concurrent fold
+    // cannot overwrite a newer summary. Assumes one process serializes replies
+    // per conversation; the CAS only guards the residual race.
+    const written = await this.prisma.whatsAppConversation.updateMany({
+      where: { id: conversationId, summaryUpdatedAt: watermark },
       data: { summary: next, summaryUpdatedAt: rows[rows.length - 1].createdAt },
     });
+    if (written.count === 0) return { summary, recentProducts };
     return { summary: next, recentProducts };
   }
 

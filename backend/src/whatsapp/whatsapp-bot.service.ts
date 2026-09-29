@@ -65,7 +65,9 @@ export class WhatsAppBotService {
       await this.outbox.enqueue({ conversationId: conv.id, kind: 'AI', body }, now);
       const products = res.recentProducts ?? [];
       if (JSON.stringify(products) !== JSON.stringify(memory.recentProducts)) {
-        await this.memory.saveRecentProducts(conv.id, products).catch(() => undefined);
+        await this.memory.saveRecentProducts(conv.id, products).catch((err) => {
+          this.logger.warn(`WhatsApp recentProducts save failed for ${conv.id}: ${(err as Error).message}`);
+        });
       }
       return 'replied';
     } catch (err) {

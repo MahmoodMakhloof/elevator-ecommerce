@@ -25,6 +25,7 @@ describe('WhatsAppMemoryService', () => {
     prisma = createMockPrisma(['whatsAppConversation', 'whatsAppMessage']);
     summarizer = { summarize: jest.fn() };
     service = new WhatsAppMemoryService(prisma as any, summarizer as any);
+    prisma.whatsAppConversation.updateMany.mockResolvedValue({ count: 1 });
     prisma.whatsAppConversation.findUnique.mockResolvedValue({
       summary: 'ملخص قديم',
       summaryUpdatedAt: ago(5 * HOUR),
@@ -105,8 +106,8 @@ describe('WhatsAppMemoryService', () => {
       { role: 'user', text: 'رسالة 7' },
       { role: 'model', text: 'رسالة 8' },
     ]);
-    expect(prisma.whatsAppConversation.update).toHaveBeenCalledWith({
-      where: { id: 'c1' },
+    expect(prisma.whatsAppConversation.updateMany).toHaveBeenCalledWith({
+      where: { id: 'c1', summaryUpdatedAt: ago(5 * HOUR) },
       data: { summary: 'ملخص جديد', summaryUpdatedAt: found[7].createdAt },
     });
     expect(out.summary).toBe('ملخص جديد');
@@ -124,7 +125,15 @@ describe('WhatsAppMemoryService', () => {
     summarizer.summarize.mockResolvedValue(null);
 
     expect((await service.load('c1', WINDOW_OLDEST, NOW)).summary).toBe('ملخص قديم');
-    expect(prisma.whatsAppConversation.update).not.toHaveBeenCalled();
+    expect(prisma.whatsAppConversation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the watermark moved under us', async () => {
+    prisma.whatsAppMessage.count.mockResolvedValue(8);
+    prisma.whatsAppMessage.findMany.mockResolvedValue(rows(8).reverse());
+    summarizer.summarize.mockResolvedValue('ملخص جديد');
+    prisma.whatsAppConversation.updateMany.mockResolvedValue({ count: 0 });
+    expect((await service.load('c1', WINDOW_OLDEST, NOW)).summary).toBe('ملخص قديم');
   });
 
   it('skips the overflow check when the window is not full', async () => {
