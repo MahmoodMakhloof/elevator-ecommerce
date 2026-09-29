@@ -56,9 +56,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 async function capture3D(
   viewRef: RefObject<Cabin3DHandle | null>,
-  size: { width: number; height: number },
+  opts: { width: number; height: number; walls?: "solid" | "xray" },
 ): Promise<string | null> {
-  const direct = viewRef.current?.snapshot(size);
+  const direct = viewRef.current?.snapshot(opts);
   if (direct) return direct;
   const ui = useStudioUiStore.getState();
   const previous = ui.view;
@@ -69,7 +69,7 @@ async function capture3D(
     while (!viewRef.current && Date.now() < deadline) await sleep(100);
     if (!viewRef.current) return null;
     await sleep(500); // let materials and textures land
-    return viewRef.current.snapshot(size);
+    return viewRef.current.snapshot(opts);
   } finally {
     if (useStudioUiStore.getState().view !== previous) useStudioUiStore.getState().setView(previous);
   }
@@ -166,7 +166,7 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
         // Shared preview: the design on screen is not the persisted one, so the
         // current tab must never navigate away, and there is no store fallback.
         const shared = useCabinDesignStore.getState().sharedPreview;
-        const snapshot = await capture3D(viewRef, { width: 1600, height: 1000 });
+        const snapshot = await capture3D(viewRef, { width: 1600, height: 1000, walls: "xray" });
         const payload = currentPayload(locale, snapshot);
         let stored: PrintPayload | null = null;
         try {

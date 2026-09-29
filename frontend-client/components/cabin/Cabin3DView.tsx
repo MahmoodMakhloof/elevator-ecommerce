@@ -75,6 +75,28 @@ const OUTWARD: Record<WallId, THREE.Vector3> = {
   RIGHT: new THREE.Vector3(1, 0, 0),
 };
 
+const toCamera = new THREE.Vector3();
+
+/**
+ * See-through walls: with `fade` on, whichever walls face the camera turn
+ * translucent (the ceiling never does); off, every wall is solid.
+ */
+function fadeFacingWalls(
+  parts: Map<string, { group: THREE.Group }>,
+  camera: THREE.Camera,
+  target: THREE.Vector3,
+  fade: boolean,
+) {
+  toCamera.copy(camera.position).sub(target).setY(0).normalize();
+  for (const wall of WALLS) {
+    const faded = fade && OUTWARD[wall].dot(toCamera) > 0.35;
+    parts.get(wall)!.group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || !obj.userData.solid) return;
+      obj.material = faded ? obj.userData.faded : obj.userData.solid;
+    });
+  }
+}
+
 /** Textures outlive a studio mount: switching to the plan and back reuses the decoded image. */
 const textureCache = new Map<string, THREE.Texture>();
 function whenTextureReady(url: string, onReady: (texture: THREE.Texture) => void) {
@@ -143,9 +165,13 @@ export type Cabin3DSelection =
 
 export interface Cabin3DHandle {
   /** The current view as a PNG data URL, optionally at a fixed pixel size; null when 3D is unavailable. */
-  /** `solid` (default true) captures every wall solid, as if x-ray were off. */
+  /**
+   * `walls`: "solid" (default) captures every wall solid, as if x-ray were off;
+   * "xray" makes the walls facing the camera see-through so the inside shows,
+   * whatever the live x-ray toggle says. Standing inside, walls stay solid.
+   */
   /** `brand` (default true) adds the Montra backdrop wordmark and corner lockup (see lib/cabin/export/brand). */
-  snapshot: (opts?: { width?: number; height?: number; solid?: boolean; brand?: boolean }) => string | null;
+  snapshot: (opts?: { width?: number; height?: number; walls?: "solid" | "xray"; brand?: boolean }) => string | null;
 }
 
 export interface Cabin3DViewProps {
@@ -240,12 +266,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
         // Branded, the render stays transparent and the backdrop (with the faint
         // MONTRA behind the cabin) is composed under it.
         renderer.setClearColor(SNAPSHOT_BACKGROUND, branded ? 0 : 1);
-        if (opts?.solid ?? true)
-          // Every wall solid for the capture; the next draw re-applies x-ray.
-          for (const wall of WALLS)
-            s.parts.get(wall)!.group.traverse((obj) => {
-              if (obj instanceof THREE.Mesh && obj.userData.solid) obj.material = obj.userData.solid;
-            });
+        // Walls for the capture only; the next draw re-applies the live x-ray.
+        const xray = opts?.walls === "xray" && !live.current.inside;
+        fadeFacingWalls(s.parts, camera, s.controls.target, xray);
         if (resized) {
           const width = Math.round(opts?.width ?? (opts!.height! * aspect));
           const height = Math.round(opts?.height ?? (opts!.width! / aspect));
@@ -379,28 +402,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       camera.rotation.set(look.pitch, look.yaw, 0);
     };
     const target = new THREE.Vector3();
-    const toCamera = new THREE.Vector3();
-
-    /** See-through walls: whichever walls face the camera fade, the ceiling never does. */
-    const applyXray = () => {
-      const { xray, inside } = live.current;
-      if (live.current.inside) {
-        // Standing inside, every wall is wanted: nothing fades.
-        for (const wall of WALLS)
-          parts.get(wall)!.group.traverse((obj) => {
-            if (obj instanceof THREE.Mesh && obj.userData.solid) obj.material = obj.userData.solid;
-          });
-        return;
-      }
-      toCamera.copy(camera.position).sub(target).setY(0).normalize();
-      for (const wall of WALLS) {
-        const faded = xray && !inside && OUTWARD[wall].dot(toCamera) > 0.35;
-        parts.get(wall)!.group.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh) || !obj.userData.solid) return;
-          obj.material = faded ? obj.userData.faded : obj.userData.solid;
-        });
-      }
-    };
+    // Standing inside, every wall is wanted: nothing fades.
+    const applyXray = () => fadeFacingWalls(parts, camera, target, live.current.xray && !live.current.inside);
 
     let frame = 0;
     let disposed = false;
