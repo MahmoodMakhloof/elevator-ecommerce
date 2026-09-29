@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ElevatorType } from '@prisma/client';
+import { ElevatorType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CabinMarketPricingService,
@@ -166,7 +166,8 @@ export class CabinDesignsService {
         heightMm: dto.heightMm,
         doorPlacements: dto.doorPlacements ? (dto.doorPlacements as any) : undefined,
         copPlacement: copPlacement === undefined ? undefined : (copPlacement as any),
-        layout: dto.layout === undefined ? undefined : (dto.layout as any),
+        // null clears a placed layout back to Montra's default.
+        layout: dto.layout === undefined ? undefined : dto.layout === null ? Prisma.DbNull : (dto.layout as any),
         name: designName(dto.name),
         elevatorType: dto.elevatorType,
         ratedLoadKg: dto.ratedLoadKg !== undefined ? dto.ratedLoadKg : undefined,

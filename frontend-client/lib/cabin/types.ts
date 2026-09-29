@@ -167,7 +167,8 @@ export interface CabinDesignInput {
   heightMm: number;
   doorPlacements: Array<Omit<DoorPlacement, 'id'> & { id?: string }>;
   copPlacement?: CopPlacement;
-  layout?: CabinLayout;
+  /** null = Montra's recommended placement (clears a saved one). */
+  layout?: CabinLayout | null;
   optionIds: string[];
   modelId?: string;
   elevatorType?: ElevatorType;

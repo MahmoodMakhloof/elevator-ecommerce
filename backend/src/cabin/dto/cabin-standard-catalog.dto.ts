@@ -17,6 +17,7 @@ import {
   Matches,
   ValidateNested,
   ArrayMinSize,
+  ArrayUnique,
 } from 'class-validator';
 import { Type, Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
@@ -213,6 +214,7 @@ export class CabinHandrailLayoutDto {
   @ApiProperty({ enum: LAYOUT_WALLS, isArray: true })
   @IsArray()
   @ArrayMaxSize(4)
+  @ArrayUnique()
   @IsIn(LAYOUT_WALLS, { each: true })
   walls: string[];
 
@@ -522,11 +524,11 @@ export class CabinMarketQuoteDto {
   @Type(() => CabinCopPlacementDto)
   copPlacement?: CabinCopPlacementDto;
 
-  @ApiPropertyOptional({ type: CabinLayoutDto, description: 'Fixture placement. Montra default when omitted.' })
+  @ApiPropertyOptional({ type: CabinLayoutDto, nullable: true, description: 'Fixture placement. null or omitted = Montra default.' })
   @IsOptional()
   @ValidateNested()
   @Type(() => CabinLayoutDto)
-  layout?: CabinLayoutDto;
+  layout?: CabinLayoutDto | null;
 
   @ApiProperty({ type: [String] })
   @IsArray()
@@ -636,11 +638,11 @@ export class CreateStandardCabinDesignDto {
   @Type(() => CabinCopPlacementDto)
   copPlacement?: CabinCopPlacementDto;
 
-  @ApiPropertyOptional({ type: CabinLayoutDto, description: 'Fixture placement. Montra default when omitted.' })
+  @ApiPropertyOptional({ type: CabinLayoutDto, nullable: true, description: 'Fixture placement. null or omitted = Montra default.' })
   @IsOptional()
   @ValidateNested()
   @Type(() => CabinLayoutDto)
-  layout?: CabinLayoutDto;
+  layout?: CabinLayoutDto | null;
 
   @ApiPropertyOptional({ type: [String], description: 'Standard option ids, any number of groups' })
   @IsOptional()

@@ -677,7 +677,7 @@ describe("fixtures layout", () => {
     expect(s.layout).toBeNull();
     expect(s.effectiveLayout().handrail.walls).toEqual(["BACK"]);
     expect(s.effectiveLayout().mirror?.wall).toBe("BACK");
-    expect(s.buildInput()).not.toHaveProperty("layout");
+    expect(s.buildInput().layout).toBeNull();
   });
 
   it("stores a placement as one undo step and sends it with the design", () => {
@@ -710,11 +710,24 @@ describe("fixtures layout", () => {
     expect(store.getState().effectiveLayout().skirtingMm).toBe(150);
   });
 
+  it("keeps a re-seated mirror inside the DTO bounds on a cramped wall", () => {
+    withMirror();
+    store.getState().setLayout({ skirtingMm: 150 });
+    store.getState().setDimensions({ widthMm: 800, depthMm: 800, heightMm: 2000 });
+    const mirror = store.getState().effectiveLayout().mirror;
+    if (mirror) {
+      expect(mirror.widthMm).toBeGreaterThanOrEqual(200);
+      expect(mirror.heightMm).toBeGreaterThanOrEqual(200);
+    }
+  });
+
   it("goes back to the recommendation on a new lift type or resetLayout", () => {
     withMirror();
     store.getState().setLayout({ skirtingMm: 150 });
     store.getState().resetLayout();
     expect(store.getState().layout).toBeNull();
+    // Sent as an explicit null so saving clears a previously saved placement.
+    expect(store.getState().buildInput()).toHaveProperty("layout", null);
     store.getState().setLayout({ skirtingMm: 150 });
     store.getState().setElevatorType("BED");
     expect(store.getState().layout).toBeNull();

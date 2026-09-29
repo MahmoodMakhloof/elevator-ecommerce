@@ -386,11 +386,16 @@ export interface LibrarySeedSummary {
   referencesLeftAlone: number;
 }
 
-/** Merge a look into existing specs; drops a shared stock photo, never an upload. */
+/**
+ * Merge a look into existing specs; drops a shared stock photo, never an upload.
+ * Once an option has a look (a `category`, set only by this seeder or an
+ * admin) only missing keys are filled, so a re-run never undoes an edit.
+ */
 function mergeLook(specs: unknown, look: Look): Prisma.InputJsonValue {
   const current = { ...((specs as Record<string, unknown> | null) ?? {}) };
   if (typeof current.textureUrl === 'string' && STOCK_PHOTO.test(current.textureUrl)) delete current.textureUrl;
-  return { ...current, ...look } as unknown as Prisma.InputJsonValue;
+  const merged = current.category !== undefined ? { ...look, ...current } : { ...current, ...look };
+  return merged as unknown as Prisma.InputJsonValue;
 }
 
 export const seedCabinLibrary = async (

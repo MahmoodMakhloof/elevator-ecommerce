@@ -1090,11 +1090,14 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           // A fixture whose option was since removed stops being drawn; one chosen
           // after the layout was edited starts at the recommended spot.
           const walls = layout.handrail.walls.length ? layout.handrail.walls : recommended.handrail.walls;
-          return {
-            ...layout,
-            handrail: { ...layout.handrail, walls: ctx.hasHandrail ? walls : [] },
-            mirror: ctx.hasMirror ? (layout.mirror ?? recommended.mirror) : null,
-          };
+          return normalizeLayout(
+            {
+              ...layout,
+              handrail: { ...layout.handrail, walls: ctx.hasHandrail ? walls : [] },
+              mirror: ctx.hasMirror ? (layout.mirror ?? recommended.mirror) : null,
+            },
+            s.dimensions,
+          );
         },
 
         layoutIssues: () => validateLayout(get().effectiveLayout(), get().layoutContext()),
@@ -1277,8 +1280,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             heightMm: s.dimensions.heightMm,
             doorPlacements: s.doors.map(({ id, ...rest }) => rest),
             ...(s.cop ? { copPlacement: s.cop } : {}),
-            // Only a layout the customer placed is sent; null means Montra's default.
-            ...(s.layout ? { layout: s.effectiveLayout() } : {}),
+            // null = Montra's default; sent explicitly so a reset clears a saved layout.
+            layout: s.layout ? s.effectiveLayout() : null,
             optionIds: s.selectedOptionIds(),
             ...(s.modelId ? { modelId: s.modelId } : {}),
           };
