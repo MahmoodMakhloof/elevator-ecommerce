@@ -149,7 +149,8 @@ describe('get_company_info topics', () => {
     expect(text).toContain('الباقي كاش عند الاستلام');
     expect(text).toContain('1234567890');
     expect(text).toContain(LINK);
-    expect(text).toContain('72 ساعة');
+    expect(text).toContain('لو ماترفعش إيصال التحويل خلال 72 ساعة');
+    expect(text).not.toContain('ماوصلش');
     expect(text).toContain('https://montralift.com/orders');
   });
 

@@ -230,7 +230,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
           ? `- تقدر تختار: تدفع المبلغ كامل، أو عربون ${pct(p.depositPercent)}% من إجمالي الطلب والباقي كاش عند الاستلام.`
           : '- الدفع بالمبلغ كامل.',
         '- الطلب بيتجهز بعد ما فريقنا يأكد وصول التحويل.',
-        f.orderHoldHours > 0 && { opt: `- لو التحويل ماوصلش خلال ${f.orderHoldHours} ساعة من الطلب، الطلب بيتلغي تلقائياً.` },
+        f.orderHoldHours > 0 && { opt: `- لو ماترفعش إيصال التحويل خلال ${f.orderHoldHours} ساعة من الطلب، الطلب بيتلغي تلقائياً.` },
         bankLine(f),
         p.instapayLink && `- رابط الدفع بإنستاباي: ${p.instapayLink}`,
         p.bank?.notes && { opt: `- ملاحظة: ${p.bank.notes}` },
