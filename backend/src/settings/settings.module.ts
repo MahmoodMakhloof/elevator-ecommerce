@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { PrismaService } from "src/prisma/prisma.service";
+import { PrismaService } from "../prisma/prisma.service";
 import { SettingsService } from "./settings.service";
 import { SettingsController } from "./settings.controller";
 import { SettingsFacadeService } from "./settings-facade.service";
