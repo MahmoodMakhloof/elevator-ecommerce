@@ -1,0 +1,78 @@
+# Growth Program P1 — Beat EgyLifts (مصاعد مصر) — Design
+
+**Date:** 2026-09-29 · **Status:** Approved by owner ("finish and deploy without asking")
+**Competitor:** egylifts.com — ~1,500 SKUs, card payments, RFQ form, 175-company directory,
+thin product pages (boilerplate text, no specs/warranty/delivery/reviews), no price calculator.
+
+Five parts, shipped in this order, each on its own branch off `origin/master`, merged into
+`feature/growth-p1`, then to `master` (push = deploy).
+
+## Standing invariants (all parts)
+- Customers never see supplier identity (`backend/src/common/supplier-privacy.ts`).
+- No COD anywhere in copy, bot answers, or code paths. Payment facts come from settings.
+- Never invent elevator specs, compatibility data, warranty terms or prices. Show a block only
+  when real data exists; otherwise hide it or fall back to "اطلب عرض سعر".
+- Egyptian professional Arabic, Arabic-first SEO, existing design tokens (MONTRA_DESIGN_SYSTEM.md).
+- Pre-launch data is disposable: no backfills for old rows.
+
+## Part 1 — Elevator price calculator + scenario pages
+**Deviation from the chat pitch:** pricing uses an **admin-editable rate card**, not the BOM
+engine. Prod has ~1/1,194 priced catalogue items, so BOM pricing would show nothing; the owner
+said he will set prices himself, and a rate card is what he can fill directly.
+
+- Setting `elevator_calculator_rates` (JSON) edited in admin → Settings. Shape:
+  tiers `ECONOMY | STANDARD | PREMIUM` × capacity `320 | 450 | 630 | 1000` → base price for a
+  base stop count; `perExtraStop`; surcharges for automatic doors (per stop) and gearless;
+  installation (fixed + per stop); range spread % (default 10). Maintenance rate card:
+  monthly price by stops band × tier.
+- `GET /client/calculator/config` (public) returns the rate card **only if complete**; otherwise
+  `{ enabled: false }`. Pure pricing function shared by tests (`computeElevatorEstimate`).
+- `/elevator-price-calculator` — 4 questions (building type, floors, capacity, tier) + advanced
+  (door type, machine type). Live range + breakdown. No phone required to see the price.
+  CTA "احجز عرض سعر نهائي" → existing services flow (`/services/installation`) prefilled.
+  When disabled → same page, form collects the request instead of showing a number.
+- Scenario pages `/elevator-price/[slug]`: 4-floor building, 6-floor building, villa/home
+  elevator, monthly maintenance cost. Content in `content/…data.ts`, test-gated
+  (≥300 unique Arabic words, no hand-typed EGP figures — numbers only from the live rate card),
+  calculator embedded and prefilled. JSON-LD (WebApplication / Breadcrumb). In sitemap.
+- **No governorate pages** (rejected in the 2026-09-23 SEO spec as doorway risk until real
+  per-governorate shipping terms exist).
+
+## Part 2 — Product page trust blocks
+- Specs table from `Item.specifications` only when it holds real key/values (not the parsed
+  English name echo). Admin item editor gets a key/value specs editor if missing.
+- "ضمان مونترا" badge on every product, linking `/warranty`, using the policy already published
+  there (14-day return/exchange, authenticity, dispute mediation) — no new warranty claims.
+- Delivery block: shipping estimate from the existing shipping-cost/sections data when
+  computable; otherwise the generic promise already used at checkout. No invented day counts.
+- Product JSON-LD gains `hasMerchantReturnPolicy` (14 days) and `aggregateRating` only when
+  real verified reviews exist.
+
+## Part 3 — Automatic review requests + projects gallery
+- When an order reaches DELIVERED, schedule a review request (WhatsApp via the existing outbox
+  when linked/enabled, plus in-app notification) ~48h later, once per order, with the link to
+  `/orders/[id]/review`.
+- Aggregate verified reviews into a public "Montra rating" (no supplier identity) shown on
+  home/product pages and emitted as Organization/Product `aggregateRating` only when ≥ 3 reviews.
+- Projects gallery: `CompletedProject` model (title, governorate, building type, floors,
+  description, images, published flag, sort) + admin CRUD + public `/projects-gallery` page
+  that renders **only published entries** and hides itself from nav/sitemap while empty.
+
+## Part 4 — WhatsApp ordering & order follow-up
+- Bot tools: search catalogue with live prices; build a **ready cart link** (signed, short-lived)
+  that opens the storefront cart prefilled so the technician checks out in one tap (payment stays
+  bank transfer / deposit per settings). Order status lookup by reference for linked customers.
+- Proactive customer notifications on order status changes via the existing notifier/outbox,
+  opt-in by linked phone.
+
+## Part 5 — Maintenance subscription
+- `MaintenanceSubscription` created when a MAINTENANCE_CONTRACT service quote is accepted:
+  monthly price, visits per month, start/end, status (ACTIVE / PAUSED / EXPIRED / CANCELLED).
+- Monthly invoices (`MaintenanceInvoice`) generated by a scheduler; payment via the existing
+  receipt-upload flow. Visit schedule (`MaintenanceVisit`) with technician report + photos,
+  visible to the customer. Renewal reminder 14 days before end (in-app + WhatsApp).
+- Customer page `/maintenance` (list, next visit, invoices, reports); admin management page.
+
+## Testing & deploy
+Each part: unit tests for pure logic, e2e for new endpoints (isolated DB), frontend tsc + build.
+Merge order 1→5; full backend unit suite + affected e2e + three frontend builds before push.
