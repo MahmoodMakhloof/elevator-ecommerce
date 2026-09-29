@@ -178,6 +178,40 @@ describe('Cabin studio (e2e)', () => {
     await http().get(`${P}/cabin/shared/${s1.body.token}`).expect(404);
   });
 
+  it('an admin turns a share link into a reference design; others cannot', async () => {
+    const admin = await createActor(app, 'ADMIN');
+    const body = { ...validStandardDesignBody(catalog), name: 'Lobby idea', elevatorType: 'PASSENGER', ratedLoadKg: 630 };
+    const created = await http().post(`${P}/cabin/designs`).set(auth(customer)).send(body).expect(201);
+    const { body: share } = await http().post(`${P}/cabin/designs/${created.body.id}/share`).set(auth(customer)).expect(201);
+
+    await http().post(`${P}/admin/cabin/models/from-shared/${share.token}`).set(auth(customer)).send({ code: 'REF_FROM_SHARE', name: 'X' }).expect(403);
+
+    const res = await http()
+      .post(`${P}/admin/cabin/models/from-shared/${share.token}`)
+      .set(auth(admin))
+      .send({ code: 'REF_FROM_SHARE', name: 'From a share', nameAr: 'من مشاركة', styleCode: 'MODERN', isFeatured: true })
+      .expect(201);
+    expect(res.body).toMatchObject({
+      code: 'REF_FROM_SHARE',
+      elevatorType: 'PASSENGER',
+      ratedLoadKg: 630,
+      widthMm: created.body.widthMm,
+      styleCode: 'MODERN',
+      isFeatured: true,
+    });
+    expect(res.body.modelOptions.map((o: any) => o.optionId).sort()).toEqual(body.optionIds.slice().sort());
+    expect(JSON.stringify(res.body)).not.toContain(customer.email);
+    expect(JSON.stringify(res.body)).not.toContain(customer.id);
+
+    await http()
+      .post(`${P}/admin/cabin/models/from-shared/${share.token}`)
+      .set(auth(admin))
+      .send({ code: 'REF_FROM_SHARE', name: 'Again' })
+      .expect(409);
+    await http().post(`${P}/admin/cabin/models/from-shared/not-a-token`).set(auth(admin)).send({ code: 'REF_BAD', name: 'X' }).expect(404);
+    await http().post(`${P}/admin/cabin/models/from-shared/${share.token}`).set(auth(admin)).send({ code: 'bad code', name: 'X' }).expect(400);
+  });
+
   it("another customer cannot share someone else's design", async () => {
     const created = await http()
       .post(`${P}/cabin/designs`)

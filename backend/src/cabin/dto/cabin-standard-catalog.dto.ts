@@ -14,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Matches,
   ValidateNested,
   ArrayMinSize,
 } from 'class-validator';
@@ -337,6 +338,41 @@ export class CreateCabinModelDto {
 }
 
 export class UpdateCabinModelDto extends PartialType(CreateCabinModelDto) {}
+
+/**
+ * Turn a shared studio design into a reference design: the admin designs in
+ * the studio, shares it, and pastes the link. Geometry and finishes come from
+ * the shared design; only the catalogue fields are given here.
+ */
+export class CreateModelFromSharedDto {
+  @ApiProperty({ example: 'PAX_NIGHT_GOLD', description: 'Upper-case code, unique among reference designs' })
+  @IsString()
+  @Matches(/^[A-Z0-9_]{3,64}$/, { message: 'code must be 3-64 characters of A-Z, 0-9 or _' })
+  code: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  name: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nameAr?: string;
+
+  @ApiPropertyOptional({ enum: STYLE_CODES })
+  @IsOptional()
+  @IsIn(STYLE_CODES)
+  styleCode?: string;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  isFeatured?: boolean;
+}
 
 // ───────────────────────── price book (manufacturer) ─────────────────────────
 
