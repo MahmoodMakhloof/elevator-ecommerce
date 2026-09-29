@@ -21,6 +21,7 @@ import {
   UserRound,
   Truck,
   X,
+  Calculator,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,6 +84,11 @@ export function Header() {
       href: "/services/maintenance",
       label: ar ? "الصيانة والإصلاح" : "Maintenance & repair",
       icon: Wrench,
+    },
+    {
+      href: "/elevator-price-calculator",
+      label: ar ? "حاسبة سعر الأسانسير" : "Elevator price calculator",
+      icon: Calculator,
     },
     {
       href: "/studio",

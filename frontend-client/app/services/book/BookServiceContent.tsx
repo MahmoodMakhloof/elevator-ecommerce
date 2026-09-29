@@ -49,6 +49,32 @@ function isServiceType(v: string | null): v is ServiceType {
   );
 }
 
+/**
+ * Elevator details the price calculator already asked for
+ * (lib/calculator/estimate.ts → bookingHref), so the customer does not type
+ * them twice. Anything out of range is ignored, never guessed.
+ */
+function elevatorPrefill(params: URLSearchParams): Partial<CreateServiceRequestInput> {
+  const out: Partial<CreateServiceRequestInput> = {};
+  const int = (key: string, min: number, max: number) => {
+    const n = Number(params.get(key));
+    return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+  };
+  const building = params.get("buildingType");
+  if (building && BUILDING_TYPES.includes(building as ServiceBuildingType)) {
+    out.buildingType = building as ServiceBuildingType;
+  }
+  const floors = int("floors", 1, 200);
+  if (floors !== undefined) out.floors = floors;
+  const stops = int("stops", 2, 200);
+  if (stops !== undefined) out.stops = stops;
+  const capacity = int("capacityKg", 100, 5000);
+  if (capacity !== undefined) out.capacityKg = capacity;
+  const door = params.get("doorType")?.trim();
+  if (door && door.length <= 60) out.doorType = door;
+  return out;
+}
+
 const STEP_LABELS = [
   { n: 1, ar: "نوع الخدمة", en: "Service type" },
   { n: 2, ar: "تفاصيل الأسانسير", en: "Elevator details" },
@@ -150,7 +176,7 @@ export function BookServiceContent() {
     }
     const qType = searchParams.get("type");
     if (isServiceType(qType)) {
-      update({ type: qType });
+      update({ type: qType, ...elevatorPrefill(searchParams) });
       setStep(2);
     }
     setInitialized(true);

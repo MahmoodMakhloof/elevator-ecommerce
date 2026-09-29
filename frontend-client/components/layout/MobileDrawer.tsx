@@ -23,6 +23,7 @@ import {
   Wrench,
   X,
   type LucideIcon,
+  Calculator,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
@@ -128,6 +129,11 @@ export function MobileDrawer({
       href: "/services/maintenance",
       label: L("صيانة وإصلاح", "Maintenance"),
       icon: Wrench,
+    },
+    {
+      href: "/elevator-price-calculator",
+      label: L("حاسبة سعر الأسانسير", "Price calculator"),
+      icon: Calculator,
     },
     {
       href: "/studio",
