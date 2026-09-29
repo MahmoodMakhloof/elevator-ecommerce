@@ -16,7 +16,8 @@ describe('SYSTEM_PROMPT', () => {
   it('sends unknowns to phone/WhatsApp or "موظف", and payment facts only to the card or the tool', () => {
     expect(SYSTEM_PROMPT).toContain('"موظف"');
     expect(SYSTEM_PROMPT).toContain('get_company_info بالموضوع payment');
-    expect(SYSTEM_PROMPT).toContain('مفيش دفع عند الاستلام');
+    expect(SYSTEM_PROMPT).toContain('مفيش طلب بيتدفع بالكامل عند الاستلام');
+    expect(SYSTEM_PROMPT).toContain('كل طلب جديد بيتدفع مقدماً');
   });
   it('points part-type questions at get_part_knowledge and ends with the encyclopedia index', () => {
     expect(SYSTEM_PROMPT).toContain('get_part_knowledge');
