@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="905" viewBox="0 0 1200 905">
+<rect width="1200" height="900" fill="#0b1426"/>
+<text x="1160" y="62" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">بطاقة تقييم شركة المصاعد</text>
+<text x="1160" y="100" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">ثمانية معايير وطريقة التحقق من كل معيار — طبّقها على كل شركة قبل طلب العرض</text>
+<rect x="610" y="135" width="550" height="148" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.95" stroke-width="2"/>
+<circle cx="1118" cy="177" r="22" fill="#f5b544" stroke="#8fa3bf" stroke-width="0"/>
+<text x="1118" y="186" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#0b1426">1</text>
+<text x="1080" y="187" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">الترخيص والقيد</text>
+<text x="1130" y="229" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">قيد وتصنيف ساريان في اتحاد المقاولين</text>
+<path d="M1116 255 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1098" y="263" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: اطلب صورة المستند بتاريخ السريان</text>
+<rect x="630" y="159" width="150" height="34" rx="17" fill="#f5b544" fill-opacity="0.15" stroke="#f5b544" stroke-width="1.5"/>
+<text x="705" y="182" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#f5b544">شرط لا تنازل عنه</text>
+<rect x="40" y="135" width="550" height="148" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="2"/>
+<circle cx="548" cy="177" r="22" fill="#1c2f52" stroke="#8fa3bf" stroke-width="2"/>
+<text x="548" y="186" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">2</text>
+<text x="510" y="187" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">مشروعات تزورها</text>
+<text x="560" y="229" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">مصاعد ركّبتها أو تصونها منذ مدة</text>
+<path d="M546 255 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="528" y="263" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: اسأل مالك المصعد عن الأعطال</text>
+<rect x="610" y="303" width="550" height="148" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="2"/>
+<circle cx="1118" cy="345" r="22" fill="#1c2f52" stroke="#8fa3bf" stroke-width="2"/>
+<text x="1118" y="354" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">3</text>
+<text x="1080" y="355" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">المهندسون والفنيون</text>
+<text x="1130" y="397" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">من يعاين ومن يركّب ومن يحضر للأعطال</text>
+<path d="M1116 423 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1098" y="431" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: اسم المهندس المسؤول في العرض</text>
+<rect x="40" y="303" width="550" height="148" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="2"/>
+<circle cx="548" cy="345" r="22" fill="#1c2f52" stroke="#8fa3bf" stroke-width="2"/>
+<text x="548" y="354" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">4</text>
+<text x="510" y="355" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">توفر قطع الغيار</text>
+<text x="560" y="397" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">ماركة وطراز كل مكوّن مكتوبان</text>
+<path d="M546 423 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="528" y="431" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: ابحث عن القطع بنفسك في السوق</text>
+<rect x="610" y="471" width="550" height="148" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.95" stroke-width="2"/>
+<circle cx="1118" cy="513" r="22" fill="#f5b544" stroke="#8fa3bf" stroke-width="0"/>
+<text x="1118" y="522" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#0b1426">5</text>
+<text x="1080" y="523" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">زمن الاستجابة</text>
+<text x="1130" y="565" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">أقصى مدة للوصول وإنقاذ على مدار الساعة</text>
+<path d="M1116 591 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1098" y="599" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: بند صريح في العقد لا وعد شفهي</text>
+<rect x="630" y="495" width="150" height="34" rx="17" fill="#f5b544" fill-opacity="0.15" stroke="#f5b544" stroke-width="1.5"/>
+<text x="705" y="518" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="17" fill="#f5b544">شرط لا تنازل عنه</text>
+<rect x="40" y="471" width="550" height="148" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="2"/>
+<circle cx="548" cy="513" r="22" fill="#1c2f52" stroke="#8fa3bf" stroke-width="2"/>
+<text x="548" y="522" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">6</text>
+<text x="510" y="523" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">الضمان</text>
+<text x="560" y="565" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">المدة والمشمول وما يُسقطه</text>
+<path d="M546 591 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="528" y="599" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: مكتوب في العقد</text>
+<rect x="610" y="639" width="550" height="148" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="2"/>
+<circle cx="1118" cy="681" r="22" fill="#1c2f52" stroke="#8fa3bf" stroke-width="2"/>
+<text x="1118" y="690" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">7</text>
+<text x="1080" y="691" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">عرض سعر مفصّل</text>
+<text x="1130" y="733" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">مواصفات كل بند وما هو مستبعد</text>
+<path d="M1116 759 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1098" y="767" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: قابل للمقارنة سطرًا بسطر</text>
+<rect x="40" y="639" width="550" height="148" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.45" stroke-width="2"/>
+<circle cx="548" cy="681" r="22" fill="#1c2f52" stroke="#8fa3bf" stroke-width="2"/>
+<text x="548" y="690" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="24" fill="#ffffff">8</text>
+<text x="510" y="691" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#ffffff">ما بعد البيع</text>
+<text x="560" y="733" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="20" fill="#c9d4e3">تقرير لكل زيارة وملف للمصعد</text>
+<path d="M546 759 l7 8 l13 -15" fill="none" stroke="#3ecf8e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="528" y="767" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="18" fill="#3ecf8e">تحقّق: اطلب نموذج التقرير قبل التوقيع</text>
+<rect x="40" y="815" width="1120" height="52" rx="12" fill="#ff6b6b" fill-opacity="0.12" stroke="#ff6b6b" stroke-opacity="0.7" stroke-width="2"/>
+<text x="1140" y="848" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#ff6b6b">علامات تحذير: سعر بدون معاينة · رفض إظهار القيد · دفعة كبيرة مقدمًا بلا مراحل · ضمان شفهي فقط</text>
+<text x="1160" y="892" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="17" fill="#8fa3bf">مونترا · montralift.com</text>
+</svg>

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+<rect width="1200" height="720" fill="#0b1426"/>
+<text x="1170" y="54" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">أين تذهب كهرباء الأسانسير؟</text>
+<text x="1170" y="90" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">توزيع توضيحي — النسب الفعلية تختلف من مصعد لآخر، فقِسها أو احسبها لمصعدك</text>
+
+<!-- legend cards (right) -->
+<rect x="640" y="130" width="530" height="120" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="1162" y="130" width="8" height="120" rx="4" fill="#f5b544"/>
+<text x="1148" y="166" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#ffffff">الموتور أثناء الرحلات</text>
+<text x="1148" y="198" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">قدرة كبيرة لدقائق قليلة — يزيد مع عدد الرحلات والأدوار</text>
+<text x="1148" y="228" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">يقلله: وزن كاونتر صحيح، انفرتر، صيانة الفرامل والريلات</text>
+
+<rect x="640" y="270" width="530" height="120" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="1162" y="270" width="8" height="120" rx="4" fill="#8fa3bf"/>
+<text x="1148" y="306" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#ffffff">الانتظار (الاستاند باي)</text>
+<text x="1148" y="338" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">الكنترول والكروت، الانفرتر، شاشات ولمبات الأدوار، الشاحن</text>
+<text x="1148" y="368" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">قدرة صغيرة لكنها تعمل 24 ساعة يوميًا</text>
+
+<rect x="640" y="410" width="530" height="120" rx="14" fill="#13213b" stroke="#3ecf8e" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="1162" y="410" width="8" height="120" rx="4" fill="#3ecf8e"/>
+<text x="1148" y="446" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="22" fill="#ffffff">إضاءة ومروحة الكابينة</text>
+<text x="1148" y="478" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">حمل ثابت إذا بقيت شغالة ليلًا ونهارًا</text>
+<text x="1148" y="508" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#c9d4e3">يقلله: لمبات LED وإطفاء آلي بعد آخر رحلة</text>
+
+<rect x="640" y="550" width="530" height="130" rx="14" fill="#1c2f52" stroke="#f5b544" stroke-opacity="0.8" stroke-width="2"/>
+<text x="1148" y="588" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#f5b544">المعادلة</text>
+<text x="1148" y="622" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">الاستهلاك اليومي = طاقة الرحلة × عدد الرحلات</text>
+<text x="1148" y="656" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">+ قدرة الانتظار × ساعات الانتظار</text>
+
+<!-- bars (left) -->
+<text x="590" y="166" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">عمارة مزدحمة (رحلات كثيرة)</text>
+<rect x="40" y="186" width="330" height="70" fill="#f5b544"/>
+<rect x="370" y="186" width="130" height="70" fill="#8fa3bf"/>
+<rect x="500" y="186" width="90" height="70" fill="#3ecf8e"/>
+<text x="205" y="230" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#0b1426">الموتور</text>
+<text x="435" y="230" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="18" fill="#0b1426">انتظار</text>
+<text x="545" y="230" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="18" fill="#0b1426">إضاءة</text>
+
+<text x="590" y="326" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">عمارة هادئة (رحلات قليلة)</text>
+<rect x="40" y="346" width="160" height="70" fill="#f5b544"/>
+<rect x="200" y="346" width="230" height="70" fill="#8fa3bf"/>
+<rect x="430" y="346" width="160" height="70" fill="#3ecf8e"/>
+<text x="120" y="390" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#0b1426">الموتور</text>
+<text x="315" y="390" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#0b1426">انتظار</text>
+<text x="510" y="390" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#0b1426">إضاءة</text>
+
+<text x="590" y="486" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="21" fill="#ffffff">نفس العمارة الهادئة بعد LED وإطفاء آلي</text>
+<rect x="40" y="506" width="160" height="70" fill="#f5b544"/>
+<rect x="200" y="506" width="150" height="70" fill="#8fa3bf"/>
+<rect x="350" y="506" width="40" height="70" fill="#3ecf8e"/>
+<rect x="390" y="506" width="200" height="70" fill="none" stroke="#3ecf8e" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="120" y="550" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#0b1426">الموتور</text>
+<text x="275" y="550" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="20" fill="#0b1426">انتظار</text>
+<text x="490" y="550" text-anchor="middle" font-family="Geeza Pro" font-weight="700" font-size="19" fill="#3ecf8e">توفير</text>
+
+<text x="590" y="630" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#8fa3bf">في العمارة الهادئة يكون التوفير الأكبر في الانتظار والإضاءة،</text>
+<text x="590" y="660" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="17" fill="#8fa3bf">وفي المزدحمة في طاقة الرحلات وتيار البدء.</text>
+</svg>

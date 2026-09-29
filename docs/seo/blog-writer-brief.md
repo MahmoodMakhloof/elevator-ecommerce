@@ -1,4 +1,4 @@
-# Writer brief — Montra SEO articles (wave 2026-09)
+# Writer brief — Montra SEO articles (waves 2026-09)
 
 Read `docs/seo/blog-content-plan-2026-09.md` first (plan, keyword research, rules).
 
@@ -53,7 +53,7 @@ Do not touch any other files. Do not commit.
   NO `/items/<product-slug>` links. Anchor text = descriptive Arabic, not «اضغط هنا».
 - **No money figures at all** (spec rejects digits followed by جنيه/ج.م/EGP/$).
   Explain what drives cost and send readers to `/prices`, the catalogue or a
-  quote (`/services/installation`, `/services/maintenance`, `/design-cabin`).
+  quote (`/services/installation`, `/services/maintenance`, `/studio`).
   Also do not invent market statistics, percentages, lifetimes-in-years or
   failure rates. Engineering/standard facts are fine only when you are sure
   (e.g. EN 81-20: 75 kg per person) — otherwise phrase qualitatively.
@@ -71,7 +71,7 @@ Do not touch any other files. Do not commit.
   or competitor sites.
 - **Montra positioning (truthful only):** Montra is a marketplace for elevator
   spare parts with one clear VAT-inclusive price, plus installation and
-  maintenance services and a cabin designer. Do not promise anything else
+  maintenance services and a cabin designer (Montra Cabin Studio at `/studio`). Do not promise anything else
   (no free visits, no delivery times, no guarantees beyond "/warranty").
 - **HTML:** only tags allowed by `backend/src/blogs/blog-content.util.ts`
   (p h2 h3 h4 strong em ul ol li a img figure figcaption table thead tbody tr
@@ -84,3 +84,21 @@ Do not touch any other files. Do not commit.
 
 For each article: final title, word count, the H2 outline, images made, and
 any facts you were unsure of or verified (with source URLs).
+
+## Lessons from wave 2 (read before writing)
+
+- **Law:** Law 78/1974 on elevators is REPEALED (Art. 3 of the issuing law of
+  Building Law 119/2008). Cite Law 119/2008 (Art. 68: maintenance contract with a
+  licensed company is a condition for operation) and its executive regulation
+  (decree 144/2009). Read `/blog/رخصة-الاسانسير` and `/blog/صيانة-الاسانسير`
+  (articles/license.ts, maintenance.ts) and stay consistent with them.
+- **Cabin designer** lives at `/studio` (`/design-cabin` is a redirect — never link it).
+- **Images:** use `figure()` as-is (it emits a self-closing `<img />`). In SVG, any
+  `<text>` that mixes Arabic with digits/Latin needs `direction="rtl"` or it
+  renders in the wrong order.
+- **Suppliers:** the catalogue's `brand` field and many item names contain
+  VENDOR names (EGEC, El Gamal/الجمل, Vitoria, Mega-Electric, Star Tek,
+  التوني, Ultimatro…). Never name them. Only real manufacturer brands.
+- **Cross-link** the existing 15 articles (slugs in `articles/*.ts`) and the other
+  wave-3 articles (`/blog/<slug>` from the stubs) where genuinely relevant, and
+  avoid repeating what an existing article already covers in depth — link to it.

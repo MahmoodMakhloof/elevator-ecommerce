@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860">
+<rect width="1200" height="860" fill="#0b1426"/>
+<text x="1160" y="60" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">أنواع كنترول المصاعد حسب خدمة الطلبات</text>
+<text x="1160" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">الصف الأول: أزرار الأدوار وطريقة تجميع الطلبات — الصف الثاني: عدد المصاعد التي يديرها التحكم</text>
+
+<!-- Row 1 panels -->
+<g font-family="Geeza Pro">
+<rect x="820" y="125" width="340" height="340" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<text x="1140" y="165" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">تجميع هابط</text>
+<text x="1140" y="440" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">زر واحد بكل دور؛ شائع في السكني</text>
+
+<rect x="430" y="125" width="340" height="340" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<text x="750" y="165" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">تجميع كامل</text>
+<text x="750" y="440" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">زرّا صعود وهبوط؛ للمكاتب والعيادات</text>
+
+<rect x="40" y="125" width="340" height="340" rx="14" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<text x="360" y="165" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">طلب فردي</text>
+<text x="360" y="440" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">طلب واحد كل مرة؛ للبضائع والطعام</text>
+</g>
+
+<!-- shaft drawing helper: floors at y=200,250,300,350,400 -->
+<!-- panel 1: down collective -->
+<g transform="translate(900 0)">
+  <rect x="60" y="190" width="70" height="220" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <g stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"><line x1="0" y1="232" x2="200" y2="232"/><line x1="0" y1="276" x2="200" y2="276"/><line x1="0" y1="320" x2="200" y2="320"/><line x1="0" y1="364" x2="200" y2="364"/></g>
+  <rect x="70" y="198" width="50" height="30" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <g fill="#f5b544"><path d="M160 204 L176 204 L168 218 Z"/><path d="M160 244 L176 244 L168 258 Z"/><path d="M160 288 L176 288 L168 302 Z"/><path d="M160 332 L176 332 L168 346 Z"/></g>
+  <g fill="#8fa3bf"><path d="M160 376 L176 376 L168 390 Z"/></g>
+  <path d="M95 236 V400" stroke="#3ecf8e" stroke-width="3" stroke-dasharray="6 6"/>
+  <path d="M86 392 L95 406 L104 392 Z" fill="#3ecf8e"/>
+</g>
+<!-- panel 2: full collective -->
+<g transform="translate(510 0)">
+  <rect x="60" y="190" width="70" height="220" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <g stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"><line x1="0" y1="232" x2="220" y2="232"/><line x1="0" y1="276" x2="220" y2="276"/><line x1="0" y1="320" x2="220" y2="320"/><line x1="0" y1="364" x2="220" y2="364"/></g>
+  <rect x="70" y="330" width="50" height="30" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <g fill="#f5b544">
+    <path d="M186 204 L202 204 L194 218 Z"/>
+    <path d="M160 258 L176 258 L168 244 Z"/><path d="M186 244 L202 244 L194 258 Z"/>
+    <path d="M160 302 L176 302 L168 288 Z"/><path d="M186 288 L202 288 L194 302 Z"/>
+    <path d="M160 390 L176 390 L168 376 Z"/>
+  </g>
+  <path d="M95 326 V200" stroke="#3ecf8e" stroke-width="3" stroke-dasharray="6 6"/>
+  <path d="M86 206 L95 192 L104 206 Z" fill="#3ecf8e"/>
+</g>
+<!-- panel 3: single call -->
+<g transform="translate(120 0)">
+  <rect x="60" y="190" width="70" height="220" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <g stroke="#8fa3bf" stroke-opacity="0.5" stroke-width="2"><line x1="0" y1="232" x2="200" y2="232"/><line x1="0" y1="276" x2="200" y2="276"/><line x1="0" y1="320" x2="200" y2="320"/><line x1="0" y1="364" x2="200" y2="364"/></g>
+  <rect x="70" y="374" width="50" height="30" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <circle cx="168" cy="298" r="10" fill="#f5b544"/>
+  <g fill="#8fa3bf" fill-opacity="0.5"><circle cx="168" cy="210" r="10"/><circle cx="168" cy="254" r="10"/><circle cx="168" cy="342" r="10"/></g>
+  <path d="M95 370 V290" stroke="#3ecf8e" stroke-width="3" stroke-dasharray="6 6"/>
+  <path d="M86 296 L95 282 L104 296 Z" fill="#3ecf8e"/>
+</g>
+
+<!-- Row 2 -->
+<g font-family="Geeza Pro">
+<rect x="820" y="500" width="340" height="320" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.7" stroke-width="2"/>
+<text x="1140" y="540" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#ffffff">مصعد مفرد (Simplex)</text>
+<text x="1140" y="795" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">كارت واحد يخدم مصعدًا واحدًا</text>
+
+<rect x="430" y="500" width="340" height="320" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.7" stroke-width="2"/>
+<text x="750" y="540" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#ffffff">دوبلكس (Duplex)</text>
+<text x="750" y="795" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">كارتان يتقاسمان طلبات الأدوار</text>
+
+<rect x="40" y="500" width="340" height="320" rx="14" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.7" stroke-width="2"/>
+<text x="360" y="540" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#ffffff">مجموعة (Group)</text>
+<text x="360" y="795" direction="rtl" text-anchor="start" font-size="19" fill="#c9d4e3">تحكم يوزّع الطلبات على ثلاثة أو أكثر</text>
+</g>
+<!-- simplex -->
+<g>
+  <rect x="945" y="660" width="90" height="100" rx="6" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <rect x="960" y="690" width="60" height="50" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <rect x="955" y="575" width="70" height="44" rx="6" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <text x="990" y="605" text-anchor="middle" font-family="Menlo, monospace" font-weight="700" font-size="18" fill="#f5b544">CPU</text>
+  <line x1="990" y1="619" x2="990" y2="658" stroke="#f5b544" stroke-width="3"/>
+</g>
+<!-- duplex -->
+<g>
+  <rect x="505" y="660" width="80" height="100" rx="6" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <rect x="615" y="660" width="80" height="100" rx="6" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <rect x="517" y="700" width="56" height="44" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <rect x="627" y="676" width="56" height="44" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <rect x="510" y="575" width="70" height="44" rx="6" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <rect x="620" y="575" width="70" height="44" rx="6" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <text x="545" y="605" text-anchor="middle" font-family="Menlo, monospace" font-weight="700" font-size="18" fill="#f5b544">CPU</text>
+  <text x="655" y="605" text-anchor="middle" font-family="Menlo, monospace" font-weight="700" font-size="18" fill="#f5b544">CPU</text>
+  <line x1="582" y1="597" x2="618" y2="597" stroke="#3ecf8e" stroke-width="4" stroke-dasharray="6 4"/>
+  <line x1="545" y1="619" x2="545" y2="658" stroke="#f5b544" stroke-width="3"/>
+  <line x1="655" y1="619" x2="655" y2="658" stroke="#f5b544" stroke-width="3"/>
+</g>
+<!-- group -->
+<g>
+  <rect x="130" y="565" width="160" height="44" rx="6" fill="#1c2f52" stroke="#3ecf8e" stroke-width="3"/>
+  <text x="270" y="594" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="19" fill="#3ecf8e">موزّع الطلبات</text>
+  <rect x="80" y="660" width="70" height="100" rx="6" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <rect x="175" y="660" width="70" height="100" rx="6" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <rect x="270" y="660" width="70" height="100" rx="6" fill="#0b1426" stroke="#8fa3bf" stroke-width="3"/>
+  <rect x="90" y="710" width="50" height="40" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <rect x="185" y="670" width="50" height="40" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <rect x="280" y="690" width="50" height="40" rx="4" fill="#1c2f52" stroke="#f5b544" stroke-width="3"/>
+  <g stroke="#3ecf8e" stroke-width="3" fill="none"><path d="M210 609 V630 H115 V658"/><path d="M210 630 V658"/><path d="M210 630 H305 V658"/></g>
+</g>
+</svg>

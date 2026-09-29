@@ -44,8 +44,8 @@ function isKnownInternal(href: string): boolean {
 }
 
 describe('SEO blog articles', () => {
-  it('has the planned 15 articles with unique slugs, titles and primary keywords', () => {
-    expect(ARTICLES).toHaveLength(15);
+  it('has the planned 30 articles with unique slugs, titles and primary keywords', () => {
+    expect(ARTICLES).toHaveLength(30);
     for (const key of ['slug', 'titleAr', 'metaTitleAr', 'coverImage'] as const) {
       expect(new Set(ARTICLES.map((a) => a[key])).size).toBe(ARTICLES.length);
     }

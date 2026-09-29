@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780">
+<rect width="1200" height="780" fill="#0b1426"/>
+<text x="1160" y="60" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="36" fill="#ffffff">شفرة الأسانسير: أربع طرق لتحديد من يستخدم المصعد</text>
+<text x="1160" y="98" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-size="21" fill="#8fa3bf">الاختيار يتوقف على عدد المستخدمين وسهولة الإدارة وما يحدث عند الفقد</text>
+
+<!-- four columns, right to left: card, remote, code, app -->
+<g font-family="Geeza Pro">
+<rect x="895" y="130" width="265" height="610" rx="16" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="615" y="130" width="265" height="610" rx="16" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="335" y="130" width="265" height="610" rx="16" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="55" y="130" width="265" height="610" rx="16" fill="#13213b" stroke="#f5b544" stroke-opacity="0.7" stroke-width="2"/>
+
+<!-- icons -->
+<g transform="translate(975 160)">
+  <rect x="0" y="10" width="110" height="72" rx="10" fill="#c9d4e3"/>
+  <rect x="14" y="26" width="28" height="22" rx="4" fill="#f5b544"/>
+  <rect x="14" y="60" width="76" height="6" rx="3" fill="#8fa3bf"/>
+</g>
+<g transform="translate(720 150)">
+  <rect x="0" y="10" width="60" height="96" rx="24" fill="#c9d4e3"/>
+  <circle cx="30" cy="44" r="12" fill="#1c2f52"/><circle cx="30" cy="78" r="9" fill="#1c2f52"/>
+  <path d="M70 30 q14 -14 28 0" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+</g>
+<g transform="translate(415 160)">
+  <rect x="0" y="0" width="105" height="92" rx="10" fill="#1c2f52" stroke="#c9d4e3" stroke-width="3"/>
+  <g fill="#c9d4e3"><rect x="12" y="12" width="22" height="16" rx="3"/><rect x="42" y="12" width="22" height="16" rx="3"/><rect x="72" y="12" width="22" height="16" rx="3"/><rect x="12" y="38" width="22" height="16" rx="3"/><rect x="42" y="38" width="22" height="16" rx="3"/><rect x="72" y="38" width="22" height="16" rx="3"/><rect x="12" y="64" width="22" height="16" rx="3"/><rect x="42" y="64" width="22" height="16" rx="3"/><rect x="72" y="64" width="22" height="16" rx="3"/></g>
+</g>
+<g transform="translate(155 150)">
+  <rect x="0" y="0" width="62" height="110" rx="12" fill="#1c2f52" stroke="#c9d4e3" stroke-width="3"/>
+  <rect x="8" y="14" width="46" height="72" rx="4" fill="#0b1426"/>
+  <path d="M20 52 l8 8 l16 -18" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+  <circle cx="31" cy="97" r="5" fill="#c9d4e3"/>
+</g>
+
+<!-- titles -->
+<text x="1140" y="310" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">كارت أو ميدالية</text>
+<text x="860" y="310" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">ريموت لاسلكي</text>
+<text x="580" y="310" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">كود أرقام</text>
+<text x="300" y="310" direction="rtl" text-anchor="start" font-weight="700" font-size="25" fill="#f5b544">تطبيق موبايل</text>
+
+<!-- row labels + contents -->
+<g font-size="18" fill="#8fa3bf" font-weight="700">
+<text x="1140" y="360" direction="rtl" text-anchor="start">الاستخدام</text>
+<text x="860" y="360" direction="rtl" text-anchor="start">الاستخدام</text>
+<text x="580" y="360" direction="rtl" text-anchor="start">الاستخدام</text>
+<text x="300" y="360" direction="rtl" text-anchor="start">الاستخدام</text>
+<text x="1140" y="480" direction="rtl" text-anchor="start">عند الفقد</text>
+<text x="860" y="480" direction="rtl" text-anchor="start">عند الفقد</text>
+<text x="580" y="480" direction="rtl" text-anchor="start">عند التسرّب</text>
+<text x="300" y="480" direction="rtl" text-anchor="start">عند تغيير الهاتف</text>
+<text x="1140" y="600" direction="rtl" text-anchor="start">انتبه إلى</text>
+<text x="860" y="600" direction="rtl" text-anchor="start">انتبه إلى</text>
+<text x="580" y="600" direction="rtl" text-anchor="start">انتبه إلى</text>
+<text x="300" y="600" direction="rtl" text-anchor="start">انتبه إلى</text>
+</g>
+<g font-size="20" fill="#ffffff">
+<text x="1140" y="394" direction="rtl" text-anchor="start">تقريبها من القارئ</text>
+<text x="1140" y="424" direction="rtl" text-anchor="start">بجوار لوحة الطلبات</text>
+<text x="860" y="394" direction="rtl" text-anchor="start">ضغطة زر من داخل</text>
+<text x="860" y="424" direction="rtl" text-anchor="start">مدى الاستقبال</text>
+<text x="580" y="394" direction="rtl" text-anchor="start">إدخال رقم سري</text>
+<text x="580" y="424" direction="rtl" text-anchor="start">على لوحة المفاتيح</text>
+<text x="300" y="394" direction="rtl" text-anchor="start">السماح بالطلب</text>
+<text x="300" y="424" direction="rtl" text-anchor="start">من هاتف مسجّل</text>
+
+<text x="1140" y="514" direction="rtl" text-anchor="start">تُحذف من ذاكرة</text>
+<text x="1140" y="544" direction="rtl" text-anchor="start">الجهاز فورًا</text>
+<text x="860" y="514" direction="rtl" text-anchor="start">يُحذف من ذاكرة</text>
+<text x="860" y="544" direction="rtl" text-anchor="start">المستقبل فورًا</text>
+<text x="580" y="514" direction="rtl" text-anchor="start">يُغيَّر الكود</text>
+<text x="580" y="544" direction="rtl" text-anchor="start">لكل المشتركين</text>
+<text x="300" y="514" direction="rtl" text-anchor="start">يُلغى الهاتف القديم</text>
+<text x="300" y="544" direction="rtl" text-anchor="start">من لوحة الإدارة</text>
+
+<text x="1140" y="634" direction="rtl" text-anchor="start">الشفرة من النظام</text>
+<text x="1140" y="664" direction="rtl" text-anchor="start">نفسه، وحماية القارئ</text>
+<text x="860" y="634" direction="rtl" text-anchor="start">البطارية، وتوافق</text>
+<text x="860" y="664" direction="rtl" text-anchor="start">الريموت مع المستقبل</text>
+<text x="580" y="634" direction="rtl" text-anchor="start">ينتشر بسهولة،</text>
+<text x="580" y="664" direction="rtl" text-anchor="start">فيُغيَّر دوريًا</text>
+<text x="300" y="634" direction="rtl" text-anchor="start">يعتمد على الاتصال،</text>
+<text x="300" y="664" direction="rtl" text-anchor="start">ومتاح في أنظمة محددة</text>
+</g>
+<g stroke="#8fa3bf" stroke-opacity="0.25" stroke-width="2">
+<line x1="915" y1="455" x2="1140" y2="455"/><line x1="635" y1="455" x2="860" y2="455"/><line x1="355" y1="455" x2="580" y2="455"/><line x1="75" y1="455" x2="300" y2="455"/>
+<line x1="915" y1="575" x2="1140" y2="575"/><line x1="635" y1="575" x2="860" y2="575"/><line x1="355" y1="575" x2="580" y2="575"/><line x1="75" y1="575" x2="300" y2="575"/>
+</g>
+</g>
+</svg>

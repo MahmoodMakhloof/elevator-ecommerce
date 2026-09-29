@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="770" viewBox="0 0 1200 770">
+<rect width="1200" height="770" fill="#0b1426"/>
+<text x="1170" y="54" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="32" fill="#ffffff">أين يوضع الأسانسير في عمارة قديمة؟</text>
+<text x="1170" y="88" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#8fa3bf">مسقط أفقي مبسّط لثلاثة أماكن معتادة — المقاسات الفعلية تحددها المعاينة</text>
+<rect x="800" y="120" width="355" height="600" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+<text x="1135" y="162" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">بير السلم</text>
+<rect x="830" y="190" width="295" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="4"/>
+<line x1="850" y1="260" x2="919" y2="260" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="260" x2="1105" y2="260" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="850" y1="280" x2="919" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="280" x2="1105" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="850" y1="300" x2="919" y2="300" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="300" x2="1105" y2="300" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="850" y1="320" x2="919" y2="320" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="320" x2="1105" y2="320" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="850" y1="340" x2="919" y2="340" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="340" x2="1105" y2="340" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="850" y1="360" x2="919" y2="360" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="360" x2="1105" y2="360" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="850" y1="380" x2="919" y2="380" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="1036" y1="380" x2="1105" y2="380" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<rect x="850" y="206" width="255" height="44" fill="#13213b" stroke="#8fa3bf" stroke-opacity="0.4"/>
+<text x="977.5" y="235" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">بسطة</text>
+<rect x="925" y="260" width="105" height="140" fill="#0b1426" stroke="#f5b544" stroke-width="4"/>
+<rect x="943" y="290" width="69" height="90" rx="4" fill="#f5b544"/>
+<rect x="945" y="252" width="65" height="8" fill="#3ecf8e"/>
+<text x="977.5" y="452" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">السلم يلتف حول البئر</text>
+<circle cx="1127" cy="514" r="9" fill="#3ecf8e"/>
+<text x="1109" y="520" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">داخل المبنى</text>
+<circle cx="1127" cy="554" r="9" fill="#3ecf8e"/>
+<text x="1109" y="560" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">الأبواب على بسطات السلم</text>
+<circle cx="1127" cy="600" r="9" fill="#ff6b6b"/>
+<text x="1109" y="606" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">كابينة صغيرة غالبًا</text>
+<circle cx="1127" cy="640" r="9" fill="#ff6b6b"/>
+<text x="1109" y="646" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">لا يضيق السلم كطريق خروج</text>
+<rect x="415" y="120" width="355" height="600" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+<text x="750" y="162" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">المنور</text>
+<rect x="445" y="190" width="295" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="4"/>
+<rect x="525" y="260" width="135" height="140" fill="#0b1426" stroke="#f5b544" stroke-width="4" stroke-dasharray="10 6"/>
+<rect x="547" y="288" width="91" height="84" rx="4" fill="#f5b544"/>
+<rect x="519" y="280" width="6" height="36" fill="#c9d4e3"/>
+<rect x="660" y="344" width="6" height="36" fill="#c9d4e3"/>
+<rect x="565" y="400" width="50" height="6" fill="#c9d4e3"/>
+<path d="M485 298 h26 m-8 -7 l8 7 l-8 7" stroke="#c9d4e3" stroke-width="3" fill="none"/>
+<text x="592.5" y="234" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">شقق تطل على المنور</text>
+<text x="592.5" y="452" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#c9d4e3">نوافذ تهوية وإضاءة</text>
+<circle cx="742" cy="514" r="9" fill="#3ecf8e"/>
+<text x="724" y="520" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">مقاس أوسع أحيانًا</text>
+<circle cx="742" cy="554" r="9" fill="#3ecf8e"/>
+<text x="724" y="560" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">تكسير أقل داخل الشقق</text>
+<circle cx="742" cy="600" r="9" fill="#ff6b6b"/>
+<text x="724" y="606" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">تهوية الشقق المطلة</text>
+<circle cx="742" cy="640" r="9" fill="#ff6b6b"/>
+<text x="724" y="646" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">مواسير قد تحتاج نقلًا</text>
+<rect x="30" y="120" width="355" height="600" rx="16" fill="#13213b" stroke="#1c2f52" stroke-width="2"/>
+<text x="365" y="162" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="700" font-size="26" fill="#f5b544">بئر خارجي</text>
+<rect x="150" y="190" width="205" height="280" fill="#1c2f52" stroke="#8fa3bf" stroke-width="4"/>
+<line x1="180" y1="210" x2="180" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="198" y1="210" x2="198" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="216" y1="210" x2="216" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="234" y1="210" x2="234" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="252" y1="210" x2="252" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="270" y1="210" x2="270" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<line x1="288" y1="210" x2="288" y2="280" stroke="#8fa3bf" stroke-opacity="0.6" stroke-width="3"/>
+<text x="341" y="450" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#8fa3bf">الشقق</text>
+<text x="341" y="250" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="16" fill="#8fa3bf">السلم</text>
+<rect x="60" y="280" width="84" height="100" fill="#0b1426" stroke="#f5b544" stroke-width="4"/>
+<rect x="74" y="294" width="56" height="72" rx="4" fill="#f5b544"/>
+<rect x="146" y="310" width="8" height="40" fill="#3ecf8e"/>
+<rect x="54" y="386" width="96" height="14" fill="#8fa3bf" fill-opacity="0.5"/>
+<text x="102" y="426" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">أساس مستقل</text>
+<text x="102" y="260" direction="rtl" text-anchor="middle" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#c9d4e3">خارج الواجهة</text>
+<circle cx="357" cy="514" r="9" fill="#3ecf8e"/>
+<text x="339" y="520" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">مقاس كابينة مناسب</text>
+<circle cx="357" cy="554" r="9" fill="#3ecf8e"/>
+<text x="339" y="560" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#ffffff">أغلب العمل خارج المبنى</text>
+<circle cx="357" cy="600" r="9" fill="#ff6b6b"/>
+<text x="339" y="606" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">أساسات وهيكل وكسوة</text>
+<circle cx="357" cy="640" r="9" fill="#ff6b6b"/>
+<text x="339" y="646" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="18" fill="#c9d4e3">موافقات الواجهة والارتداد</text>
+<rect x="1010" y="735" width="16" height="16" rx="3" fill="#f5b544"/><text x="1000" y="750" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">الكابينة</text>
+<rect x="880" y="735" width="16" height="16" rx="3" fill="#3ecf8e"/><text x="870" y="750" direction="rtl" text-anchor="start" font-family="Geeza Pro" font-weight="400" font-size="15" fill="#8fa3bf">باب الدور</text>
+</svg>
