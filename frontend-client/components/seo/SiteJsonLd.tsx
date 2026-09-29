@@ -1,6 +1,7 @@
 import { JsonLd } from "./JsonLd";
 import { SITE_URL, SITE_NAME_AR, ORG_NAME_AR, LOGO_URL } from "@/lib/seo/site";
 import { externalHref, type SiteConfig } from "@/lib/site-config";
+import { hasPublicRating, type ReviewSummary } from "@/lib/trust/types";
 
 /**
  * Site-wide Organization + WebSite structured data, Arabic-first. Mounted once
@@ -9,7 +10,13 @@ import { externalHref, type SiteConfig } from "@/lib/site-config";
  * areaServed EG signals to Google that this is an Egypt-focused business — a
  * relevance cue for local elevator queries.
  */
-export function SiteJsonLd({ config }: { config: SiteConfig }) {
+export function SiteJsonLd({
+  config,
+  reviewSummary,
+}: {
+  config: SiteConfig;
+  reviewSummary?: ReviewSummary | null;
+}) {
   // Social profiles double as identity signals for Google's knowledge panel,
   // so they come from the same settings the footer renders.
   const sameAs = [
@@ -72,6 +79,19 @@ export function SiteJsonLd({ config }: { config: SiteConfig }) {
           }
         : {}),
       ...(geo ? { geo } : {}),
+      // Montra's own order reviews (never per product — they are not
+      // item-specific), only once there are enough to mean something.
+      ...(hasPublicRating(reviewSummary)
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: reviewSummary.average,
+              reviewCount: reviewSummary.count,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {}),
     },
     {
       "@context": "https://schema.org",

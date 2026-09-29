@@ -851,6 +851,7 @@ model Order {
   returnRequests         ReturnRequest[]
   exchangeReturnRequests ReturnRequest[]      @relation("ExchangeOrders")
   paymentTransactions    PaymentTransaction[]
+  reviewRequest          ReviewRequest?
 
   @@index([userId])
   @@index([status])
@@ -974,6 +975,10 @@ model Review {
   rating     Int // 1-5
   comment    String?  @db.Text
   isVerified Boolean  @default(false)
+  // Admin moderation: false hides the comment from the public Montra rating
+  // (GET /client/reviews/summary). All fanned-out rows of one order review
+  // are toggled together.
+  isPublic   Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -988,6 +993,46 @@ model Review {
   @@index([itemId])
   @@index([traderId])
   @@map("reviews")
+}
+
+// One automatic "rate your order" request per delivered order. The row is the
+// idempotency key (orderId is unique): created when the order is first seen
+// DELIVERED, sent once when dueAt passes. status: PENDING | SENT | SKIPPED.
+model ReviewRequest {
+  id        String    @id @default(uuid())
+  orderId   String    @unique
+  dueAt     DateTime
+  status    String    @default("PENDING")
+  sentAt    DateTime?
+  channels  Json? // { inApp, whatsapp, email } — what was actually sent
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, dueAt])
+  @@map("review_requests")
+}
+
+// Public "مشاريع نفذناها" gallery. Never carries supplier identity.
+model CompletedProject {
+  id             String    @id @default(uuid())
+  title          String
+  titleAr        String?
+  governorate    String
+  buildingType   String
+  floors         Int
+  elevatorsCount Int?
+  description    String    @db.Text // Arabic
+  images         Json // string[] of uploaded image URLs
+  completedAt    DateTime?
+  isPublished    Boolean   @default(false)
+  sortOrder      Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([isPublished, sortOrder])
+  @@map("completed_projects")
 }
 
 // Favorite Model (Wishlist)

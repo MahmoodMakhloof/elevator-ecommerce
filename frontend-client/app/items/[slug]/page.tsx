@@ -6,6 +6,7 @@ import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import { productCanonical } from "@/lib/seo/site";
 import { productDescription, productTitle } from "@/lib/seo/product-meta";
+import { fetchReviewSummary } from "@/lib/trust/server";
 
 // Product data changes rarely between crawls; ISR keeps pages fast + fresh.
 export const revalidate = 300;
@@ -99,7 +100,11 @@ export default async function ItemDetailsPage({
   return (
     <>
       <ProductJsonLd item={item} />
-      <ItemDetailClient initialItem={item} governorateCount={governorateCount} />
+      <ItemDetailClient
+        initialItem={item}
+        governorateCount={governorateCount}
+        montraRating={await fetchReviewSummary()}
+      />
     </>
   );
 }

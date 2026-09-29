@@ -36,6 +36,8 @@ import { categoryPath } from "@/lib/seo/site";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { realSpecs } from "@/lib/catalog/specs";
+import { MontraRatingLine } from "@/components/trust/MontraRatingLine";
+import type { ReviewSummary } from "@/lib/trust/types";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -46,10 +48,12 @@ import { realSpecs } from "@/lib/catalog/specs";
 export function ItemDetailClient({
   initialItem,
   governorateCount = null,
+  montraRating,
 }: {
   initialItem: Item;
   /** Governorates accepting parts orders (checkout's list); null = unknown. */
   governorateCount?: number | null;
+  montraRating?: ReviewSummary | null;
 }) {
   const { t, locale } = useI18n();
   const [item, setItem] = useState<Item>(initialItem);
@@ -287,6 +291,7 @@ export function ItemDetailClient({
             <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground md:text-3xl">
               {itemName}
             </h1>
+            <MontraRatingLine summary={montraRating} />
             {!unpriced && (
               <p className="flex items-center gap-2 text-sm">
                 <span
