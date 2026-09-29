@@ -1,4 +1,4 @@
-import { ChatService, SYSTEM_PROMPT, WHATSAPP_PROMPT_ADDENDUM } from './chat.service';
+import { ChatService, SYSTEM_PROMPT, SYSTEM_PROMPT_MEMORY_RULES, WHATSAPP_PROMPT_ADDENDUM } from './chat.service';
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 
 describe('SYSTEM_PROMPT', () => {
@@ -7,6 +7,23 @@ describe('SYSTEM_PROMPT', () => {
   });
   it('mandates a safety warning with repair steps', () => {
     expect(SYSTEM_PROMPT).toMatch(/تحذير.*أمان|الأمان/);
+  });
+});
+
+describe('SYSTEM_PROMPT — conversation memory', () => {
+  it('tells the model it can see this conversation and must answer from it', () => {
+    expect(SYSTEM_PROMPT).toContain(SYSTEM_PROMPT_MEMORY_RULES);
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('نفس المحادثة دي وإنت شايفها');
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('ممنوع تقول إنك مش قادر تفتكر أو تسترجع الرسائل أو المحادثات السابقة');
+  });
+
+  it('asks the customer to remind it only when the thing is outside the visible window and the summary', () => {
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('ملخص ما سبق من المحادثة');
+    expect(SYSTEM_PROMPT_MEMORY_RULES).toContain('واطلب منه يفكّرك بيه');
+  });
+
+  it('sits in the static part, before the knowledge bases', () => {
+    expect(SYSTEM_PROMPT.indexOf(SYSTEM_PROMPT_MEMORY_RULES)).toBeLessThan(SYSTEM_PROMPT.indexOf('الأعطال قد تتداخل'));
   });
 });
 
@@ -171,6 +188,7 @@ describe('ChatService', () => {
       const system = llm.generate.mock.calls[0][0].system;
       expect(system.startsWith(SYSTEM_PROMPT)).toBe(true);
       expect(system).toContain(WHATSAPP_PROMPT_ADDENDUM);
+      expect(system).toContain(SYSTEM_PROMPT_MEMORY_RULES);
       expect(WHATSAPP_PROMPT_ADDENDUM).toMatch(/واتساب/);
     });
 
