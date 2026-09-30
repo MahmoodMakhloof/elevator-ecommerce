@@ -8,17 +8,19 @@ import {
   Boxes,
   Building2,
   ChevronDown,
+  ChevronRight,
   ClipboardList,
   FileText,
   Gift,
   Heart,
+  Home,
+  Info,
   LayoutGrid,
   LogOut,
   Moon,
   Package,
   Phone,
   Sun,
-  UserRound,
   Wallet,
   Wrench,
   X,
@@ -56,9 +58,9 @@ interface MobileDrawerProps {
  * (the inline end: right in LTR, left in RTL) and is laid out with logical
  * properties only, so one markup serves both directions.
  *
- * Top to bottom: account → the four services as tiles → browse → my work →
- * company (collapsed) → language/theme/phone. No search: the home hero and
- * the catalog page already own search on phones.
+ * Top to bottom: account → the four services as tiles → my work → browse →
+ * company (collapsed) → call sales, language and theme pinned at the foot.
+ * No search: the home hero and the catalog page already own search on phones.
  *
  * Portaled to <body> (the header's backdrop-filter would otherwise trap the
  * fixed overlay), so the caller must only render it after mount.
@@ -118,16 +120,23 @@ export function MobileDrawer({
     };
   }, [open, onClose, returnFocusRef]);
 
-  const services: NavLink[] = [
-    { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
+  const services: (NavLink & { hint: string })[] = [
+    {
+      href: "/items",
+      label: L("قطع غيار", "Spare parts"),
+      hint: L("كل قطع الأسانسير", "Every lift part"),
+      icon: Package,
+    },
     {
       href: "/services/installation",
       label: L("تركيب أسانسير", "Installation"),
+      hint: L("من المعاينة للتسليم", "Survey to handover"),
       icon: Building2,
     },
     {
       href: "/services/maintenance",
       label: L("صيانة وإصلاح", "Maintenance"),
+      hint: L("أعطال وعقود صيانة", "Repairs and contracts"),
       icon: Wrench,
     },
     {
@@ -138,12 +147,13 @@ export function MobileDrawer({
     {
       href: "/studio",
       label: L("استوديو الكبائن", "Cabin Studio"),
+      hint: L("صمّم كابينتك 3D", "Design your cabin in 3D"),
       icon: Boxes,
     },
   ];
 
   const browse: NavLink[] = [
-    { href: "/", label: t.nav.home, icon: LayoutGrid },
+    { href: "/", label: t.nav.home, icon: Home },
     { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
     { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
     ...(user
@@ -171,6 +181,8 @@ export function MobileDrawer({
     : [];
 
   const companyActive = companyLinks.some((l) => isActive(l.href));
+  const companyExpanded = companyOpen || companyActive;
+  const initial = (user?.name || "U").trim().charAt(0).toUpperCase();
 
   return createPortal(
     <AnimatePresence>
@@ -202,70 +214,75 @@ export function MobileDrawer({
               duration: 0.28,
               ease: [0.32, 0.72, 0, 1],
             }}
-            className="absolute inset-y-0 end-0 flex w-[88%] max-w-sm flex-col border-s border-border bg-background shadow-2xl"
+            className="absolute inset-y-0 end-0 flex w-[88%] max-w-sm flex-col bg-surface shadow-2xl"
           >
             {/* header */}
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-background px-4">
               <MontraLogo size="sm" />
-              <Button
+              <button
                 ref={closeRef}
-                variant="ghost"
-                size="icon"
+                type="button"
                 onClick={onClose}
                 aria-label={t.common.close}
-                className="-me-2 rounded-full"
+                className="grid size-9 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="h-5 w-5" />
-              </Button>
+                <X className="size-4.5" />
+              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4">
               {/* account */}
               {sessionState === "unknown" ? (
                 <div
-                  className="h-[4.5rem] rounded-xl bg-muted/50"
+                  className="h-[4.5rem] rounded-2xl bg-muted/60"
                   aria-hidden
                 />
               ) : user ? (
                 <Link
                   href="/profile"
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted"
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-xs transition-colors hover:border-electric/30"
                 >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-electric/10 text-base font-bold text-electric">
-                    {(user.name || "U").charAt(0).toUpperCase()}
+                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-primary text-lg font-bold text-white ring-4 ring-electric/10">
+                    {initial}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground">
+                    <span className="block truncate text-[15px] font-bold text-foreground">
                       {user.name}
                     </span>
-                    <span
-                      className="block truncate text-xs text-muted-foreground"
-                      dir="ltr"
-                    >
-                      {user.email}
+                    <span className="mt-0.5 block text-xs font-medium text-electric">
+                      {L("حسابي", "My account")}
                     </span>
                   </span>
-                  <UserRound className="h-4.5 w-4.5 shrink-0 text-muted-foreground" />
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
                 </Link>
               ) : (
-                <div className="rounded-xl border border-border bg-card p-4">
-                  <p className="text-sm font-semibold text-foreground">
+                <div className="relative overflow-hidden rounded-2xl bg-[#0B1226] p-4 text-white">
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute -end-10 -top-10 size-32 rounded-full bg-electric/40 blur-2xl"
+                  />
+                  <p className="relative text-base font-bold">
                     {L("أهلاً بيك في مونترا", "Welcome to Montra")}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  <p className="relative mt-1 text-xs leading-relaxed text-white/70">
                     {L(
                       "سجّل دخولك لمتابعة طلباتك ومشاريعك ونقاطك.",
                       "Sign in to track your orders, projects and points.",
                     )}
                   </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Button variant="outline" size="sm" asChild>
+                  <div className="relative mt-4 grid grid-cols-2 gap-2">
+                    <Button
+                      size="sm"
+                      asChild
+                      className="bg-white text-[#0B1226] hover:bg-white/90"
+                    >
                       <Link href="/login">{t.nav.login}</Link>
                     </Button>
                     <Button
                       size="sm"
+                      variant="ghost"
                       asChild
-                      className="bg-electric text-electric-foreground hover:bg-electric-hover"
+                      className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
                     >
                       <Link href="/register">{t.nav.register}</Link>
                     </Button>
@@ -275,7 +292,7 @@ export function MobileDrawer({
 
               {/* services as tiles */}
               <SectionLabel>{L("خدماتنا", "Our services")}</SectionLabel>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {services.map((s) => {
                   const Icon = s.icon;
                   const active = isActive(s.href);
@@ -285,62 +302,75 @@ export function MobileDrawer({
                       href={s.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex flex-col gap-2.5 rounded-xl border p-3 transition-colors",
+                        "flex flex-col rounded-2xl border p-3.5 transition-colors",
                         active
-                          ? "border-electric/40 bg-electric/10"
-                          : "border-border bg-card hover:border-electric/30 hover:bg-muted",
+                          ? "border-electric/50 bg-electric/[0.07]"
+                          : "border-border bg-card hover:border-electric/30",
                       )}
                     >
-                      <span className="grid h-9 w-9 place-items-center rounded-lg bg-electric/10 text-electric">
-                        <Icon className="h-4.5 w-4.5" />
+                      <span
+                        className={cn(
+                          "grid size-10 place-items-center rounded-xl",
+                          active
+                            ? "bg-electric text-electric-foreground"
+                            : "bg-electric/10 text-electric",
+                        )}
+                      >
+                        <Icon className="size-5" />
                       </span>
-                      <span className="text-sm font-semibold leading-tight text-foreground">
+                      <span className="mt-3 text-sm font-bold leading-tight text-foreground">
                         {s.label}
+                      </span>
+                      <span className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                        {s.hint}
                       </span>
                     </Link>
                   );
                 })}
               </div>
 
-              <SectionLabel>{L("تصفّح", "Browse")}</SectionLabel>
-              <LinkList links={browse} isActive={isActive} />
-
               {myWork.length > 0 && (
                 <>
                   <SectionLabel>{L("أعمالي", "My work")}</SectionLabel>
-                  <LinkList links={myWork} isActive={isActive} />
+                  <LinkGroup links={myWork} isActive={isActive} />
                 </>
               )}
 
+              <SectionLabel>{L("تصفّح", "Browse")}</SectionLabel>
+              <LinkGroup links={browse} isActive={isActive} />
+
               {/* company — collapsed by default, it's the least-used group */}
-              <div className="mt-5 border-t border-border pt-3">
+              <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
                 <button
                   type="button"
                   onClick={() => setCompanyOpen((v) => !v)}
-                  aria-expanded={companyOpen || companyActive}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+                  aria-expanded={companyExpanded}
+                  className="flex w-full items-center gap-3 px-3.5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/60"
                 >
-                  {t.nav.company}
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                    <Info className="size-4" />
+                  </span>
+                  <span className="flex-1 text-start">{t.nav.company}</span>
                   <ChevronDown
                     className={cn(
-                      "h-4 w-4 text-muted-foreground transition-transform duration-200",
-                      (companyOpen || companyActive) && "rotate-180",
+                      "size-4 text-muted-foreground transition-transform duration-200",
+                      companyExpanded && "rotate-180",
                     )}
                   />
                 </button>
                 <AnimatePresence initial={false}>
-                  {(companyOpen || companyActive) && (
+                  {companyExpanded && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2 }}
-                      className="overflow-hidden"
+                      className="overflow-hidden border-t border-border"
                     >
-                      <LinkList
+                      <LinkGroup
                         links={companyLinks}
                         isActive={isActive}
-                        compact
+                        bare
                       />
                     </motion.div>
                   )}
@@ -351,21 +381,40 @@ export function MobileDrawer({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10"
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-3.5 py-3 text-sm font-semibold text-destructive transition-colors hover:border-destructive/30 hover:bg-destructive/5"
                 >
-                  <LogOut className="h-4.5 w-4.5" />
+                  <LogOut className="size-4" />
                   {t.nav.logout}
                 </button>
               )}
             </div>
 
             {/* footer: preferences + phone */}
-            <div className="shrink-0 border-t border-border px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+            <div className="shrink-0 space-y-3 border-t border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              {salesPhone ? (
+                <a
+                  href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
+                  className="flex items-center gap-3 rounded-xl border border-success/25 bg-success-soft px-3 py-2.5 transition-colors hover:border-success/50"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-success text-success-foreground">
+                    <Phone className="size-4" />
+                  </span>
+                  <span className="flex-1 text-sm font-semibold text-foreground">
+                    {L("كلّم المبيعات", "Call sales")}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="text-sm font-bold tabular-nums text-success"
+                  >
+                    {salesPhone}
+                  </span>
+                </a>
+              ) : null}
               <div className="flex items-center gap-2">
                 <div
                   role="group"
                   aria-label={L("اللغة", "Language")}
-                  className="flex flex-1 rounded-lg border border-border bg-surface p-0.5"
+                  className="flex flex-1 rounded-xl bg-muted p-1"
                 >
                   {(["ar", "en"] as const).map((lng) => (
                     <button
@@ -374,9 +423,9 @@ export function MobileDrawer({
                       onClick={() => setLocale(lng)}
                       aria-pressed={locale === lng}
                       className={cn(
-                        "flex-1 rounded-md py-1.5 text-sm font-semibold transition-colors",
+                        "flex-1 rounded-lg py-1.5 text-sm font-semibold transition-colors",
                         locale === lng
-                          ? "bg-accent text-accent-foreground shadow-xs"
+                          ? "bg-card text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
@@ -384,34 +433,23 @@ export function MobileDrawer({
                     </button>
                   ))}
                 </div>
-                <Button
-                  variant="outline"
-                  size="icon"
+                <button
+                  type="button"
                   onClick={toggleTheme}
                   aria-label={
                     isDark
                       ? L("الوضع الفاتح", "Light mode")
                       : L("الوضع الداكن", "Dark mode")
                   }
-                  className="shrink-0"
+                  className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {isDark ? (
-                    <Sun className="h-4.5 w-4.5 text-warning" />
+                    <Sun className="size-4.5 text-warning" />
                   ) : (
-                    <Moon className="h-4.5 w-4.5" />
+                    <Moon className="size-4.5" />
                   )}
-                </Button>
+                </button>
               </div>
-              {salesPhone ? (
-                <a
-                  href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
-                  className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  {L("كلّمنا", "Call us")}
-                  <span dir="ltr">{salesPhone}</span>
-                </a>
-              ) : null}
             </div>
           </motion.div>
         </motion.div>
@@ -423,23 +461,30 @@ export function MobileDrawer({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 mt-6 px-1 text-xs font-semibold text-muted-foreground">
+    <p className="mb-2 mt-6 px-1 text-xs font-bold text-muted-foreground">
       {children}
     </p>
   );
 }
 
-function LinkList({
+/** An inset grouped list: one card, hairline-divided rows, a chevron per row. */
+function LinkGroup({
   links,
   isActive,
-  compact,
+  bare,
 }: {
   links: NavLink[];
   isActive: (href: string) => boolean;
-  compact?: boolean;
+  /** Rows only, for nesting inside another card. */
+  bare?: boolean;
 }) {
   return (
-    <ul className="space-y-0.5">
+    <ul
+      className={cn(
+        "divide-y divide-border",
+        !bare && "overflow-hidden rounded-2xl border border-border bg-card",
+      )}
+    >
       {links.map((link) => {
         const Icon = link.icon;
         const active = isActive(link.href);
@@ -449,26 +494,24 @@ function LinkList({
               href={link.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors",
-                compact ? "py-2" : "py-2.5",
+                "flex items-center gap-3 px-3.5 py-3 text-sm font-semibold transition-colors",
                 active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-foreground hover:bg-muted",
+                  ? "bg-electric/[0.07] text-foreground"
+                  : "text-foreground hover:bg-muted/60",
               )}
             >
-              {active && (
-                <span
-                  className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-electric"
-                  aria-hidden
-                />
-              )}
-              <Icon
+              <span
                 className={cn(
-                  "h-4.5 w-4.5 shrink-0",
-                  active ? "text-electric" : "text-muted-foreground",
+                  "grid size-8 shrink-0 place-items-center rounded-lg",
+                  active
+                    ? "bg-electric text-electric-foreground"
+                    : "bg-muted text-muted-foreground",
                 )}
-              />
-              {link.label}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="flex-1">{link.label}</span>
+              <ChevronRight className="size-4 text-muted-foreground/60 rtl:rotate-180" />
             </Link>
           </li>
         );

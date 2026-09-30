@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { MotionConfig, motion } from "framer-motion";
-import { ArrowRight, Box, Factory, FileDown, LayoutTemplate, Layers3, Rotate3d } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Box, Check, Rotate3d } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CABIN_PRESETS } from "@/components/home/cabinPresets";
 import { STYLE_META } from "@/lib/cabin/style-meta";
@@ -17,13 +15,6 @@ const HomeCabinShowcase = dynamic(() => import("../HomeCabinShowcase"), {
   ssr: false,
   loading: () => <StageSkeleton />,
 });
-
-const fadeUp = {
-  initial: { opacity: 0, y: 12 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: "-60px" },
-  transition: { duration: 0.4, ease: "easeOut" as const },
-};
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const subscribeReducedMotion = (onChange: () => void) => {
@@ -52,22 +43,25 @@ function StageSkeleton() {
 const hex = (value: number) => `#${value.toString(16).padStart(6, "0")}`;
 
 /**
- * Montra Cabin Studio on the home page: what the studio does (three
- * features), a way in (start designing, or browse the ready-made designs),
- * and a live cabin to prove it. The cabin is one of the studio's reference
- * designs per style chip, rendered by a lazily loaded three.js view that is
- * only requested once the stage nears the viewport, so the home page's
- * initial JS never carries three.js or the studio itself.
+ * Montra Cabin Studio on the home page, kept to one idea: a live cabin in a
+ * dark showroom panel that the visitor can turn and restyle, a one-line
+ * promise, and a way in. The cabin is one of the studio's reference designs
+ * per style chip, rendered by a lazily loaded three.js view that is only
+ * requested once the stage nears the viewport, so the home page's initial JS
+ * never carries three.js or the studio itself.
  *
- * Layout: on desktop the copy sits on the start side and the stage card on
- * the end side; on a phone the order is headline, stage, features, actions,
- * so the cabin shows up before the reading does.
+ * The panel stays dark in both themes (it is a showroom, not a surface), so
+ * it uses fixed navy values rather than the theme tokens.
+ *
+ * Layout: copy on the start side and the stage on the end side on desktop;
+ * on a phone the headline comes first, then the stage, then the actions.
  */
 export function CabinShowcaseSection() {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [style, setStyle] = useState(CABIN_PRESETS[0].style);
-  const preset = CABIN_PRESETS.find((p) => p.style === style) ?? CABIN_PRESETS[0];
+  const preset =
+    CABIN_PRESETS.find((p) => p.style === style) ?? CABIN_PRESETS[0];
   const reducedMotion = usePrefersReducedMotion();
 
   // Mount the 3D view only once the stage is within 200px of the viewport.
@@ -89,92 +83,99 @@ export function CabinShowcaseSection() {
     return () => observer.disconnect();
   }, [near]);
 
-  const features = [
-    {
-      icon: Layers3,
-      title: L("خامات حقيقية بتقنية 3D", "Real materials in 3D"),
-      text: L(
-        "ستانلس وخشب ورخام بملمسهم الحقيقي، ولفّ حوالين الكابينة من كل زاوية.",
-        "Stainless, wood and marble as they really look — turn the cabin to see every angle.",
-      ),
-    },
-    {
-      icon: FileDown,
-      title: L("رسومات هندسية PDF وDXF", "Engineering drawings, PDF and DXF"),
-      text: L(
-        "مسقط وواجهات بالمقاسات مع جدول مواصفات مونترا، جاهزة للمهندس أو المقاول.",
-        "Plan and elevations to scale with the Montra spec sheet, ready for your engineer or contractor.",
-      ),
-    },
-    {
-      icon: Factory,
-      title: L("سعر فوري وتصنيع في مصانع مونترا", "Instant price, built by Montra's factories"),
-      text: L(
-        "السعر بيظهر مع كل اختيار، والكابينة بتتنفّذ في مصانع مونترا بسعر ومعاد ثابتين.",
-        "The price updates with every choice, and Montra's factories build it at a fixed price and date.",
-      ),
-    },
-  ];
-
-  const stats = [
-    { value: "4", label: L("أنواع مصاعد", "lift types") },
-    { value: "15+", label: L("تصميم جاهز", "ready designs") },
-    { value: "CAD", label: L("تصدير PDF وDXF", "PDF and DXF export") },
+  const points = [
+    L("خامات حقيقية تشوفها 3D", "Real materials, in 3D"),
+    L("السعر بيتحدّث مع كل اختيار", "The price updates as you choose"),
+    L("رسومات PDF وDXF للمهندس", "PDF and DXF drawings for your engineer"),
   ];
 
   return (
-    // Reduced-motion visitors get the fade without the slide.
-    <MotionConfig reducedMotion="user">
-      <section id="cabin-studio" aria-labelledby="cabin-studio-title" className="py-16 md:py-24">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-x-12 gap-y-8 lg:grid-cols-12 xl:gap-x-16">
-            {/* Headline — first on every screen. */}
-            <div className="flex flex-col items-start gap-4 lg:col-span-5 lg:row-start-1 lg:self-end">
-              <Badge variant="electric">{L("جديد على مونترا", "New on Montra")}</Badge>
-              <h2
-                id="cabin-studio-title"
-                className="text-balance text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl"
-              >
-                {L("استوديو مونترا للكبائن", "Montra Cabin Studio")}
-              </h2>
-              <p className="max-w-md text-base leading-relaxed text-muted-foreground">
-                {L(
-                  "صمّم كابينة أسانسيرك بدقة المهندس في دقايق — سواء بتصمّم لبيتك أو لمشروع شركتك.",
-                  "Design your elevator cabin with an engineer's precision in minutes — for your home or your company's project.",
-                )}
-              </p>
+    <section
+      id="cabin-studio"
+      aria-labelledby="cabin-studio-title"
+      className="py-16 md:py-24"
+    >
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#0B1226] text-white shadow-xl">
+          {/* Showroom light: a soft pool behind the cabin, a faint drawing grid. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_70%_at_70%_45%,rgba(26,143,255,0.28),transparent_70%)] rtl:bg-[radial-gradient(60%_70%_at_30%_45%,rgba(26,143,255,0.28),transparent_70%)]"
+          />
+          <div
+            aria-hidden
+            className="blueprint-grid pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"
+          />
+
+          <div className="grid lg:grid-cols-12">
+            {/* Copy */}
+            <div className="flex flex-col justify-center gap-6 p-6 pb-0 sm:p-10 sm:pb-0 lg:col-span-5 lg:p-12 lg:pe-0">
+              <div>
+                <p className="text-sm font-semibold text-[#6FB6FF]">
+                  {L("استوديو مونترا", "Montra Studio")}
+                </p>
+                <h2
+                  id="cabin-studio-title"
+                  className="mt-2 text-balance text-3xl font-bold leading-tight tracking-tight md:text-[2.5rem]"
+                >
+                  {L(
+                    "صمّم كابينة أسانسيرك بنفسك",
+                    "Design your elevator cabin yourself",
+                  )}
+                </h2>
+                <p className="mt-3 max-w-md text-base leading-relaxed text-white/70">
+                  {L(
+                    "اختار الستايل والخامات وشوف النتيجة قدامك — وبعدها مصانع مونترا بتنفّذها.",
+                    "Pick the style and finishes and see the result live — then Montra's factories build it.",
+                  )}
+                </p>
+              </div>
+
+              <ul className="hidden flex-col gap-2.5 lg:flex">
+                {points.map((point) => (
+                  <li
+                    key={point}
+                    className="flex items-center gap-2.5 text-sm text-white/85"
+                  >
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#1A8FFF]/20 text-[#6FB6FF]">
+                      <Check className="size-3.5" aria-hidden />
+                    </span>
+                    {point}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden flex-wrap items-center gap-3 lg:flex">
+                <StudioActions L={L} />
+              </div>
             </div>
 
-            {/* Stage card — the end column on desktop, right under the headline on a phone. */}
-            <motion.div {...fadeUp} className="lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
-              <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                <div className="relative aspect-[4/5] bg-surface sm:aspect-[5/4] lg:aspect-auto lg:h-[30rem]">
-                  <div
-                    className="pointer-events-none absolute inset-0 bg-engineered-grid [mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black,transparent)]"
-                    aria-hidden
-                  />
+            {/* Stage */}
+            <div className="relative lg:col-span-7">
+              <div className="relative aspect-[4/5] sm:aspect-[5/4] lg:aspect-auto lg:h-[34rem]">
+                <span className="absolute end-4 top-4 z-10 hidden items-center gap-1.5 text-xs text-white/55 sm:inline-flex">
+                  <Rotate3d className="size-3.5" aria-hidden />
+                  {L("اسحب للفّ الكابينة", "Drag to turn the cabin")}
+                </span>
 
-                  {/* A drawing-style title block naming the reference design on show. */}
-                  <div className="absolute start-3 top-3 z-10 rounded-md border border-border bg-card/90 px-3 py-2 shadow-xs sm:start-4 sm:top-4">
-                    <p className="text-[11px] text-muted-foreground">{L("تصميم جاهز", "Ready design")}</p>
-                    <p className="text-sm font-semibold text-foreground" aria-live="polite">
-                      {L(preset.ar, preset.en)}
-                    </p>
-                  </div>
-                  <span className="absolute end-3 top-3 z-10 hidden items-center gap-1.5 text-xs text-muted-foreground sm:end-4 sm:top-4 sm:inline-flex">
-                    <Rotate3d className="size-3.5" aria-hidden />
-                    {L("اسحب للفّ الكابينة", "Drag to turn the cabin")}
-                  </span>
-
-                  <div ref={stage} className="absolute inset-x-0 bottom-0 top-12 mx-auto max-w-md">
-                    {near ? <HomeCabinShowcase preset={preset} autoRotate={!reducedMotion} /> : <StageSkeleton />}
-                  </div>
+                <div
+                  ref={stage}
+                  className="absolute inset-x-0 bottom-20 top-6 mx-auto max-w-md"
+                >
+                  {near ? (
+                    <HomeCabinShowcase
+                      preset={preset}
+                      autoRotate={!reducedMotion}
+                    />
+                  ) : (
+                    <StageSkeleton />
+                  )}
                 </div>
 
                 {/* Style chips: each one loads that style's reference design. */}
-                <div className="border-t border-border p-3 sm:p-4">
+                <div className="absolute inset-x-4 bottom-4 z-10 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 rtl:sm:translate-x-1/2">
                   <div
-                    className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
+                    className="flex gap-1 overflow-x-auto rounded-full [scrollbar-width:none] border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md"
                     role="group"
                     aria-label={L("جرّب ستايل", "Try a style")}
                   >
@@ -188,75 +189,65 @@ export function CabinShowcaseSection() {
                           aria-pressed={active}
                           onClick={() => setStyle(p.style)}
                           className={cn(
-                            "flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-md px-1.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-2 sm:text-sm",
+                            "flex min-h-10 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6FB6FF] sm:px-4 sm:text-sm",
                             active
-                              ? "bg-card text-foreground shadow-sm"
-                              : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                              ? "bg-white text-[#0B1226]"
+                              : "text-white/70 hover:text-white",
                           )}
                         >
                           {/* The design's wall and floor finish (3D material colours, not UI tokens). */}
                           <span
-                            className="size-4 shrink-0 rounded-full ring-1 ring-border-strong"
+                            className="hidden size-3.5 shrink-0 rounded-full ring-1 ring-black/20 sm:block"
                             style={{
                               background: `linear-gradient(135deg, ${hex(p.wall.color)} 0 50%, ${hex(p.floor.color)} 50% 100%)`,
                             }}
                             aria-hidden
                           />
-                          <span className="truncate">{meta ? L(meta.ar, meta.en) : L(p.ar, p.en)}</span>
+                          <span className="truncate">
+                            {meta ? L(meta.ar, meta.en) : L(p.ar, p.en)}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
-
-                {/* What the studio covers, in three figures. */}
-                <dl className="grid grid-cols-3 divide-x divide-border border-t border-border">
-                  {stats.map((s) => (
-                    <div key={s.value} className="flex flex-col items-center gap-0.5 px-2 py-4 text-center">
-                      <dt className="order-2 text-xs text-muted-foreground">{s.label}</dt>
-                      <dd dir="ltr" className="order-1 text-lg font-bold tabular-nums text-foreground">
-                        {s.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
               </div>
-            </motion.div>
+            </div>
 
-            {/* Features and actions. */}
-            <div className="flex flex-col gap-8 lg:col-span-5 lg:row-start-2 lg:self-start">
-              <ul className="flex flex-col divide-y divide-border border-y border-border">
-                {features.map(({ icon: Icon, title, text }) => (
-                  <li key={title} className="flex items-start gap-4 py-5">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-electric/20 bg-electric/10 text-electric">
-                      <Icon className="size-5" aria-hidden />
-                    </span>
-                    <div className="flex flex-col gap-1">
-                      <h3 className="text-base font-bold text-foreground">{title}</h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button size="lg" variant="electric" asChild>
-                  <Link href="/studio">
-                    {L("ابدأ التصميم", "Start designing")}
-                    <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
-                  </Link>
-                </Button>
-                <Button size="lg" variant="outline" asChild>
-                  <Link href="/studio?tool=references">
-                    <LayoutTemplate className="size-4" aria-hidden />
-                    {L("تصفّح التصميمات الجاهزة", "Browse ready designs")}
-                  </Link>
-                </Button>
-              </div>
+            {/* Phone actions sit under the stage. */}
+            <div className="flex flex-col gap-3 p-6 pt-2 sm:flex-row sm:px-10 sm:pb-10 lg:hidden">
+              <StudioActions L={L} />
             </div>
           </div>
         </div>
-      </section>
-    </MotionConfig>
+      </div>
+    </section>
+  );
+}
+
+function StudioActions({ L }: { L: (ar: string, en: string) => string }) {
+  return (
+    <>
+      <Button
+        size="lg"
+        asChild
+        className="bg-white text-[#0B1226] hover:bg-white/90"
+      >
+        <Link href="/studio">
+          {L("ابدأ التصميم", "Start designing")}
+          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+        </Link>
+      </Button>
+      <Button
+        size="lg"
+        variant="ghost"
+        asChild
+        className="text-white hover:bg-white/10 hover:text-white"
+      >
+        <Link href="/studio?tool=references">
+          {L("تصميمات جاهزة", "Ready designs")}
+        </Link>
+      </Button>
+    </>
   );
 }
