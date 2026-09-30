@@ -134,3 +134,20 @@ export async function fetchCategoryBySlug(
   const categories = await fetchAllCategories();
   return categories.find((c) => c.slug === slug) ?? null;
 }
+
+/**
+ * How many governorates accept parts orders — the same `ordersEnabled` list
+ * the checkout dropdown offers, so the product page's delivery line can never
+ * promise a governorate checkout would refuse. Null when unknown (the page
+ * then omits the line rather than guessing).
+ */
+export async function fetchOrderGovernorateCount(): Promise<number | null> {
+  try {
+    const sections = await fetchFromApi<unknown[]>(`/sections?ordersEnabled=true`, undefined, {
+      revalidate: 3600,
+    });
+    return Array.isArray(sections) && sections.length > 0 ? sections.length : null;
+  } catch {
+    return null;
+  }
+}

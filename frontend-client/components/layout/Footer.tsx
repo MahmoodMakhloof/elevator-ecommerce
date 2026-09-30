@@ -19,7 +19,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-export function Footer() {
+export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: boolean }) {
   const { t, locale } = useI18n();
   const config = useSiteConfig();
 
@@ -35,6 +35,7 @@ export function Footer() {
   const servicesLinks = [
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
     { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
+    { label: locale === "ar" ? "حاسبة سعر الأسانسير" : "Elevator price calculator", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
     { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
   ];
@@ -43,6 +44,10 @@ export function Footer() {
     { label: t.nav.blog, href: "/blog" },
     { label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", href: "/guides" },
     { label: t.nav.about, href: "/about" },
+    // Rendered only when at least one project is published (server-checked).
+    ...(showProjectsGallery
+      ? [{ label: locale === "ar" ? "مشاريع نفذناها" : "Our completed projects", href: "/projects-gallery" }]
+      : []),
     { label: t.nav.howItWorks, href: "/how-it-works" },
     { label: t.nav.support, href: "/support" },
   ];

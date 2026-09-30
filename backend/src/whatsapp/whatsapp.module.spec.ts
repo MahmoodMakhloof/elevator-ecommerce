@@ -5,6 +5,7 @@ import { WhatsAppModule } from './whatsapp.module';
 import { WhatsAppOutboxService } from './whatsapp-outbox.service';
 import { WhatsAppAdminService } from './whatsapp-admin.service';
 import { WhatsAppNotifierService } from './whatsapp-notifier.service';
+import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service';
 import { WhatsAppProvider } from './providers/whatsapp.provider';
 import { WahaProvider } from './providers/waha.provider';
 import { LlmService } from '../chat/llm/llm.service';
@@ -56,6 +57,7 @@ describe('WhatsAppModule (dormant boot)', () => {
     expect(moduleRef.get(WhatsAppNotifierService)).toBeDefined();
     const outbox = moduleRef.get(WhatsAppOutboxService);
     await expect(outbox.onInterval()).resolves.toBeUndefined();
+    await expect(moduleRef.get(WhatsAppOrderNotifierService).onInterval()).resolves.toBeUndefined();
     await moduleRef.close();
   });
 });

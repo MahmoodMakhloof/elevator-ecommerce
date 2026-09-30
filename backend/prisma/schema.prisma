@@ -144,6 +144,27 @@ enum ServiceDepositStatus {
   CONFIRMED
 }
 
+enum MaintenanceSubscriptionStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELLED
+}
+
+enum MaintenanceInvoiceStatus {
+  UNPAID
+  RECEIPT_SUBMITTED
+  PAID
+  VOID
+}
+
+enum MaintenanceVisitStatus {
+  SCHEDULED
+  DONE
+  MISSED
+  CANCELLED
+}
+
 enum CommissionInvoiceStatus {
   DRAFT // Being prepared
   ISSUED // Sent to trader
@@ -358,6 +379,15 @@ model User {
   trustStatus      CustomerTrustStatus @default(NORMAL)
   blockedAt        DateTime?
 
+  // WhatsApp order follow-up (opt-in: the customer sends a MONTRA-XXXXXXXX
+  // code from their own phone). Only a linked chat may read this user's orders.
+  whatsappChatId          String?   @unique
+  whatsappPhone           String?
+  whatsappNotify          Boolean   @default(false)
+  whatsappLinkedAt        DateTime?
+  whatsappLinkCode        String?   @unique
+  whatsappLinkCodeExpires DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -386,6 +416,7 @@ model User {
   wallet            CustomerWallet?
   // Service requests
   serviceRequests   ServiceRequest[]   @relation("ServiceRequestCustomer")
+  maintenanceSubscriptions MaintenanceSubscription[] @relation("MaintenanceSubscriptionCustomer")
   // Purges this user performed (SetNull, so the audit outlives the performer)
   purgesPerformed   PurgeAudit[]       @relation("PurgesPerformed")
   // Admin-published quotations (supplier anonymity)
@@ -851,6 +882,8 @@ model Order {
   returnRequests         ReturnRequest[]
   exchangeReturnRequests ReturnRequest[]      @relation("ExchangeOrders")
   paymentTransactions    PaymentTransaction[]
+  reviewRequest          ReviewRequest?
+  whatsappNotices        WhatsAppOrderNotice[]
 
   @@index([userId])
   @@index([status])
@@ -974,6 +1007,10 @@ model Review {
   rating     Int // 1-5
   comment    String?  @db.Text
   isVerified Boolean  @default(false)
+  // Admin moderation: false hides the comment from the public Montra rating
+  // (GET /client/reviews/summary). All fanned-out rows of one order review
+  // are toggled together.
+  isPublic   Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -988,6 +1025,46 @@ model Review {
   @@index([itemId])
   @@index([traderId])
   @@map("reviews")
+}
+
+// One automatic "rate your order" request per delivered order. The row is the
+// idempotency key (orderId is unique): created when the order is first seen
+// DELIVERED, sent once when dueAt passes. status: PENDING | SENT | SKIPPED.
+model ReviewRequest {
+  id        String    @id @default(uuid())
+  orderId   String    @unique
+  dueAt     DateTime
+  status    String    @default("PENDING")
+  sentAt    DateTime?
+  channels  Json? // { inApp, whatsapp, email } — what was actually sent
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, dueAt])
+  @@map("review_requests")
+}
+
+// Public "مشاريع نفذناها" gallery. Never carries supplier identity.
+model CompletedProject {
+  id             String    @id @default(uuid())
+  title          String
+  titleAr        String?
+  governorate    String
+  buildingType   String
+  floors         Int
+  elevatorsCount Int?
+  description    String    @db.Text // Arabic
+  images         Json // string[] of uploaded image URLs
+  completedAt    DateTime?
+  isPublished    Boolean   @default(false)
+  sortOrder      Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([isPublished, sortOrder])
+  @@map("completed_projects")
 }
 
 // Favorite Model (Wishlist)
@@ -2792,6 +2869,31 @@ model WhatsAppMessage {
   @@map("whatsapp_messages")
 }
 
+/// One proactive order-status message per (order, milestone): the idempotency key.
+model WhatsAppOrderNotice {
+  id        String   @id @default(uuid())
+  orderId   String
+  event     String // CONFIRMED | SHIPPED | DELIVERED | CANCELLED | DELIVERY_FAILED
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, event])
+  @@map("whatsapp_order_notices")
+}
+
+/// A ready cart link the WhatsApp bot hands a technician. The id IS the
+/// unguessable token (128 random bits); items are re-validated and re-priced
+/// on every read, so the stored JSON is only { itemId, quantity }.
+model CartShare {
+  id        String   @id
+  items     Json
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("cart_shares")
+}
+
 // Single row, id = "default"
 model WhatsAppConfig {
   id                   String   @id @default("default")
@@ -2880,12 +2982,114 @@ model ServiceRequest {
   updatedAt    DateTime  @updatedAt
 
   quote ServiceQuote?
+  maintenanceSubscription MaintenanceSubscription?
 
   @@index([customerId])
   @@index([status])
   @@index([type])
   @@index([sectionId])
   @@map("service_requests")
+}
+
+/// A monthly maintenance contract, born from a MAINTENANCE_CONTRACT service
+/// request once its quote is accepted and the first payment confirmed.
+/// Billing: the quote total is split evenly over `contractMonths` (the last
+/// month absorbs rounding) and the upfront payment (`upfrontPaid`, the
+/// confirmed deposit) is credited against the months in order — see
+/// src/maintenance/maintenance-schedule.ts.
+model MaintenanceSubscription {
+  id                    String                        @id @default(uuid())
+  referenceCode         String                        @unique
+  customerId            String
+  customer              User                          @relation("MaintenanceSubscriptionCustomer", fields: [customerId], references: [id])
+  serviceRequestId      String                        @unique
+  serviceRequest        ServiceRequest                @relation(fields: [serviceRequestId], references: [id])
+  quoteId               String
+  monthlyPrice          Decimal                       @db.Decimal(19, 4)
+  contractTotal         Decimal                       @db.Decimal(19, 4)
+  upfrontPaid           Decimal                       @db.Decimal(19, 4)
+  contractMonths        Int
+  visitsPerMonth        Int
+  /// First day of month 1 (Cairo calendar date stored as UTC midnight).
+  startDate             DateTime
+  /// Last covered day, inclusive.
+  endDate               DateTime
+  /// Next billing period the scheduler has not handled yet (1-based).
+  nextPeriodIndex       Int                           @default(1)
+  status                MaintenanceSubscriptionStatus @default(ACTIVE)
+  /// The customer asked to renew (the renewal itself is arranged by an admin).
+  autoRenew             Boolean                       @default(false)
+  renewalReminderSentAt DateTime?
+  governorate           String
+  city                  String
+  street                String
+  landmark              String?
+  contactName           String
+  contactPhone          String
+  pausedAt              DateTime?
+  cancelledAt           DateTime?
+  cancelReason          String?                       @db.Text
+  createdAt             DateTime                      @default(now())
+  updatedAt             DateTime                      @updatedAt
+
+  invoices MaintenanceInvoice[]
+  visits   MaintenanceVisit[]
+
+  @@index([customerId])
+  @@index([status])
+  @@map("maintenance_subscriptions")
+}
+
+model MaintenanceInvoice {
+  id                    String                   @id @default(uuid())
+  subscriptionId        String
+  subscription          MaintenanceSubscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  periodIndex           Int
+  periodStart           DateTime
+  /// Inclusive last day of the period.
+  periodEnd             DateTime
+  /// This month's share of the contract total (VAT-inclusive, as quoted).
+  amount                Decimal                  @db.Decimal(19, 4)
+  /// Part of `amount` already covered by the upfront payment.
+  creditApplied         Decimal                  @default(0) @db.Decimal(19, 4)
+  /// What the customer still has to transfer: amount - creditApplied.
+  amountDue             Decimal                  @db.Decimal(19, 4)
+  dueDate               DateTime
+  status                MaintenanceInvoiceStatus @default(UNPAID)
+  receiptUrl            String?                  @db.VarChar(500)
+  receiptReference      String?
+  receiptAt             DateTime?
+  receiptRejectedReason String?                  @db.Text
+  paidAt                DateTime?
+  paidConfirmedById     String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  @@unique([subscriptionId, periodIndex])
+  @@index([status])
+  @@map("maintenance_invoices")
+}
+
+model MaintenanceVisit {
+  id             String                  @id @default(uuid())
+  subscriptionId String
+  subscription   MaintenanceSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  /// Null for a visit an admin added by hand.
+  periodIndex    Int?
+  seq            Int?
+  scheduledFor   DateTime
+  status         MaintenanceVisitStatus  @default(SCHEDULED)
+  /// Free text, Montra-branded technician name — never a supplier identity.
+  technicianName String?
+  report         String?                 @db.Text
+  photoUrls      Json?
+  completedAt    DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@unique([subscriptionId, periodIndex, seq])
+  @@index([scheduledFor])
+  @@map("maintenance_visits")
 }
 
 model ServiceQuote {

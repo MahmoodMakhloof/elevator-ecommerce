@@ -45,6 +45,8 @@ import {
   MessageCircle,
   Wrench,
   MapPinned,
+  Star,
+  Building,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -97,6 +99,12 @@ const navigation = [
     href: "/dashboard/service-requests",
     icon: Wrench,
     key: "service-requests",
+  },
+  {
+    name: "عقود الصيانة",
+    href: "/dashboard/maintenance",
+    icon: Wrench,
+    key: "maintenance",
   },
   {
     name: "طلبات الكبائن",
@@ -225,6 +233,8 @@ const navigation = [
     key: "service-coverage",
   },
   { name: "البانرات", href: "/dashboard/banners", icon: Image, key: "banners" },
+  { name: "تقييمات العملاء", href: "/dashboard/reviews", icon: Star, key: "reviews" },
+  { name: "مشاريع نفذناها", href: "/dashboard/completed-projects", icon: Building, key: "completed-projects" },
   { name: "المدونة", href: "/dashboard/blogs", icon: BookOpen, key: "blogs" },
   {
     name: "تصنيفات المقالات",

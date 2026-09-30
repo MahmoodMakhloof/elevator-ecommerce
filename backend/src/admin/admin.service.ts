@@ -10,6 +10,7 @@ import {
   parseCommissionBands,
   validateCommissionBands,
 } from "../pricing-engine/commission-bands";
+import { ELEVATOR_RATES_KEY, validateElevatorRatesValue } from "../calculator/elevator-rates";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
 import {
   POLICY_DEFAULTS,
@@ -1247,7 +1248,9 @@ export class AdminService {
     const normalized = settings.map((setting) =>
       setting.key === POLICY_KEYS.PLATFORM_BANK_DETAILS
         ? { ...setting, value: this.normalizeBankDetailsSetting(setting.value) }
-        : setting
+        : setting.key === ELEVATOR_RATES_KEY
+          ? { ...setting, value: this.normalizeElevatorRatesSetting(setting.value) }
+          : setting
     );
 
     const updates = normalized.map((setting) =>
@@ -1270,6 +1273,15 @@ export class AdminService {
     await Promise.all(updates);
 
     return this.getSystemSettings();
+  }
+
+  /** The price calculator's rate card: a malformed card would publish wrong prices. */
+  private normalizeElevatorRatesSetting(value: string): string {
+    try {
+      return validateElevatorRatesValue(value);
+    } catch (error: any) {
+      throw new BadRequestException(error?.message ?? "جدول أسعار الحاسبة غير صالح");
+    }
   }
 
   private normalizeBankDetailsSetting(value: string): string {
@@ -1298,6 +1310,9 @@ export class AdminService {
     }
     if (key === POLICY_KEYS.PLATFORM_BANK_DETAILS) {
       return "payments";
+    }
+    if (key === ELEVATOR_RATES_KEY) {
+      return "calculator";
     }
     return "general";
   }

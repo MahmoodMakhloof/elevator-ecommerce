@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as sanitizeHtml from 'sanitize-html';
 import { LlmService, LlmMessage } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
-import { TOOL_DECLARATIONS, executeTool } from './tools/tool-declarations';
+import { TOOL_DECLARATIONS, ToolDeclaration, executeTool } from './tools/tool-declarations';
 import { ELEVATOR_FAULTS_KB } from './knowledge/elevator-faults-kb';
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 import { PART_KNOWLEDGE_INDEX } from './knowledge/part-knowledge';
@@ -69,16 +69,17 @@ ${PART_KNOWLEDGE_INDEX}`;
 
 /**
  * Appended to the system prompt on the WhatsApp channel. WhatsApp has no cart
- * widget and no HTML, and an unverified phone number must never unlock order
- * data — so the bot links products and hands order questions to a human.
+ * widget and no HTML, so the bot hands over a ready cart link instead; order
+ * status comes only through get_my_orders, which reads the orders of the
+ * account this chat was linked to by code (a phone number alone unlocks nothing).
  */
 export const WHATSAPP_PROMPT_ADDENDUM = `
 
 ## قناة واتساب
 - انت بترد على العميل على واتساب: ردود قصيرة وواضحة (سطور قليلة)، من غير جداول ولا عناوين طويلة.
 - للتنسيق استخدم <b> للكلام المهم و<ul><li> للقوايم بس.
-- مفيش سلة على واتساب: ماتقولش "ضفتها للسلة". رشّح القطع وهيتبعت للعميل رابط صفحة كل قطعة يطلب منها.
-- لو العميل سأل عن طلب معيّن (حالته أو الشحن أو الفاتورة أو المرتجع)، ماتحاولش تجاوب: قوله إنك هتوصّله بحد من فريق خدمة العملاء، وإنه يقدر يكتب "موظف" في أي وقت.
+- مفيش سلة على واتساب: ماتقولش "ضفتها للسلة". لما الفني يحدد القطع والكميات، اعرض عليه رابط سلة جاهزة بأداة build_cart_link يفتحه ويكمّل الطلب والدفع على الموقع، وابعت الرابط زي ما هو.
+- سؤال عن حالة طلب: استخدم get_my_orders واعرض رقم الطلب والحالة والخطوة الجاية. لو الرقم مش مربوط، اشرح إزاي يربطه. الفاتورة أو المرتجع أو أي مشكلة في الطلب: وصّله بموظف (يكتب "موظف").
 - ماتكتبش Markdown خالص (لا ** ولا # ولا ![صورة](رابط) ولا [نص](رابط)): واتساب بيعرضه رموز. الصور مش بتتبعت، ورابط كل قطعة بيتبعت لوحده.
 - لو سعر القطعة 0 أو مش موجود، يبقى مالهاش سعر معروض دلوقتي: ماتكتبش "0 ج.م"، قول إن السعر مش معروض حالياً وإن تفاصيلها في رابطها، أو يكتب "موظف".`;
 
@@ -92,6 +93,16 @@ export function staticPromptFor(channel: ChatChannel): string {
 /** Tools the model may call on a given channel. */
 export function toolsForChannel(channel: ChatChannel) {
   return channel === 'whatsapp' ? TOOL_DECLARATIONS.filter((t) => t.name !== 'add_to_cart') : TOOL_DECLARATIONS;
+}
+
+/**
+ * Extra tools a channel brings for this one turn (WhatsApp: cart links and the
+ * linked customer's orders). The caller binds them to its own identity, so the
+ * model only ever passes arguments, never whose data to read.
+ */
+export interface ChannelTools {
+  declarations: ToolDeclaration[];
+  execute(name: string, args: unknown): Promise<unknown>;
 }
 
 export interface ChatRequestMessage {
@@ -135,9 +146,12 @@ export class ChatService {
     summary?: string | null;
     /** Same trust rules as `summary`. */
     recentProducts?: RecentProduct[];
+    channelTools?: ChannelTools;
   }): Promise<ChatResult> {
     const channel: ChatChannel = params.channel ?? 'web';
-    const toolDecls = toolsForChannel(channel);
+    const extra = params.channelTools;
+    const extraNames = new Set((extra?.declarations ?? []).map((t) => t.name));
+    const toolDecls = [...toolsForChannel(channel).filter((t) => !extraNames.has(t.name)), ...(extra?.declarations ?? [])];
     const allowedTools = new Set(toolDecls.map((t) => t.name));
     const clientHistory: LlmMessage[] = params.messages.map((m) => ({
       role: m.role,
@@ -219,9 +233,11 @@ export class ChatService {
       for (const call of turn.toolCalls) {
         toolCallsLog.push({ name: call.name, args: call.args });
         // A tool the channel did not offer is refused, even if the model calls it.
-        const response = allowedTools.has(call.name)
-          ? await executeTool(this.tools, call.name, call.args)
-          : { error: `tool not available on this channel: ${call.name}` };
+        const response = !allowedTools.has(call.name)
+          ? { error: `tool not available on this channel: ${call.name}` }
+          : extra && extraNames.has(call.name)
+            ? await extra.execute(call.name, call.args).catch(() => ({ error: 'tool failed' }))
+            : await executeTool(this.tools, call.name, call.args);
         toolResults.push({ name: call.name, id: call.id, response });
 
         if (call.name === 'search_parts' && Array.isArray(response)) {

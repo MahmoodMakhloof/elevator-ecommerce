@@ -17,6 +17,7 @@ import { BrandsModule } from "./brands/brands.module";
 import { OrdersModule } from "./orders/orders.module";
 import { LoyaltyModule } from "./loyalty/loyalty.module";
 import { ReviewsModule } from "./reviews/reviews.module";
+import { CompletedProjectsModule } from "./completed-projects/completed-projects.module";
 import { FavoritesModule } from "./favorites/favorites.module";
 import { UploadModule } from "./upload/upload.module";
 import { SupportModule } from "./support/support.module";
@@ -49,6 +50,7 @@ import { ChatModule } from "./chat/chat.module";
 import { WalletModule } from "./wallet/wallet.module";
 import { WhatsAppModule } from "./whatsapp/whatsapp.module";
 import { ServiceRequestsModule } from "./service-requests/service-requests.module";
+import { CalculatorModule } from "./calculator/calculator.module";
 
 @Module({
   imports: [
@@ -77,6 +79,7 @@ import { ServiceRequestsModule } from "./service-requests/service-requests.modul
     OrdersModule,
     LoyaltyModule,
     ReviewsModule,
+    CompletedProjectsModule,
     FavoritesModule,
     UploadModule,
     SupportModule,
@@ -108,6 +111,7 @@ import { ServiceRequestsModule } from "./service-requests/service-requests.modul
     WalletModule,
     WhatsAppModule,
     ServiceRequestsModule,
+    CalculatorModule,
   ],
   providers: [
     {

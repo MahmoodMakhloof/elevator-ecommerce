@@ -1,7 +1,9 @@
 import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
+import { PRICE_SCENARIOS, scenarioPath } from '@/content/calculator'
 import { fetchBlogPosts } from '@/lib/blog/api'
 import { fetchAllCategories, fetchAllItemsForSitemap } from '@/lib/catalog/server'
+import { fetchCompletedProjects } from '@/lib/trust/server'
 
 const SITE = 'https://montralift.com'
 
@@ -16,6 +18,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${SITE}${p}`,
     changeFrequency: 'monthly' as const,
     priority: 0.8,
+  }))
+  // Price calculator + its scenario pages ("سعر اسانسير عمارة 4 أدوار"…).
+  const calculatorEntries = ['/elevator-price-calculator', ...PRICE_SCENARIOS.map((s) => scenarioPath(s.slug))].map((p) => ({
+    url: `${SITE}${p}`,
+    changeFrequency: 'weekly' as const,
+    priority: p === '/elevator-price-calculator' ? 0.9 : 0.8,
   }))
   const guideEntries = ALL_GUIDES.map((g) => ({
     url: `${SITE}/guides/${encodeURIComponent(g.slug)}`,
@@ -52,5 +60,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
-  return [...staticEntries, ...serviceEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...itemEntries]
+  // Projects gallery: listed only while it has published projects (the page
+  // 404s when empty).
+  const projects = await fetchCompletedProjects()
+  const projectEntries = projects.length
+    ? [
+        { url: `${SITE}/projects-gallery`, changeFrequency: 'monthly' as const, priority: 0.6 },
+        ...projects.map((p) => ({
+          url: `${SITE}/projects-gallery/${encodeURIComponent(p.id)}`,
+          changeFrequency: 'monthly' as const,
+          priority: 0.5,
+        })),
+      ]
+    : []
+
+  return [...staticEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...itemEntries]
 }

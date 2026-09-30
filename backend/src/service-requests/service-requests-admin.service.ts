@@ -7,6 +7,7 @@ import { computeServiceQuote } from './service-quote.util';
 import { readServicesConfig } from './service-settings';
 import { ServiceNotifier } from './service-notifier';
 import { WITH_QUOTE } from './service-requests.service';
+import { MaintenanceService } from '../maintenance/maintenance.service';
 import { AdminListQueryDto, RecordReportDto, ScheduleVisitDto, UpsertQuoteDto } from './dto/service-request.dto';
 
 const ADMIN_INCLUDE = {
@@ -31,6 +32,7 @@ export class ServiceRequestsAdminService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsFacadeService,
     private readonly notifier: ServiceNotifier,
+    private readonly maintenance?: MaintenanceService,
   ) {}
 
   async list(q: AdminListQueryDto) {
@@ -169,6 +171,10 @@ export class ServiceRequestsAdminService {
       { status: to, depositStatus: 'CONFIRMED', depositConfirmedAt: new Date(), depositConfirmedById: adminId },
     );
     await this.notifier.toCustomer(req, 'تم تأكيد المقدم — بدأنا التنفيذ', `استلمنا مقدم الطلب ${req.referenceCode} وفريقنا بدأ التنفيذ.`);
+    // A maintenance contract's first payment is in: start the subscription
+    // (monthly invoices + visits). Never fails this confirmation; the daily
+    // job retries a failed creation.
+    if (req.type === 'MAINTENANCE_CONTRACT') await this.maintenance?.createFromServiceRequestSafe(id);
     return updated;
   }
 

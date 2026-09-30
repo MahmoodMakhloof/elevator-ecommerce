@@ -10,6 +10,10 @@ export const WA_TEXT = {
     'معلش، أنا بفهم الرسائل المكتوبة بس. ممكن تكتبلي طلبك أو وصف العطل؟ ولو تحب تكلّم حد من الفريق ابعت كلمة "موظف".',
   rateLimitHandoff: 'شكراً لصبرك! هحوّل المحادثة لحد من فريق خدمة العملاء وهيرد عليك هنا قريب.',
   linkPrefill: (code: string) => `تفعيل إشعارات مونترا ${code}`,
+  customerLinkConfirmed: (name: string) =>
+    `✅ أهلاً ${name}، رقمك اتربط بحسابك على مونترا.\nتقدر تسألني هنا عن حالة طلباتك، وهيوصلك تحديث لما حالة الطلب تتغيّر.\nلو عايز توقف التحديثات ابعت "إيقاف".`,
+  customerOptOutAck: 'تمام، وقفنا تحديثات الطلبات على واتساب. تقدر ترجّعها من صفحة حسابك على مونترا.',
+  customerLinkPrefill: (code: string) => `ربط حسابي على مونترا ${code}`,
   /** Stored as the body of an inbound media message with no caption. */
   mediaPlaceholder: '[وسائط]',
 } as const;

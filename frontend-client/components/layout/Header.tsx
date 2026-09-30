@@ -21,6 +21,7 @@ import {
   UserRound,
   Truck,
   X,
+  Calculator,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,6 +84,11 @@ export function Header() {
       href: "/services/maintenance",
       label: ar ? "الصيانة والإصلاح" : "Maintenance & repair",
       icon: Wrench,
+    },
+    {
+      href: "/elevator-price-calculator",
+      label: ar ? "حاسبة سعر الأسانسير" : "Elevator price calculator",
+      icon: Calculator,
     },
     {
       href: "/studio",
@@ -230,6 +236,9 @@ export function Header() {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/service-requests">{ar ? "طلبات الخدمة" : "Service requests"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/maintenance">{ar ? "عقود الصيانة" : "Maintenance contracts"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/wallet">{t.nav.wallet}</Link>

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
+import { rowsToSpecs, type SpecRowValue } from "@/lib/items/spec-rows";
+import { SpecsEditor } from "@/components/items/SpecsEditor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +30,7 @@ export default function NewItemPage() {
   const [loading, setLoading] = useState(false);
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [specRows, setSpecRows] = useState<SpecRowValue[]>([]);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -37,7 +40,6 @@ export default function NewItemPage() {
     categoryId: "",
     brand: "",
     brandId: "",
-    specifications: "",
     images: [] as string[],
     isActive: true,
     length: "",
@@ -96,15 +98,8 @@ export default function NewItemPage() {
 
     setLoading(true);
     try {
-      let specifications: Record<string, any> | undefined;
-      if (formData.specifications.trim()) {
-        try {
-          specifications = JSON.parse(formData.specifications);
-        } catch {
-          toast.error("صيغة JSON للمواصفات غير صالحة");
-          return;
-        }
-      }
+      const specs = rowsToSpecs(specRows);
+      const specifications = Object.keys(specs).length > 0 ? specs : undefined;
 
       await apiClient.createItem({
         name: formData.name,
@@ -253,21 +248,7 @@ export default function NewItemPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="specifications">المواصفات (JSON)</Label>
-              <Textarea
-                id="specifications"
-                value={formData.specifications}
-                onChange={(e) =>
-                  setFormData({ ...formData, specifications: e.target.value })
-                }
-                placeholder='{"origin": "TURKEY", "capacity": 1000, "speed": 1.0}'
-                rows={4}
-              />
-              <p className="text-xs text-muted-foreground">
-                أدخل المواصفات بصيغة JSON (اختياري)
-              </p>
-            </div>
+            <SpecsEditor rows={specRows} onChange={setSpecRows} />
 
             <div className="border-t pt-4">
               <h3 className="text-lg font-semibold mb-4">أبعاد الشحن والوزن</h3>
