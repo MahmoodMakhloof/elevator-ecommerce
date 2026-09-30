@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Boxes,
   Building2,
+  Calculator,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -25,7 +26,6 @@ import {
   Wrench,
   X,
   type LucideIcon,
-  Calculator,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
@@ -140,15 +140,16 @@ export function MobileDrawer({
       icon: Wrench,
     },
     {
-      href: "/elevator-price-calculator",
-      label: L("حاسبة سعر الأسانسير", "Price calculator"),
-      icon: Calculator,
-    },
-    {
       href: "/studio",
       label: L("استوديو الكبائن", "Cabin Studio"),
       hint: L("صمّم كابينتك 3D", "Design your cabin in 3D"),
       icon: Boxes,
+    },
+    {
+      href: "/elevator-price-calculator",
+      label: L("حاسبة سعر الأسانسير", "Price calculator"),
+      hint: L("اعرف التكلفة التقريبية في دقيقة", "An estimate in a minute"),
+      icon: Calculator,
     },
   ];
 
@@ -293,16 +294,20 @@ export function MobileDrawer({
               {/* services as tiles */}
               <SectionLabel>{L("خدماتنا", "Our services")}</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5">
-                {services.map((s) => {
+                {services.map((s, i) => {
                   const Icon = s.icon;
                   const active = isActive(s.href);
+                  // An odd last tile takes the full row, laid out sideways.
+                  const wide =
+                    services.length % 2 === 1 && i === services.length - 1;
                   return (
                     <Link
                       key={s.href}
                       href={s.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex flex-col rounded-2xl border p-3.5 transition-colors",
+                        "flex rounded-2xl border p-3.5 transition-colors",
+                        wide ? "col-span-2 items-center gap-3" : "flex-col",
                         active
                           ? "border-electric/50 bg-electric/[0.07]"
                           : "border-border bg-card hover:border-electric/30",
@@ -310,7 +315,7 @@ export function MobileDrawer({
                     >
                       <span
                         className={cn(
-                          "grid size-10 place-items-center rounded-xl",
+                          "grid size-10 shrink-0 place-items-center rounded-xl",
                           active
                             ? "bg-electric text-electric-foreground"
                             : "bg-electric/10 text-electric",
@@ -318,11 +323,13 @@ export function MobileDrawer({
                       >
                         <Icon className="size-5" />
                       </span>
-                      <span className="mt-3 text-sm font-bold leading-tight text-foreground">
-                        {s.label}
-                      </span>
-                      <span className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                        {s.hint}
+                      <span className={cn("flex flex-col", !wide && "mt-3")}>
+                        <span className="text-sm font-bold leading-tight text-foreground">
+                          {s.label}
+                        </span>
+                        <span className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                          {s.hint}
+                        </span>
                       </span>
                     </Link>
                   );
