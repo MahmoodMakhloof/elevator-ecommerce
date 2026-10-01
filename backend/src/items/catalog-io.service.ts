@@ -37,9 +37,83 @@ export type CatalogColumn = (typeof CATALOG_COLUMNS)[number];
 export type CatalogRow = Record<CatalogColumn, any>;
 
 /** Guards against someone uploading the wrong file and rewriting the catalog. */
-export const MAX_IMPORT_ROWS = 2000;
+export const MAX_IMPORT_ROWS = 5000;
+
+/**
+ * Sheets whose name starts with this are not product sheets: the import skips
+ * them, so the admin can keep notes (and the export its instructions) in the
+ * same workbook.
+ */
+export const SKIPPED_SHEET_PREFIX = '_';
+export const INSTRUCTIONS_SHEET = `${SKIPPED_SHEET_PREFIX}تعليمات`;
+
+const COLUMN_HELP: Record<CatalogColumn, string> = {
+  id: 'معرّف المنتج. لا تعدّله. اتركه فارغًا لإنشاء منتج جديد. العمود نفسه إجباري في كل شيت.',
+  name: 'الاسم بالإنجليزية. إجباري للمنتج الجديد.',
+  nameAr: 'الاسم بالعربية.',
+  slug: 'رابط المنتج — للعرض فقط، يتم تجاهله عند الاستيراد.',
+  description: 'الوصف بالإنجليزية.',
+  descriptionAr: 'الوصف بالعربية.',
+  categorySlug: 'التصنيف الفرعي (slug). هو الذي يحدد التصنيف — وليس اسم الشيت. إجباري للمنتج الجديد.',
+  brand: 'اسم الماركة.',
+  isActive: 'TRUE ظاهر في المتجر، FALSE مخفي.',
+  minStock: 'حد التنبيه بانخفاض المخزون.',
+  length: 'الطول (سم).',
+  width: 'العرض (سم).',
+  height: 'الارتفاع (سم).',
+  weight: 'الوزن (كجم).',
+  images: 'روابط الصور مفصولة بفاصلة.',
+  specifications: 'المواصفات بصيغة JSON.',
+};
+
+const INSTRUCTIONS: string[][] = [
+  ['كيف تعدّل هذا الملف'],
+  ['كل تصنيف فرعي في شيت مستقل. يُقرأ كل شيت عند الاستيراد ما عدا الشيتات التي يبدأ اسمها بـ _'],
+  ['يمكنك حذف أي عمود أو إعادة ترتيب الأعمدة. العمود المحذوف = القيمة تبقى كما هي.'],
+  ['الخانة الفارغة = القيمة تبقى كما هي (لا تمسح القيمة الحالية).'],
+  ['عمود id إجباري في كل شيت؛ صف بلا id يُنشئ منتجًا جديدًا.'],
+  ['لا تكرر نفس المنتج في أكثر من صف.'],
+  ['الاستيراد يعرض معاينة لكل صف قبل الحفظ.'],
+  [],
+  ['العمود', 'الشرح'],
+  ...CATALOG_COLUMNS.map((column) => [column, COLUMN_HELP[column]]),
+];
+
+/** Excel's limits on a sheet name. */
+const SHEET_NAME_MAX = 31;
+const SHEET_NAME_FORBIDDEN = /[\\/?*[\]:]/g;
+
+/**
+ * Turns a category label into a sheet name Excel will open: no forbidden
+ * characters, at most 31 characters, unique (case-insensitively, as Excel
+ * compares them) within `taken`, which it updates.
+ */
+export function sheetNameFor(label: string, taken: Set<string>): string {
+  const base =
+    label
+      .replace(SHEET_NAME_FORBIDDEN, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      // A leading "_" would make the import skip the sheet; Excel rejects
+      // leading/trailing apostrophes.
+      .replace(/^[_']+|'+$/g, '')
+      .trim() || 'Sheet';
+
+  let name = base.slice(0, SHEET_NAME_MAX);
+  // "History" is reserved by Excel.
+  const unavailable = (candidate: string) =>
+    taken.has(candidate.toLowerCase()) || candidate.toLowerCase() === 'history';
+  for (let n = 2; unavailable(name); n++) {
+    const suffix = ` (${n})`;
+    name = base.slice(0, SHEET_NAME_MAX - suffix.length) + suffix;
+  }
+  taken.add(name.toLowerCase());
+  return name;
+}
 
 export interface ImportRowResult {
+  /** The sheet the row came from. */
+  sheet: string;
   /** 1-based spreadsheet row, matching what the admin sees in Excel. */
   row: number;
   action: 'create' | 'update' | 'error';
@@ -56,7 +130,14 @@ export interface ImportReport {
   created: number;
   updated: number;
   errors: number;
+  /** Not errors, but things the admin probably did not intend — e.g. a renamed column. */
+  warnings: string[];
   rows: Omit<ImportRowResult, 'payload'>[];
+}
+
+export interface ParsedImport {
+  rows: ImportRowResult[];
+  warnings: string[];
 }
 
 @Injectable()
@@ -96,6 +177,11 @@ export class CatalogIoService {
     }));
   }
 
+  /**
+   * One sheet per category, so the admin edits a sub-category at a time.
+   * The sheet is only grouping: the import takes the category from each row's
+   * `categorySlug`, so a row pasted into the wrong sheet does not move.
+   */
   async export(dto: SearchItemsDto, ids?: string[]): Promise<Buffer> {
     // An explicit selection wins over the filter: "export selected" must mean
     // the checked rows, not everything the filter happens to match.
@@ -105,17 +191,55 @@ export class CatalogIoService {
 
     const items = await this.prisma.item.findMany({
       where,
-      include: { category: true },
+      include: { category: { include: { parent: true } } },
       orderBy: { name: 'asc' },
     });
 
-    const worksheet = XLSX.utils.json_to_sheet(this.toRows(items), {
-      header: [...CATALOG_COLUMNS],
-    });
-    worksheet['!cols'] = CATALOG_COLUMNS.map(() => ({ wch: 22 }));
+    const groups = new Map<string, { category: any; items: any[] }>();
+    for (const item of items) {
+      const group = groups.get(item.categoryId) ?? { category: item.category, items: [] };
+      group.items.push(item);
+      groups.set(item.categoryId, group);
+    }
+
+    // The admin's own category order, parents first, so the tabs read like
+    // the storefront menu.
+    const sortKey = (category: any) => [
+      category.parent?.order ?? category.order,
+      category.parent?.name ?? category.name,
+      category.parent ? category.order : -1,
+      category.name,
+    ];
+    const compare = (a: any[], b: any[]) => {
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] < b[i]) return -1;
+        if (a[i] > b[i]) return 1;
+      }
+      return 0;
+    };
+    const ordered = Array.from(groups.values()).sort((a, b) =>
+      compare(sortKey(a.category), sortKey(b.category)),
+    );
 
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Items');
+    // The admin reads it in Arabic: open the sheets right-to-left.
+    workbook.Workbook = { Views: [{ RTL: true }] };
+    const instructions = XLSX.utils.aoa_to_sheet(INSTRUCTIONS);
+    instructions['!cols'] = [{ wch: 18 }, { wch: 80 }];
+    XLSX.utils.book_append_sheet(workbook, instructions, INSTRUCTIONS_SHEET);
+
+    const taken = new Set([INSTRUCTIONS_SHEET.toLowerCase()]);
+    for (const { category, items: groupItems } of ordered) {
+      const worksheet = XLSX.utils.json_to_sheet(this.toRows(groupItems), {
+        header: [...CATALOG_COLUMNS],
+      });
+      worksheet['!cols'] = CATALOG_COLUMNS.map(() => ({ wch: 22 }));
+      XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        sheetNameFor(category.nameAr || category.name, taken),
+      );
+    }
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
   }
 
@@ -137,42 +261,74 @@ export class CatalogIoService {
   }
 
   /**
-   * Validates every row without touching the database.
+   * Validates every row of every product sheet without touching the database.
    *
-   * Categories are resolved by slug in one query rather than per row, so a
-   * 2,000-row file does not issue 2,000 lookups.
+   * Columns are matched by header name, so the admin may drop or reorder any
+   * of them; a missing column means "leave unchanged". Categories are resolved
+   * by slug in one query rather than per row, so a large file does not issue a
+   * lookup per row.
    */
-  async parseRows(buffer: Buffer): Promise<ImportRowResult[]> {
-    let sheet: XLSX.WorkSheet;
+  async parseRows(buffer: Buffer): Promise<ParsedImport> {
+    let workbook: XLSX.WorkBook;
     try {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const sheetName = workbook.SheetNames[0];
-      sheet = workbook.Sheets[sheetName];
+      workbook = XLSX.read(buffer, { type: 'buffer' });
     } catch {
       throw new BadRequestException('Could not read that file as a spreadsheet');
     }
-    if (!sheet) {
-      throw new BadRequestException('The spreadsheet has no sheets');
-    }
 
-    // XLSX.read happily "parses" arbitrary text, so a wrong file does not throw
-    // — it yields a sheet with nonsense headers. Checking that the header row
-    // actually looks like a catalog export turns "0 rows imported, no errors"
-    // into a message that says what went wrong.
-    const header = (
-      XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })[0] ?? []
-    ) as any[];
-    const headerNames = header.map((cell) => String(cell).trim());
-    const recognised = headerNames.filter((cell) =>
-      (CATALOG_COLUMNS as readonly string[]).includes(cell),
+    const sheetNames = workbook.SheetNames.filter(
+      (name) => !name.startsWith(SKIPPED_SHEET_PREFIX),
     );
-    if (recognised.length === 0) {
+    if (sheetNames.length === 0) {
       throw new BadRequestException(
-        `That file does not look like a catalog export — none of its columns matched. Expected a header row containing: ${CATALOG_COLUMNS.join(', ')}.`,
+        `The spreadsheet has no product sheets (sheets starting with "${SKIPPED_SHEET_PREFIX}" are skipped)`,
       );
     }
 
-    const raw = XLSX.utils.sheet_to_json(sheet, { defval: '' }) as any[];
+    const warnings: string[] = [];
+    const raw: Array<{ sheet: string; row: number; cells: any }> = [];
+
+    for (const sheetName of sheetNames) {
+      const sheet = workbook.Sheets[sheetName];
+      const header = (
+        XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })[0] ?? []
+      ) as any[];
+      const headerNames = header.map((cell) => String(cell).trim()).filter(Boolean);
+      // A blank sheet the admin added is harmless.
+      if (headerNames.length === 0) continue;
+
+      // XLSX.read happily "parses" arbitrary text, so a wrong file does not
+      // throw — it yields a sheet with nonsense headers. Checking that the
+      // header row actually looks like a catalog export turns "0 rows
+      // imported, no errors" into a message that says what went wrong.
+      const known = CATALOG_COLUMNS as readonly string[];
+      if (!headerNames.some((cell) => known.includes(cell))) {
+        throw new BadRequestException(
+          `Sheet "${sheetName}" does not look like a catalog export — none of its columns matched. Expected a header row containing: ${CATALOG_COLUMNS.join(', ')}. Prefix the sheet name with "${SKIPPED_SHEET_PREFIX}" to have it skipped.`,
+        );
+      }
+      // Without it every row would become a NEW product: a dropped id column
+      // would silently duplicate the whole sheet.
+      if (!headerNames.includes('id')) {
+        throw new BadRequestException(
+          `Sheet "${sheetName}" has no "id" column. Keep it — leave the cell blank for new products.`,
+        );
+      }
+      const unknown = headerNames.filter((cell) => !known.includes(cell));
+      if (unknown.length) {
+        warnings.push(
+          `Sheet "${sheetName}": ignored unrecognised columns ${unknown.map((c) => `"${c}"`).join(', ')}`,
+        );
+      }
+
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' }) as any[];
+      for (const cells of rows) {
+        // __rowNum__ is the 0-based sheet row, so blank lines the parser
+        // skipped still leave the number matching what Excel shows.
+        raw.push({ sheet: sheetName, row: cells.__rowNum__ + 1, cells });
+      }
+    }
+
     if (raw.length > MAX_IMPORT_ROWS) {
       throw new BadRequestException(
         `Too many rows: ${raw.length}. The limit is ${MAX_IMPORT_ROWS}.`,
@@ -180,7 +336,7 @@ export class CatalogIoService {
     }
 
     const categorySlugs = Array.from(
-      new Set(raw.map((r) => String(r.categorySlug ?? '').trim()).filter(Boolean)),
+      new Set(raw.map((r) => String(r.cells.categorySlug ?? '').trim()).filter(Boolean)),
     );
     const categories = categorySlugs.length
       ? await this.prisma.category.findMany({
@@ -191,7 +347,7 @@ export class CatalogIoService {
     const categoryBySlug = new Map(categories.map((c) => [c.slug, c]));
 
     const ids = Array.from(
-      new Set(raw.map((r) => String(r.id ?? '').trim()).filter(Boolean)),
+      new Set(raw.map((r) => String(r.cells.id ?? '').trim()).filter(Boolean)),
     );
     const existing = ids.length
       ? await this.prisma.item.findMany({
@@ -204,9 +360,11 @@ export class CatalogIoService {
       existing.map((i) => [i.id, i.categoryId]),
     );
 
-    return raw.map((cells, index) => {
-      // +2: one for the header row, one because spreadsheets are 1-based.
-      const row = index + 2;
+    // Where each id was first seen, so a product pasted twice is caught
+    // instead of the later row silently winning.
+    const firstSeen = new Map<string, { sheet: string; row: number }>();
+
+    const results = raw.map(({ sheet, row, cells }): ImportRowResult => {
       const errors: string[] = [];
 
       const id = String(cells.id ?? '').trim();
@@ -216,6 +374,16 @@ export class CatalogIoService {
 
       if (isUpdate && !existingIds.has(id)) {
         errors.push(`No product with id ${id}`);
+      }
+      if (isUpdate) {
+        const seen = firstSeen.get(id);
+        if (seen) {
+          errors.push(
+            `Product ${id} already appears in sheet "${seen.sheet}" row ${seen.row}`,
+          );
+        } else {
+          firstSeen.set(id, { sheet, row });
+        }
       }
       if (!isUpdate && !name) {
         errors.push('name is required to create a product');
@@ -278,7 +446,7 @@ export class CatalogIoService {
       const weight = this.parseNumber(cells.weight, 'weight', errors);
 
       if (errors.length) {
-        return { row, action: 'error' as const, name: name || undefined, error: errors.join('; ') };
+        return { sheet, row, action: 'error' as const, name: name || undefined, error: errors.join('; ') };
       }
 
       const optionalText = (value: any) => {
@@ -313,6 +481,7 @@ export class CatalogIoService {
       };
 
       return {
+        sheet,
         row,
         action: isUpdate ? ('update' as const) : ('create' as const),
         itemId: isUpdate ? id : undefined,
@@ -320,15 +489,21 @@ export class CatalogIoService {
         payload,
       };
     });
+
+    return { rows: results, warnings };
   }
 
-  private summarise(rows: ImportRowResult[], dryRun: boolean): ImportReport {
+  private summarise(
+    { rows, warnings }: ParsedImport,
+    dryRun: boolean,
+  ): ImportReport {
     return {
       dryRun,
       total: rows.length,
       created: rows.filter((r) => r.action === 'create').length,
       updated: rows.filter((r) => r.action === 'update').length,
       errors: rows.filter((r) => r.action === 'error').length,
+      warnings,
       // payload is internal plumbing, not something the admin needs to see.
       rows: rows.map(({ payload, ...rest }) => rest),
     };
@@ -350,13 +525,13 @@ export class CatalogIoService {
     buffer: Buffer,
     dryRun: boolean,
   ): Promise<ImportReport> {
-    const rows = await this.parseRows(buffer);
+    const parsed = await this.parseRows(buffer);
 
     if (dryRun) {
-      return this.summarise(rows, true);
+      return this.summarise(parsed, true);
     }
 
-    for (const row of rows) {
+    for (const row of parsed.rows) {
       if (row.action === 'error') continue;
       try {
         if (row.action === 'create') {
@@ -376,6 +551,6 @@ export class CatalogIoService {
       }
     }
 
-    return this.summarise(rows, false);
+    return this.summarise(parsed, false);
   }
 }

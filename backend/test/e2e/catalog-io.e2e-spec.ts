@@ -5,7 +5,10 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createSubCategory, createItem } from '../helpers/fixtures';
-import { CATALOG_COLUMNS } from '../../src/items/catalog-io.service';
+import {
+  CATALOG_COLUMNS,
+  INSTRUCTIONS_SHEET,
+} from '../../src/items/catalog-io.service';
 
 const P = '/api/v1';
 
@@ -89,9 +92,15 @@ describe('Catalog import/export (e2e)', () => {
       .buffer()
       .parse(collectBuffer);
 
+  /** Every product row, across all sheets, tagged with the sheet it sat on. */
   const readRows = (buffer: Buffer): any[] => {
     const workbook = XLSX.read(buffer, { type: 'buffer' });
-    return XLSX.utils.sheet_to_json(workbook.Sheets.Items, { defval: '' });
+    return workbook.SheetNames.filter((name) => !name.startsWith('_')).flatMap(
+      (name) =>
+        (XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: '' }) as any[]).map(
+          (row) => ({ ...row, __sheet: name }),
+        ),
+    );
   };
 
   // ---------------------------------------------------------------- auth
@@ -127,6 +136,7 @@ describe('Catalog import/export (e2e)', () => {
         'Beta Machine',
       ]);
       expect(Object.keys(rows[0])).toEqual(expect.arrayContaining([...CATALOG_COLUMNS]));
+      expect(XLSX.read(res.body, { type: 'buffer' }).SheetNames[0]).toBe(INSTRUCTIONS_SHEET);
     });
 
     it('includes disabled products — the admin exports what it manages', async () => {
@@ -389,6 +399,77 @@ describe('Catalog import/export (e2e)', () => {
 
       const after = strip(await prisma.item.findMany());
       expect(after).toEqual(before);
+    });
+  });
+
+  // ------------------------------------------------------- multi-sheet
+
+  describe('one sheet per sub-category', () => {
+    let gammaId: string;
+
+    beforeAll(async () => {
+      const prisma = getPrisma(app);
+      const main = await prisma.category.findUnique({ where: { slug: mainSlug } });
+      const subB = await createSubCategory(prisma, main!.id, {
+        name: 'IO Sub B',
+        slug: 'io-sub-b',
+      });
+      const gamma = await createItem(prisma, {
+        name: 'Gamma Rail',
+        slug: 'gamma-rail',
+        categoryId: subB.id,
+      });
+      gammaId = gamma.id;
+    });
+
+    it('exports each sub-category to its own sheet', async () => {
+      const rows = readRows((await exportSheet()).body);
+      const sheetOf = (name: string) => rows.find((r) => r.name === name).__sheet;
+      expect(sheetOf('Gamma Rail')).not.toBe(sheetOf('Alpha Machine'));
+      expect(sheetOf('Beta Machine')).toBe(sheetOf('Alpha Machine'));
+    });
+
+    it('imports an edited workbook: every sheet read, dropped columns left alone', async () => {
+      const prisma = getPrisma(app);
+      const before = await prisma.item.findUnique({ where: { id: gammaId } });
+
+      const workbook = XLSX.read((await exportSheet()).body, { type: 'buffer' });
+      const gammaSheet = readRows(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }))
+        .find((r) => r.name === 'Gamma Rail').__sheet;
+      // The admin trims Gamma's sheet down to the two columns they care about.
+      workbook.Sheets[gammaSheet] = XLSX.utils.aoa_to_sheet([
+        ['nameAr', 'id'],
+        ['قضيب جاما', gammaId],
+      ]);
+      const edited = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+
+      const res = await http()
+        .post(`${P}/items/import`)
+        .set(auth(admin))
+        .attach('file', edited, 'edited.xlsx')
+        .field('dryRun', 'false')
+        .expect(201);
+
+      expect(res.body.errors).toBe(0);
+      expect(res.body.rows.find((r: any) => r.itemId === gammaId).sheet).toBe(gammaSheet);
+
+      const after = await prisma.item.findUnique({ where: { id: gammaId } });
+      expect(after!.nameAr).toBe('قضيب جاما');
+      expect(after!.name).toBe(before!.name);
+      expect(after!.categoryId).toBe(before!.categoryId);
+    });
+
+    it('400 when a sheet has lost its id column', async () => {
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['name'], ['X']]), 'Rails');
+
+      const res = await http()
+        .post(`${P}/items/import`)
+        .set(auth(admin))
+        .attach('file', XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }), 'no-id.xlsx')
+        .field('dryRun', 'true')
+        .expect(400);
+      expect(res.body.message).toMatch(/"Rails".*id/);
     });
   });
 });

@@ -382,6 +382,8 @@ export interface BulkItemsResult {
 }
 
 export interface ImportRowResult {
+  /** The sheet the row came from. */
+  sheet: string;
   /** 1-based spreadsheet row, matching what the admin sees in Excel. */
   row: number;
   action: "create" | "update" | "error";
@@ -396,6 +398,8 @@ export interface ImportReport {
   created: number;
   updated: number;
   errors: number;
+  /** Not errors, but probably unintended — e.g. a renamed column that was ignored. */
+  warnings: string[];
   rows: ImportRowResult[];
 }
 

@@ -95,7 +95,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
         <DialogHeader>
           <DialogTitle>استيراد المنتجات</DialogTitle>
           <DialogDescription>
-            صدّر الكتالوج أولًا، ثم عدّله وارفعه هنا. الصفوف التي تحتفظ بـ <strong>id</strong> تحدّث المنتج الموجود؛ والصفوف التي لا تحتوي على معرّف تنشئ منتجًا جديدًا. لن تُحفظ البيانات حتى تؤكد.
+            صدّر الكتالوج أولًا، ثم عدّله وارفعه هنا. كل شيت يُقرأ (ما عدا التي يبدأ اسمها بـ _)، ويمكنك حذف أو ترتيب الأعمدة كما تريد — العمود المحذوف يبقى كما هو. الصفوف التي تحتفظ بـ <strong>id</strong> تحدّث المنتج الموجود؛ والصفوف التي لا تحتوي على معرّف تنشئ منتجًا جديدًا. لن تُحفظ البيانات حتى تؤكد.
           </DialogDescription>
         </DialogHeader>
 
@@ -125,7 +125,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
             <span className="font-medium">
               {busy ? "جارٍ فحص الملف..." : "اختر ملف جدول بيانات"}
             </span>
-            <span className="text-xs">.xlsx — حتى 2000 صف</span>
+            <span className="text-xs">.xlsx — حتى 5000 صف</span>
           </button>
         ) : (
           <>
@@ -141,10 +141,19 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
               </span>
             </div>
 
+            {report.warnings.length > 0 && (
+              <ul className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                {report.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            )}
+
             <div className="max-h-80 overflow-auto rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-[140px]">الشيت</TableHead>
                     <TableHead className="w-[70px]">الصف</TableHead>
                     <TableHead className="w-[90px]">الإجراء</TableHead>
                     <TableHead>المنتج</TableHead>
@@ -153,7 +162,10 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
                 </TableHeader>
                 <TableBody>
                   {report.rows.map((row) => (
-                    <TableRow key={row.row}>
+                    <TableRow key={`${row.sheet}:${row.row}`}>
+                      <TableCell className="max-w-[140px] truncate text-muted-foreground">
+                        {row.sheet}
+                      </TableCell>
                       <TableCell className="text-muted-foreground">
                         {row.row}
                       </TableCell>
