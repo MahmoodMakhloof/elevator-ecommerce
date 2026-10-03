@@ -51,6 +51,8 @@ export interface SeoItem {
   seoTitle: string;
   seoDescription: string;
   specs: Record<string, string>;
+  /** Move to this (leaf) category: the product was filed in the wrong one. */
+  categorySlug?: string;
 }
 
 export interface SeoFile {
@@ -154,6 +156,16 @@ async function main(): Promise<void> {
     const rows = await prisma.item.findMany({ select: { id: true, slug: true, nameAr: true, isActive: true } });
     const plan = planItems(file, rows);
     const existingBrands = await prisma.brand.findMany();
+    const categories = await prisma.category.findMany({ select: { id: true, slug: true, parentId: true } });
+    const categoryIdBySlug = new Map(categories.map((c) => [c.slug, c.id]));
+    const leafIds = new Set(categories.filter((c) => c.parentId).map((c) => c.id));
+    const badMoves = file.items.filter(
+      (i) => i.categorySlug && !leafIds.has(categoryIdBySlug.get(i.categorySlug) ?? ''),
+    );
+    if (badMoves.length) {
+      badMoves.forEach((i) => console.error(`  unknown or non-leaf category "${i.categorySlug}" for ${i.key}`));
+      throw new Error('Category moves must name an existing sub-category slug.');
+    }
     // A shop brand can share a name with a real manufacturer (e.g. "KAS"), and
     // names are unique: that row is reused for the manufacturer, not retired.
     const reuse = new Map<string, (typeof existingBrands)[number]>();
@@ -170,6 +182,7 @@ async function main(): Promise<void> {
     toRetire.forEach((b) => console.log(`  - deactivate "${b.name}" (${b.slug})`));
     console.log(`Items: ${plan.matched.length} matched, ${plan.missing.length} missing, ${plan.duplicates.length} duplicate`);
     console.log(`  re-activating ${plan.matched.filter((m) => m.reactivate).length} hidden product(s)`);
+    console.log(`  moving ${plan.matched.filter((m) => m.item.categorySlug).length} product(s) to a corrected category`);
     plan.missing.forEach((m) => console.log(`  missing: ${m.key}`));
     if (plan.duplicates.length) {
       plan.duplicates.forEach((d) => console.log(`  duplicate: ${d}`));
@@ -187,7 +200,7 @@ async function main(): Promise<void> {
       where: { id: { in: touchedIds } },
       select: {
         id: true, name: true, nameAr: true, description: true, descriptionAr: true,
-        seoTitle: true, seoDescription: true, brand: true, brandId: true,
+        seoTitle: true, seoDescription: true, brand: true, brandId: true, categoryId: true,
         specifications: true, isActive: true,
       },
     });
@@ -235,6 +248,7 @@ async function main(): Promise<void> {
               brand: item.brandSlug ? brandName.get(item.brandSlug) ?? null : null,
               brandId: item.brandSlug ? brandIdBySlug.get(item.brandSlug) ?? null : null,
               specifications: item.specs && Object.keys(item.specs).length ? item.specs : Prisma.DbNull,
+              ...(item.categorySlug && { categoryId: categoryIdBySlug.get(item.categorySlug) }),
               ...(reactivate && { isActive: true }),
             },
           }),
