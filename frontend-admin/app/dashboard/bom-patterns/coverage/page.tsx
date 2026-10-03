@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import type { BomCoverageReport, BomPattern } from "@/lib/types";
@@ -18,68 +18,92 @@ export default function BomCoveragePage() {
   const [report, setReport] = useState<BomCoverageReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const exclusionsRef = useRef<{ categoryIds: string[]; itemIds: string[] }>({ categoryIds: [], itemIds: [] });
+  const savingRef = useRef(false);
+  const lastPatternRef = useRef<string | undefined>(undefined);
 
   const load = useCallback(async (id?: string) => {
     setLoading(true);
     try {
       const r = await apiClient.getBomCoverage(id);
       setReport(r);
+      exclusionsRef.current = r.exclusions;
+      lastPatternRef.current = r.patternId;
       setPatternId(r.patternId);
+      setError(false);
     } catch {
       toast.error("مفيش قالب نشط أو حصل خطأ في تحميل التغطية");
+      if (lastPatternRef.current) setPatternId(lastPatternRef.current);
+      else setError(true);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    apiClient.getBomPatterns().then((p: BomPattern[]) => setPatterns(p ?? []));
+    apiClient.getBomPatterns().then((p: BomPattern[]) => setPatterns(p ?? [])).catch(() => setPatterns([]));
     load();
   }, [load]);
 
   const saveExclusions = async (next: { categoryIds: string[]; itemIds: string[] }) => {
-    if (!report) return;
+    if (!report || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
-      setReport(await apiClient.setBomExclusions(report.patternId, next));
+      const r = await apiClient.setBomExclusions(report.patternId, next);
+      exclusionsRef.current = r.exclusions;
+      setReport(r);
     } catch {
       toast.error("مقدرناش نحفظ الاستثناء");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
-  const excludeCategory = (id: string) =>
-    report && saveExclusions({ ...report.exclusions, categoryIds: [...report.exclusions.categoryIds, id] });
-  const excludeItem = (id: string) =>
-    report && saveExclusions({ ...report.exclusions, itemIds: [...report.exclusions.itemIds, id] });
+  const excludeCategory = (id: string) => {
+    const cur = exclusionsRef.current;
+    return saveExclusions({ ...cur, categoryIds: Array.from(new Set([...cur.categoryIds, id])) });
+  };
+  const excludeItem = (id: string) => {
+    const cur = exclusionsRef.current;
+    return saveExclusions({ ...cur, itemIds: Array.from(new Set([...cur.itemIds, id])) });
+  };
   const clearExclusions = () => saveExclusions({ categoryIds: [], itemIds: [] });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold">تغطية قائمة المواد</h1>
           <p className="text-muted-foreground mt-1">
             المنتجات اللي القالب مش بيغطيها، والبنود اللي مش لاقية منتج أو مورد.
           </p>
         </div>
-        <Select value={patternId} onValueChange={(v) => load(v)}>
-          <SelectTrigger className="w-[260px]"><SelectValue placeholder="القالب" /></SelectTrigger>
+        <Select value={patternId ?? ""} onValueChange={(v) => load(v)}>
+          <SelectTrigger className="w-full sm:w-[260px]"><SelectValue placeholder="القالب" /></SelectTrigger>
           <SelectContent>
             {patterns.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
 
-      {loading || !report ? (
+      {error && !report ? (
+        <Card>
+          <CardContent className="p-6 space-y-3 text-sm">
+            <p>مفيش قالب نشط أو حصل خطأ في تحميل التغطية.</p>
+            <Link href="/dashboard/bom-patterns" className="text-primary underline">قوالب قوائم المواد</Link>
+          </CardContent>
+        </Card>
+      ) : loading || !report ? (
         <div className="grid gap-4 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
       ) : (
         <>
           <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
             {[
               { label: "نسبة التغطية", value: `${report.totals.coveredPct}%` },
-              { label: "منتجات غير مغطاة", value: report.totals.uncovered },
               { label: "مستثناة", value: report.totals.excluded },
+              { label: "بدائل مش لاقية منتجات", value: report.deadAlternatives.length },
               { label: "بنود بدون مورد", value: report.unsuppliedLines.length },
             ].map((k) => (
               <Card key={k.label}>
@@ -107,7 +131,7 @@ export default function BomCoveragePage() {
           )}
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">منتجات غير مغطاة ({report.totals.uncovered})</CardTitle>
               {(report.exclusions.categoryIds.length > 0 || report.exclusions.itemIds.length > 0) && (
                 <Button size="sm" variant="ghost" className="gap-1" disabled={saving} onClick={clearExclusions}>
@@ -121,17 +145,17 @@ export default function BomCoveragePage() {
               ) : report.uncovered.map((g) => (
                 <details key={g.categoryId} className="rounded-lg border border-border/60 p-3">
                   <summary className="flex cursor-pointer items-center justify-between gap-2">
-                    <span className="font-medium">{g.categoryName} <Badge variant="secondary">{g.items.length}</Badge></span>
-                    <Button size="sm" variant="outline" className="gap-1" disabled={saving}
+                    <span className="min-w-0 break-words font-medium">{g.categoryName} <Badge variant="secondary">{g.items.length}</Badge></span>
+                    <Button size="sm" variant="outline" className="gap-1 shrink-0" disabled={saving}
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); excludeCategory(g.categoryId); }}>
                       <EyeOff className="h-4 w-4" /> استثناء القسم
                     </Button>
                   </summary>
                   <ul className="mt-2 divide-y divide-border/60">
                     {g.items.map((it) => (
-                      <li key={it.id} className="flex items-center justify-between py-1.5 text-sm">
-                        <Link href={`/dashboard/items/${it.id}/edit`} className="hover:underline">{it.name}</Link>
-                        <Button size="sm" variant="ghost" disabled={saving} onClick={() => excludeItem(it.id)}>استثناء</Button>
+                      <li key={it.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
+                        <Link href={`/dashboard/items/${it.id}/edit`} className="min-w-0 break-words hover:underline">{it.name}</Link>
+                        <Button size="sm" variant="ghost" className="shrink-0" disabled={saving} onClick={() => excludeItem(it.id)}>استثناء</Button>
                       </li>
                     ))}
                   </ul>
