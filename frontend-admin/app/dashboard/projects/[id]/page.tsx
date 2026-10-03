@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import type { BomLineResolution } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import {
   ArrowLeft,
@@ -654,6 +655,25 @@ export default function AdminProjectDetailsPage() {
                         </>
                       )}
                     </div>
+                    {bomItem.resolution && (
+                      <div className="mt-2 space-y-1">
+                        <Badge
+                          variant={bomItem.resolution.status === "AVAILABLE" ? "default" : bomItem.resolution.status === "NEEDS_FOLLOW_UP" ? "secondary" : "destructive"}
+                        >
+                          {bomItem.resolution.status === "AVAILABLE" ? "متاح" : bomItem.resolution.status === "NEEDS_FOLLOW_UP" ? "يحتاج متابعة" : "غير متاح"}
+                        </Badge>
+                        {bomItem.resolution.candidates.length > 1 && (
+                          <details className="text-xs text-muted-foreground">
+                            <summary className="cursor-pointer">البدائل ({bomItem.resolution.candidates.length})</summary>
+                            <ol className="mt-1 list-decimal ps-4 space-y-0.5">
+                              {bomItem.resolution.candidates.map((c: BomLineResolution["candidates"][number]) => (
+                                <li key={c.id} className={c.id === bomItem.resolution.itemId ? "font-semibold text-foreground" : ""}>{c.name}</li>
+                              ))}
+                            </ol>
+                          </details>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="text-end">

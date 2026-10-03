@@ -263,4 +263,16 @@ describe('BOM alternatives (e2e)', () => {
       await http().get(`${P}/bom-patterns/coverage`).set(auth(customer)).expect(403);
     });
   });
+
+  it('admin project detail exposes candidates and status per line', async () => {
+    await prisma.supplierListing.deleteMany({});
+    await createListing(prisma, { itemId: turkish10.id, supplierId: await traderProfileId(trader1), stock: 5 });
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    const res = await http().get(`${P}/admin/projects/${created.body.id}`).set(auth(admin)).expect(200);
+    // GET /admin/projects/:id returns bomItems at the top level.
+    const line = res.body.bomItems[0];
+    expect(line.resolution.status).toBe('AVAILABLE');
+    expect(line.resolution.itemId).toBe(turkish10.id);
+    expect(line.resolution.candidates.map((c: any) => c.id)).toEqual([italian10.id, turkish10.id]);
+  });
 });

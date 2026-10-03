@@ -1,9 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { BomResolverService } from '../projects/bom/bom-resolver.service';
 
 @Injectable()
 export class AdminProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bomResolver: BomResolverService,
+  ) {}
 
   async getAllProjects(filters: {
     status?: string;
@@ -402,6 +406,24 @@ export class AdminProjectsService {
       throw new NotFoundException('Project not found');
     }
 
+    const resolutions = await this.bomResolver.resolveLines(project.bomItems as any);
+    const candidateIds = [...new Set([...resolutions.values()].flatMap((r) => r.candidates))];
+    const names = new Map(
+      (await this.prisma.item.findMany({ where: { id: { in: candidateIds } }, select: { id: true, name: true } }))
+        .map((i) => [i.id, i.name]),
+    );
+    const bomItems = project.bomItems.map((b) => {
+      const r = resolutions.get(b.id)!;
+      return {
+        ...b,
+        resolution: {
+          itemId: r.itemId,
+          status: r.status,
+          candidates: r.candidates.map((id) => ({ id, name: names.get(id) ?? id })),
+        },
+      };
+    });
+
     return {
       id: project.id,
       name: project.name,
@@ -413,7 +435,7 @@ export class AdminProjectsService {
       bomConfirmedAt: project.bomConfirmedAt,
       customer: project.installer,
       assignedTrader: project.assignedTrader,
-      bomItems: project.bomItems,
+      bomItems,
       specifications: project.specifications,
       // Backward compatibility: `order` is the first order; composite awards
       // expose the full list in `orders`.

@@ -623,3 +623,10 @@ export interface PublishQuotePayload {
   note?: string;
   confirmLowMargin?: boolean;
 }
+
+export type BomLineStatus = "AVAILABLE" | "NEEDS_FOLLOW_UP" | "UNAVAILABLE";
+export interface BomLineResolution {
+  itemId: string | null;
+  status: BomLineStatus;
+  candidates: Array<{ id: string; name: string }>;
+}
