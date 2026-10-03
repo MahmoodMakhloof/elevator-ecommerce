@@ -3,8 +3,9 @@
  * traction elevator needs (cabins are out of the BOM), each with ordered,
  * criteria-based alternatives that end in a broad category-only fallback.
  *
- * Idempotent: the pattern is matched by name and its lines are replaced on every
- * run. Categories and brands are looked up by slug; a missing slug fails loudly
+ * Idempotent: the pattern is matched by name (findFirst, there is no unique
+ * index on name) and its lines are replaced on every run. Concurrent runs are
+ * unsupported: two at once could each create the pattern. Categories and brands are looked up by slug; a missing slug fails loudly
  * and nothing is written. Spec literals (keys, values, units) were checked against
  * the catalogue applied to prod on 2026-10-03 — see bom-standard-offline-check.ts.
  *
@@ -383,6 +384,12 @@ export function matchReport(
   }));
 }
 
+/** Legacy BomPatternItem.categoryId: the one category all alternatives share, else null. */
+export function legacyCategoryId(alts: BomAlternative[]): string | null {
+  const ids = new Set(alts.map((a) => a.categoryId));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
 /** Same query as BomResolverService.loadCatalog (the seeder runs outside Nest). */
 async function loadCatalog(prisma: PrismaClient): Promise<CatalogItem[]> {
   const items = await prisma.item.findMany({
@@ -475,7 +482,7 @@ export async function seedBomStandard(
         unit: line.unit,
         requiredAttributes: {},
         alternatives: resolved[i] as unknown as Prisma.InputJsonValue,
-        categoryId: resolved[i][0]?.categoryId ?? null,
+        categoryId: legacyCategoryId(resolved[i]),
         sortOrder: i,
       })),
     });
