@@ -118,6 +118,16 @@ describe('BOM alternatives (e2e)', () => {
     expect(line.itemId).toBe(turkish10.id);
   });
 
+  it('never exposes candidateItemIds or customerPinned to the customer', async () => {
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    const res = await http().get(`${P}/projects/${created.body.id}`).set(auth(customer)).expect(200);
+    expect(res.body.bomItems.length).toBeGreaterThan(0);
+    for (const b of res.body.bomItems) {
+      expect(b).not.toHaveProperty('candidateItemIds');
+      expect(b).not.toHaveProperty('customerPinned');
+    }
+  });
+
   it('uses shaft dimensions from the spec', async () => {
     const created = await http()
       .post(`${P}/projects`)

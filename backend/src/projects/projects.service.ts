@@ -38,6 +38,7 @@ import {
   customerProjectOrderView,
   isProjectRevealed,
   maskBomItemForClient,
+  stripBomInternals,
   maskItemForClient,
   stripAwardedSupplier,
 } from "./project-privacy";
@@ -183,7 +184,7 @@ export class ProjectsService {
       stripAwardedSupplier({
         ...project,
         bomItems: revealed
-          ? project.bomItems
+          ? project.bomItems?.map(stripBomInternals)
           : project.bomItems?.map(maskBomItemForClient),
         // Offers are Montra's internal working material (2026-09-21): the
         // customer never sees them, not even anonymized. They read

@@ -2,6 +2,7 @@ import {
   anonymizeOfferForClient,
   isProjectRevealed,
   maskBomItemForClient,
+  stripBomInternals,
   maskItemForClient,
   offerAlias,
   stripInternalOfferCosts,
@@ -88,7 +89,27 @@ describe('project-privacy', () => {
 
     it('leaves BOM lines without a resolved item untouched', () => {
       const bomItem = { id: 'bom-1', productRole: 'machine', item: null };
-      expect(maskBomItemForClient(bomItem)).toBe(bomItem);
+      expect(maskBomItemForClient(bomItem)).toEqual(bomItem);
+    });
+
+    it('never exposes candidateItemIds or customerPinned (masked, item-less and revealed)', () => {
+      const line = {
+        id: 'bom-1',
+        projectId: 'p1',
+        itemId: 'item-1',
+        productRole: 'machine',
+        candidateItemIds: ['item-1', 'item-2'],
+        customerPinned: true,
+        item: { id: 'item-1', name: 'M', brand: 'X' },
+      };
+      for (const out of [
+        maskBomItemForClient(line),
+        maskBomItemForClient({ ...line, item: null }),
+        stripBomInternals(line),
+      ]) {
+        expect(out).not.toHaveProperty('candidateItemIds');
+        expect(out).not.toHaveProperty('customerPinned');
+      }
     });
   });
 

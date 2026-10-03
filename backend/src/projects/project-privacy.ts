@@ -93,8 +93,21 @@ export function maskItemForClient(
   };
 }
 
+/**
+ * Drop BOM-line fields that are platform-internal: the stored alternatives
+ * candidate list holds raw catalog ids (incl. ones the customer never saw)
+ * and customerPinned is resolver bookkeeping. Applied to every
+ * customer-bound line, masked or revealed.
+ */
+export function stripBomInternals(bomItem: any) {
+  if (!bomItem || typeof bomItem !== "object") return bomItem;
+  const { candidateItemIds, customerPinned, ...rest } = bomItem;
+  return rest;
+}
+
 /** Mask the resolved catalog item on a BOM line (generic role stays visible). */
-export function maskBomItemForClient(bomItem: any) {
+export function maskBomItemForClient(rawBomItem: any) {
+  const bomItem = stripBomInternals(rawBomItem);
   if (!bomItem?.item) return bomItem;
   // BOM rows carry their projectId, so ids become opaque tokens. Tokens are
   // deterministic per (project, item), so the client can still match the
