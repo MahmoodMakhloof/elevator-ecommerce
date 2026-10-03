@@ -507,7 +507,7 @@ export class ProjectsService {
     // accepted) would drag it back into PENDING_QUOTES and regenerate on
     // top of a published quote, silently invalidating admin's work.
     if (project.bomConfirmedAt) {
-      return project;
+      return this.confirmBomView(project);
     }
 
     // Only a fresh DRAFT project moves into the admin queue. bomConfirmedAt
@@ -516,7 +516,7 @@ export class ProjectsService {
     // this is checked explicitly rather than assumed: PENDING_QUOTES/QUOTED
     // must never be silently overwritten here.
     if (project.status !== ProjectStatus.DRAFT) {
-      return project;
+      return this.confirmBomView(project);
     }
 
     const updated = await this.prisma.project.update({
@@ -535,6 +535,16 @@ export class ProjectsService {
     }
 
     return updated;
+  }
+
+  /**
+   * Early-exit shape of confirmBom: the bare project row, like the success
+   * path. The raw BOM rows loaded for the checks carry candidateItemIds and
+   * raw catalog ids that must never reach the customer.
+   */
+  private confirmBomView(project: any) {
+    const { bomItems: _bom, _count, ...rest } = project;
+    return rest;
   }
 
   async unconfirmBom(projectId: string, installerId: string) {

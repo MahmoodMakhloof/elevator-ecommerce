@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { stripBomInternals } from '../projects/project-privacy';
 
 @Injectable()
 export class TradersProjectsService {
@@ -224,9 +225,10 @@ export class TradersProjectsService {
     const lines: any[] = projectOrder.items ?? [];
     const bomIds = new Set(lines.map((l) => l.bomItemId).filter(Boolean));
     const legacyItemIds = new Set(lines.filter((l) => !l.bomItemId).map((l) => l.itemId));
-    return (bomItems ?? []).filter(
-      (b) => bomIds.has(b.id) || (b.itemId && legacyItemIds.has(b.itemId)),
-    );
+    return (bomItems ?? [])
+      .filter((b) => bomIds.has(b.id) || (b.itemId && legacyItemIds.has(b.itemId)))
+      // Suppliers must not see Montra's alternative candidate list.
+      .map(stripBomInternals);
   }
 
   private mapTraderOrder(projectOrder: any) {

@@ -128,6 +128,13 @@ describe('BOM alternatives (e2e)', () => {
     }
   });
 
+  it('confirm-bom early exit returns no raw BOM rows', async () => {
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    await prisma.project.update({ where: { id: created.body.id }, data: { bomConfirmedAt: new Date() } });
+    const res = await http().post(`${P}/projects/${created.body.id}/confirm-bom`).set(auth(customer));
+    expect(res.body).not.toHaveProperty('bomItems');
+  });
+
   it('uses shaft dimensions from the spec', async () => {
     const created = await http()
       .post(`${P}/projects`)

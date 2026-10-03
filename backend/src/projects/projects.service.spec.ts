@@ -510,7 +510,9 @@ describe('ProjectsService', () => {
 
       const result = await service.confirmBom('proj-1', 'user-1');
 
-      expect(result).toEqual(quoted);
+      const { bomItems: _b, _count: _c, ...bare } = quoted;
+      expect(result).toEqual(bare);
+      expect(result).not.toHaveProperty('bomItems');
       expect(prisma.project.update).not.toHaveBeenCalled();
       expect(offersService.generateOffers).not.toHaveBeenCalled();
     });
@@ -527,7 +529,9 @@ describe('ProjectsService', () => {
 
       const result = await service.confirmBom('proj-1', 'user-1');
 
-      expect(result).toEqual(inconsistent);
+      const { bomItems: _b, _count: _c, ...bare } = inconsistent;
+      expect(result).toEqual(bare);
+      expect(result).not.toHaveProperty('bomItems');
       expect(prisma.project.update).not.toHaveBeenCalled();
       expect(offersService.generateOffers).not.toHaveBeenCalled();
     });
