@@ -9,6 +9,7 @@ import { BomPatternsController } from './bom-patterns.controller';
 import { ProjectOrdersService } from './project-orders.service';
 import { ProjectOrdersController } from './project-orders.controller';
 import { ProjectQuotesService } from './project-quotes.service';
+import { BomResolverService } from './bom/bom-resolver.service';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -32,6 +33,7 @@ import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
     BomPatternsService,
     ProjectOrdersService,
     ProjectQuotesService,
+    BomResolverService,
   ],
   exports: [
     ProjectsService,
@@ -40,6 +42,7 @@ import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
     BomPatternsService,
     ProjectOrdersService,
     ProjectQuotesService,
+    BomResolverService,
   ],
 })
 export class ProjectsModule {}
