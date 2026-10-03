@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
-import type { BOMCategory, BOMUnit, BomAlternative, BomPattern } from "@/lib/types";
+import type { BOMCategory, BOMUnit, BomAlternative, BomPattern, BomPatternItem } from "@/lib/types";
 import { arabicLabel } from "@/lib/i18n";
 import { AlternativesEditor, type CategoryOption } from "@/components/bom/AlternativesEditor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -139,6 +139,10 @@ type PatternItemForm = {
   requiredAttributes?: Record<string, unknown>;
   attributesFormula?: Record<string, unknown> | null;
   alternatives: BomAlternative[];
+  /** Rules exactly as loaded; sent back verbatim unless the rule form was edited. */
+  originalSelectionRules?: BomPatternItem["itemSelectionRules"];
+  hasOriginalSelectionRules?: boolean;
+  selectionRulesDirty?: boolean;
 };
 
 export default function EditBomPatternPage() {
@@ -216,6 +220,9 @@ export default function EditBomPatternPage() {
           requiredAttributes: it.requiredAttributes,
           attributesFormula: it.attributesFormula ?? null,
           alternatives: it.alternatives ?? [],
+          originalSelectionRules: it.itemSelectionRules ?? null,
+          hasOriginalSelectionRules: true,
+          selectionRulesDirty: false,
           selectionRules: (it.itemSelectionRules || []).map(
             (rule: any, ruleIdx: number) => {
               const conditions: ConditionRow[] = [];
@@ -266,8 +273,11 @@ export default function EditBomPatternPage() {
     index: number,
     patch: Partial<PatternItemForm>
   ) => {
+    // Any change to the rule form marks the line's legacy rules as edited, so
+    // they are rebuilt from the form instead of sent back as loaded.
+    const dirty = patch.selectionRules !== undefined ? { selectionRulesDirty: true } : {};
     setPatternItems((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, ...patch } : item))
+      prev.map((item, i) => (i === index ? { ...item, ...patch, ...dirty } : item))
     );
   };
 
@@ -376,14 +386,20 @@ export default function EditBomPatternPage() {
             label: i.label.trim() || undefined,
             bomCategory: i.bomCategory,
             categoryId: i.categoryId ?? undefined,
-            sortOrder: i.sortOrder ?? idx,
+            sortOrder: idx,
             requiredAttributes: i.requiredAttributes,
             attributesFormula: i.attributesFormula ?? undefined,
             alternatives: i.alternatives.filter((a) => a.categoryId),
             productRole: i.productRole.trim(),
             quantityFormula: i.quantityFormula || "1",
             unit: i.unit!,
-            itemSelectionRules,
+            // The rule form is lossy (stringifies numeric `when` values, turns
+            // null into [], drops rules without an item), so untouched lines
+            // send back exactly what was loaded.
+            itemSelectionRules:
+              i.hasOriginalSelectionRules && !i.selectionRulesDirty
+                ? i.originalSelectionRules
+                : itemSelectionRules,
           };
         });
 

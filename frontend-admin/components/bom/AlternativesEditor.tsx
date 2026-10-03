@@ -20,6 +20,40 @@ const OPS: { value: SpecOp; label: string }[] = [
   { value: "in", label: "أحد القيم" },
 ];
 
+type SpecValue = SpecCondition["value"];
+
+const formatSpecValue = (v: SpecValue) => (Array.isArray(v) ? v.join("، ") : String(v ?? ""));
+
+const parseSpecValue = (raw: string, op: SpecOp): SpecValue =>
+  op === "in"
+    ? raw.split(/[,،]/).map((x) => x.trim()).filter(Boolean)
+    : /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+
+/**
+ * Keeps the typed text locally so a trailing separator survives while typing an
+ * "in" list; the list is parsed on blur. Scalar ops are coerced per keystroke.
+ */
+function SpecValueInput({ op, value, onChange }: { op: SpecOp; value: SpecValue; onChange: (v: SpecValue) => void }) {
+  const [raw, setRaw] = useState(() => formatSpecValue(value));
+  const external = JSON.stringify(value);
+  useEffect(() => {
+    // Resync only when the value changed from outside (op switch, row removed).
+    if (JSON.stringify(parseSpecValue(raw, op)) !== external) setRaw(formatSpecValue(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [external, op]);
+  return (
+    <Input placeholder={op === "in" ? "قيم مفصولة بفاصلة" : "القيمة أو =requiredHp"}
+      value={raw}
+      onChange={(e) => {
+        setRaw(e.target.value);
+        if (op !== "in") onChange(parseSpecValue(e.target.value, op));
+      }}
+      onBlur={() => {
+        if (op === "in") onChange(parseSpecValue(raw, op));
+      }} />
+  );
+}
+
 function Preview({ alt }: { alt: BomAlternative }) {
   const [state, setState] = useState<{ matchCount: number; suppliedCount: number } | null>(null);
   const key = JSON.stringify(alt);
@@ -131,18 +165,17 @@ export function AlternativesEditor({
             {(alt.specs ?? []).map((s, k) => (
               <div key={k} className="grid grid-cols-[1fr_90px_1fr_90px_auto] gap-2">
                 <Input placeholder="المواصفة (مثلاً القدرة)" value={s.key} onChange={(e) => updateSpec(i, k, { key: e.target.value })} />
-                <Select value={s.op} onValueChange={(v) => updateSpec(i, k, { op: v as SpecOp })}>
+                <Select value={s.op} onValueChange={(v) => {
+                  const op = v as SpecOp;
+                  let value: SpecValue = s.value;
+                  if (op === "in" && !Array.isArray(value)) value = value === "" ? [] : [String(value)];
+                  else if (op !== "in" && Array.isArray(value)) value = value[0] ?? "";
+                  updateSpec(i, k, { op, value });
+                }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{OPS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                 </Select>
-                <Input placeholder="القيمة أو =requiredHp"
-                  value={Array.isArray(s.value) ? s.value.join("، ") : String(s.value)}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    const value = s.op === "in" ? raw.split(/[,،]/).map((x) => x.trim()).filter(Boolean)
-                      : /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
-                    updateSpec(i, k, { value });
-                  }} />
+                <SpecValueInput op={s.op} value={s.value} onChange={(value) => updateSpec(i, k, { value })} />
                 <Input placeholder="الوحدة" value={s.unit ?? ""} onChange={(e) => updateSpec(i, k, { unit: e.target.value || undefined })} />
                 <Button type="button" size="icon" variant="ghost" aria-label="حذف"
                   onClick={() => update(i, { specs: (alt.specs ?? []).filter((_, x) => x !== k) })}>

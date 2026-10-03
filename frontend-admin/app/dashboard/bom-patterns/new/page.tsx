@@ -324,7 +324,7 @@ export default function NewBomPatternPage() {
             label: i.label.trim() || undefined,
             bomCategory: i.bomCategory,
             categoryId: i.categoryId ?? undefined,
-            sortOrder: i.sortOrder ?? idx,
+            sortOrder: idx,
             requiredAttributes: i.requiredAttributes,
             attributesFormula: i.attributesFormula ?? undefined,
             alternatives: i.alternatives.filter((a) => a.categoryId),

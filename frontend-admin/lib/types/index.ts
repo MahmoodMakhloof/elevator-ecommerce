@@ -306,7 +306,7 @@ export interface BomPatternItem {
     when?: Record<string, any>;
     default?: boolean;
     useItemId: string;
-  }>;
+  }> | null;
   attributesFormula?: Record<string, any>;
   categoryId?: string | null;
   sortOrder?: number;

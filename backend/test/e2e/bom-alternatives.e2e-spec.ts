@@ -277,13 +277,34 @@ describe('BOM alternatives (e2e)', () => {
   });
 
   it('PATCH with the full item set round-trips every field', async () => {
-    const before = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
-    const items = before.items.map((i: any) => ({
+    const toPayload = (i: any) => ({
       label: i.label, bomCategory: i.bomCategory, productRole: i.productRole,
       quantityFormula: i.quantityFormula, unit: i.unit, requiredAttributes: i.requiredAttributes,
       itemSelectionRules: i.itemSelectionRules, attributesFormula: i.attributesFormula,
       categoryId: i.categoryId, sortOrder: i.sortOrder, alternatives: i.alternatives,
-    }));
+    });
+    // Add a second line that exercises every non-null field (category, formula,
+    // numeric legacy rule) so the round trip covers more than the null paths.
+    const seed = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
+    await http().patch(`${P}/bom-patterns/${patternId}`).set(auth(admin)).send({
+      name: seed.name,
+      items: [
+        ...seed.items.map(toPayload),
+        {
+          label: 'الأبواب', bomCategory: 'DOOR', productRole: 'landing-door', quantityFormula: 'stops',
+          unit: 'PCS', requiredAttributes: { grade: 'A' },
+          itemSelectionRules: [{ when: { capacityKg: 630 }, useItemId: italian10.id }],
+          attributesFormula: { hp: '=requiredHp' }, categoryId: geared.id, sortOrder: 1,
+        },
+      ],
+    }).expect(200);
+
+    const before = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
+    expect(before.items).toHaveLength(2);
+    expect(before.items[1]).toMatchObject({ categoryId: geared.id, sortOrder: 1, attributesFormula: { hp: '=requiredHp' } });
+    expect(before.items[1].itemSelectionRules[0].when.capacityKg).toBe(630);
+
+    const items = before.items.map(toPayload);
     await http().patch(`${P}/bom-patterns/${patternId}`).set(auth(admin)).send({ name: before.name, items }).expect(200);
     const after = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
     const strip = (x: any) => x.items.map(({ id, patternId, createdAt, updatedAt, ...rest }: any) => rest);

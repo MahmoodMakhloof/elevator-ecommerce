@@ -91,8 +91,9 @@ export class BomPatternsService {
       where: { id },
       include: {
         // PATCH recreates lines with fresh uuids, so without an explicit order
-        // the editor would reload them shuffled (InnoDB returns PK order).
-        items: { orderBy: { sortOrder: "asc" } },
+        // the editor would reload them shuffled (InnoDB returns PK order). The
+        // id tiebreak keeps equal-sortOrder legacy lines stable between reads.
+        items: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
       },
     });
     if (!pattern) {
