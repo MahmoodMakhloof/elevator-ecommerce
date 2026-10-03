@@ -28,6 +28,7 @@ import {
 import { MatchingService } from "./matching.service";
 import { OffersService } from "./offers.service";
 import { evaluateSafeExpression } from "../common/safe-expression";
+import { buildFormulaContext as buildBomFormulaContext } from "./bom/bom-context";
 import {
   SUPPLIER_PROFILE_SELECT,
   anonymizeOfferForClient,
@@ -735,36 +736,13 @@ export class ProjectsService {
    * - doorType, doorOriginPreference
    * - machineType, machineOriginPreference
    * - controlType
+   * - doorWidthCm, floorHeightM, pitDepthM, overheadM
+   * - travelM, shaftM
+   * - requiredHp, requiredKw
+   * - originAr()
    */
   private buildFormulaContext(project: Project, spec: ProjectSpecification) {
-    return {
-      // Project-level
-      buildingsCount: project.buildingsCount,
-      floorsPerBuilding: project.floorsPerBuilding,
-      elevatorsCount: project.elevatorsCount,
-
-      // Spec-level
-      stops: spec.stops,
-      capacityKg: spec.capacityKg,
-      speedMps: spec.speedMps,
-      doorType: spec.doorType,
-      doorOriginPreference: spec.doorOriginPreference,
-      machineType: spec.machineType,
-      machineOriginPreference: spec.machineOriginPreference,
-      controlType: spec.controlType,
-      cabinType: spec.cabinType,
-
-      // Full objects if needed
-      project,
-      spec,
-
-      // Helper math functions
-      ceil: Math.ceil,
-      floor: Math.floor,
-      round: Math.round,
-      min: Math.min,
-      max: Math.max,
-    };
+    return buildBomFormulaContext(project, spec as any);
   }
 
   private evaluateQuantityFormula(formula: string, ctx: Record<string, any>) {
