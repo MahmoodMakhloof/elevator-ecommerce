@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { CatalogItem } from "./bom-types";
 import { expandCandidates, itemsForAlternative, parseAlternatives } from "./alternatives";
 
@@ -87,6 +88,12 @@ describe("expandCandidates", () => {
       { categoryId: "geared", specs: [{ key: "القدرة", op: "gte" as const, value: "=noSuchVar +" }] },
       { categoryId: "auto-doors" },
     ];
-    expect(expandCandidates(alts, ctx, catalog)).toEqual(["door"]);
+    const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    try {
+      expect(expandCandidates(alts, ctx, catalog)).toEqual(["door"]);
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

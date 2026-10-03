@@ -45,11 +45,23 @@ export class BomResolverService {
     return rows.map((r) => ({ ...r, supplierPrice: toNumber(r.supplierPrice) }));
   }
 
+  /** Subset of ids that still exist and are active. */
+  async activeItemIds(ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await this.prisma.item.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
+  }
+
   /** Current pick + status for each stored BOM line (one listings query). */
   async resolveLines(
     lines: Array<{ id: string; quantity: number; itemId: string | null; candidateItemIds: unknown; customerPinned: boolean }>,
   ): Promise<Map<string, LinePick & { candidates: string[] }>> {
-    const cands = new Map(lines.map((l) => [l.id, lineCandidates(l)]));
+    const raw = new Map(lines.map((l) => [l.id, lineCandidates(l)]));
+    const active = await this.activeItemIds([...new Set([...raw.values()].flat())]);
+    const cands = new Map([...raw].map(([id, c]) => [id, c.filter((x) => active.has(x))]));
     const listings = await this.loadEligibleListings([...new Set([...cands.values()].flat())]);
     const out = new Map<string, LinePick & { candidates: string[] }>();
     for (const l of lines) {
