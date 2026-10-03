@@ -2,7 +2,8 @@ import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
 import { PRICE_SCENARIOS, scenarioPath } from '@/content/calculator'
 import { fetchBlogPosts } from '@/lib/blog/api'
-import { fetchAllCategories, fetchAllItemsForSitemap } from '@/lib/catalog/server'
+import { fetchAllCategories, fetchAllItemsForSitemap, fetchBrands } from '@/lib/catalog/server'
+import { MIN_INDEXABLE_PRODUCTS } from '@/lib/seo/brand'
 import { fetchCompletedProjects } from '@/lib/trust/server'
 
 const SITE = 'https://montralift.com'
@@ -41,6 +42,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }))
 
+  // Brand landing pages ("ماكينة مونتناري"): the hub plus every brand with a
+  // range big enough to index — the smaller ones are noindex.
+  const brands = await fetchBrands()
+  const brandEntries = brands.length
+    ? [
+        { url: `${SITE}/brands`, changeFrequency: 'weekly' as const, priority: 0.7 },
+        ...brands
+          .filter((b) => b.productCount >= MIN_INDEXABLE_PRODUCTS)
+          .map((b) => ({
+            url: `${SITE}/brands/${encodeURIComponent(b.slug)}`,
+            changeFrequency: 'weekly' as const,
+            priority: 0.8,
+          })),
+      ]
+    : []
+
   const { items: posts } = await fetchBlogPosts({ limit: 100 })
   const blogEntries = posts.map((p) => ({
     url: `${SITE}/blog/${encodeURIComponent(p.slug)}`,
@@ -74,5 +91,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ]
     : []
 
-  return [...staticEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...itemEntries]
+  return [...staticEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...itemEntries]
 }

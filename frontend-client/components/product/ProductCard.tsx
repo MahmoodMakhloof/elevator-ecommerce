@@ -110,10 +110,11 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
           </button>
 
           {/* Brand */}
-          {item.brand && (
+          {/* Only a linked manufacturer: unlinked brand text may be a source shop */}
+          {item.brandRef && (
             <div className="absolute top-3 z-10 start-3">
               <Badge variant="secondary" className="bg-card/85 text-foreground shadow-xs backdrop-blur-md">
-                {item.brand}
+                {locale === "ar" ? item.brandRef.nameAr || item.brandRef.name : item.brandRef.name}
               </Badge>
             </div>
           )}

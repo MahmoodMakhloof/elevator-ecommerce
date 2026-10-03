@@ -52,6 +52,26 @@ export interface Category {
 }
 
 // Item types (new system with pricing engine)
+export interface BrandRef {
+  slug: string;
+  name: string;
+  nameAr?: string | null;
+}
+
+/** A manufacturer as the storefront sees it (GET /brands/public, /brands/slug/:slug). */
+export interface Brand extends BrandRef {
+  id: string;
+  logo?: string | null;
+  description?: string | null;
+  descriptionAr?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  aliases?: string[] | null;
+  country?: string | null;
+  faq?: { q: string; a: string }[] | null;
+  productCount: number;
+}
+
 export interface Item {
   id: string;
   slug?: string;
@@ -65,6 +85,11 @@ export interface Item {
     nameAr?: string;
   };
   brand?: string;
+  /** The manufacturer's brand page, when the product is linked to one. */
+  brandRef?: BrandRef | null;
+  /** Search-result overrides; empty means derive from the name. */
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   specifications?: Record<string, any>;
   images?: string[];
   /**
