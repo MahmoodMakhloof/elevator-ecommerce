@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { buildFormulaContext } from '../src/projects/bom/bom-context';
 import { evaluateSafeExpression } from '../src/common/safe-expression';
-import { LINES, LineDef, legacyCategoryId, resolveLines, seedBomStandard } from '../prisma/seed-bom-standard';
+import { LINES, LineDef, RATED_ROLES, legacyCategoryId, resolveLines, seedBomStandard } from '../prisma/seed-bom-standard';
 
 const MISSING: LineDef[] = [
   {
@@ -25,12 +25,35 @@ describe('seed-bom-standard (no database)', () => {
     }
   });
 
-  it('defines the 27 per-elevator lines, each ending in a category-only fallback', () => {
+  it('defines the 27 per-elevator lines; unrated lines end in a category-only fallback', () => {
     expect(LINES).toHaveLength(27);
-    for (const line of LINES) {
+    const rated = new Set<string>(RATED_ROLES);
+    for (const line of LINES.filter((l) => !rated.has(l.productRole))) {
       const last = line.alternatives[line.alternatives.length - 1];
       expect(last.specs ?? []).toEqual([]);
       expect(last.brandSlugs ?? []).toEqual([]);
+    }
+  });
+
+  // Ruling R13: an undersized part must never win a rated line by price.
+  it('rated lines never fall back to category-only; each branch ends with an unbranded rating condition', () => {
+    for (const role of RATED_ROLES) {
+      const line = LINES.find((l) => l.productRole === role);
+      expect(line).toBeDefined();
+      for (const alt of line!.alternatives) {
+        expect([alt.label, (alt.specs ?? []).length > 0]).toEqual([alt.label, true]);
+      }
+      // For each `when` branch, the last alternative that applies in it
+      // (its own plus the unconditional ones, in order) is the last resort.
+      const branches = new Set(line!.alternatives.map((a) => a.when));
+      for (const w of branches) {
+        const applicable = line!.alternatives.filter((a) => a.when === w || a.when === undefined);
+        const last = applicable[applicable.length - 1];
+        expect(last.brandSlugs ?? []).toEqual([]);
+        expect((last.specs ?? []).some((c) => c.op === 'gte')).toBe(true);
+        // "any origin": the last step never pins an origin.
+        expect((last.specs ?? []).some((c) => c.key === 'المنشأ')).toBe(false);
+      }
     }
   });
 

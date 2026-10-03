@@ -1,7 +1,17 @@
 /**
  * Seeds the default BOM pattern "Montra Standard — Traction": the 27 lines one
  * traction elevator needs (cabins are out of the BOM), each with ordered,
- * criteria-based alternatives that end in a broad category-only fallback.
+ * criteria-based alternatives that end in a broad category-only fallback —
+ * except on RATED lines (ruling R13, see RATED_ROLES): machine, inverter, main
+ * ropes and control panel end in "any origin/brand, rating ≥ required". Offers
+ * sort by price, so a category-only fallback there would let a supplier who
+ * stocks only an undersized part win; an unusual spec with no adequately rated
+ * product shows as UNAVAILABLE for admin follow-up instead.
+ *
+ * Match checks (ruling R15): an alternative that matches no active product
+ * only WARNS (it may be stocked later); the run fails only when a whole line
+ * matches nothing (every alternative zero) — pass requireMatches: false to
+ * skip that check.
  *
  * Idempotent: the pattern is matched by name (findFirst, there is no unique
  * index on name) and its lines are replaced on every run. Concurrent runs are
@@ -46,6 +56,13 @@ export const PATTERN_DESCRIPTION = 'قالب مونترا القياسي لمص�
 const anyIn = (categorySlug: string, label = 'أي صنف في القسم'): AltDef => ({ label, categorySlug });
 
 const ROPES = '(capacityKg > 630 ? 5 : 4)';
+
+/**
+ * Lines whose parts carry a rating the project depends on (ruling R13). Their
+ * alternatives never fall back to category-only: each `when` branch ends in a
+ * rating-preserving alternative (any origin/brand, rating ≥ required).
+ */
+export const RATED_ROLES = ['traction_machine', 'inverter', 'control_panel', 'main_rope'] as const;
 
 export const LINES: LineDef[] = [
   {
@@ -107,10 +124,8 @@ export const LINES: LineDef[] = [
         specs: [{ key: 'المنشأ', op: 'eq', value: 'تركي' }, { key: 'القدرة', op: 'gte', value: '=requiredHp', unit: 'حصان' }] },
       { label: 'جير — أي منشأ', when: "machineType == 'GEARED'", categorySlug: 'geared-machines',
         specs: [{ key: 'القدرة', op: 'gte', value: '=requiredHp', unit: 'حصان' }] },
-      { label: 'جير — أي ماكينة', when: "machineType == 'GEARED'", categorySlug: 'geared-machines' },
       { label: 'جيرلس — نفس الحمولة أو أكبر', when: "machineType == 'GEARLESS'", categorySlug: 'gearless-machines',
         specs: [{ key: 'الحمولة', op: 'gte', value: '=capacityKg', unit: 'كجم' }] },
-      { label: 'جيرلس — أي ماكينة', when: "machineType == 'GEARLESS'", categorySlug: 'gearless-machines' },
     ],
   },
   {
@@ -119,7 +134,6 @@ export const LINES: LineDef[] = [
     alternatives: [
       { label: 'قدرة كافية للماكينة', categorySlug: 'inverters-and-drives',
         specs: [{ key: 'القدرة', op: 'gte', value: '=requiredKw', unit: 'كيلو وات' }] },
-      anyIn('inverters-and-drives'),
     ],
   },
   {
@@ -128,13 +142,14 @@ export const LINES: LineDef[] = [
     alternatives: [
       { label: 'ميكروبروسيسور بعدد وقفات كافٍ', when: "controlType == 'MICROPROCESSOR'", categorySlug: 'control-panels',
         specs: [{ key: 'النوع', op: 'eq', value: 'كنترول ميكروبروسيسور' }, { key: 'عدد الوقفات', op: 'gte', value: '=stops' }] },
-      { label: 'ميكروبروسيسور', when: "controlType == 'MICROPROCESSOR'", categorySlug: 'control-panels',
-        specs: [{ key: 'النوع', op: 'eq', value: 'كنترول ميكروبروسيسور' }] },
-      { label: 'جيرلس', when: "machineType == 'GEARLESS'", categorySlug: 'control-panels',
-        specs: [{ key: 'النوع', op: 'eq', value: 'كنترول جيرلس' }] },
+      // No "any microprocessor panel" step: it would accept the 8-stop panel
+      // for a 12-stop shaft (R13). Panels without عدد الوقفات stay reachable
+      // only by an admin pick.
+      // Gearless panels are rated by the machine power they drive.
+      { label: 'جيرلس بقدرة كافية للماكينة', when: "machineType == 'GEARLESS'", categorySlug: 'control-panels',
+        specs: [{ key: 'النوع', op: 'eq', value: 'كنترول جيرلس' }, { key: 'قدرة الماكينة', op: 'gte', value: '=requiredKw', unit: 'كيلو وات' }] },
       { label: 'لوحة بعدد وقفات كافٍ', categorySlug: 'control-panels',
         specs: [{ key: 'عدد الوقفات', op: 'gte', value: '=stops' }] },
-      anyIn('control-panels'),
     ],
   },
   {
@@ -192,7 +207,6 @@ export const LINES: LineDef[] = [
         specs: [{ key: 'الاستخدام', op: 'eq', value: 'ماكينات جيرلس' }] },
       { label: 'قطر 10 أو 11 مم', categorySlug: 'steel-wire-ropes', specs: [{ key: 'القطر', op: 'in', value: ['10 مم', '11 مم'] }] },
       { label: 'قطر 8 مم أو أكبر', categorySlug: 'steel-wire-ropes', specs: [{ key: 'القطر', op: 'gte', value: 8, unit: 'مم' }] },
-      anyIn('steel-wire-ropes'),
     ],
   },
   {
