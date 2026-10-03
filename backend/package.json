@@ -34,6 +34,8 @@
     "prisma:seed:cabin-standard": "npx ts-node prisma/seed-cabin-standard-catalog.ts",
     "prisma:seed:cabin-studio": "npx ts-node prisma/seed-cabin-studio.ts",
     "prisma:seed:cabin-library": "npx ts-node prisma/seed-cabin-library.ts",
+    "prisma:seed:bom": "npx ts-node prisma/seed-bom-standard.ts",
+    "bom:offline-check": "npx ts-node prisma/bom-standard-offline-check.ts",
     "prisma:backfill:item-brands": "npx ts-node prisma/backfill-item-brands.ts",
     "prisma:bootstrap:production": "npx ts-node prisma/bootstrap-production.ts",
     "prisma:backfill:item-slugs": "npx ts-node src/scripts/backfill-item-slugs.ts",
