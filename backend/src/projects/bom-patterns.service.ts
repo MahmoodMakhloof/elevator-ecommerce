@@ -5,6 +5,10 @@ import { BomResolverService } from "./bom/bom-resolver.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateBomPatternDto } from "./dto/create-bom-pattern.dto";
 import { BomPattern } from "@prisma/client";
+import { CatalogItem } from "./bom/bom-types";
+
+/** How long the admin coverage/preview screens may reuse one catalogue load. */
+export const ADMIN_CATALOG_TTL_MS = 30_000;
 
 @Injectable()
 export class BomPatternsService {
@@ -12,6 +16,29 @@ export class BomPatternsService {
     private readonly prisma: PrismaService,
     private readonly bomResolver: BomResolverService,
   ) {}
+
+  private catalogCache: { at: number; items: Promise<CatalogItem[]> } | null = null;
+
+  /**
+   * Admin-only catalogue cache (ruling R14): the pattern edit page fires one
+   * preview per alternative on load, each of which would otherwise run a full
+   * loadCatalog(). Used ONLY by coverage()/previewAlternative() — BOM
+   * generation and offer resolution always read the live catalogue.
+   */
+  private cachedCatalog(): Promise<CatalogItem[]> {
+    const now = Date.now();
+    if (this.catalogCache && now - this.catalogCache.at < ADMIN_CATALOG_TTL_MS) {
+      return this.catalogCache.items;
+    }
+    const items = this.bomResolver.loadCatalog();
+    const entry = { at: now, items };
+    this.catalogCache = entry;
+    // A failed load must not be served from cache for the next 30 s.
+    items.catch(() => {
+      if (this.catalogCache === entry) this.catalogCache = null;
+    });
+    return items;
+  }
 
   private alternativesOf(item: { alternatives?: unknown }) {
     try {
@@ -34,7 +61,7 @@ export class BomPatternsService {
         isActive: patternData.isActive ?? true,
         priority: patternData.priority ?? 0,
         ...(patternData.coverageExclusions !== undefined && {
-          coverageExclusions: patternData.coverageExclusions as any,
+          coverageExclusions: normalizeExclusions(patternData.coverageExclusions) as any,
         }),
         items:
           items && items.length
@@ -126,7 +153,7 @@ export class BomPatternsService {
               ? patternData.priority
               : existing.priority,
           ...(patternData.coverageExclusions !== undefined && {
-            coverageExclusions: patternData.coverageExclusions as any,
+            coverageExclusions: normalizeExclusions(patternData.coverageExclusions) as any,
           }),
         },
       });
@@ -192,7 +219,7 @@ export class BomPatternsService {
     const id = patternId || (await this.defaultPatternId());
     const pattern = await this.findOne(id);
     const [catalog, categories] = await Promise.all([
-      this.bomResolver.loadCatalog(),
+      this.cachedCatalog(),
       this.prisma.category.findMany({ select: { id: true, name: true, nameAr: true, parentId: true } }),
     ]);
     return computeCoverage({ pattern: pattern as any, catalog, categories });
@@ -214,7 +241,7 @@ export class BomPatternsService {
     } catch (err) {
       throw new BadRequestException((err as Error).message);
     }
-    const matched = itemsForAlternative(alt, null, await this.bomResolver.loadCatalog());
+    const matched = itemsForAlternative(alt, null, await this.cachedCatalog());
     return {
       matchCount: matched.length,
       suppliedCount: matched.filter((m) => m.minSupplierPrice !== null).length,

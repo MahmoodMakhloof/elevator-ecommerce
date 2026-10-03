@@ -866,6 +866,26 @@ describe('ProjectsService', () => {
       );
     });
 
+    it('writes the awarded alternative back to its BOM line, skipping lines already on it', async () => {
+      arrangeAccept(
+        confirmedProject({
+          bomItems: [
+            { id: 'bom-door', itemId: 'item-door' }, // already the awarded item
+            { id: 'bom-machine', itemId: 'item-machine-generation-pick' }, // alternative won
+          ],
+        }),
+        offerRow(),
+      );
+
+      await service.acceptOffer('proj-1', 'user-1');
+
+      expect(prisma.billOfMaterialItem.update).toHaveBeenCalledTimes(1);
+      expect(prisma.billOfMaterialItem.update).toHaveBeenCalledWith({
+        where: { id: 'bom-machine' },
+        data: { itemId: 'item-machine' },
+      });
+    });
+
     it('composite offer: creates one order per supplier with per-group commissions', async () => {
       const offer = offerRow({
         supplierId: null,
@@ -1342,6 +1362,35 @@ describe('ProjectsService', () => {
         const res = await priced.getMatchingItems('proj-1', 'user-1');
         expect(res.matchingItems[0].finalPrice).toBe(0);
       });
+    });
+  });
+  // ---------------- updateBomItem pinning ----------------
+
+  describe('updateBomItem customerPinned', () => {
+    beforeEach(() => {
+      prisma.project.findFirst.mockResolvedValue({ ...projectRow(), _count: { projectOrders: 0 } });
+      prisma.billOfMaterialItem.findFirst.mockResolvedValue({
+        id: 'bom-1', projectId: 'proj-1', itemId: 'item-A', customerPinned: false,
+      });
+      prisma.item.findUnique.mockResolvedValue({ id: 'item-B', category: { name: 'MACHINE' } });
+      prisma.projectOrder.count.mockResolvedValue(0);
+      prisma.projectQuote.updateMany.mockResolvedValue({ count: 0 });
+      prisma.project.update.mockResolvedValue(projectRow());
+      prisma.billOfMaterialItem.update.mockResolvedValue({ id: 'bom-1', projectId: 'proj-1', itemId: 'item-A' });
+    });
+
+    const updateData = () => prisma.billOfMaterialItem.update.mock.calls[0][0].data;
+
+    it('does not pin when the itemId echoes the current item (quantity-only edit)', async () => {
+      await service.updateBomItem('proj-1', 'user-1', 'bom-1', { itemId: 'item-A', quantity: 3 } as any);
+      expect(updateData()).toEqual({ quantity: 3 });
+      expect(updateData()).not.toHaveProperty('customerPinned');
+      expect(prisma.item.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('pins when the customer swaps to a different item', async () => {
+      await service.updateBomItem('proj-1', 'user-1', 'bom-1', { itemId: 'item-B' } as any);
+      expect(updateData()).toEqual({ itemId: 'item-B', customerPinned: true });
     });
   });
 });

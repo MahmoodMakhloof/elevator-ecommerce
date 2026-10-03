@@ -400,8 +400,12 @@ export class ProjectsService {
       throw new NotFoundException("BOM item not found");
     }
 
-    // If itemId is being updated, resolve the opaque token and validate it exists
-    const newItemId = dto.itemId ? resolveItemRef(projectId, dto.itemId) : undefined;
+    // If itemId is being updated, resolve the opaque token and validate it exists.
+    // Only a real swap (different item) pins the line: a quantity-only edit
+    // that echoes the current token must leave the availability pick free.
+    const resolvedItemId = dto.itemId ? resolveItemRef(projectId, dto.itemId) : undefined;
+    const newItemId =
+      resolvedItemId && resolvedItemId !== bomItem.itemId ? resolvedItemId : undefined;
     if (newItemId) {
       const item = await this.prisma.item.findUnique({
         where: { id: newItemId },
@@ -1251,6 +1255,22 @@ export class ProjectsService {
             },
           });
           createdOrders.push(projectOrder);
+        }
+
+        // The BOM line's itemId is "the current pick" (spec §1): write back
+        // the alternative actually awarded, so the revealed BOM and the
+        // supplier's view match the ProjectOrder lines. Skipped when the
+        // generation-time pick already is the awarded item.
+        const currentPick = new Map(
+          project.bomItems.map((b) => [b.id, b.itemId] as const)
+        );
+        for (const item of offer.items) {
+          if (!item.bomItemId || !item.itemId) continue;
+          if (currentPick.get(item.bomItemId) === item.itemId) continue;
+          await tx.billOfMaterialItem.update({
+            where: { id: item.bomItemId },
+            data: { itemId: item.itemId },
+          });
         }
 
         // Reserve stock for every project-order line so the supplier cannot

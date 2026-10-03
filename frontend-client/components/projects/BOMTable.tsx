@@ -100,7 +100,16 @@ export function BOMTable({
 
     setLoading(itemId);
     try {
-      await apiClient.updateBomItem(projectId, itemId, editForm);
+      // Only send itemId on a real swap: the backend pins the line
+      // (customerPinned) whenever the item changes, so echoing the current
+      // item on a quantity-only edit must not look like a choice.
+      const original = items.find((i) => i.id === itemId);
+      const { itemId: pickedItemId, ...rest } = editForm;
+      const payload =
+        pickedItemId && pickedItemId !== (original?.itemId || "")
+          ? editForm
+          : rest;
+      await apiClient.updateBomItem(projectId, itemId, payload);
       toast({
         title: t.common.success,
         description: t.projectDetails.bomTable.updateSuccess,

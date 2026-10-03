@@ -204,6 +204,12 @@ export class TradersProjectsService {
     if (!offer) return null;
     return {
       ...offer,
+      // The line's BOM row carries Montra's alternative candidate list and the
+      // customer's pin flag — never shown to suppliers.
+      items: (offer.items ?? []).map((i: any) => ({
+        ...i,
+        bomItem: stripBomInternals(i.bomItem),
+      })),
       totalPrice: offer.items.reduce(
         (sum: number, i: any) => sum + (i.totalPrice || 0),
         0,

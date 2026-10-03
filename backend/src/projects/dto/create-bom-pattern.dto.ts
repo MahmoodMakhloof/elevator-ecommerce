@@ -12,25 +12,19 @@ import {
 import { Type } from "class-transformer";
 import { ToBoolean } from "../../common/decorators/to-boolean.decorator";
 
-// Define enum values for validation
-export const BOM_CATEGORIES = {
-  DOOR: "DOOR",
-  MACHINE: "MACHINE",
-  CONTROLLER: "CONTROLLER",
-  RAIL: "RAIL",
-  CABLE: "CABLE",
-  ACCESSORY: "ACCESSORY",
-} as const;
+import {
+  BOMCategory as PrismaBOMCategory,
+  BOMUnit as PrismaBOMUnit,
+} from "@prisma/client";
 
-export const BOM_UNITS = {
-  PCS: "PCS",
-  SET: "SET",
-  M: "M",
-  KG: "KG",
-} as const;
+// Derived from the Prisma enums so the DTO can never drift from the schema
+// (a hand-written copy once missed SAFETY/ELECTRICAL/CABIN_FIXTURES and every
+// save of the seeded Montra Standard pattern returned 400).
+export const BOM_CATEGORIES = PrismaBOMCategory;
+export const BOM_UNITS = PrismaBOMUnit;
 
-export type BOMCategory = typeof BOM_CATEGORIES[keyof typeof BOM_CATEGORIES];
-export type BOMUnit = typeof BOM_UNITS[keyof typeof BOM_UNITS];
+export type BOMCategory = PrismaBOMCategory;
+export type BOMUnit = PrismaBOMUnit;
 
 export class CreateBomPatternItemDto {
   @ApiProperty({

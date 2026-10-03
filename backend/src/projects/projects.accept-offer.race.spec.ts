@@ -28,6 +28,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       bomItems: [
         {
           id: "bom-1",
+          itemId: "item-1",
           item: { id: "item-1", name: "Motor" },
           quantity: 2,
         },
@@ -153,7 +154,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       bomConfirmedAt: new Date(),
       status: "BOM_CONFIRMED",
       projectOrders: [],
-      bomItems: [{ id: "bom-1", item: { id: "item-1", name: "Motor" }, quantity: 2 }],
+      bomItems: [{ id: "bom-1", itemId: "item-1", item: { id: "item-1", name: "Motor" }, quantity: 2 }],
     });
 
     const res2 = await service.acceptOffer("proj-2", "installer-1");

@@ -131,7 +131,7 @@ describe('BOM alternatives (e2e)', () => {
   it('confirm-bom early exit returns no raw BOM rows', async () => {
     const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
     await prisma.project.update({ where: { id: created.body.id }, data: { bomConfirmedAt: new Date() } });
-    const res = await http().post(`${P}/projects/${created.body.id}/confirm-bom`).set(auth(customer));
+    const res = await http().post(`${P}/projects/${created.body.id}/confirm-bom`).set(auth(customer)).expect(201);
     expect(res.body).not.toHaveProperty('bomItems');
   });
 
@@ -171,6 +171,31 @@ describe('BOM alternatives (e2e)', () => {
     expect(after.customerPinned).toBe(true);
   });
 
+  it('a quantity-only edit echoing the current item token does not pin the line', async () => {
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    const detail = await http().get(`${P}/projects/${created.body.id}`).set(auth(customer)).expect(200);
+    const line = detail.body.bomItems[0];
+    expect(line.itemId).toBeTruthy(); // the opaque token the storefront echoes back
+    await http()
+      .put(`${P}/projects/${created.body.id}/bom-items/${line.id}`)
+      .set(auth(customer))
+      .send({ itemId: line.itemId, quantity: 2 })
+      .expect(200);
+    const after = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
+    expect(after.quantity).toBe(2);
+    expect(after.customerPinned).toBe(false);
+
+    // A real swap to a different item still pins.
+    await http()
+      .put(`${P}/projects/${created.body.id}/bom-items/${line.id}`)
+      .set(auth(customer))
+      .send({ itemId: italian7.id, quantity: 2 })
+      .expect(200);
+    const swapped = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
+    expect(swapped.itemId).toBe(italian7.id);
+    expect(swapped.customerPinned).toBe(true);
+  });
+
   describe('offers', () => {
     // Confirming the BOM generates offers internally; the admin-only route
     // returns them as a bare array (same path as bom-privacy.e2e-spec.ts).
@@ -189,6 +214,39 @@ describe('BOM alternatives (e2e)', () => {
       expect(offers).toHaveLength(1);
       expect(offers[0].type).toBe('SINGLE');
       expect(offers[0].items[0].itemId).toBe(turkish10.id);
+    });
+
+    it('accepting writes the awarded alternative back to the BOM line; the supplier never sees BOM internals', async () => {
+      await prisma.supplierListing.deleteMany({});
+      // Nobody stocks anything at generation → the line keeps italian10.
+      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+      const projectId = created.body.id;
+      const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId } });
+      expect(line.itemId).toBe(italian10.id);
+
+      // Only the alternative is stocked by offer time.
+      await createListing(prisma, { itemId: turkish10.id, supplierId: await traderProfileId(trader2), stock: 5, supplierPrice: 90000 });
+      const offers = await confirmAndOffers(projectId);
+      expect(offers[0].items[0].itemId).toBe(turkish10.id);
+
+      await http()
+        .post(`${P}/admin/projects/${projectId}/quote`)
+        .set(auth(admin))
+        .send({ offerId: offers[0].id, customerPrice: Number(offers[0].supplierTotalPrice) * 1.3, deliveryDays: 10 })
+        .expect(201);
+      await http().post(`${P}/projects/${projectId}/accept-offer`).set(auth(customer)).expect(201);
+
+      const after = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
+      expect(after.itemId).toBe(turkish10.id);
+
+      const traderView = await http()
+        .get(`${P}/traders/projects/my-projects/${projectId}`)
+        .set(auth(trader2))
+        .expect(200);
+      expect(traderView.body.acceptedOffer.items[0].bomItem.itemId).toBe(turkish10.id);
+      const json = JSON.stringify(traderView.body);
+      expect(json).not.toContain('candidateItemIds');
+      expect(json).not.toContain('customerPinned');
     });
 
     it('per supplier, the earlier candidate wins over a cheaper later one', async () => {
@@ -239,8 +297,12 @@ describe('BOM alternatives (e2e)', () => {
     });
 
     it('exclusions persist and remove the group from uncovered', async () => {
-      const doors = await prisma.category.findFirstOrThrow({ where: { slug: 'doors-cov' } });
-      const cat = doors.id;
+      // Self-contained: its own uncovered category, independent of test order.
+      const own = await createCategory(prisma, { slug: 'exclusions-cov' });
+      await createItem(prisma, { categoryId: own.id, name: 'Uncovered exclusion item' });
+      const cat = own.id;
+      const before = await http().get(`${P}/bom-patterns/coverage`).set(auth(admin)).expect(200);
+      expect(before.body.uncovered.find((g: any) => g.categoryId === cat)).toBeDefined();
       const res = await http()
         .put(`${P}/bom-patterns/${patternId}/exclusions`)
         .set(auth(admin))
@@ -309,5 +371,22 @@ describe('BOM alternatives (e2e)', () => {
     const after = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
     const strip = (x: any) => x.items.map(({ id, patternId, createdAt, updatedAt, ...rest }: any) => rest);
     expect(strip(after)).toEqual(strip(before));
+  });
+  it('PATCH accepts SAFETY / ELECTRICAL / CABIN_FIXTURES lines (seeded pattern categories)', async () => {
+    const res = await http().post(`${P}/bom-patterns`).set(auth(admin)).send({
+      name: 'Seeded-like pattern',
+      isActive: false,
+      items: [],
+    }).expect(201);
+    const line = (bomCategory: string, productRole: string) => ({
+      label: productRole, bomCategory, productRole, quantityFormula: '1', unit: 'SET',
+      alternatives: [{ label: 'any', categoryId: machines.id, specs: [] }],
+    });
+    await http().patch(`${P}/bom-patterns/${res.body.id}`).set(auth(admin)).send({
+      name: 'Seeded-like pattern',
+      items: [line('SAFETY', 'governor'), line('ELECTRICAL', 'inverter'), line('CABIN_FIXTURES', 'cop')],
+    }).expect(200);
+    const after = (await http().get(`${P}/bom-patterns/${res.body.id}`).set(auth(admin)).expect(200)).body;
+    expect(after.items.map((i: any) => i.bomCategory).sort()).toEqual(['CABIN_FIXTURES', 'ELECTRICAL', 'SAFETY']);
   });
 });

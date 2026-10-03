@@ -22,14 +22,14 @@ export class CreateBomItemDto {
   @Min(1)
   quantity: number;
 
-  @ApiProperty({ enum: ["PCS", "SET", "M", "KG"] })
-  @IsEnum(["PCS", "SET", "M", "KG"])
+  @ApiProperty({ enum: Object.values(BOMUnit) })
+  @IsEnum(BOMUnit)
   unit: BOMUnit;
 
   // Legacy fields - kept for backward compatibility but optional
-  @ApiPropertyOptional({ enum: ["DOOR", "MACHINE", "CONTROLLER", "RAIL", "CABLE", "ACCESSORY"] })
+  @ApiPropertyOptional({ enum: Object.values(BOMCategory) })
   @IsOptional()
-  @IsEnum(["DOOR", "MACHINE", "CONTROLLER", "RAIL", "CABLE", "ACCESSORY"])
+  @IsEnum(BOMCategory)
   category?: BOMCategory;
 
   @ApiPropertyOptional({ example: "Landing Door" })
@@ -60,15 +60,15 @@ export class UpdateBomItemDto {
   @Min(1)
   quantity?: number;
 
-  @ApiPropertyOptional({ enum: ["PCS", "SET", "M", "KG"] })
+  @ApiPropertyOptional({ enum: Object.values(BOMUnit) })
   @IsOptional()
-  @IsEnum(["PCS", "SET", "M", "KG"])
+  @IsEnum(BOMUnit)
   unit?: BOMUnit;
 
   // Legacy fields - kept for backward compatibility
-  @ApiPropertyOptional({ enum: ["DOOR", "MACHINE", "CONTROLLER", "RAIL", "CABLE", "ACCESSORY"] })
+  @ApiPropertyOptional({ enum: Object.values(BOMCategory) })
   @IsOptional()
-  @IsEnum(["DOOR", "MACHINE", "CONTROLLER", "RAIL", "CABLE", "ACCESSORY"])
+  @IsEnum(BOMCategory)
   category?: BOMCategory;
 
   @ApiPropertyOptional({ example: "Landing Door" })
