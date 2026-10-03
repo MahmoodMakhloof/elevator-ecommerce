@@ -26,6 +26,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   const marketplaceLinks = [
     { label: t.nav.items, href: "/items" },
     { label: t.nav.categories, href: "/categories" },
+    { label: locale === "ar" ? "الماركات" : "Brands", href: "/brands" },
     { label: locale === "ar" ? "استوديو الكبائن" : "Cabin Studio", href: "/studio" },
     { label: t.nav.projects, href: "/projects" },
   ];

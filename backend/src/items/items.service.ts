@@ -90,6 +90,8 @@ export class ItemsService {
         slug,
         description: dto.description,
         descriptionAr: dto.descriptionAr,
+        seoTitle: dto.seoTitle || null,
+        seoDescription: dto.seoDescription || null,
         categoryId: dto.categoryId,
         brand: dto.brand,
         brandId: dto.brandId ?? null,
@@ -203,6 +205,11 @@ export class ItemsService {
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.descriptionAr !== undefined && {
           descriptionAr: dto.descriptionAr,
+        }),
+        // An empty string clears the override back to the derived snippet.
+        ...(dto.seoTitle !== undefined && { seoTitle: dto.seoTitle || null }),
+        ...(dto.seoDescription !== undefined && {
+          seoDescription: dto.seoDescription || null,
         }),
         ...(dto.categoryId && { categoryId: dto.categoryId }),
         ...(dto.brand !== undefined && { brand: dto.brand }),

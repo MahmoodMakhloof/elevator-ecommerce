@@ -10,7 +10,10 @@ export class BrandsService {
   async create(dto: CreateBrandDto) {
     await this.assertNameFree(dto.name);
     const slug = await this.ensureUniqueSlug(dto.slug || this.generateSlug(dto.name));
-    return this.prisma.brand.create({ data: { ...dto, slug } });
+    const { faq, ...rest } = dto;
+    return this.prisma.brand.create({
+      data: { ...rest, slug, ...(faq !== undefined && { faq: faq.map(({ q, a }) => ({ q, a })) }) },
+    });
   }
 
   async findAll(includeInactive = false) {
@@ -19,6 +22,32 @@ export class BrandsService {
       include: { _count: { select: { items: true } } },
       orderBy: [{ order: 'asc' }, { name: 'asc' }],
     });
+  }
+
+  /**
+   * Public brand list for the storefront: active brands that still have at
+   * least one product a customer can see, each with that visible count. The
+   * admin list above counts hidden products too, which would advertise brand
+   * pages with nothing on them.
+   */
+  async findPublic() {
+    const brands = await this.prisma.brand.findMany({
+      where: { isActive: true, items: { some: { isActive: true } } },
+      include: { _count: { select: { items: { where: { isActive: true } } } } },
+      orderBy: [{ order: 'asc' }, { name: 'asc' }],
+    });
+    return brands.map(({ _count, ...brand }) => ({ ...brand, productCount: _count.items }));
+  }
+
+  /** Brand landing page lookup. Inactive or empty brands 404 like a missing one. */
+  async findPublicBySlug(slug: string) {
+    const brand = await this.prisma.brand.findFirst({
+      where: { slug, isActive: true },
+      include: { _count: { select: { items: { where: { isActive: true } } } } },
+    });
+    if (!brand || brand._count.items === 0) throw new NotFoundException('Brand not found');
+    const { _count, ...rest } = brand;
+    return { ...rest, productCount: _count.items };
   }
 
   async findOne(id: string) {
@@ -36,7 +65,11 @@ export class BrandsService {
 
     if (dto.name && dto.name !== brand.name) await this.assertNameFree(dto.name, id);
 
-    const data: Record<string, unknown> = { ...dto };
+    const { faq, ...rest } = dto;
+    const data: Record<string, unknown> = {
+      ...rest,
+      ...(faq !== undefined && { faq: faq.map(({ q, a }) => ({ q, a })) }),
+    };
     if (dto.slug && dto.slug !== brand.slug) {
       data.slug = await this.ensureUniqueSlug(dto.slug, id);
     } else if (!dto.slug && dto.name && dto.name !== brand.name) {

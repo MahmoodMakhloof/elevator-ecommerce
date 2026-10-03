@@ -11,6 +11,7 @@ import {
   IsNumber,
   Min,
   MinLength,
+  MaxLength,
   ArrayMinSize,
   ValidateNested,
   ValidateIf,
@@ -36,6 +37,21 @@ export class CreateItemDto {
   @IsOptional()
   @IsString()
   descriptionAr?: string;
+
+  @ApiPropertyOptional({
+    example: 'سعر ماكينة مصعد مونتناري 10 حصان سرعتين | مونترا',
+    description: 'Search-result title. Empty = derived from the name.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  seoTitle?: string;
+
+  @ApiPropertyOptional({ description: 'Search-result description. Empty = derived from the name.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  seoDescription?: string;
 
   @ApiProperty({ example: 'category-uuid-here' })
   @IsString()

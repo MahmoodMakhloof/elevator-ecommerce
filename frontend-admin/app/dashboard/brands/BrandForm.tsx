@@ -24,6 +24,11 @@ const brandSchema = z.object({
   slug: z.string().optional(),
   description: z.string().optional(),
   descriptionAr: z.string().optional(),
+  seoTitle: z.string().max(255).optional(),
+  seoDescription: z.string().max(500).optional(),
+  /** Comma-separated in the form, an array on the wire. */
+  aliases: z.string().optional(),
+  country: z.string().optional(),
   // Registered with valueAsNumber, so this stays a plain number schema —
   // z.coerce would widen the resolver's input type to unknown.
   order: z.number().int().min(0).optional(),
@@ -76,6 +81,10 @@ export function BrandForm({ brand }: Props) {
       slug: brand?.slug ?? "",
       description: brand?.description ?? "",
       descriptionAr: brand?.descriptionAr ?? "",
+      seoTitle: brand?.seoTitle ?? "",
+      seoDescription: brand?.seoDescription ?? "",
+      aliases: (brand?.aliases ?? []).join("، "),
+      country: brand?.country ?? "",
       order: brand?.order ?? 0,
       isActive: brand?.isActive ?? true,
     },
@@ -129,6 +138,14 @@ export function BrandForm({ brand }: Props) {
         slug: data.slug || undefined,
         description: data.description || undefined,
         descriptionAr: data.descriptionAr || undefined,
+        // Always sent so an edit can clear them.
+        seoTitle: data.seoTitle?.trim() ?? "",
+        seoDescription: data.seoDescription?.trim() ?? "",
+        aliases: (data.aliases ?? "")
+          .split(/[,،]/)
+          .map((a) => a.trim())
+          .filter(Boolean),
+        country: data.country?.trim() || undefined,
         order: data.order ?? 0,
         isActive: data.isActive ?? true,
         logo: logo ?? undefined,
@@ -195,7 +212,43 @@ export function BrandForm({ brand }: Props) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
-              <Textarea id="descriptionAr" dir="rtl" {...register("descriptionAr")} />
+              <Textarea id="descriptionAr" dir="rtl" rows={8} {...register("descriptionAr")} />
+              <p className="text-xs text-muted-foreground">
+                يظهر في صفحة الماركة. افصل بين الفقرات بسطر فاضي — الفقرة الأولى تظهر أعلى الصفحة.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4 rounded-lg border p-4">
+            <div>
+              <h3 className="font-semibold">صفحة الماركة في جوجل</h3>
+              <p className="text-sm text-muted-foreground">
+                اتركهم فاضيين ليتولّد العنوان والوصف تلقائيًا.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="seoTitle">عنوان SEO</Label>
+              <Input id="seoTitle" dir="rtl" maxLength={255} {...register("seoTitle")} />
+              <p className={`text-xs ${(watch("seoTitle") ?? "").length > 60 ? "text-destructive" : "text-muted-foreground"}`}>
+                {(watch("seoTitle") ?? "").length} / 60 حرف
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="seoDescription">وصف SEO</Label>
+              <Textarea id="seoDescription" dir="rtl" rows={2} maxLength={500} {...register("seoDescription")} />
+              <p className={`text-xs ${(watch("seoDescription") ?? "").length > 160 ? "text-destructive" : "text-muted-foreground"}`}>
+                {(watch("seoDescription") ?? "").length} / 160 حرف
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="aliases">طرق كتابة أخرى يبحث بها العملاء</Label>
+                <Input id="aliases" dir="rtl" placeholder="مونتنارى، مونتانارى" {...register("aliases")} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="country">بلد المنشأ (بالإنجليزية)</Label>
+                <Input id="country" dir="ltr" placeholder="Italy" {...register("country")} />
+              </div>
             </div>
           </div>
 
