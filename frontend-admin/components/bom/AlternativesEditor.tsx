@@ -73,6 +73,21 @@ function Preview({ alt }: { alt: BomAlternative }) {
   );
 }
 
+/**
+ * Prepares alternatives for saving: drops alternatives without a category
+ * (counted so the page can warn) and spec rows whose key is blank (a half-typed
+ * row would otherwise fail the whole save with "اسم المواصفة مطلوب").
+ */
+export function cleanAlternatives(alts: BomAlternative[]): { alternatives: BomAlternative[]; droppedNoCategory: number } {
+  const kept = alts.filter((a) => a.categoryId);
+  return {
+    droppedNoCategory: alts.length - kept.length,
+    alternatives: kept.map((a) =>
+      a.specs ? { ...a, specs: a.specs.filter((c) => (c.key ?? "").trim()) } : a,
+    ),
+  };
+}
+
 export function AlternativesEditor({
   value,
   onChange,

@@ -9,6 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { AlertTriangle, EyeOff, Undo2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -19,6 +29,7 @@ export default function BomCoveragePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const exclusionsRef = useRef<{ categoryIds: string[]; itemIds: string[] }>({ categoryIds: [], itemIds: [] });
   const savingRef = useRef(false);
   const lastPatternRef = useRef<string | undefined>(undefined);
@@ -134,7 +145,7 @@ export default function BomCoveragePage() {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">منتجات غير مغطاة ({report.totals.uncovered})</CardTitle>
               {(report.exclusions.categoryIds.length > 0 || report.exclusions.itemIds.length > 0) && (
-                <Button size="sm" variant="ghost" className="gap-1" disabled={saving} onClick={clearExclusions}>
+                <Button size="sm" variant="ghost" className="gap-1" disabled={saving} onClick={() => setConfirmingClear(true)}>
                   <Undo2 className="h-4 w-4" /> إلغاء كل الاستثناءات
                 </Button>
               )}
@@ -165,6 +176,27 @@ export default function BomCoveragePage() {
           </Card>
         </>
       )}
+      <AlertDialog open={confirmingClear} onOpenChange={setConfirmingClear}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>إلغاء كل الاستثناءات؟</AlertDialogTitle>
+            <AlertDialogDescription>
+              {report
+                ? `هيرجع ${report.exclusions.categoryIds.length} قسم و${report.exclusions.itemIds.length} منتج لقائمة المنتجات غير المغطاة.`
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>رجوع</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => clearExclusions()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              إلغاء الاستثناءات
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

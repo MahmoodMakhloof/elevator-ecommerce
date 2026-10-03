@@ -6,7 +6,7 @@ import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import type { BOMCategory, BOMUnit, BomAlternative, BomPattern, BomPatternItem } from "@/lib/types";
 import { arabicLabel } from "@/lib/i18n";
-import { AlternativesEditor, type CategoryOption } from "@/components/bom/AlternativesEditor";
+import { AlternativesEditor, type CategoryOption, cleanAlternatives } from "@/components/bom/AlternativesEditor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -365,9 +365,12 @@ export default function EditBomPatternPage() {
     }
     setSaving(true);
     try {
+      let droppedAlternatives = 0;
       const mappedItems = patternItems
         .filter((i) => i.productRole.trim())
         .map((i, idx) => {
+          const cleaned = cleanAlternatives(i.alternatives);
+          droppedAlternatives += cleaned.droppedNoCategory;
           const itemSelectionRules = i.selectionRules
             .filter((rule) => rule.itemId)
             .map((rule) => {
@@ -389,7 +392,7 @@ export default function EditBomPatternPage() {
             sortOrder: idx,
             requiredAttributes: i.requiredAttributes,
             attributesFormula: i.attributesFormula ?? undefined,
-            alternatives: i.alternatives.filter((a) => a.categoryId),
+            alternatives: cleaned.alternatives,
             productRole: i.productRole.trim(),
             quantityFormula: i.quantityFormula || "1",
             unit: i.unit!,
@@ -411,6 +414,9 @@ export default function EditBomPatternPage() {
         items: mappedItems,
       });
       toast.success("تم تحديث قالب قائمة المواد");
+      if (droppedAlternatives > 0) {
+        toast(`تم تجاهل ${droppedAlternatives} بديل بدون قسم`, { icon: "⚠" });
+      }
       router.push("/dashboard/bom-patterns");
     } catch (error: unknown) {
       if (error instanceof Error && error.message === "صيغة JSON غير صالحة") return;
