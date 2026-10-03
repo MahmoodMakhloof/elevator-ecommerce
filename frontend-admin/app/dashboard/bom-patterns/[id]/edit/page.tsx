@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
-import type { BOMCategory, BOMUnit, BomPattern } from "@/lib/types";
+import type { BOMCategory, BOMUnit, BomAlternative, BomPattern } from "@/lib/types";
+import { arabicLabel } from "@/lib/i18n";
+import { AlternativesEditor, type CategoryOption } from "@/components/bom/AlternativesEditor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,6 +42,17 @@ const FormulaInput = ({
     "speedMps",
     "buildingsCount",
     "floorsPerBuilding",
+    "doorWidthCm",
+    "floorHeightM",
+    "pitDepthM",
+    "overheadM",
+    "travelM",
+    "shaftM",
+    "requiredHp",
+    "requiredKw",
+    "machineType",
+    "doorType",
+    "controlType",
   ];
 
   const escapeHtml = (unsafe: string) =>
@@ -83,13 +96,16 @@ const FormulaInput = ({
   );
 };
 
-const bomCategories: { value: BOMCategory; label: string }[] = [
-  { value: "DOOR", label: "باب" },
-  { value: "MACHINE", label: "ماكينة" },
-  { value: "CONTROLLER", label: "لوحة تحكم" },
-  { value: "RAIL", label: "دليل حركة" },
-  { value: "CABLE", label: "كابل" },
-  { value: "ACCESSORY", label: "ملحق" },
+const BOM_CATEGORY_VALUES: BOMCategory[] = [
+  "DOOR",
+  "MACHINE",
+  "CONTROLLER",
+  "RAIL",
+  "CABLE",
+  "ACCESSORY",
+  "SAFETY",
+  "ELECTRICAL",
+  "CABIN_FIXTURES",
 ];
 
 const units: { value: BOMUnit; label: string }[] = [
@@ -98,6 +114,8 @@ const units: { value: BOMUnit; label: string }[] = [
   { value: "M", label: "متر" },
   { value: "KG", label: "كجم" },
 ];
+
+type CategoryNode = { id: string; name: string; nameAr?: string | null; children?: CategoryNode[] };
 
 type ConditionRow = { field: string; value: string };
 
@@ -115,6 +133,12 @@ type PatternItemForm = {
   quantityFormula: string;
   unit?: BOMUnit;
   selectionRules: SelectionRule[];
+  bomCategory: BOMCategory;
+  categoryId?: string | null;
+  sortOrder?: number;
+  requiredAttributes?: Record<string, unknown>;
+  attributesFormula?: Record<string, unknown> | null;
+  alternatives: BomAlternative[];
 };
 
 export default function EditBomPatternPage() {
@@ -132,6 +156,27 @@ export default function EditBomPatternPage() {
   const [priority, setPriority] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [patternItems, setPatternItems] = useState<PatternItemForm[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([]);
+  const [brandOptions, setBrandOptions] = useState<Array<{ id: string; name: string; nameAr?: string | null }>>([]);
+
+  useEffect(() => {
+    // GET /categories returns active roots, each with its active `children`.
+    apiClient
+      .getCategories(true)
+      .then((cats: CategoryNode[]) => {
+        const flat: CategoryOption[] = [];
+        for (const c of cats ?? []) {
+          flat.push({ id: c.id, label: c.nameAr || c.name });
+          for (const ch of c.children ?? []) flat.push({ id: ch.id, label: `— ${ch.nameAr || ch.name}` });
+        }
+        setCategoryOptions(flat);
+      })
+      .catch(() => toast.error("تعذر تحميل الأقسام"));
+    apiClient
+      .getBrands()
+      .then((b) => setBrandOptions(b ?? []))
+      .catch(() => toast.error("تعذر تحميل الماركات"));
+  }, []);
 
   useEffect(() => {
     loadItems();
@@ -165,6 +210,12 @@ export default function EditBomPatternPage() {
           productRole: it.productRole,
           quantityFormula: it.quantityFormula || "",
           unit: it.unit,
+          bomCategory: it.bomCategory,
+          categoryId: it.categoryId ?? null,
+          sortOrder: it.sortOrder ?? idx,
+          requiredAttributes: it.requiredAttributes,
+          attributesFormula: it.attributesFormula ?? null,
+          alternatives: it.alternatives ?? [],
           selectionRules: (it.itemSelectionRules || []).map(
             (rule: any, ruleIdx: number) => {
               const conditions: ConditionRow[] = [];
@@ -205,6 +256,8 @@ export default function EditBomPatternPage() {
         quantityFormula: "stops * elevatorsCount",
         unit: "PCS",
         selectionRules: [],
+        bomCategory: "ACCESSORY",
+        alternatives: [],
       },
     ]);
   };
@@ -304,7 +357,7 @@ export default function EditBomPatternPage() {
     try {
       const mappedItems = patternItems
         .filter((i) => i.productRole.trim())
-        .map((i) => {
+        .map((i, idx) => {
           const itemSelectionRules = i.selectionRules
             .filter((rule) => rule.itemId)
             .map((rule) => {
@@ -321,7 +374,12 @@ export default function EditBomPatternPage() {
 
           return {
             label: i.label.trim() || undefined,
-            bomCategory: "ACCESSORY" as BOMCategory,
+            bomCategory: i.bomCategory,
+            categoryId: i.categoryId ?? undefined,
+            sortOrder: i.sortOrder ?? idx,
+            requiredAttributes: i.requiredAttributes,
+            attributesFormula: i.attributesFormula ?? undefined,
+            alternatives: i.alternatives.filter((a) => a.categoryId),
             productRole: i.productRole.trim(),
             quantityFormula: i.quantityFormula || "1",
             unit: i.unit!,
@@ -491,6 +549,29 @@ export default function EditBomPatternPage() {
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-2">
+                  <Label>فئة قائمة المواد</Label>
+                  <Select
+                    value={item.bomCategory}
+                    onValueChange={(value: BOMCategory) =>
+                      updatePatternItem(index, { bomCategory: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {BOM_CATEGORY_VALUES.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {arabicLabel(value)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-2">
                   <Label>معادلة الكمية</Label>
                   <FormulaInput
                     value={item.quantityFormula}
@@ -524,6 +605,13 @@ export default function EditBomPatternPage() {
                   </Select>
                 </div>
               </div>
+
+              <AlternativesEditor
+                value={item.alternatives}
+                onChange={(v) => updatePatternItem(index, { alternatives: v })}
+                categories={categoryOptions}
+                brands={brandOptions}
+              />
 
               {/* Item Selection Rules */}
               <div className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4">

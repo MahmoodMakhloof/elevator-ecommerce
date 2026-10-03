@@ -90,7 +90,9 @@ export class BomPatternsService {
     const pattern = await this.prisma.bomPattern.findUnique({
       where: { id },
       include: {
-        items: true,
+        // PATCH recreates lines with fresh uuids, so without an explicit order
+        // the editor would reload them shuffled (InnoDB returns PK order).
+        items: { orderBy: { sortOrder: "asc" } },
       },
     });
     if (!pattern) {

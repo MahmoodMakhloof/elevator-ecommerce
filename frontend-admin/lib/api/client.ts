@@ -4,6 +4,9 @@ import {
   AdminProjectOffer,
   AdminProjectQuote,
   ApiError,
+  BomAlternative,
+  BomCoverageReport,
+  BomPatternItem,
   Brand,
   BulkItemAction,
   BulkItemsResult,
@@ -1041,14 +1044,9 @@ class ApiClient {
     description?: string;
     isActive?: boolean;
     priority?: number;
-    items?: Array<{
-      bomCategory: string;
-      productRole: string;
-      quantityFormula: string;
-      unit: string;
-      requiredAttributes?: Record<string, any>;
-      categoryId?: string;
-    }>;
+    items?: Array<
+      Partial<BomPatternItem> & { bomCategory: string; productRole: string; quantityFormula: string; unit: string }
+    >;
   }) {
     const response = await this.client.post("/bom-patterns", data);
     return response.data;
@@ -1061,14 +1059,9 @@ class ApiClient {
       description?: string;
       isActive?: boolean;
       priority?: number;
-      items?: Array<{
-        bomCategory: string;
-        productRole: string;
-        quantityFormula: string;
-        unit: string;
-        requiredAttributes?: Record<string, any>;
-        categoryId?: string;
-      }>;
+      items?: Array<
+        Partial<BomPatternItem> & { bomCategory: string; productRole: string; quantityFormula: string; unit: string }
+      >;
     }
   ) {
     const response = await this.client.patch(`/bom-patterns/${id}`, data);
@@ -1077,6 +1070,21 @@ class ApiClient {
 
   async deleteBomPattern(id: string) {
     const response = await this.client.delete(`/bom-patterns/${id}`);
+    return response.data;
+  }
+
+  async getBomCoverage(patternId?: string): Promise<BomCoverageReport> {
+    const response = await this.client.get("/bom-patterns/coverage", { params: patternId ? { patternId } : {} });
+    return response.data;
+  }
+
+  async setBomExclusions(patternId: string, exclusions: { categoryIds: string[]; itemIds: string[] }): Promise<BomCoverageReport> {
+    const response = await this.client.put(`/bom-patterns/${patternId}/exclusions`, exclusions);
+    return response.data;
+  }
+
+  async previewBomAlternative(alternative: BomAlternative): Promise<{ matchCount: number; suppliedCount: number; sample: Array<{ id: string; name: string }> }> {
+    const response = await this.client.post("/bom-patterns/preview-alternative", { alternative });
     return response.data;
   }
 

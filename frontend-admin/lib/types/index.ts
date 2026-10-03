@@ -269,12 +269,28 @@ export interface Banner {
 
 // BOM Pattern types
 export type BOMCategory =
-  | "DOOR"
-  | "MACHINE"
-  | "CONTROLLER"
-  | "RAIL"
-  | "CABLE"
-  | "ACCESSORY";
+  | "DOOR" | "MACHINE" | "CONTROLLER" | "RAIL" | "CABLE" | "ACCESSORY"
+  | "SAFETY" | "ELECTRICAL" | "CABIN_FIXTURES";
+
+export type SpecOp = "eq" | "in" | "gte" | "lte";
+export interface SpecCondition { key: string; op: SpecOp; value: string | number | string[]; unit?: string }
+export interface BomAlternative {
+  label?: string;
+  when?: string;
+  categoryId: string;
+  brandIds?: string[];
+  specs?: SpecCondition[];
+  pinnedItemIds?: string[];
+}
+export interface BomCoverageReport {
+  patternId: string;
+  patternName: string;
+  totals: { activeItems: number; covered: number; excluded: number; uncovered: number; coveredPct: number };
+  uncovered: Array<{ categoryId: string; categoryName: string; items: Array<{ id: string; name: string }> }>;
+  deadAlternatives: Array<{ lineId: string; lineLabel: string; index: number; label: string }>;
+  unsuppliedLines: Array<{ lineId: string; lineLabel: string }>;
+  exclusions: { categoryIds: string[]; itemIds: string[] };
+}
 export type BOMUnit = "PCS" | "SET" | "M" | "KG";
 
 export interface BomPatternItem {
@@ -293,6 +309,8 @@ export interface BomPatternItem {
   }>;
   attributesFormula?: Record<string, any>;
   categoryId?: string | null;
+  sortOrder?: number;
+  alternatives?: BomAlternative[] | null;
 }
 
 export interface BomPattern {
@@ -304,6 +322,7 @@ export interface BomPattern {
   createdAt: string;
   updatedAt: string;
   items?: BomPatternItem[];
+  coverageExclusions?: { categoryIds: string[]; itemIds: string[] } | null;
 }
 
 // Filter types

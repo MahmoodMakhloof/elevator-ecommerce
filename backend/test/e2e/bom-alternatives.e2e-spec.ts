@@ -275,4 +275,18 @@ describe('BOM alternatives (e2e)', () => {
     expect(line.resolution.itemId).toBe(turkish10.id);
     expect(line.resolution.candidates.map((c: any) => c.id)).toEqual([italian10.id, turkish10.id]);
   });
+
+  it('PATCH with the full item set round-trips every field', async () => {
+    const before = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
+    const items = before.items.map((i: any) => ({
+      label: i.label, bomCategory: i.bomCategory, productRole: i.productRole,
+      quantityFormula: i.quantityFormula, unit: i.unit, requiredAttributes: i.requiredAttributes,
+      itemSelectionRules: i.itemSelectionRules, attributesFormula: i.attributesFormula,
+      categoryId: i.categoryId, sortOrder: i.sortOrder, alternatives: i.alternatives,
+    }));
+    await http().patch(`${P}/bom-patterns/${patternId}`).set(auth(admin)).send({ name: before.name, items }).expect(200);
+    const after = (await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200)).body;
+    const strip = (x: any) => x.items.map(({ id, patternId, createdAt, updatedAt, ...rest }: any) => rest);
+    expect(strip(after)).toEqual(strip(before));
+  });
 });
