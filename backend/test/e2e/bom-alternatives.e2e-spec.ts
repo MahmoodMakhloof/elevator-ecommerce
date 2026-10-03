@@ -1,0 +1,156 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+import { createCategory, createItem, createListing } from '../helpers/fixtures';
+
+const P = '/api/v1';
+
+/**
+ * BOM alternatives (docs/superpowers/specs/2026-10-03-bom-alternatives-design.md):
+ * criteria alternatives → stored candidates → availability pick, re-resolved
+ * per supplier at offer time.
+ */
+describe('BOM alternatives (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+  let admin: TestActor;
+  let customer: TestActor;
+  let trader1: TestActor;
+  let trader2: TestActor;
+  let machines: { id: string };
+  let geared: { id: string };
+  let italian10: { id: string };
+  let turkish10: { id: string };
+  let italian7: { id: string };
+  let patternId: string;
+
+  const http = () => request(app.getHttpServer());
+
+  const projectPayload = (over: Record<string, any> = {}) => ({
+    name: 'Alt project',
+    buildingsCount: 1,
+    floorsPerBuilding: 6,
+    elevatorsCount: 1,
+    patternId,
+    spec: {
+      capacityKg: 630, speedMps: 1, stops: 6, doorType: 'AUTOMATIC',
+      machineType: 'GEARED', machineOriginPreference: 'ITALY', controlType: 'PLC',
+      ...over,
+    },
+  });
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+    admin = await createActor(app, 'ADMIN');
+    customer = await createActor(app, 'CUSTOMER');
+    trader1 = await createActor(app, 'TRADER');
+    trader2 = await createActor(app, 'TRADER');
+
+    machines = await createCategory(prisma, { slug: 'machines-and-traction' });
+    geared = await createCategory(prisma, { slug: 'geared-machines', parentId: machines.id });
+    italian10 = await createItem(prisma, { categoryId: geared.id, name: 'IT 10', specifications: { 'المنشأ': 'إيطالي', 'القدرة': '10 حصان' } });
+    turkish10 = await createItem(prisma, { categoryId: geared.id, name: 'TR 10', specifications: { 'المنشأ': 'تركي', 'القدرة': '10 حصان' } });
+    italian7 = await createItem(prisma, { categoryId: geared.id, name: 'IT 7.5', specifications: { 'المنشأ': 'إيطالي', 'القدرة': '7.5 حصان' } });
+
+    const res = await http()
+      .post(`${P}/bom-patterns`)
+      .set(auth(admin))
+      .send({
+        name: 'Alt pattern',
+        priority: 50,
+        items: [{
+          label: 'الماكينة',
+          bomCategory: 'MACHINE',
+          productRole: 'machine',
+          quantityFormula: '1',
+          unit: 'SET',
+          alternatives: [
+            { label: 'المنشأ المفضل', categoryId: geared.id, specs: [
+              { key: 'المنشأ', op: 'eq', value: '=originAr(machineOriginPreference)' },
+              { key: 'القدرة', op: 'eq', value: '=requiredHp', unit: 'حصان' } ] },
+            { label: 'أي منشأ', categoryId: machines.id, specs: [
+              { key: 'القدرة', op: 'eq', value: '=requiredHp', unit: 'حصان' } ] },
+          ],
+        }],
+      })
+      .expect(201);
+    patternId = res.body.id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const traderProfileId = async (t: TestActor) =>
+    t.traderProfileId ??
+    (await prisma.traderProfile.findFirstOrThrow({ where: { userId: t.id } })).id;
+
+  it('round-trips alternatives on the pattern', async () => {
+    const res = await http().get(`${P}/bom-patterns/${patternId}`).set(auth(admin)).expect(200);
+    expect(res.body.items[0].alternatives).toHaveLength(2);
+    expect(res.body.items[0].bomCategory).toBe('MACHINE');
+  });
+
+  it('rejects an alternative without a category', async () => {
+    await http()
+      .post(`${P}/bom-patterns`)
+      .set(auth(admin))
+      .send({ name: 'bad', items: [{ bomCategory: 'MACHINE', productRole: 'm', quantityFormula: '1', unit: 'SET', alternatives: [{ label: 'x' }] }] })
+      .expect(400);
+  });
+
+  it('stores ordered candidates and picks the preferred-origin item', async () => {
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId: created.body.id } });
+    expect(line.candidateItemIds).toEqual([italian10.id, turkish10.id]);
+    expect(line.itemId).toBe(italian10.id); // nobody stocks anything → UNAVAILABLE keeps first
+    expect(line.customerPinned).toBe(false);
+  });
+
+  it('picks the next alternative when the first has no stock', async () => {
+    await createListing(prisma, { itemId: turkish10.id, supplierId: await traderProfileId(trader1), stock: 5 });
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId: created.body.id } });
+    expect(line.itemId).toBe(turkish10.id);
+  });
+
+  it('uses shaft dimensions from the spec', async () => {
+    const created = await http()
+      .post(`${P}/projects`)
+      .set(auth(customer))
+      .send(projectPayload({ floorHeightM: 3.5, doorWidthCm: 90, pitDepthM: 1.5, overheadM: 4.2 }))
+      .expect(201);
+    const spec = await prisma.projectSpecification.findFirstOrThrow({ where: { projectId: created.body.id } });
+    expect(spec.floorHeightM).toBe(3.5);
+    expect(spec.doorWidthCm).toBe(90);
+  });
+
+  it('keeps a line with zero candidates instead of dropping it', async () => {
+    const created = await http()
+      .post(`${P}/projects`)
+      .set(auth(customer))
+      .send(projectPayload({ capacityKg: 1000 })) // requiredHp 15 — no such machine
+      .expect(201);
+    const lines = await prisma.billOfMaterialItem.findMany({ where: { projectId: created.body.id } });
+    expect(lines).toHaveLength(1);
+    expect(lines[0].itemId).toBeNull();
+    expect(lines[0].candidateItemIds).toEqual([]);
+  });
+
+  it('marks the line customerPinned when the customer swaps the item', async () => {
+    const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+    const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId: created.body.id } });
+    await http()
+      .put(`${P}/projects/${created.body.id}/bom-items/${line.id}`)
+      .set(auth(customer))
+      .send({ itemId: italian7.id })
+      .expect(200);
+    const after = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
+    expect(after.itemId).toBe(italian7.id);
+    expect(after.customerPinned).toBe(true);
+  });
+});

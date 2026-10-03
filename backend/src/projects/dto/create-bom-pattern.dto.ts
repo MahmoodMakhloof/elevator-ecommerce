@@ -85,6 +85,15 @@ export class CreateBomPatternItemDto {
   attributesFormula?: Record<string, any>;
 
   @ApiPropertyOptional({
+    description:
+      'Ordered OR alternatives. Example: [{ "label": "إيطالي", "categoryId": "uuid", "specs": [{ "key": "القدرة", "op": "gte", "value": "=requiredHp", "unit": "حصان" }] }]',
+    type: Array,
+  })
+  @IsOptional()
+  @IsArray()
+  alternatives?: unknown[];
+
+  @ApiPropertyOptional({
     description: "Optional category id to bind to specific subcategory",
   })
   @IsOptional()
@@ -133,4 +142,8 @@ export class CreateBomPatternDto {
   @ValidateNested({ each: true })
   @Type(() => CreateBomPatternItemDto)
   items?: CreateBomPatternItemDto[];
+
+  @ApiPropertyOptional({ description: 'Coverage exclusions { categoryIds, itemIds }', type: Object })
+  @IsOptional()
+  coverageExclusions?: { categoryIds?: string[]; itemIds?: string[] };
 }

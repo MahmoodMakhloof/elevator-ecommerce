@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { parseAlternatives } from "./bom/alternatives";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateBomPatternDto } from "./dto/create-bom-pattern.dto";
 import { BomPattern } from "@prisma/client";
@@ -7,8 +8,19 @@ import { BomPattern } from "@prisma/client";
 export class BomPatternsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private alternativesOf(item: { alternatives?: unknown }) {
+    try {
+      const alts = parseAlternatives(item.alternatives);
+      return alts.length ? alts : null;
+    } catch (err) {
+      throw new BadRequestException((err as Error).message);
+    }
+  }
+
   async create(dto: CreateBomPatternDto): Promise<BomPattern> {
     const { items, ...patternData } = dto;
+    // Validate before any write.
+    (items ?? []).forEach((item) => this.alternativesOf(item));
 
     const pattern = await this.prisma.bomPattern.create({
       data: {
@@ -16,6 +28,9 @@ export class BomPatternsService {
         description: patternData.description,
         isActive: patternData.isActive ?? true,
         priority: patternData.priority ?? 0,
+        ...(patternData.coverageExclusions !== undefined && {
+          coverageExclusions: patternData.coverageExclusions as any,
+        }),
         items:
           items && items.length
             ? ({
@@ -33,6 +48,7 @@ export class BomPatternsService {
                   attributesFormula: item.attributesFormula ?? null,
                   categoryId: item.categoryId ?? null,
                   sortOrder: item.sortOrder ?? 0,
+                  alternatives: this.alternativesOf(item) as any,
                 })) as any[],
               } as any)
             : undefined,
@@ -87,6 +103,8 @@ export class BomPatternsService {
     }
 
     const { items, ...patternData } = dto;
+    // Validate every item first so a 400 never leaves a half-written pattern.
+    (items ?? []).forEach((item) => this.alternativesOf(item));
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const pattern = await tx.bomPattern.update({
@@ -99,6 +117,9 @@ export class BomPatternsService {
             patternData.priority !== undefined
               ? patternData.priority
               : existing.priority,
+          ...(patternData.coverageExclusions !== undefined && {
+            coverageExclusions: patternData.coverageExclusions as any,
+          }),
         },
       });
 
@@ -122,6 +143,7 @@ export class BomPatternsService {
               attributesFormula: item.attributesFormula ?? null,
               categoryId: item.categoryId ?? null,
               sortOrder: item.sortOrder ?? 0,
+              alternatives: this.alternativesOf(item) as any,
             })) as any[],
           });
         }

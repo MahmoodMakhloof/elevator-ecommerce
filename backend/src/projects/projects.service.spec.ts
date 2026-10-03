@@ -209,7 +209,7 @@ describe('ProjectsService', () => {
         productRole: 'Landing Doors', // label wins
         quantity: 12,
         requiredAttributes: { grade: 'A', floors: 6, fixed: 'X' },
-        itemId: undefined,
+        itemId: null,
       });
       expect(rows[1]).toMatchObject({ category: 'RAIL', quantity: 2 });
     });

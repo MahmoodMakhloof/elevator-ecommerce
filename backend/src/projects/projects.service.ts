@@ -29,6 +29,9 @@ import { MatchingService } from "./matching.service";
 import { OffersService } from "./offers.service";
 import { evaluateSafeExpression } from "../common/safe-expression";
 import { buildFormulaContext as buildBomFormulaContext } from "./bom/bom-context";
+import { BomResolverService } from "./bom/bom-resolver.service";
+import { expandCandidates, parseAlternatives } from "./bom/alternatives";
+import { pickAvailable } from "./bom/availability";
 import {
   SUPPLIER_PROFILE_SELECT,
   anonymizeOfferForClient,
@@ -64,8 +67,13 @@ export class ProjectsService {
     @Optional() private readonly notificationsService?: NotificationsService,
     // The storefront's price path. Optional only so hand-built test
     // instances keep compiling; the module always provides it.
-    @Optional() private readonly pricingEngine?: PricingEngineService
+    @Optional() private readonly pricingEngine?: PricingEngineService,
+    @Optional() private readonly bomResolverService?: BomResolverService
   ) {}
+
+  private get bomResolver(): BomResolverService {
+    return this.bomResolverService ?? new BomResolverService(this.prisma);
+  }
 
   /**
    * Once a project has been awarded (status ORDERED or a *live* projectOrder
@@ -240,6 +248,10 @@ export class ProjectsService {
               features: spec.features ?? [],
               cabinType: spec.cabinType,
               notes: spec.notes,
+              doorWidthCm: spec.doorWidthCm ?? null,
+              floorHeightM: spec.floorHeightM ?? null,
+              pitDepthM: spec.pitDepthM ?? null,
+              overheadM: spec.overheadM ?? null,
             },
           });
           await tx.billOfMaterialItem.deleteMany({
@@ -326,6 +338,7 @@ export class ProjectsService {
           projectId,
           specId: project.specifications[0].id,
           itemId,
+          customerPinned: true,
           category,
           productRole,
           quantity: dto.quantity,
@@ -407,7 +420,7 @@ export class ProjectsService {
       tx.billOfMaterialItem.update({
         where: { id: bomItemId },
         data: {
-          ...(newItemId && { itemId: newItemId }),
+          ...(newItemId && { itemId: newItemId, customerPinned: true }),
           ...(dto.category && { category: dto.category }),
           ...(dto.productRole && { productRole: dto.productRole }),
           ...(dto.quantity && { quantity: dto.quantity }),
@@ -622,6 +635,10 @@ export class ProjectsService {
         features: spec.features ?? [],
         cabinType: spec.cabinType as any,
         notes: spec.notes,
+        doorWidthCm: spec.doorWidthCm ?? null,
+        floorHeightM: spec.floorHeightM ?? null,
+        pitDepthM: spec.pitDepthM ?? null,
+        overheadM: spec.overheadM ?? null,
       },
     });
   }
@@ -664,7 +681,18 @@ export class ProjectsService {
     }
 
     const context = this.buildFormulaContext(project, spec);
-    const bomItems: {
+    const altsByItem = new Map<string, ReturnType<typeof parseAlternatives>>();
+    for (const item of pattern.items) {
+      try {
+        altsByItem.set(item.id, parseAlternatives(item.alternatives));
+      } catch {
+        altsByItem.set(item.id, []); // stored data predates validation — treat as legacy
+      }
+    }
+    const usesAlternatives = [...altsByItem.values()].some((a) => a.length > 0);
+    const catalog = usesAlternatives ? await this.bomResolver.loadCatalog() : [];
+
+    const drafts: {
       projectId: string;
       specId: string;
       category: BOMCategory;
@@ -672,40 +700,21 @@ export class ProjectsService {
       quantity: number;
       unit: BOMUnit;
       requiredAttributes?: Record<string, any>;
-      itemId?: string;
+      itemId?: string | null;
+      candidateItemIds?: string[] | null;
     }[] = [];
 
-    for (const item of pattern.items) {
-      // 1) Quantity from custom formula
-      const quantity = this.evaluateQuantityFormula(
-        item.quantityFormula,
-        context
-      );
-      if (!quantity || quantity <= 0) {
-        continue;
-      }
-
-      // 2) Dynamic item selection based on conditional rules
-      const selectedItemId = this.resolveItemFromRules(
-        item.itemSelectionRules as any,
-        context
-      );
-
-      // 3) Dynamic attributes from formulas
-      const dynamicAttributes = this.evaluateAttributesFormula(
-        item.attributesFormula as any,
-        context
-      );
-
-      const baseAttributes =
-        (item.requiredAttributes as Record<string, any>) || {};
+    const ordered = [...pattern.items].sort((a: any, b: any) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    for (const item of ordered) {
+      const quantity = this.evaluateQuantityFormula(item.quantityFormula, context);
+      if (!quantity || quantity <= 0) continue;
 
       const requiredAttributes: Record<string, any> = {
-        ...baseAttributes,
-        ...dynamicAttributes,
+        ...((item.requiredAttributes as Record<string, any>) || {}),
+        ...this.evaluateAttributesFormula(item.attributesFormula as any, context),
       };
-
-      bomItems.push({
+      const alts = altsByItem.get(item.id) ?? [];
+      const base = {
         projectId: project.id,
         specId: spec.id,
         category: item.bomCategory,
@@ -713,14 +722,32 @@ export class ProjectsService {
         quantity,
         unit: item.unit,
         requiredAttributes,
-        itemId: selectedItemId,
-      });
+      };
+
+      if (alts.length) {
+        drafts.push({ ...base, candidateItemIds: expandCandidates(alts, context, catalog) });
+      } else {
+        drafts.push({ ...base, itemId: this.resolveItemFromRules(item.itemSelectionRules as any, context) });
+      }
     }
 
-    if (!bomItems.length) return;
+    if (!drafts.length) return;
+
+    // One listings query for every candidate, then pick per line.
+    const allCandidates = [...new Set(drafts.flatMap((d) => d.candidateItemIds ?? []))];
+    const listings = await this.bomResolver.loadEligibleListings(allCandidates);
+    for (const d of drafts) {
+      if (d.candidateItemIds) {
+        d.itemId = pickAvailable(d.candidateItemIds, listings, d.quantity).itemId;
+      }
+    }
 
     await this.prisma.billOfMaterialItem.createMany({
-      data: bomItems,
+      data: drafts.map((d) => ({
+        ...d,
+        candidateItemIds: (d.candidateItemIds ?? undefined) as any,
+        itemId: d.itemId ?? null,
+      })),
     });
   }
 

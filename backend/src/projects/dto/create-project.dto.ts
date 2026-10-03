@@ -109,6 +109,34 @@ export class CreateProjectSpecificationDto {
   @IsEnum(CabinTypeEnum)
   cabinType?: string;
 
+  @ApiPropertyOptional({ description: 'Landing door clear width (cm), default 80', example: 80 })
+  @IsOptional()
+  @IsInt()
+  @Min(50)
+  @Max(300)
+  doorWidthCm?: number;
+
+  @ApiPropertyOptional({ description: 'Floor-to-floor height (m), default 3', example: 3 })
+  @IsOptional()
+  @IsNumber()
+  @Min(2)
+  @Max(10)
+  floorHeightM?: number;
+
+  @ApiPropertyOptional({ description: 'Pit depth (m), default 1.4', example: 1.4 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.3)
+  @Max(5)
+  pitDepthM?: number;
+
+  @ApiPropertyOptional({ description: 'Overhead / headroom (m), default 4', example: 4 })
+  @IsOptional()
+  @IsNumber()
+  @Min(2)
+  @Max(8)
+  overheadM?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
