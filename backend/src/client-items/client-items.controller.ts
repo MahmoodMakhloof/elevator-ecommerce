@@ -36,12 +36,14 @@ export class ClientItemsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('featured') featured?: string,
+    @Query('brand') brand?: string,
   ) {
     // Every listed item runs a pricing-engine query, so the page size is
     // capped — an unbounded (or NaN) limit let one anonymous request price
     // the whole catalogue. Bulk consumers (the sitemap) use /sitemap below.
     return this.clientItemsService.findAll({
       categoryId,
+      brand: brand?.slice(0, 100),
       search: search?.slice(0, 200),
       page: clampInt(page, 1, 1, 10_000),
       limit: clampInt(limit, 20, 1, 50),

@@ -1,6 +1,26 @@
-import { IsString, IsOptional, IsNumber, IsBoolean, MinLength } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  MinLength,
+  MaxLength,
+  IsArray,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { ToBoolean } from '../../common/decorators/to-boolean.decorator';
+
+export class BrandFaqDto {
+  @IsString()
+  @MinLength(1)
+  q: string;
+
+  @IsString()
+  @MinLength(1)
+  a: string;
+}
 
 export class CreateBrandDto {
   @ApiProperty({ example: 'EGEC' })
@@ -43,4 +63,34 @@ export class CreateBrandDto {
   @ToBoolean()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({ example: 'أسعار ماكينات مصاعد مونتناري 2026 | مونترا', required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  seoTitle?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  seoDescription?: string;
+
+  @ApiProperty({ example: ['مونتنارى'], required: false, description: 'Spellings buyers search for' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  aliases?: string[];
+
+  @ApiProperty({ example: 'Italy', required: false })
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiProperty({ type: [BrandFaqDto], required: false })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BrandFaqDto)
+  faq?: BrandFaqDto[];
 }
