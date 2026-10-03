@@ -13,6 +13,8 @@ export interface ItemFormValues {
   nameAr: string;
   description: string;
   descriptionAr: string;
+  seoTitle: string;
+  seoDescription: string;
   categoryId: string;
   brand: string;
   brandId: string;
@@ -29,6 +31,8 @@ export interface ItemUpdatePayload {
   nameAr?: string;
   description?: string;
   descriptionAr?: string;
+  seoTitle: string;
+  seoDescription: string;
   categoryId: string;
   brand?: string;
   brandId: string | null;
@@ -50,6 +54,10 @@ export function buildItemUpdatePayload(
     nameAr: form.nameAr || undefined,
     description: form.description || undefined,
     descriptionAr: form.descriptionAr || undefined,
+    // Sent even when empty: "" clears the override and the storefront falls
+    // back to the title it derives from the name.
+    seoTitle: form.seoTitle.trim(),
+    seoDescription: form.seoDescription.trim(),
     categoryId: form.categoryId,
     brand: form.brand || undefined,
     // Same trap again: clearing the brand must reach the server as an explicit

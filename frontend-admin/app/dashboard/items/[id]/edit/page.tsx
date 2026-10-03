@@ -43,6 +43,8 @@ export default function EditItemPage() {
     nameAr: "",
     description: "",
     descriptionAr: "",
+    seoTitle: "",
+    seoDescription: "",
     categoryId: "",
     brand: "",
     brandId: "",
@@ -77,6 +79,8 @@ export default function EditItemPage() {
         nameAr: itemData.nameAr || "",
         description: itemData.description || "",
         descriptionAr: itemData.descriptionAr || "",
+        seoTitle: itemData.seoTitle || "",
+        seoDescription: itemData.seoDescription || "",
         categoryId: itemData.categoryId || "",
         brand: itemData.brand || "",
         brandId: itemData.brandId || "",
@@ -274,6 +278,40 @@ export default function EditItemPage() {
                 }
                 rows={3}
               />
+            </div>
+
+            <div className="space-y-4 rounded-lg border p-4">
+              <div>
+                <h3 className="font-semibold">الظهور في جوجل</h3>
+                <p className="text-sm text-muted-foreground">
+                  اتركهم فاضيين ليتولّد العنوان والوصف تلقائيًا من اسم المنتج.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="seoTitle">عنوان SEO</Label>
+                <Input
+                  id="seoTitle"
+                  value={formData.seoTitle}
+                  maxLength={255}
+                  onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
+                />
+                <p className={`text-xs ${formData.seoTitle.length > 60 ? "text-destructive" : "text-muted-foreground"}`}>
+                  {formData.seoTitle.length} / 60 حرف — جوجل يقص ما بعد 60 تقريبًا
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="seoDescription">وصف SEO</Label>
+                <Textarea
+                  id="seoDescription"
+                  value={formData.seoDescription}
+                  maxLength={500}
+                  rows={2}
+                  onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
+                />
+                <p className={`text-xs ${formData.seoDescription.length > 160 ? "text-destructive" : "text-muted-foreground"}`}>
+                  {formData.seoDescription.length} / 160 حرف
+                </p>
+              </div>
             </div>
 
             <SpecsEditor rows={specRows} onChange={setSpecRows} />
