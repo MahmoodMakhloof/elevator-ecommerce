@@ -170,4 +170,61 @@ describe('BOM alternatives (e2e)', () => {
     expect(after.itemId).toBe(italian7.id);
     expect(after.customerPinned).toBe(true);
   });
+
+  describe('offers', () => {
+    // Confirming the BOM generates offers internally; the admin-only route
+    // returns them as a bare array (same path as bom-privacy.e2e-spec.ts).
+    const confirmAndOffers = async (projectId: string) => {
+      await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customer)).expect(201);
+      const res = await http().get(`${P}/projects/${projectId}/offers`).set(auth(admin)).expect(200);
+      return res.body as any[];
+    };
+
+    it('a supplier stocking only the alternative wins a SINGLE offer with that item', async () => {
+      await prisma.supplierListing.deleteMany({});
+      const t2 = await traderProfileId(trader2);
+      await createListing(prisma, { itemId: turkish10.id, supplierId: t2, stock: 5, supplierPrice: 90000 });
+      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+      const offers = await confirmAndOffers(created.body.id);
+      expect(offers).toHaveLength(1);
+      expect(offers[0].type).toBe('SINGLE');
+      expect(offers[0].items[0].itemId).toBe(turkish10.id);
+    });
+
+    it('per supplier, the earlier candidate wins over a cheaper later one', async () => {
+      await prisma.supplierListing.deleteMany({});
+      const t1 = await traderProfileId(trader1);
+      await createListing(prisma, { itemId: italian10.id, supplierId: t1, stock: 5, supplierPrice: 140000 });
+      await createListing(prisma, { itemId: turkish10.id, supplierId: t1, stock: 5, supplierPrice: 85000 });
+      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+      const offers = await confirmAndOffers(created.body.id);
+      expect(offers[0].items[0].itemId).toBe(italian10.id);
+    });
+
+    it('a customer-pinned item is the only one offered', async () => {
+      await prisma.supplierListing.deleteMany({});
+      const t1 = await traderProfileId(trader1);
+      await createListing(prisma, { itemId: italian10.id, supplierId: t1, stock: 5 });
+      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+      const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId: created.body.id } });
+      await prisma.billOfMaterialItem.update({ where: { id: line.id }, data: { itemId: italian7.id, customerPinned: true } });
+      const offers = await confirmAndOffers(created.body.id);
+      expect(offers).toHaveLength(0); // nobody stocks italian7; italian10 must NOT be substituted
+    });
+
+    it('a deactivated candidate is never offered', async () => {
+      await prisma.supplierListing.deleteMany({});
+      const t1 = await traderProfileId(trader1);
+      await createListing(prisma, { itemId: italian10.id, supplierId: t1, stock: 5 });
+      await createListing(prisma, { itemId: turkish10.id, supplierId: t1, stock: 5 });
+      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
+      await prisma.item.update({ where: { id: italian10.id }, data: { isActive: false } });
+      try {
+        const offers = await confirmAndOffers(created.body.id);
+        expect(offers[0].items[0].itemId).toBe(turkish10.id);
+      } finally {
+        await prisma.item.update({ where: { id: italian10.id }, data: { isActive: true } });
+      }
+    });
+  });
 });

@@ -7,6 +7,7 @@ import {
 import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
+import { ELIGIBLE_LISTING_WHERE, lineCandidates } from "./bom/availability";
 import { toDecimal, toNumber, round2 } from "../common/money.util";
 import {
   SUPPLIER_PUBLIC_SELECT,
@@ -132,61 +133,66 @@ export class OffersService {
       }
     >();
 
-    // For each BOM item, find suppliers who have it in stock
+    // Each line may be fulfilled by any of its ordered candidates
+    // (pattern alternatives). Per supplier, the earliest candidate that
+    // supplier stocks in full wins; ties on the same candidate go to the
+    // cheaper listing. Customer-pinned lines have exactly one candidate.
+    // Only ACTIVE listings owned by active + verified suppliers participate.
+    const candidatesByLine = new Map(bomItems.map((b) => [b.id, lineCandidates(b as any)]));
+    const allCandidateIds = [...new Set([...candidatesByLine.values()].flat())];
+    const allListings = allCandidateIds.length
+      ? await this.prisma.supplierListing.findMany({
+          where: { ...ELIGIBLE_LISTING_WHERE, itemId: { in: allCandidateIds }, item: { isActive: true } },
+          include: { supplier: true },
+        })
+      : [];
+
+    const rankOf = new Map<string, number>(); // `${bomItemId}:${supplierId}` -> candidate rank
+
     for (const bomItem of bomItems) {
-      if (!bomItem.itemId) continue; // Skip if no item selected
+      const candidates = candidatesByLine.get(bomItem.id) ?? [];
+      if (!candidates.length) continue;
 
-      // Get all supplier listings for this item.
-      // Only ACTIVE listings owned by active + verified suppliers may
-      // participate in RFQ offers (same eligibility rule as public pricing
-      // and order assignment).
-      const supplierListings = await this.prisma.supplierListing.findMany({
-        where: {
-          itemId: bomItem.itemId,
-          stock: { gte: bomItem.quantity }, // Must have enough stock
-          status: "ACTIVE",
-          supplier: {
-            isActive: true,
-            isVerified: true,
-          },
-        },
-        include: {
-          supplier: true,
-        },
-      });
+      const supplierListings = allListings.filter(
+        (l) => candidates.includes(l.itemId) && l.stock >= bomItem.quantity,
+      );
 
-      // Add each supplier listing to the map
       for (const listing of supplierListings) {
         const supplierId = listing.supplierId;
+        const rank = candidates.indexOf(listing.itemId);
         const existing = supplierMap.get(supplierId) || { items: [] };
+        const existingIndex = existing.items.findIndex((i) => i.bomItemId === bomItem.id);
 
-        // Check if we already have this BOM item from this supplier
-        const existingIndex = existing.items.findIndex(
-          (i) => i.bomItemId === bomItem.id
-        );
-
-        // Calculate marked-up price with platform commission (hidden from trader)
+        // Marked-up price with platform commission (hidden from trader)
         const supplierUnitPrice = toDecimal(listing.supplierPrice);
         const markedUpUnitPrice = round2(supplierUnitPrice.mul(1 + platformCommissionRate));
 
         const candidateItem = {
           bomItemId: bomItem.id,
-          itemId: bomItem.itemId,
+          itemId: listing.itemId,
           quantity: bomItem.quantity,
-          unitPrice: toNumber(markedUpUnitPrice), // Show marked-up price to client
-          supplierUnitPrice: toNumber(supplierUnitPrice), // Store original supplier price
+          unitPrice: toNumber(markedUpUnitPrice),
+          supplierUnitPrice: toNumber(supplierUnitPrice),
           totalPrice: toNumber(round2(markedUpUnitPrice.mul(bomItem.quantity))),
           supplierTotalPrice: toNumber(round2(supplierUnitPrice.mul(bomItem.quantity))),
           leadTimeDays: listing.leadTimeDays,
           stock: listing.stock,
         };
 
+        const key = `${bomItem.id}:${supplierId}`;
         if (existingIndex === -1) {
-          // Add new item
           existing.items.push(candidateItem);
-        } else if (toDecimal(existing.items[existingIndex].supplierUnitPrice).gt(listing.supplierPrice)) {
-          // Replace with cheaper option (compare supplier prices, not marked-up prices)
-          existing.items[existingIndex] = candidateItem;
+          rankOf.set(key, rank);
+        } else {
+          const prevRank = rankOf.get(key)!;
+          const better =
+            rank < prevRank ||
+            (rank === prevRank &&
+              toDecimal(existing.items[existingIndex].supplierUnitPrice).gt(listing.supplierPrice));
+          if (better) {
+            existing.items[existingIndex] = candidateItem;
+            rankOf.set(key, rank);
+          }
         }
 
         supplierMap.set(supplierId, existing);

@@ -387,12 +387,10 @@ describe('OffersService - Commission Markup', () => {
     });
 
     const listingsByItem = (map: Record<string, any[]>) => {
-      // Emulate the service's query-level stock filter (stock >= quantity)
+      // One batched query: itemId IN candidates (stock is filtered in code)
       mockPrismaService.supplierListing.findMany.mockImplementation(
         async (args: any) =>
-          (map[args.where.itemId] || []).filter(
-            (l: any) => l.stock >= (args.where.stock?.gte ?? 0),
-          ),
+          (args.where.itemId.in as string[]).flatMap((id) => map[id] || []),
       );
     };
 
@@ -522,6 +520,65 @@ describe('OffersService - Commission Markup', () => {
       expect(created).toHaveLength(1);
       expect(created[0].type).toBe('SINGLE');
       expect(created[0].supplierId).toBe('supplier-A');
+    });
+  });
+
+  describe('generateOffers candidate ranking', () => {
+    const listing = (itemId: string, supplierPrice: number) => ({
+      supplierId: 'supplier-1',
+      itemId,
+      supplierPrice,
+      stock: 10,
+      leadTimeDays: 5,
+      supplier: { id: 'supplier-1', companyName: 'Test Supplier' },
+    });
+
+    const run = async (bomLine: Record<string, unknown>, listings: any[]) => {
+      mockPrismaService.project.findUnique.mockResolvedValue({
+        id: 'project-1',
+        installerId: 'installer-1',
+        status: 'PENDING_QUOTES',
+        projectOrders: [],
+        bomConfirmedAt: new Date(),
+        bomItems: [{ id: 'bom-1', quantity: 1, ...bomLine }],
+      });
+      mockPrismaService.systemSetting.findUnique.mockResolvedValue(null);
+      mockPrismaService.supplierListing.findMany.mockResolvedValue(listings);
+      mockPrismaService.supplierOffer.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.supplierOffer.create.mockResolvedValue({ id: 'offer-1' });
+      mockPrismaService.supplierOfferItem.createMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.supplierOffer.findMany.mockResolvedValue([]);
+      await service.generateOffers('project-1', 'admin-user', 'ADMIN');
+    };
+
+    it('the earlier candidate beats a cheaper later one for the same supplier', async () => {
+      await run(
+        { itemId: 'cand-a', candidateItemIds: ['cand-a', 'cand-b'], customerPinned: false },
+        [listing('cand-b', 85000), listing('cand-a', 140000)],
+      );
+      const data = mockPrismaService.supplierOfferItem.createMany.mock.calls[0][0].data;
+      expect(data).toHaveLength(1);
+      expect(data[0].itemId).toBe('cand-a');
+    });
+
+    it('a supplier stocking only the later candidate is offered that item', async () => {
+      await run(
+        { itemId: 'cand-a', candidateItemIds: ['cand-a', 'cand-b'], customerPinned: false },
+        [listing('cand-b', 85000)],
+      );
+      const data = mockPrismaService.supplierOfferItem.createMany.mock.calls[0][0].data;
+      expect(data[0].itemId).toBe('cand-b');
+    });
+
+    it('a customer-pinned line queries and offers only its own item', async () => {
+      await run(
+        { itemId: 'cand-c', candidateItemIds: ['cand-a', 'cand-b'], customerPinned: true },
+        [listing('cand-c', 100000)],
+      );
+      const where = mockPrismaService.supplierListing.findMany.mock.calls[0][0].where;
+      expect(where.itemId).toEqual({ in: ['cand-c'] });
+      const data = mockPrismaService.supplierOfferItem.createMany.mock.calls[0][0].data;
+      expect(data[0].itemId).toBe('cand-c');
     });
   });
 });
