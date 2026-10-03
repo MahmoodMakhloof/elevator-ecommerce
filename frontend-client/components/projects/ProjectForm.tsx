@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import type {
@@ -52,6 +52,7 @@ export function ProjectForm({
   const { locale } = useI18n();
   const [step, setStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
+  const shaftRef = useRef<HTMLDetailsElement>(null);
 
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
@@ -93,15 +94,29 @@ export function ProjectForm({
     },
   });
 
+  // No <form> wraps the wizard, so run native validation by hand and open
+  // the shaft block when one of its inputs is out of range.
+  const shaftValid = () => {
+    const el = shaftRef.current;
+    if (!el) return true;
+    const bad = Array.from(el.querySelectorAll("input")).find((i) => !i.checkValidity());
+    if (!bad) return true;
+    el.open = true;
+    bad.reportValidity();
+    return false;
+  };
+
   const handleSubmit = async () => {
+    if (!shaftValid()) return;
     setLoading(true);
     try {
       const created = await apiClient.createProject(form);
       toast.success(L("تم إنشاء المشروع بنجاح", "Project created successfully"));
       router.push(`/projects/${created.id}`);
     } catch (error: any) {
+      const raw = error?.response?.data?.message;
       const message =
-        error?.response?.data?.message ||
+        (Array.isArray(raw) ? raw.join("، ") : raw) ||
         error.message ||
         L("فشل إنشاء المشروع", "Failed to create project");
       toast.error(message);
@@ -479,17 +494,17 @@ export function ProjectForm({
               </div>
             </div>
 
-            <details className="rounded-lg border border-border p-4">
+            <details ref={shaftRef} className="rounded-lg border border-border p-4">
               <summary className="cursor-pointer text-sm font-medium text-foreground">
                 {L("مقاسات البئر (اختياري)", "Shaft dimensions (optional)")}
               </summary>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {([
-                  ["doorWidthCm", L("عرض الباب (سم)", "Door width (cm)"), 80, 1],
-                  ["floorHeightM", L("ارتفاع الدور (م)", "Floor height (m)"), 3, 0.1],
-                  ["pitDepthM", L("عمق البئر (م)", "Pit depth (m)"), 1.4, 0.1],
-                  ["overheadM", L("ارتفاع أعلى البئر (م)", "Overhead (m)"), 4, 0.1],
-                ] as const).map(([key, label, placeholder, step]) => (
+                  ["doorWidthCm", L("عرض الباب (سم)", "Door width (cm)"), 80, 1, 50, 300],
+                  ["floorHeightM", L("ارتفاع الدور (م)", "Floor height (m)"), 3, "any", 2, 10],
+                  ["pitDepthM", L("عمق البئر (م)", "Pit depth (m)"), 1.4, "any", 0.3, 5],
+                  ["overheadM", L("ارتفاع أعلى البئر (م)", "Overhead (m)"), 4, "any", 2, 8],
+                ] as const).map(([key, label, placeholder, step, min, max]) => (
                   <div key={key} className="space-y-2">
                     <Label htmlFor={key}>{label}</Label>
                     <Input
@@ -497,6 +512,8 @@ export function ProjectForm({
                       type="number"
                       inputMode="decimal"
                       step={step}
+                      min={min}
+                      max={max}
                       placeholder={String(placeholder)}
                       value={form.spec[key] ?? ""}
                       onChange={(e) =>
@@ -592,7 +609,10 @@ export function ProjectForm({
           <Button
             variant="electric"
             disabled={loading || !form.name}
-            onClick={() => setStep((s) => ((s + 1) as Step))}
+            onClick={() => {
+              if (step === 2 && !shaftValid()) return;
+              setStep((s) => ((s + 1) as Step));
+            }}
           >
             {L("التالي", "Next")}
             <ArrowRight className="size-4 rtl:rotate-180" />
