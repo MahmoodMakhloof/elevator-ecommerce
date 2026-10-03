@@ -179,7 +179,7 @@ export function CategoriesClient({
                       {category.children.slice(0, 6).map((child) => (
                         <Link
                           key={child.id}
-                          href={`/items?subcategory=${child.id}`}
+                          href={categoryPath(child)}
                           className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                         >
                           {name(child)}

@@ -79,6 +79,12 @@ export interface Brand {
   logo?: string | null;
   description?: string | null;
   descriptionAr?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  /** Spellings buyers search for (مونتنارى …). */
+  aliases?: string[] | null;
+  country?: string | null;
+  faq?: { q: string; a: string }[] | null;
   isActive: boolean;
   order: number;
   createdAt: string;
@@ -320,6 +326,9 @@ export interface Item {
   nameAr?: string;
   description?: string;
   descriptionAr?: string;
+  /** Search-result overrides; empty means the storefront derives them. */
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   categoryId: string;
   category: Category;
   /** Denormalised brand name kept from the catalog import. Superseded by brandRef. */

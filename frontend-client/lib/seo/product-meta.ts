@@ -20,6 +20,8 @@ export interface ProductMetaInput {
   name: string;
   nameAr?: string | null;
   brand?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   finalPrice?: number | null;
   category?: { name: string; nameAr?: string | null } | null;
   stockAvailability?: { isAvailable?: boolean; totalStock?: number } | null;
@@ -39,6 +41,10 @@ const inStock = (i: ProductMetaInput) =>
   Boolean(i.stockAvailability?.isAvailable ?? (i.stockAvailability?.totalStock ?? 0) > 0);
 
 export function productTitle(item: ProductMetaInput): string {
+  // A written title wins, except that a live price beats any copy: the price
+  // is the answer the searcher typed "سعر" for.
+  const written = item.seoTitle?.trim();
+  if (written && !isPriced(item)) return written;
   const name = displayName(item);
   const core = isPriced(item)
     ? `${name} — السعر ${formatEgp(item.finalPrice!)}`
@@ -51,6 +57,8 @@ export function productTitle(item: ProductMetaInput): string {
 }
 
 export function productDescription(item: ProductMetaInput): string {
+  const written = item.seoDescription?.trim();
+  if (written) return clampDescription(written, 160);
   const name = displayName(item);
   const category = item.category ? item.category.nameAr || item.category.name : null;
 

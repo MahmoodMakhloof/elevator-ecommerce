@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { fetchBrands } from "@/lib/catalog/server";
+import { countryAr } from "@/lib/seo/brand";
+import { SITE_URL, brandPath } from "@/lib/seo/site";
+
+/**
+ * Every manufacturer the catalogue carries, largest range first. It is the hub
+ * the brand pages hang off, so it links each of them with its Arabic name.
+ */
+export const revalidate = 3600;
+
+const TITLE = "ماركات قطع غيار المصاعد — مونتناري، سيكور، شنايدر وأكثر | مونترا";
+const DESCRIPTION =
+  "تصفح قطع غيار المصاعد حسب الماركة: ماكينات مونتناري وسيكور وألبرتو ساسي، أبواب فيرماتور وسيلكوم، كونتاكتورات شنايدر وLS وميتسوبيشي. اطلب عرض سعر من مونترا.";
+const CANONICAL = `${SITE_URL}/brands`;
+
+export const metadata: Metadata = {
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  alternates: { canonical: CANONICAL },
+  openGraph: { type: "website", title: TITLE, description: DESCRIPTION, url: CANONICAL },
+};
+
+export default async function BrandsPage() {
+  const brands = (await fetchBrands()).sort((a, b) => b.productCount - a.productCount);
+
+  return (
+    <PageContainer>
+      <BreadcrumbJsonLd
+        trail={[
+          { name: "الرئيسية", url: SITE_URL },
+          { name: "الماركات", url: CANONICAL },
+        ]}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          "@id": `${CANONICAL}#collection`,
+          name: "ماركات قطع غيار المصاعد",
+          inLanguage: "ar",
+          url: CANONICAL,
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: brands.length,
+            itemListElement: brands.map((b, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: b.nameAr || b.name,
+              url: `${SITE_URL}${brandPath(b)}`,
+            })),
+          },
+        }}
+      />
+
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">ماركات قطع غيار المصاعد</h1>
+        <p className="mt-3 max-w-3xl text-muted-foreground">
+          كل الماركات المتوفرة في مونترا، من ماكينات الجر الإيطالية والتركية إلى الأبواب ولوحات الكنترول
+          والكونتاكتورات. اختر الماركة لتشوف كل منتجاتها وتطلب عرض سعر.
+        </p>
+      </header>
+
+      {brands.length === 0 ? (
+        <p className="text-muted-foreground">لا توجد ماركات متاحة حاليًا.</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {brands.map((b) => (
+            <li key={b.id}>
+              <Link
+                href={brandPath(b)}
+                className="flex h-full flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
+              >
+                <span className="font-semibold text-foreground">{b.nameAr || b.name}</span>
+                {b.nameAr && b.nameAr !== b.name && (
+                  <span className="text-xs text-muted-foreground" dir="ltr">{b.name}</span>
+                )}
+                <span className="mt-2 text-xs text-muted-foreground">
+                  {b.productCount} منتج{b.country ? ` · ${countryAr(b.country)}` : ""}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PageContainer>
+  );
+}

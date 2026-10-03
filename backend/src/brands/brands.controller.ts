@@ -41,6 +41,20 @@ export class BrandsController {
   }
 
   @Public()
+  @Get('public')
+  @ApiOperation({ summary: 'Storefront brand list: active brands with visible products' })
+  findPublic() {
+    return this.brandsService.findPublic();
+  }
+
+  @Public()
+  @Get('slug/:slug')
+  @ApiOperation({ summary: 'Storefront brand page by slug' })
+  findBySlug(@Param('slug') slug: string) {
+    return this.brandsService.findPublicBySlug(decodeURIComponent(slug));
+  }
+
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get brand by ID' })
   findOne(@Param('id') id: string) {

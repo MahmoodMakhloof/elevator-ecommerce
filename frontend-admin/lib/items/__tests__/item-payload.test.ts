@@ -16,6 +16,8 @@ const form = (overrides: Partial<ItemFormValues> = {}): ItemFormValues => ({
   width: '',
   height: '',
   weight: '',
+  seoTitle: '',
+  seoDescription: '',
   ...overrides,
 })
 
@@ -70,4 +72,15 @@ test('numeric dimensions are parsed and blanks stay undefined', () => {
 
   assert.equal(payload.length, 30.5)
   assert.equal(payload.weight, undefined)
+})
+
+test('sends empty SEO fields so clearing an override reaches the server', () => {
+  const payload = buildItemUpdatePayload(form({ seoTitle: '  ', seoDescription: '' }))
+  assert.equal(payload.seoTitle, '')
+  assert.equal(payload.seoDescription, '')
+})
+
+test('trims written SEO fields', () => {
+  const payload = buildItemUpdatePayload(form({ seoTitle: ' سعر ماكينة مونتناري ' }))
+  assert.equal(payload.seoTitle, 'سعر ماكينة مونتناري')
 })

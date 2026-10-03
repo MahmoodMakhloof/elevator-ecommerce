@@ -57,3 +57,8 @@ export function categoryPath(category: {
     ? `/categories/${encodeURIComponent(category.slug)}`
     : `/items?category=${category.id}`;
 }
+
+/** Brand landing page. */
+export function brandPath(brand: { slug: string }): string {
+  return `/brands/${encodeURIComponent(brand.slug)}`;
+}

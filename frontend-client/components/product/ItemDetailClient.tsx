@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
-import { categoryPath } from "@/lib/seo/site";
+import { brandPath, categoryPath } from "@/lib/seo/site";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { realSpecs } from "@/lib/catalog/specs";
@@ -147,6 +147,12 @@ export function ItemDetailClient({
   const isAr = locale === "ar";
   // Only specs the catalogue actually backs — the parser's name echo, brand
   // duplicate and unitless "variant" never reach the table.
+  // The manufacturer, in the reader's language. Only a linked brand is shown:
+  // the bare `brand` text of an unlinked product may still be the name of the
+  // shop it was sourced from.
+  const brandLabel = item.brandRef
+    ? (isAr ? item.brandRef.nameAr || item.brandRef.name : item.brandRef.name)
+    : null;
   const specRows = realSpecs(item.specifications, item, isAr ? "ar" : "en");
   // 999 is the backend's "no supplier listing" sentinel, not a real lead time.
   const hasLeadTime =
@@ -281,10 +287,17 @@ export function ItemDetailClient({
         <div className="flex flex-col gap-6">
           {/* Title block */}
           <div className="space-y-3">
-            {(item.brand || categoryName) && (
+            {(brandLabel || categoryName) && (
               <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {item.brand && <span className="text-foreground">{item.brand}</span>}
-                {item.brand && categoryName && <span aria-hidden>·</span>}
+                {brandLabel &&
+                  (item.brandRef ? (
+                    <Link href={brandPath(item.brandRef)} className="text-foreground hover:text-primary hover:underline">
+                      {brandLabel}
+                    </Link>
+                  ) : (
+                    <span className="text-foreground">{brandLabel}</span>
+                  ))}
+                {brandLabel && categoryName && <span aria-hidden>·</span>}
                 {categoryName && <span>{categoryName}</span>}
               </p>
             )}
@@ -457,6 +470,14 @@ export function ItemDetailClient({
               {isAr ? "لا يتوفر وصف لهذا المنتج." : "No description available for this product."}
             </p>
           )}
+          {item.brandRef && brandLabel && (
+            <Link
+              href={brandPath(item.brandRef)}
+              className="mt-5 inline-flex text-sm font-medium text-primary hover:underline"
+            >
+              {isAr ? `كل منتجات ${brandLabel} وأسعارها ←` : `All ${brandLabel} products →`}
+            </Link>
+          )}
         </div>
 
         {specRows.length > 0 && (
@@ -464,8 +485,8 @@ export function ItemDetailClient({
             <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.specifications}</h2>
             <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
               {categoryName && <SpecRow label={t.items.category} value={categoryName} />}
-              {item.brand && (
-                <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={item.brand} />
+              {brandLabel && (
+                <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={brandLabel} />
               )}
               {specRows.map((row) => (
                 <SpecRow key={row.key} label={row.label} value={row.value} />

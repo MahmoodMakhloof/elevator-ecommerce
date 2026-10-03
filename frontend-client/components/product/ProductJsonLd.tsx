@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components/seo/JsonLd";
-import { SITE_URL, ORG_NAME_AR, clampDescription, productCanonical, categoryPath } from "@/lib/seo/site";
+import { SITE_URL, ORG_NAME_AR, brandPath, clampDescription, productCanonical, categoryPath } from "@/lib/seo/site";
 import { isUnpriced } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 import { realSpecs } from "@/lib/catalog/specs";
@@ -62,7 +62,17 @@ export function ProductJsonLd({ item }: { item: Item }) {
     url,
     inLanguage: "ar",
     ...(images.length ? { image: images } : {}),
-    ...(item.brand ? { brand: { "@type": "Brand", name: item.brand } } : {}),
+    // Only a linked manufacturer: the bare `brand` text of an unlinked product
+    // can still be the shop the catalogue was sourced from.
+    ...(item.brandRef
+      ? {
+          brand: {
+            "@type": "Brand",
+            name: item.brandRef.name,
+            url: `${SITE_URL}${brandPath(item.brandRef)}`,
+          },
+        }
+      : {}),
     ...(categoryName ? { category: categoryName } : {}),
     ...(additionalProperty.length ? { additionalProperty } : {}),
   };

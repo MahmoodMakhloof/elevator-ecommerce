@@ -17,6 +17,10 @@ export interface ClientItemDto {
     nameAr?: string;
   };
   brand?: string;
+  /** The manufacturer's storefront page, when the product is linked to one. */
+  brandRef?: { slug: string; name: string; nameAr?: string | null } | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   specifications?: Record<string, any>;
   images?: string[];
   // Client-visible pricing
@@ -59,6 +63,8 @@ export class ClientItemsService {
 
   async findAll(filters: {
     categoryId?: string;
+    /** Brand slug: the brand landing page lists its products through this. */
+    brand?: string;
     search?: string;
     page: number;
     limit: number;
@@ -78,6 +84,10 @@ export class ClientItemsService {
       where.categoryId = { in: categoryIds };
     }
 
+    if (filters.brand) {
+      where.brandRef = { slug: filters.brand, isActive: true };
+    }
+
     if (filters.search) {
       // NOTE: no `mode: 'insensitive'` here — Prisma rejects it on MySQL.
       // The default utf8mb4 collation is already case-insensitive.
@@ -89,7 +99,9 @@ export class ClientItemsService {
     }
 
     // For featured items, we'll get items that have supplier listings (popular items)
-    let orderBy: any = { createdAt: 'desc' };
+    // A brand page reads as a range (6 hp, 7.5 hp, 9 hp …), so it is listed
+    // by name; everything else keeps newest-first.
+    let orderBy: any = filters.brand ? { nameAr: 'asc' } : { createdAt: 'desc' };
     
     if (filters.featured) {
       // Order by items with most supplier listings (most popular)
@@ -104,6 +116,7 @@ export class ClientItemsService {
         where,
         include: {
           category: true,
+          brandRef: { select: { slug: true, name: true, nameAr: true, isActive: true } },
           _count: {
             select: { supplierListings: true },
           },
@@ -174,6 +187,7 @@ export class ClientItemsService {
       where: { id: itemId, isActive: true },
       include: {
         category: true,
+        brandRef: { select: { slug: true, name: true, nameAr: true, isActive: true } },
       },
     });
 
@@ -198,6 +212,7 @@ export class ClientItemsService {
       where: { slug, isActive: true },
       include: {
         category: true,
+        brandRef: { select: { slug: true, name: true, nameAr: true, isActive: true } },
       },
     });
 
@@ -287,6 +302,14 @@ export class ClientItemsService {
         nameAr: item.category.nameAr,
       },
       brand: item.brand,
+      // Loaded by the catalogue reads; other callers of enrichItem may not
+      // include it, and an inactive brand has no page to link to.
+      brandRef:
+        item.brandRef && item.brandRef.isActive
+          ? { slug: item.brandRef.slug, name: item.brandRef.name, nameAr: item.brandRef.nameAr }
+          : null,
+      seoTitle: item.seoTitle ?? null,
+      seoDescription: item.seoDescription ?? null,
       specifications: item.specifications as Record<string, any> | undefined,
       images: (item.images as string[]) || [],
       finalPrice: toDecimal(pricing.finalPrice).toNumber(),

@@ -568,6 +568,13 @@ model Brand {
   logo          String?
   description   String?  @db.Text
   descriptionAr String?  @db.Text
+  // Brand landing page (/brands/{slug}): search snippet, the spellings buyers
+  // type (مونتنارى، مونتانارى…), origin country and visible FAQ.
+  seoTitle       String?  @db.VarChar(255)
+  seoDescription String?  @db.VarChar(500)
+  aliases        Json?
+  country        String?
+  faq            Json?
   isActive      Boolean  @default(true)
   order         Int      @default(0)
   createdAt     DateTime @default(now())
@@ -1293,6 +1300,10 @@ model Item {
   slug           String?  @unique // Arabic-preserving URL slug for SEO product pages
   description    String?  @db.Text
   descriptionAr  String?  @db.Text
+  // Search-result overrides. Empty means the storefront derives the title and
+  // description from the name, so these are only set where they were written.
+  seoTitle       String?  @db.VarChar(255)
+  seoDescription String?  @db.VarChar(500)
   categoryId     String
   // Denormalised brand name, kept as the source of truth for existing consumers
   // (chatbot tools, invoice templates, storefront) while `brandId` rolls out.

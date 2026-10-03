@@ -1,6 +1,6 @@
 import "server-only";
 import { fetchFromApi } from "@/lib/api/server";
-import type { Item, Category } from "@/lib/types";
+import type { Brand, Item, Category } from "@/lib/types";
 
 /**
  * Server-side catalog reads for SEO rendering (metadata, JSON-LD, sitemap).
@@ -150,4 +150,48 @@ export async function fetchOrderGovernorateCount(): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/** Storefront brands: active, with at least one visible product. */
+export async function fetchBrands(): Promise<Brand[]> {
+  try {
+    const data = await fetchFromApi<Brand[]>(`/brands/public`, undefined, { revalidate: 3600 });
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchBrandBySlug(slug: string): Promise<Brand | null> {
+  try {
+    return await fetchFromApi<Brand>(`/brands/slug/${encodeURIComponent(slug)}`, undefined, {
+      revalidate: 300,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every visible product of one brand, in name order. Walks the 50-per-page
+ * listing; the largest brand is a few pages.
+ */
+export async function fetchBrandItems(slug: string): Promise<Item[]> {
+  const PAGE = 50;
+  const items: Item[] = [];
+  try {
+    for (let page = 1; page <= 20; page++) {
+      const res = await fetchFromApi<{ items: Item[]; total?: number }>(
+        `/client/items?brand=${encodeURIComponent(slug)}&page=${page}&limit=${PAGE}`,
+        undefined,
+        { revalidate: 300 },
+      );
+      const batch = Array.isArray(res.items) ? res.items : [];
+      items.push(...batch);
+      if (batch.length < PAGE || (res.total !== undefined && items.length >= res.total)) break;
+    }
+  } catch {
+    // Keep whatever pages arrived; an empty grid still renders the page.
+  }
+  return items;
 }

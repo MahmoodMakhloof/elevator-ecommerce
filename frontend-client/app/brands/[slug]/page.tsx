@@ -1,0 +1,200 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { ProductCard } from "@/components/product/ProductCard";
+import { fetchBrandBySlug, fetchBrandItems, fetchBrands } from "@/lib/catalog/server";
+import { SITE_URL, brandPath, clampDescription } from "@/lib/seo/site";
+import { MIN_INDEXABLE_PRODUCTS, countryAr } from "@/lib/seo/brand";
+import type { Brand } from "@/lib/types";
+
+/**
+ * Manufacturer landing pages (/brands/montanari …).
+ *
+ * Search Console showed the site ranking ~3 for "ماكينة مونتناري 10 حصان" but
+ * nowhere for the head term "ماكينة مونتناري": every Montanari product page
+ * answered one size, and no page answered the brand. This page is that answer —
+ * the whole range in one place, written copy on how to choose within it, and
+ * links down to every product so each one gains from the brand page's weight.
+ *
+ * A brand with only one or two products cannot make a page worth ranking, so
+ * those render for visitors but stay out of the index (and the sitemap).
+ */
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  const brands = await fetchBrands();
+  return brands.map((b) => ({ slug: b.slug }));
+}
+
+const canonicalFor = (brand: Brand) => `${SITE_URL}${brandPath(brand)}`;
+const arabicName = (brand: Brand) => brand.nameAr || brand.name;
+
+/** "مونتناري (Montanari)" — both spellings are searched. */
+function displayName(brand: Brand): string {
+  const ar = arabicName(brand);
+  return ar === brand.name ? ar : `${ar} (${brand.name})`;
+}
+
+function paragraphs(text?: string | null): string[] {
+  return (text ?? "")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const brand = await fetchBrandBySlug(decodeURIComponent(slug));
+  if (!brand) return { title: "الماركة غير موجودة", robots: { index: false, follow: true } };
+
+  const canonical = canonicalFor(brand);
+  const title = brand.seoTitle?.trim() || `أسعار منتجات ${arabicName(brand)} للمصاعد | مونترا`;
+  const description = clampDescription(
+    brand.seoDescription?.trim() ||
+      `كل منتجات ${displayName(brand)} لقطع غيار المصاعد في مصر: ${brand.productCount} منتج. اطلب عرض سعر من مونترا.`,
+    160,
+  );
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    robots:
+      brand.productCount >= MIN_INDEXABLE_PRODUCTS
+        ? undefined
+        : { index: false, follow: true },
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      url: canonical,
+      ...(brand.logo ? { images: [{ url: brand.logo }] } : {}),
+    },
+  };
+}
+
+export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const brand = await fetchBrandBySlug(decodeURIComponent(slug));
+  if (!brand) notFound();
+
+  const items = await fetchBrandItems(brand.slug);
+  const canonical = canonicalFor(brand);
+  const name = displayName(brand);
+  const [lead, ...body] = paragraphs(brand.descriptionAr);
+  const faq = Array.isArray(brand.faq) ? brand.faq.filter((f) => f?.q && f?.a) : [];
+
+  const trail = [
+    { name: "الرئيسية", url: SITE_URL },
+    { name: "الماركات", url: `${SITE_URL}/brands` },
+    { name: arabicName(brand), url: canonical },
+  ];
+
+  return (
+    <PageContainer>
+      <CatalogJsonLd
+        items={items}
+        url={canonical}
+        name={`منتجات ${name}`}
+        description={lead ?? `منتجات ${name} لقطع غيار المصاعد`}
+      />
+      <BreadcrumbJsonLd trail={trail} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Brand",
+          "@id": `${canonical}#brand`,
+          name: brand.name,
+          alternateName: [brand.nameAr, ...(brand.aliases ?? [])].filter(Boolean),
+          url: canonical,
+          ...(brand.logo ? { logo: brand.logo } : {}),
+        }}
+      />
+      {faq.length > 0 && (
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "@id": `${canonical}#faq`,
+            inLanguage: "ar",
+            mainEntity: faq.map((f) => ({
+              "@type": "Question",
+              name: f.q,
+              acceptedAnswer: { "@type": "Answer", text: f.a },
+            })),
+          }}
+        />
+      )}
+
+      <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
+        <Link href="/" className="hover:underline">الرئيسية</Link>
+        <span className="mx-2">/</span>
+        <Link href="/brands" className="hover:underline">الماركات</Link>
+        <span className="mx-2">/</span>
+        <span className="text-foreground">{arabicName(brand)}</span>
+      </nav>
+
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+          {name} — المنتجات والأسعار
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {items.length || brand.productCount} منتج
+          {brand.country ? ` · المنشأ: ${countryAr(brand.country)}` : ""}
+        </p>
+        {lead && <p className="mt-4 max-w-3xl leading-8 text-foreground/90">{lead}</p>}
+      </header>
+
+      {items.length > 0 ? (
+        <section aria-label={`منتجات ${name}`} className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {items.map((item, i) => (
+            <ProductCard key={item.id} item={item} priority={i < 4} />
+          ))}
+        </section>
+      ) : (
+        <p className="text-muted-foreground">لا توجد منتجات متاحة لهذه الماركة حاليًا.</p>
+      )}
+
+      {(body.length > 0 || faq.length > 0) && (
+        <article className="mx-auto mt-16 max-w-3xl space-y-10 border-t pt-12 leading-relaxed">
+          {body.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="text-xl font-bold md:text-2xl">كيف تختار من منتجات {arabicName(brand)}</h2>
+              {body.map((p, i) => (
+                <p key={i} className="leading-8 text-foreground/90">{p}</p>
+              ))}
+            </section>
+          )}
+
+          {faq.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="text-xl font-bold md:text-2xl">أسئلة شائعة عن {arabicName(brand)}</h2>
+              <div className="divide-y rounded-lg border">
+                {faq.map((f) => (
+                  <details key={f.q} className="group p-4">
+                    <summary className="cursor-pointer list-none font-semibold marker:hidden">{f.q}</summary>
+                    <p className="mt-2 text-foreground/90">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <p>
+            <Link href="/brands" className="font-medium text-primary hover:underline">
+              ← كل ماركات قطع غيار المصاعد
+            </Link>
+          </p>
+        </article>
+      )}
+    </PageContainer>
+  );
+}
