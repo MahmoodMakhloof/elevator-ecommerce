@@ -13,6 +13,9 @@ const BOM_CATEGORY_SLUGS: Record<BOMCategory, string[]> = {
   RAIL: ["rails"],
   CABLE: ["cables"],
   ACCESSORY: ["accessories", "safety-equipment"],
+  SAFETY: ["safety-equipment"],
+  ELECTRICAL: ["electrical-components"],
+  CABIN_FIXTURES: ["cabin-fixtures"],
 };
 
 @Injectable()

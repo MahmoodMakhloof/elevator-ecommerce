@@ -336,6 +336,9 @@ enum BOMCategory {
   RAIL
   CABLE
   ACCESSORY
+  SAFETY
+  ELECTRICAL
+  CABIN_FIXTURES
 }
 
 enum BOMUnit {
@@ -629,6 +632,8 @@ model BomPattern {
   description String?
   isActive    Boolean  @default(true)
   priority    Int      @default(0)
+  /// Coverage report exclusions: { categoryIds: string[], itemIds: string[] }
+  coverageExclusions Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -663,6 +668,9 @@ model BomPatternItem {
   /// Optional JSON of attribute formulas for item specifications
   /// Example: { "floors": "=stops", "capacity": "=capacityKg" }
   attributesFormula  Json?
+  /// Ordered OR alternatives (criteria). See src/projects/bom/bom-types.ts BomAlternative.
+  /// When non-empty this replaces itemSelectionRules for item choice.
+  alternatives       Json?
   categoryId         String?
   sortOrder          Int         @default(0)
 
@@ -690,6 +698,10 @@ model ProjectSpecification {
   controlType             ControlType
   features                Json? // Array of strings
   cabinType               CabinType?
+  doorWidthCm             Int?
+  floorHeightM            Float?
+  pitDepthM               Float?
+  overheadM               Float?
   notes                   String?
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt
@@ -712,6 +724,10 @@ model BillOfMaterialItem {
   unit               BOMUnit
   requiredAttributes Json? // Required attributes for matching
   itemId             String? // Optional: pre-selected item from BOM pattern conditional rules
+  /// Ordered candidate item ids expanded from the pattern alternatives at generation.
+  candidateItemIds   Json?
+  /// True when the customer/admin chose itemId by hand — resolution never overrides it.
+  customerPinned     Boolean     @default(false)
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 

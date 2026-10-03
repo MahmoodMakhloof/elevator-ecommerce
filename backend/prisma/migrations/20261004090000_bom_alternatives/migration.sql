@@ -1,0 +1,11 @@
+-- BOM alternatives (2026-10-04)
+ALTER TABLE `bom_items` MODIFY `category` ENUM('DOOR','MACHINE','CONTROLLER','RAIL','CABLE','ACCESSORY','SAFETY','ELECTRICAL','CABIN_FIXTURES') NOT NULL;
+ALTER TABLE `bom_pattern_items` MODIFY `bomCategory` ENUM('DOOR','MACHINE','CONTROLLER','RAIL','CABLE','ACCESSORY','SAFETY','ELECTRICAL','CABIN_FIXTURES') NOT NULL;
+ALTER TABLE `bom_pattern_items` ADD COLUMN `alternatives` JSON NULL;
+ALTER TABLE `bom_patterns` ADD COLUMN `coverageExclusions` JSON NULL;
+ALTER TABLE `bom_items` ADD COLUMN `candidateItemIds` JSON NULL,
+  ADD COLUMN `customerPinned` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `project_specifications` ADD COLUMN `doorWidthCm` INTEGER NULL,
+  ADD COLUMN `floorHeightM` DOUBLE NULL,
+  ADD COLUMN `pitDepthM` DOUBLE NULL,
+  ADD COLUMN `overheadM` DOUBLE NULL;
