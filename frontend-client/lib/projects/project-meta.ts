@@ -114,6 +114,9 @@ const BOM_CATEGORY: Record<string, [string, string]> = {
   RAIL: ["سكك", "Rails"],
   CABLE: ["كابلات", "Cables"],
   ACCESSORY: ["ملحقات", "Accessories"],
+  SAFETY: ["أمان", "Safety"],
+  ELECTRICAL: ["كهرباء", "Electrical"],
+  CABIN_FIXTURES: ["تجهيزات الكابينة", "Cabin fixtures"],
 };
 
 /** BOM line category enum → label, for lines with no matched catalog item. */

@@ -293,7 +293,7 @@ export function BOMTable({
                         </Badge>
                       ) : item.category ? (
                         <Badge variant="secondary">
-                          {locale === "ar" ? ({ DOOR: "أبواب", MACHINE: "ماكينات", CONTROLLER: "لوحات تحكم", RAIL: "سكك", CABLE: "كابلات", ACCESSORY: "ملحقات" }[item.category] || item.category) : item.category.toLowerCase()}
+                          {locale === "ar" ? ({ DOOR: "أبواب", MACHINE: "ماكينات", CONTROLLER: "لوحات تحكم", RAIL: "سكك", CABLE: "كابلات", ACCESSORY: "ملحقات", SAFETY: "أمان", ELECTRICAL: "كهرباء", CABIN_FIXTURES: "تجهيزات الكابينة" }[item.category] || item.category) : item.category.toLowerCase()}
                         </Badge>
                       ) : (
                         <span className="text-muted-foreground">N/A</span>

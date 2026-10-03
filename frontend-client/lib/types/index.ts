@@ -350,7 +350,10 @@ export type BOMCategory =
   | "CONTROLLER"
   | "RAIL"
   | "CABLE"
-  | "ACCESSORY";
+  | "ACCESSORY"
+  | "SAFETY"
+  | "ELECTRICAL"
+  | "CABIN_FIXTURES";
 export type BOMUnit = "PCS" | "SET" | "M" | "KG";
 
 export interface Project {
@@ -382,6 +385,10 @@ export interface ProjectSpecification {
   features?: string[];
   cabinType?: CabinType;
   notes?: string;
+  doorWidthCm?: number;
+  floorHeightM?: number;
+  pitDepthM?: number;
+  overheadM?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -480,6 +487,10 @@ export interface CreateProjectPayload {
     features?: string[];
     cabinType?: CabinType;
     notes?: string;
+    doorWidthCm?: number;
+    floorHeightM?: number;
+    pitDepthM?: number;
+    overheadM?: number;
   };
 }
 

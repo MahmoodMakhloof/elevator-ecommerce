@@ -86,6 +86,10 @@ export function ProjectForm({
       features: defaultValues?.spec?.features ?? [],
       cabinType: defaultValues?.spec?.cabinType ?? "STAINLESS",
       notes: defaultValues?.spec?.notes,
+      doorWidthCm: defaultValues?.spec?.doorWidthCm,
+      floorHeightM: defaultValues?.spec?.floorHeightM,
+      pitDepthM: defaultValues?.spec?.pitDepthM,
+      overheadM: defaultValues?.spec?.overheadM,
     },
   });
 
@@ -474,6 +478,41 @@ export function ProjectForm({
                 </Select>
               </div>
             </div>
+
+            <details className="rounded-lg border border-border p-4">
+              <summary className="cursor-pointer text-sm font-medium text-foreground">
+                {L("مقاسات البئر (اختياري)", "Shaft dimensions (optional)")}
+              </summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {([
+                  ["doorWidthCm", L("عرض الباب (سم)", "Door width (cm)"), 80, 1],
+                  ["floorHeightM", L("ارتفاع الدور (م)", "Floor height (m)"), 3, 0.1],
+                  ["pitDepthM", L("عمق البئر (م)", "Pit depth (m)"), 1.4, 0.1],
+                  ["overheadM", L("ارتفاع أعلى البئر (م)", "Overhead (m)"), 4, 0.1],
+                ] as const).map(([key, label, placeholder, step]) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={key}>{label}</Label>
+                    <Input
+                      id={key}
+                      type="number"
+                      inputMode="decimal"
+                      step={step}
+                      placeholder={String(placeholder)}
+                      value={form.spec[key] ?? ""}
+                      onChange={(e) =>
+                        setForm((s) => ({
+                          ...s,
+                          spec: {
+                            ...s.spec,
+                            [key]: e.target.value === "" ? undefined : Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </details>
 
             <div className="space-y-2">
               <Label>{L("ملاحظات", "Notes")}</Label>
