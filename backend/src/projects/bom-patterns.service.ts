@@ -1,12 +1,17 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { parseAlternatives } from "./bom/alternatives";
+import { itemsForAlternative, parseAlternatives } from "./bom/alternatives";
+import { computeCoverage, normalizeExclusions } from "./bom/coverage";
+import { BomResolverService } from "./bom/bom-resolver.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateBomPatternDto } from "./dto/create-bom-pattern.dto";
 import { BomPattern } from "@prisma/client";
 
 @Injectable()
 export class BomPatternsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bomResolver: BomResolverService,
+  ) {}
 
   private alternativesOf(item: { alternatives?: unknown }) {
     try {
@@ -168,5 +173,49 @@ export class BomPatternsService {
     });
 
     return { success: true };
+  }
+
+  private async defaultPatternId(): Promise<string> {
+    const p = await this.prisma.bomPattern.findFirst({
+      where: { isActive: true },
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+      select: { id: true },
+    });
+    if (!p) throw new NotFoundException("لا يوجد قالب قائمة مواد نشط");
+    return p.id;
+  }
+
+  async coverage(patternId?: string) {
+    const id = patternId || (await this.defaultPatternId());
+    const pattern = await this.findOne(id);
+    const [catalog, categories] = await Promise.all([
+      this.bomResolver.loadCatalog(),
+      this.prisma.category.findMany({ select: { id: true, name: true, nameAr: true, parentId: true } }),
+    ]);
+    return computeCoverage({ pattern: pattern as any, catalog, categories });
+  }
+
+  async setExclusions(id: string, body: unknown) {
+    await this.findOne(id);
+    await this.prisma.bomPattern.update({
+      where: { id },
+      data: { coverageExclusions: normalizeExclusions(body) as any },
+    });
+    return this.coverage(id);
+  }
+
+  async previewAlternative(raw: unknown) {
+    let alt;
+    try {
+      [alt] = parseAlternatives([raw]);
+    } catch (err) {
+      throw new BadRequestException((err as Error).message);
+    }
+    const matched = itemsForAlternative(alt, null, await this.bomResolver.loadCatalog());
+    return {
+      matchCount: matched.length,
+      suppliedCount: matched.filter((m) => m.minSupplierPrice !== null).length,
+      sample: matched.slice(0, 10).map((m) => ({ id: m.id, name: m.name })),
+    };
   }
 }

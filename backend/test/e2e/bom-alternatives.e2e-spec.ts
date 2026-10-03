@@ -227,4 +227,40 @@ describe('BOM alternatives (e2e)', () => {
       }
     });
   });
+
+  describe('coverage', () => {
+    it('reports coverage for the highest-priority active pattern by default', async () => {
+      const doors = await createCategory(prisma, { slug: 'doors-cov' });
+      await createItem(prisma, { categoryId: doors.id, name: 'Uncovered door' });
+      const res = await http().get(`${P}/bom-patterns/coverage`).set(auth(admin)).expect(200);
+      expect(res.body.patternId).toBe(patternId);
+      const doorGroup = res.body.uncovered.find((g: any) => g.categoryId === doors.id);
+      expect(doorGroup.items[0].name).toBe('Uncovered door');
+    });
+
+    it('exclusions persist and remove the group from uncovered', async () => {
+      const doors = await prisma.category.findFirstOrThrow({ where: { slug: 'doors-cov' } });
+      const cat = doors.id;
+      const res = await http()
+        .put(`${P}/bom-patterns/${patternId}/exclusions`)
+        .set(auth(admin))
+        .send({ categoryIds: [cat], itemIds: [] })
+        .expect(200);
+      expect(res.body.uncovered.find((g: any) => g.categoryId === cat)).toBeUndefined();
+      expect(res.body.exclusions.categoryIds).toEqual([cat]);
+    });
+
+    it('previews an alternative', async () => {
+      const res = await http()
+        .post(`${P}/bom-patterns/preview-alternative`)
+        .set(auth(admin))
+        .send({ alternative: { categoryId: geared.id, specs: [{ key: 'المنشأ', op: 'eq', value: 'إيطالي' }] } })
+        .expect(201);
+      expect(res.body.matchCount).toBe(2);
+    });
+
+    it('is admin-only', async () => {
+      await http().get(`${P}/bom-patterns/coverage`).set(auth(customer)).expect(403);
+    });
+  });
 });
