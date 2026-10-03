@@ -41,6 +41,9 @@ export default function BomPatternsPage() {
             <Filter className="h-4 w-4" />
             تصفية
           </Button>
+          <Link href="/dashboard/bom-patterns/coverage">
+            <Button variant="outline" size="sm">التغطية</Button>
+          </Link>
           <Link href="/dashboard/bom-patterns/new">
             <Button className="gap-2">
               <Plus className="h-4 w-4" />

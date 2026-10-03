@@ -248,6 +248,12 @@ const navigation = [
     icon: BarChart3,
     key: "bom-patterns",
   },
+  {
+    name: "تغطية قائمة المواد",
+    href: "/dashboard/bom-patterns/coverage",
+    icon: ShieldCheck,
+    key: "bom-coverage",
+  },
   { name: "المستخدمون", href: "/dashboard/users", icon: Users, key: "users" },
   {
     name: "الدعم",
