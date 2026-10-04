@@ -292,12 +292,12 @@ export default function TradersPage() {
                               </Badge>
                               {((trader as any).isCabinManufacturer ||
                                 (trader as any).user?.role === "CABIN_MANUFACTURER") && (
-                                <Badge variant="outline" className="bg-blue-50">
+                                <Badge variant="outline" className="bg-info-soft">
                                   مصنع كبائن
                                 </Badge>
                               )}
                               {trader.isVerified ? (
-                                <Badge variant="outline" className="bg-green-50">
+                                <Badge variant="outline" className="bg-success-soft">
                                   موثّق
                                 </Badge>
                               ) : (
