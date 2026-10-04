@@ -1,0 +1,89 @@
+"use client";
+
+import * as React from "react";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+export interface PromptOptions {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  label: React.ReactNode;
+  placeholder?: string;
+  defaultValue?: string;
+  confirmLabel?: React.ReactNode;
+  required?: boolean;
+  multiline?: boolean;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  validate?: (value: string) => string | null;
+}
+
+/**
+ * Replacement for window.prompt. Resolves the trimmed value, or null on cancel.
+ *   const { prompt, dialog } = usePrompt();
+ *   const reason = await prompt({ title: "رفض الإيصال", label: "سبب الرفض" });
+ *   return <>{…}{dialog}</>;
+ */
+export function usePrompt() {
+  const [state, setState] = React.useState<(PromptOptions & { resolve: (v: string | null) => void }) | null>(null);
+  const [value, setValue] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const id = React.useId();
+
+  const prompt = React.useCallback((opts: PromptOptions) => new Promise<string | null>((resolve) => {
+    setValue(opts.defaultValue ?? "");
+    setError(null);
+    setState({ required: true, ...opts, resolve });
+  }), []);
+
+  const close = (result: string | null) => {
+    state?.resolve(result);
+    setState(null);
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!state) return;
+    const v = value.trim();
+    if (state.required && !v) return setError("هذا الحقل مطلوب");
+    const msg = state.validate?.(v) ?? null;
+    if (msg) return setError(msg);
+    close(v);
+  };
+
+  const dialog = (
+    <Dialog open={!!state} onOpenChange={(o) => { if (!o) close(null); }}>
+      <DialogContent className="sm:max-w-md">
+        {state && (
+          <form onSubmit={submit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{state.title}</DialogTitle>
+              {state.description && <DialogDescription>{state.description}</DialogDescription>}
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor={id}>{state.label}</Label>
+              {state.multiline ? (
+                <Textarea id={id} autoFocus value={value} placeholder={state.placeholder}
+                  onChange={(e) => { setValue(e.target.value); setError(null); }} aria-invalid={!!error} />
+              ) : (
+                <Input id={id} autoFocus value={value} placeholder={state.placeholder} inputMode={state.inputMode}
+                  onChange={(e) => { setValue(e.target.value); setError(null); }} aria-invalid={!!error} />
+              )}
+              {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={() => close(null)}>إلغاء</Button>
+              <Button type="submit">{state.confirmLabel ?? "تأكيد"}</Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+
+  return { prompt, dialog };
+}
