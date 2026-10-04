@@ -128,3 +128,35 @@ export function maxTypoDistance(word: string): number {
   if (word.length <= 6) return 1;
   return 2;
 }
+
+/**
+ * Words a buyer wraps around the part name ("بكام كارت حسين", "اسعار
+ * كونتاكتور"). Product names never contain them, so requiring them would
+ * empty the result. Stored normalised (see `normalizeSearchText`).
+ */
+const FILLER_WORDS = new Set([
+  'سعر', 'اسعار', 'السعر', 'الاسعار', 'بكام', 'كام', 'ثمن', 'تمن', 'شراء', 'اشتري',
+  'للبيع', 'بيع', 'عايز', 'محتاج', 'مطلوب', 'ارخص', 'افضل', 'احسن', 'في', 'من',
+  'مصر', 'القاهره', 'price', 'prices', 'buy', 'cost',
+]);
+
+/**
+ * The generic word for the lift itself. Nearly every product is "for a lift",
+ * so next to a real part name it filters by accident (names omit it); alone it
+ * means "browse the lift catalogue".
+ */
+const LIFT_WORDS = new Set([
+  'مصعد', 'المصعد', 'مصاعد', 'المصاعد', 'اسانسير', 'الاسانسير', 'اسانسيرات',
+  'اصانصير', 'اسنسير', 'elevator', 'elevators', 'lift', 'lifts',
+]);
+
+/**
+ * Query words without the filler. Falls back to the original words when the
+ * query is nothing but filler, so "اسانسير" alone still searches something.
+ */
+export function meaningfulTokens(tokens: string[]): string[] {
+  const kept = tokens.filter((t) => !FILLER_WORDS.has(t) && !LIFT_WORDS.has(t));
+  if (kept.length) return kept;
+  const lift = tokens.find((t) => LIFT_WORDS.has(t));
+  return lift ? ['مصعد'] : tokens;
+}

@@ -140,4 +140,33 @@ describe('CatalogSearchService', () => {
       expect.objectContaining({ where: { isActive: true } }),
     );
   });
+
+  describe('real-world phrasing', () => {
+    const LIVE = [
+      { ...item('sheave', 'طارة جر مونتناري 5 حبل'), categoryId: 'sheaves' },
+      { ...item('m9', 'ماكينة مصعد مونتناري 9 حصان'), categoryId: 'machines' },
+      { ...item('m10', 'ماكينة مصعد مونتناري 10 حصان'), categoryId: 'machines' },
+      { ...item('card', 'كارت تحكم حسين 2024', { descriptionAr: 'اطلب عرض سعر' }), categoryId: 'cards' },
+    ];
+    beforeEach(() => prisma.item.findMany.mockResolvedValue(LIVE));
+
+    it.each(['بكام كارت حسين', 'سعر كارت حسين', 'اسعار كارت حسين'])(
+      'ignores price words around the part: "%s"',
+      async (q) => expect((await service.search(q))!.ids).toEqual(['card']),
+    );
+
+    it('reads a vowel-less spelling of a long word ("مكنة" = "ماكينة")', async () => {
+      expect((await service.search('مكنة مونتناري 10 حصان'))!.ids).toEqual(['m10']);
+    });
+
+    it('does not require the word for "lift" next to a part name', async () => {
+      expect((await service.search('كارت حسين اسانسير'))!.ids).toEqual(['card']);
+    });
+
+    it('puts the category holding most of the hits first', async () => {
+      const ids = (await service.search('مونتناري'))!.ids;
+      expect(ids.slice(0, 2).sort()).toEqual(['m10', 'm9']);
+      expect(ids[2]).toBe('sheave');
+    });
+  });
 });

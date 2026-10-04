@@ -4,6 +4,7 @@ import {
   editDistance,
   foldSounds,
   maxTypoDistance,
+  meaningfulTokens,
   searchTokens,
   skeleton,
   stripArticle,
@@ -20,7 +21,10 @@ const MAX_QUERY_TOKENS = 8;
  * all three reduce to م-ت-ر. Compared against the word's prefixes so a short
  * query can still reach a longer word.
  */
-function spelledAlike(folded: string, word: string): boolean {
+function spelledAlike(folded: string, word: string, sameSkeleton: boolean): boolean {
+  // Typed without its long vowels ("مكنه" for "ماكينه"): the same word however
+  // many it drops. Only that direction — "موتور" is not "متر".
+  if (sameSkeleton && onlyVowelsDropped(folded, word)) return true;
   const budget = Math.max(1, maxTypoDistance(folded));
   const from = Math.max(1, folded.length - budget);
   const to = Math.min(word.length, folded.length + budget);
@@ -28,6 +32,19 @@ function spelledAlike(folded: string, word: string): boolean {
     if (editDistance(folded, word.slice(0, len)) <= budget) return true;
   }
   return false;
+}
+
+const LONG_VOWELS = new Set(['ا', 'و', 'ي']);
+
+/** True when `short` is `word` with some of its long vowels left out. */
+function onlyVowelsDropped(short: string, word: string): boolean {
+  if (short.length >= word.length) return false;
+  let i = 0;
+  for (const ch of word) {
+    if (i < short.length && short[i] === ch) i++;
+    else if (!LONG_VOWELS.has(ch)) return false;
+  }
+  return i === short.length;
 }
 
 /** Lower is better. An item's rank is its worst-matching query word. */
@@ -44,6 +61,7 @@ enum MatchRank {
 
 interface IndexedItem {
   id: string;
+  categoryId: string | null;
   nameWords: string[];
   /** Per name word: article dropped, alike letters folded. */
   nameFolded: string[];
@@ -82,7 +100,7 @@ export class CatalogSearchService {
   constructor(private prisma: PrismaService) {}
 
   async search(query: string): Promise<CatalogSearchResult | null> {
-    const tokens = searchTokens(query).slice(0, MAX_QUERY_TOKENS);
+    const tokens = meaningfulTokens(searchTokens(query)).slice(0, MAX_QUERY_TOKENS);
     if (!tokens.length) return null;
 
     const index = await this.getIndex();
@@ -106,7 +124,7 @@ export class CatalogSearchService {
   }
 
   private match(index: SearchIndex, tokens: string[]): string[] {
-    const ranked: { id: string; rank: number; order: number }[] = [];
+    const ranked: { id: string; rank: number; order: number; categoryId: string | null }[] = [];
     index.items.forEach((item, order) => {
       let worst: number = MatchRank.NameWord;
       for (const token of tokens) {
@@ -114,9 +132,20 @@ export class CatalogSearchService {
         if (rank === null) return;
         worst = Math.max(worst, rank);
       }
-      ranked.push({ id: item.id, rank: worst, order });
+      ranked.push({ id: item.id, rank: worst, order, categoryId: item.categoryId });
     });
-    return ranked.sort((a, b) => a.rank - b.rank || a.order - b.order).map((r) => r.id);
+    // Within a rank, the category holding most of the hits leads: "مونتناري"
+    // is 24 machines and 3 sheaves, so the machines are what is meant.
+    const share = new Map<string | null, number>();
+    for (const r of ranked) share.set(r.categoryId, (share.get(r.categoryId) ?? 0) + 1);
+    return ranked
+      .sort(
+        (a, b) =>
+          a.rank - b.rank ||
+          share.get(b.categoryId)! - share.get(a.categoryId)! ||
+          a.order - b.order,
+      )
+      .map((r) => r.id);
   }
 
   private rankToken(item: IndexedItem, token: string): MatchRank | null {
@@ -133,7 +162,7 @@ export class CatalogSearchService {
     if (sk.length >= MIN_SKELETON) {
       const folded = foldSounds(token);
       const bySound = item.nameSkeletons.some(
-        (s, i) => s.startsWith(sk) && spelledAlike(folded, item.nameFolded[i]),
+        (s, i) => s.startsWith(sk) && spelledAlike(folded, item.nameFolded[i], s === sk),
       );
       if (bySound) return MatchRank.NameBySound;
     }
@@ -191,6 +220,7 @@ export class CatalogSearchService {
       where: { isActive: true },
       select: {
         id: true,
+        categoryId: true,
         name: true,
         nameAr: true,
         brand: true,
@@ -220,6 +250,7 @@ export class CatalogSearchService {
 
       return {
         id: row.id,
+        categoryId: row.categoryId ?? null,
         nameWords: nameTokens,
         nameFolded: nameTokens.map(foldSounds),
         nameSkeletons: nameTokens.map(skeleton),
