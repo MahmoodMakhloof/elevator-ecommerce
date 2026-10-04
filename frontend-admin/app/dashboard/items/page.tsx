@@ -1,6 +1,5 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
@@ -12,7 +11,9 @@ import {
   ItemSortField,
 } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
+import { formatNumber } from "@/lib/format/format";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,11 +34,24 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  useConfirm,
+} from "@/components/admin";
 import { ItemsTable } from "./ItemsTable";
 import { BulkActionBar } from "./BulkActionBar";
 import { ImportDialog } from "./ImportDialog";
 
 const PAGE_SIZES = [25, 50, 100, 200];
+
+/** The backend's message from an axios error, if any. */
+function apiMessage(error: unknown): string | undefined {
+  const message = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+  return typeof message === "string" ? message : undefined;
+}
 const ALL = "all";
 
 export default function ItemsPage() {
@@ -46,6 +60,7 @@ export default function ItemsPage() {
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [bulkRunning, setBulkRunning] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -83,6 +98,7 @@ export default function ItemsPage() {
   // product the filter matches, which is sent as a filter rather than as ids.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectAllMatching, setSelectAllMatching] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
 
   // Debounce typing so each keystroke does not hit the API.
   useEffect(() => {
@@ -124,6 +140,7 @@ export default function ItemsPage() {
 
   const loadItems = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const result = await apiClient.searchItems({
         ...filterParams,
@@ -132,9 +149,10 @@ export default function ItemsPage() {
       });
       setItems(result.data || []);
       setTotal(result.total || 0);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error loading items:", error);
-      toast.error(error?.response?.data?.message || "تعذر تحميل المنتجات");
+      setLoadError(error);
+      toast.error(apiMessage(error) || "تعذّر تحميل الأصناف");
     } finally {
       setLoading(false);
     }
@@ -148,7 +166,7 @@ export default function ItemsPage() {
     apiClient
       .getCategoryTree()
       .then(setTree)
-      .catch(() => toast.error("تعذر تحميل التصنيفات"));
+      .catch(() => toast.error("تعذّر تحميل التصنيفات"));
   }, []);
 
   useEffect(() => {
@@ -157,7 +175,7 @@ export default function ItemsPage() {
     apiClient
       .getBrands(true)
       .then(setBrands)
-      .catch(() => toast.error("تعذر تحميل العلامات التجارية"));
+      .catch(() => toast.error("تعذّر تحميل العلامات التجارية"));
   }, []);
 
   const subCategories = useMemo(() => {
@@ -181,7 +199,8 @@ export default function ItemsPage() {
     setSelectAllMatching(false);
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
@@ -199,31 +218,31 @@ export default function ItemsPage() {
     );
     try {
       await apiClient.updateItem(item.id, { isActive: !item.isActive });
-    } catch (error: any) {
+    } catch (error) {
       setItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, isActive: item.isActive } : i))
       );
-      toast.error(error?.response?.data?.message || "تعذر تحديث المنتج");
+      toast.error(apiMessage(error) || "تعذّر تحديث الصنف");
     } finally {
       setPendingId(null);
     }
   };
 
   const deleteItem = async (item: Item) => {
-    if (
-      !confirm(
-        `حذف «${item.name}»؟ لا يمكن التراجع. إذا كان مرتبطًا بطلب أو عرض مورد، ألغِ تفعيله بدلًا من حذفه.`
-      )
-    ) {
-      return;
-    }
+    const { confirmed } = await confirm({
+      title: "حذف الصنف؟",
+      description: `حذف «${item.name}»؟ لا يمكن التراجع. إذا كان مرتبطًا بطلب أو عرض مورد، ألغِ تفعيله بدلًا من حذفه.`,
+      confirmLabel: "حذف",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
     setPendingId(item.id);
     try {
       await apiClient.deleteItem(item.id);
-      toast.success("تم حذف المنتج");
+      toast.success("تم حذف الصنف");
       loadItems();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر حذف المنتج");
+    } catch (error) {
+      toast.error(apiMessage(error) || "تعذّر حذف الصنف");
     } finally {
       setPendingId(null);
     }
@@ -243,15 +262,15 @@ export default function ItemsPage() {
       });
 
       const skipped = result.skipped?.length
-        ? `, ${result.skipped.length} تم تخطيها`
+        ? `، وتخطي ${formatNumber(result.skipped.length)}`
         : "";
-      toast.success(`${result.affected} منتج تم تحديثه${skipped}`);
+      toast.success(`تم تحديث ${formatNumber(result.affected)} صنف${skipped}`);
 
       clearSelection();
       await loadItems();
       return result;
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر تنفيذ الإجراء الجماعي");
+    } catch (error) {
+      toast.error(apiMessage(error) || "تعذّر تنفيذ الإجراء الجماعي");
       return null;
     } finally {
       setBulkRunning(false);
@@ -276,8 +295,8 @@ export default function ItemsPage() {
       link.download = "montra-products.xlsx";
       link.click();
       URL.revokeObjectURL(url);
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر التصدير");
+    } catch (error) {
+      toast.error(apiMessage(error) || "تعذّر التصدير");
     } finally {
       setExporting(false);
     }
@@ -311,38 +330,42 @@ export default function ItemsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">المنتجات</h1>
-          <p className="mt-1 text-muted-foreground">
-            {total.toLocaleString("ar-EG")} منتج في الكتالوج
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => exportItems(false)}
-            disabled={exporting || total === 0}
-          >
-            {exporting ? (
-              <Loader2 className="me-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="me-2 h-4 w-4" />
-            )}
-            تصدير
-          </Button>
-          <Button variant="outline" onClick={() => setImporting(true)}>
-            <Upload className="me-2 h-4 w-4" />
-            استيراد
-          </Button>
-          <Button asChild>
-            <Link href="/dashboard/items/new">
-              <Plus className="me-2 h-4 w-4" />
-              منتج جديد
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="الأصناف"
+        description="إدارة كتالوج الأصناف وأسعارها وحالة ظهورها"
+        className="mb-0 md:mb-0"
+        meta={
+          <Badge variant="neutral" className="numeric">
+            {formatNumber(total)} صنف في الكتالوج
+          </Badge>
+        }
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => exportItems(false)}
+              disabled={exporting || total === 0}
+            >
+              {exporting ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Download aria-hidden="true" />
+              )}
+              تصدير
+            </Button>
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              <Upload aria-hidden="true" />
+              استيراد
+            </Button>
+            <Button asChild variant="electric">
+              <Link href="/dashboard/items/new">
+                <Plus aria-hidden="true" />
+                إضافة صنف
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {/* Filters */}
       <Card>
@@ -351,7 +374,7 @@ export default function ItemsPage() {
             <div className="relative min-w-[220px] flex-1">
               <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="البحث بالاسم أو الاسم العربي أو العلامة التجارية..."
+                placeholder="ابحث بالاسم أو الاسم العربي أو العلامة التجارية…"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="ps-10"
@@ -402,7 +425,7 @@ export default function ItemsPage() {
             </Select>
 
             <Select
-              value={arabicLabel(status)}
+              value={status}
               onValueChange={(value) => {
                 setStatus(value);
                 setPage(1);
@@ -451,17 +474,17 @@ export default function ItemsPage() {
                 setPage(1);
                 clearSelection();
               }}
-              title="المنتجات المضافة مباشرة إلى تصنيف رئيسي لا يمكن للعملاء تصفحها"
+              title="الأصناف المضافة مباشرة إلى تصنيف رئيسي لا يمكن للعملاء تصفحها"
             >
               <TriangleAlert className="me-2 h-4 w-4" />
               في تصنيف رئيسي
-              {orphanCount > 0 && ` (${orphanCount})`}
+              {orphanCount > 0 && ` (${formatNumber(orphanCount)})`}
             </Button>
 
             {hasFilters && (
               <Button variant="ghost" size="sm" onClick={resetFilters}>
                 <X className="me-2 h-4 w-4" />
-                مسح التصفية
+                مسح الفلاتر
               </Button>
             )}
           </div>
@@ -470,43 +493,52 @@ export default function ItemsPage() {
 
       {/* "Select all matching" escalation */}
       {pageFullySelected && !selectAllMatching && total > items.length && (
-        <div className="rounded-md border bg-muted/50 p-3 text-sm">
-          الكل {items.length} منتج في هذه الصفحة محدد.{" "}
-          <button
-            type="button"
-            className="font-medium underline underline-offset-4"
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-border bg-surface px-3 py-2 text-sm">
+          <span>تم تحديد كل الأصناف في هذه الصفحة ({formatNumber(items.length)}).</span>
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto p-0"
             onClick={() => setSelectAllMatching(true)}
           >
-            تحديد جميع {total.toLocaleString("ar-EG")} المطابقة لهذه التصفية
-          </button>
+            تحديد كل الأصناف المطابقة للفلاتر ({formatNumber(total)})
+          </Button>
         </div>
       )}
 
       {/* Results */}
       {loading ? (
-        <div className="flex min-h-[300px] items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
+        <LoadingState variant="table" count={8} />
+      ) : loadError ? (
+        <ErrorState error={loadError} onRetry={loadItems} />
       ) : items.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Package className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-            <h3 className="mb-2 text-lg font-semibold">لا توجد منتجات</h3>
-            <p className="mb-4 text-muted-foreground">
-              {hasFilters
-                ? "جرّب تعديل التصفية"
-                : "ابدأ بإنشاء أول منتج"}
-            </p>
-            {!hasFilters && (
-              <Button asChild>
+        hasFilters ? (
+          <EmptyState
+            icon={<Package />}
+            title="لا توجد أصناف مطابقة"
+            description="جرّب تعديل البحث أو الفلاتر."
+            action={
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                <X aria-hidden="true" />
+                مسح الفلاتر
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<Package />}
+            title="لا توجد أصناف بعد"
+            description="ابدأ بإضافة أول صنف إلى الكتالوج، أو استورد ملف أصناف."
+            action={
+              <Button asChild variant="outline" size="sm">
                 <Link href="/dashboard/items/new">
-                  <Plus className="me-2 h-4 w-4" />
-                  إنشاء منتج
+                  <Plus aria-hidden="true" />
+                  إضافة صنف
                 </Link>
               </Button>
-            )}
-          </CardContent>
-        </Card>
+            }
+          />
+        )
       ) : (
         <>
           <ItemsTable
@@ -528,8 +560,8 @@ export default function ItemsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              عرض {firstRow.toLocaleString("ar-EG")}–{lastRow.toLocaleString("ar-EG")} من{" "}
-              {total.toLocaleString("ar-EG")}
+              عرض {formatNumber(firstRow)}–{formatNumber(lastRow)} من{" "}
+              {formatNumber(total)}
             </p>
 
             <div className="flex items-center gap-2">
@@ -547,7 +579,7 @@ export default function ItemsPage() {
                 <SelectContent>
                   {PAGE_SIZES.map((size) => (
                     <SelectItem key={size} value={String(size)}>
-                      {size} / صفحة
+                      {formatNumber(size)} / صفحة
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -562,7 +594,7 @@ export default function ItemsPage() {
                 السابق
               </Button>
               <span className="text-sm text-muted-foreground">
-                الصفحة {page} من {totalPages}
+                الصفحة {formatNumber(page)} من {formatNumber(totalPages)}
               </span>
               <Button
                 variant="outline"
@@ -592,6 +624,8 @@ export default function ItemsPage() {
         onOpenChange={setImporting}
         onImported={loadItems}
       />
+
+      {confirmDialog}
     </div>
   );
 }

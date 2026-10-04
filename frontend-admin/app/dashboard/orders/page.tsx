@@ -1,14 +1,16 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useState, useEffect, useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { ShoppingBag, X } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { Order } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useAsync } from "@/lib/use-async";
+import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
+import { formatMoney, formatNumber } from "@/lib/format/format";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -16,355 +18,332 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Search, ShoppingBag } from "lucide-react";
-import { toast } from "react-hot-toast";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  Pagination,
+  ResponsiveTable,
+  SearchInput,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 
-const getStatusBadgeVariant = (status: string) => {
-  switch (status) {
-    case "DELIVERED":
-      return "default" as const;
-    case "SHIPPED":
-      return "secondary" as const;
-    case "CONFIRMED":
-      return "outline" as const;
-    case "CANCELLED":
-      return "destructive" as const;
-    case "PENDING":
-    default:
-      return "outline" as const;
-  }
+/** The admin list returns `orderItems` (with the catalog item), not the typed `items`. */
+type OrderLine = {
+  id: string;
+  quantity: number;
+  price?: number | string;
+  subtotal?: number | string;
+  item?: { name?: string } | null;
+  product?: { name?: string } | null;
 };
+type AdminOrder = Order & { orderItems?: OrderLine[] };
 
-const getStatusClassName = (status: string) => {
-  switch (status) {
-    case "DELIVERED":
-      return "bg-green-600 hover:bg-green-700 text-white";
-    case "SHIPPED":
-      return "bg-blue-600 hover:bg-blue-700 text-white";
-    case "CONFIRMED":
-      return "bg-purple-600 hover:bg-purple-700 text-white";
-    case "CANCELLED":
-      return "bg-red-600 hover:bg-red-700 text-white";
-    case "PENDING":
-    default:
-      return "bg-orange-500 hover:bg-orange-600 text-white";
-  }
-};
+const ALL = "ALL";
+const FILTER_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "SHIPPED",
+  "DELIVERED",
+  "DELIVERY_FAILED",
+  "CANCELLED",
+] as const;
+/** Statuses the inline control can set (unchanged from the previous page). */
+const SETTABLE_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
+
+function orderLines(order: AdminOrder): OrderLine[] {
+  const lines = order.orderItems?.length ? order.orderItems : (order.items as unknown as OrderLine[] | undefined);
+  return lines ?? [];
+}
+
+function lineName(line: OrderLine): string {
+  return line.item?.name || line.product?.name || "صنف غير معروف";
+}
 
 export default function OrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
-  useEffect(() => {
-    loadOrders();
-  }, []);
+  const { data, error, loading, reload } = useAsync(
+    async () => ((await apiClient.getOrders()) as AdminOrder[] | null) ?? [],
+    [],
+  );
+  const orders = useMemo(() => data ?? [], [data]);
 
-  const loadOrders = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getOrders();
-      setOrders(data || []);
-    } catch (error) {
-      console.error("Error loading orders:", error);
-      toast.error("تعذر تحميل الطلبات");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>(ALL);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const o of orders) counts[o.status] = (counts[o.status] ?? 0) + 1;
+    return counts;
+  }, [orders]);
 
   const filteredOrders = useMemo(() => {
-    let filtered = [...orders];
-
+    let filtered = orders;
     if (search) {
-      const searchLower = search.toLowerCase();
+      const q = search.toLowerCase();
       filtered = filtered.filter(
         (o) =>
-          o.id.toLowerCase().includes(searchLower) ||
-          o.user?.name.toLowerCase().includes(searchLower) ||
-          o.user?.email.toLowerCase().includes(searchLower)
+          o.id.toLowerCase().includes(q) ||
+          (o.user?.name ?? "").toLowerCase().includes(q) ||
+          (o.user?.email ?? "").toLowerCase().includes(q),
       );
     }
-
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((o) => o.status === statusFilter);
-    }
-
+    if (statusFilter !== ALL) filtered = filtered.filter((o) => o.status === statusFilter);
     return filtered;
   }, [orders, search, statusFilter]);
 
-  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedOrders = filteredOrders.slice(startIndex, endIndex);
+  const pages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+  const currentPage = Math.min(page, pages);
+  const pageRows = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, statusFilter]);
+  const hasFilters = !!search || statusFilter !== ALL;
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter(ALL);
+    setPage(1);
+  };
 
-  const handleStatusUpdate = async (orderId: string, newStatus: string) => {
+  const handleStatusUpdate = async (order: AdminOrder, newStatus: string) => {
+    if (newStatus === order.status) return;
+    if (newStatus === "CANCELLED") {
+      const { confirmed } = await confirm({
+        title: "إلغاء الطلب؟",
+        description: `ستتغير حالة الطلب #${order.id.slice(0, 8)} إلى «${arabicLabel("CANCELLED")}».`,
+        confirmLabel: "تأكيد",
+        cancelLabel: "رجوع",
+        tone: "destructive",
+      });
+      if (!confirmed) return;
+    }
+    setUpdatingId(order.id);
     try {
-      await apiClient.updateOrderStatus(orderId, newStatus);
+      await apiClient.updateOrderStatus(order.id, newStatus);
       toast.success("تم تحديث حالة الطلب بنجاح");
-      loadOrders();
-    } catch (error: any) {
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        "تعذر تحديث الطلب";
-      toast.error(message);
+      await reload();
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: unknown }; status?: number }; message?: string };
+      toast.error(
+        `تعذّر تحديث حالة الطلب: ${arabicErrorMessage(err.response?.data?.message ?? err.message, err.response?.status)}`,
+      );
+    } finally {
+      setUpdatingId(null);
     }
   };
 
-  if (loading) {
+  const statusControl = (order: AdminOrder, className?: string) => (
+    <Select
+      value={order.status}
+      onValueChange={(value) => void handleStatusUpdate(order, value)}
+      disabled={updatingId === order.id}
+    >
+      <SelectTrigger className={className ?? "h-9 w-[140px]"} aria-label={`تحديث حالة الطلب ${order.id.slice(0, 8)}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {!SETTABLE_STATUSES.includes(order.status) ? (
+          <SelectItem value={order.status} disabled>
+            {arabicLabel(order.status)}
+          </SelectItem>
+        ) : null}
+        {SETTABLE_STATUSES.map((s) => (
+          <SelectItem key={s} value={s}>
+            {arabicLabel(s)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const linesSummary = (order: AdminOrder) => {
+    const lines = orderLines(order);
+    if (lines.length === 0) return <span className="text-muted-foreground">—</span>;
+    const [first, ...rest] = lines;
+    const tooltip = lines
+      .map((l) => {
+        const subtotal = Number(l.subtotal ?? Number(l.price ?? 0) * l.quantity) || 0;
+        return `${lineName(l)} × ${formatNumber(l.quantity)} — ${formatMoney(subtotal)}`;
+      })
+      .join("\n");
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
+      <span className="flex min-w-0 flex-col" title={tooltip}>
+        <span className="max-w-[16rem] truncate">
+          {lineName(first)} <span className="numeric text-muted-foreground">× {formatNumber(first.quantity)}</span>
+        </span>
+        {rest.length > 0 ? (
+          <span className="text-xs text-muted-foreground">
+            + {formatNumber(rest.length)} {rest.length === 1 ? "صنف آخر" : "أصناف أخرى"}
+          </span>
+        ) : null}
+      </span>
     );
-  }
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            إدارة الطلبات
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            إدارة جميع الطلبات على المنصة
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader title="الطلبات" description="متابعة جميع طلبات الأصناف وتحديث حالاتها" />
 
-      <Card className="border-2 shadow-lg">
-        <CardContent className="p-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="البحث في الطلبات..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="ps-9"
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="جميع الحالات" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">جميع الحالات</SelectItem>
-                <SelectItem value="PENDING">قيد الانتظار</SelectItem>
-                <SelectItem value="CONFIRMED">مؤكد</SelectItem>
-                <SelectItem value="PROCESSING">قيد المعالجة</SelectItem>
-                <SelectItem value="SHIPPED">تم الشحن</SelectItem>
-                <SelectItem value="DELIVERED">تم التسليم</SelectItem>
-                <SelectItem value="CANCELLED">ملغاة</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">
-                عدد الأصناف في الصفحة:
-              </label>
-              <select
-                value={itemsPerPage}
-                onChange={(e) => {
-                  setItemsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-              </select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="text-sm text-muted-foreground">
-        عرض {startIndex + 1}-{Math.min(endIndex, filteredOrders.length)} من{" "}
-        {filteredOrders.length} طلبات
-      </div>
-
-      {filteredOrders.length === 0 ? (
-        <Card className="border-2 shadow-lg">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <ShoppingBag className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">لا توجد طلبات</p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <div className="grid gap-4">
-            {paginatedOrders.map((order) => (
-              <Card
-                key={order.id}
-                className="border-2 hover:shadow-lg transition-all duration-300"
-              >
-                <CardContent className="p-6">
-                  <div className="flex flex-col gap-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                          <h3 className="font-semibold text-lg">
-                            الطلب رقم {order.id.slice(0, 8)}
-                          </h3>
-                          <Badge className={getStatusClassName(order.status)}>
-                            {arabicLabel(order.status)}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {order.user?.name} • {order.user?.email}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(order.createdAt).toLocaleDateString("ar-EG")}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Select
-                          value={order.status}
-                          onValueChange={(value) =>
-                            handleStatusUpdate(order.id, value)
-                          }
-                        >
-                          <SelectTrigger className="w-[140px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="PENDING">قيد الانتظار</SelectItem>
-                            <SelectItem value="CONFIRMED">مؤكد</SelectItem>
-                            <SelectItem value="PROCESSING">
-                              قيد المعالجة
-                            </SelectItem>
-                            <SelectItem value="SHIPPED">تم الشحن</SelectItem>
-                            <SelectItem value="DELIVERED">تم التسليم</SelectItem>
-                            <SelectItem value="CANCELLED">ملغاة</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Button variant="outline" size="sm" asChild>
-                          <Link href={`/dashboard/orders/${order.id}`}>
-                            عرض التفاصيل
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Order Items */}
-                    {((order as any).orderItems && (order as any).orderItems.length > 0) ||
-                    (order.items && order.items.length > 0) ? (
-                      <div className="border-t pt-4">
-                        <h4 className="text-sm font-medium mb-3">
-                          أصناف الطلب:
-                        </h4>
-                        <div className="space-y-2">
-                          {((order as any).orderItems || order.items || []).map((item: any) => (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between text-sm bg-muted/50 p-2 rounded"
-                            >
-                              <div className="flex-1">
-                                <p className="font-medium">
-                                  {item.item?.name ||
-                                    item.product?.name ||
-                                    "صنف غير معروف"}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  الكمية: {item.quantity}
-                                </p>
-                              </div>
-                              <div className="text-end">
-                                <p className="font-medium">
-                                  {new Intl.NumberFormat("ar-EG", {
-                                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
-                                    currency: "EGP",
-                                  }).format(item.price || 0)}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  الإجمالي الفرعي:{" "}
-                                  {new Intl.NumberFormat("ar-EG", {
-                                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
-                                    currency: "EGP",
-                                  }).format(
-                                    item.subtotal || item.price * item.quantity || 0
-                                  )}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {/* Order Total */}
-                    <div className="border-t pt-3 flex items-center justify-between">
-                      <span className="font-semibold">الإجمالي:</span>
-                      <span className="font-bold text-primary text-lg">
-                        {new Intl.NumberFormat("ar-EG", {
-                          style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
-                          currency: "EGP",
-                        }).format(order.total || 0)}
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="mb-4 flex flex-col gap-3">
+            <FilterTabs
+              value={statusFilter}
+              onChange={(v) => {
+                setStatusFilter(v);
+                setPage(1);
+              }}
+              ariaLabel="تصفية الطلبات حسب الحالة"
+              options={[
+                { value: ALL, label: "الكل", count: orders.length },
+                ...FILTER_STATUSES.map((s) => ({ value: s, label: arabicLabel(s), count: statusCounts[s] ?? 0 })),
+              ]}
+            />
+            <SearchInput
+              value={search}
+              onChange={(v) => {
+                setSearch(v);
+                setPage(1);
+              }}
+              placeholder="ابحث برقم الطلب أو اسم العميل أو البريد"
+              className="sm:max-w-sm"
+            />
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-6">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                السابق
-              </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
+          <ResponsiveTable
+            data={pageRows}
+            getRowKey={(o) => o.id}
+            rowHref={(o) => `/dashboard/orders/${o.id}`}
+            empty={
+              orders.length === 0 ? (
+                <EmptyState
+                  icon={<ShoppingBag />}
+                  title="لا توجد طلبات بعد"
+                  description="ستظهر طلبات الأصناف هنا فور أن يطلب العملاء."
+                />
+              ) : (
+                <EmptyState
+                  icon={<ShoppingBag />}
+                  title="لا توجد طلبات مطابقة"
+                  description="جرّب تعديل البحث أو اختيار حالة أخرى."
+                  action={
+                    hasFilters ? (
+                      <Button variant="outline" size="sm" onClick={clearFilters}>
+                        <X aria-hidden="true" />
+                        مسح الفلاتر
+                      </Button>
+                    ) : null
                   }
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setCurrentPage(pageNum)}
-                      className="min-w-[40px]"
-                    >
-                      {pageNum}
-                    </Button>
-                  );
-                })}
+                />
+              )
+            }
+            renderMobileCard={(o) => (
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                <Link
+                  href={`/dashboard/orders/${o.id}`}
+                  className="flex flex-col gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate font-semibold text-foreground">
+                        <bdi dir="ltr">#{o.id.slice(0, 8)}</bdi>
+                      </span>
+                      <span className="truncate text-sm text-muted-foreground">{o.user?.name ?? "—"}</span>
+                    </div>
+                    <StatusBadge status={o.status} />
+                  </div>
+                  <dl className="grid grid-cols-1 gap-2 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-muted-foreground">الأصناف</dt>
+                      <dd className="min-w-0 text-end font-medium text-foreground">{linesSummary(o)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground">الإجمالي</dt>
+                      <dd className="font-semibold text-foreground">
+                        <Money amount={o.total} />
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground">التاريخ</dt>
+                      <dd className="text-foreground">
+                        <DateText value={o.createdAt} />
+                      </dd>
+                    </div>
+                  </dl>
+                </Link>
+                <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
+                  <span className="text-muted-foreground">تحديث الحالة</span>
+                  {statusControl(o, "h-9 w-[150px]")}
+                </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
-                disabled={currentPage === totalPages}
-              >
-                التالي
-              </Button>
-            </div>
-          )}
+            )}
+            columns={[
+              {
+                key: "id",
+                header: "رقم الطلب",
+                cell: (o) => <bdi dir="ltr">#{o.id.slice(0, 8)}</bdi>,
+                mobile: "title",
+              },
+              {
+                key: "customer",
+                header: "العميل",
+                cell: (o) => (
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium text-foreground">{o.user?.name ?? "—"}</span>
+                    {o.user?.email ? (
+                      <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                        {o.user.email}
+                      </bdi>
+                    ) : null}
+                  </span>
+                ),
+                mobile: "subtitle",
+              },
+              { key: "lines", header: "الأصناف", cell: linesSummary },
+              { key: "status", header: "الحالة", cell: (o) => <StatusBadge status={o.status} />, mobile: "badge" },
+              { key: "total", header: "الإجمالي", cell: (o) => <Money amount={o.total} className="font-semibold" />, className: "text-end" },
+              {
+                key: "date",
+                header: "التاريخ",
+                cell: (o) => <DateText value={o.createdAt} className="text-muted-foreground" />,
+              },
+              {
+                key: "update",
+                header: "تحديث الحالة",
+                // Sits above the row link overlay so the control stays clickable.
+                cell: (o) => <div className="relative z-10 w-fit">{statusControl(o)}</div>,
+                mobile: "hidden",
+              },
+            ]}
+          />
+
+          <Pagination
+            className="mt-4"
+            page={currentPage}
+            pageSize={pageSize}
+            total={filteredOrders.length}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            pageSizeOptions={[10, 20, 50]}
+          />
         </>
       )}
+
+      {confirmDialog}
     </div>
   );
 }
