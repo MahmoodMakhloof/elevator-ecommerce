@@ -589,6 +589,10 @@ describe('Cabin manufacturer (e2e)', () => {
       });
       expect(payable).toBeTruthy();
       expect(toNumber(payable!.amount)).toBeCloseTo(-toNumber(dbOrder!.depositAmount), 6);
+      // Deposit booked before the dues, so the running balance never passes
+      // through «you owe the platform» on an order whose deposit it holds.
+      expect(payable!.createdAt.getTime()).toBeLessThan(ledger!.createdAt.getTime());
+      expect(toNumber(ledger!.balanceBefore)).toBeCloseTo(toNumber(payable!.balanceAfter), 6);
     });
 
     it('DELIVERED is terminal — no further transition', async () => {

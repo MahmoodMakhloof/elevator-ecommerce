@@ -812,6 +812,66 @@ export class DeliveryNotesService {
    * Reject delivery
    * Use case: Customer disputes delivery or items damaged
    */
+  /**
+   * Admin: confirm a DELIVERED sub-order was received, as ADMIN_OVERRIDE.
+   * That confirmation type is what releases the supplier's held money early
+   * (CommissionService.unreleasedSubOrderPayables). Works whether the supplier
+   * issued no note, a pending one, or one it already confirmed itself
+   * (VENDOR_CLICK / AUTO). Idempotent once CLIENT_ACK or ADMIN_OVERRIDE.
+   */
+  async adminConfirmSubOrderDelivery(
+    subOrderId: string,
+    caller: { id: string; role: string },
+    reason: string
+  ) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: { status: true, traderId: true },
+    });
+    if (!subOrder) {
+      throw new NotFoundException("SubOrder not found");
+    }
+    if (subOrder.status !== SubOrderStatus.DELIVERED || !subOrder.traderId) {
+      throw new BadRequestException(
+        `Only a delivered sub-order can be confirmed (current: ${subOrder.status})`
+      );
+    }
+
+    let note = await this.prisma.deliveryNote.findUnique({ where: { subOrderId } });
+    if (!note) {
+      note = await this.createDeliveryNote({ subOrderId, traderId: subOrder.traderId });
+    }
+    const audit = `Admin override: ${reason}`;
+
+    if (note.status === DeliveryNoteStatus.REJECTED) {
+      throw new BadRequestException("This delivery note was rejected; resolve it before confirming");
+    }
+    if (note.status === DeliveryNoteStatus.PENDING) {
+      const { updatedNote } = await this.confirmDelivery(
+        note.id,
+        DeliveryConfirmationType.ADMIN_OVERRIDE,
+        caller,
+        audit
+      );
+      return updatedNote;
+    }
+    if (
+      note.confirmationType === DeliveryConfirmationType.CLIENT_ACK ||
+      note.confirmationType === DeliveryConfirmationType.ADMIN_OVERRIDE
+    ) {
+      return note;
+    }
+    // Already confirmed by the supplier or the timeout: keep confirmedAt/By,
+    // upgrade the confirmation to the admin's.
+    return this.prisma.deliveryNote.update({
+      where: { id: note.id },
+      data: {
+        confirmationType: DeliveryConfirmationType.ADMIN_OVERRIDE,
+        notes: note.notes ? `${note.notes}\n${audit}` : audit,
+      },
+    });
+  }
+
   async rejectDelivery(
     deliveryNoteId: string,
     reason: string,

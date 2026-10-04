@@ -111,6 +111,7 @@ export const balance = {
   /** Short label per statement line type (backend neutral types). */
   entry: {
     DUES_ADDED: "مستحقات للمنصة",
+    DUES_TAKEN_FROM_HELD: "مستحقات اتخصمت من اللي ليك",
     DUES_REVERSED: "مستحقات اتشالت",
     DUES_WAIVED: "إعفاء من مستحقات",
     INVOICE_PAID: "سداد للمنصة",
@@ -122,6 +123,7 @@ export const balance = {
   /** Line detail when there is an order / invoice / return / transfer reference. */
   entryDetail: {
     DUES_ADDED: "مستحقات المنصة على طلب {ref}",
+    DUES_TAKEN_FROM_HELD: "مستحقات المنصة على طلب {ref} اتخصمت من فلوس العميل اللي المنصة ماسكاها لك — مش مطلوب منك تدفع حاجة",
     DUES_REVERSED: "مستحقات المنصة اتشالت بسبب مرتجع {ref}",
     DUES_WAIVED: "المنصة أعفتك من مستحقات {ref}",
     INVOICE_PAID: "سدّدت مستحقات {ref}",
@@ -133,10 +135,12 @@ export const balance = {
   /** Same lines for a cabin factory where the wording differs. */
   entryDetailFactory: {
     HELD_MONEY_CREDITED: "عربون العميل اللي المنصة ماسكاه اتحسب لك — طلب {ref}",
+    DUES_TAKEN_FROM_HELD: "مستحقات المنصة على طلب {ref} اتخصمت من عربون العميل — مش مطلوب منك تدفع حاجة",
   },
   /** Plain explanation, used as a tooltip and when there is no reference. */
   entryHint: {
     DUES_ADDED: "طلب اتسلّم، فمستحقات المنصة عليه اتضافت على حسابك.",
+    DUES_TAKEN_FROM_HELD: "المنصة هي اللي حصّلت فلوس الطلب، فخصمت مستحقاتها منها والباقي ليك.",
     DUES_REVERSED: "مرتجع اتقفل، فمستحقات المنصة على الحاجات المرتجعة اتشالت.",
     DUES_WAIVED: "فريق المنصة أعفاك من المستحقات دي.",
     INVOICE_PAID: "فريق المنصة أكد إنك سدّدت.",
@@ -147,6 +151,7 @@ export const balance = {
   },
   entryHintFactory: {
     HELD_MONEY_CREDITED: "الكابينة اتسلّمت، فعربون العميل اللي المنصة ماسكاه اتحسب لك.",
+    DUES_TAKEN_FROM_HELD: "المنصة ماسكة عربون العميل، فخصمت مستحقاتها منه والباقي ليك.",
   },
 
   // How it works

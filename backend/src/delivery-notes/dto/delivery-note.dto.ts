@@ -77,6 +77,15 @@ export class AdminOverrideDeliveryNoteDto {
   reason: string;
 }
 
+/** POST /delivery-notes/sub-orders/:subOrderId/admin-confirm (admin) */
+export class AdminConfirmSubOrderDeliveryDto {
+  @ApiProperty({ description: "How the admin verified the delivery (e.g. called the customer)" })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  reason: string;
+}
+
 /** POST /delivery-notes/auto-confirm (admin) */
 export class AutoConfirmDeliveryNotesDto {
   @ApiProperty({ required: false, example: 48 })

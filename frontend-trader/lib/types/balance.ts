@@ -16,6 +16,8 @@ export type CommissionRecordStatus = "ACCRUED" | "INVOICED" | "PAID" | "WAIVED" 
 
 export type StatementEntryType =
   | "DUES_ADDED"
+  /** Dues the platform took straight out of money it held for the account. */
+  | "DUES_TAKEN_FROM_HELD"
   | "DUES_REVERSED"
   | "DUES_WAIVED"
   | "INVOICE_PAID"

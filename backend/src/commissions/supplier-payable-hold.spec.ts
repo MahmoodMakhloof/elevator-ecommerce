@@ -18,7 +18,12 @@ describe('CommissionService supplier payable hold', () => {
     amount,
     commissionRecordId: 'rec-1',
     commissionRecord: {
-      subOrder: { deliveryNote: confirmationType ? { confirmationType } : null },
+      subOrderId: 'so-1',
+      subOrder: {
+        deliveredAt: new Date('2026-10-01T10:00:00Z'),
+        order: { orderNumber: 'ORD-1' },
+        deliveryNote: confirmationType ? { confirmationType } : null,
+      },
     },
   });
 
@@ -42,10 +47,23 @@ describe('CommissionService supplier payable hold', () => {
     service = new CommissionService(prisma);
   });
 
-  it('keeps a self-reported delivery payable out of the payout list', async () => {
+  it('lists a self-reported delivery payable as held, not payable, with the order to confirm', async () => {
     prisma.commissionLedgerEntry.findMany.mockResolvedValue([heldEntry(null)]);
     const rows = await service.listSupplierPayables();
-    expect(rows).toEqual([]);
+    // The admin must see the money and why it is not payable yet — a silent
+    // omission left a 200k balance with no way to act on it.
+    expect(rows).toHaveLength(1);
+    expect(rows[0].payableNow).toBe(0);
+    expect(rows[0].heldPendingDeliveryAck).toBe(1000);
+    expect(rows[0].pendingRelease).toEqual([
+      {
+        subOrderId: 'so-1',
+        orderNumber: 'ORD-1',
+        amount: 1000,
+        deliveredAt: new Date('2026-10-01T10:00:00Z'),
+        releasesAt: new Date('2026-10-08T10:00:00Z'),
+      },
+    ]);
   });
 
   it('releases it once the customer acknowledged the delivery note', async () => {

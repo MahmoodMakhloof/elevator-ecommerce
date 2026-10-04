@@ -629,7 +629,17 @@ function StatementSection({ isFactory }: { isFactory: boolean }) {
         <Money
           amount={e.amount}
           signed
-          className={cn("font-semibold", e.amount > 0 ? "text-warning" : e.amount < 0 ? "text-success" : undefined)}
+          className={cn(
+            "font-semibold",
+            // Dues taken from held money are a deduction, not a debt — no warning colour.
+            e.type === "DUES_TAKEN_FROM_HELD"
+              ? "text-muted-foreground"
+              : e.amount > 0
+                ? "text-warning"
+                : e.amount < 0
+                  ? "text-success"
+                  : undefined,
+          )}
         />
       ),
     },

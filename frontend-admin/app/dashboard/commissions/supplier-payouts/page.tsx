@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiClient, type SupplierPayable } from "@/lib/api/client";
+import {
+  apiClient,
+  type SupplierPayable,
+  type SupplierPendingRelease,
+} from "@/lib/api/client";
 import {
   Card,
   CardContent,
@@ -38,7 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/utils";
-import { Loader2, RefreshCw, Send } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, RefreshCw, Send } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 const METHODS: Array<{ value: string; label: string }> = [
@@ -53,6 +57,10 @@ const METHODS: Array<{ value: string; label: string }> = [
  * Money the platform holds for suppliers (confirmed deposits and prepayments on
  * delivered orders, net of their dues). Recording a payout nets any open dues
  * out of it on the server; cabin deposits are settled per order elsewhere.
+ *
+ * Held money on a delivery the supplier reported itself is not payable until
+ * the customer acknowledges it, an admin confirms it here, or the hold window
+ * passes — it is listed with its orders so the admin can confirm them.
  */
 export default function SupplierPayoutsPage() {
   const [rows, setRows] = useState<SupplierPayable[]>([]);
@@ -63,6 +71,12 @@ export default function SupplierPayoutsPage() {
   const [method, setMethod] = useState("BANK_TRANSFER");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState<{
+    row: SupplierPayable;
+    item: SupplierPendingRelease;
+  } | null>(null);
+  const [confirmReason, setConfirmReason] = useState("");
+  const [confirmSaving, setConfirmSaving] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -124,7 +138,35 @@ export default function SupplierPayoutsPage() {
     }
   };
 
+  const openConfirm = (row: SupplierPayable, item: SupplierPendingRelease) => {
+    setConfirming({ row, item });
+    setConfirmReason("");
+  };
+
+  const submitConfirm = async () => {
+    if (!confirming) return;
+    if (!confirmReason.trim()) {
+      toast.error("اكتب كيف تم التأكد من الاستلام");
+      return;
+    }
+    setConfirmSaving(true);
+    try {
+      await apiClient.adminConfirmSubOrderDelivery(
+        confirming.item.subOrderId,
+        confirmReason.trim()
+      );
+      toast.success("تم تأكيد الاستلام وأصبح المبلغ متاحاً للتحويل");
+      setConfirming(null);
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "تعذر تأكيد الاستلام");
+    } finally {
+      setConfirmSaving(false);
+    }
+  };
+
   const total = rows.reduce((sum, r) => sum + r.payableNow, 0);
+  const totalPending = rows.reduce((sum, r) => sum + (r.heldPendingDeliveryAck ?? 0), 0);
 
   return (
     <div dir="rtl" className="space-y-6">
@@ -143,7 +185,12 @@ export default function SupplierPayoutsPage() {
       <Card>
         <CardHeader>
           <CardTitle>المطلوب تحويله ({rows.length})</CardTitle>
-          <CardDescription>الإجمالي: {formatCurrency(total)}</CardDescription>
+          <CardDescription>
+            المتاح للتحويل الآن: {formatCurrency(total)}
+            {totalPending > 0 && (
+              <> — في انتظار تأكيد الاستلام: {formatCurrency(totalPending)}</>
+            )}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -161,6 +208,7 @@ export default function SupplierPayoutsPage() {
                   <TableRow>
                     <TableHead>المورد</TableHead>
                     <TableHead>المستحق له الآن</TableHead>
+                    <TableHead>في انتظار تأكيد الاستلام</TableHead>
                     <TableHead>عربون كبائن قيد التسوية</TableHead>
                     <TableHead>آخر تحويل</TableHead>
                     <TableHead>الإجراء</TableHead>
@@ -182,6 +230,37 @@ export default function SupplierPayoutsPage() {
                         {formatCurrency(row.payableNow)}
                       </TableCell>
                       <TableCell>
+                        {row.pendingRelease?.length ? (
+                          <div className="space-y-2">
+                            {row.pendingRelease.map((item) => (
+                              <div
+                                key={item.subOrderId}
+                                className="flex flex-wrap items-center gap-2 text-sm"
+                              >
+                                <span className="font-mono text-xs">{item.orderNumber ?? "—"}</span>
+                                <span className="font-semibold">{formatCurrency(item.amount)}</span>
+                                {item.releasesAt && (
+                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Clock className="h-3 w-3" />
+                                    يُتاح تلقائياً {new Date(item.releasesAt).toLocaleDateString("ar-EG")}
+                                  </span>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openConfirm(row, item)}
+                                >
+                                  <CheckCircle2 className="me-1 h-4 w-4" />
+                                  تأكيد الاستلام
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      <TableCell>
                         {row.cabinEscrowPending > 0 ? formatCurrency(row.cabinEscrowPending) : "—"}
                       </TableCell>
                       <TableCell>
@@ -198,7 +277,16 @@ export default function SupplierPayoutsPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Button size="sm" onClick={() => openDialog(row)}>
+                        <Button
+                          size="sm"
+                          onClick={() => openDialog(row)}
+                          disabled={row.payableNow <= 0}
+                          title={
+                            row.payableNow <= 0
+                              ? "أكّد استلام الطلبات أولاً ليصبح المبلغ متاحاً للتحويل"
+                              : undefined
+                          }
+                        >
                           <Send className="me-2 h-4 w-4" />
                           تسجيل تحويل
                         </Button>
@@ -277,6 +365,48 @@ export default function SupplierPayoutsPage() {
                 </>
               ) : (
                 "تسجيل التحويل"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!confirming} onOpenChange={(open) => !open && setConfirming(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تأكيد استلام الطلب</DialogTitle>
+            <DialogDescription>
+              {confirming?.row.companyName} — طلب {confirming?.item.orderNumber ?? "—"} —{" "}
+              {formatCurrency(confirming?.item.amount ?? 0)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <p className="text-sm text-muted-foreground">
+              المورد هو من سجّل التسليم، لذلك يبقى المبلغ محجوزاً حتى يؤكد العميل الاستلام أو
+              تمر مدة الحجز. أكّد فقط بعد التحقق من وصول الطلب للعميل.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="confirm-reason">كيف تم التأكد؟</Label>
+              <Textarea
+                id="confirm-reason"
+                placeholder="مثال: تم الاتصال بالعميل وأكد الاستلام"
+                value={confirmReason}
+                onChange={(e) => setConfirmReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(null)} disabled={confirmSaving}>
+              إلغاء
+            </Button>
+            <Button onClick={submitConfirm} disabled={confirmSaving}>
+              {confirmSaving ? (
+                <>
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  جارٍ التأكيد...
+                </>
+              ) : (
+                "تأكيد الاستلام"
               )}
             </Button>
           </DialogFooter>

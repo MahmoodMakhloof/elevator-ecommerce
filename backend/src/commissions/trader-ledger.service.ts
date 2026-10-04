@@ -726,6 +726,7 @@ export class TraderLedgerService {
   /**
    * The supplier's ledger in neutral wording, newest first:
    * {id, type, amount (signed, + raises what they owe), balanceAfter, reference, date}.
+   * ACCRUED rows flagged `takenFromHeld` come out as DUES_TAKEN_FROM_HELD.
    */
   async getTraderStatement(traderId: string, page = 1, limit = 50) {
     const take = Math.min(Math.max(limit || 50, 1), 200);
@@ -767,7 +768,12 @@ export class TraderLedgerService {
       const invoiceNumber = row.invoice?.invoiceNumber ?? null;
       return {
         id: row.id,
-        type: TraderLedgerService.NEUTRAL_TYPES[row.entryType] ?? 'ADJUSTMENT',
+        // Dues the platform took straight out of money it held for the supplier
+        // are a deduction from what it owes them, not a debt — label them so.
+        type:
+          row.entryType === 'ACCRUED' && meta.takenFromHeld
+            ? 'DUES_TAKEN_FROM_HELD'
+            : TraderLedgerService.NEUTRAL_TYPES[row.entryType] ?? 'ADJUSTMENT',
         amount: toNumber(round2(toDecimal(row.amount))),
         balanceAfter: toNumber(round2(toDecimal(row.balanceAfter))),
         reference:

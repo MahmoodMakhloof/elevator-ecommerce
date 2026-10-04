@@ -94,6 +94,7 @@ export const balance: typeof Ar = {
 
   entry: {
     DUES_ADDED: "Platform dues",
+    DUES_TAKEN_FROM_HELD: "Dues taken from what you are owed",
     DUES_REVERSED: "Dues removed",
     DUES_WAIVED: "Dues waived",
     INVOICE_PAID: "Payment to the platform",
@@ -104,6 +105,7 @@ export const balance: typeof Ar = {
   },
   entryDetail: {
     DUES_ADDED: "Platform dues on order {ref}",
+    DUES_TAKEN_FROM_HELD: "Platform dues on order {ref} were taken from the customer's money the platform holds for you — nothing for you to pay",
     DUES_REVERSED: "Platform dues removed for return {ref}",
     DUES_WAIVED: "The platform waived dues on {ref}",
     INVOICE_PAID: "You paid dues on {ref}",
@@ -114,9 +116,11 @@ export const balance: typeof Ar = {
   },
   entryDetailFactory: {
     HELD_MONEY_CREDITED: "The customer's deposit held by the platform was credited to you — order {ref}",
+    DUES_TAKEN_FROM_HELD: "Platform dues on order {ref} were taken from the customer's deposit — nothing for you to pay",
   },
   entryHint: {
     DUES_ADDED: "An order was delivered, so the platform's dues on it were added to your account.",
+    DUES_TAKEN_FROM_HELD: "The platform collected this order, so it took its dues from that money and the rest is yours.",
     DUES_REVERSED: "A return was closed, so the platform's dues on the returned goods were removed.",
     DUES_WAIVED: "The Montra team waived these dues.",
     INVOICE_PAID: "The Montra team confirmed your payment.",
@@ -127,6 +131,7 @@ export const balance: typeof Ar = {
   },
   entryHintFactory: {
     HELD_MONEY_CREDITED: "The cabin was delivered, so the customer's deposit held by the platform was credited to you.",
+    DUES_TAKEN_FROM_HELD: "The platform holds the customer's deposit, so it took its dues from it and the rest is yours.",
   },
 
   howItWorksTitle: "How is my account calculated?",

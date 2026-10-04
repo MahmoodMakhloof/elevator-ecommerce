@@ -22,6 +22,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { DeliveryNoteStatus, DeliveryConfirmationType } from "@prisma/client";
 import {
   AcknowledgeDeliveryNoteDto,
+  AdminConfirmSubOrderDeliveryDto,
   AdminOverrideDeliveryNoteDto,
   AutoConfirmDeliveryNotesDto,
   ConfirmDeliveryNoteDto,
@@ -278,6 +279,27 @@ export class DeliveryNotesController {
       page: page ? parseInt(page) : undefined,
       limit: limit ? parseInt(limit) : undefined,
     });
+  }
+
+  /**
+   * Admin confirms a delivered sub-order was really received (e.g. after
+   * calling the customer). Creates the delivery note if the supplier never
+   * issued one, and marks it ADMIN_OVERRIDE — which releases the supplier's
+   * held money for payout without waiting out the hold window.
+   */
+  @Post("sub-orders/:subOrderId/admin-confirm")
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Admin confirms a sub-order delivery (releases held money)" })
+  async adminConfirmSubOrderDelivery(
+    @Param("subOrderId", ParseUUIDPipe) subOrderId: string,
+    @CurrentUser() user: any,
+    @Body() body: AdminConfirmSubOrderDeliveryDto
+  ) {
+    return this.deliveryNotesService.adminConfirmSubOrderDelivery(
+      subOrderId,
+      { id: user.id, role: user.role },
+      body.reason
+    );
   }
 
   @Patch(":id/override")

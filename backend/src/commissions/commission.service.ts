@@ -23,6 +23,16 @@ import {
   min,
 } from '../common/money.util';
 
+/** A delivered sub-order whose held money waits for a delivery confirmation. */
+export interface PendingReleaseItem {
+  subOrderId: string;
+  orderNumber: string | null;
+  amount: number;
+  deliveredAt: Date | null;
+  /** When the hold lapses on its own; null if the delivery date is unknown. */
+  releasesAt: Date | null;
+}
+
 @Injectable()
 export class CommissionService {
   private readonly logger = new Logger(CommissionService.name);
@@ -166,42 +176,51 @@ export class CommissionService {
     });
 
     const commissionMargin = toDecimal(commissionRecord.margin);
-    const balanceAfter = round2(balanceBefore.plus(commissionMargin));
 
     await tx.subOrder.update({
       where: { id: subOrderId },
       data: { commissionAccrued: true },
     });
 
-    const accruedAt = await nextLedgerTimestamp(tx, traderId);
-    await tx.commissionLedgerEntry.create({
-      data: {
-        traderId,
-        entryType: 'ACCRUED',
-        amount: toNumber(commissionMargin),
-        balanceBefore: toNumber(balanceBefore),
-        balanceAfter: toNumber(balanceAfter),
-        commissionRecordId: commissionRecord.id,
-        description: `Commission accrued for order ${orderRef}`,
-        createdAt: accruedAt,
-      },
-    });
-
+    // Held money is booked BEFORE the dues. The platform collected the order,
+    // so the supplier's running balance must go «owed held» → «owed held − dues»;
+    // the other order showed a «you owe the platform» step that never existed.
+    let entryAt = await nextLedgerTimestamp(tx, traderId);
+    let running = balanceBefore;
     if (gt(held, 0)) {
+      const afterHeld = round2(running.minus(held));
       await tx.commissionLedgerEntry.create({
         data: {
           traderId,
           entryType: 'DEPOSIT_PAYABLE',
           amount: toNumber(held.neg()),
-          balanceBefore: toNumber(balanceAfter),
-          balanceAfter: toNumber(round2(balanceAfter.minus(held))),
+          balanceBefore: toNumber(running),
+          balanceAfter: toNumber(afterHeld),
           commissionRecordId: commissionRecord.id,
           description: `Money held by the platform for order ${orderRef} — owed to the supplier`,
           metadata: { source: 'SUB_ORDER', subOrderId, orderNumber: subOrder.order?.orderNumber ?? null },
-          createdAt: new Date(accruedAt.getTime() + 1),
+          createdAt: entryAt,
         },
       });
+      running = afterHeld;
+      entryAt = new Date(entryAt.getTime() + 1);
     }
+
+    await tx.commissionLedgerEntry.create({
+      data: {
+        traderId,
+        entryType: 'ACCRUED',
+        amount: toNumber(commissionMargin),
+        balanceBefore: toNumber(running),
+        balanceAfter: toNumber(round2(running.plus(commissionMargin))),
+        commissionRecordId: commissionRecord.id,
+        description: heldCoversDues
+          ? `Commission for order ${orderRef} — taken from money held by the platform`
+          : `Commission accrued for order ${orderRef}`,
+        metadata: heldCoversDues ? { takenFromHeld: true } : undefined,
+        createdAt: entryAt,
+      },
+    });
 
     await tx.traderProfile.update({
       where: { id: traderId },
@@ -438,28 +457,10 @@ export class CommissionService {
       });
 
       const commissionMargin = toDecimal(commissionRecord.margin);
-      const balanceAfter = round2(balanceBefore.plus(commissionMargin));
 
       await tx.cabinOrder.update({
         where: { id: cabinOrderId },
         data: { commissionAccrued: true, commissionAmount: toNumber(commissionMargin) },
-      });
-
-      // Explicit timestamps: the ledger chains entries by createdAt, and two
-      // rows written in the same millisecond would have no defined order.
-      const accruedAt = await nextLedgerTimestamp(tx, traderId);
-
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId,
-          entryType: 'ACCRUED',
-          amount: toNumber(commissionMargin),
-          balanceBefore: toNumber(balanceBefore),
-          balanceAfter: toNumber(balanceAfter),
-          commissionRecordId: commissionRecord.id,
-          description: `Commission accrued for CabinOrder ${cabinOrder.orderNumber}`,
-          createdAt: accruedAt,
-        },
       });
 
       // The platform is holding the customer's deposit for this factory. Now
@@ -471,20 +472,47 @@ export class CommissionService {
         freshCabinOrder?.depositStatus === 'CONFIRMED'
           ? toDecimal(freshCabinOrder.depositAmount ?? 0)
           : toDecimal(0);
+      const depositCoversDues = gt(heldDeposit, 0) && gte(heldDeposit, commissionMargin);
+
+      // Explicit timestamps: the ledger chains entries by createdAt, and two
+      // rows written in the same millisecond would have no defined order.
+      // The deposit goes first so the running balance never shows the factory
+      // owing dues on an order whose money the platform is holding.
+      let entryAt = await nextLedgerTimestamp(tx, traderId);
+      let running = balanceBefore;
       if (gt(heldDeposit, 0)) {
+        const afterHeld = round2(running.minus(heldDeposit));
         await tx.commissionLedgerEntry.create({
           data: {
             traderId,
             entryType: 'DEPOSIT_PAYABLE',
             amount: toNumber(heldDeposit.neg()),
-            balanceBefore: toNumber(balanceAfter),
-            balanceAfter: toNumber(round2(balanceAfter.minus(heldDeposit))),
+            balanceBefore: toNumber(running),
+            balanceAfter: toNumber(afterHeld),
             commissionRecordId: commissionRecord.id,
             description: `Deposit held for CabinOrder ${cabinOrder.orderNumber} — owed to the factory`,
-            createdAt: new Date(accruedAt.getTime() + 1),
+            createdAt: entryAt,
           },
         });
+        running = afterHeld;
+        entryAt = new Date(entryAt.getTime() + 1);
       }
+
+      await tx.commissionLedgerEntry.create({
+        data: {
+          traderId,
+          entryType: 'ACCRUED',
+          amount: toNumber(commissionMargin),
+          balanceBefore: toNumber(running),
+          balanceAfter: toNumber(round2(running.plus(commissionMargin))),
+          commissionRecordId: commissionRecord.id,
+          description: depositCoversDues
+            ? `Commission for CabinOrder ${cabinOrder.orderNumber} — taken from the held deposit`
+            : `Commission accrued for CabinOrder ${cabinOrder.orderNumber}`,
+          metadata: depositCoversDues ? { takenFromHeld: true } : undefined,
+          createdAt: entryAt,
+        },
+      });
 
       await tx.traderProfile.update({
         where: { id: traderId },
@@ -1441,10 +1469,9 @@ export class CommissionService {
     client: Prisma.TransactionClient | PrismaService,
     traderIds?: string[],
     now: Date = new Date(),
-  ): Promise<Map<string, Decimal>> {
-    const cutoff = new Date(
-      now.getTime() - CommissionService.SUPPLIER_PAYABLE_HOLD_DAYS * 24 * 60 * 60 * 1000,
-    );
+  ): Promise<Map<string, { total: Decimal; items: PendingReleaseItem[] }>> {
+    const holdMs = CommissionService.SUPPLIER_PAYABLE_HOLD_DAYS * 24 * 60 * 60 * 1000;
+    const cutoff = new Date(now.getTime() - holdMs);
     const entries = await client.commissionLedgerEntry.findMany({
       where: {
         entryType: { in: ['DEPOSIT_PAYABLE', 'DEPOSIT_PAYABLE_REVERSED'] },
@@ -1460,30 +1487,54 @@ export class CommissionService {
         commissionRecordId: true,
         commissionRecord: {
           select: {
+            subOrderId: true,
             subOrder: {
-              select: { deliveryNote: { select: { confirmationType: true } } },
+              select: {
+                deliveredAt: true,
+                order: { select: { orderNumber: true } },
+                deliveryNote: { select: { confirmationType: true } },
+              },
             },
           },
         },
       },
     });
 
-    const netByRecord = new Map<string, { traderId: string; net: Decimal }>();
+    const netByRecord = new Map<
+      string,
+      { traderId: string; net: Decimal; subOrderId: string | null; orderNumber: string | null; deliveredAt: Date | null }
+    >();
     for (const entry of entries) {
-      const type = entry.commissionRecord?.subOrder?.deliveryNote?.confirmationType;
+      const subOrder = entry.commissionRecord?.subOrder;
+      const type = subOrder?.deliveryNote?.confirmationType;
       if (type === 'CLIENT_ACK' || type === 'ADMIN_OVERRIDE') continue;
       const key = entry.commissionRecordId as string;
-      const current = netByRecord.get(key) ?? { traderId: entry.traderId, net: toDecimal(0) };
+      const current = netByRecord.get(key) ?? {
+        traderId: entry.traderId,
+        net: toDecimal(0),
+        subOrderId: entry.commissionRecord?.subOrderId ?? null,
+        orderNumber: subOrder?.order?.orderNumber ?? null,
+        deliveredAt: subOrder?.deliveredAt ?? null,
+      };
       current.net = current.net.plus(toDecimal(entry.amount));
       netByRecord.set(key, current);
     }
 
-    const byTrader = new Map<string, Decimal>();
-    for (const { traderId, net } of netByRecord.values()) {
+    const byTrader = new Map<string, { total: Decimal; items: PendingReleaseItem[] }>();
+    for (const rec of netByRecord.values()) {
       // Payables are booked negative; a fully reversed one nets to ≥ 0.
-      const held = Decimal.max(net.negated(), 0);
+      const held = Decimal.max(rec.net.negated(), 0);
       if (lte(held, 0)) continue;
-      byTrader.set(traderId, (byTrader.get(traderId) ?? toDecimal(0)).plus(held));
+      const bucket = byTrader.get(rec.traderId) ?? { total: toDecimal(0), items: [] };
+      bucket.total = bucket.total.plus(held);
+      bucket.items.push({
+        subOrderId: rec.subOrderId as string,
+        orderNumber: rec.orderNumber,
+        amount: toNumber(round2(held)),
+        deliveredAt: rec.deliveredAt,
+        releasesAt: rec.deliveredAt ? new Date(new Date(rec.deliveredAt).getTime() + holdMs) : null,
+      });
+      byTrader.set(rec.traderId, bucket);
     }
     return byTrader;
   }
@@ -1535,12 +1586,12 @@ export class CommissionService {
 
     const rows = [];
     for (const trader of traders) {
-      const payable = this.payableNow(
-        trader.commissionBalance,
-        cabin.get(trader.id),
-        onHold.get(trader.id),
-      );
-      if (lte(payable, 0)) continue;
+      const held = onHold.get(trader.id);
+      const payable = this.payableNow(trader.commissionBalance, cabin.get(trader.id), held?.total);
+      // Money still waiting for a delivery confirmation is listed too (with the
+      // orders holding it), so the admin can see it and confirm the delivery
+      // instead of facing a balance with no action.
+      if (lte(payable, 0) && !(held && gt(held.total, 0))) continue;
       const lastPayout = await this.prisma.commissionLedgerEntry.findFirst({
         where: { traderId: trader.id, entryType: 'PAYOUT' },
         orderBy: { createdAt: 'desc' },
@@ -1554,7 +1605,8 @@ export class CommissionService {
         isCabinManufacturer: trader.isCabinManufacturer,
         balance: toNumber(round2(toDecimal(trader.commissionBalance))),
         cabinEscrowPending: toNumber(round2((cabin.get(trader.id) ?? toDecimal(0)).negated())),
-        heldPendingDeliveryAck: toNumber(round2(onHold.get(trader.id) ?? toDecimal(0))),
+        heldPendingDeliveryAck: toNumber(round2(held?.total ?? toDecimal(0))),
+        pendingRelease: held?.items ?? [],
         payableNow: toNumber(payable),
         lastPayout: lastPayout
           ? {
@@ -1625,7 +1677,7 @@ export class CommissionService {
       const payable = this.payableNow(
         fresh.commissionBalance,
         cabin.get(traderId),
-        onHold.get(traderId),
+        onHold.get(traderId)?.total,
       );
       if (lte(payable, 0)) {
         throw new BadRequestException('The platform owes this supplier nothing right now');

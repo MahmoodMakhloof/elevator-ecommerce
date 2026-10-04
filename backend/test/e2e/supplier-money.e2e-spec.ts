@@ -154,7 +154,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
     let partialSubOrderId: string;
     let codRecordId: string;
 
-    it('full prepayment: ACCRUED +dues and DEPOSIT_PAYABLE −held; dues collected on the spot', async () => {
+    it('full prepayment: DEPOSIT_PAYABLE −held then ACCRUED +dues; dues collected on the spot', async () => {
       // 10 × 103 to the customer, 10 × 100 to the supplier → dues 30, held 1030.
       const { order, subOrder } = await seed({
         trader: traderA,
@@ -177,9 +177,11 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         where: { commissionRecordId: record.id },
         orderBy: { createdAt: 'asc' },
       });
-      expect(entries.map((e) => [e.entryType, toNumber(e.amount)])).toEqual([
-        ['ACCRUED', 30],
-        ['DEPOSIT_PAYABLE', -1030],
+      // Held money first, then the dues taken out of it: the running balance
+      // never shows the supplier owing dues on an order the platform collected.
+      expect(entries.map((e) => [e.entryType, toNumber(e.amount), toNumber(e.balanceAfter)])).toEqual([
+        ['DEPOSIT_PAYABLE', -1030, -1030],
+        ['ACCRUED', 30, -1000],
       ]);
       expect(await balanceOf(traderA)).toBeCloseTo(-1000, 6);
       await verifyLedger(traderA);
@@ -243,6 +245,11 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         (e: any) => e.type === 'HELD_MONEY_CREDITED' && e.reference === prepaidOrderNumber,
       );
       expect(held).toMatchObject({ amount: -1030, orderNumber: prepaidOrderNumber });
+      // Dues the platform took out of money it held read as a deduction, not a debt.
+      const taken = res.body.recentEntries.find(
+        (e: any) => e.reference === prepaidOrderNumber && e.amount === 30,
+      );
+      expect(taken).toMatchObject({ type: 'DUES_TAKEN_FROM_HELD', balanceAfter: -1000 });
       expect(res.body.recentEntries[0].balanceAfter).toBeCloseTo(-1190, 6);
       for (const key of MARGIN_KEYS) expect(allKeys(res.body).has(key)).toBe(false);
 
@@ -363,6 +370,128 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
 
       const pos = await http().get(`${P}/trader/commissions/position`).set(auth(traderA)).expect(200);
       expect(pos.body.recentEntries[0]).toMatchObject({ type: 'PAYOUT', amount: 1190, balanceAfter: 0, reference: 'TRX-001' });
+    });
+  });
+
+  // ─────────────── 1b. admin confirms a delivery to release held money ───────────────
+
+  describe('admin sees held money and releases it by confirming the delivery', () => {
+    let traderE: TestActor;
+    let subOrderId: string;
+    let orderNumber: string;
+
+    beforeAll(async () => {
+      traderE = await createActor(app, 'TRADER');
+    });
+
+    it('lists held prepaid money with the order waiting for confirmation, not as payable', async () => {
+      // Fully prepaid: 10 × 103 to the customer, 10 × 100 to the supplier → owed 1000.
+      const { order, subOrder } = await seed({
+        trader: traderE,
+        order: {
+          paymentMethod: 'BANK_TRANSFER',
+          paymentStatus: 'PAID',
+          depositStatus: 'CONFIRMED',
+          depositPercent: 1,
+          depositAmount: 1030,
+        },
+      });
+      subOrderId = subOrder.id;
+      orderNumber = order.orderNumber;
+      await deliverFresh(traderE, subOrder.id);
+      expect(await balanceOf(traderE)).toBeCloseTo(-1000, 6);
+
+      const res = await http().get(`${P}/admin/commissions/supplier-payables`).set(auth(admin)).expect(200);
+      const row = res.body.find((r: any) => r.traderId === traderE.traderProfileId);
+      expect(row).toMatchObject({ payableNow: 0, heldPendingDeliveryAck: 1030, balance: -1000 });
+      expect(row.pendingRelease).toHaveLength(1);
+      expect(row.pendingRelease[0]).toMatchObject({ subOrderId, orderNumber, amount: 1030 });
+      expect(new Date(row.pendingRelease[0].releasesAt).getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('only an admin can confirm, and only a delivered sub-order', async () => {
+      await http()
+        .post(`${P}/delivery-notes/sub-orders/${subOrderId}/admin-confirm`)
+        .set(auth(traderE))
+        .send({ reason: 'self' })
+        .expect(403);
+      await http()
+        .post(`${P}/delivery-notes/sub-orders/${subOrderId}/admin-confirm`)
+        .set(auth(admin))
+        .send({})
+        .expect(400);
+      const { subOrder: notDelivered } = await seed({ trader: traderE });
+      await http()
+        .post(`${P}/delivery-notes/sub-orders/${notDelivered.id}/admin-confirm`)
+        .set(auth(admin))
+        .send({ reason: 'called the customer' })
+        .expect(400);
+    });
+
+    it('admin confirmation (no delivery note issued yet) releases the money for payout', async () => {
+      await http()
+        .post(`${P}/delivery-notes/sub-orders/${subOrderId}/admin-confirm`)
+        .set(auth(admin))
+        .send({ reason: 'called the customer' })
+        .expect(201);
+      const note = await prisma.deliveryNote.findUniqueOrThrow({ where: { subOrderId } });
+      expect(note).toMatchObject({ status: 'CONFIRMED', confirmationType: 'ADMIN_OVERRIDE' });
+      // Confirming did not book anything twice.
+      expect(await balanceOf(traderE)).toBeCloseTo(-1000, 6);
+      await verifyLedger(traderE);
+
+      // Idempotent.
+      await http()
+        .post(`${P}/delivery-notes/sub-orders/${subOrderId}/admin-confirm`)
+        .set(auth(admin))
+        .send({ reason: 'again' })
+        .expect(201);
+
+      const res = await http().get(`${P}/admin/commissions/supplier-payables`).set(auth(admin)).expect(200);
+      const row = res.body.find((r: any) => r.traderId === traderE.traderProfileId);
+      expect(row).toMatchObject({ payableNow: 1000, heldPendingDeliveryAck: 0, pendingRelease: [] });
+
+      const paid = await http()
+        .post(`${P}/admin/commissions/traders/${traderE.traderProfileId}/payouts`)
+        .set(auth(admin))
+        .send({ reference: 'TRX-E-1', method: 'BANK_TRANSFER' })
+        .expect(201);
+      expect(paid.body).toMatchObject({ amount: 1000, balanceAfter: 0 });
+      await verifyLedger(traderE);
+    });
+
+    it('upgrades a delivery note the supplier already confirmed itself', async () => {
+      const { subOrder } = await seed({
+        trader: traderE,
+        order: {
+          paymentMethod: 'BANK_TRANSFER',
+          paymentStatus: 'PAID',
+          depositStatus: 'CONFIRMED',
+          depositPercent: 1,
+          depositAmount: 1030,
+        },
+      });
+      await deliverFresh(traderE, subOrder.id);
+      const created = await http()
+        .post(`${P}/delivery-notes/sub-orders/${subOrder.id}/create`)
+        .set(auth(traderE))
+        .send({})
+        .expect(201);
+      await http().post(`${P}/delivery-notes/${created.body.id}/confirm`).set(auth(traderE)).send({}).expect(201);
+      expect(
+        (await prisma.deliveryNote.findUniqueOrThrow({ where: { id: created.body.id } })).confirmationType,
+      ).toBe('VENDOR_CLICK');
+
+      await http()
+        .post(`${P}/delivery-notes/sub-orders/${subOrder.id}/admin-confirm`)
+        .set(auth(admin))
+        .send({ reason: 'customer confirmed by phone' })
+        .expect(201);
+      expect(
+        (await prisma.deliveryNote.findUniqueOrThrow({ where: { id: created.body.id } })).confirmationType,
+      ).toBe('ADMIN_OVERRIDE');
+      const res = await http().get(`${P}/admin/commissions/supplier-payables`).set(auth(admin)).expect(200);
+      expect(res.body.find((r: any) => r.traderId === traderE.traderProfileId)).toMatchObject({ payableNow: 1000 });
     });
   });
 

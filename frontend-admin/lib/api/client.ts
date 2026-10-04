@@ -1749,6 +1749,18 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Confirm a delivered sub-order was received (ADMIN_OVERRIDE), releasing the
+   * supplier's held money for payout. Idempotent.
+   */
+  async adminConfirmSubOrderDelivery(subOrderId: string, reason: string) {
+    const response = await this.client.post(
+      `/delivery-notes/sub-orders/${subOrderId}/admin-confirm`,
+      { reason }
+    );
+    return response.data;
+  }
+
   /** Record a transfer to a supplier; idempotent on the transfer reference. */
   async recordSupplierPayout(
     traderId: string,
@@ -2221,6 +2233,16 @@ class ApiClient {
 
 export const apiClient = new ApiClient();
 
+/** A delivered sub-order whose held money is not payable until the delivery is confirmed. */
+export interface SupplierPendingRelease {
+  subOrderId: string;
+  orderNumber: string | null;
+  amount: number;
+  deliveredAt: string | null;
+  /** When the hold lapses on its own; null if the delivery date is unknown. */
+  releasesAt: string | null;
+}
+
 export interface SupplierPayable {
   traderId: string;
   companyName: string;
@@ -2231,6 +2253,9 @@ export interface SupplierPayable {
   balance: number;
   /** Cabin deposits still held in escrow — settled per order, not here. */
   cabinEscrowPending: number;
+  /** Held money on delivered sub-orders still waiting for a delivery confirmation. */
+  heldPendingDeliveryAck: number;
+  pendingRelease: SupplierPendingRelease[];
   payableNow: number;
   lastPayout: { amount: number; date: string; reference: string | null } | null;
 }
