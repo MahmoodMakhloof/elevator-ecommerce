@@ -74,6 +74,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     );
   };
 
+  const searching = query.trim() !== "";
+  const actionsGroup = actions.length > 0 && (
+    <CommandGroup heading="إجراءات سريعة">{actions.map((i) => row(i))}</CommandGroup>
+  );
+  const pagesGroup = pages.length > 0 && (
+    <CommandGroup heading="الصفحات">{pages.map((i) => row(i))}</CommandGroup>
+  );
+
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="بحث سريع" shouldFilter={false}>
       {/* We rank ourselves (Arabic-normalised); cmdk's own filter is disabled. */}
@@ -86,8 +94,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <CommandSeparator />
           </>
         )}
-        {actions.length > 0 && <CommandGroup heading="إجراءات سريعة">{actions.map((i) => row(i))}</CommandGroup>}
-        {pages.length > 0 && <CommandGroup heading="الصفحات">{pages.map((i) => row(i))}</CommandGroup>}
+        {/* Empty query: Recent → Quick actions → Pages. While searching, Pages
+            lead so a matching page is not buried under generic actions. */}
+        {!searching && actionsGroup}
+        {pagesGroup}
+        {searching && actionsGroup}
       </CommandList>
       <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1"><CornerDownLeft className="size-3" /> فتح</span>
