@@ -10,6 +10,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
 import { formatNumber } from "@/lib/format/format";
+import type { Tone } from "@/lib/status/status-tones";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -54,8 +55,13 @@ const FILTER_STATUSES = [
   "DELIVERY_FAILED",
   "CANCELLED",
 ] as const;
-/** Statuses the inline control can set (unchanged from the previous page). */
 const MAX_LINES = 3;
+/**
+ * Local tone overrides: CONFIRMED is "success" globally, but on the orders
+ * list it is an early stage, so it reads as in-progress (info).
+ */
+const ORDER_STATUS_TONES: Partial<Record<string, Tone>> = { CONFIRMED: "info" };
+/** Statuses the inline control can set (unchanged from the previous page). */
 const SETTABLE_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
 
 function orderLines(order: AdminOrder): OrderLine[] {
@@ -274,7 +280,7 @@ export default function OrdersPage() {
                       </span>
                       <span className="truncate text-sm text-muted-foreground">{o.user?.name ?? "—"}</span>
                     </div>
-                    <StatusBadge status={o.status} />
+                    <StatusBadge status={o.status} tone={ORDER_STATUS_TONES[o.status]} />
                   </div>
                   <dl className="grid grid-cols-1 gap-2 text-sm">
                     <div className="flex flex-col gap-1.5">
@@ -324,7 +330,7 @@ export default function OrdersPage() {
                 mobile: "subtitle",
               },
               { key: "lines", header: "الأصناف", cell: linesSummary, className: "min-w-[14rem] max-w-[22rem]" },
-              { key: "status", header: "الحالة", cell: (o) => <StatusBadge status={o.status} />, mobile: "badge" },
+              { key: "status", header: "الحالة", cell: (o) => <StatusBadge status={o.status} tone={ORDER_STATUS_TONES[o.status]} />, mobile: "badge" },
               { key: "total", header: "الإجمالي", cell: (o) => <Money amount={o.total} className="font-semibold" />, className: "text-end" },
               {
                 key: "date",
