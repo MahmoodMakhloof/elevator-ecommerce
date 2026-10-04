@@ -390,7 +390,7 @@ export default function ItemsPage() {
                 clearSelection();
               }}
             >
-              <SelectTrigger className="w-[190px]">
+              <SelectTrigger className="w-full sm:w-[210px]">
                 <SelectValue placeholder="جميع التصنيفات الرئيسية" />
               </SelectTrigger>
               <SelectContent>
@@ -411,7 +411,7 @@ export default function ItemsPage() {
                 clearSelection();
               }}
             >
-              <SelectTrigger className="w-[190px]">
+              <SelectTrigger className="w-full sm:w-[210px]">
                 <SelectValue placeholder="جميع التصنيفات الفرعية" />
               </SelectTrigger>
               <SelectContent>
@@ -432,7 +432,7 @@ export default function ItemsPage() {
                 clearSelection();
               }}
             >
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="w-full sm:w-[150px]">
                 <SelectValue placeholder="جميع الحالات" />
               </SelectTrigger>
               <SelectContent>
@@ -450,7 +450,7 @@ export default function ItemsPage() {
                 clearSelection();
               }}
             >
-              <SelectTrigger className="w-[190px]">
+              <SelectTrigger className="w-full sm:w-[210px]">
                 <SelectValue placeholder="جميع العلامات التجارية" />
               </SelectTrigger>
               <SelectContent>
@@ -573,7 +573,7 @@ export default function ItemsPage() {
                   clearSelection();
                 }}
               >
-                <SelectTrigger className="w-[110px]">
+                <SelectTrigger className="w-[120px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
