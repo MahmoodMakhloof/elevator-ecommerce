@@ -247,7 +247,7 @@ function KpiGrid({ stats }: { stats: AdminStats }) {
       <StatCard
         label="التجار النشطون"
         value={formatNumber(stats.traders ?? 0)}
-        hint="الموردون النشطون"
+        hint="حسابات التجار النشطة"
         icon={<Store />}
         href="/dashboard/traders"
       />
