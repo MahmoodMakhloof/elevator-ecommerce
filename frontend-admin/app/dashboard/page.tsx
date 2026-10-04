@@ -32,6 +32,7 @@ import {
   buildNeedsAction,
   countOf,
   countOpenTickets,
+  countSubmittedDeposits,
   type NeedsActionKey,
 } from "@/lib/dashboard/needs-action";
 import type { Order } from "@/lib/types";
@@ -75,7 +76,7 @@ const NEEDS_ACTION_LOADERS: Record<NeedsActionKey, () => Promise<number>> = {
   pendingReview: async () => countOf(await apiClient.getPendingReviewListings()),
   itemRequests: async () => countOf(await apiClient.getItemRequests("PENDING")),
   returns: async () => countOf(await apiClient.getAdminReturns({ status: "REQUESTED", limit: 1 })),
-  orderDeposits: async () => countOf(await apiClient.getOrderDeposits()),
+  orderDeposits: async () => countSubmittedDeposits(await apiClient.getOrderDeposits()),
   cabinDeposits: async () => countOf(await apiClient.getCabinDeposits("RECEIPT_SUBMITTED")),
   supportTickets: async () => countOpenTickets(await apiClient.getSupportTickets()),
   serviceRequests: async () => countOf(await apiClient.getServiceRequestActionCount()),

@@ -80,3 +80,15 @@ export function countOpenTickets(response: unknown): number {
     (t) => !!t && typeof t === "object" && (t as { status?: unknown }).status === "OPEN",
   ).length;
 }
+
+/**
+ * Order deposits the admin can act on: the customer has uploaded a transfer
+ * receipt (depositStatus RECEIPT_SUBMITTED). The endpoint also returns
+ * PENDING deposits the customer has not paid yet; those are not a queue.
+ */
+export function countSubmittedDeposits(response: unknown): number {
+  return listOf(response).filter(
+    (o) =>
+      !!o && typeof o === "object" && (o as { depositStatus?: unknown }).depositStatus === "RECEIPT_SUBMITTED",
+  ).length;
+}

@@ -5,6 +5,7 @@ import {
   buildNeedsAction,
   countOf,
   countOpenTickets,
+  countSubmittedDeposits,
 } from "../needs-action";
 
 const ok = (value: number): PromiseSettledResult<number> => ({ status: "fulfilled", value });
@@ -66,4 +67,19 @@ test("countOpenTickets counts only OPEN tickets", () => {
   );
   assert.equal(countOpenTickets({ data: [{ status: "OPEN" }] }), 1);
   assert.throws(() => countOpenTickets(undefined));
+});
+
+test("countSubmittedDeposits counts only orders whose receipt was submitted", () => {
+  assert.equal(
+    countSubmittedDeposits([
+      { depositStatus: "PENDING" },
+      { depositStatus: "RECEIPT_SUBMITTED" },
+      { depositStatus: "RECEIPT_SUBMITTED" },
+      { depositStatus: "PENDING" },
+    ]),
+    2,
+  );
+  assert.equal(countSubmittedDeposits({ data: [{ depositStatus: "RECEIPT_SUBMITTED" }] }), 1);
+  assert.equal(countSubmittedDeposits([]), 0);
+  assert.throws(() => countSubmittedDeposits(undefined));
 });
