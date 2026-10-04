@@ -25,11 +25,14 @@ function CommandDialog({
   onOpenChange,
   children,
   title = "بحث سريع",
+  shouldFilter = false,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
   title?: string;
+  /** cmdk's built-in filter. Off by default: the admin ranks results itself (Arabic-normalised). */
+  shouldFilter?: boolean;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -38,7 +41,7 @@ function CommandDialog({
         className="overflow-hidden p-0 sm:max-w-xl top-[15%] translate-y-0"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
-        <Command className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground">
+        <Command shouldFilter={shouldFilter} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground">
           {children}
         </Command>
       </DialogContent>
