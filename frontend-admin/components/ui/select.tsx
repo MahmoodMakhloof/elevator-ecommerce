@@ -9,10 +9,12 @@ import { cn } from "@/lib/utils";
 /**
  * Radix select on tokens. RTL-correct: the check mark sits at the inline
  * start and the item text pads from it (ps/pe), so it flips with `dir`.
- * Radix reads direction from the nearest `dir` attribute (<html dir>).
+ * Radix does NOT read <html dir>: without a DirectionProvider it assumes ltr
+ * and stamps dir="ltr" on the trigger and content, which clips Arabic values
+ * at their start. So `dir` defaults to rtl here (admin is Arabic-only).
  */
-function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+function Select({ dir, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return <SelectPrimitive.Root data-slot="select" dir={dir ?? "rtl"} {...props} />;
 }
 
 function SelectGroup({ ...props }: React.ComponentProps<typeof SelectPrimitive.Group>) {
