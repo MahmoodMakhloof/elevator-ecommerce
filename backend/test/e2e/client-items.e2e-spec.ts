@@ -272,6 +272,84 @@ describe('Client Items (e2e, public)', () => {
     });
   });
 
+  // ---------------- typo-tolerant search ----------------
+
+  describe('typo-tolerant Arabic search', () => {
+    let lockId: string;
+    let motorId: string;
+    let catId: string;
+
+    beforeAll(async () => {
+      const prisma = getPrisma(app);
+      catId = (await createCategory(prisma)).id;
+      lockId = (await createItem(prisma, {
+        categoryId: catId,
+        name: 'Automatic Door Lock',
+        nameAr: 'كالون باب أوتوماتيك',
+      })).id;
+      motorId = (await createItem(prisma, {
+        categoryId: catId,
+        name: 'Geared Motor',
+        nameAr: 'موتور جير',
+      })).id;
+    });
+
+    const ids = (res: request.Response) => res.body.items.map((i: any) => i.id);
+
+    it.each(['قلون', 'كلون', 'الكالون', 'كالون'])('200: "%s" finds the lock', async (q) => {
+      const res = await http().get(`${P}/client/items`).query({ search: q }).expect(200);
+      expect(ids(res)).toEqual([lockId]);
+      expect(res.body.total).toBe(1);
+      expect(res.body.didYouMean).toBeUndefined();
+    });
+
+    it('200: hamza and word order do not matter; every word must match', async () => {
+      const res = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'اوتوماتيك باب' })
+        .expect(200);
+      expect(ids(res)).toEqual([lockId]);
+
+      const none = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'ماتور باب' })
+        .expect(200);
+      expect(ids(none)).toEqual([]);
+    });
+
+    it('200: a typo is corrected and the correction is returned', async () => {
+      const res = await http().get(`${P}/client/items`).query({ search: 'كالوم' }).expect(200);
+      expect(ids(res)).toEqual([lockId]);
+      expect(res.body.didYouMean).toBe('كالون');
+    });
+
+    it('200: search composes with the category filter', async () => {
+      const inCat = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'ماتور', categoryId: catId })
+        .expect(200);
+      expect(ids(inCat)).toEqual([motorId]);
+
+      const otherCat = await http()
+        .get(`${P}/client/items`)
+        .query({ search: 'ماتور', categoryId: catXId })
+        .expect(200);
+      expect(ids(otherCat)).toEqual([]);
+      expect(otherCat.body.total).toBe(0);
+    });
+
+    it('200: a product added after a search is found by the next one', async () => {
+      await http().get(`${P}/client/items`).query({ search: 'كالون' }).expect(200);
+      const added = await createItem(getPrisma(app), {
+        categoryId: catId,
+        name: 'Safety Gear',
+        nameAr: 'باراشوت',
+      });
+      const res = await http().get(`${P}/client/items`).query({ search: 'براشوت' }).expect(200);
+      expect(ids(res)).toEqual([added.id]);
+    });
+  });
+
   // ---------------- isActive ----------------
 
   describe('disabled products are hidden from the storefront', () => {

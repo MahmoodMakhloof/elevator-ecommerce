@@ -1,0 +1,143 @@
+import { CatalogSearchService } from './catalog-search.service';
+import { createMockPrisma } from '../../test/helpers/prisma.mock';
+
+const item = (id: string, nameAr: string, extra: Record<string, any> = {}) => ({
+  id,
+  name: extra.name ?? '',
+  nameAr,
+  brand: extra.brand ?? null,
+  description: extra.description ?? null,
+  descriptionAr: extra.descriptionAr ?? null,
+});
+
+const CATALOG = [
+  item('lock', 'كالون باب أوتوماتيك', { name: 'Automatic door lock', brand: 'Fermator' }),
+  item('motor', 'موتور جير 7.5 حصان', { name: 'Geared motor 7.5 hp' }),
+  item('cabin', 'كابينة ستانلس', { name: 'Stainless cabin' }),
+  item('rope', 'حبل صلب 10 مم', { description: 'Steel rope for traction machines' }),
+  item('button', 'زرار طلب', { descriptionAr: 'يستخدم مع الكالون والباب' }),
+];
+
+describe('CatalogSearchService', () => {
+  let prisma: ReturnType<typeof createMockPrisma>;
+  let service: CatalogSearchService;
+
+  beforeEach(() => {
+    prisma = createMockPrisma(['item']);
+    prisma.item.aggregate.mockResolvedValue({
+      _count: { _all: CATALOG.length },
+      _max: { updatedAt: new Date('2026-10-01T00:00:00Z') },
+    });
+    prisma.item.findMany.mockResolvedValue(CATALOG);
+    service = new CatalogSearchService(prisma as any);
+  });
+
+  it('returns null for a query with nothing searchable in it', async () => {
+    expect(await service.search('  !! ')).toBeNull();
+  });
+
+  it('exact (normalised) matches still work, Arabic and English', async () => {
+    expect((await service.search('كالون'))!.ids).toContain('lock');
+    expect((await service.search('أوتوماتيك'))!.ids).toEqual(['lock']);
+    expect((await service.search('اوتوماتيك'))!.ids).toEqual(['lock']);
+    expect((await service.search('door LOCK'))!.ids).toEqual(['lock']);
+    expect((await service.search('كابينه'))!.ids).toEqual(['cabin']);
+  });
+
+  it.each(['قلون', 'كلون', 'قالون', 'الكالون', 'كاللون'])(
+    'spelling-by-ear "%s" finds the lock',
+    async (q) => {
+      const res = await service.search(q);
+      expect(res!.ids[0]).toBe('lock');
+      expect(res!.didYouMean).toBeUndefined();
+    },
+  );
+
+  it('every word must match (AND), in any order', async () => {
+    expect((await service.search('باب كلون'))!.ids).toEqual(['lock']);
+    expect((await service.search('ماتور جير'))!.ids).toEqual(['motor']);
+    expect((await service.search('ماتور ستانلس'))!.ids).toEqual([]);
+  });
+
+  it('ranks name matches (even by sound) above description-only matches', async () => {
+    // "الكالون" is in the button's description verbatim, but the lock is
+    // the product actually called that.
+    expect((await service.search('الكالون'))!.ids).toEqual(['lock', 'button']);
+    expect((await service.search('traction'))!.ids).toEqual(['rope']);
+  });
+
+  it('corrects a real typo to the nearest catalogue word and says so', async () => {
+    const res = await service.search('كالوم');
+    expect(res!.ids).toEqual(['lock', 'button']);
+    expect(res!.didYouMean).toBe('كالون');
+  });
+
+  it('keeps the words that already matched when correcting the others', async () => {
+    const res = await service.search('ستانلس كابينح');
+    expect(res!.ids).toEqual(['cabin']);
+    expect(res!.didYouMean).toBe('ستانلس كابينة');
+  });
+
+  it('gives up rather than guessing on words too far from anything', async () => {
+    const res = await service.search('ثلاجة');
+    expect(res!.ids).toEqual([]);
+    expect(res!.didYouMean).toBeUndefined();
+  });
+
+  it('does not skeleton-match very short words (too many false hits)', async () => {
+    // "بيب" folds to "بب", which would prefix-match "باب" — two letters are
+    // not enough evidence that the customer meant a door.
+    expect((await service.search('بيب'))!.ids).toEqual([]);
+  });
+
+  describe('precision on lookalike words', () => {
+    const NOISY = [
+      item('motor', 'موتور جير'),
+      item('meter', 'لفة سلك 100 متر', { name: 'Cable roll 100 meter' }),
+      item('kas', 'كنترول طوارئ كاس المطور'),
+      item('fermator', 'باب فيرماتور خارجي'),
+      item('pump', 'طلمبة بابا جوليو'),
+      item('door', 'باب أتوماتيك'),
+    ];
+    beforeEach(() => prisma.item.findMany.mockResolvedValue(NOISY));
+
+    it('"موتور"/"ماتور"/"motr" find the motor, not meters or "المطور"', async () => {
+      expect((await service.search('موتور'))!.ids).toEqual(['motor']);
+      expect((await service.search('ماتور'))!.ids).toEqual(['motor']);
+      expect((await service.search('motr'))!.ids).toEqual([]);
+    });
+
+    it('matches from the start of a word, not inside one', async () => {
+      // "ماتور" sits inside "فيرماتور" but nobody means the door brand by it.
+      expect((await service.search('ماتور'))!.ids).not.toContain('fermator');
+      expect((await service.search('فيرما'))!.ids).toEqual(['fermator']);
+    });
+
+    it('ranks a whole-word match above a word that merely starts with it', async () => {
+      const ids = (await service.search('باب'))!.ids;
+      expect(ids.slice(0, 2).sort()).toEqual(['door', 'fermator']); // both have the word "باب"
+      expect(ids[2]).toBe('pump'); // "بابا" only starts with it
+    });
+  });
+
+  it('caches the index until the catalogue changes', async () => {
+    await service.search('كالون');
+    await service.search('موتور');
+    expect(prisma.item.findMany).toHaveBeenCalledTimes(1);
+
+    prisma.item.aggregate.mockResolvedValue({
+      _count: { _all: CATALOG.length },
+      _max: { updatedAt: new Date('2026-10-02T00:00:00Z') },
+    });
+    prisma.item.findMany.mockResolvedValue([...CATALOG, item('new', 'باراشوت')]);
+    expect((await service.search('براشوت'))!.ids).toEqual(['new']);
+    expect(prisma.item.findMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('only indexes active items', async () => {
+    await service.search('كالون');
+    expect(prisma.item.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { isActive: true } }),
+    );
+  });
+});
