@@ -124,7 +124,7 @@ export default function AdminDashboardPage() {
 
       {/* KPI row */}
       {stats.loading && !stats.data ? (
-        <LoadingState variant="cards" count={8} />
+        <LoadingState variant="cards" count={7} />
       ) : stats.error ? (
         <ErrorState error={stats.error} onRetry={stats.reload} />
       ) : stats.data ? (

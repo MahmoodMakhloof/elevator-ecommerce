@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ShoppingBag, X } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -9,7 +9,7 @@ import { Order } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
-import { formatMoney, formatNumber } from "@/lib/format/format";
+import { formatNumber } from "@/lib/format/format";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -55,11 +55,16 @@ const FILTER_STATUSES = [
   "CANCELLED",
 ] as const;
 /** Statuses the inline control can set (unchanged from the previous page). */
+const MAX_LINES = 3;
 const SETTABLE_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
 
 function orderLines(order: AdminOrder): OrderLine[] {
   const lines = order.orderItems?.length ? order.orderItems : (order.items as unknown as OrderLine[] | undefined);
   return lines ?? [];
+}
+
+function lineSubtotal(line: OrderLine): number {
+  return Number(line.subtotal ?? Number(line.price ?? 0) * line.quantity) || 0;
 }
 
 function lineName(line: OrderLine): string {
@@ -72,6 +77,12 @@ export default function OrdersPage() {
     [],
   );
   const orders = useMemo(() => data ?? [], [data]);
+
+  // A failed reload (e.g. right after a status update) keeps the previous rows; say so.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
@@ -163,27 +174,29 @@ export default function OrdersPage() {
     </Select>
   );
 
+  /** Compact stacked list: one row per line (name × qty, subtotal at the end), capped at MAX_LINES. */
   const linesSummary = (order: AdminOrder) => {
     const lines = orderLines(order);
     if (lines.length === 0) return <span className="text-muted-foreground">—</span>;
-    const [first, ...rest] = lines;
-    const tooltip = lines
-      .map((l) => {
-        const subtotal = Number(l.subtotal ?? Number(l.price ?? 0) * l.quantity) || 0;
-        return `${lineName(l)} × ${formatNumber(l.quantity)} — ${formatMoney(subtotal)}`;
-      })
-      .join("\n");
+    const shown = lines.slice(0, MAX_LINES);
+    const more = lines.length - shown.length;
     return (
-      <span className="flex min-w-0 flex-col" title={tooltip}>
-        <span className="max-w-[16rem] truncate">
-          {lineName(first)} <span className="numeric text-muted-foreground">× {formatNumber(first.quantity)}</span>
-        </span>
-        {rest.length > 0 ? (
-          <span className="text-xs text-muted-foreground">
-            + {formatNumber(rest.length)} {rest.length === 1 ? "صنف آخر" : "أصناف أخرى"}
-          </span>
+      <ul className="flex min-w-0 flex-col gap-1 text-sm">
+        {shown.map((l, i) => (
+          <li key={l.id ?? i} className="flex min-w-0 items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate">
+              {lineName(l)}{" "}
+              <span className="numeric text-muted-foreground">× {formatNumber(l.quantity)}</span>
+            </span>
+            <Money amount={lineSubtotal(l)} className="shrink-0 text-muted-foreground" />
+          </li>
+        ))}
+        {more > 0 ? (
+          <li className="text-xs text-muted-foreground">
+            + {formatNumber(more)} {more === 1 ? "صنف آخر" : "أصناف أخرى"}
+          </li>
         ) : null}
-      </span>
+      </ul>
     );
   };
 
@@ -264,9 +277,9 @@ export default function OrdersPage() {
                     <StatusBadge status={o.status} />
                   </div>
                   <dl className="grid grid-cols-1 gap-2 text-sm">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-1.5">
                       <dt className="text-muted-foreground">الأصناف</dt>
-                      <dd className="min-w-0 text-end font-medium text-foreground">{linesSummary(o)}</dd>
+                      <dd className="min-w-0 font-medium text-foreground">{linesSummary(o)}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted-foreground">الإجمالي</dt>
@@ -310,7 +323,7 @@ export default function OrdersPage() {
                 ),
                 mobile: "subtitle",
               },
-              { key: "lines", header: "الأصناف", cell: linesSummary },
+              { key: "lines", header: "الأصناف", cell: linesSummary, className: "min-w-[14rem] max-w-[22rem]" },
               { key: "status", header: "الحالة", cell: (o) => <StatusBadge status={o.status} />, mobile: "badge" },
               { key: "total", header: "الإجمالي", cell: (o) => <Money amount={o.total} className="font-semibold" />, className: "text-end" },
               {
