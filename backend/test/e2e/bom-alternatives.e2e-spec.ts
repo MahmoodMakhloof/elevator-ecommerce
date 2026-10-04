@@ -287,6 +287,15 @@ describe('BOM alternatives (e2e)', () => {
   });
 
   describe('coverage', () => {
+    // Coverage reads a 30 s catalogue cache (R14), so every product these
+    // tests expect must exist before the first coverage call fills it.
+    let exclusionCatId: string;
+    beforeAll(async () => {
+      const own = await createCategory(prisma, { slug: 'exclusions-cov' });
+      await createItem(prisma, { categoryId: own.id, name: 'Uncovered exclusion item' });
+      exclusionCatId = own.id;
+    });
+
     it('reports coverage for the highest-priority active pattern by default', async () => {
       const doors = await createCategory(prisma, { slug: 'doors-cov' });
       await createItem(prisma, { categoryId: doors.id, name: 'Uncovered door' });
@@ -297,10 +306,7 @@ describe('BOM alternatives (e2e)', () => {
     });
 
     it('exclusions persist and remove the group from uncovered', async () => {
-      // Self-contained: its own uncovered category, independent of test order.
-      const own = await createCategory(prisma, { slug: 'exclusions-cov' });
-      await createItem(prisma, { categoryId: own.id, name: 'Uncovered exclusion item' });
-      const cat = own.id;
+      const cat = exclusionCatId;
       const before = await http().get(`${P}/bom-patterns/coverage`).set(auth(admin)).expect(200);
       expect(before.body.uncovered.find((g: any) => g.categoryId === cat)).toBeDefined();
       const res = await http()
