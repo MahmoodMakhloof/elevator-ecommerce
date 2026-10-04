@@ -7,11 +7,12 @@ import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSe
 import { MaintenanceSection } from "@/components/home/sections/MaintenanceSection";
 import { FeaturedProductsSection } from "@/components/home/sections/FeaturedProductsSection";
 import { FinalCtaSection } from "@/components/home/sections/FinalCtaSection";
-import type { Item } from "@/lib/types";
+import type { Category, Item } from "@/lib/types";
 
 interface HomeContentProps {
   banners: HeroBanner[];
   featuredItems: Item[];
+  categories?: Category[];
 }
 
 /**
@@ -22,11 +23,11 @@ interface HomeContentProps {
  * "Trusted suppliers" was removed along with the `/traders` fetch: customers
  * never see supplier identity (see memory/customers-never-see-suppliers.md).
  */
-export function HomeContent({ banners, featuredItems }: HomeContentProps) {
+export function HomeContent({ banners, featuredItems, categories = [] }: HomeContentProps) {
   return (
     <div className="bg-background">
       <HomeHero banners={banners} />
-      <CategoriesSection />
+      <CategoriesSection initialCategories={categories} />
       <InstallationSection />
       <CabinShowcaseSection />
       <MaintenanceSection />

@@ -6,7 +6,7 @@ import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
-import { ChatWidget } from "@/components/chat/ChatWidget";
+import { LazyChatWidget } from "@/components/chat/LazyChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SiteChrome } from "@/components/layout/SiteChrome";
@@ -20,7 +20,10 @@ import {
   GOOGLE_SITE_VERIFICATION,
 } from "@/lib/analytics/config";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Tajawal's own latin subset already covers digits and Latin text, so Inter
+// is a fallback that almost never renders: not worth a high-priority preload
+// competing with the stylesheet on a phone connection.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", preload: false });
 const tajawal = Tajawal({
   subsets: ["arabic", "latin"],
   variable: "--font-tajawal",
@@ -151,7 +154,7 @@ export default async function RootLayout({
           <Toaster position="top-right" richColors />
           {/* Floating buttons would sit on the studio's canvas and inspector. */}
           <SiteChrome>
-            <ChatWidget />
+            <LazyChatWidget />
             <WhatsAppButton />
           </SiteChrome>
         </AppProvider>

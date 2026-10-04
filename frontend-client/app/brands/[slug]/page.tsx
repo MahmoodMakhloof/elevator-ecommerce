@@ -156,7 +156,12 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
       {items.length > 0 ? (
         <section aria-label={`منتجات ${name}`} className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {items.map((item, i) => (
-            <ProductCard key={item.id} item={item} priority={i < 4} />
+            <ProductCard
+              key={item.id}
+              item={item}
+              priority={i < 2}
+              sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            />
           ))}
         </section>
       ) : (
