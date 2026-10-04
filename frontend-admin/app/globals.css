@@ -334,9 +334,14 @@ h1, h2, h3, h4 {
 /* ==========================================================================
    Accessibility & focus
    ========================================================================== */
-*:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
+/* Layered so components that draw their own focus ring (outline-none +
+   ring-*) can opt out; unlayered, this beat every outline-none utility and
+   doubled the ring on inputs and the command palette. */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 }
 ::selection {
   background: hsl(var(--primary) / 0.16);
