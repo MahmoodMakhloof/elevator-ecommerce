@@ -1114,11 +1114,14 @@ export class OrdersService {
     }
     await this.alertIfAwaitingAssignment(orderId, order.orderNumber, fulfillment);
 
-    // Ensure a customer invoice exists.
+    // Ensure a customer invoice exists, then bring its status in line with the
+    // order: the invoice was issued unpaid at checkout, and createInvoiceForOrder
+    // returns that existing row untouched.
     try {
       await this.invoiceService.createInvoiceForOrder(orderId);
+      await this.invoiceService.updateInvoiceStatusByOrder(orderId);
     } catch (err) {
-      this.logger.error(`Failed to create invoice for paid order ${orderId}:`, err);
+      this.logger.error(`Failed to issue/sync invoice for paid order ${orderId}:`, err);
     }
 
     try {

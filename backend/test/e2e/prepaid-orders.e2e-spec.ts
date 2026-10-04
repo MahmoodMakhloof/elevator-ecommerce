@@ -179,6 +179,37 @@ describe('Prepaid orders (e2e)', () => {
     expect(view.body.supplierView.amountToCollectFromCustomer).toBe(0);
   });
 
+  it('FULL: confirming the transfer flips the customer invoice to PAID with a paid date', async () => {
+    const item = await listed(5000);
+    const placed = await postOrder(app, customer, [{ itemId: item.id, quantity: 1 }], { bankTransferAmount: 'FULL' });
+    expect(placed.status).toBe(201);
+    const orderId = placed.body.order.id;
+
+    const before = await prisma.invoice.findFirstOrThrow({ where: { orderId, invoiceType: 'CLIENT' } });
+    expect(before.status).toBe('ISSUED');
+
+    await confirmOrderPayment(app, admin, orderId);
+
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    expect(order.paymentStatus).toBe('PAID');
+    const after = await prisma.invoice.findFirstOrThrow({ where: { orderId, invoiceType: 'CLIENT' } });
+    expect(after.id).toBe(before.id);
+    expect(after.status).toBe('PAID');
+    expect(after.paidAt).not.toBeNull();
+
+    const html = await http().get(`${P}/invoices/${after.id}/html`).set(auth(customer)).expect(200);
+    expect(html.text).toContain('مدفوعة');
+    expect(html.text).not.toContain('غير مدفوعة');
+  });
+
+  it('DEPOSIT: confirming only the deposit leaves the invoice unpaid', async () => {
+    const item = await listed(5000);
+    const placed = await postOrder(app, customer, [{ itemId: item.id, quantity: 1 }], { bankTransferAmount: 'DEPOSIT' });
+    await confirmOrderPayment(app, admin, placed.body.order.id);
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { orderId: placed.body.order.id, invoiceType: 'CLIENT' } });
+    expect(inv.status).toBe('ISSUED');
+  });
+
   it('DEPOSIT is refused while deposits are off; FULL still works', async () => {
     await setPolicy('order_deposit_enabled', 0);
     try {
