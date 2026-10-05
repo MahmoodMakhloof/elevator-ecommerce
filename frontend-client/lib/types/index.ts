@@ -117,6 +117,8 @@ export interface CartLineAvailability {
   nameAr?: string;
   requested: number;
   available: number;
+  /** Current unit price the order will be charged at; null when unpriceable. */
+  price: number | null;
   exists: boolean;
   isAvailable: boolean;
   isEnough: boolean;

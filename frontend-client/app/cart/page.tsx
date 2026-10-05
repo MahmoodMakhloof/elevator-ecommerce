@@ -16,7 +16,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, tFmt } from "@/lib/utils";
+import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
 import { productPath } from "@/lib/seo/site";
 import {
   Trash2,
@@ -48,6 +49,8 @@ export default function CartPage() {
     checkingStock,
     checkAvailability,
     resolveStockIssues,
+    priceChanges,
+    dismissPriceChanges,
   } = useCartStore();
   const { user } = useAuthStore();
 
@@ -213,6 +216,14 @@ export default function CartPage() {
           {t.cart.clearCart}
         </Button>
       </div>
+
+      {/* Repriced since added — the totals below already use the new prices */}
+      <PriceChangeNotice
+        items={items}
+        priceChanges={priceChanges}
+        onDismiss={dismissPriceChanges}
+        className="mb-6"
+      />
 
       {/* Stock revalidation banner — the cart is stale, say so and offer the fix */}
       {hasStockIssues && (
@@ -414,6 +425,17 @@ export default function CartPage() {
                         <p className="text-lg font-bold tabular-nums text-foreground">
                           {formatCurrency(cartItem.price * cartItem.quantity)}
                         </p>
+                        {priceChanges[cartItem.item.id] && (
+                          <p className="mt-0.5 text-xs font-medium text-warning tabular-nums">
+                            {tFmt(t.cart.priceWas, {
+                              price: formatCurrency(
+                                priceChanges[cartItem.item.id].from
+                              ),
+                            })}
+                            {cartItem.quantity > 1 &&
+                              (locale === "ar" ? " للوحدة" : " each")}
+                          </p>
+                        )}
                         {cartItem.quantity > 1 && (
                           <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                             {formatCurrency(cartItem.price)}{" "}

@@ -22,6 +22,12 @@ export interface CartItemStock {
   exists: boolean;
 }
 
+/** A line whose unit price moved since it was added (e.g. supplier repriced). */
+export interface CartPriceChange {
+  from: number;
+  to: number;
+}
+
 /** A cart line the current stock cannot cover, with the quantity that would. */
 export interface CartStockIssue {
   itemId: string;
@@ -37,6 +43,13 @@ interface CartState {
   stock: Record<string, CartItemStock>;
   stockChecked: boolean;
   checkingStock: boolean;
+  /**
+   * itemId → price movement found by the last checks (never persisted). The
+   * cart's prices are already updated; this is only so the customer is told.
+   */
+  priceChanges: Record<string, CartPriceChange>;
+  /** The customer has seen the new prices — hide the notice. */
+  dismissPriceChanges: () => void;
   addItem: (
     item: Item,
     quantity?: number,
@@ -51,7 +64,9 @@ interface CartState {
   validateSingleTrader: () => boolean;
   setError: (message: string | null) => void;
   /**
-   * Refresh live stock for every line. Returns the lines that can no longer be
+   * Refresh live stock and price for every line. Prices are snapshotted at add
+   * time, so a line repriced since then is updated in place and recorded in
+   * `priceChanges` — the cart must never show a total the order won't charge. Returns the lines that can no longer be
    * fulfilled, so callers can block checkout before the order is rejected.
    * A network failure resolves to [] — an unreachable stock check must never
    * be the reason a customer cannot buy.
@@ -75,6 +90,9 @@ export const useCartStore = create<CartState>()(
       stock: {},
       stockChecked: false,
       checkingStock: false,
+      priceChanges: {},
+
+      dismissPriceChanges: () => set({ priceChanges: {} }),
 
       addItem: (item, quantity = 1, supplierId, price) => {
         const { items } = get();
@@ -113,8 +131,11 @@ export const useCartStore = create<CartState>()(
       },
 
       removeItem: (itemId) => {
+        const priceChanges = { ...get().priceChanges };
+        delete priceChanges[itemId];
         set({
           items: get().items.filter((cartItem) => cartItem.item.id !== itemId),
+          priceChanges,
         });
       },
 
@@ -132,7 +153,13 @@ export const useCartStore = create<CartState>()(
       },
 
       clearCart: () =>
-        set({ items: [], error: null, stock: {}, stockChecked: false }),
+        set({
+          items: [],
+          error: null,
+          stock: {},
+          stockChecked: false,
+          priceChanges: {},
+        }),
 
       getTotal: () =>
         get().items.reduce(
@@ -194,13 +221,40 @@ export const useCartStore = create<CartState>()(
             }))
           );
           const stock: Record<string, CartItemStock> = {};
+          const livePrice = new Map<string, number>();
           for (const line of res.items || []) {
             stock[line.itemId] = {
               available: line.available,
               exists: line.exists,
             };
+            if (typeof line.price === "number" && line.price > 0) {
+              livePrice.set(line.itemId, line.price);
+            }
           }
-          set({ stock, stockChecked: true, checkingStock: false });
+
+          // Re-read the cart: it may have been edited while the request ran.
+          const priceChanges = { ...get().priceChanges };
+          const nextItems = get().items.map((ci) => {
+            const live = livePrice.get(ci.item.id);
+            if (live === undefined || live === ci.price) return ci;
+            // Keep the price the customer originally saw across repeat changes.
+            const from = priceChanges[ci.item.id]?.from ?? ci.price;
+            if (from === live) delete priceChanges[ci.item.id];
+            else priceChanges[ci.item.id] = { from, to: live };
+            return {
+              ...ci,
+              price: live,
+              item: { ...ci.item, finalPrice: live },
+            };
+          });
+
+          set({
+            items: nextItems,
+            priceChanges,
+            stock,
+            stockChecked: true,
+            checkingStock: false,
+          });
           return get().getStockIssues();
         } catch {
           // Stock service unreachable: leave the cart usable and let the order

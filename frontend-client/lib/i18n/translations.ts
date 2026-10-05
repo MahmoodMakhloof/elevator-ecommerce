@@ -511,6 +511,13 @@ export const translations = {
       cartFixed: 'تم تحديث السلة حسب الكميات المتاحة',
       reduceToAvailable: 'اضبط الكمية على {count}',
       checkoutBlocked: 'عدّل السلة أولاً لإتمام الطلب',
+      // Price revalidation (the cart snapshots prices at add time)
+      priceChangedTitle: 'تغيّر سعر بعض المنتجات في سلتك',
+      priceChangedDescription:
+        'تم تحديث السعر من المورّد بعد إضافة المنتج. السلة دلوقتي بتعرض السعر الحالي اللي هيتحسب عليه الطلب.',
+      priceChangedDismiss: 'تمام، فهمت',
+      priceChangedCheckout: 'تغيّرت الأسعار قبل التأكيد — راجع الإجمالي الجديد ثم أكّد الطلب مرة أخرى',
+      priceWas: 'كان {price}',
     },
 
     // Orders
@@ -1459,6 +1466,13 @@ export const translations = {
       cartFixed: 'Cart updated to the available quantities',
       reduceToAvailable: 'Set quantity to {count}',
       checkoutBlocked: 'Fix your cart to continue',
+      // Price revalidation (the cart snapshots prices at add time)
+      priceChangedTitle: 'Some prices in your cart have changed',
+      priceChangedDescription:
+        'The supplier updated the price after you added the item. Your cart now shows the current price your order will be charged at.',
+      priceChangedDismiss: 'Got it',
+      priceChangedCheckout: 'Prices changed before confirming — review the new total, then place the order again',
+      priceWas: 'was {price}',
     },
 
     // Orders

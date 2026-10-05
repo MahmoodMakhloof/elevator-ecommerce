@@ -42,6 +42,9 @@ export interface CartLineAvailability {
   nameAr?: string;
   requested: number;
   available: number;
+  /** Current customer unit price — the one the order endpoint will charge.
+   *  Null when the product is gone or has no active listing to price it. */
+  price: number | null;
   /** The product still exists and is listed for sale. */
   exists: boolean;
   /** Any stock at all — drives the "out of stock" badge. */

@@ -247,12 +247,17 @@ export class ClientItemsService {
     const itemById = new Map(items.map((i) => [i.id, i]));
 
     // One pricing call per distinct item, reused across duplicate cart lines.
+    // The price comes back too: the cart snapshots it at add time, so a
+    // supplier repricing under a live cart would otherwise show the customer a
+    // total the order endpoint will not honour.
     const stockById = new Map<string, number>();
+    const priceById = new Map<string, number>();
     for (const id of ids) {
       if (!itemById.has(id)) continue;
       try {
         const pricing = await this.pricingEngine.getItemPrice(id, clientId);
         stockById.set(id, Math.max(0, pricing.stockAvailability.totalStock));
+        priceById.set(id, toDecimal(pricing.finalPrice).toNumber());
       } catch {
         // No active listing — same fallback the catalogue grid uses.
         stockById.set(id, 0);
@@ -268,6 +273,7 @@ export class ClientItemsService {
         nameAr: item?.nameAr ?? undefined,
         requested: line.quantity,
         available,
+        price: priceById.get(line.itemId) ?? null,
         exists: !!item,
         isAvailable: !!item && available > 0,
         isEnough: !!item && available >= line.quantity,

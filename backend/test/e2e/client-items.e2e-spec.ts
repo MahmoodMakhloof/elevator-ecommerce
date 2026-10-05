@@ -398,6 +398,61 @@ describe('Client Items (e2e, public)', () => {
       expect(res.body.items[0]).not.toHaveProperty('finalPrice');
     });
 
+    // The cart snapshots the price at add time; this is how it learns a
+    // supplier repriced the line before the customer sees a different total
+    // on the order than the one they agreed to.
+    it('returns the live customer price, matching the product page', async () => {
+      const item = await http().get(`${P}/client/items/${itemAId}`).expect(200);
+      const res = await http()
+        .post(`${P}/client/items/availability`)
+        .send({ items: [{ itemId: itemAId, quantity: 1 }] })
+        .expect(200);
+
+      expect(res.body.items[0].price).toBe(item.body.finalPrice);
+      expect(res.body.items[0].price).toBeGreaterThan(0);
+    });
+
+    it('reprices immediately after a supplier changes their listing price', async () => {
+      const before = await http()
+        .post(`${P}/client/items/availability`)
+        .send({ items: [{ itemId: itemAId, quantity: 1 }] })
+        .expect(200);
+      const prisma = getPrisma(app);
+      const listings = await prisma.supplierListing.findMany({ where: { itemId: itemAId } });
+      try {
+        await prisma.supplierListing.updateMany({
+          where: { itemId: itemAId },
+          data: { supplierPrice: { multiply: 10 } },
+        });
+        const after = await http()
+          .post(`${P}/client/items/availability`)
+          .send({ items: [{ itemId: itemAId, quantity: 1 }] })
+          .expect(200);
+        expect(after.body.items[0].price).toBeGreaterThan(before.body.items[0].price);
+      } finally {
+        for (const l of listings) {
+          await prisma.supplierListing.update({
+            where: { id: l.id },
+            data: { supplierPrice: l.supplierPrice },
+          });
+        }
+      }
+    });
+
+    it('a product without a price comes back with price null', async () => {
+      const res = await http()
+        .post(`${P}/client/items/availability`)
+        .send({
+          items: [
+            { itemId: itemCId, quantity: 1 },
+            { itemId: NIL, quantity: 1 },
+          ],
+        })
+        .expect(200);
+
+      expect(res.body.items.map((l: any) => l.price)).toEqual([null, null]);
+    });
+
     it('400 on an empty or malformed cart', async () => {
       await http().post(`${P}/client/items/availability`).send({ items: [] }).expect(400);
       await http()

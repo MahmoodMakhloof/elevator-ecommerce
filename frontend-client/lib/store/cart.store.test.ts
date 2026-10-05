@@ -32,6 +32,7 @@ const seed = (lines: Array<{ id: string; quantity: number }>) => {
     stockChecked: false,
     checkingStock: false,
     error: null,
+    priceChanges: {},
   });
 };
 
@@ -161,5 +162,81 @@ describe("cart stock revalidation", () => {
 
     expect(useCartStore.getState().stock).toEqual({});
     expect(useCartStore.getState().stockChecked).toBe(false);
+  });
+});
+
+describe("cart price revalidation", () => {
+  beforeEach(() => {
+    checkCartAvailability.mockReset();
+    useCartStore.setState({ items: [], stock: {}, priceChanges: {} });
+  });
+
+  const live = (id: string, price: number | null) => ({
+    itemId: id,
+    available: 10,
+    exists: true,
+    price,
+  });
+
+  it("reprices a line a supplier changed after it was added", async () => {
+    seed([
+      { id: "i1", quantity: 2 },
+      { id: "i2", quantity: 1 },
+    ]);
+    checkCartAvailability.mockResolvedValue({
+      items: [live("i1", 1000), live("i2", 100)],
+    });
+
+    await useCartStore.getState().checkAvailability();
+    const s = useCartStore.getState();
+
+    expect(s.items.find((ci) => ci.item.id === "i1")?.price).toBe(1000);
+    expect(s.items.find((ci) => ci.item.id === "i1")?.item.finalPrice).toBe(1000);
+    expect(s.getTotal()).toBe(2100);
+    expect(s.priceChanges).toEqual({ i1: { from: 100, to: 1000 } });
+  });
+
+  it("keeps the originally seen price across repeated changes, and clears when it returns", async () => {
+    seed([{ id: "i1", quantity: 1 }]);
+    checkCartAvailability.mockResolvedValueOnce({ items: [live("i1", 500)] });
+    await useCartStore.getState().checkAvailability();
+    checkCartAvailability.mockResolvedValueOnce({ items: [live("i1", 900)] });
+    await useCartStore.getState().checkAvailability();
+    expect(useCartStore.getState().priceChanges).toEqual({
+      i1: { from: 100, to: 900 },
+    });
+
+    checkCartAvailability.mockResolvedValueOnce({ items: [live("i1", 100)] });
+    await useCartStore.getState().checkAvailability();
+    expect(useCartStore.getState().priceChanges).toEqual({});
+    expect(useCartStore.getState().getTotal()).toBe(100);
+  });
+
+  it("leaves the price alone when the server cannot price the line", async () => {
+    seed([{ id: "i1", quantity: 1 }]);
+    checkCartAvailability.mockResolvedValue({ items: [live("i1", null)] });
+
+    await useCartStore.getState().checkAvailability();
+
+    expect(useCartStore.getState().items[0].price).toBe(100);
+    expect(useCartStore.getState().priceChanges).toEqual({});
+  });
+
+  it("forgets a change once the customer dismisses it or removes the line", async () => {
+    seed([
+      { id: "i1", quantity: 1 },
+      { id: "i2", quantity: 1 },
+    ]);
+    checkCartAvailability.mockResolvedValue({
+      items: [live("i1", 200), live("i2", 300)],
+    });
+    await useCartStore.getState().checkAvailability();
+
+    useCartStore.getState().removeItem("i1");
+    expect(Object.keys(useCartStore.getState().priceChanges)).toEqual(["i2"]);
+
+    useCartStore.getState().dismissPriceChanges();
+    expect(useCartStore.getState().priceChanges).toEqual({});
+    expect(useCartStore.getState().items[0].price).toBe(300);
   });
 });

@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
+import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
 import {
   LoyaltyCard,
   useLoyalty,
@@ -45,8 +46,14 @@ import { apiErrorMessage, transferAmounts } from "@/lib/payments/payment-options
 export default function CheckoutPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const { items, getTotal, clearCart, checkAvailability, applyServerShortfalls } =
-    useCartStore();
+  const {
+    items,
+    getTotal,
+    clearCart,
+    checkAvailability,
+    applyServerShortfalls,
+    priceChanges,
+  } = useCartStore();
   const { user, fetchUser, sessionState } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -127,6 +134,13 @@ export default function CheckoutPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // The cart holds the prices from when each item was added; refresh them on
+  // arrival so the total and the transfer amount below are what will be charged.
+  useEffect(() => {
+    if (mounted) void checkAvailability();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted]);
 
   // Load sections (Egypt governorates) — only ones Montra ships parts orders
   // to. `ordersEnabled` is distinct from a services governorate: a section
@@ -282,7 +296,17 @@ export default function CheckoutPage() {
     // Last look at live stock before charging anything: the cart may have been
     // sitting on this page while another customer took the last unit. Sending
     // the shopper back to the cart is the only place the lines can be fixed.
+    const totalBefore = useCartStore.getState().getTotal();
     const stockIssues = await checkAvailability();
+    // A supplier repriced a line while the customer sat here: the server would
+    // charge the new price, so stop and let them see it before confirming.
+    if (useCartStore.getState().getTotal() !== totalBefore) {
+      setOrderSubmitted(false);
+      setLoading(false);
+      toast.error(t.cart.priceChangedCheckout, { id: toastId, duration: 6000 });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (stockIssues.length > 0) {
       setOrderSubmitted(false);
       setLoading(false);
@@ -424,6 +448,12 @@ export default function CheckoutPage() {
           {locale === "ar" ? "دفع آمن ومحمي" : "Secure checkout"}
         </span>
       </div>
+
+      <PriceChangeNotice
+        items={items}
+        priceChanges={priceChanges}
+        className="mt-6"
+      />
 
       <form onSubmit={handleSubmit} className="mt-8">
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8 xl:grid-cols-[1fr_380px]">
