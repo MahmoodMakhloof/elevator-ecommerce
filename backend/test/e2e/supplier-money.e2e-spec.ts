@@ -263,9 +263,11 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         .get(`${P}/sub-orders/${partialSubOrderId}/order-details-html`)
         .set(auth(traderA))
         .expect(200);
-      // customer total 1030, deposit 250 held → collect 780, owed 1000
+      // customer total 1030, deposit 250 held → collect 780 + the shipment's
+      // shipping fee (the courier collects it too), owed 1000
+      const { deliveryFee } = await prisma.subOrder.findUniqueOrThrow({ where: { id: partialSubOrderId } });
       expect(res.body.html).not.toContain(formatEGP(1030));
-      expect(res.body.html).toContain(formatEGP(780));
+      expect(res.body.html).toContain(formatEGP(780 + Number(deliveryFee ?? 0)));
       expect(res.body.html).toContain(formatEGP(1000));
       expect(res.body.html).toContain('مستحقك');
       expect(res.body.html).toContain('الدفع عند الاستلام');
@@ -839,13 +841,15 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         .expect(201);
       expect(confirmed.body.commissionRecord).not.toHaveProperty('margin');
 
+      // COD-style collection: the customer total plus this shipment's shipping fee.
+      const fee = Number((await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } })).deliveryFee ?? 0);
       for (const url of [`${P}/delivery-notes/sub-orders/${subOrder.id}`, `${P}/delivery-notes/${created.body.id}`, `${P}/sub-orders/${subOrder.id}/delivery-note`]) {
         const res = await http().get(url).set(auth(traderB)).expect(200);
         const keys = allKeys(res.body);
         for (const key of [...MARGIN_KEYS, 'email']) expect(keys.has(key)).toBe(false);
         expect(res.body.subOrder).not.toHaveProperty('total');
         expect(res.body.subOrder.order).not.toHaveProperty('total');
-        expect(res.body.subOrder.supplierView).toMatchObject({ amountOwedToSupplier: 1000, amountToCollectFromCustomer: 1030 });
+        expect(res.body.subOrder.supplierView).toMatchObject({ amountOwedToSupplier: 1000, amountToCollectFromCustomer: 1030 + fee, deliveryFee: fee });
       }
 
       const asAdmin = await http().get(`${P}/delivery-notes/${created.body.id}`).set(auth(admin)).expect(200);

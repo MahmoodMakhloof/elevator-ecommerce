@@ -167,8 +167,10 @@ export class InvoiceService {
       if (existing.status !== "ISSUED") {
         throw new BadRequestException("Shipping invoice is already settled");
       }
-      return this.prisma.invoice.update({
-        where: { id: existing.id },
+      // Guarded on ISSUED: delivery (PAID) or a cancellation may land between
+      // the read above and this write, and a settled invoice is never re-priced.
+      const repriced = await this.prisma.invoice.updateMany({
+        where: { id: existing.id, status: "ISSUED" },
         data: {
           subtotal: fresh.subtotal,
           vatAmount: fresh.vatAmount,
@@ -176,6 +178,10 @@ export class InvoiceService {
           items: fresh.items as unknown as Prisma.InputJsonValue,
         },
       });
+      if (repriced.count === 0) {
+        throw new BadRequestException("Shipping invoice is already settled");
+      }
+      return this.prisma.invoice.findUniqueOrThrow({ where: { id: existing.id } });
     }
 
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -185,22 +191,47 @@ export class InvoiceService {
           data: data as unknown as Prisma.InvoiceUncheckedCreateInput,
         });
       } catch (error) {
-        const target = (error as any)?.meta?.target;
-        const isNumberCollision =
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002" &&
-          String(target).includes("invoiceNumber");
-        if (isNumberCollision && attempt < 4) continue;
-        // A concurrent call created the same sub-order's invoice first.
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-          return this.prisma.invoice.findUniqueOrThrow({
-            where: { subOrderId_invoiceType: { subOrderId, invoiceType: "SHIPPING" } },
-          });
+        const isUniqueViolation =
+          error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+        if (!isUniqueViolation) throw error;
+        const isNumberCollision = String((error as any)?.meta?.target ?? "").includes("invoiceNumber");
+        if (isNumberCollision) {
+          if (attempt < 4) continue;
+          throw error;
         }
-        throw error;
+        // Not the number index: a concurrent call created this sub-order's invoice first.
+        return this.prisma.invoice.findUniqueOrThrow({
+          where: { subOrderId_invoiceType: { subOrderId, invoiceType: "SHIPPING" } },
+        });
       }
     }
     throw new Error("Failed to allocate an invoice number");
+  }
+
+  /**
+   * The courier collected this shipment's shipping fee at delivery. Only an
+   * ISSUED invoice moves to PAID (atomically), so a CANCELLED one never does.
+   */
+  async markShippingInvoicePaid(subOrderId: string): Promise<void> {
+    const so = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: { deliveryFee: true },
+    });
+    if (!so || so.deliveryFee == null) return;
+    const invoice = await this.upsertShippingInvoice(subOrderId);
+    if (invoice.status !== "ISSUED") return;
+    await this.prisma.invoice.updateMany({
+      where: { id: invoice.id, status: "ISSUED" },
+      data: { status: "PAID", paidAt: new Date() },
+    });
+  }
+
+  /** The shipment was cancelled: its unpaid shipping invoice is void. */
+  async cancelShippingInvoice(subOrderId: string): Promise<void> {
+    await this.prisma.invoice.updateMany({
+      where: { subOrderId, invoiceType: "SHIPPING", status: "ISSUED" },
+      data: { status: "CANCELLED" },
+    });
   }
 
   /**

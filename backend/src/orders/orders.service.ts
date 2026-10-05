@@ -2065,6 +2065,8 @@ export class OrdersService {
     });
 
     for (const cancelled of cancelledSubOrders) {
+      // A shipment that failed delivery already has a shipping invoice.
+      await this.subOrdersService.cancelShippingInvoiceSafely(cancelled.id);
       try {
         await this.activityLogsService.logSubOrderStatusChanged(
           cancelled.id,

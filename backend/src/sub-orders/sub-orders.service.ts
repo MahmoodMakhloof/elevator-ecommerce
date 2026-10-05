@@ -602,6 +602,8 @@ export class SubOrdersService {
       return subOrder;
     });
 
+    await this.cancelShippingInvoiceSafely(subOrderId);
+
     try {
       await this.activityLogsService.logSubOrderStatusChanged(
         subOrderId,
@@ -2878,6 +2880,16 @@ export class SubOrdersService {
       await this.afterDeliveryFeeChanged(subOrderId);
     }
 
+    // The courier collected the shipping fee with the parcel: settle the
+    // separate shipping invoice. Best-effort — never fails the delivery.
+    if (newStatus === "DELIVERED") {
+      try {
+        await this.invoiceService.markShippingInvoicePaid(subOrderId);
+      } catch (error) {
+        this.logger.error(`Failed to settle shipping invoice for SubOrder ${subOrderId}:`, error);
+      }
+    }
+
     // Accrue commission and log payment when SubOrder is DELIVERED
     if (newStatus === "DELIVERED" && !options?.skipFinancialLogging) {
       // Successful delivery slowly restores trader reliability
@@ -2996,7 +3008,7 @@ export class SubOrdersService {
     });
     if (!subOrder) throw new NotFoundException("SubOrder not found");
     if (!subOrder.order.destinationSectionId) {
-      throw new BadRequestException("Destination governorate is required for shipping");
+      throw new BadRequestException("محافظة التسليم مش متحددة على الطلب — كلّم الإدارة");
     }
     const result = await this.shippingCostService.calculateClassShippingCost(
       {
@@ -3042,6 +3054,18 @@ export class SubOrdersService {
       this.logger.error(`Shipping invoice failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
     }
     await this.notifyDeliveryFee(subOrderId, invoiceId);
+  }
+
+  /**
+   * A cancelled shipment's unpaid shipping invoice is void. Called after the
+   * cancellation commits; best-effort, so it never fails the cancellation.
+   */
+  async cancelShippingInvoiceSafely(subOrderId: string): Promise<void> {
+    try {
+      await this.invoiceService.cancelShippingInvoice(subOrderId);
+    } catch (error) {
+      this.logger.error(`Failed to cancel shipping invoice for SubOrder ${subOrderId}:`, error);
+    }
   }
 
   /**
@@ -3400,6 +3424,8 @@ export class SubOrdersService {
         }
         return cancelled;
       });
+
+      await this.cancelShippingInvoiceSafely(subOrderId);
 
       if (penaltyStatus === "APPLIED") {
         await this.applyCustomerTrustEvent(subOrder.order.userId);

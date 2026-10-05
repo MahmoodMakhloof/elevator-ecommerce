@@ -76,6 +76,7 @@ describe("Shipping finalization", () => {
     invoices = {
       updateInvoiceStatusByOrder: jest.fn(),
       upsertShippingInvoice: jest.fn().mockResolvedValue({ id: "ship-inv" }),
+      markShippingInvoicePaid: jest.fn().mockResolvedValue(undefined),
     };
     service = new SubOrdersService(
       prisma,
@@ -218,10 +219,30 @@ describe("Shipping finalization", () => {
       expect(prisma.order.update).toHaveBeenCalledWith({ where: { id: "order" }, data: { paymentStatus: "PAID" } });
     });
 
+    it("settles the shipping invoice: the courier collected the fee", async () => {
+      await deliver({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "CONFIRMED", paymentStatus: "PAID" });
+      expect(invoices.markShippingInvoicePaid).toHaveBeenCalledWith("sub");
+    });
+
+    it("a failing shipping-invoice settlement does not fail the delivery", async () => {
+      invoices.markShippingInvoicePaid.mockRejectedValue(new Error("boom"));
+      await expect(
+        deliver({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "CONFIRMED", paymentStatus: "PAID" }),
+      ).resolves.toBeUndefined();
+    });
+
     it("leaves a FULL order that is already PAID alone", async () => {
       await deliver({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "CONFIRMED", paymentStatus: "PAID" });
       expect(prisma.order.update).not.toHaveBeenCalledWith({ where: { id: "order" }, data: { paymentStatus: "PAID" } });
     });
+  });
+
+  it("tells the supplier in Arabic when the order has no delivery governorate", async () => {
+    parent.destinationSectionId = null;
+    await expect(
+      service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", { shippingClass: "MEDIUM" }),
+    ).rejects.toThrow("محافظة التسليم مش متحددة على الطلب — كلّم الإدارة");
+    expect(prisma.subOrder.update).not.toHaveBeenCalled();
   });
 
   it("does not calculate or write shipping for another trader", async () => {

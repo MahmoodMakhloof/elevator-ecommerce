@@ -40,7 +40,7 @@ describe('computeSupplierView', () => {
         subOrder,
         order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus: 'NOT_REQUIRED', depositAmount: 0, depositPercent: null },
       }),
-    ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0 });
+    ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0, deliveryFee: 0 });
   });
 
   it('COD with a confirmed deposit: collect minus the allocated share', () => {
@@ -49,7 +49,7 @@ describe('computeSupplierView', () => {
         subOrder,
         order: { total: 1000, paymentMethod: 'CASH_ON_DELIVERY', depositStatus: 'CONFIRMED', depositAmount: 250, depositPercent: null },
       }),
-    ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150 });
+    ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150, deliveryFee: 0 });
   });
 
   it.each(['PENDING', 'RECEIPT_SUBMITTED', 'WAIVED', 'REFUNDED'])(
@@ -77,7 +77,7 @@ describe('computeSupplierView', () => {
       subOrder,
       order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PENDING', depositStatus: 'CONFIRMED', depositAmount: 250, depositPercent: 0.25 },
     });
-    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150 });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150, deliveryFee: 0 });
   });
 
   it('fully prepaid bank transfer: nothing to collect, whole part held by the platform', () => {
@@ -85,7 +85,7 @@ describe('computeSupplierView', () => {
       subOrder,
       order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'CONFIRMED', depositAmount: 1000, depositPercent: null },
     });
-    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600 });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600, deliveryFee: 0 });
   });
 
   it('bank-transfer DEPOSIT order stays collectable once delivery marks it PAID', () => {
@@ -103,7 +103,7 @@ describe('computeSupplierView', () => {
     // Before this fix a PAID bank-transfer order read as fully prepaid: nothing
     // to collect, and the whole part "held by the platform" — a late accrual
     // would have credited the supplier with money the platform never had.
-    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150 });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150, deliveryFee: 0 });
   });
 
   it('a FULL bank transfer marked PAID is still fully prepaid', () => {
@@ -111,7 +111,7 @@ describe('computeSupplierView', () => {
       subOrder,
       order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'CONFIRMED', depositAmount: 1000, depositPercent: 1 },
     });
-    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600 });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 0, depositHeldByPlatform: 600, deliveryFee: 0 });
   });
 
   it('a FULL bank transfer waived by an admin is never prepaid: the courier collects the lot and the platform holds nothing', () => {
@@ -119,7 +119,7 @@ describe('computeSupplierView', () => {
       subOrder,
       order: { total: 1000, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositStatus: 'WAIVED', depositAmount: 1000, depositPercent: 1 },
     });
-    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0 });
+    expect(v).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0, deliveryFee: 0 });
   });
 
   it.each(['CARD', 'MOBILE_WALLET'])('legacy gateway method %s is always prepaid', (paymentMethod) => {
@@ -133,7 +133,7 @@ describe('computeSupplierView', () => {
         subOrder: { total: null, shippingCost: undefined, internalPrice: null },
         order: { total: null, paymentMethod: null, depositStatus: null, depositPercent: null },
       }),
-    ).toEqual({ amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0 });
+    ).toEqual({ amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0, deliveryFee: 0 });
   });
 });
 
@@ -195,6 +195,32 @@ describe('toTraderSubOrderView', () => {
       amountOwedToSupplier: 500,
       amountToCollectFromCustomer: 600,
       depositHeldByPlatform: 0,
+      deliveryFee: 0,
     });
+  });
+});
+
+describe('computeSupplierView — shipping fee', () => {
+  const order = { paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', depositAmount: 1000, depositPercent: 1, depositStatus: 'CONFIRMED', total: 1000 };
+
+  it('a fully prepaid order still collects the shipping fee at the door', () => {
+    const v = computeSupplierView({ subOrder: { total: 1000, shippingCost: 0, internalPrice: 800, deliveryFee: 228 }, order });
+    expect(v.amountToCollectFromCustomer).toBe(228);
+    expect(v.deliveryFee).toBe(228);
+    expect(v.amountOwedToSupplier).toBe(800);
+    expect(v.depositHeldByPlatform).toBe(1000);
+  });
+
+  it('a deposit order collects the balance plus the shipping fee', () => {
+    const dep = { ...order, paymentStatus: 'PENDING', depositAmount: 250, depositPercent: 0.25 };
+    const v = computeSupplierView({ subOrder: { total: 1000, shippingCost: 0, internalPrice: 800, deliveryFee: 100 }, order: dep });
+    expect(v.amountToCollectFromCustomer).toBe(850);
+    expect(v.depositHeldByPlatform).toBe(250);
+  });
+
+  it('no fee yet → nothing extra', () => {
+    const v = computeSupplierView({ subOrder: { total: 1000, shippingCost: 0, internalPrice: 800 }, order });
+    expect(v.amountToCollectFromCustomer).toBe(0);
+    expect(v.deliveryFee).toBe(0);
   });
 });

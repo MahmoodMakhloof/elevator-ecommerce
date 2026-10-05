@@ -147,9 +147,12 @@ describe('Prepaid orders (e2e)', () => {
     // THIS sub-order (its items + its own shipping cost) minus the deposit
     // share the platform already holds is exactly what's left to collect at
     // the door — proves toCollect isn't silently the full total.
+    // The courier also collects this shipment's shipping fee (billed on its
+    // own shipping invoice), on top of the product balance.
     const subOrderCustomerTotal = Number(deliveredSub.total) + Number(deliveredSub.shippingCost);
+    const fee = Number(deliveredSub.deliveryFee ?? 0);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
-      subOrderCustomerTotal - view.body.supplierView.depositHeldByPlatform,
+      subOrderCustomerTotal - view.body.supplierView.depositHeldByPlatform + fee,
       2,
     );
     // This fixture has exactly one sub-order covering the whole order, and the
@@ -158,7 +161,7 @@ describe('Prepaid orders (e2e)', () => {
     // the same equality holds at the order level too.
     expect(subOrderCustomerTotal).toBeCloseTo(Number(delivered.total), 2);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
-      Number(delivered.total) - Number(delivered.depositAmount),
+      Number(delivered.total) - Number(delivered.depositAmount) + fee,
       2,
     );
   });

@@ -14,6 +14,8 @@ export interface SupplierView {
   amountToCollectFromCustomer: number;
   /** Share of the customer's platform-held deposit/prepayment allocated here. */
   depositHeldByPlatform: number;
+  /** Shipping fee the courier collects for this shipment (supplier's money). */
+  deliveryFee: number;
 }
 
 export interface SupplierViewInput {
@@ -22,6 +24,8 @@ export interface SupplierViewInput {
     total: DecimalLike | null | undefined;
     shippingCost: DecimalLike | null | undefined;
     internalPrice: DecimalLike | null | undefined;
+    /** Supplier-collected shipping fee; never in the deposit maths. */
+    deliveryFee?: DecimalLike | null;
   };
   order: Pick<OrderPaymentFields, "paymentMethod" | "paymentStatus" | "depositAmount"> & {
     /** Customer-facing order total (items + shipping, after discounts). */
@@ -98,14 +102,17 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
         depositStatus: order.depositStatus,
       }));
 
-  const toCollect = fullyPrepaid
+  const deliveryFee = dec(subOrder.deliveryFee);
+  const toCollect = (fullyPrepaid
     ? toDecimal(0)
-    : Decimal.max(customerTotal.minus(depositShare), 0);
+    : Decimal.max(customerTotal.minus(depositShare), 0)
+  ).plus(deliveryFee);
 
   return {
     amountOwedToSupplier: round2(dec(subOrder.internalPrice)).toNumber(),
     amountToCollectFromCustomer: round2(toCollect).toNumber(),
     depositHeldByPlatform: (fullyPrepaid ? round2(customerTotal) : depositShare).toNumber(),
+    deliveryFee: round2(deliveryFee).toNumber(),
   };
 }
 
@@ -164,6 +171,8 @@ export function toTraderSubOrderView(subOrder: any): any {
     internalPrice: subOrder.internalPrice,
     shippingCost: subOrder.shippingCost,
     shippingClass: subOrder.shippingClass,
+    deliveryFee: subOrder.deliveryFee,
+    deliveryFeeSetAt: subOrder.deliveryFeeSetAt,
     assignedAt: subOrder.assignedAt,
     acceptedAt: subOrder.acceptedAt,
     shippedAt: subOrder.shippedAt,

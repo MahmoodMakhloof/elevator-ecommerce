@@ -100,4 +100,81 @@ describe('Deferred shipping (e2e)', () => {
     const alerts = await prisma.notification.count({ where: { title: { contains: 'حجم شحنة أعلى من الشحن المقدَّر' } } });
     expect(alerts).toBe(0);
   });
+  it('fully prepaid: the courier collects exactly the shipping fee; delivery marks the shipping invoice PAID', async () => {
+    const { order, sub } = await placeAndAssign({ bankTransferAmount: 'FULL' });
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    const shipped = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+
+    const view = await http().get(`${P}/sub-orders/${sub.id}`).set(auth(trader)).expect(200);
+    expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(Number(shipped.deliveryFee), 2);
+    expect(view.body.supplierView.deliveryFee).toBeCloseTo(Number(shipped.deliveryFee), 2);
+
+    await shipAsTrader(sub.id, { status: 'DELIVERED' }).expect(200);
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(inv.status).toBe('PAID');
+    expect(inv.paidAt).not.toBeNull();
+
+    // Shipping is the supplier's money: never in the order total or platform dues.
+    const done = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(Number(done.shippingCost)).toBe(0);
+    const rec = await prisma.commissionRecord.findFirst({ where: { subOrderId: sub.id } });
+    if (rec) expect(Number(rec.margin)).toBe(Number(shipped.adminMargin));
+  });
+
+  it('delivery confirmed through a delivery note also settles the shipping invoice', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    const created = await http()
+      .post(`${P}/delivery-notes/sub-orders/${sub.id}/create`)
+      .set(auth(trader))
+      .send({ notes: 'left at reception' })
+      .expect(201);
+    await http()
+      .post(`${P}/delivery-notes/${created.body.id}/confirm`)
+      .set(auth(admin))
+      .send({})
+      .expect(201);
+    expect((await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('DELIVERED');
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(inv.status).toBe('PAID');
+  });
+
+  // Failures below use reason OTHER (not the customer's fault) so the shared
+  // test customer is never trust-blocked from placing the next order.
+  it('a shipment cancelled after its second failed delivery cancels its shipping invoice', async () => {
+    const { sub } = await placeAndAssign();
+    const adminPost = (path: string, body: object) => http().post(`${P}${path}`).set(auth(admin)).send(body);
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await adminPost(`/sub-orders/${sub.id}/delivery-failed`, { reason: 'OTHER', notes: 'العنوان مش واضح' }).expect(201);
+    await adminPost(`/sub-orders/${sub.id}/reschedule`, { notes: 'بكرة' }).expect(201);
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await adminPost(`/sub-orders/${sub.id}/delivery-failed`, { reason: 'OTHER', notes: 'العنوان مش واضح' }).expect(201);
+
+    expect((await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('CANCELLED');
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(inv.status).toBe('CANCELLED');
+  });
+
+  it('an admin cancelling a failed shipment cancels its shipping invoice', async () => {
+    const { sub } = await placeAndAssign();
+    const adminPost = (path: string, body: object) => http().post(`${P}${path}`).set(auth(admin)).send(body);
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await adminPost(`/sub-orders/${sub.id}/delivery-failed`, { reason: 'OTHER', notes: 'العنوان مش واضح' }).expect(201);
+    await adminPost(`/sub-orders/${sub.id}/admin-status`, { status: 'CANCELLED', reason: 'العميل لغى' }).expect(201);
+
+    expect((await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('CANCELLED');
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(inv.status).toBe('CANCELLED');
+  });
+
+  it('cancelling the whole order cancels the shipping invoice of a failed shipment', async () => {
+    const { order, sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await http().post(`${P}/sub-orders/${sub.id}/delivery-failed`).set(auth(admin)).send({ reason: 'OTHER', notes: 'العنوان مش واضح' }).expect(201);
+    await http().patch(`${P}/orders/${order.id}/status`).set(auth(admin)).send({ status: 'CANCELLED' }).expect(200);
+
+    expect((await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('CANCELLED');
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(inv.status).toBe('CANCELLED');
+  });
 });
