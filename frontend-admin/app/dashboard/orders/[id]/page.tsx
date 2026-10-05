@@ -527,7 +527,14 @@ export default function OrderDetailsPage() {
               <span className="text-sm text-muted-foreground">الشحن (يُحصَّل عند الاستلام للمورد)</span>
               <span className="font-medium">
                 {(() => {
-                  const fees = subOrders
+                  // Sum from the order payload (it carries every sub-order),
+                  // falling back to the separately loaded list. A cancelled
+                  // shipment's fee is never collected, so it is left out.
+                  const source: any[] = ((order as any)?.subOrders as any[])?.length
+                    ? (order as any).subOrders
+                    : subOrders;
+                  const fees = source
+                    .filter((so: any) => String(so.status || "").toUpperCase() !== "CANCELLED")
                     .map((so: any) => shippingInfo(so).deliveryFee)
                     .filter((f: any) => f != null);
                   return fees.length > 0
@@ -773,17 +780,6 @@ export default function OrderDetailsPage() {
                                 style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                 currency: "EGP",
                               }).format(subOrder.adminMargin)}
-                            </p>
-                          </div>
-                        )}
-                        {subOrder.traderId && subOrder.shippingCost > 0 && (
-                          <div>
-                            <p className="text-muted-foreground">تكلفة الشحن</p>
-                            <p className="font-semibold text-blue-600">
-                              {new Intl.NumberFormat("ar-EG", {
-                                style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
-                                currency: "EGP",
-                              }).format(subOrder.shippingCost)}
                             </p>
                           </div>
                         )}
