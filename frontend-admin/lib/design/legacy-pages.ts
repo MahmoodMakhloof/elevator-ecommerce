@@ -6,10 +6,6 @@
  */
 export const LEGACY_PAGES: readonly string[] = [
   // Finance
-  "financial/traders/page.tsx",
-  "financial/traders/[id]/page.tsx",
-  "wallet/page.tsx",
-  "wallet/[userId]/page.tsx",
   // Accounts
   "traders/page.tsx",
   "traders/new/page.tsx",
