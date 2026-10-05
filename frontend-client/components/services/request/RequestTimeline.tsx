@@ -15,7 +15,7 @@ interface Props {
  * The six-step booking journey (see `JOURNEY` in `lib/services/labels.ts`).
  * CANCELLED and DECLINED are terminal side-exits, not a point on that
  * journey, so they render a banner instead — the same convention
- * `app/orders/[id]/page.tsx` uses for a cancelled order.
+ * `app/(account)/orders/[id]/page.tsx` uses for a cancelled order.
  */
 export function RequestTimeline({ status }: Props) {
   const { locale } = useI18n();

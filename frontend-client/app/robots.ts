@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         // crawling them burns budget that belongs to the catalogue.
         '/checkout',
         '/cart',
+        '/account',
         '/profile',
         '/wallet',
         '/orders',
