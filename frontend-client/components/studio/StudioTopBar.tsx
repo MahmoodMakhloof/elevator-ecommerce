@@ -163,7 +163,7 @@ export function StudioTopBar({
             aria-checked={on}
             onClick={() => setMode(m)}
             className={cn(
-              "h-8 rounded-[calc(var(--radius)-2px)] px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "h-8 rounded-[calc(var(--radius-base)-2px)] px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >

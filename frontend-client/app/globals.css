@@ -27,15 +27,17 @@
   --popover: 0 0% 100%;
   --popover-foreground: 222 45% 10%;
 
-  /* Brand Primary — refined indigo-blue */
-  --primary: 224 62% 40%;          /* #2D55C8 — confident, not garish */
-  --primary-hover: 224 62% 33%;    /* #2445A8 */
+  /* Brand Primary — the logo blue (#0A7BE8). One blue across logo, links, buttons. */
+  --primary: 209 92% 47%;
+  --primary-hover: 211 88% 39%;    /* #0C63BA */
   --primary-foreground: 0 0% 100%;
 
-  /* "Ink" feature surface — light mode stays light (soft indigo wash);
-     dark mode keeps the deep navy (see .dark override) */
-  --ink: 222 41% 96%;              /* #F2F4F9 */
-  --ink-foreground: 222 47% 13%;   /* #121C31 */
+  /* Navy — hero bands, footer, feature panels. Navy in BOTH themes. (#0B1B33) */
+  --navy: 215 65% 12%;
+  --navy-foreground: 210 30% 96%;
+  /* Deprecated alias: "ink" used to be near-white in light mode. */
+  --ink: var(--navy);
+  --ink-foreground: var(--navy-foreground);
 
   /* Scrim — fixed dark wash for text over photography (theme-independent) */
   --scrim: 222 52% 14%;            /* #111C3E */
@@ -47,8 +49,8 @@
   --electric-foreground: 0 0% 100%;
 
   /* Soft Accent — chips, active nav, tonal highlights */
-  --accent: 222 66% 95%;           /* #EDF0FD */
-  --accent-foreground: 224 62% 32%; /* #1E3EA3 */
+  --accent: 209 90% 95%;
+  --accent-foreground: 211 88% 33%;
 
   /* Neutrals */
   --muted: 220 18% 94%;
@@ -77,7 +79,7 @@
   --info-soft: 205 76% 94%;
 
   /* Geometry */
-  --radius: 0.625rem;              /* 10px — default; inputs, buttons, chips */
+  --radius-base: 0.625rem;              /* 10px — default; inputs, buttons, chips */
   --radius-sm: 0.375rem;           /*  6px */
   --radius-md: 0.75rem;            /* 12px — cards, dialogs */
   --radius-lg: 1rem;               /* 16px — hero panels, feature cards */
@@ -102,11 +104,13 @@
   --card-foreground: 210 20% 92%;
   --popover: 222 28% 11%;
   --popover-foreground: 210 20% 92%;
-  --primary: 217 84% 62%;          /* lighter, legible on dark */
-  --primary-hover: 217 84% 70%;
+  --navy: 215 65% 11%;
+  --navy-foreground: 210 30% 96%;
+  --ink: var(--navy);
+  --ink-foreground: var(--navy-foreground);
+  --primary: 209 95% 64%;          /* #4FA8FF — logo dark-mode blue */
+  --primary-hover: 209 95% 72%;
   --primary-foreground: 222 48% 9%;
-  --ink: 222 34% 8%;
-  --ink-foreground: 210 20% 92%;
   --electric: 213 90% 62%;
   --electric-hover: 213 90% 70%;
   --electric-foreground: 222 48% 9%;
@@ -153,6 +157,8 @@
   --color-ink-foreground: hsl(var(--ink-foreground));
   --color-scrim: hsl(var(--scrim));
   --color-scrim-foreground: hsl(var(--scrim-foreground));
+  --color-navy: hsl(var(--navy));
+  --color-navy-foreground: hsl(var(--navy-foreground));
 
   --color-primary: hsl(var(--primary));
   --color-primary-hover: hsl(var(--primary-hover));
@@ -189,7 +195,7 @@
   --color-info-soft: hsl(var(--info-soft));
 
   --radius-sm: var(--radius-sm);
-  --radius-DEFAULT: var(--radius);
+  --radius: var(--radius-base);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
@@ -202,9 +208,21 @@
   --shadow-primary: var(--shadow-primary);
   --shadow-electric: var(--shadow-electric);
 
-  --font-sans: var(--font-tajawal), var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  --font-sans: var(--font-plex-arabic), var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+
+/* Type scale — fixed on phones, grows to desktop via clamp(). */
+@utility text-display { font-size: clamp(2.125rem, 1.4rem + 3.2vw, 3.5rem); line-height: 1.15; font-weight: 700; }
+@utility text-h1 { font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem); line-height: 1.2; font-weight: 700; }
+@utility text-h2 { font-size: clamp(1.375rem, 1.1rem + 1.2vw, 2rem); line-height: 1.25; font-weight: 600; }
+@utility text-h3 { font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.35; font-weight: 600; }
+@utility text-body { font-size: 1rem; line-height: 1.7; }
+@utility text-small { font-size: 0.875rem; line-height: 1.6; }
+@utility text-caption { font-size: 0.75rem; line-height: 1.5; }
+
+/* Arabic script must never be letter-spaced. */
+:lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4,
+:lang(ar) .tracking-tight, :lang(ar) .tracking-wide, :lang(ar) .tracking-wider { letter-spacing: 0; }
 
 * {
   box-sizing: border-box;
@@ -273,8 +291,8 @@ h1, h2, h3, h4 {
    tuned light so it reads on dark navy surfaces) */
 .blueprint-grid {
   background-image:
-    linear-gradient(to right, hsl(0 0% 100% / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(0 0% 100% / 0.05) 1px, transparent 1px);
+    linear-gradient(to right, hsl(var(--navy-foreground) / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--navy-foreground) / 0.06) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 .bg-engineered-grid-light {
