@@ -1,0 +1,103 @@
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { createTestApp, getPrisma } from '../helpers/app.factory';
+import { createActor, auth, TestActor } from '../helpers/auth.helper';
+import { truncateAll } from '../helpers/db.helper';
+import { createItem, createListing, createSection } from '../helpers/fixtures';
+import { placeConfirmedOrder } from '../helpers/orders.helper';
+
+const P = '/api/v1';
+
+/**
+ * Shipping is billed per shipment after checkout (2026-10-05): the supplier
+ * picks a size, the platform rate table prices it, and a separate SHIPPING
+ * invoice is paid to the courier at delivery. All of it belongs to the
+ * supplier — never in the order total, commission or platform dues.
+ */
+describe('Deferred shipping (e2e)', () => {
+  let app: INestApplication;
+  let prisma: ReturnType<typeof getPrisma>;
+  let admin: TestActor;
+  let customer: TestActor;
+  let otherCustomer: TestActor;
+  let trader: TestActor;
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = getPrisma(app);
+    await truncateAll(prisma);
+    await createSection(prisma, { name: 'Cairo' });
+    admin = await createActor(app, 'ADMIN');
+    customer = await createActor(app, 'CUSTOMER');
+    otherCustomer = await createActor(app, 'CUSTOMER');
+    trader = await createActor(app, 'TRADER');
+  });
+  afterAll(async () => { await app.close(); });
+
+  const listed = async (supplierPrice = 3000) => {
+    const item = await createItem(prisma);
+    await createListing(prisma, { itemId: item.id, supplierId: trader.traderProfileId!, supplierPrice, stock: 10 });
+    return item;
+  };
+  const placeAndAssign = async (opts = {}) => {
+    const item = await listed();
+    const { order } = await placeConfirmedOrder(app, customer, admin, [{ itemId: item.id, quantity: 1 }], opts);
+    const sub = await prisma.subOrder.findFirstOrThrow({ where: { orderId: order.id } });
+    return { order, sub };
+  };
+  const shipAsTrader = (subId: string, body: Record<string, unknown>) =>
+    http().patch(`${P}/sub-orders/${subId}/status`).set(auth(trader)).send(body);
+
+  it('the supplier must pick a shipment size to ship', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED' }).expect(400);
+  });
+
+  it('shipping prices the shipment from the rate table and issues an unpaid shipping invoice', async () => {
+    const { order, sub } = await placeAndAssign();
+    const totalBefore = Number((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).total);
+
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'MEDIUM' }).expect(200);
+
+    const shipped = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(shipped.shippingClass).toBe('MEDIUM');
+    // MEDIUM default range is [500, 1000]; the distance fraction keeps it inside.
+    expect(Number(shipped.deliveryFee)).toBeGreaterThanOrEqual(500);
+    expect(Number(shipped.deliveryFee)).toBeLessThanOrEqual(1000);
+    expect(shipped.deliveryFeeSetAt).not.toBeNull();
+    expect(Number(shipped.shippingCost)).toBe(0);
+
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(Number(after.total)).toBe(totalBefore);
+    expect(Number(after.shippingCost)).toBe(0);
+
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(inv.orderId).toBeNull();
+    expect(inv.userId).toBe(customer.id);
+    expect(inv.status).toBe('ISSUED');
+    expect(Number(inv.total)).toBe(Number(shipped.deliveryFee));
+
+    const note = await prisma.notification.findFirst({
+      where: { userId: customer.id, metadata: { path: '$.reason', equals: 'DELIVERY_FEE_SET' } },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(note?.message).toContain(String(Number(shipped.deliveryFee)));
+  });
+
+  it('admin shipping without a size falls back to the suggested size and still bills shipping', async () => {
+    const { sub } = await placeAndAssign();
+    await http().post(`${P}/sub-orders/${sub.id}/admin-status`).set(auth(admin)).send({ status: 'SHIPPED' }).expect(201);
+    const shipped = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(shipped.shippingClass).toMatch(/^(SMALL|MEDIUM|LARGE|VERY_LARGE)$/);
+    expect(shipped.deliveryFee).not.toBeNull();
+    expect(await prisma.invoice.count({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } })).toBe(1);
+  });
+
+  it('no shipping-cap escalation exists any more', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'VERY_LARGE' }).expect(200);
+    const alerts = await prisma.notification.count({ where: { title: { contains: 'حجم شحنة أعلى من الشحن المقدَّر' } } });
+    expect(alerts).toBe(0);
+  });
+});

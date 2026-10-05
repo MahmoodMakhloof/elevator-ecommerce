@@ -33,13 +33,15 @@ describe('SubOrders (e2e)', () => {
   let customerB: TestActor;
   let traderA: TestActor;
   let traderB: TestActor;
+  /** Shipping is priced at ship time, which needs the customer's governorate. */
+  let destinationSectionId: string;
 
   beforeAll(async () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
     // Orders must resolve a destination section (governorate coverage).
-    await createSection(prisma, { name: 'Cairo' });
+    destinationSectionId = (await createSection(prisma, { name: 'Cairo' })).id;
     admin = await createActor(app, 'ADMIN');
     customerA = await createActor(app, 'CUSTOMER');
     customerB = await createActor(app, 'CUSTOMER');
@@ -85,6 +87,7 @@ describe('SubOrders (e2e)', () => {
       status: 'PROCESSING',
       paymentMethod: 'CASH_ON_DELIVERY',
       total: 103 * qty,
+      destinationSectionId,
       shippingAddress: {
         name: 'Buyer',
         street: '1 Test St',
@@ -383,7 +386,7 @@ describe('SubOrders (e2e)', () => {
       await http()
         .patch(`${P}/sub-orders/${subOrder.id}/status`)
         .set(auth(traderB))
-        .send({ status: 'SHIPPED' })
+        .send({ status: 'SHIPPED', shippingClass: 'SMALL' })
         .expect(403);
       const db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
       expect(db.status).toBe('ASSIGNED');
@@ -409,7 +412,7 @@ describe('SubOrders (e2e)', () => {
       await http()
         .patch(`${P}/sub-orders/${subOrder.id}/status`)
         .set(auth(traderA))
-        .send({ status: 'SHIPPED' })
+        .send({ status: 'SHIPPED', shippingClass: 'SMALL' })
         .expect(200);
       let db = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
       expect(db.status).toBe('SHIPPED');
@@ -455,7 +458,7 @@ describe('SubOrders (e2e)', () => {
       await http()
         .patch(`${P}/sub-orders/${subOrder.id}/status`)
         .set(auth(traderA))
-        .send({ status: 'SHIPPED' })
+        .send({ status: 'SHIPPED', shippingClass: 'SMALL' })
         .expect(400);
     });
   });
@@ -551,7 +554,7 @@ describe('SubOrders (e2e)', () => {
       await http()
         .patch(`${P}/sub-orders/${subOrder.id}/status`)
         .set(auth(traderA))
-        .send({ status: 'SHIPPED' })
+        .send({ status: 'SHIPPED', shippingClass: 'SMALL' })
         .expect(200);
 
       // 2nd failure after a reschedule cancels the sub-order

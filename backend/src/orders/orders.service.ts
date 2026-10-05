@@ -34,7 +34,6 @@ import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { FulfillmentSummary, SubOrdersService } from "../sub-orders/sub-orders.service";
 import { buildOrderTimeline } from "./order-timeline.util";
-import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
@@ -82,7 +81,6 @@ export class OrdersService {
     private pricingEngine: PricingEngineService,
     private supplierAssign: SupplierAssignService,
     private subOrdersService: SubOrdersService,
-    private shippingCostService: ShippingCostService,
     private sectionsService: SectionsService,
     private invoiceService: InvoiceService,
     private loyaltyService: LoyaltyService,

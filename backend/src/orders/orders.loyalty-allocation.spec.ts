@@ -25,7 +25,6 @@ describe("OrdersService.create — loyalty discount allocation", () => {
   let prisma: any;
   let pricingEngine: any;
   let loyaltyService: any;
-  let shippingCostService: any;
 
   type Line = {
     itemId: string;
@@ -84,9 +83,6 @@ describe("OrdersService.create — loyalty discount allocation", () => {
       computeOrderDiscount: jest.fn().mockResolvedValue({ tier: "GOLD", discount }),
       assertMonthlyCapInTx: jest.fn().mockResolvedValue(undefined),
     };
-    shippingCostService = {
-      calculateClassShippingCost: jest.fn().mockResolvedValue({ cost: shippingCost }),
-    };
 
     service = new OrdersService(
       prisma,
@@ -95,7 +91,6 @@ describe("OrdersService.create — loyalty discount allocation", () => {
       pricingEngine,
       { assignSupplierForItem: jest.fn() } as any,
       { createSubOrdersForOrder: jest.fn().mockResolvedValue({}) } as any,
-      shippingCostService,
       { findAll: jest.fn().mockResolvedValue([]) } as any,
       { createInvoiceForOrder: jest.fn() } as any,
       loyaltyService,

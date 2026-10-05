@@ -26,23 +26,10 @@ import {
   effectiveCreditLimit,
 } from "../common/platform-settings.util";
 import { WalletService } from "../wallet/wallet.service";
-import { Decimal, DecimalLike, max, round2, toDecimal, splitVatInclusive } from "../common/money.util";
+import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
-import { amountDueOnDelivery, ORDER_PAYMENT_SELECT, settlesOnDelivery } from "../orders/order-payment.util";
+import { settlesOnDelivery } from "../orders/order-payment.util";
 import { toCustomerSubOrderView } from "./customer-view.util";
-
-/** A supplier's shipping class clamped to the order's quoted shipping (M7). */
-interface ShippingClassCap {
-  shippingClass: string | null;
-  /** What the chosen class actually costs. */
-  requested: Decimal;
-  /** What the customer is charged for this sub-order after the cap. */
-  charged: Decimal;
-  /** The order's shipping before this finalization — the ceiling. */
-  ceiling: Decimal;
-  /** PAID, or a CONFIRMED deposit/prepayment: money already in hand. */
-  paymentLocked: boolean;
-}
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -931,33 +918,6 @@ export class SubOrdersService {
       sourceSectionId = trader?.pickupSectionId || trader?.sections?.[0]?.sectionId;
     }
 
-    // Calculate shipping cost for this suborder
-    let shippingCost = toDecimal(0);
-    if (destinationSectionId && sourceSectionId) {
-      try {
-        const subOrderItems = order.orderItems.filter((item: any) =>
-          firstGroup.orderItemIds.includes(item.id)
-        );
-
-        const shippingItems = subOrderItems
-          .filter((item: any) => item.itemId)
-          .map((item: any) => ({
-            itemId: item.itemId,
-            quantity: item.quantity,
-          }));
-
-        if (shippingItems.length > 0) {
-          const shippingResult = await this.shippingCostService.calculateShippingCost({
-            items: shippingItems,
-            destinationSectionId,
-            sourceSectionId,
-          });
-          shippingCost = toDecimal(shippingResult.cost);
-        }
-      } catch (error) {
-        this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
-      }
-    }
     
     const firstSubOrderData: any = {
       orderId,
@@ -966,7 +926,8 @@ export class SubOrdersService {
       total: round2(firstGroup.total).toNumber(),
       internalPrice: round2(firstGroup.internalPrice).toNumber(),
       adminMargin: round2(firstGroup.adminMargin).toNumber(),
-      shippingCost: round2(shippingCost).toNumber(),
+      // Shipping is billed per shipment at ship time (deliveryFee), never here.
+      shippingCost: 0,
       sourceSectionId,
       destinationSectionId,
       subOrderItems: {
@@ -1201,33 +1162,6 @@ export class SubOrdersService {
       sourceSectionId = trader?.pickupSectionId || trader?.sections?.[0]?.sectionId;
     }
 
-    // Calculate shipping cost for this suborder
-    let shippingCost = toDecimal(0);
-    if (destinationSectionId && sourceSectionId) {
-      try {
-        const subOrderItems = unassignedOrderItems.filter((item: any) =>
-          bestTrader.orderItemIds.includes(item.id)
-        );
-
-        const shippingItems = subOrderItems
-          .filter((item: any) => item.itemId)
-          .map((item: any) => ({
-            itemId: item.itemId,
-            quantity: item.quantity,
-          }));
-
-        if (shippingItems.length > 0) {
-          const shippingResult = await this.shippingCostService.calculateShippingCost({
-            items: shippingItems,
-            destinationSectionId,
-            sourceSectionId,
-          });
-          shippingCost = toDecimal(shippingResult.cost);
-        }
-      } catch (error) {
-        this.logger.warn(`Could not calculate shipping cost for suborder: ${error.message}`);
-      }
-    }
 
     // Create the next SubOrder
     const subOrderData: any = {
@@ -1237,7 +1171,8 @@ export class SubOrdersService {
       total: round2(total).toNumber(),
       internalPrice: round2(internalPrice).toNumber(),
       adminMargin: round2(adminMargin).toNumber(),
-      shippingCost: round2(shippingCost).toNumber(),
+      // Shipping is billed per shipment at ship time (deliveryFee), never here.
+      shippingCost: 0,
       sourceSectionId,
       destinationSectionId,
       subOrderItems: {
@@ -1877,7 +1812,8 @@ export class SubOrdersService {
         ? listings.reduce((sum, l) => sum + (l.supplierScore || 0), 0) / listings.length
         : 0;
 
-    // Get trader's source section for shipping cost calculation
+    // The supplier's pickup point: computeDeliveryFee prices the shipment from
+    // it when the supplier ships.
     const traderWithSections = await prisma.traderProfile.findUnique({
       where: { id: traderId },
       include: {
@@ -1891,38 +1827,13 @@ export class SubOrdersService {
     const sourceSectionId =
       traderWithSections?.pickupSectionId || traderWithSections?.sections?.[0]?.sectionId || undefined;
 
-    // Calculate shipping cost for this suborder. The source section is
-    // optional (the class-based rate still applies without it): gating on it
-    // priced a supplier with no pickup section at 0, and since assignment
-    // re-prices the customer's total from these numbers, that silently
-    // turned the checkout shipping charge into free shipping.
-    let shippingCost = toDecimal(0);
-    if (subOrder.order?.destinationSectionId) {
-      try {
-        shippingCost = toDecimal(await this.shippingCostService.calculateSubOrderShippingCost(
-          subOrderId,
-          sourceSectionId,
-          subOrder.order.destinationSectionId
-        ));
-        this.logger.log(
-          `Calculated shipping cost: ${shippingCost} EGP for SubOrder ${subOrderId} (source: ${sourceSectionId}, destination: ${subOrder.order.destinationSectionId})`
-        );
-      } catch (error) {
-        this.logger.warn(`Could not calculate shipping cost for SubOrder ${subOrderId}: ${error.message}`);
-        shippingCost = toDecimal(0);
-      }
-    }
-
     // FORCED ASSIGNMENT: Since stock is available, automatically accept the suborder
-    // Stock was already verified above, so we can safely accept immediately
-    // Filled inside the transaction when re-pricing actually moved the total,
-    // so the customer can be told once the write is committed.
-    let repriced: { previousTotal: Decimal; total: Decimal } | null = null;
-
+    // Stock was already verified above, so we can safely accept immediately.
+    // Assignment never changes what the customer pays: shipping is billed
+    // separately per shipment when the supplier ships (computeDeliveryFee).
     const commitAssignment = async (client: any) => {
-      // Lock the parent before touching this sub-order's shipping: the total is
-      // rebuilt from every sibling below, and two assignments landing at once
-      // must not both read a stale parent.
+      // Lock the parent so concurrent assignments of sibling sub-orders
+      // serialise.
       await client.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
 
       // Create assignment history record (forced assignment - stock available means auto-acceptance)
@@ -1940,7 +1851,7 @@ export class SubOrdersService {
 
       // Update SubOrder to ASSIGNED status (forced assignment - stock available means auto-acceptance)
       // Trader can now directly move to SHIPPED without ACCEPTED step
-      // Also update shipping cost and source section
+      // Also record the source section (the shipment is priced from it at ship time)
       await client.subOrder.update({
         where: { id: subOrderId },
         data: {
@@ -1949,7 +1860,6 @@ export class SubOrdersService {
           assignedAt: new Date(),
           rejectedAt: null,
           rejectionReason: null,
-          shippingCost: round2(shippingCost).toNumber(),
           sourceSectionId: sourceSectionId || null,
           stockDecremented: true,
           internalPrice: round2(traderCost).toNumber(),
@@ -1963,17 +1873,6 @@ export class SubOrdersService {
       await this.decrementSubOrderStock(client, subOrder, traderId, {
         releaseReservation: true,
       });
-
-      // The order was quoted with a class-based shipping estimate; this
-      // sub-order has just been re-priced from the supplier's real pickup
-      // point. Rebuild the customer's total from the same numbers the
-      // suppliers are told to collect, in this very transaction, so the two
-      // can never disagree (they used to until the supplier picked a shipment
-      // size — customer 12,715 vs supplier 12,700).
-      if (await this.orderFullyCoveredBySubOrders(client, subOrder.orderId)) {
-        const result = await this.repriceOrderFromSubOrders(client, subOrder.orderId);
-        repriced = { previousTotal: result.previousTotal, total: result.total };
-      }
     };
 
     if (tx) {
@@ -1985,12 +1884,6 @@ export class SubOrdersService {
     this.logger.log(
       `Assigned SubOrder ${subOrderId} to trader ${traderId} (mode: ${mode}${adminId ? `, admin: ${adminId}` : ""}) | Status: ASSIGNED (forced assignment - stock available) | Stock decremented`
     );
-
-    // Tell the customer their total moved — but only when it really moved.
-    // Every assignment re-prices the order, and most of them land on the same
-    // number (or a few piastres off through rounding); notifying on those would
-    // be pure noise, so the threshold below is the rule.
-    await this.notifyCustomerOfTotalChange(subOrder, repriced);
 
     // Tell the newly assigned supplier they have work (scoped by traderId so it
     // shows in their portal), then tell admins it was taken.
@@ -2933,7 +2826,9 @@ export class SubOrdersService {
       );
     }
 
-    if (options?.shippingClass && newStatus !== 'SHIPPED') throw new BadRequestException('Shipment size can only be finalized when shipping');
+    if (options?.shippingClass && newStatus !== "SHIPPED") {
+      throw new BadRequestException("حجم الشحنة بيتحدد وقت الشحن بس");
+    }
 
     // Prepare update data with timestamps
     const updateData: any = {
@@ -2942,17 +2837,10 @@ export class SubOrdersService {
 
     if (newStatus === "SHIPPED") {
       updateData.shippedAt = new Date();
-      if (options?.shippingClass) {
-        if (!subOrder.order.destinationSectionId) throw new BadRequestException('Destination governorate is required for shipping');
-        const lines = await this.prisma.subOrderItem.findMany({ where: { subOrderId }, include: { orderItem: true } });
-        const shipping = await this.shippingCostService.calculateClassShippingCost({
-          destinationSectionId: subOrder.order.destinationSectionId,
-          sourceSectionId: subOrder.sourceSectionId || undefined,
-          items: lines.filter((line) => line.orderItem.itemId).map((line) => ({ itemId: line.orderItem.itemId!, quantity: line.orderItem.quantity })),
-        }, options.shippingClass);
-        updateData.shippingClass = shipping.shippingClass;
-        updateData.shippingCost = shipping.cost;
-      }
+      const fee = await this.computeDeliveryFee(subOrderId, options?.shippingClass);
+      updateData.shippingClass = fee.shippingClass;
+      updateData.deliveryFee = fee.deliveryFee.toNumber();
+      updateData.deliveryFeeSetAt = new Date();
     } else if (newStatus === "DELIVERED") {
       updateData.deliveredAt = new Date();
     }
@@ -2981,76 +2869,13 @@ export class SubOrdersService {
       });
     };
 
-    // Captured inside the shipping transaction, acted on after it commits.
-    let totalChange:
-      | { previous: any; next: any; orderNumber: string; userId: string; dueOnDelivery: Decimal }
-      | null = null;
-    // Set inside the shipping transaction when the supplier's class had to be
-    // clamped (M7); recorded and escalated to admins after it commits.
-    let shippingCap = null as ShippingClassCap | null;
-    const updatedSubOrder = options?.shippingClass ? await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${subOrder.orderId} FOR UPDATE`;
-      // Read the ceiling under the order lock, before this sub-order's new
-      // shipping is written and before the order is re-priced from it.
-      shippingCap = await this.capSupplierShippingInTx(tx, subOrder.orderId, subOrderId, updateData);
-      const updated = await persist(tx);
-      const repriced = await this.repriceOrderFromSubOrders(tx, subOrder.orderId);
-      updated.order.total = repriced.total; updated.order.shippingCost = repriced.shippingCost;
-      const parent = await tx.order.findUniqueOrThrow({
-        where: { id: subOrder.orderId },
-        select: { orderNumber: true, userId: true, ...ORDER_PAYMENT_SELECT },
-      });
-      // Surfaced after the transaction commits so the customer is only told
-      // about a change that actually stuck.
-      totalChange = {
-        previous: repriced.previousTotal,
-        next: repriced.total,
-        orderNumber: parent.orderNumber,
-        userId: parent.userId,
-        dueOnDelivery: amountDueOnDelivery({ ...parent, total: repriced.total }),
-      };
-      return updated;
-    }) : await this.prisma.$transaction((tx) => persist(tx));
+    const updatedSubOrder = await this.prisma.$transaction((tx) => persist(tx));
 
-    // Finalising the shipment replaces the checkout estimate with the real
-    // figure, which rewrites the issued invoice and moves what the customer
-    // pays at the door. Silently was not acceptable:
-    // they agreed to one number and would be asked for another on delivery.
-    //
-    // (order.adminMargin is deliberately left alone — it is
-    // total - shippingCost - internalSupplierPrice, and both sides move by the
-    // same delta, so it stays correct.)
-    if (totalChange && !totalChange.previous.equals(totalChange.next)) {
-      const delta = totalChange.next.minus(totalChange.previous);
-      const rose = delta.gt(0);
-      try {
-        await this.notificationsService.create({
-          userId: totalChange.userId,
-          type: "ORDER_STATUS_CHANGED" as any,
-          title: rose ? "تحديث في قيمة طلبك" : "انخفضت قيمة طلبك",
-          message: (rose
-            ? `بعد تحديد حجم الشحنة، اتحدثت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج (فرق الشحن ${delta.abs().toNumber()} ج).`
-            : `بعد تحديد حجم الشحنة، قلّت قيمة طلبك رقم ${totalChange.orderNumber} من ${totalChange.previous.toNumber()} ج إلى ${totalChange.next.toNumber()} ج.`) +
-            (totalChange.dueOnDelivery.gt(0)
-              ? ` المتبقي اللي هتدفعه عند الاستلام ${totalChange.dueOnDelivery.toNumber()} ج.`
-              : ""),
-          metadata: {
-            orderId: subOrder.orderId,
-            previousTotal: totalChange.previous.toNumber(),
-            newTotal: totalChange.next.toNumber(),
-            reason: "SHIPPING_FINALIZED",
-          },
-        });
-      } catch (error) {
-        // Never fail the shipment over a notification.
-        this.logger.error(
-          `Total-change notification failed for order ${totalChange.orderNumber}: ${(error as Error).message}`,
-        );
-      }
-    }
-
-    if (shippingCap) {
-      await this.escalateCappedShippingClass(subOrderId, subOrder.orderId, subOrder.order.orderNumber, traderId, shippingCap);
+    // The shipment is priced: issue its separate shipping invoice and tell the
+    // customer, after the status commit. Best-effort — the delivery path
+    // upserts the invoice again, so a failure here self-heals.
+    if (newStatus === "SHIPPED") {
+      await this.afterDeliveryFeeChanged(subOrderId);
     }
 
     // Accrue commission and log payment when SubOrder is DELIVERED
@@ -3153,236 +2978,70 @@ export class SubOrdersService {
   }
 
   /**
-   * Notify the customer that re-pricing moved their order total — but only
-   * when the move is worth an interruption.
-   *
-   * RULE: one notification per assignment, and only when |new − old| ≥ 1 EGP.
-   * Re-pricing runs on every assignment and usually confirms the number the
-   * customer already saw; sub-pound rounding drift is not news, and a customer
-   * whose order is split across three suppliers would otherwise collect three
-   * near-identical alerts. A change of a pound or more is money they will be
-   * asked for at the door, so it is always announced.
+   * Price one shipment from the platform rate table: the shipment size (the
+   * supplier's pick, or the weight/volume suggestion when none is given), the
+   * customer's governorate and the distance from the supplier's pickup point.
    */
-  private static readonly TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP = 1;
-
-  private async notifyCustomerOfTotalChange(
-    subOrder: { orderId: string; order: { orderNumber: string; userId: string } },
-    repriced: { previousTotal: Decimal; total: Decimal } | null
-  ): Promise<void> {
-    if (!repriced) return;
-    const delta = repriced.total.minus(repriced.previousTotal).abs();
-    if (delta.lt(SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP)) return;
-    let due: number | undefined;
-    try {
-      const order = await this.prisma.order.findUnique({
-        where: { id: subOrder.orderId },
-        select: ORDER_PAYMENT_SELECT,
-      });
-      if (order) due = amountDueOnDelivery({ ...order, total: repriced.total }).toNumber();
-    } catch (error) {
-      // The notice still goes out; it just won't name the door balance.
-      this.logger.warn(`Could not read payment state for order ${subOrder.orderId}: ${(error as Error).message}`);
+  async computeDeliveryFee(
+    subOrderId: string,
+    shippingClass?: string
+  ): Promise<{ shippingClass: string; deliveryFee: Decimal }> {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: {
+        sourceSectionId: true,
+        order: { select: { destinationSectionId: true } },
+        subOrderItems: { select: { orderItem: { select: { itemId: true, quantity: true } } } },
+      },
+    });
+    if (!subOrder) throw new NotFoundException("SubOrder not found");
+    if (!subOrder.order.destinationSectionId) {
+      throw new BadRequestException("Destination governorate is required for shipping");
     }
-    try {
-      await this.notificationsService.notifyOrderTotalAdjusted(
-        subOrder.orderId,
-        subOrder.order.orderNumber,
-        subOrder.order.userId,
-        repriced.previousTotal.toNumber(),
-        repriced.total.toNumber(),
-        due
-      );
-    } catch (error) {
-      this.logger.error(
-        `Failed to notify customer that order ${subOrder.orderId} total changed:`,
-        error
-      );
-    }
+    const result = await this.shippingCostService.calculateClassShippingCost(
+      {
+        destinationSectionId: subOrder.order.destinationSectionId,
+        sourceSectionId: subOrder.sourceSectionId || undefined,
+        items: subOrder.subOrderItems
+          .filter((l) => l.orderItem.itemId)
+          .map((l) => ({ itemId: l.orderItem.itemId!, quantity: l.orderItem.quantity })),
+      },
+      shippingClass
+    );
+    return { shippingClass: result.shippingClass, deliveryFee: round2(toDecimal(result.cost)) };
   }
 
-  /**
-   * M7 — a supplier's shipment-size choice may not raise what the customer pays.
-   *
-   * Owner's rule: "The shipping class can't raise a paid order's total or go
-   * above the checkout estimate without admin approval." Decreases are always
-   * allowed.
-   *
-   * The ceiling is the order's shipping as it stands right now, read under the
-   * order row lock the caller already holds, i.e. before this finalization
-   * re-prices it. That figure is the checkout estimate or — once every line was
-   * covered at assignment — Montra's own re-price from the chosen supplier's
-   * real pickup point, which the customer was already told about. Either way it
-   * is the last shipping figure the customer was quoted. The raw checkout value
-   * is not stored anywhere separately once assignment re-prices the order, and
-   * adding a column is out of scope, so this is the (conservative) estimate we
-   * hold the supplier to. Because the order's shipping may not exceed its
-   * current value, the re-priced total can never exceed the current total
-   * either — which is exactly the rule for PAID / deposit-CONFIRMED orders, so
-   * one ceiling serves both; `paymentLocked` only changes how loudly admins
-   * are told.
-   *
-   * WHY CLAMP, NOT REJECT: refusing the shipment would block logistics over a
-   * pricing question the supplier cannot settle. So the supplier's class is
-   * kept (it is what actually ships), only the customer-facing shipping on
-   * this sub-order is clamped to the headroom left under the ceiling, and the
-   * uncapped figure is returned so the caller can record it (activity log —
-   * no schema change needed) and alert admins, who decide whether to approve
-   * collecting the difference or absorb it.
-   *
-   * Mutates `updateData.shippingCost` in place; returns the cap details, or
-   * null when the supplier's figure fits.
-   */
-  private async capSupplierShippingInTx(
-    tx: Prisma.TransactionClient,
-    orderId: string,
-    subOrderId: string,
-    updateData: { shippingCost?: DecimalLike; shippingClass?: string | null }
-  ): Promise<ShippingClassCap | null> {
-    if (updateData.shippingCost === undefined) return null;
-    const order = await tx.order.findUniqueOrThrow({
-      where: { id: orderId },
-      select: { shippingCost: true, total: true, paymentStatus: true, depositStatus: true },
-    });
-    const others = await tx.subOrder.findMany({
-      where: { orderId, id: { not: subOrderId }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
-      select: { shippingCost: true },
-    });
-    const othersShipping = others.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
-    const ceiling = toDecimal(order.shippingCost);
-    const headroom = round2(max(0, ceiling.minus(othersShipping)));
-    const requested = round2(toDecimal(updateData.shippingCost));
-    if (requested.lte(headroom)) return null;
-
-    updateData.shippingCost = headroom.toNumber();
-    return {
-      shippingClass: updateData.shippingClass ?? null,
-      requested,
-      charged: headroom,
-      ceiling,
-      paymentLocked: order.paymentStatus === 'PAID' || order.depositStatus === 'CONFIRMED',
-    };
-  }
-
-  /**
-   * Record a clamped shipping class (M7) and ask admins to decide on it.
-   * Best-effort: the shipment already committed and must not fail over this.
-   */
-  private async escalateCappedShippingClass(
-    subOrderId: string,
-    orderId: string,
-    orderNumber: string,
-    traderId: string,
-    cap: ShippingClassCap
-  ): Promise<void> {
-    const uncovered = cap.requested.minus(cap.charged);
-    const metadata = {
-      reason: 'SHIPPING_CLASS_CAPPED',
-      orderId,
-      orderNumber,
-      subOrderId,
-      shippingClass: cap.shippingClass,
-      requestedShippingCost: cap.requested.toNumber(),
-      chargedShippingCost: cap.charged.toNumber(),
-      uncoveredShippingCost: uncovered.toNumber(),
-      orderShippingCeiling: cap.ceiling.toNumber(),
-      paymentLocked: cap.paymentLocked,
-    };
+  /** Tell the customer what this shipment's shipping costs. Best-effort. */
+  async notifyDeliveryFee(subOrderId: string, invoiceId: string | null): Promise<void> {
     try {
-      await this.activityLogsService.create({
-        traderId,
-        type: ActivityType.ORDER_UPDATED,
-        entityType: 'subOrder',
-        entityId: subOrderId,
-        action: 'shipping_class_capped',
-        description: `Shipping class ${cap.shippingClass ?? '-'} on SubOrder ${subOrderId} costs ${cap.requested.toNumber()} EGP; customer charged ${cap.charged.toNumber()} EGP (capped at the order's quoted shipping), ${uncovered.toNumber()} EGP awaits admin approval`,
-        metadata,
+      const so = await this.prisma.subOrder.findUniqueOrThrow({
+        where: { id: subOrderId },
+        select: { deliveryFee: true, orderId: true, order: { select: { orderNumber: true, userId: true } } },
       });
-    } catch (error) {
-      this.logger.error(`Failed to log capped shipping class for SubOrder ${subOrderId}:`, error);
-    }
-    try {
-      // Admin-scoped (no userId / traderId), like notifyAdminsSubOrderDeliveryFailed.
+      if (!so.order.userId || so.deliveryFee == null) return;
+      const fee = round2(toDecimal(so.deliveryFee)).toNumber();
       await this.notificationsService.create({
-        type: 'SYSTEM_ALERT' as any,
-        title: 'حجم شحنة أعلى من الشحن المقدَّر — محتاج قرار',
-        message: `المورد اختار حجم شحنة تكلفته ${cap.requested.toNumber()} ج لجزء من الطلب رقم ${orderNumber}، وده أعلى من الشحن اللي اتقال للعميل${cap.paymentLocked ? ' والطلب مدفوع' : ''}. العميل هيتحاسب على ${cap.charged.toNumber()} ج بس، والفرق ${uncovered.toNumber()} ج محتاج موافقة الإدارة.`,
-        link: `/dashboard/orders/${orderId}`,
-        metadata,
+        userId: so.order.userId,
+        type: "ORDER_STATUS_CHANGED" as any,
+        title: "تم تحديد مصاريف الشحن",
+        message: `مصاريف شحن طلبك رقم ${so.order.orderNumber} هي ${fee} ج، وتُدفع للمندوب عند الاستلام بفاتورة منفصلة.`,
+        link: invoiceId ? `/invoice/${invoiceId}` : `/orders/${so.orderId}`,
+        metadata: { orderId: so.orderId, subOrderId, deliveryFee: fee, reason: "DELIVERY_FEE_SET" },
       });
     } catch (error) {
-      this.logger.error(`Failed to alert admins about capped shipping class on order ${orderNumber}:`, error);
+      this.logger.error(`Delivery-fee notification failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
     }
   }
 
-  /**
-   * Re-price the parent order from its live sub-orders and persist the result:
-   * the order's shipping becomes the sum of what each live sub-order actually
-   * costs to ship, the customer total is rebuilt on top of it, and the issued
-   * invoice (total, VAT split, «الشحن» line) is dragged along.
-   *
-   * This is the single source of the "what does the customer owe" maths. It is
-   * called from every place a sub-order's shipping is written — assignment,
-   * re-assignment after a rejection, and the supplier's shipment-size
-   * finalization — so the customer's page and the amount a supplier is told to
-   * collect can never drift apart.
-   *
-   * Runs on the caller's transaction, which must already hold the parent order
-   * row lock (`SELECT … FOR UPDATE`) so two sub-orders moving at once cannot
-   * both compute the total from a stale snapshot.
-   */
-  private async repriceOrderFromSubOrders(
-    tx: Prisma.TransactionClient,
-    orderId: string
-  ): Promise<{ previousTotal: Decimal; total: Decimal; shippingCost: Decimal }> {
-    const all = await tx.subOrder.findMany({
-      where: { orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } },
-      select: { shippingCost: true },
-    });
-    const shippingCost = all.reduce((sum, line) => sum.plus(line.shippingCost), toDecimal(0));
-    const parent = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
-    const previousTotal = round2(toDecimal(parent.total));
-    const total = round2(toDecimal(parent.total).minus(parent.shippingCost).plus(shippingCost));
-    await tx.order.update({
-      where: { id: parent.id },
-      data: { shippingCost: shippingCost.toNumber(), total: total.toNumber() },
-    });
-    const vat = splitVatInclusive(total);
-    await tx.invoice.updateMany({
-      where: { orderId: parent.id, status: 'ISSUED' },
-      data: { total: total.toNumber(), subtotal: vat.subtotal.toNumber(), vatAmount: vat.vatAmount.toNumber() },
-    });
-    const invoices = await tx.invoice.findMany({
-      where: { orderId: parent.id, status: 'ISSUED' },
-      select: { id: true, items: true },
-    });
-    for (const invoice of invoices) {
-      const items = (Array.isArray(invoice.items) ? invoice.items : []).filter((line: any) => line.name !== 'الشحن');
-      items.push({ name: 'الشحن', quantity: 1, unitPrice: shippingCost.toNumber(), lineTotal: shippingCost.toNumber() });
-      await tx.invoice.update({ where: { id: invoice.id }, data: { items } });
+  /** Issue/refresh the shipping invoice, then tell the customer. Never fails the caller. */
+  private async afterDeliveryFeeChanged(subOrderId: string): Promise<void> {
+    let invoiceId: string | null = null;
+    try {
+      invoiceId = (await this.invoiceService.upsertShippingInvoice(subOrderId)).id;
+    } catch (error) {
+      this.logger.error(`Shipping invoice failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
     }
-    return { previousTotal, total, shippingCost };
-  }
-
-  /**
-   * True once every line of the order sits in a live (non-cancelled,
-   * non-rejected) sub-order.
-   *
-   * Sub-orders are created one at a time, so until the last one exists the sum
-   * of their shipping is only a partial: re-pricing the order then would make
-   * the customer's total dip and bounce back on every assignment. We wait for
-   * full coverage, and until then the order keeps its checkout estimate.
-   */
-  private async orderFullyCoveredBySubOrders(
-    tx: Prisma.TransactionClient,
-    orderId: string
-  ): Promise<boolean> {
-    const [lines, covered] = await Promise.all([
-      tx.orderItem.count({ where: { orderId } }),
-      tx.subOrderItem.count({
-        where: { subOrder: { orderId, status: { notIn: ['CANCELLED', 'REJECTED'] } } },
-      }),
-    ]);
-    return lines > 0 && covered >= lines;
+    await this.notifyDeliveryFee(subOrderId, invoiceId);
   }
 
   /**

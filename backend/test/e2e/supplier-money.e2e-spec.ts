@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createItem } from '../helpers/fixtures';
+import { createItem, createSection } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
 import { formatEGP } from '../../src/common/invoice-template';
 import { CommissionService } from '../../src/commissions/commission.service';
@@ -34,6 +34,8 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
   let traderC: TestActor;
   let traderD: TestActor;
   let customer: TestActor;
+  /** Shipping is priced at ship time, which needs the customer's governorate. */
+  let destinationSectionId: string;
 
   const http = () => request(app.getHttpServer());
 
@@ -59,6 +61,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         paymentStatus: 'PENDING',
         paymentMethod: 'CASH_ON_DELIVERY',
         total,
+        destinationSectionId,
         shippingAddress: { name: 'Buyer', street: '1 St', city: 'Cairo', phone: '0100' },
         ...opts.order,
       },
@@ -96,7 +99,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
   };
 
   const ship = (trader: TestActor, id: string) =>
-    http().patch(`${P}/sub-orders/${id}/status`).set(auth(trader)).send({ status: 'SHIPPED' }).expect(200);
+    http().patch(`${P}/sub-orders/${id}/status`).set(auth(trader)).send({ status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
   const deliver = (trader: TestActor, id: string) =>
     http().patch(`${P}/sub-orders/${id}/status`).set(auth(trader)).send({ status: 'DELIVERED' }).expect(200);
   const deliverFresh = async (trader: TestActor, id: string) => {
@@ -135,6 +138,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
+    destinationSectionId = (await createSection(prisma, { name: 'Cairo' })).id;
     admin = await createActor(app, 'ADMIN');
     traderA = await createActor(app, 'TRADER');
     traderB = await createActor(app, 'TRADER');
