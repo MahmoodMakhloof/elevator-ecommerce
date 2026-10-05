@@ -1716,6 +1716,10 @@ export class OrdersService {
                 },
               },
             },
+            invoices: {
+              where: { invoiceType: "SHIPPING" },
+              select: { id: true, invoiceNumber: true, status: true, total: true, paidAt: true },
+            },
             // Customers only ever see Montra: the fulfilling supplier's
             // identity never enters this payload. Admin and the assigned
             // trader still need it, so it is only skipped for CUSTOMER.

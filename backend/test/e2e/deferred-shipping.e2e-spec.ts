@@ -243,4 +243,30 @@ describe('Deferred shipping (e2e)', () => {
     const log = await prisma.activityLog.findFirst({ where: { action: 'delivery_fee_overridden', entityId: sub.id } });
     expect(log).not.toBeNull();
   });
+
+  it('the customer sees the fee and opens the shipping invoice; another customer cannot', async () => {
+    const { order, sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+
+    const res = await http().get(`${P}/orders/${order.id}`).set(auth(customer)).expect(200);
+    const body = res.body.order ?? res.body;
+    const s = body.subOrders.find((x: any) => x.id === sub.id);
+    expect(Number(s.deliveryFee)).toBeGreaterThan(0);
+    expect(s.invoices).toHaveLength(1);
+    expect(s.invoices[0].status).toBe('ISSUED');
+    expect(JSON.stringify(body)).not.toContain(trader.traderProfileId!);
+
+    const invId = s.invoices[0].id;
+    const inv = await http().get(`${P}/invoices/${invId}`).set(auth(customer)).expect(200);
+    expect(inv.body.invoiceType).toBe('SHIPPING');
+    expect(inv.body.subOrder.order.orderNumber).toBe(body.orderNumber);
+    expect(JSON.stringify(inv.body)).not.toContain(trader.traderProfileId!);
+
+    const html = await http().get(`${P}/invoices/${invId}/html`).set(auth(customer)).expect(200);
+    expect(html.text).toContain('فاتورة شحن');
+    expect(html.text).toContain(body.orderNumber);
+    expect(html.text).toContain('غير مدفوعة');
+
+    await http().get(`${P}/invoices/${invId}`).set(auth(otherCustomer)).expect(403);
+  });
 });

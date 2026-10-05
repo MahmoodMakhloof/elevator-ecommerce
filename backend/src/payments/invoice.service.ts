@@ -326,7 +326,7 @@ export class InvoiceService {
           },
         },
         user: { select: InvoiceService.SAFE_USER_SELECT },
-        subOrder: { select: { traderId: true } },
+        subOrder: { select: { traderId: true, order: { select: { orderNumber: true, userId: true } } } },
       },
     });
 
@@ -339,7 +339,9 @@ export class InvoiceService {
       const isAdmin = caller.role === "ADMIN";
       const isOwner =
         !!caller.userId &&
-        (invoice.userId === caller.userId || invoice.order?.userId === caller.userId);
+        (invoice.userId === caller.userId ||
+          invoice.order?.userId === caller.userId ||
+          invoice.subOrder?.order?.userId === caller.userId);
       let isSubOrderTrader = false;
       if (!isAdmin && !isOwner && caller.role === "TRADER" && caller.userId && invoice.subOrder?.traderId) {
         const trader = await this.prisma.traderProfile.findUnique({
@@ -452,6 +454,14 @@ export class InvoiceService {
     const company = await this.settingsService.getCompanyInfo();
 
     const order = invoice.order;
+    const isShipping = invoice.invoiceType === "SHIPPING";
+    const orderNumber =
+      order?.orderNumber || (invoice as any).subOrder?.order?.orderNumber || "—";
+    const paymentLabel = isShipping
+      ? "نقدًا للمندوب عند الاستلام"
+      : order
+        ? orderPaymentLabelAr(order)
+        : "—";
     const customer = order?.user ?? invoice.user;
     const items = this.parseItems(invoice.items);
 
@@ -509,11 +519,11 @@ export class InvoiceService {
         <div class="info-card">
           <h3>تفاصيل الفاتورة</h3>
           <div class="row"><span class="k">رقم الطلب</span><span class="v">${escapeHtml(
-            order?.orderNumber || "—"
+            orderNumber
           )}</span></div>
           <div class="row"><span class="k">تاريخ الإصدار</span><span class="v">${issuedAt}</span></div>
           <div class="row"><span class="k">طريقة الدفع</span><span class="v">${escapeHtml(
-            order ? orderPaymentLabelAr(order) : "—"
+            paymentLabel
           )}</span></div>
           ${paidLine}
         </div>
@@ -523,7 +533,7 @@ export class InvoiceService {
         <thead>
           <tr>
             <th class="num" style="width:32px;">#</th>
-            <th>الصنف</th>
+            <th>${isShipping ? "البند" : "الصنف"}</th>
             <th class="num">الكمية</th>
             <th class="num">سعر الوحدة</th>
             <th class="num">الإجمالي</th>
@@ -559,8 +569,8 @@ export class InvoiceService {
     `;
 
     return renderInvoiceShell({
-      documentTitle: "فاتورة",
-      documentSubtitle: "INVOICE",
+      documentTitle: isShipping ? "فاتورة شحن" : "فاتورة",
+      documentSubtitle: isShipping ? "SHIPPING INVOICE" : "INVOICE",
       invoiceNumber: invoice.invoiceNumber,
       statusHtml: statusBadge(invoice.status),
       company,
