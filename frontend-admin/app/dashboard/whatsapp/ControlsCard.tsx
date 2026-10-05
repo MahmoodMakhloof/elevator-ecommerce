@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { formatNumber } from "@/lib/format/format";
 import { errorMessage } from "./whatsapp-utils";
 
 type NumericKey = "dailyProactiveCap" | "maxPerMinute" | "handoffHours";
@@ -110,7 +111,7 @@ export function ControlsCard({ status, onConfig }: Props) {
 
   const statTiles = [
     { label: "اتبعت النهارده", value: stats.sentToday, icon: Send },
-    { label: "إشعارات النهارده", value: stats.proactiveToday, icon: BellRing, suffix: ` / ${config.dailyProactiveCap.toLocaleString("ar-EG")}` },
+    { label: "إشعارات النهارده", value: stats.proactiveToday, icon: BellRing, suffix: ` / ${formatNumber(config.dailyProactiveCap)}` },
     { label: "في الانتظار", value: stats.queued, icon: Clock },
     { label: "فشل آخر 24 ساعة", value: stats.failed24h, icon: AlertTriangle, danger: stats.failed24h > 0 },
   ];
@@ -126,7 +127,7 @@ export function ControlsCard({ status, onConfig }: Props) {
             </CardHeader>
             <CardContent className="px-4">
               <div className={cn("text-2xl font-bold", danger && "text-destructive")}>
-                {value.toLocaleString("ar-EG")}
+                {formatNumber(value)}
                 {suffix && (
                   <span className="text-sm font-normal text-muted-foreground">
                     {suffix}
