@@ -264,3 +264,4 @@ page("stock-moves", "حركة المخزون", "/stock/moves", ArrowLeftRight, "
 - [ ] No banned pattern from section 6 (grep for `confirm(`, `alert(`, ` ml-`, `text-left`, hex colours).
 - [ ] All copy is Arabic and follows `GLOSSARY.md`; money, dates and statuses use the kit components.
 - [ ] One electric CTA at most; destructive actions go through `useConfirm`.
+- [ ] `npm test` runs the page hygiene test (`lib/design/__tests__/page-hygiene.test.ts`); when you migrate a page, delete it from `lib/design/legacy-pages.ts` in the same commit.
