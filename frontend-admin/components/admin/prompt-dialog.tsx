@@ -38,13 +38,20 @@ export function usePrompt() {
   const [error, setError] = React.useState<string | null>(null);
   const id = React.useId();
 
+  // The open prompt's resolver. A second prompt() while one is open cancels the first (resolves null)
+  // instead of orphaning its promise.
+  const pendingRef = React.useRef<((v: string | null) => void) | null>(null);
+
   const prompt = React.useCallback((opts: PromptOptions) => new Promise<string | null>((resolve) => {
+    pendingRef.current?.(null);
+    pendingRef.current = resolve;
     setValue(opts.defaultValue ?? "");
     setError(null);
     setState({ required: true, ...opts, resolve });
   }), []);
 
   const close = (result: string | null) => {
+    if (state && pendingRef.current === state.resolve) pendingRef.current = null;
     state?.resolve(result);
     setState(null);
   };
