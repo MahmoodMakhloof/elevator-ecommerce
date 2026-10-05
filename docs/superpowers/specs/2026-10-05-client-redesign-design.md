@@ -43,7 +43,7 @@ Owner brief: **easy, confident, premium, professional** — "a 10-billion compan
 | Label | Contents |
 |---|---|
 | قطع الغيار ▾ | photo mega-menu of categories · الماركات `/brands` · أسعار قطع الغيار `/prices` |
-| تركيب مصعد ▾ | تركيب مصعد جديد `/services/installation` · حاسبة السعر `/elevator-price-calculator` · أسعار حسب نوع المبنى (`/elevator-price/*` index section on calculator page) · مشاريع نفذناها `/projects-gallery` |
+| تركيب مصعد ▾ | تركيب مصعد جديد `/services/installation` · حاسبة السعر `/elevator-price-calculator` · مشاريع نفذناها `/projects-gallery` (the `/elevator-price/*` scenario pages are linked from a section on the calculator page — FE-2) |
 | الصيانة ▾ | إصلاح عطل الآن `/services/book?type=REPAIR` · عقود الصيانة الشهرية `/services/maintenance` · أدلة الصيانة `/guides` |
 | استوديو الكبائن | `/studio` (appears once) |
 | للشركات والمقاولين ▾ | طلب عرض سعر لمشروع `/projects/new` · كيف يعمل مونترا `/how-it-works` |
@@ -138,8 +138,9 @@ Sections `py-14 md:py-24`; cards `p-5 md:p-6`.
 - Set (~24 stills + 2 video encodes): hero poster + video, 4 intent tiles, 2 installation,
   3 maintenance, 3 cabin interiors, about/team/HQ, contractors site, help, category tile
   backgrounds, empty-state art.
-- Tooling: Gemini image model (existing `GEMINI_API_KEY`), Veo for video; `sharp` → AVIF/WebP
-  at 640/1280/1920; ffmpeg for video encodes. Script lives in `scripts/media/`.
+- Tooling: Gemini image model (`GEMINI_API_KEY`), Veo for video; `sharp` → one 2400px WebP
+  master per image (next/image serves responsive WebP sizes; AVIF stays off for security —
+  see `next.config.ts`); ffmpeg for video encodes. Script lives in `scripts/media/`.
 - **Owner approves a contact sheet before any page uses the set.**
 - `lib/media.ts` is the only place image/video paths live (swap to real photos = one file).
 
