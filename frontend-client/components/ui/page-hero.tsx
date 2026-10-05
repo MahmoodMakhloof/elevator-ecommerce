@@ -66,7 +66,7 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
           ref={ref}
           className={cn("absolute inset-0 -z-10 h-full w-full object-cover transition-opacity duration-700", ready ? "opacity-100" : "opacity-0")}
           autoPlay muted loop playsInline preload="none" poster={video.poster} aria-hidden="true"
-          onCanPlay={() => setReady(true)}
+          onCanPlay={() => { setReady(true); setPaused(ref.current?.paused ?? true); }}
           onPlay={() => setPaused(false)}
           onPause={() => setPaused(true)}
         >
