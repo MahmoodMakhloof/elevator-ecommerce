@@ -13,12 +13,13 @@ const PREFIX = "bg|text|border|from|to|via|ring|fill|stroke|divide|outline|decor
 
 /** [rule name, pattern] — matched per line, comments included (keep them clean too). */
 export const RULES: [string, RegExp][] = [
-  ["browser dialog", /(?<![\w.])(?:window\.)?(?:confirm|prompt|alert)\(\s*["'`]/],
+  ["browser dialog", /(?<![\w.])(?:window\.)?(?:confirm|prompt|alert)\((?!\s*\{)/],
   ["raw palette class", new RegExp(`\\b(?:${PREFIX})-(?:${PALETTE})-\\d{2,3}\\b`)],
-  ["white/black class", /\b(?:bg|text|border)-(?:white|black)\b/],
-  ["hex colour", /(?<![\w&/])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/],
+  ["white/black class", new RegExp(`\\b(?:${PREFIX}|ring-offset)-(?:white|black)\\b`)],
+  ["rgb/hsl literal", /\b(?:rgba?|hsla?)\(\s*\d/],
+  ["hex colour", /(?<![\w&/])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/],
   ["gradient-clip heading", /\bbg-clip-text\b/],
-  ["physical direction", /(?<![\w-])(?:-?(?:ml|mr|pl|pr)-(?:\d|px|auto)|-?(?:left|right)-(?:\d|px|full|auto)|text-(?:left|right))\b/],
+  ["physical direction", /(?<![\w-])(?:-?(?:ml|mr|pl|pr)-(?:\d|px|auto)|-?(?:left|right)-(?:\d|px|full|auto)|text-(?:left|right)|border-[lr](?:-\d+)?(?=$|[\s"'`}])|rounded-(?:l|r|tl|tr|bl|br)(?:-[\w[\]]+)?(?=$|[\s"'`}])|float-(?:left|right))(?![\w-])/],
   ["raw <select>", /<select[\s>]/],
   ["raw <table>", /<table[\s>]/],
 ];
@@ -39,7 +40,9 @@ function violations(rel: string): string[] {
   src.split("\n").forEach((line, i) => {
     for (const [name, re] of RULES) if (re.test(line)) hits.push(`${rel}:${i + 1} ${name}: ${line.trim().slice(0, 120)}`);
   });
-  if (!/from\s+["']@\/components\/admin["']/.test(src) || !/<PageHeader\b/.test(src)) {
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const imported = /import\s*\{[^}]*\bPageHeader\b[^}]*\}\s*from\s*["']@\/components\/admin["']/.test(code);
+  if (!imported || !/<PageHeader\b/.test(code)) {
     hits.push(`${rel} does not render <PageHeader> from @/components/admin`);
   }
   return hits;
@@ -72,6 +75,18 @@ test("rules catch what they should and spare what they should", () => {
   assert.deepEqual(hit(`stroke="#2D55C8"`), ["hex colour"]);
   assert.deepEqual(hit(`<bdi>#{order.id}</bdi> href="/a#b"`), []);
   assert.deepEqual(hit(`className="ms-2 ps-4 start-0 text-start"`), []);
+  assert.deepEqual(hit(`alert(msg)`), ["browser dialog"]);
+  assert.deepEqual(hit(`if (!confirm(message)) return;`), ["browser dialog"]);
+  assert.deepEqual(hit(`await confirm({ title: "x" })`), []);
+  assert.deepEqual(hit(`className="fill-white from-white to-black ring-offset-white divide-black"`), ["white/black class"]);
+  assert.deepEqual(hit(`color: rgba(0, 0, 0, .5)`), ["rgb/hsl literal"]);
+  assert.deepEqual(hit(`background: hsl(var(--x))`), []);
+  assert.deepEqual(hit(`fill="#fff8"`), ["hex colour"]);
+  assert.deepEqual(hit(`fill="#11223344"`), ["hex colour"]);
+  for (const c of ["border-l", "border-r-4", "border-l-2", "rounded-l-md", "rounded-tr-lg", "rounded-bl", "float-left"])
+    assert.deepEqual(hit(`className="${c}"`), ["physical direction"], c);
+  assert.deepEqual(hit(`className="border-s-4 rounded-s-md rounded-lg border-lime-500"`), ["raw palette class"]);
+  assert.deepEqual(hit(`className="border-l-lime"`), []);
   assert.deepEqual(hit(`className="ml-2"`), ["physical direction"]);
   assert.deepEqual(hit(`className="-right-1 text-left"`), ["physical direction"]);
   assert.deepEqual(hit(`className="top-1/2 -translate-y-1/2"`), []);
