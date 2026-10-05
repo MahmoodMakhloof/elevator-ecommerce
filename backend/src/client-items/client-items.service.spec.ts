@@ -17,6 +17,7 @@ const dbItem = (id: string) => ({
 describe('ClientItemsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let pricingEngine: { getItemPrice: jest.Mock };
+  let catalogSearch: { search: jest.Mock };
   let service: ClientItemsService;
 
   beforeEach(() => {
@@ -24,7 +25,8 @@ describe('ClientItemsService', () => {
     // No children unless a test says otherwise, so the descendant walk terminates.
     prisma.category.findMany.mockResolvedValue([]);
     pricingEngine = { getItemPrice: jest.fn() };
-    service = new ClientItemsService(prisma as any, pricingEngine as any);
+    catalogSearch = { search: jest.fn() };
+    service = new ClientItemsService(prisma as any, pricingEngine as any, catalogSearch as any);
   });
 
   describe('findAll', () => {
@@ -90,6 +92,75 @@ describe('ClientItemsService', () => {
           orderBy: [{ supplierListings: { _count: 'desc' } }, { createdAt: 'desc' }],
         }),
       );
+    });
+
+    describe('search', () => {
+      beforeEach(() => {
+        pricingEngine.getItemPrice.mockResolvedValue({
+          finalPrice: 10,
+          stockAvailability: { totalStock: 1, lowestLeadTime: 1 },
+        });
+      });
+
+      it('pages through the ranked ids in rank order, after the other filters', async () => {
+        catalogSearch.search.mockResolvedValue({ ids: ['best', 'hidden', 'mid', 'worst'] });
+        // The DB drops 'hidden' (e.g. another category) and returns rows unordered.
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'worst' }, { id: 'best' }, { id: 'mid' }])
+          .mockResolvedValueOnce([dbItem('mid'), dbItem('worst')]);
+
+        const res = await service.findAll({ search: 'قلون', categoryId: 'c1', page: 2, limit: 1 });
+
+        expect(catalogSearch.search).toHaveBeenCalledWith('قلون');
+        expect(prisma.item.findMany).toHaveBeenNthCalledWith(1, {
+          where: {
+            isActive: true,
+            categoryId: { in: ['c1'] },
+            id: { in: ['best', 'hidden', 'mid', 'worst'] },
+          },
+          select: { id: true },
+        });
+        expect(prisma.item.findMany).toHaveBeenNthCalledWith(
+          2,
+          expect.objectContaining({ where: { id: { in: ['mid'] } } }),
+        );
+        expect(res.items.map((i) => i.id)).toEqual(['mid']);
+        expect(res.total).toBe(3);
+        expect(res).not.toHaveProperty('didYouMean');
+      });
+
+      it('passes the correction through as didYouMean', async () => {
+        catalogSearch.search.mockResolvedValue({ ids: ['lock'], didYouMean: 'كالون' });
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'lock' }])
+          .mockResolvedValueOnce([dbItem('lock')]);
+
+        const res = await service.findAll({ search: 'كالوم', page: 1, limit: 20 });
+
+        expect(res.didYouMean).toBe('كالون');
+        expect(res.items.map((i) => i.id)).toEqual(['lock']);
+      });
+
+      it('returns an empty page without querying items when nothing matches', async () => {
+        catalogSearch.search.mockResolvedValue({ ids: [] });
+
+        const res = await service.findAll({ search: 'zzz', page: 1, limit: 20 });
+
+        expect(res).toEqual({ items: [], total: 0, page: 1, limit: 20 });
+        expect(prisma.item.findMany).not.toHaveBeenCalled();
+      });
+
+      it('a query with nothing searchable in it lists like no search', async () => {
+        catalogSearch.search.mockResolvedValue(null);
+        prisma.item.findMany.mockResolvedValue([]);
+        prisma.item.count.mockResolvedValue(0);
+
+        await service.findAll({ search: '!!', page: 1, limit: 20 });
+
+        expect(prisma.item.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { isActive: true }, skip: 0, take: 20 }),
+        );
+      });
     });
 
     it('maps engine pricing into the client DTO without supplier internals', async () => {

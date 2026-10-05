@@ -67,6 +67,9 @@ function ItemsContent({
   const [items, setItems] = useState<Item[]>(initialItems ?? []);
   const [categories, setCategories] = useState<Category[]>([]);
   const [total, setTotal] = useState(0);
+  // Set by the API when the search only matched after correcting a typo
+  // ("كالوم" → "كالون"), so the customer knows what they are looking at.
+  const [didYouMean, setDidYouMean] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   // Already have the first page from the server on a category landing page,
@@ -132,6 +135,7 @@ function ItemsContent({
 
       setItems(itemsRes.items || []);
       setTotal(itemsRes.total ?? (itemsRes.items?.length || 0));
+      setDidYouMean(itemsRes.didYouMean ?? null);
       setPage(1);
       setCategories(categoriesRes);
     } catch (err) {
@@ -462,6 +466,22 @@ function ItemsContent({
             ? `${total.toLocaleString("ar-EG")} منتج متاح`
             : `${total.toLocaleString()} ${total === 1 ? "product" : "products"} available`}
         </p>
+        {!loading && didYouMean && filters.search && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {locale === "ar" ? (
+              <>
+                عرض نتائج <span className="font-semibold text-foreground">«{didYouMean}»</span>{" "}
+                بدلاً من «{filters.search}»
+              </>
+            ) : (
+              <>
+                Showing results for{" "}
+                <span className="font-semibold text-foreground">“{didYouMean}”</span> instead of
+                “{filters.search}”
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       {/* Top toolbar: search + sort + view toggle */}
