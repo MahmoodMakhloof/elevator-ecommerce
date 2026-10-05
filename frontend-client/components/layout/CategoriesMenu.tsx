@@ -32,7 +32,8 @@ interface CategoriesMenuProps {
   /** Replaces the default boxed trigger styling (the icon is dropped too). */
   triggerClassName?: (open: boolean) => string;
   /** Extra links shown in the panel's footer strip, next to "browse all". */
-  extraLinks?: { href: string; label: string; icon?: LucideIcon }[];
+  /** `active` marks the link for the current page (`aria-current="page"`). */
+  extraLinks?: { href: string; label: string; icon?: LucideIcon; active?: boolean }[];
 }
 
 export function CategoriesMenu({ label: labelProp, triggerClassName, extraLinks = [] }: CategoriesMenuProps = {}) {
@@ -251,10 +252,11 @@ export function CategoriesMenu({ label: labelProp, triggerClassName, extraLinks 
               {ar ? "عرض كل الفئات" : "Browse all categories"}
               <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Link>
-            {extraLinks.map(({ href, label: text, icon: Icon }) => (
+            {extraLinks.map(({ href, label: text, icon: Icon, active }) => (
               <Link
                 key={href}
                 href={href}
+                aria-current={active ? "page" : undefined}
                 className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-electric"
                 onClick={close}
               >

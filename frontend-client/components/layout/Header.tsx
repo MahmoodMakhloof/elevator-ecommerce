@@ -28,16 +28,13 @@ import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
-import { MAIN_NAV, PRIMARY_CTA, pick, type NavGroup } from "@/lib/navigation/site-nav";
+import { MAIN_NAV, PRIMARY_CTA, isGroupActive, isLinkActive, pick } from "@/lib/navigation/site-nav";
 import { cn } from "@/lib/utils";
 import { CategoriesMenu } from "./CategoriesMenu";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileDrawer } from "./MobileDrawer";
 import { NAV_ICONS } from "./nav-icons";
 import { UtilityBar } from "./UtilityBar";
-
-/** The path part of a nav href (`/services/book?type=REPAIR` → `/services/book`). */
-const hrefPath = (href: string) => href.split(/[?#]/)[0];
 
 /**
  * Storefront header. Three tiers on desktop:
@@ -127,17 +124,6 @@ export function Header() {
     router.push("/");
     if (!(await serverEnded)) toast.error(t.nav.logoutServerFailed);
   };
-
-  const isActive = (href: string) => {
-    const path = hrefPath(href);
-    return path === "/" ? pathname === "/" : pathname.startsWith(path);
-  };
-
-  // A group is active on its own page or on any page it links to.
-  const groupActive = (group: NavGroup) =>
-    isActive(group.href) ||
-    group.links.some((l) => isActive(l.href)) ||
-    (group.id === "parts" && isActive("/items"));
 
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
 
@@ -323,7 +309,7 @@ export function Header() {
           >
             {MAIN_NAV.map((group) => {
               const label = pick(group.label, locale);
-              const active = groupActive(group);
+              const active = isGroupActive(group, pathname ?? "");
 
               if (group.links.length === 0) {
                 return (
@@ -352,6 +338,7 @@ export function Header() {
                         href: l.href,
                         label: pick(l.label, locale),
                         icon: NAV_ICONS[l.icon],
+                        active: isLinkActive(l.href, pathname ?? ""),
                       }))}
                   />
                 );
@@ -371,9 +358,10 @@ export function Header() {
                   <DropdownMenuContent align="start" className="min-w-72 p-1.5">
                     {group.links.map((link) => {
                       const Icon = NAV_ICONS[link.icon];
+                      const current = isLinkActive(link.href, pathname ?? "");
                       return (
                         <DropdownMenuItem key={link.href} asChild className="items-start gap-3 py-2.5">
-                          <Link href={link.href}>
+                          <Link href={link.href} aria-current={current ? "page" : undefined}>
                             <span className="grid h-8 w-8 shrink-0 place-items-center rounded bg-electric/10 text-electric">
                               <Icon className="h-4 w-4" />
                             </span>
@@ -421,7 +409,6 @@ export function Header() {
           user={user}
           sessionState={sessionState}
           onLogout={handleLogout}
-          isActive={isActive}
           salesPhone={salesPhone}
         />
       )}

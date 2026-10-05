@@ -83,3 +83,49 @@ export const FOOTER_COLUMNS: { title: L; links: NavLink[] }[] = [
     { href: '/privacy', icon: 'privacy', label: { ar: 'سياسة الخصوصية', en: 'Privacy policy' } },
   ] },
 ]
+
+// ── Active state ────────────────────────────────────────────────────────────
+// One rule for the header, the drawer and anything else that highlights the
+// current section. Pure functions, pinned by site-nav.test.ts.
+
+/** Extra paths a group owns besides its own links (product pages live under /items). */
+const GROUP_EXTRA_PATHS: Partial<Record<NavGroup['id'], string[]>> = { parts: ['/items'] }
+
+/**
+ * True when `pathname` is `href` or a page under it, on a path-segment
+ * boundary: `/items` matches `/items` and `/items/42`, never `/itemsX`.
+ *
+ * Links that carry a query string (`/services/book?type=REPAIR`) never activate
+ * by path: they are deep links into a form whose path also serves other
+ * intents (`/services/book` is the inspection CTA too), so path alone can't
+ * tell them apart. Matching the query would mean reading `useSearchParams()`
+ * in the site-wide header, which forces a Suspense boundary around it; no nav
+ * entry needs that, so query links are simply never shown as active.
+ */
+export function isLinkActive(href: string, pathname: string): boolean {
+  if (href.includes('?') || href.includes('#')) return false
+  if (href === '/') return pathname === '/'
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+/**
+ * The single main-nav group the current page belongs to, or null. A group's
+ * own landing page wins (so `/guides` is "Knowledge", not "Maintenance", which
+ * also links to it); otherwise the first group, in nav order, with a matching
+ * link or extra path.
+ */
+export function activeGroupId(pathname: string, groups: NavGroup[] = MAIN_NAV): NavGroup['id'] | null {
+  const own = groups.find((g) => isLinkActive(g.href, pathname))
+  if (own) return own.id
+  const owner = groups.find(
+    (g) =>
+      g.links.some((l) => isLinkActive(l.href, pathname)) ||
+      (GROUP_EXTRA_PATHS[g.id] ?? []).some((p) => isLinkActive(p, pathname)),
+  )
+  return owner?.id ?? null
+}
+
+/** True when `group` is the section the current page belongs to (at most one group is). */
+export function isGroupActive(group: NavGroup, pathname: string, groups: NavGroup[] = MAIN_NAV): boolean {
+  return activeGroupId(pathname, groups) === group.id
+}

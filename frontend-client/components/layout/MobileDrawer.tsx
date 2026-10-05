@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown,
@@ -22,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useI18n } from "@/lib/i18n";
-import { INTENT_TILES, MAIN_NAV, UTILITY_LINKS, pick, type NavGroup } from "@/lib/navigation/site-nav";
+import { INTENT_TILES, MAIN_NAV, UTILITY_LINKS, isGroupActive, isLinkActive, pick, type NavGroup } from "@/lib/navigation/site-nav";
 import { useTheme } from "@/lib/theme";
 import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,6 @@ interface MobileDrawerProps {
   user: User | null;
   sessionState: string;
   onLogout: () => void;
-  isActive: (href: string) => boolean;
   salesPhone?: string;
 }
 
@@ -66,13 +66,21 @@ export function MobileDrawer({
   user,
   sessionState,
   onLogout,
-  isActive,
   salesPhone,
 }: MobileDrawerProps) {
+  const pathname = usePathname() ?? "";
+  const isActive = (href: string) => isLinkActive(href, pathname);
   const { t, locale, setLocale } = useI18n();
   const { toggle: toggleTheme, isDark } = useTheme();
   // `undefined` = not touched yet: the group of the current page starts open.
   const [openGroup, setOpenGroup] = useState<NavGroup["id"] | null | undefined>(undefined);
+  // Every time the drawer opens, forget the last manual toggle so the current
+  // page's group auto-expands again (adjusted during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpenGroup(undefined);
+  }
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
@@ -130,8 +138,7 @@ export function MobileDrawer({
     ...(user ? [] : [{ href: "/favorites", label: t.nav.favorites, icon: Heart }]),
   ];
 
-  const groupActive = (g: NavGroup) =>
-    isActive(g.href) || g.links.some((l) => isActive(l.href));
+  const groupActive = (g: NavGroup) => isGroupActive(g, pathname);
   const initial = (user?.name || "U").trim().charAt(0).toUpperCase();
 
   return createPortal(
