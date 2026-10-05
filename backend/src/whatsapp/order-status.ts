@@ -48,6 +48,9 @@ export function orderMilestone(o: Pick<OrderStatusFields, 'status' | 'paymentSta
 
 const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`;
 
+/** Shipping is billed on its own invoice and paid to the courier, never part of the door balance above. */
+const SHIPPING_NOTE = '+ مصاريف الشحن بفاتورة منفصلة عند الاستلام';
+
 /** Balance the customer hands over at delivery: only a deposit order has one. */
 function dueAtDoor(o: OrderStatusFields): number {
   if (!collectsCashOnDelivery({ ...o, paymentMethod: o.paymentMethod ?? null })) return 0;
@@ -77,7 +80,9 @@ export function orderNextStepAr(o: OrderStatusFields): string | null {
   if (o.depositStatus === 'RECEIPT_SUBMITTED') return 'الإيصال وصلنا وبنراجعه، وهنبلغك أول ما يتأكد.';
   const due = dueAtDoor(o);
   if (o.status === 'SHIPPED') {
-    return due > 0 ? `الطلب في الطريق ليك، وهتدفع الباقي ${money(due)} عند الاستلام.` : 'الطلب في الطريق ليك.';
+    return due > 0
+      ? `الطلب في الطريق ليك، وهتدفع الباقي ${money(due)} عند الاستلام (${SHIPPING_NOTE}).`
+      : 'الطلب في الطريق ليك.';
   }
   return 'بنجهّز طلبك دلوقتي.';
 }
@@ -98,7 +103,7 @@ export function formatOrderMilestone(
     CONFIRMED: `✅ طلبك ${ref} اتأكد وبنجهّزه.`,
     SHIPPED:
       due > 0
-        ? `🚚 طلبك ${ref} اتشحن. جهّز الباقي ${money(due)} للدفع عند الاستلام.`
+        ? `🚚 طلبك ${ref} اتشحن. جهّز الباقي ${money(due)} للدفع عند الاستلام (${SHIPPING_NOTE}).`
         : `🚚 طلبك ${ref} اتشحن وفي الطريق ليك.`,
     DELIVERED: `📦 طلبك ${ref} اتسلّم. شكراً إنك اخترت مونترا!`,
     CANCELLED: `❌ طلبك ${ref} اتلغى. لو ليك أي استفسار ابعت "موظف".`,

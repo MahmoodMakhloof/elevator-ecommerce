@@ -218,6 +218,14 @@ describe('computeSupplierView — shipping fee', () => {
     expect(v.depositHeldByPlatform).toBe(250);
   });
 
+  it('a WAIVED FULL order collects the full total plus the shipping fee', () => {
+    const waived = { ...order, depositStatus: 'WAIVED' };
+    const v = computeSupplierView({ subOrder: { total: 1000, shippingCost: 0, internalPrice: 800, deliveryFee: 150 }, order: waived });
+    expect(v.amountToCollectFromCustomer).toBe(1150);
+    expect(v.depositHeldByPlatform).toBe(0);
+    expect(v.deliveryFee).toBe(150);
+  });
+
   it('no fee yet → nothing extra', () => {
     const v = computeSupplierView({ subOrder: { total: 1000, shippingCost: 0, internalPrice: 800 }, order });
     expect(v.amountToCollectFromCustomer).toBe(0);

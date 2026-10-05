@@ -53,6 +53,7 @@ describe('orderStatusLabelAr / orderNextStepAr', () => {
     const o = { ...base, status: 'SHIPPED', depositStatus: 'CONFIRMED', depositPercent: 0.25, depositAmount: 250 };
     expect(orderStatusLabelAr(o)).toBe('اتشحن');
     expect(orderNextStepAr(o)).toContain('750 ج.م');
+    expect(orderNextStepAr(o)).toContain('+ مصاريف الشحن بفاتورة منفصلة عند الاستلام');
   });
 
   it('shipped fully-paid order: nothing to pay', () => {
@@ -84,6 +85,14 @@ describe('formatOrderMilestone', () => {
 
   it('a shipped deposit order reminds of the balance', () => {
     const o = { ...base, status: 'SHIPPED', depositStatus: 'CONFIRMED', depositPercent: 0.25, depositAmount: 250 };
-    expect(formatOrderMilestone('SHIPPED', o, 'https://montralift.com')).toContain('750 ج.م');
+    const out = formatOrderMilestone('SHIPPED', o, 'https://montralift.com');
+    expect(out).toContain('750 ج.م');
+    expect(out).toContain('+ مصاريف الشحن بفاتورة منفصلة عند الاستلام');
+  });
+
+  it('the shipping note is never shown once delivered', () => {
+    const o = { ...base, status: 'DELIVERED', depositStatus: 'CONFIRMED', depositPercent: 0.25, depositAmount: 250 };
+    expect(formatOrderMilestone('DELIVERED', o, 'https://montralift.com')).not.toContain('مصاريف الشحن');
+    expect(orderNextStepAr(o)).toBeNull();
   });
 });

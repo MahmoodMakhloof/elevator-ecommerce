@@ -70,8 +70,10 @@ export function settlesOnDelivery(order: OrderPaymentFields): boolean {
 
 /**
  * What the customer still pays at the door: the total minus a CONFIRMED
- * deposit, or nothing for an order already paid by transfer. Mirrors
- * computeSupplierView's amountToCollectFromCustomer at order level.
+ * deposit, or nothing for an order already paid by transfer. Products only:
+ * unlike computeSupplierView's amountToCollectFromCustomer it excludes the
+ * per-shipment shipping fees, which the courier collects separately against
+ * each shipment's own shipping invoice.
  */
 export function amountDueOnDelivery(order: OrderPaymentFields): Decimal {
   if (order.paymentStatus === "PAID" && !collectsCashOnDelivery(order)) return toDecimal(0);

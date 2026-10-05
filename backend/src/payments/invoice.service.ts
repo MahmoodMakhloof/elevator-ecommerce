@@ -205,6 +205,7 @@ export class InvoiceService {
         });
       }
     }
+    // Type-level backstop: the loop above always returns or throws.
     throw new Error("Failed to allocate an invoice number");
   }
 

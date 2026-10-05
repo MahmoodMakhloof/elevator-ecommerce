@@ -304,6 +304,14 @@ describe('InvoiceService', () => {
       expect(data.paidAt).toBeInstanceOf(Date);
       expect(prisma.invoice.update).not.toHaveBeenCalled();
     });
+
+    it('leaves an already PAID invoice untouched', async () => {
+      jest.spyOn(service, 'upsertShippingInvoice').mockResolvedValue({ id: 'inv', status: 'PAID' } as any);
+      prisma.subOrder.findUnique.mockResolvedValue({ deliveryFee: 228 });
+      await service.markShippingInvoicePaid('so-1');
+      expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
+      expect(prisma.invoice.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('cancelShippingInvoice', () => {

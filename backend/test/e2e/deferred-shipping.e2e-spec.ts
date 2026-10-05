@@ -102,8 +102,11 @@ describe('Deferred shipping (e2e)', () => {
   });
   it('fully prepaid: the courier collects exactly the shipping fee; delivery marks the shipping invoice PAID', async () => {
     const { order, sub } = await placeAndAssign({ bankTransferAmount: 'FULL' });
+    const totalBeforeShip = Number((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).total);
     await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
     const shipped = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(Number(shipped.deliveryFee)).toBeGreaterThan(0);
+    expect(Number((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).total)).toBe(totalBeforeShip);
 
     const view = await http().get(`${P}/sub-orders/${sub.id}`).set(auth(trader)).expect(200);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(Number(shipped.deliveryFee), 2);
@@ -117,8 +120,10 @@ describe('Deferred shipping (e2e)', () => {
     // Shipping is the supplier's money: never in the order total or platform dues.
     const done = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(Number(done.shippingCost)).toBe(0);
-    const rec = await prisma.commissionRecord.findFirst({ where: { subOrderId: sub.id } });
-    if (rec) expect(Number(rec.margin)).toBe(Number(shipped.adminMargin));
+    const rec = await prisma.commissionRecord.findFirstOrThrow({ where: { subOrderId: sub.id } });
+    expect(Number(rec.margin)).toBe(Number(shipped.adminMargin));
+    // Order.total never includes the fee, before or after delivery.
+    expect(Number(done.total)).toBe(totalBeforeShip);
   });
 
   it('delivery confirmed through a delivery note also settles the shipping invoice', async () => {
