@@ -1,4 +1,4 @@
-import { buildClientInvoiceData, OrderForInvoice } from "./invoice-data.util";
+import { buildClientInvoiceData, buildShippingInvoiceData, OrderForInvoice } from "./invoice-data.util";
 
 function makeOrder(overrides: Partial<OrderForInvoice> = {}): OrderForInvoice {
   return {
@@ -87,5 +87,36 @@ describe("buildClientInvoiceData", () => {
     );
     expect(data.status).toBe("PAID");
     expect(data.paidAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('buildShippingInvoiceData', () => {
+  const input = {
+    subOrderId: 'so-1',
+    userId: 'u-1',
+    orderNumber: 'ORD-1',
+    deliveryFee: 228,
+    shippingAddress: { street: '1 St', city: 'Nasr City', governorate: 'Cairo' },
+    user: { id: 'u-1', name: 'Buyer', email: 'b@x.com', phone: '0100' },
+  };
+
+  it('is a VAT-inclusive SHIPPING invoice linked by sub-order, not order', () => {
+    const d = buildShippingInvoiceData(input, 'INV-2026-000009');
+    expect(d).toMatchObject({
+      invoiceNumber: 'INV-2026-000009',
+      invoiceType: 'SHIPPING',
+      orderId: null,
+      subOrderId: 'so-1',
+      userId: 'u-1',
+      total: 228,
+      vatPercentage: 14,
+      status: 'ISSUED',
+      paidAt: null,
+      clientName: 'Buyer',
+      clientAddress: '1 St, Nasr City, Cairo',
+    });
+    expect(d.subtotal + d.vatAmount).toBeCloseTo(228, 2);
+    expect(d.items).toEqual([{ name: 'مصاريف الشحن', quantity: 1, unitPrice: 228, lineTotal: 228 }]);
+    expect(d.notes).toContain('ORD-1');
   });
 });

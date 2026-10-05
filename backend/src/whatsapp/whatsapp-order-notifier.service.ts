@@ -75,6 +75,7 @@ export class WhatsAppOrderNotifierService {
         depositAmount: true,
         paymentReceiptRejectedReason: true,
         total: true,
+        subOrders: { select: { status: true, deliveryFee: true } },
         updatedAt: true,
         user: { select: { whatsappChatId: true, whatsappLinkedAt: true } },
       },

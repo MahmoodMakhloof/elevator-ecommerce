@@ -78,7 +78,7 @@ import type {
   TraderSubOrder,
   TraderSubOrderItem,
 } from "@/lib/types";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 
 type OrdersT = Messages["orders"];
 
@@ -101,6 +101,7 @@ function OrderDetail() {
   const [now, setNow] = React.useState(() => new Date());
 
   const [shipOpen, setShipOpen] = React.useState(false);
+  const [repickOpen, setRepickOpen] = React.useState(false);
   const [failureOpen, setFailureOpen] = React.useState(false);
   const [delivering, setDelivering] = React.useState(false);
   const { confirm, confirmDialog } = useConfirm();
@@ -248,7 +249,7 @@ function OrderDetail() {
         <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-4 md:gap-6 lg:col-span-2">
             <ItemsSection order={order} />
-            <CustomerSection order={order} />
+            <CustomerSection order={order} onRepick={() => setRepickOpen(true)} />
           </div>
           <div className="flex min-w-0 flex-col gap-4 md:gap-6">
             <MoneySection order={order} />
@@ -274,6 +275,14 @@ function OrderDetail() {
         order={order}
         onDone={load}
         onConflict={handleConflict}
+      />
+      <ShipDialog
+        open={repickOpen}
+        onOpenChange={setRepickOpen}
+        order={order}
+        onDone={load}
+        onConflict={handleConflict}
+        mode="repick"
       />
       <DeliveryFailedDialog
         open={failureOpen}
@@ -577,7 +586,7 @@ function ItemsSection({ order }: { order: TraderSubOrder }) {
   );
 }
 
-function CustomerSection({ order }: { order: TraderSubOrder }) {
+function CustomerSection({ order, onRepick }: { order: TraderSubOrder; onRepick: () => void }) {
   const { t, locale } = useI18n();
   const customer = order.order?.user;
   const address = formatShippingAddress(order.order?.shippingAddress, locale === "ar" ? "، " : ", ");
@@ -647,7 +656,19 @@ function CustomerSection({ order }: { order: TraderSubOrder }) {
           }
         />
         {order.shippingClass ? (
-          <InfoRow label={t.orders.shipmentSizeLabel} value={t.orders.shippingClasses[order.shippingClass] ?? order.shippingClass} />
+          <InfoRow
+            label={t.orders.shipmentSizeLabel}
+            value={
+              <span className="flex flex-wrap items-center gap-2">
+                <span>{t.orders.shippingClasses[order.shippingClass] ?? order.shippingClass}</span>
+                {order.status === "SHIPPED" || order.status === "DELIVERY_FAILED" ? (
+                  <Button type="button" variant="outline" size="sm" onClick={onRepick}>
+                    {t.orders.changeShipmentSize}
+                  </Button>
+                ) : null}
+              </span>
+            }
+          />
         ) : null}
       </InfoList>
     </Section>
@@ -669,8 +690,8 @@ function PhoneLink({ phone, label }: { phone: string; label: string }) {
 }
 
 function MoneySection({ order }: { order: TraderSubOrder }) {
-  const { t } = useI18n();
-  const view = order.supplierView ?? { amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0 };
+  const { t, locale } = useI18n();
+  const view = order.supplierView ?? { amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0, deliveryFee: 0 };
   const collect = view.amountToCollectFromCustomer ?? 0;
   const deposit = view.depositHeldByPlatform ?? 0;
 
@@ -690,6 +711,15 @@ function MoneySection({ order }: { order: TraderSubOrder }) {
           ) : (
             <span className="text-sm font-medium text-success">{t.orders.nothingToCollect}</span>
           )}
+          {collect > 0 && (view.deliveryFee ?? 0) > 0 ? (
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>{t.orders.collectBreakdown}</span>
+              <span className="tabular-nums">
+                <bdi>{formatCurrency(collect - (view.deliveryFee ?? 0), locale)}</bdi> +{" "}
+                <bdi>{formatCurrency(view.deliveryFee ?? 0, locale)}</bdi>
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {deposit > 0 ? (
@@ -844,8 +874,17 @@ function InlineError({ message }: { message: string | null }) {
   );
 }
 
-function ShipDialog({ open, onOpenChange, order, onDone, onConflict }: ActionDialogProps) {
-  const { t } = useI18n();
+function ShipDialog({
+  open,
+  onOpenChange,
+  order,
+  onDone,
+  onConflict,
+  mode = "ship",
+}: ActionDialogProps & { mode?: "ship" | "repick" }) {
+  const { t, locale } = useI18n();
+  const [quotes, setQuotes] = React.useState<Record<string, number> | null>(null);
+  const [quotesFailed, setQuotesFailed] = React.useState(false);
   const [size, setSize] = React.useState<ShippingClass | null>(null);
   const [touched, setTouched] = React.useState(false);
   const [pending, setPending] = React.useState(false);
@@ -861,14 +900,42 @@ function ShipDialog({ open, onOpenChange, order, onDone, onConflict }: ActionDia
     }
   }, [open, order.shippingClass]);
 
+  React.useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setQuotes(null);
+    setQuotesFailed(false);
+    apiClient
+      .getShippingQuotes(order.id)
+      .then((q) => {
+        if (!alive) return;
+        setQuotes(Object.fromEntries(q.quotes.map((x) => [x.shippingClass, x.cost])));
+        setSize((cur) => cur ?? q.suggestedClass);
+      })
+      .catch(() => {
+        if (alive) {
+          setQuotes(null);
+          setQuotesFailed(true);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, order.id]);
+
   const submit = async () => {
     setTouched(true);
     if (!size) return;
     setPending(true);
     setError(null);
     try {
-      await apiClient.updateSubOrderStatus(order.id, "SHIPPED", size);
-      toast.success(t.orders.shipped);
+      if (mode === "repick") {
+        await apiClient.repickDeliveryFee(order.id, size);
+        toast.success(t.orders.shipmentSizeUpdated);
+      } else {
+        await apiClient.updateSubOrderStatus(order.id, "SHIPPED", size);
+        toast.success(t.orders.shipped);
+      }
       onOpenChange(false);
       await onDone();
     } catch (err) {
@@ -882,8 +949,8 @@ function ShipDialog({ open, onOpenChange, order, onDone, onConflict }: ActionDia
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent showCloseButton={!pending}>
         <DialogHeader>
-          <DialogTitle>{t.orders.shipDialogTitle}</DialogTitle>
-          <DialogDescription>{t.orders.shipDialogDescription}</DialogDescription>
+          <DialogTitle>{mode === "repick" ? t.orders.repickTitle : t.orders.shipDialogTitle}</DialogTitle>
+          <DialogDescription>{mode === "repick" ? t.orders.repickDescription : t.orders.shipDialogDescription}</DialogDescription>
         </DialogHeader>
 
         <fieldset className="flex flex-col gap-2" disabled={pending}>
@@ -911,6 +978,9 @@ function ShipDialog({ open, onOpenChange, order, onDone, onConflict }: ActionDia
                     <Package className="size-4 text-muted-foreground" aria-hidden="true" />
                     {t.orders.shippingClasses[value]}
                   </span>
+                  <span className="ms-auto text-xs font-semibold tabular-nums text-muted-foreground">
+                    <bdi>{quotes?.[value] != null ? formatCurrency(quotes[value], locale) : quotesFailed ? "—" : "…"}</bdi>
+                  </span>
                   <span
                     className={cn(
                       "flex size-4 shrink-0 items-center justify-center rounded-full border",
@@ -924,6 +994,7 @@ function ShipDialog({ open, onOpenChange, order, onDone, onConflict }: ActionDia
               );
             })}
           </div>
+          <p className="text-xs text-muted-foreground">{t.orders.shippingFeeHint}</p>
           {touched && !size ? (
             <p className="text-xs font-medium text-destructive">{t.orders.shipmentSizeRequired}</p>
           ) : null}
@@ -936,8 +1007,8 @@ function ShipDialog({ open, onOpenChange, order, onDone, onConflict }: ActionDia
             {t.ui.cancel}
           </Button>
           <Button variant="electric" onClick={() => void submit()} disabled={pending || (touched && !size)}>
-            {pending ? <ButtonLoading /> : <Truck aria-hidden="true" />}
-            {t.orders.confirmShip}
+            {pending ? <ButtonLoading /> : mode === "repick" ? <Check aria-hidden="true" /> : <Truck aria-hidden="true" />}
+            {mode === "repick" ? t.orders.saveShipmentSize : t.orders.confirmShip}
           </Button>
         </DialogFooter>
       </DialogContent>

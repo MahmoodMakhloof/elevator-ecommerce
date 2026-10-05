@@ -670,6 +670,11 @@ class ApiClient {
     return (await this.client.post(`/sub-orders/${subOrderId}/admin-status`, data)).data;
   }
 
+  /** Admin overrides one shipment's delivery fee (SHIPPED / DELIVERY_FAILED only). */
+  async overrideDeliveryFee(subOrderId: string, amount: number, reason: string) {
+    return (await this.client.post(`/sub-orders/${subOrderId}/admin-delivery-fee`, { amount, reason })).data;
+  }
+
   async reportSubOrderDeliveryFailure(subOrderId: string, reason: string, notes?: string) {
     return (await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, { reason, notes })).data;
   }

@@ -112,38 +112,6 @@ export class NotificationsService {
     });
   }
 
-  /**
-   * The customer's order total moved after checkout (a supplier's real pickup
-   * point re-priced the shipping). Only sent when the total actually moved —
-   * see SubOrdersService.TOTAL_CHANGE_NOTIFY_THRESHOLD_EGP.
-   */
-  async notifyOrderTotalAdjusted(
-    orderId: string,
-    orderNumber: string,
-    customerId: string,
-    previousTotal: number,
-    newTotal: number,
-    amountDueOnDelivery?: number
-  ) {
-    const wentUp = newTotal > previousTotal;
-    // Only mention the door when money is actually collected there: a
-    // prepaid order owes nothing on delivery.
-    const due =
-      amountDueOnDelivery && amountDueOnDelivery > 0
-        ? ` المتبقي اللي هتدفعه عند الاستلام ${amountDueOnDelivery.toLocaleString('en-US')} ج.م.`
-        : '';
-    await this.create({
-      userId: customerId,
-      type: NotificationType.ORDER_STATUS_CHANGED,
-      title: 'اتعدّل إجمالي طلبك',
-      message: wentUp
-        ? `بعد ما حدّدنا مكان الشحن الحقيقي لطلبك رقم ${orderNumber}، الإجمالي بقى ${newTotal.toLocaleString('ar-EG')} ج.م بدل ${previousTotal.toLocaleString('ar-EG')} ج.م.${due}`
-        : `بعد ما حدّدنا مكان الشحن الحقيقي لطلبك رقم ${orderNumber}، الإجمالي قلّ وبقى ${newTotal.toLocaleString('ar-EG')} ج.م بدل ${previousTotal.toLocaleString('ar-EG')} ج.م.${due}`,
-      link: `/orders/${orderId}`,
-      metadata: { orderId, orderNumber, previousTotal, newTotal, amountDueOnDelivery: amountDueOnDelivery ?? null },
-    });
-  }
-
   async notifyOrderStatusChanged(
     orderId: string,
     orderNumber: string,

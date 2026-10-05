@@ -23,7 +23,6 @@ import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Public } from "../common/decorators/public.decorator";
-import { CalculateShippingCostDto } from "../shipping/dto/calculate-shipping-cost.dto";
 
 @ApiTags("orders")
 @Controller("orders")
@@ -211,11 +210,5 @@ export class OrdersController {
       itemId,
       quantity ? parseInt(quantity, 10) : 1
     );
-  }
-
-  @Post("shipping-cost")
-  @ApiOperation({ summary: "Estimate shipping cost for items and destination section" })
-  async estimateShippingCost(@Body() dto: CalculateShippingCostDto) {
-    return this.ordersService.estimateShippingCost(dto.items, dto.destinationSectionId);
   }
 }

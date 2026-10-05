@@ -231,6 +231,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 600,
         depositHeldByPlatform: 0,
+        deliveryFee: 0,
       });
       expect(JSON.stringify(res.body)).not.toContain(traderB.email);
     });
@@ -292,6 +293,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 600,
         depositHeldByPlatform: 0,
+        deliveryFee: 0,
       });
     });
 
@@ -303,6 +305,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 450,
         depositHeldByPlatform: 150,
+        deliveryFee: 0,
       });
       // traderB's part is 400/1000 -> 100 held, 300 to collect; shares sum to the deposit.
       const b = await http().get(`${P}/sub-orders/${subB.id}`).set(auth(traderB)).expect(200);
@@ -310,6 +313,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
         amountOwedToSupplier: 300,
         amountToCollectFromCustomer: 300,
         depositHeldByPlatform: 100,
+        deliveryFee: 0,
       });
     });
 
@@ -333,6 +337,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 0,
         depositHeldByPlatform: 600,
+        deliveryFee: 0,
       });
     });
 

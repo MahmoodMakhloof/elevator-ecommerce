@@ -131,6 +131,7 @@ export class WhatsAppBotToolsService {
         depositAmount: true,
         paymentReceiptRejectedReason: true,
         total: true,
+        subOrders: { select: { status: true, deliveryFee: true } },
         createdAt: true,
       },
     });

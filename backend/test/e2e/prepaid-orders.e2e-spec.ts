@@ -147,9 +147,12 @@ describe('Prepaid orders (e2e)', () => {
     // THIS sub-order (its items + its own shipping cost) minus the deposit
     // share the platform already holds is exactly what's left to collect at
     // the door — proves toCollect isn't silently the full total.
+    // The courier also collects this shipment's shipping fee (billed on its
+    // own shipping invoice), on top of the product balance.
     const subOrderCustomerTotal = Number(deliveredSub.total) + Number(deliveredSub.shippingCost);
+    const fee = Number(deliveredSub.deliveryFee ?? 0);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
-      subOrderCustomerTotal - view.body.supplierView.depositHeldByPlatform,
+      subOrderCustomerTotal - view.body.supplierView.depositHeldByPlatform + fee,
       2,
     );
     // This fixture has exactly one sub-order covering the whole order, and the
@@ -158,7 +161,7 @@ describe('Prepaid orders (e2e)', () => {
     // the same equality holds at the order level too.
     expect(subOrderCustomerTotal).toBeCloseTo(Number(delivered.total), 2);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
-      Number(delivered.total) - Number(delivered.depositAmount),
+      Number(delivered.total) - Number(delivered.depositAmount) + fee,
       2,
     );
   });
@@ -177,6 +180,37 @@ describe('Prepaid orders (e2e)', () => {
     const sub = await prisma.subOrder.findFirstOrThrow({ where: { orderId: paid.id } });
     const view = await http().get(`${P}/sub-orders/${sub.id}`).set(auth(trader)).expect(200);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBe(0);
+  });
+
+  it('FULL: confirming the transfer flips the customer invoice to PAID with a paid date', async () => {
+    const item = await listed(5000);
+    const placed = await postOrder(app, customer, [{ itemId: item.id, quantity: 1 }], { bankTransferAmount: 'FULL' });
+    expect(placed.status).toBe(201);
+    const orderId = placed.body.order.id;
+
+    const before = await prisma.invoice.findFirstOrThrow({ where: { orderId, invoiceType: 'CLIENT' } });
+    expect(before.status).toBe('ISSUED');
+
+    await confirmOrderPayment(app, admin, orderId);
+
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    expect(order.paymentStatus).toBe('PAID');
+    const after = await prisma.invoice.findFirstOrThrow({ where: { orderId, invoiceType: 'CLIENT' } });
+    expect(after.id).toBe(before.id);
+    expect(after.status).toBe('PAID');
+    expect(after.paidAt).not.toBeNull();
+
+    const html = await http().get(`${P}/invoices/${after.id}/html`).set(auth(customer)).expect(200);
+    expect(html.text).toContain('مدفوعة');
+    expect(html.text).not.toContain('غير مدفوعة');
+  });
+
+  it('DEPOSIT: confirming only the deposit leaves the invoice unpaid', async () => {
+    const item = await listed(5000);
+    const placed = await postOrder(app, customer, [{ itemId: item.id, quantity: 1 }], { bankTransferAmount: 'DEPOSIT' });
+    await confirmOrderPayment(app, admin, placed.body.order.id);
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { orderId: placed.body.order.id, invoiceType: 'CLIENT' } });
+    expect(inv.status).toBe('ISSUED');
   });
 
   it('DEPOSIT is refused while deposits are off; FULL still works', async () => {

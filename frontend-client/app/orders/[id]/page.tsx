@@ -158,10 +158,27 @@ export default function OrderDetailsPage() {
     return sum + subOrderItemsTotal;
   }, 0);
 
-  // The API total includes the server shipping estimate, finalized shipment
-  // costs and loyalty adjustments. Rebuilding it from sub-orders dropped the
-  // fee while assignment was pending and could disagree with the invoice.
-  const shippingTotal = Number(order.shippingCost ?? 0);
+  // The API total is products only (after loyalty adjustments): shipping is
+  // billed per shipment on its own invoice and paid to the courier, so it
+  // is summarised separately below and never added to the total.
+  //
+  // A shipment's fee state follows its shipping invoice: PAID once the
+  // courier collected it, CANCELLED with the shipment, otherwise still due
+  // at the door (ISSUED, or priced but not invoiced yet).
+  const shipFeeState = (so: (typeof subOrders)[number]): "PAID" | "CANCELLED" | "DUE" => {
+    const invoiceStatus = so.invoices?.[0]?.status;
+    if (invoiceStatus === "PAID") return "PAID";
+    if (invoiceStatus === "CANCELLED" || (so.status || "").toUpperCase() === "CANCELLED") {
+      return "CANCELLED";
+    }
+    return "DUE";
+  };
+  const pricedShipments = subOrders.filter((so) => so.deliveryFee != null);
+  const sumFees = (list: typeof subOrders) =>
+    list.reduce((sum, so) => sum + Number(so.deliveryFee), 0);
+  const dueShipments = pricedShipments.filter((so) => shipFeeState(so) === "DUE");
+  const shippingDue = sumFees(dueShipments);
+  const shippingPaid = sumFees(pricedShipments.filter((so) => shipFeeState(so) === "PAID"));
   const loyaltyDiscount = order.loyaltyDiscount ?? 0;
   const grandTotal = Number(order.total);
   // The customer payload strips traderId along with the trader relation
@@ -171,7 +188,6 @@ export default function OrderDetailsPage() {
   // implies one has.
   const isSubOrderUnassigned = (status: string) =>
     ["PENDING", "CONFIRMED"].includes((status || "").toUpperCase());
-  const hasUnassigned = subOrders.some((so) => isSubOrderUnassigned(so.status));
   // A rejected/cancelled sub-order is usually superseded by a reassignment
   // to another sub-order — it isn't an active shipment any more, so it must
   // not get a "Shipment N" number (numbering every row by array position
@@ -596,16 +612,39 @@ export default function OrderDetailsPage() {
                               {isAr ? "مصاريف الشحن" : "Shipping"}
                             </span>
                             <span className="tabular-nums text-foreground">
-                              {/* Once it has left the warehouse the fee is final,
-                                  even when it is zero. */}
-                              {(isAssigned && subOrder.shippingCost > 0) ||
-                              ["SHIPPED", "DELIVERED"].includes(
-                                (subOrder.status || "").toUpperCase(),
-                              )
-                                ? formatCurrency(subOrder.shippingCost || 0)
-                                : isAr
-                                ? "تُحسب عند التأكيد"
-                                : "Set on confirmation"}
+                              {(() => {
+                                const fee =
+                                  subOrder.deliveryFee != null
+                                    ? Number(subOrder.deliveryFee)
+                                    : null;
+                                const shipInvoice = subOrder.invoices?.[0];
+                                if (fee == null) {
+                                  return isAr ? "في انتظار التسعير" : "Awaiting pricing";
+                                }
+                                const state = shipFeeState(subOrder);
+                                const stateLabel =
+                                  state === "PAID"
+                                    ? isAr ? "مدفوعة" : "Paid"
+                                    : state === "CANCELLED"
+                                    ? isAr ? "ملغاة" : "Cancelled"
+                                    : isAr ? "يُدفع عند الاستلام" : "paid on delivery";
+                                return (
+                                  <span className="flex flex-wrap items-center justify-end gap-x-2">
+                                    <span className={state === "CANCELLED" ? "line-through" : undefined}>
+                                      {formatCurrency(fee)}
+                                    </span>
+                                    <span>· {stateLabel}</span>
+                                    {shipInvoice && (
+                                      <Link
+                                        href={`/invoice/${shipInvoice.id}`}
+                                        className="text-primary underline-offset-4 hover:underline"
+                                      >
+                                        {isAr ? "فاتورة الشحن" : "Shipping invoice"}
+                                      </Link>
+                                    )}
+                                  </span>
+                                );
+                              })()}
                             </span>
                           </div>
                         </li>
@@ -746,17 +785,23 @@ export default function OrderDetailsPage() {
                   <div className="flex justify-between text-muted-foreground">
                     <span>{isAr ? "الشحن" : "Shipping"}</span>
                     <span className="tabular-nums text-foreground">
-                      {shippingTotal > 0 ? (
-                        formatCurrency(shippingTotal)
-                      ) : hasUnassigned ? (
-                        <span className="text-muted-foreground">
-                          {isAr ? "قيد الحساب" : "Pending"}
-                        </span>
-                      ) : (
-                        formatCurrency(0)
-                      )}
+                      {dueShipments.length
+                        ? `${formatCurrency(shippingDue)} — ${isAr ? "يُدفع عند الاستلام" : "paid on delivery"}`
+                        : shippingPaid > 0
+                        ? `${formatCurrency(shippingPaid)} — ${isAr ? "مدفوعة" : "Paid"}`
+                        : isAr
+                        ? "يُحدَّد لاحقًا"
+                        : "Set later"}
                     </span>
                   </div>
+                  {dueShipments.length > 0 && shippingPaid > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>{isAr ? "شحن مدفوع" : "Shipping paid"}</span>
+                      <span className="tabular-nums text-foreground">
+                        {formatCurrency(shippingPaid)}
+                      </span>
+                    </div>
+                  )}
                   {loyaltyDiscount > 0 && (
                     <div className="flex justify-between text-success">
                       <span>{t.loyalty.loyaltyDiscountLabel}</span>
@@ -767,7 +812,7 @@ export default function OrderDetailsPage() {
                   )}
                   <div className="flex items-baseline justify-between border-t border-border pt-3">
                     <span className="text-base font-semibold">
-                      {isAr ? "الإجمالي" : "Total"}
+                      {isAr ? "الإجمالي (المنتجات فقط)" : "Total (products only)"}
                     </span>
                     <span className="text-xl font-bold tabular-nums text-foreground">
                       {formatCurrency(grandTotal)}
@@ -776,13 +821,6 @@ export default function OrderDetailsPage() {
                   <p className="text-xs text-muted-foreground">
                     {isAr ? "شامل ضريبة القيمة المضافة" : "VAT included"}
                   </p>
-                  {hasUnassigned && (
-                    <p className="rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
-                      {isAr
-                        ? "ملاحظة: المبلغ الإجمالي ممكن يتغير لما باقي الشحنات تتأكد"
-                        : "Note: the total may change once the remaining shipments are confirmed"}
-                    </p>
-                  )}
                   <div className="!mt-4 flex justify-between gap-4 border-t border-border pt-3">
                     <span className="text-muted-foreground">{t.orders.paymentMethod}</span>
                     <span className="text-end font-medium text-foreground">

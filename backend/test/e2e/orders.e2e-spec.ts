@@ -97,7 +97,6 @@ describe('Orders (e2e)', () => {
       ['get', `${P}/orders/${NIL}/assignments`],
       ['post', `${P}/orders/${NIL}/assignments/manual`],
       ['get', `${P}/orders/items/${NIL}/available-traders`],
-      ['post', `${P}/orders/shipping-cost`],
     ];
 
     it.each(routes)('%s %s -> 401 without token', async (method, url) => {
@@ -189,12 +188,11 @@ describe('Orders (e2e)', () => {
       // Single listing @100, first degressive band 5% -> finalPrice 105, qty 2.
       expect(toNumber(dbOrder.orderItems[0].subtotal)).toBe(210);
       expect(toNumber(dbOrder.orderItems[0].internalSupplierPrice)).toBe(100);
-      // The order total is the item subtotal plus the server-computed shipping
-      // cost (never a client-supplied value, and never 0 just because a
-      // section happens to resolve — see ShippingCostService for the algorithm).
-      expect(toNumber(dbOrder.shippingCost)).toBeGreaterThan(0);
-      expect(res.body.order.total).toBe(210 + toNumber(dbOrder.shippingCost));
-      expect(toNumber(dbOrder.total)).toBe(210 + toNumber(dbOrder.shippingCost));
+      // Shipping is no longer charged at checkout: it is priced per shipment
+      // when the supplier ships and paid at the door on a separate invoice.
+      expect(toNumber(dbOrder.shippingCost)).toBe(0);
+      expect(res.body.order.total).toBe(210);
+      expect(toNumber(dbOrder.total)).toBe(210);
 
       // Held until the transfer is confirmed; confirming releases assignment.
       expect(await prisma.subOrder.count({ where: { orderId } })).toBe(0);
@@ -686,51 +684,12 @@ describe('Orders (e2e)', () => {
   // ---------------- POST /orders/shipping-cost ----------------
 
   describe('POST /orders/shipping-cost', () => {
-    it('200: returns base-cost estimate when no other sections exist', async () => {
-      const section = await createSection(prisma);
-      const { item } = await listedItem(traderA.traderProfileId!);
-      const res = await http()
-        .post(`${P}/orders/shipping-cost`)
-        .set(auth(customerA))
-        .send({
-          items: [{ itemId: item.id, quantity: 1 }],
-          destinationSectionId: section.id,
-        })
-        .expect(201);
-      expect(res.body.cost).toBeGreaterThanOrEqual(res.body.breakdown.baseCost);
-      expect(res.body.breakdown).toEqual(
-        expect.objectContaining({
-          baseCost: expect.any(Number),
-          distanceCost: expect.any(Number),
-          volumeCost: expect.any(Number),
-          weightCost: expect.any(Number),
-        }),
-      );
-    });
-
-    it('400: unknown item id', async () => {
-      const section = await createSection(prisma);
+    it('is gone (checkout no longer estimates shipping)', async () => {
       await http()
         .post(`${P}/orders/shipping-cost`)
         .set(auth(customerA))
-        .send({
-          items: [{ itemId: NIL, quantity: 1 }],
-          destinationSectionId: section.id,
-        })
-        .expect(400);
-    });
-
-    it('400: the section is closed for parts orders (ordersEnabled false)', async () => {
-      const closed = await createSection(prisma, { ordersEnabled: false });
-      const { item } = await listedItem(traderA.traderProfileId!);
-      await http()
-        .post(`${P}/orders/shipping-cost`)
-        .set(auth(customerA))
-        .send({
-          items: [{ itemId: item.id, quantity: 1 }],
-          destinationSectionId: closed.id,
-        })
-        .expect(400);
+        .send({ items: [], destinationSectionId: 'x' })
+        .expect(404);
     });
   });
 

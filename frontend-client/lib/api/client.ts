@@ -254,7 +254,6 @@ class ApiClient {
   async createOrder(data: {
     items: Array<{ itemId: string; quantity: number }>;
     paymentMethod: "BANK_TRANSFER";
-    shippingCost?: number;
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
     destinationSectionId?: string;
@@ -671,23 +670,6 @@ class ApiClient {
 
   async getSectionsByCountry(countryId: string) {
     const response = await this.client.get(`/sections/by-country/${countryId}`);
-    return response.data;
-  }
-
-  // Shipping methods
-  async estimateShippingCost(data: {
-    items: Array<{ itemId: string; quantity: number }>;
-    destinationSectionId: string;
-  }) {
-    const response = await this.client.post("/shipping/calculate", data);
-    return response.data;
-  }
-
-  async estimateOrderShippingCost(data: {
-    items: Array<{ itemId: string; quantity: number }>;
-    destinationSectionId: string;
-  }) {
-    const response = await this.client.post("/orders/shipping-cost", data);
     return response.data;
   }
 

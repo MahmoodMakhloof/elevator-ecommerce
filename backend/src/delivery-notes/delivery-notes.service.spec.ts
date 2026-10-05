@@ -446,6 +446,7 @@ describe('DeliveryNotesService', () => {
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 450,
         depositHeldByPlatform: 150,
+        deliveryFee: 0,
       });
     });
   });

@@ -64,6 +64,7 @@ export class CreateOrderDto {
   @IsIn(["FULL", "DEPOSIT"], { message: BANK_TRANSFER_AMOUNT_MESSAGE })
   bankTransferAmount: "FULL" | "DEPOSIT";
 
+  // Ignored: shipping is priced per shipment after checkout.
   @ApiProperty({ example: 50, required: false })
   @IsOptional()
   @IsNumber()
