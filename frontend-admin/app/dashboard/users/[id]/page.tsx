@@ -6,20 +6,13 @@ import Link from "next/link";
 import { Loader2, Save, ShieldCheck, User as UserIcon, UserX } from "lucide-react";
 import { toast } from "react-hot-toast";
 
-import { User, UserRole } from "@/lib/types";
+import { User } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { apiErrorText, arabicLabel } from "@/lib/i18n";
-import { accountStatus } from "@/lib/accounts";
+import { accountStatus, roleVariant } from "@/lib/accounts";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DateText,
   EmptyState,
@@ -31,17 +24,22 @@ import {
   Section,
   SegmentedControl,
   StatusBadge,
+  useConfirm,
 } from "@/components/admin";
 
-/** Roles this page can set (unchanged). Other roles (e.g. cabin manufacturer) show but cannot be picked. */
-const SETTABLE_ROLES: UserRole[] = ["ADMIN", "TRADER", "CUSTOMER"];
-const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "مسؤول النظام",
-  TRADER: "تاجر",
-  CUSTOMER: "عميل",
-};
-
 const BACK = { backHref: "/dashboard/users", backLabel: "المستخدمون" } as const;
+
+/**
+ * What PATCH /users/:id accepts (backend users.service update):
+ *  - ADMIN targets, or a change TO admin → 403 (superadmin-only, under حسابات المسؤولين);
+ *  - any role change to/from TRADER or CABIN_MANUFACTURER → 400 (own creation flows);
+ * so the only role change ever accepted here is FINANCE → CUSTOMER.
+ */
+/** Backend role not in the frontend UserRole union, hence the string type. */
+const ROLE_CHANGE_FROM: string = "FINANCE";
+const ROLE_CHANGE_TO = "CUSTOMER";
+
+const linkClass = "font-medium text-primary hover:underline";
 
 export default function UserDetailsPage() {
   const params = useParams();
@@ -52,22 +50,28 @@ export default function UserDetailsPage() {
     [id],
   );
 
+  // A failed reload (e.g. right after saving) keeps the previous data; say so.
+  useEffect(() => {
+    if (error && user) toast.error("تعذّر تحديث البيانات");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
   const [saving, setSaving] = useState(false);
   const [isActive, setIsActive] = useState<boolean>(false);
-  const [role, setRole] = useState<UserRole>("CUSTOMER");
+  const { confirm, confirmDialog } = useConfirm();
 
-  // Every (re)load resets the editable fields to the saved values.
+  // Every (re)load resets the editable field to the saved value.
   useEffect(() => {
     if (!user) return;
     setIsActive(user.isActive ?? true);
-    setRole(user.role);
   }, [user]);
 
-  const handleUpdateUser = async () => {
+  /** Same payload shape as before: { isActive, role }. */
+  const save = async (payload: { isActive: boolean; role: string }) => {
     if (!user || saving) return;
     setSaving(true);
     try {
-      await apiClient.updateUser(user.id, { isActive, role });
+      await apiClient.updateUser(user.id, payload);
       toast.success("تم تحديث المستخدم بنجاح");
       await reload();
     } catch (e) {
@@ -75,6 +79,23 @@ export default function UserDetailsPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleUpdateUser = () => {
+    if (!user) return;
+    void save({ isActive, role: user.role });
+  };
+
+  const handleRoleToCustomer = async () => {
+    if (!user) return;
+    const { confirmed } = await confirm({
+      title: "تحويل الحساب إلى عميل؟",
+      description: `سيصبح دور ${user.name} «${arabicLabel(ROLE_CHANGE_TO)}» بدلًا من «${arabicLabel(user.role)}»، ويفقد صلاحيات لوحة الإدارة.`,
+      confirmLabel: "تأكيد",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    await save({ isActive: user.isActive ?? true, role: ROLE_CHANGE_TO });
   };
 
   if (loading && !user) {
@@ -113,7 +134,8 @@ export default function UserDetailsPage() {
     );
   }
 
-  const dirty = isActive !== (user.isActive ?? true) || role !== user.role;
+  const isAdmin = user.role === "ADMIN";
+  const dirty = !isAdmin && isActive !== (user.isActive ?? true);
 
   return (
     <div>
@@ -137,44 +159,67 @@ export default function UserDetailsPage() {
         <Section title="الدور والحالة" icon={<ShieldCheck />}>
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="user-role">الدور</Label>
-              <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
-                <SelectTrigger id="user-role" className="w-full sm:w-[200px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {!SETTABLE_ROLES.includes(role) ? (
-                    <SelectItem value={role} disabled>
-                      {arabicLabel(role)}
-                    </SelectItem>
-                  ) : null}
-                  {SETTABLE_ROLES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ROLE_LABELS[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <span className="text-sm font-medium text-foreground">الدور</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge variant={roleVariant(user.role)}>{arabicLabel(user.role)}</Badge>
+                {user.role === ROLE_CHANGE_FROM ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleRoleToCustomer()}
+                    disabled={saving}
+                  >
+                    تحويل إلى عميل
+                  </Button>
+                ) : null}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isAdmin ? (
+                  <>
+                    حسابات المسؤولين يديرها المدير العام من{" "}
+                    <Link href="/dashboard/admins" className={linkClass}>
+                      حسابات المسؤولين
+                    </Link>
+                    ، بما فيها تفعيلها وتعطيلها.
+                  </>
+                ) : (
+                  <>
+                    لا يُغيَّر الدور من هنا: الموردون يُنشؤون من{" "}
+                    <Link href="/dashboard/traders/new" className={linkClass}>
+                      تاجر جديد
+                    </Link>
+                    ، ومصانع الكبائن من{" "}
+                    <Link href="/dashboard/cabin-manufacturers/new" className={linkClass}>
+                      مصنع كبائن جديد
+                    </Link>
+                    ، وحسابات المسؤولين يديرها المدير العام من{" "}
+                    <Link href="/dashboard/admins" className={linkClass}>
+                      حسابات المسؤولين
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground" id="user-status-label">
-                الحالة
-              </span>
-              <SegmentedControl
-                value={isActive ? "active" : "inactive"}
-                onChange={(v) => setIsActive(v === "active")}
-                ariaLabel="حالة الحساب"
-                options={[
-                  { value: "active", label: "نشط" },
-                  { value: "inactive", label: "غير نشط" },
-                ]}
-              />
-            </div>
+            {!isAdmin ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-foreground">الحالة</span>
+                <SegmentedControl
+                  value={isActive ? "active" : "inactive"}
+                  onChange={(v) => setIsActive(v === "active")}
+                  ariaLabel="حالة الحساب"
+                  options={[
+                    { value: "active", label: "نشط" },
+                    { value: "inactive", label: "غير نشط" },
+                  ]}
+                />
+              </div>
+            ) : null}
 
             {dirty ? (
               <div className="border-t border-border pt-4">
-                <Button onClick={() => void handleUpdateUser()} disabled={saving} className="w-full">
+                <Button onClick={handleUpdateUser} disabled={saving} className="w-full">
                   {saving ? (
                     <>
                       <Loader2 className="animate-spin" aria-hidden="true" />
@@ -192,6 +237,8 @@ export default function UserDetailsPage() {
           </div>
         </Section>
       </div>
+
+      {confirmDialog}
     </div>
   );
 }

@@ -178,7 +178,7 @@ export default function NewTraderPage() {
           </p>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <Button variant="outline" type="button" asChild>
+            <Button variant="outline" asChild>
               <Link href="/dashboard/traders">إلغاء</Link>
             </Button>
             <Button type="submit" disabled={loading}>

@@ -213,7 +213,7 @@ export default function TradersPage() {
         <Badge variant="warning">غير موثّق</Badge>
       )}
       {typeof trader.reliabilityScore === "number" ? (
-        <Badge variant={reliabilityVariant(trader.reliabilityScore)}>
+        <Badge variant={reliabilityVariant(Math.round(trader.reliabilityScore))}>
           الموثوقية: <span className="numeric">{formatNumber(trader.reliabilityScore)}</span>
         </Badge>
       ) : null}
@@ -225,7 +225,7 @@ export default function TradersPage() {
     typeof trader.commissionBalance === "number" ? (
       <Money
         amount={trader.commissionBalance}
-        className={cn("font-semibold", trader.commissionBalance > 0 ? "text-warning" : "text-muted-foreground")}
+        className={cn("font-semibold", Math.round(trader.commissionBalance) > 0 ? "text-warning" : "text-muted-foreground")}
       />
     ) : (
       <span className="text-muted-foreground">—</span>
