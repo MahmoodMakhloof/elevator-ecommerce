@@ -59,7 +59,7 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
   return (
     <header className={cn("relative isolate overflow-hidden bg-navy text-navy-foreground", media && "min-h-[85svh] md:min-h-[640px]", className)}>
       {media && poster ? (
-        <Image src={poster} alt={variant === "photo" ? image?.alt ?? "" : ""} fill preload sizes="100vw" className="-z-20 object-cover" />
+        <Image src={poster} alt={variant === "photo" ? image?.alt ?? "" : ""} fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-20 object-cover" />
       ) : null}
       {variant === "video" && video && canPlay ? (
         <video
@@ -67,6 +67,8 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
           className={cn("absolute inset-0 -z-10 h-full w-full object-cover transition-opacity duration-700", ready ? "opacity-100" : "opacity-0")}
           autoPlay muted loop playsInline preload="none" poster={video.poster} aria-hidden="true"
           onCanPlay={() => setReady(true)}
+          onPlay={() => setPaused(false)}
+          onPause={() => setPaused(true)}
         >
           {video.sources.map((s) => <source key={s.src} src={s.src} type={s.type} media={s.media} />)}
         </video>
@@ -86,7 +88,7 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
       {variant === "video" && video && canPlay && ready ? (
         <button
           type="button"
-          onClick={() => { const v = ref.current; if (!v) return; if (v.paused) { void v.play(); setPaused(false); } else { v.pause(); setPaused(true); } }}
+          onClick={() => { const v = ref.current; if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause(); }}
           className="absolute bottom-4 end-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-navy/60 text-navy-foreground backdrop-blur hover:bg-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={paused ? (locale === "ar" ? "تشغيل الفيديو" : "Play video") : (locale === "ar" ? "إيقاف الفيديو" : "Pause video")}
         >
