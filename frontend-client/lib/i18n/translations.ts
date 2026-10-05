@@ -764,7 +764,7 @@ export const translations = {
       title: 'التوصيل والشحن',
       coverage: 'بنوصّل لـ {count}',
       shipsIn: 'المورد بيجهّز الطلب خلال {days}',
-      costAtCheckout: 'مصاريف الشحن بتتحسب حسب محافظتك في صفحة إتمام الطلب، وبتتأكد نهائيًا بعد تجهيز الطلب.',
+      shippingCost: 'مصاريف الشحن بتتحدد لما الطلب يتشحن، حسب حجم الشحنة والمسافة لمحافظتك. هيوصلك إشعار بالمبلغ وفاتورة شحن منفصلة تدفعها للمندوب عند الاستلام.',
     },
 
     // Loyalty program (Montra Rewards)
@@ -1715,7 +1715,7 @@ export const translations = {
       title: 'Delivery & shipping',
       coverage: 'We deliver to {count}',
       shipsIn: 'The supplier prepares the order within {days}',
-      costAtCheckout: 'Shipping is calculated for your governorate at checkout and confirmed once the order is prepared.',
+      shippingCost: "Shipping is priced when your order ships, by shipment size and distance to your governorate. You'll get a notification and a separate shipping invoice, paid to the courier on delivery.",
     },
 
     // Loyalty program (Montra Rewards)
