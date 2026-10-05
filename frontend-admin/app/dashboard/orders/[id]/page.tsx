@@ -44,9 +44,23 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SubOrderControls } from "@/components/orders/SubOrderControls";
 import { OrderTimelineCard } from "@/components/orders/OrderTimelineCard";
+
+const SHIPPING_CLASS_AR = {
+  SMALL: "صغيرة",
+  MEDIUM: "متوسطة",
+  LARGE: "كبيرة",
+  VERY_LARGE: "كبيرة جدًا",
+} as Record<string, string>;
+
+const formatEGP = (n: number) =>
+  new Intl.NumberFormat("ar-EG", {
+    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 2,
+    currency: "EGP",
+  }).format(n);
 
 export default function OrderDetailsPage() {
   const params = useParams();
@@ -62,6 +76,11 @@ export default function OrderDetailsPage() {
   const [selectedSubOrderId, setSelectedSubOrderId] = useState<string | null>(null);
   const [rescheduleNotes, setRescheduleNotes] = useState("");
   const [rescheduling, setRescheduling] = useState(false);
+  const [feeDialogOpen, setFeeDialogOpen] = useState(false);
+  const [feeSubOrderId, setFeeSubOrderId] = useState<string | null>(null);
+  const [feeAmount, setFeeAmount] = useState("");
+  const [feeReason, setFeeReason] = useState("");
+  const [savingFee, setSavingFee] = useState(false);
   // Bumped after any change so the history and journey map reload too.
   const [historyKey, setHistoryKey] = useState(0);
 
@@ -164,6 +183,49 @@ export default function OrderDetailsPage() {
       toast.error(message);
     } finally {
       setRescheduling(false);
+    }
+  };
+
+  /** Fee + shipping invoices per sub-order; invoices only arrive on GET /orders/:id. */
+  const shippingInfo = (subOrder: any) => {
+    const fromOrder = ((order as any)?.subOrders || []).find((s: any) => s.id === subOrder.id);
+    return {
+      deliveryFee: fromOrder?.deliveryFee ?? subOrder.deliveryFee ?? null,
+      shippingClass: fromOrder?.shippingClass ?? subOrder.shippingClass ?? null,
+      invoice: (fromOrder?.invoices ?? subOrder.invoices ?? [])[0],
+    };
+  };
+
+  const openFeeOverride = (subOrder: any) => {
+    setFeeSubOrderId(subOrder.id);
+    setFeeAmount(String(Number(shippingInfo(subOrder).deliveryFee ?? 0)));
+    setFeeReason("");
+    setFeeDialogOpen(true);
+  };
+
+  const feeAmountNum = Number(feeAmount);
+  const feeAmountValid =
+    feeAmount.trim() !== "" &&
+    Number.isFinite(feeAmountNum) &&
+    feeAmountNum >= 0 &&
+    Math.abs(feeAmountNum * 100 - Math.round(feeAmountNum * 100)) < 1e-6;
+  const feeReasonValid = feeReason.trim().length >= 2;
+
+  const handleSaveFee = async () => {
+    if (!feeSubOrderId || !feeAmountValid || !feeReasonValid) return;
+    setSavingFee(true);
+    try {
+      await apiClient.overrideDeliveryFee(feeSubOrderId, feeAmountNum, feeReason.trim());
+      toast.success("تم تعديل سعر الشحن");
+      setFeeDialogOpen(false);
+      setFeeSubOrderId(null);
+      refreshAll();
+    } catch (error: any) {
+      const raw = error.response?.data?.message;
+      const message = (Array.isArray(raw) ? raw.join("، ") : raw) || error.message || "تعذر تعديل سعر الشحن";
+      toast.error(message);
+    } finally {
+      setSavingFee(false);
     }
   };
 
@@ -458,20 +520,22 @@ export default function OrderDetailsPage() {
                 {new Intl.NumberFormat("ar-EG", {
                   style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                   currency: "EGP",
-                }).format((order.total || 0) - (order.shippingCost || 0) - (order.tax || 0))}
+                }).format((order.total || 0) - (order.tax || 0))}
               </span>
             </div>
-            {order.shippingCost > 0 && (
-              <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">الشحن</span>
-                <span className="font-medium">
-                  {new Intl.NumberFormat("ar-EG", {
-                    style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
-                    currency: "EGP",
-                  }).format(order.shippingCost || 0)}
-                </span>
-              </div>
-            )}
+            <div className="flex justify-between">
+              <span className="text-sm text-muted-foreground">الشحن (يُحصَّل عند الاستلام للمورد)</span>
+              <span className="font-medium">
+                {(() => {
+                  const fees = subOrders
+                    .map((so: any) => shippingInfo(so).deliveryFee)
+                    .filter((f: any) => f != null);
+                  return fees.length > 0
+                    ? formatEGP(fees.reduce((a: number, f: any) => a + Number(f), 0))
+                    : "لم يُحدَّد بعد";
+                })()}
+              </span>
+            </div>
             {order.tax > 0 && (
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">الضريبة</span>
@@ -625,6 +689,45 @@ export default function OrderDetailsPage() {
                           )}
                         </div>
                       )}
+
+                      {(() => {
+                        const ship = shippingInfo(subOrder);
+                        const inv = ship.invoice;
+                        return (
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="text-muted-foreground">الشحن:</span>
+                            {ship.deliveryFee != null ? (
+                              <>
+                                <span className="font-medium tabular-nums">{formatEGP(Number(ship.deliveryFee))}</span>
+                                {ship.shippingClass && (
+                                  <Badge variant="outline">{SHIPPING_CLASS_AR[ship.shippingClass] ?? ship.shippingClass}</Badge>
+                                )}
+                                {inv && (
+                                  <Badge
+                                    className={
+                                      inv.status === "PAID"
+                                        ? "bg-green-100 text-green-800"
+                                        : inv.status === "CANCELLED"
+                                          ? "bg-muted text-muted-foreground"
+                                          : "bg-amber-100 text-amber-800"
+                                    }
+                                  >
+                                    فاتورة الشحن:{" "}
+                                    {inv.status === "PAID" ? "مدفوعة" : inv.status === "CANCELLED" ? "ملغاة" : "غير مدفوعة"}
+                                  </Badge>
+                                )}
+                                {["SHIPPED", "DELIVERY_FAILED"].includes(subOrder.status) && (
+                                  <Button size="sm" variant="outline" onClick={() => openFeeOverride(subOrder)}>
+                                    تعديل سعر الشحن
+                                  </Button>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground">يتحدد عند الشحن</span>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {subOrder.subOrderItems && subOrder.subOrderItems.length > 0 && (
                         <div className="text-sm">
@@ -817,6 +920,57 @@ export default function OrderDetailsPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Shipping fee override Dialog */}
+      <Dialog open={feeDialogOpen} onOpenChange={setFeeDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تعديل سعر الشحن</DialogTitle>
+            <DialogDescription>
+              يُعدَّل سعر شحن هذه الشحنة فقط، وتُحدَّث فاتورة الشحن تبعًا لذلك.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="fee-amount">سعر الشحن (ج.م)</Label>
+              <Input
+                id="fee-amount"
+                type="number"
+                min={0}
+                step="0.01"
+                value={feeAmount}
+                onChange={(e) => setFeeAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="fee-reason">السبب (مطلوب)</Label>
+              <Textarea
+                id="fee-reason"
+                placeholder="اكتب سبب تعديل سعر الشحن..."
+                value={feeReason}
+                onChange={(e) => setFeeReason(e.target.value)}
+                rows={3}
+                maxLength={500}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFeeDialogOpen(false)} disabled={savingFee}>
+              إلغاء
+            </Button>
+            <Button onClick={handleSaveFee} disabled={savingFee || !feeAmountValid || !feeReasonValid}>
+              {savingFee ? (
+                <>
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                  جارٍ الحفظ...
+                </>
+              ) : (
+                "حفظ"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Reschedule Dialog */}
       <Dialog open={rescheduleDialogOpen} onOpenChange={setRescheduleDialogOpen}>
