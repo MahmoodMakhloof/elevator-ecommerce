@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { Loader2, MapPinned, Save, Undo2 } from "lucide-react";
+import { Loader2, Save, Undo2 } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import {
   AdminCoverageRow,
@@ -13,9 +13,9 @@ import {
   UpsertCoverageEntry,
 } from "@/lib/service-requests";
 import { CoverageTable } from "@/components/service-coverage/CoverageTable";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { formatNumber } from "@/lib/format/format";
+import { PageHeader, SearchInput, LoadingState, ErrorState } from "@/components/admin";
 
 function cloneRows(rows: AdminCoverageRow[]): AdminCoverageRow[] {
   return rows.map((row) => ({
@@ -38,11 +38,13 @@ export default function ServiceCoveragePage() {
     {} as Record<ServiceType, number>,
   );
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [rows, settings] = await Promise.all([
         apiClient.getServiceCoverage(),
@@ -57,7 +59,7 @@ export default function ServiceCoveragePage() {
       }
       setDefaultFees(fees);
     } catch (error) {
-      toast.error(apiErrorMessage(error, "تعذر تحميل تغطية المحافظات"));
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -206,7 +208,7 @@ export default function ServiceCoveragePage() {
       }
     }
 
-    if (entries.length === 0 && ordersChanges.length === 0) return;
+    if (saving || (entries.length === 0 && ordersChanges.length === 0)) return;
 
     setSaving(true);
     // Tracks whether ANY write actually landed on the server — a coverage
@@ -234,7 +236,7 @@ export default function ServiceCoveragePage() {
       }
       toast.success("تم حفظ التغييرات");
     } catch (error) {
-      toast.error(apiErrorMessage(error, "تعذر حفظ التغييرات"));
+      toast.error(apiErrorMessage(error, "تعذّر حفظ التغييرات"));
     } finally {
       // Reconcile from the server whenever something actually persisted
       // (success, or a partial failure where e.g. the coverage PUT landed
@@ -256,67 +258,74 @@ export default function ServiceCoveragePage() {
     }
   };
 
+  const description =
+    "اختر المحافظات التي تخدمها مونترا لكل نوع خدمة (تركيب، إصلاح، صيانة، تحديث) وللطلبات، وحدد سعر المعاينة لكل محافظة. المحافظة المغلقة تختفي تمامًا من واجهة العميل.";
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        <PageHeader title="تغطية المحافظات" description={description} />
+        <LoadingState variant="table" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div>
+        <PageHeader title="تغطية المحافظات" description={description} />
+        <ErrorState error={loadError} onRetry={() => void load()} />
       </div>
     );
   }
 
   return (
-    <div dir="rtl" className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <MapPinned className="h-7 w-7" />
-            تغطية المحافظات
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            اختار المحافظات اللي مونترا بتخدمها لكل نوع خدمة (تركيب، إصلاح، صيانة،
-            تحديث) وللطلبات، وحدد سعر المعاينة لكل محافظة. المحافظة اللي متقفولة
-            بتختفي تمامًا من واجهة العميل.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {isDirty && (
-            <Button type="button" variant="outline" onClick={discard} disabled={saving}>
-              <Undo2 className="h-4 w-4" />
-              تراجع
-            </Button>
-          )}
-          <Button type="button" onClick={save} disabled={!isDirty || saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            حفظ التغييرات
-            {isDirty && !saving && (
-              <span className="ms-1 rounded-full bg-background/20 px-1.5 text-xs">
-                {dirtySectionIds.size}
-              </span>
+    <div>
+      <PageHeader
+        title="تغطية المحافظات"
+        description={description}
+        actions={
+          <>
+            {isDirty && (
+              <Button type="button" variant="outline" onClick={discard} disabled={saving}>
+                <Undo2 className="h-4 w-4" />
+                تراجع
+              </Button>
             )}
-          </Button>
-        </div>
-      </div>
+            <Button type="button" onClick={save} disabled={!isDirty || saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              حفظ التغييرات
+              {isDirty && !saving && (
+                <span
+                  className="ms-1 rounded-full bg-primary-foreground/20 px-1.5 text-xs"
+                  aria-label={`${formatNumber(dirtySectionIds.size)} محافظات معدّلة`}
+                >
+                  {formatNumber(dirtySectionIds.size)}
+                </span>
+              )}
+            </Button>
+          </>
+        }
+      />
 
-      <Card>
-        <CardContent className="space-y-4 pt-6">
-          <Input
-            placeholder="البحث عن محافظة..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="max-w-sm"
-          />
-          <CoverageTable
-            rows={filteredRows}
-            defaultFees={defaultFees}
-            dirtySectionIds={dirtySectionIds}
-            onToggleType={onToggleType}
-            onFeeChange={onFeeChange}
-            onToggleOrders={onToggleOrders}
-            onToggleColumn={onToggleColumn}
-            onToggleOrdersColumn={onToggleOrdersColumn}
-          />
-        </CardContent>
-      </Card>
+      <div className="space-y-4">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="ابحث عن محافظة"
+          className="sm:max-w-sm"
+        />
+        <CoverageTable
+          rows={filteredRows}
+          defaultFees={defaultFees}
+          dirtySectionIds={dirtySectionIds}
+          onToggleType={onToggleType}
+          onFeeChange={onFeeChange}
+          onToggleOrders={onToggleOrders}
+          onToggleColumn={onToggleColumn}
+          onToggleOrdersColumn={onToggleOrdersColumn}
+        />
+      </div>
     </div>
   );
 }

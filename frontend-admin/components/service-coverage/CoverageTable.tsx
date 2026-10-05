@@ -6,6 +6,8 @@ import {
   SERVICE_TYPE_SHORT_LABELS,
   ServiceType,
 } from "@/lib/service-requests";
+import { EmptyState } from "@/components/admin";
+import { formatNumber } from "@/lib/format/format";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -53,19 +55,21 @@ export function CoverageTable({
 }: CoverageTableProps) {
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground">
-        <MapPinned className="h-10 w-10" />
-        <p>مفيش محافظات مطابقة للبحث</p>
-      </div>
+      <EmptyState
+        compact
+        icon={<MapPinned />}
+        title="لا توجد محافظات مطابقة للبحث"
+        description="جرّب كتابة اسم المحافظة بطريقة أخرى."
+      />
     );
   }
 
   return (
-    <div className="rounded-md border">
+    <div className="overflow-hidden rounded-md border border-border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky right-0 z-10 bg-background">
+            <TableHead className="sticky start-0 z-10 bg-surface">
               المحافظة
             </TableHead>
             {SERVICE_TYPES.map((type) => (
@@ -128,20 +132,21 @@ export function CoverageTable({
             return (
               <TableRow
                 key={row.sectionId}
-                className={dirty ? "bg-amber-50 dark:bg-amber-950/20" : undefined}
+                className={dirty ? "bg-warning-soft" : undefined}
               >
                 <TableCell
                   className={
-                    "sticky right-0 z-10 font-medium " +
-                    (dirty ? "bg-amber-50 dark:bg-amber-950/20" : "bg-background")
+                    "sticky start-0 z-10 font-medium " +
+                    (dirty ? "bg-warning-soft" : "bg-card")
                   }
                 >
                   <div className="flex items-center gap-2">
                     {row.nameAr || row.name}
                     {dirty && (
                       <span
-                        className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                        className="h-1.5 w-1.5 rounded-full bg-warning"
                         title="تغييرات غير محفوظة"
+                        aria-label="تغييرات غير محفوظة"
                       />
                     )}
                   </div>
@@ -160,7 +165,7 @@ export function CoverageTable({
                         type="number"
                         min="0"
                         disabled={!entry.isEnabled}
-                        placeholder={`الافتراضي ${defaultFees[entry.type] ?? ""}`}
+                        placeholder={`الافتراضي ${formatNumber(defaultFees[entry.type] ?? 0)}`}
                         value={entry.inspectionFee ?? ""}
                         onChange={(e) =>
                           onFeeChange(row.sectionId, entry.type, parseFeeInput(e.target.value))
