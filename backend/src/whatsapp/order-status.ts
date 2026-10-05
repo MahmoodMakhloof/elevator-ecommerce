@@ -19,6 +19,8 @@ export interface OrderStatusFields {
   depositAmount?: DecimalLike | null;
   paymentReceiptRejectedReason?: string | null;
   total: DecimalLike;
+  /** Shipments, to name the shipping fee the courier collects (optional). */
+  subOrders?: Array<{ status: string; deliveryFee?: DecimalLike | null }> | null;
 }
 
 const PAID_DEPOSIT = new Set(['CONFIRMED', 'SETTLED', 'WAIVED']);
@@ -51,6 +53,33 @@ const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigit
 /** Shipping is billed on its own invoice and paid to the courier, never part of the door balance above. */
 const SHIPPING_NOTE = '+ مصاريف الشحن بفاتورة منفصلة عند الاستلام';
 
+/** Shipments whose fee is still owed to the courier: not cancelled, not yet delivered. */
+const SETTLED_SHIPMENT = new Set(['CANCELLED', 'DELIVERED', 'CASH_RECEIVED']);
+
+/**
+ * Summed shipping fee of the live shipments, or null when it cannot be named
+ * (no shipment data, or a live shipment not priced yet).
+ */
+function knownShippingFee(o: OrderStatusFields): number | null {
+  if (!o.subOrders?.length) return null;
+  const live = o.subOrders.filter((so) => !SETTLED_SHIPMENT.has(so.status));
+  if (!live.length || live.some((so) => so.deliveryFee == null)) return null;
+  const sum = live.reduce((acc, so) => acc + Number(so.deliveryFee!.toString()), 0);
+  return Number.isFinite(sum) && sum > 0 ? Math.round(sum * 100) / 100 : null;
+}
+
+/** «+ مصاريف الشحن [X ج.م] بفاتورة منفصلة عند الاستلام» */
+function shippingNote(o: OrderStatusFields): string {
+  const fee = knownShippingFee(o);
+  return fee == null ? SHIPPING_NOTE : `+ مصاريف الشحن ${money(fee)} بفاتورة منفصلة عند الاستلام`;
+}
+
+/** Fully prepaid: the only thing at the door is the courier's shipping fee. */
+function payCourierShipping(o: OrderStatusFields): string {
+  const fee = knownShippingFee(o);
+  return `هتدفع مصاريف الشحن${fee == null ? '' : ` ${money(fee)}`} للمندوب بفاتورة منفصلة عند الاستلام`;
+}
+
 /** Balance the customer hands over at delivery: only a deposit order has one. */
 function dueAtDoor(o: OrderStatusFields): number {
   if (!collectsCashOnDelivery({ ...o, paymentMethod: o.paymentMethod ?? null })) return 0;
@@ -81,8 +110,8 @@ export function orderNextStepAr(o: OrderStatusFields): string | null {
   const due = dueAtDoor(o);
   if (o.status === 'SHIPPED') {
     return due > 0
-      ? `الطلب في الطريق ليك، وهتدفع الباقي ${money(due)} عند الاستلام (${SHIPPING_NOTE}).`
-      : 'الطلب في الطريق ليك.';
+      ? `الطلب في الطريق ليك، وهتدفع الباقي ${money(due)} عند الاستلام (${shippingNote(o)}).`
+      : `الطلب في الطريق ليك — ${payCourierShipping(o)}.`;
   }
   return 'بنجهّز طلبك دلوقتي.';
 }
@@ -103,8 +132,8 @@ export function formatOrderMilestone(
     CONFIRMED: `✅ طلبك ${ref} اتأكد وبنجهّزه.`,
     SHIPPED:
       due > 0
-        ? `🚚 طلبك ${ref} اتشحن. جهّز الباقي ${money(due)} للدفع عند الاستلام (${SHIPPING_NOTE}).`
-        : `🚚 طلبك ${ref} اتشحن وفي الطريق ليك.`,
+        ? `🚚 طلبك ${ref} اتشحن. جهّز الباقي ${money(due)} للدفع عند الاستلام (${shippingNote(o)}).`
+        : `🚚 طلبك ${ref} اتشحن وفي الطريق ليك — ${payCourierShipping(o)}.`,
     DELIVERED: `📦 طلبك ${ref} اتسلّم. شكراً إنك اخترت مونترا!`,
     CANCELLED: `❌ طلبك ${ref} اتلغى. لو ليك أي استفسار ابعت "موظف".`,
     DELIVERY_FAILED: `⚠️ ماقدرناش نسلّم طلبك ${ref}. فريقنا هيتواصل معاك.`,
