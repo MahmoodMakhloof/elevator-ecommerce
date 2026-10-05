@@ -1,15 +1,20 @@
-export type RuleId = 'hex' | 'palette' | 'radius' | 'shadow' | 'dir' | 'textpx'
+export type RuleId = 'hex' | 'rgb' | 'palette' | 'radius' | 'shadow' | 'dir' | 'textpx'
 export type Violation = { rule: RuleId; match: string }
 
 const PALETTE =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 
+const PREFIX =
+  'bg|text|border(?:-[trblxyse])?|from|to|via|ring(?:-offset)?|fill|stroke|outline|divide(?:-[xy])?|decoration|placeholder|shadow|accent|caret'
+
 const RULES: [RuleId, RegExp][] = [
-  ['hex', /\[#[0-9a-fA-F]{3,8}\]|(?:fill|stroke|color|stopColor)=["']#[0-9a-fA-F]{3,8}["']|["'`]#[0-9a-fA-F]{6}["'`]/g],
-  ['palette', new RegExp(`\\b(?:bg|text|border|from|to|via|ring|fill|stroke|outline|divide|decoration|placeholder)-(?:${PALETTE})-\\d{2,3}\\b`, 'g')],
+  ['hex', /\[#[0-9a-fA-F]{3,8}\]|(?:fill|stroke|color|stopColor)=["']#[0-9a-fA-F]{3,8}["']|["'`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})["'`]/g],
+  ['rgb', /\b(?:rgba?|hsla?)\((?!\s*var\()/g],
+  ['palette', new RegExp(`\\b(?:${PREFIX})-(?:${PALETTE})-\\d{2,3}\\b`, 'g')],
+  ['palette', /\b(?:bg|text|border(?:-[trblxyse])?|from|to|via|ring|fill|stroke)-(?:white|black)\b/g],
   ['radius', /\brounded(?:-[a-z]{1,2})?-(?:2xl|3xl|4xl)\b/g],
   ['shadow', /\bshadow-(?:xl|2xl)\b/g],
-  ['dir', /\bdir=["']rtl["']/g],
+  ['dir', /\bdir=["']rtl["']|\bdir=\{\s*["']rtl["']\s*\}|\bdir:\s*["']rtl["']/g],
   ['textpx', /\btext-\[\d+(?:\.\d+)?px\]/g],
 ]
 

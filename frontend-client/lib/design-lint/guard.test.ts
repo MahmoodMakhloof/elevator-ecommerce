@@ -24,8 +24,19 @@ function scan(): Record<string, number> {
 describe('design drift guard', () => {
   it('no file gains design-token violations (ratchet)', () => {
     const now = scan()
-    if (process.env.UPDATE_DESIGN_BASELINE) writeFileSync(BASELINE, JSON.stringify(now, null, 2) + '\n')
-    const base: Record<string, number> = JSON.parse(readFileSync(BASELINE, 'utf8'))
+    let base: Record<string, number> = {}
+    try { base = JSON.parse(readFileSync(BASELINE, 'utf8')) } catch { /* first generation */ }
+    if (process.env.UPDATE_DESIGN_BASELINE) {
+      // Ratchet: an update can only lower counts (or seed an empty baseline).
+      const first = Object.keys(base).length === 0
+      const next: Record<string, number> = {}
+      for (const [f, n] of Object.entries(now)) {
+        if (first) next[f] = n
+        else if (f in base) next[f] = Math.min(base[f], n)
+      }
+      writeFileSync(BASELINE, JSON.stringify(next, null, 2) + '\n')
+      base = next
+    }
     const worse = Object.entries(now).filter(([f, n]) => n > (base[f] ?? 0)).map(([f, n]) => `${f}: ${base[f] ?? 0} → ${n}`)
     expect(worse, `New design violations (use tokens; see MONTRA_DESIGN_SYSTEM.md):\n${worse.join('\n')}`).toEqual([])
   })
