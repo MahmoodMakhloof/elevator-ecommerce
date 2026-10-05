@@ -5,25 +5,19 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
+import { apiErrorText } from "@/lib/i18n";
 import { rowsToSpecs, type SpecRowValue } from "@/lib/items/spec-rows";
 import { SpecsEditor } from "@/components/items/SpecsEditor";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { MainSubCategorySelect } from "@/components/ui/main-sub-category-select";
 import { BrandSelect } from "@/components/ui/brand-select";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
+import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { PageHeader, Section } from "@/components/admin";
 
 export default function NewItemPage() {
   const router = useRouter();
@@ -60,7 +54,7 @@ export default function NewItemPage() {
       setTree(data || []);
     } catch (error) {
       console.error("Error loading categories:", error);
-      toast.error("تعذر تحميل التصنيفات");
+      toast.error("تعذّر تحميل التصنيفات");
     }
   };
 
@@ -73,9 +67,9 @@ export default function NewItemPage() {
         images: [...prev.images, response.url],
       }));
       toast.success("تم رفع الصورة بنجاح");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error uploading image:", error);
-      toast.error(error?.response?.data?.message || "تعذر رفع الصورة");
+      toast.error(`تعذّر رفع الصورة: ${apiErrorText(error)}`);
     } finally {
       setUploading(false);
     }
@@ -120,36 +114,25 @@ export default function NewItemPage() {
 
       toast.success("تم إنشاء الصنف بنجاح");
       router.push("/dashboard/items");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error creating item:", error);
-      toast.error(error?.response?.data?.message || "تعذر إنشاء الصنف");
+      toast.error(`تعذّر إنشاء الصنف: ${apiErrorText(error)}`);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/items">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold">صنف جديد</h1>
-          <p className="text-muted-foreground mt-1">
-            إنشاء صنف في الكتالوج يمكن للموردين عرضه
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="صنف جديد"
+        description="إنشاء صنف في الكتالوج يمكن للموردين عرضه"
+        backHref="/dashboard/items"
+        backLabel="الأصناف"
+      />
 
-      <form onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>بيانات الصنف</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Section title="بيانات الصنف" contentClassName="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">الاسم *</Label>
@@ -182,7 +165,7 @@ export default function NewItemPage() {
               onChange={(categoryId) => setFormData({ ...formData, categoryId })}
             />
 
-            <div className="flex items-center gap-3 rounded-md border p-3">
+            <div className="flex items-center gap-3 rounded-md border border-border p-3">
               <Switch
                 checked={formData.isActive}
                 onCheckedChange={(isActive) =>
@@ -192,7 +175,7 @@ export default function NewItemPage() {
               <div>
                 <Label>ظاهر في المتجر</Label>
                 <p className="text-xs text-muted-foreground">
-                  ألغِ التفعيل لإخفاء المنتج من الكتالوج والبحث وخريطة الموقع حتى تنتهي من إعداده.
+                  ألغِ التفعيل لإخفاء الصنف من الكتالوج والبحث وخريطة الموقع حتى تنتهي من إعداده.
                 </p>
               </div>
             </div>
@@ -250,7 +233,7 @@ export default function NewItemPage() {
 
             <SpecsEditor rows={specRows} onChange={setSpecRows} />
 
-            <div className="border-t pt-4">
+            <div className="border-t border-border pt-4">
               <h3 className="text-lg font-semibold mb-4">أبعاد الشحن والوزن</h3>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-2">
@@ -316,27 +299,30 @@ export default function NewItemPage() {
               <div className="flex flex-wrap gap-4">
                 {formData.images.map((url, index) => (
                   <div key={index} className="relative group">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={url}
                       alt={`الصورة ${index + 1}`}
-                      className="w-24 h-24 object-cover rounded border"
+                      className="size-24 rounded border border-border object-cover"
                     />
                     <Button
                       type="button"
                       variant="destructive"
                       size="icon"
-                      className="absolute -top-2 -right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute -top-2 -end-2 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                       onClick={() => removeImage(index)}
+                      aria-label={`حذف الصورة ${index + 1}`}
                     >
                       <X className="h-3 w-3" />
                     </Button>
                   </div>
                 ))}
-                <label className="flex items-center justify-center w-24 h-24 border-2 border-dashed rounded cursor-pointer hover:bg-muted transition-colors">
+                <label className="flex size-24 cursor-pointer items-center justify-center rounded border-2 border-dashed border-border transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+                  <span className="sr-only">إضافة صورة</span>
                   <input
                     type="file"
                     accept="image/*"
-                    className="hidden"
+                    className="sr-only"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) handleImageUpload(file);
@@ -351,8 +337,7 @@ export default function NewItemPage() {
                 </label>
               </div>
             </div>
-          </CardContent>
-        </Card>
+        </Section>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>

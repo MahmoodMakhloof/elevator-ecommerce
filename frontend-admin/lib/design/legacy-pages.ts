@@ -5,9 +5,6 @@
  * The heavy workflows at the bottom belong to sub-project 3.
  */
 export const LEGACY_PAGES: readonly string[] = [
-  // Catalog
-  "items/new/page.tsx",
-  "items/[id]/edit/page.tsx",
   // Finance
   "commissions/page.tsx",
   "commissions/ledger/page.tsx",
