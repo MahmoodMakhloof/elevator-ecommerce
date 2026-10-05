@@ -1,30 +1,40 @@
 import "server-only";
-import { fetchFromApi } from "@/lib/api/server";
+import { ApiError, fetchFromApi } from "@/lib/api/server";
 import type { Brand, Item, Category } from "@/lib/types";
 
 /**
  * Server-side catalog reads for SEO rendering (metadata, JSON-LD, sitemap).
- * These never throw into a render tree — they degrade to null/[] so a failing
- * API can never blank a page or 500 the sitemap.
+ * List reads degrade to [] so a failing API can never blank a section or 500
+ * the sitemap. The by-slug reads that decide whether a page exists are the
+ * exception — see nullIfNotFound.
  */
 
-export async function fetchItem(id: string): Promise<Item | null> {
+/**
+ * For the reads that decide whether a page exists (product, brand, category
+ * by slug): null ONLY when the API says 404. Any other failure is thrown.
+ *
+ * They used to return null on every error, so a timeout or a 429 during a
+ * build or an ISR refresh rendered notFound() — and that 404 was cached for
+ * the revalidate window and served to Google. A build once baked all 77 brand
+ * pages as 404 that way. Thrown, an ISR refresh keeps serving the last good
+ * page, and a first render fails as a transient 500 instead of a cached 404.
+ */
+async function nullIfNotFound<T>(read: Promise<T>): Promise<T | null> {
   try {
-    return await fetchFromApi<Item>(`/client/items/${encodeURIComponent(id)}`);
-  } catch {
-    return null;
+    return await read;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
   }
+}
+
+export async function fetchItem(id: string): Promise<Item | null> {
+  return nullIfNotFound(fetchFromApi<Item>(`/client/items/${encodeURIComponent(id)}`));
 }
 
 /** Resolve a product by its SEO slug (Arabic-preserving). */
 export async function fetchItemBySlug(slug: string): Promise<Item | null> {
-  try {
-    return await fetchFromApi<Item>(
-      `/client/items/slug/${encodeURIComponent(slug)}`,
-    );
-  } catch {
-    return null;
-  }
+  return nullIfNotFound(fetchFromApi<Item>(`/client/items/slug/${encodeURIComponent(slug)}`));
 }
 
 export async function fetchCategories(): Promise<Category[]> {
@@ -131,8 +141,18 @@ export async function fetchAllCategories(): Promise<Category[]> {
 export async function fetchCategoryBySlug(
   slug: string,
 ): Promise<Category | null> {
-  const categories = await fetchAllCategories();
-  return categories.find((c) => c.slug === slug) ?? null;
+  // Strict read (throws on API trouble): an empty list here would 404 every
+  // category page, the same failure nullIfNotFound guards against.
+  const top = await fetchFromApi<Category[]>(`/categories`);
+  const all = (Array.isArray(top) ? top : []).flatMap((parent) => [
+    parent,
+    ...(parent.children ?? []).map((child) => ({
+      ...child,
+      parentId: child.parentId ?? parent.id,
+      parent: { ...parent, children: undefined },
+    })),
+  ]);
+  return all.find((c) => c.slug === slug) ?? null;
 }
 
 /**
@@ -163,13 +183,11 @@ export async function fetchBrands(): Promise<Brand[]> {
 }
 
 export async function fetchBrandBySlug(slug: string): Promise<Brand | null> {
-  try {
-    return await fetchFromApi<Brand>(`/brands/slug/${encodeURIComponent(slug)}`, undefined, {
+  return nullIfNotFound(
+    fetchFromApi<Brand>(`/brands/slug/${encodeURIComponent(slug)}`, undefined, {
       revalidate: 300,
-    });
-  } catch {
-    return null;
-  }
+    }),
+  );
 }
 
 /**
