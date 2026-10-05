@@ -1,47 +1,74 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { CheckCircle2, FileText, Loader2, Plus, Store, X, XCircle } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { TraderProfile } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { accountStatus, isCabinManufacturerProfile, reliabilityVariant } from "@/lib/accounts";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Loader2, Search, Users, X, CheckCircle2, XCircle, Plus, FileText } from "lucide-react";
-import { toast } from "react-hot-toast";
-import Image from "next/image";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  Pagination,
+  ResponsiveTable,
+  SearchInput,
+  StatusBadge,
+} from "@/components/admin";
 
-function reliabilityBadgeClass(score: number): string {
-  if (score >= 80) return "bg-green-50 text-green-700 border-green-300";
-  if (score >= 50) return "bg-amber-50 text-amber-700 border-amber-300";
-  return "bg-red-50 text-red-700 border-red-300";
-}
+type Accrued = { hasAccrued: boolean; count: number };
+
+const ALL = "all";
 
 export default function TradersPage() {
-  const [traders, setTraders] = useState<TraderProfile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, reload } = useAsync(
+    async () => ((await apiClient.getTraders()) as TraderProfile[] | null) ?? [],
+    [],
+  );
+  const traders = useMemo(() => data ?? [], [data]);
+
+  // A failed reload (e.g. right after toggling a trader) keeps the previous rows; say so.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [verificationFilter, setVerificationFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>(ALL);
+  const [verificationFilter, setVerificationFilter] = useState<string>(ALL);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [accruedCommissions, setAccruedCommissions] = useState<Record<string, { hasAccrued: boolean; count: number }>>({});
+  const [accruedCommissions, setAccruedCommissions] = useState<Record<string, Accrued>>({});
   const [generatingInvoice, setGeneratingInvoice] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
-    loadTraders();
-  }, []);
-
-  useEffect(() => {
-    // Load accrued commissions info for all traders
+    // Load accrued commissions info for all traders (one check per trader, as before).
     const loadAccruedCommissions = async () => {
-      const accruedMap: Record<string, { hasAccrued: boolean; count: number }> = {};
+      const accruedMap: Record<string, Accrued> = {};
       for (const trader of traders) {
         try {
-          const data = await apiClient.checkTraderHasAccruedCommissions(trader.id);
-          accruedMap[trader.id] = data;
-        } catch (error) {
+          accruedMap[trader.id] = await apiClient.checkTraderHasAccruedCommissions(trader.id);
+        } catch {
           // Ignore errors, just set to false
           accruedMap[trader.id] = { hasAccrued: false, count: 0 };
         }
@@ -49,39 +76,22 @@ export default function TradersPage() {
       setAccruedCommissions(accruedMap);
     };
 
-    if (traders.length > 0) {
-      loadAccruedCommissions();
-    }
+    if (traders.length > 0) void loadAccruedCommissions();
   }, [traders]);
-
-  const loadTraders = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getTraders();
-      setTraders(data || []);
-    } catch (error) {
-      console.error("Error loading traders:", error);
-      toast.error("تعذر تحميل التجار");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const filteredTraders = useMemo(() => {
     let filtered = [...traders];
 
-    // Search filter
     if (search) {
       const searchLower = search.toLowerCase();
       filtered = filtered.filter(
         (t) =>
           t.companyName.toLowerCase().includes(searchLower) ||
           t.user?.name.toLowerCase().includes(searchLower) ||
-          t.user?.email.toLowerCase().includes(searchLower)
+          t.user?.email.toLowerCase().includes(searchLower),
       );
     }
 
-    // Status filter
     if (statusFilter === "active") {
       filtered = filtered.filter((t) => t.isActive !== false);
     } else if (statusFilter === "inactive") {
@@ -100,30 +110,34 @@ export default function TradersPage() {
     return filtered;
   }, [traders, search, statusFilter, verificationFilter]);
 
-  const unverifiedCount = useMemo(
-    () => traders.filter((t) => t.isVerified !== true).length,
-    [traders]
-  );
+  const verifiedCount = useMemo(() => traders.filter((t) => t.isVerified === true).length, [traders]);
+  const unverifiedCount = traders.length - verifiedCount;
 
-  // Pagination
-  const totalPages = Math.ceil(filteredTraders.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedTraders = filteredTraders.slice(startIndex, endIndex);
+  const totalPages = Math.max(1, Math.ceil(filteredTraders.length / itemsPerPage));
+  const page = Math.min(currentPage, totalPages);
+  const paginatedTraders = filteredTraders.slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
-  useEffect(() => {
+  const hasFilters = !!search || statusFilter !== ALL || verificationFilter !== ALL;
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter(ALL);
+    setVerificationFilter(ALL);
     setCurrentPage(1);
-  }, [search, statusFilter, verificationFilter]);
+  };
+
+  // Row actions wait while the list is refreshing so they never act on stale rows.
+  const refreshing = loading && !!data;
 
   const handleToggleStatus = async (traderId: string, currentStatus: boolean) => {
+    setTogglingId(traderId);
     try {
-      // Note: This endpoint might need to be added to backend
       await apiClient.updateTrader(traderId, { isActive: !currentStatus });
-      toast.success(`التاجر ${!currentStatus ? "تم تفعيله" : "تم إلغاء تفعيله"} بنجاح`);
-      loadTraders();
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "تعذر تحديث التاجر";
-      toast.error(message);
+      toast.success(currentStatus ? "تم إلغاء تفعيل التاجر" : "تم تفعيل التاجر");
+      await reload();
+    } catch (e) {
+      toast.error(`تعذّر تحديث التاجر: ${apiErrorText(e)}`);
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -138,312 +152,280 @@ export default function TradersPage() {
       const invoice = await apiClient.generateCommissionInvoiceForTrader(traderId);
       toast.success(`تم إصدار الفاتورة ${invoice.invoiceNumber} بنجاح`);
       // Reload accrued commissions info
-      const data = await apiClient.checkTraderHasAccruedCommissions(traderId);
-      setAccruedCommissions((prev) => ({ ...prev, [traderId]: data }));
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "فشل إصدار الفاتورة";
-      toast.error(message);
+      const accrued = await apiClient.checkTraderHasAccruedCommissions(traderId);
+      setAccruedCommissions((prev) => ({ ...prev, [traderId]: accrued }));
+    } catch (e) {
+      toast.error(`تعذّر إصدار الفاتورة: ${apiErrorText(e)}`);
     } finally {
       setGeneratingInvoice(null);
     }
   };
 
-  if (loading) {
+  const logo = (trader: TraderProfile) => {
+    const logoUrl = trader.logo || null;
+    if (!logoUrl) return null;
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="relative size-10 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+        {logoUrl.startsWith("http") || logoUrl.startsWith("/") ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt={trader.companyName} className="size-full object-cover" />
+        ) : (
+          <Image src={logoUrl} alt={trader.companyName} fill className="object-cover" unoptimized />
+        )}
       </div>
     );
-  }
+  };
+
+  const identity = (trader: TraderProfile) => (
+    <div className="flex min-w-0 items-center gap-3">
+      {logo(trader)}
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate font-semibold text-foreground">{trader.companyName}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {trader.user?.name}
+          {trader.user?.email ? (
+            <>
+              {" · "}
+              <bdi dir="ltr">{trader.user.email}</bdi>
+            </>
+          ) : null}
+        </span>
+        {trader.city && trader.governorate ? (
+          <span className="truncate text-xs text-muted-foreground">
+            {trader.city}، {trader.governorate}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  /** Account kind + trust signals. Cabin manufacturers share the portal with suppliers, so the kind stays visible. */
+  const flags = (trader: TraderProfile) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Badge variant={isCabinManufacturerProfile(trader) ? "info" : "neutral"}>
+        {isCabinManufacturerProfile(trader) ? "مصنع كبائن" : "مورد"}
+      </Badge>
+      {trader.isVerified ? (
+        <Badge variant="success">موثّق</Badge>
+      ) : (
+        // Stated explicitly, not just omitted: an unverified supplier's
+        // listings never reach a customer, which is easy to miss as an absence.
+        <Badge variant="warning">غير موثّق</Badge>
+      )}
+      {typeof trader.reliabilityScore === "number" ? (
+        <Badge variant={reliabilityVariant(trader.reliabilityScore)}>
+          الموثوقية: <span className="numeric">{formatNumber(trader.reliabilityScore)}</span>
+        </Badge>
+      ) : null}
+      {trader.creditBlocked ? <Badge variant="danger">محظور ائتمانيًا</Badge> : null}
+    </div>
+  );
+
+  const balance = (trader: TraderProfile) =>
+    typeof trader.commissionBalance === "number" ? (
+      <Money
+        amount={trader.commissionBalance}
+        className={cn("font-semibold", trader.commissionBalance > 0 ? "text-warning" : "text-muted-foreground")}
+      />
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    );
+
+  /** Desktop rows link to the trader via rowHref; the phone card has no row link, so it shows a details button. */
+  const actions = (trader: TraderProfile, withDetails = false) => {
+    const active = trader.isActive !== false;
+    const accrued = accruedCommissions[trader.id];
+    return (
+      <div className={cn("relative z-10 flex items-center gap-2", withDetails ? "flex-wrap" : "flex-nowrap")}>
+        {accrued?.hasAccrued ? (
+          <Button
+            size="sm"
+            onClick={() => void handleGenerateInvoice(trader.id)}
+            disabled={generatingInvoice === trader.id || refreshing}
+          >
+            {generatingInvoice === trader.id ? (
+              <>
+                <Loader2 className="animate-spin" aria-hidden="true" />
+                جارٍ الإصدار…
+              </>
+            ) : (
+              <>
+                <FileText aria-hidden="true" />
+                {`إصدار فاتورة (${formatNumber(accrued.count)})`}
+              </>
+            )}
+          </Button>
+        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void handleToggleStatus(trader.id, active)}
+          disabled={togglingId === trader.id || refreshing}
+        >
+          {togglingId === trader.id ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : active ? (
+            <XCircle aria-hidden="true" />
+          ) : (
+            <CheckCircle2 aria-hidden="true" />
+          )}
+          {active ? "إلغاء التفعيل" : "تفعيل"}
+        </Button>
+        {withDetails ? (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/dashboard/traders/${trader.id}`}>التفاصيل</Link>
+          </Button>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            إدارة التجار
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            إدارة جميع التجار على المنصة
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/dashboard/traders/new">
-            <Plus className="me-2 h-4 w-4" />
-            إنشاء التاجر
-          </Link>
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="التجار"
+        description="حسابات الموردين ومصانع الكبائن على المنصة. يُنشئ المسؤول هذه الحسابات فقط."
+        actions={
+          <Button variant="electric" asChild>
+            <Link href="/dashboard/traders/new">
+              <Plus aria-hidden="true" />
+              تاجر جديد
+            </Link>
+          </Button>
+        }
+      />
 
-      {/* Filters */}
-      <Card className="border-2 shadow-lg">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-lg">التصفية</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <div className="flex-1 space-y-2">
-              <div className="relative">
-                <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="البحث في التجار..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="ps-9"
-                />
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <label
-                className="text-sm text-muted-foreground"
-                htmlFor="verification-filter"
-              >
-                التوثيق:
-              </label>
-              <select
-                id="verification-filter"
-                value={verificationFilter}
-                onChange={(e) => setVerificationFilter(e.target.value)}
-                className="rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="all">الكل</option>
-                <option value="verified">موثّق</option>
-                <option value="unverified">
-                  غير موثّق{unverifiedCount > 0 ? ` (${unverifiedCount})` : ""}
-                </option>
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">عدد الأصناف في الصفحة:</label>
-              <select
-                value={itemsPerPage}
-                onChange={(e) => {
-                  setItemsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-              </select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Results Count */}
-      <div className="text-sm text-muted-foreground">
-        عرض {startIndex + 1}-{Math.min(endIndex, filteredTraders.length)} من{" "}
-        {filteredTraders.length} تجار
-      </div>
-
-      {filteredTraders.length === 0 ? (
-        <Card className="border-2 shadow-lg">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Users className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">لا يوجد تجار</p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <div className="grid gap-4">
-            {paginatedTraders.map((trader) => {
-              const logoUrl = trader.logo || null;
-              return (
-                <Card key={trader.id} className="border-2 hover:shadow-lg transition-all duration-300">
-                  <CardContent className="p-6">
-                    <div className="flex gap-4">
-                      {logoUrl && (
-                        <div className="relative h-16 w-16 rounded-lg overflow-hidden border-2 border-primary/20 flex-shrink-0 bg-muted">
-                          {logoUrl.startsWith("http") || logoUrl.startsWith("/") ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={logoUrl}
-                              alt={trader.companyName}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Image
-                              src={logoUrl}
-                              alt={trader.companyName}
-                              fill
-                              className="object-cover"
-                              unoptimized
-                            />
-                          )}
-                        </div>
-                      )}
-                      <div className="flex-1">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="font-semibold text-lg">{trader.companyName}</h3>
-                            <p className="text-sm text-muted-foreground">
-                              {trader.user?.name} • {trader.user?.email}
-                            </p>
-                            {trader.city && trader.governorate && (
-                              <p className="text-sm text-muted-foreground">
-                                {trader.city}, {trader.governorate}
-                              </p>
-                            )}
-                            <div className="mt-2 flex items-center gap-2 flex-wrap">
-                              <Badge variant={trader.isActive !== false ? "default" : "secondary"}>
-                                {trader.isActive !== false ? "نشط" : "غير نشط"}
-                              </Badge>
-                              {((trader as any).isCabinManufacturer ||
-                                (trader as any).user?.role === "CABIN_MANUFACTURER") && (
-                                <Badge variant="outline" className="bg-info-soft">
-                                  مصنع كبائن
-                                </Badge>
-                              )}
-                              {trader.isVerified ? (
-                                <Badge variant="outline" className="bg-success-soft">
-                                  موثّق
-                                </Badge>
-                              ) : (
-                                // Stated explicitly, not just omitted: an
-                                // unverified supplier's listings never reach a
-                                // customer, which is easy to miss as an absence.
-                                <Badge
-                                  variant="outline"
-                                  className="bg-amber-50 text-amber-700 border-amber-300"
-                                >
-                                  غير موثّق
-                                </Badge>
-                              )}
-                              {typeof trader.reliabilityScore === "number" && (
-                                <Badge
-                                  variant="outline"
-                                  className={reliabilityBadgeClass(
-                                    trader.reliabilityScore
-                                  )}
-                                >
-                                  الموثوقية: {trader.reliabilityScore}
-                                </Badge>
-                              )}
-                              {trader.creditBlocked && (
-                                <Badge variant="destructive">
-                                  محظور ائتمانيًا
-                                </Badge>
-                              )}
-                              {typeof trader.commissionBalance === "number" && (
-                                <Badge
-                                  variant="outline"
-                                  className={
-                                    trader.commissionBalance > 0
-                                      ? "bg-amber-50 text-amber-700 border-amber-300"
-                                      : "text-muted-foreground"
-                                  }
-                                >
-                                  الرصيد:{" "}
-                                  {trader.commissionBalance.toLocaleString("ar-EG")}{" "}
-                                  ج.م
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex gap-2">
-                            {accruedCommissions[trader.id]?.hasAccrued && (
-                              <Button
-                                variant="default"
-                                size="sm"
-                                onClick={() => handleGenerateInvoice(trader.id)}
-                                disabled={generatingInvoice === trader.id}
-                              >
-                                {generatingInvoice === trader.id ? (
-                                  <>
-                                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                                    جاري الإصدار...
-                                  </>
-                                ) : (
-                                  <>
-                                    <FileText className="me-2 h-4 w-4" />
-                                    إصدار فاتورة ({accruedCommissions[trader.id]?.count})
-                                  </>
-                                )}
-                              </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleToggleStatus(trader.id, trader.isActive !== false)}
-                            >
-                              {trader.isActive !== false ? (
-                                <>
-                                  <XCircle className="me-2 h-4 w-4" />
-                                  إلغاء التفعيل
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle2 className="me-2 h-4 w-4" />
-                                  تفعيل
-                                </>
-                              )}
-                            </Button>
-                            <Button variant="outline" size="sm" asChild>
-                              <Link href={`/dashboard/traders/${trader.id}`}>
-                                عرض التفاصيل
-                              </Link>
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+          <div className="mb-4 flex flex-col gap-3">
+            <FilterTabs
+              value={verificationFilter}
+              onChange={(v) => {
+                setVerificationFilter(v);
+                setCurrentPage(1);
+              }}
+              ariaLabel="تصفية التجار حسب التوثيق"
+              options={[
+                { value: ALL, label: "الكل", count: traders.length },
+                { value: "verified", label: "موثّق", count: verifiedCount },
+                { value: "unverified", label: "غير موثّق", count: unverifiedCount },
+              ]}
+            />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <SearchInput
+                value={search}
+                onChange={(v) => {
+                  setSearch(v);
+                  setCurrentPage(1);
+                }}
+                placeholder="ابحث باسم الشركة أو المالك أو البريد"
+                className="sm:max-w-sm sm:flex-1"
+              />
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => {
+                  setStatusFilter(v);
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 sm:w-[160px]" aria-label="تصفية التجار حسب الحالة">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>كل الحالات</SelectItem>
+                  <SelectItem value="active">نشط</SelectItem>
+                  <SelectItem value="inactive">غير نشط</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-6">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                السابق
-              </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setCurrentPage(pageNum)}
-                      className="min-w-[40px]"
-                    >
-                      {pageNum}
-                    </Button>
-                  );
-                })}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-              >
-                التالي
-              </Button>
-            </div>
-          )}
+          <div
+            aria-busy={refreshing}
+            className={cn("transition-opacity", refreshing && "opacity-60")}
+          >
+            <ResponsiveTable
+              data={paginatedTraders}
+              getRowKey={(t) => t.id}
+              rowHref={(t) => `/dashboard/traders/${t.id}`}
+              empty={
+                traders.length === 0 ? (
+                  <EmptyState
+                    icon={<Store />}
+                    title="لا يوجد تجار بعد"
+                    description="أنشئ حساب المورد أو مصنع الكبائن ليبدأ العمل من بوابة الموردين."
+                    action={
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href="/dashboard/traders/new">
+                          <Plus aria-hidden="true" />
+                          تاجر جديد
+                        </Link>
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<Store />}
+                    title="لا يوجد تجار مطابقون"
+                    description="جرّب تعديل البحث أو اختيار تصفية أخرى."
+                    action={
+                      hasFilters ? (
+                        <Button variant="outline" size="sm" onClick={clearFilters}>
+                          <X aria-hidden="true" />
+                          مسح الفلاتر
+                        </Button>
+                      ) : null
+                    }
+                  />
+                )
+              }
+              renderMobileCard={(t) => (
+                <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    {identity(t)}
+                    <StatusBadge status={accountStatus(t.isActive)} className="shrink-0" />
+                  </div>
+                  {flags(t)}
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground">رصيد العمولات</span>
+                    {balance(t)}
+                  </div>
+                  <div className="border-t border-border pt-3">{actions(t, true)}</div>
+                </div>
+              )}
+              columns={[
+                { key: "trader", header: "التاجر", cell: identity, mobile: "title" },
+                {
+                  key: "status",
+                  header: "الحالة",
+                  cell: (t) => <StatusBadge status={accountStatus(t.isActive)} />,
+                  mobile: "badge",
+                },
+                { key: "flags", header: "النوع والتوثيق", cell: flags },
+                { key: "balance", header: "رصيد العمولات", cell: balance, className: "text-end" },
+                { key: "actions", header: "الإجراءات", cell: (t) => actions(t), mobile: "hidden" },
+              ]}
+            />
+          </div>
+
+          <Pagination
+            className="mt-4"
+            page={page}
+            pageSize={itemsPerPage}
+            total={filteredTraders.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setItemsPerPage(size);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 20, 50]}
+          />
         </>
       )}
     </div>
   );
 }
-
