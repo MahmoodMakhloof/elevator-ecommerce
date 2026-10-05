@@ -1,204 +1,134 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Users, X } from "lucide-react";
+
 import { User } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { arabicLabel } from "@/lib/i18n";
+import { roleVariant } from "@/lib/accounts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Loader2, Search, Users } from "lucide-react";
-import { toast } from "react-hot-toast";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  ResponsiveTable,
+  SearchInput,
+} from "@/components/admin";
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, reload } = useAsync(
+    async () => ((await apiClient.getUsers()) as User[] | null) ?? [],
+    [],
+  );
+  const users = useMemo(() => data ?? [], [data]);
+
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const loadUsers = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getUsers();
-      setUsers(data || []);
-    } catch (error) {
-      console.error("Error loading users:", error);
-      toast.error("تعذر تحميل المستخدمين");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const filteredUsers = useMemo(() => {
-    let filtered = [...users];
-
-    if (search) {
-      const searchLower = search.toLowerCase();
-      filtered = filtered.filter(
-        (u) =>
-          u.name?.toLowerCase().includes(searchLower) ||
-          u.email?.toLowerCase().includes(searchLower) ||
-          (u.phone && u.phone.toLowerCase().includes(searchLower))
-      );
-    }
-
-    return filtered;
+    if (!search) return users;
+    const searchLower = search.toLowerCase();
+    return users.filter(
+      (u) =>
+        u.name?.toLowerCase().includes(searchLower) ||
+        u.email?.toLowerCase().includes(searchLower) ||
+        (u.phone && u.phone.toLowerCase().includes(searchLower)),
+    );
   }, [users, search]);
 
-  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedUsers = filteredUsers.slice(startIndex, endIndex);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / itemsPerPage));
+  const page = Math.min(currentPage, totalPages);
+  const paginatedUsers = filteredUsers.slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          إدارة المستخدمين
-        </h1>
-        <p className="text-muted-foreground text-base md:text-lg mt-2">
-          إدارة جميع المستخدمين على المنصة
-        </p>
-      </div>
+    <div>
+      <PageHeader title="المستخدمون" description="جميع الحسابات على المنصة: العملاء والتجار والمسؤولون" />
 
-      <Card className="border-2 shadow-lg">
-        <CardContent className="p-4">
-          <div className="flex gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="البحث في المستخدمين..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="ps-9"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">عدد الأصناف في الصفحة:</label>
-              <select
-                value={itemsPerPage}
-                onChange={(e) => {
-                  setItemsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-              </select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="text-sm text-muted-foreground">
-        عرض {startIndex + 1}-{Math.min(endIndex, filteredUsers.length)} من{" "}
-        {filteredUsers.length} مستخدمون
-      </div>
-
-      {filteredUsers.length === 0 ? (
-        <Card className="border-2 shadow-lg">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Users className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">لا يوجد مستخدمون</p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <div className="grid gap-4">
-            {paginatedUsers.map((user) => (
-              <Card key={user.id} className="border-2 hover:shadow-lg transition-all duration-300">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-semibold text-lg">{user.name}</h3>
-                      <p className="text-sm text-muted-foreground">{user.email}</p>
-                      {user.phone && (
-                        <p className="text-sm text-muted-foreground">{user.phone}</p>
-                      )}
-                      <div className="mt-2">
-                        <Badge variant={user.role === "ADMIN" ? "default" : "secondary"}>
-                          {arabicLabel(user.role)}
-                        </Badge>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/dashboard/users/${user.id}`}>عرض التفاصيل</Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="mb-4">
+            <SearchInput
+              value={search}
+              onChange={(v) => {
+                setSearch(v);
+                setCurrentPage(1);
+              }}
+              placeholder="ابحث بالاسم أو البريد أو الهاتف"
+              className="sm:max-w-sm"
+            />
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-6">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                السابق
-              </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setCurrentPage(pageNum)}
-                      className="min-w-[40px]"
-                    >
-                      {pageNum}
+          <ResponsiveTable
+            data={paginatedUsers}
+            getRowKey={(u) => u.id}
+            rowHref={(u) => `/dashboard/users/${u.id}`}
+            empty={
+              users.length === 0 ? (
+                <EmptyState
+                  icon={<Users />}
+                  title="لا يوجد مستخدمون بعد"
+                  description="ستظهر الحسابات هنا فور تسجيلها."
+                />
+              ) : (
+                <EmptyState
+                  icon={<Users />}
+                  title="لا يوجد مستخدمون مطابقون"
+                  description="جرّب تعديل البحث."
+                  action={
+                    <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                      <X aria-hidden="true" />
+                      مسح البحث
                     </Button>
-                  );
-                })}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-              >
-                التالي
-              </Button>
-            </div>
-          )}
+                  }
+                />
+              )
+            }
+            columns={[
+              { key: "name", header: "الاسم", cell: (u) => u.name, mobile: "title" },
+              {
+                key: "email",
+                header: "البريد الإلكتروني",
+                cell: (u) => <bdi dir="ltr">{u.email}</bdi>,
+                mobile: "subtitle",
+              },
+              {
+                key: "phone",
+                header: "الهاتف",
+                cell: (u) => (u.phone ? <bdi dir="ltr">{u.phone}</bdi> : <span className="text-muted-foreground">—</span>),
+              },
+              {
+                key: "role",
+                header: "الدور",
+                cell: (u) => <Badge variant={roleVariant(u.role)}>{arabicLabel(u.role)}</Badge>,
+                mobile: "badge",
+              },
+            ]}
+          />
+
+          <Pagination
+            className="mt-4"
+            page={page}
+            pageSize={itemsPerPage}
+            total={filteredUsers.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setItemsPerPage(size);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 20, 50]}
+          />
         </>
       )}
     </div>
   );
 }
-

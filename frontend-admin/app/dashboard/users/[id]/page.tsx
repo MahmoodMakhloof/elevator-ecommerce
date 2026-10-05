@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
+import { Loader2, Save, ShieldCheck, User as UserIcon, UserX } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { User, UserRole } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText, arabicLabel } from "@/lib/i18n";
+import { accountStatus } from "@/lib/accounts";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -15,186 +20,178 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, ArrowLeft, CheckCircle2, XCircle, Save } from "lucide-react";
-import { toast } from "react-hot-toast";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  LoadingState,
+  PageHeader,
+  Section,
+  SegmentedControl,
+  StatusBadge,
+} from "@/components/admin";
+
+/** Roles this page can set (unchanged). Other roles (e.g. cabin manufacturer) show but cannot be picked. */
+const SETTABLE_ROLES: UserRole[] = ["ADMIN", "TRADER", "CUSTOMER"];
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "مسؤول النظام",
+  TRADER: "تاجر",
+  CUSTOMER: "عميل",
+};
+
+const BACK = { backHref: "/dashboard/users", backLabel: "المستخدمون" } as const;
 
 export default function UserDetailsPage() {
   const params = useParams();
-  const router = useRouter();
   const id = params.id as string;
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+
+  const { data: user, error, loading, reload } = useAsync(
+    async () => (id ? ((await apiClient.getUser(id)) as User | null) : null),
+    [id],
+  );
+
   const [saving, setSaving] = useState(false);
   const [isActive, setIsActive] = useState<boolean>(false);
   const [role, setRole] = useState<UserRole>("CUSTOMER");
 
+  // Every (re)load resets the editable fields to the saved values.
   useEffect(() => {
-    if (id) {
-      loadUser();
-    }
-  }, [id]);
-
-  const loadUser = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getUser(id);
-      setUser(data);
-      setIsActive(data.isActive ?? true);
-      setRole(data.role);
-    } catch (error) {
-      console.error("Error loading user:", error);
-      toast.error("تعذر تحميل تفاصيل المستخدم");
-      router.push("/dashboard/users");
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (!user) return;
+    setIsActive(user.isActive ?? true);
+    setRole(user.role);
+  }, [user]);
 
   const handleUpdateUser = async () => {
-    if (!user) return;
+    if (!user || saving) return;
     setSaving(true);
     try {
-      await apiClient.updateUser(user.id, {
-        isActive,
-        role,
-      });
+      await apiClient.updateUser(user.id, { isActive, role });
       toast.success("تم تحديث المستخدم بنجاح");
-      loadUser();
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "تعذر تحديث المستخدم";
-      toast.error(message);
+      await reload();
+    } catch (e) {
+      toast.error(`تعذّر تحديث المستخدم: ${apiErrorText(e)}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleToggleActive = () => {
-    setIsActive(!isActive);
-  };
-
-  if (loading) {
+  if (loading && !user) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        <PageHeader title="تفاصيل المستخدم" {...BACK} />
+        <LoadingState variant="detail" />
+      </div>
+    );
+  }
+
+  if (error && !user) {
+    return (
+      <div>
+        <PageHeader title="تفاصيل المستخدم" {...BACK} />
+        <ErrorState error={error} title="تعذّر تحميل تفاصيل المستخدم" onRetry={reload} />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg">المستخدم غير موجود</p>
-        <Button asChild className="mt-4">
-          <Link href="/dashboard/users">العودة إلى المستخدمين</Link>
-        </Button>
+      <div>
+        <PageHeader title="تفاصيل المستخدم" {...BACK} />
+        <EmptyState
+          icon={<UserX />}
+          title="المستخدم غير موجود"
+          description="ربما حُذف الحساب أو أن الرابط غير صحيح."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/dashboard/users">العودة إلى المستخدمين</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/users">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            {user.name}
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            تفاصيل المستخدم
-          </p>
-        </div>
-      </div>
+  const dirty = isActive !== (user.isActive ?? true) || role !== user.role;
 
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>بيانات المستخدم</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <p className="text-sm text-muted-foreground">الاسم</p>
-            <p className="font-medium">{user.name}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
-            <p className="font-medium">{user.email}</p>
-          </div>
-          {user.phone && (
-            <div>
-              <p className="text-sm text-muted-foreground">الهاتف</p>
-              <p className="font-medium">{user.phone}</p>
+  return (
+    <div>
+      <PageHeader
+        title={user.name}
+        description="تفاصيل المستخدم"
+        meta={<StatusBadge status={accountStatus(user.isActive ?? true)} />}
+        {...BACK}
+      />
+
+      <div className="grid max-w-4xl gap-6 lg:grid-cols-2">
+        <Section title="بيانات المستخدم" icon={<UserIcon />}>
+          <InfoList>
+            <InfoRow label="الاسم" value={user.name} />
+            <InfoRow label="البريد الإلكتروني" value={user.email} ltr copyable />
+            {user.phone ? <InfoRow label="الهاتف" value={user.phone} ltr copyable /> : null}
+            <InfoRow label="تاريخ الإنشاء" value={<DateText value={user.createdAt} withTime />} />
+          </InfoList>
+        </Section>
+
+        <Section title="الدور والحالة" icon={<ShieldCheck />}>
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="user-role">الدور</Label>
+              <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
+                <SelectTrigger id="user-role" className="w-full sm:w-[200px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {!SETTABLE_ROLES.includes(role) ? (
+                    <SelectItem value={role} disabled>
+                      {arabicLabel(role)}
+                    </SelectItem>
+                  ) : null}
+                  {SETTABLE_ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          )}
-          <div>
-            <p className="text-sm text-muted-foreground mb-2">الدور</p>
-            <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ADMIN">مسؤول النظام</SelectItem>
-                <SelectItem value="TRADER">تاجر</SelectItem>
-                <SelectItem value="CUSTOMER">عميل</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground mb-2">الحالة</p>
-            <div className="flex items-center gap-3">
-              <Button
-                variant={isActive ? "default" : "outline"}
-                size="sm"
-                onClick={handleToggleActive}
-                className="flex items-center gap-2"
-              >
-                {isActive ? (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    نشط
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="h-4 w-4" />
-                    غير نشط
-                  </>
-                )}
-              </Button>
-              <Badge variant={isActive ? "default" : "secondary"}>
-                {isActive ? "نشط" : "غير نشط"}
-              </Badge>
+
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-foreground" id="user-status-label">
+                الحالة
+              </span>
+              <SegmentedControl
+                value={isActive ? "active" : "inactive"}
+                onChange={(v) => setIsActive(v === "active")}
+                ariaLabel="حالة الحساب"
+                options={[
+                  { value: "active", label: "نشط" },
+                  { value: "inactive", label: "غير نشط" },
+                ]}
+              />
             </div>
+
+            {dirty ? (
+              <div className="border-t border-border pt-4">
+                <Button onClick={() => void handleUpdateUser()} disabled={saving} className="w-full">
+                  {saving ? (
+                    <>
+                      <Loader2 className="animate-spin" aria-hidden="true" />
+                      جارٍ الحفظ…
+                    </>
+                  ) : (
+                    <>
+                      <Save aria-hidden="true" />
+                      حفظ التغييرات
+                    </>
+                  )}
+                </Button>
+              </div>
+            ) : null}
           </div>
-          <div>
-            <p className="text-sm text-muted-foreground">تاريخ الإنشاء</p>
-            <p className="font-medium">{new Date(user.createdAt).toLocaleString("ar-EG")}</p>
-          </div>
-          {(isActive !== (user.isActive ?? true) || role !== user.role) && (
-            <div className="pt-4 border-t">
-              <Button
-                onClick={handleUpdateUser}
-                disabled={saving}
-                className="w-full"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                    جارٍ الحفظ...
-                  </>
-                ) : (
-                  <>
-                    <Save className="me-2 h-4 w-4" />
-                    حفظ التغييرات
-                  </>
-                )}
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        </Section>
+      </div>
     </div>
   );
 }
-
