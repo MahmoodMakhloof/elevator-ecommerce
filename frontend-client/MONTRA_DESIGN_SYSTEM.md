@@ -97,7 +97,7 @@ Also available: `Input`, `Select`, `Textarea`, `Checkbox`, `Dialog`, `Tabs`, `Al
 ## 8. Navigation & IA
 - **Never hardcode nav links in pages.** Single sources: `lib/navigation/site-nav.ts` (`MAIN_NAV`, `PRIMARY_CTA`, `INTENT_TILES`, `UTILITY_LINKS`, `FOOTER_COLUMNS`, `FOOTER_TAGLINE`; bilingual `L = {ar,en}` + `pick(l, locale)`) and `lib/navigation/account-nav.ts` (`ACCOUNT_NAV`, `activeAccountItem`, `shouldShowAccountShell`).
 - Header: 6 intent groups (قطع الغيار · تركيب مصعد · الصيانة · استوديو الكبائن · للشركات والمقاولين · المعرفة) + the single electric CTA "احجز معاينة" → `/services/book`. Cross-links to other pages use these constants.
-- Account: `app/(account)/layout.tsx` wraps account routes in `components/account/AccountShell.tsx` (sidebar on desktop; back arrow + tab strip on mobile). URLs unchanged. Pages inside the shell render only their content: no own sidebar, no outer `container` padding games. Print/invoice pages stay outside the group.
+- Account: `app/(account)/layout.tsx` wraps account routes in `components/account/AccountShell.tsx` (sidebar on desktop; back arrow + tab strip on mobile). URLs unchanged. Pages inside the shell render only their content: no own sidebar, no outer `container` padding games. Print/invoice pages stay outside the group. Routes that render **bare** (no shell, focused flows/print): `/projects/new`, `/returns/new/*`, `/support/new`, `*/invoice`, `*/print`.
 - To add an account page: add it to `ACCOUNT_NAV` (or as a `tabs` entry); don't edit the shell.
 
 ## 9. Media

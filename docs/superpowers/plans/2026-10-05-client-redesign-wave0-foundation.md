@@ -45,7 +45,7 @@ frontend-client/
   app/(account)/{orders,cabin-orders,project-orders,projects,returns,service-requests,
                  maintenance,wallet,rewards,favorites,support,profile}/   MOVE (git mv)
   app/help/page.tsx                       CREATE  public help center
-  app/design-cabin/review/page.tsx        MODIFY  permanentRedirect('/studio')
+  app/design-cabin/review/page.tsx        MODIFY  ~~permanentRedirect('/studio')~~ SUPERSEDED (controller ruling 2026-10-05): /design-cabin/review stays live — it is the Studio's cabin-order submit step; do NOT redirect. See spec §3.
   components/ui/button.tsx                MODIFY  radius
   components/ui/page-header.tsx           MODIFY  type scale + size="detail"
   components/ui/section-header.tsx        MODIFY  type scale, drop tracking
@@ -1254,7 +1254,7 @@ git commit -m "feat(account): account hub — route group, AccountShell with sid
 
 **Files:** Create `app/help/page.tsx`, `app/help/HelpContent.tsx`; Modify `app/design-cabin/review/page.tsx`
 
-- [ ] **Step 1: Redirect** — replace `app/design-cabin/review/page.tsx` body with:
+~~- [ ] **Step 1: Redirect** — replace `app/design-cabin/review/page.tsx` body with:~~ **SUPERSEDED (controller ruling 2026-10-05): /design-cabin/review stays live — it is the Studio's cabin-order submit step; do NOT redirect. See spec §3.**
 ```tsx
 import { permanentRedirect } from "next/navigation";
 /** Legacy cabin-designer review step: the Cabin Studio replaced it. */
