@@ -44,22 +44,22 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
   return (
     <div dir="rtl" className="pb-20">
       <GuideJsonLd guide={guide} />
-      <header className="border-b border-border bg-ink">
+      <header className="border-b border-border bg-navy text-navy-foreground">
         <div className="container mx-auto grid max-w-6xl items-center gap-7 px-5 py-8 md:grid-cols-[1fr_230px] md:py-12 lg:px-8">
           <div>
             <nav
               aria-label="مسار التنقل"
-              className="mb-7 flex items-center gap-1 text-xs text-muted-foreground"
+              className="mb-7 flex items-center gap-1 text-xs text-navy-foreground/75"
             >
               <Link href="/">الرئيسية</Link>
               <ChevronLeft className="size-3" />
-              <Link href="/guides" className="text-primary">
+              <Link href="/guides" className="text-electric">
                 دليل الصيانة
               </Link>
               <ChevronLeft className="size-3" />
               <span>{CATEGORIES[guide.category]}</span>
             </nav>
-            <p className="mb-3 text-sm font-semibold text-primary">
+            <p className="mb-3 text-sm font-semibold text-electric">
               {CATEGORIES[guide.category]}
             </p>
             <h1 className="text-3xl font-bold leading-[1.5] md:text-4xl">
@@ -69,13 +69,13 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
               {guide.summaryAr.map((p) => (
                 <p
                   key={p}
-                  className="text-base leading-8 text-muted-foreground"
+                  className="text-base leading-8 text-navy-foreground/75"
                 >
                   {p}
                 </p>
               ))}
             </div>
-            <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted-foreground">
+            <div className="mt-5 flex flex-wrap gap-4 text-xs text-navy-foreground/75">
               <span>{minutes.toLocaleString('ar-EG')} دقائق قراءة</span>
               <span>
                 تحديث المحتوى:{' '}
@@ -93,7 +93,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
               </span>
               <a
                 href="#guide-sources"
-                className="text-primary underline underline-offset-4"
+                className="text-electric underline underline-offset-4"
               >
                 {guide.sources.length.toLocaleString('ar-EG')} مراجع ونطاق
                 استخدامها
@@ -102,7 +102,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
           </div>
           <GuideLocationMap
             zone={guide.zone}
-            className="mx-auto w-full max-w-[210px] md:max-w-none"
+            className="mx-auto w-full max-w-[210px] md:max-w-none [&_figcaption]:text-navy-foreground/75"
           />
         </div>
       </header>

@@ -262,7 +262,7 @@ export function CategoriesMenu({ label: labelProp, triggerClassName, extraLinks 
                 {text}
               </Link>
             ))}
-            <Link href="/support" className="ms-auto text-muted-foreground hover:text-foreground" onClick={close}>
+            <Link href="/help" className="ms-auto text-muted-foreground hover:text-foreground" onClick={close}>
               {ar ? "مش لاقي القطعة؟ كلّمنا ونوفّرها لك" : "Can't find a part? Ask us and we'll source it"}
             </Link>
           </div>
