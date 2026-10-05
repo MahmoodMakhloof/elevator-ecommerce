@@ -57,3 +57,8 @@ export function formatSignedPercent(points: number | null | undefined): string {
   const n = Math.round(Number(points));
   return `${n > 0 ? "+" : n < 0 ? "-" : ""}${formatNumber(Math.abs(n))}٪`;
 }
+
+/** Percent points ("١٢٫٥٪"), up to `maxDecimals` decimals (default 2), Arabic digits. */
+export function formatPercent(points: number | null | undefined, maxDecimals = 2): string {
+  return `${new Intl.NumberFormat(ADMIN_LOCALE, { maximumFractionDigits: maxDecimals }).format(toNumber(points))}٪`;
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatMoney, formatNumber, formatDateText, formatRelativeTime, formatSignedPercent } from "../format";
+import { formatMoney, formatNumber, formatDateText, formatRelativeTime, formatSignedPercent, formatPercent } from "../format";
 
 test("money is whole EGP in Arabic digits and accepts Decimal strings", () => {
   const s = formatMoney("1575.40");
@@ -33,4 +33,12 @@ test("signed percent keeps the sign, rounds to whole points and shows a dash whe
   assert.equal(formatSignedPercent(0), "٠٪");
   assert.equal(formatSignedPercent(null), "—");
   assert.equal(formatSignedPercent(undefined), "—");
+});
+
+test("percent keeps up to two decimals by default and drops trailing zeros", () => {
+  assert.equal(formatPercent(12.5), "١٢٫٥٪");
+  assert.equal(formatPercent(12.345), "١٢٫٣٥٪");
+  assert.equal(formatPercent(0), "٠٪");
+  assert.equal(formatPercent(null), "٠٪");
+  assert.equal(formatPercent(33.333, 0), "٣٣٪");
 });
