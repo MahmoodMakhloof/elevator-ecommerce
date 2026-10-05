@@ -296,4 +296,37 @@ describe('Deferred shipping (e2e)', () => {
       next: Number(after.deliveryFee),
     });
   });
+
+  it('a rescheduled shipment drops its fee and voids its invoice; the next ship re-prices and revives the same invoice', async () => {
+    const item = await listed();
+    await createListing(prisma, { itemId: item.id, supplierId: otherTrader.traderProfileId!, supplierPrice: 3000, stock: 10 });
+    const { order } = await placeConfirmedOrder(app, customer, admin, [{ itemId: item.id, quantity: 1 }]);
+    const sub = await prisma.subOrder.findFirstOrThrow({ where: { orderId: order.id } });
+    const owner = sub.traderId === trader.traderProfileId ? trader : otherTrader;
+    const replacement = owner === trader ? otherTrader : trader;
+    const adminPost = (path: string, body: object) => http().post(`${P}${path}`).set(auth(admin)).send(body);
+
+    await http().patch(`${P}/sub-orders/${sub.id}/status`).set(auth(owner)).send({ status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    const first = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    await adminPost(`/sub-orders/${sub.id}/delivery-failed`, { reason: 'OTHER', notes: 'العنوان مش واضح' }).expect(201);
+    await adminPost(`/sub-orders/${sub.id}/reschedule`, { notes: 'بكرة' }).expect(201);
+
+    const rescheduled = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(rescheduled.status).toBe('ASSIGNED');
+    expect(rescheduled.deliveryFee).toBeNull();
+    expect(rescheduled.deliveryFeeSetAt).toBeNull();
+    expect(rescheduled.deliveryFeeOverriddenAt).toBeNull();
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('CANCELLED');
+
+    await adminPost(`/sub-orders/${sub.id}/reassign`, { traderId: replacement.traderProfileId, reason: 'تاجر أقرب' }).expect(201);
+    await http().patch(`${P}/sub-orders/${sub.id}/status`).set(auth(replacement)).send({ status: 'SHIPPED', shippingClass: 'LARGE' }).expect(200);
+
+    const reshipped = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(reshipped.shippingClass).toBe('LARGE');
+    const invs = await prisma.invoice.findMany({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(invs).toHaveLength(1);
+    expect(invs[0].invoiceNumber).toBe(first.invoiceNumber);
+    expect(invs[0].status).toBe('ISSUED');
+    expect(Number(invs[0].total)).toBe(Number(reshipped.deliveryFee));
+  });
 });

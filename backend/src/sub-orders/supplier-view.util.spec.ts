@@ -226,6 +226,24 @@ describe('computeSupplierView — shipping fee', () => {
     expect(v.deliveryFee).toBe(150);
   });
 
+  it('a CANCELLED sub-order never asks the courier for its shipping fee', () => {
+    const v = computeSupplierView({
+      subOrder: { total: 1000, shippingCost: 0, internalPrice: 800, deliveryFee: 228, status: 'CANCELLED' },
+      order,
+    });
+    expect(v.amountToCollectFromCustomer).toBe(0);
+    expect(v.deliveryFee).toBe(0);
+  });
+
+  it('a live (SHIPPED) sub-order with a status still collects its fee', () => {
+    const v = computeSupplierView({
+      subOrder: { total: 1000, shippingCost: 0, internalPrice: 800, deliveryFee: 228, status: 'SHIPPED' },
+      order,
+    });
+    expect(v.amountToCollectFromCustomer).toBe(228);
+    expect(v.deliveryFee).toBe(228);
+  });
+
   it('no fee yet → nothing extra', () => {
     const v = computeSupplierView({ subOrder: { total: 1000, shippingCost: 0, internalPrice: 800 }, order });
     expect(v.amountToCollectFromCustomer).toBe(0);

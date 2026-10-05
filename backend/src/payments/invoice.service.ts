@@ -136,6 +136,7 @@ export class InvoiceService {
       select: {
         id: true,
         deliveryFee: true,
+        status: true,
         order: {
           select: {
             orderNumber: true,
@@ -163,6 +164,27 @@ export class InvoiceService {
     });
     if (existing) {
       const fresh = buildShippingInvoiceData(input, existing.invoiceNumber);
+      // A shipment pulled back (reschedule/reassign) voided its invoice; the
+      // unique (subOrderId, invoiceType) key means the re-ship reuses that row.
+      // Guarded on CANCELLED so a concurrent revive or settlement wins cleanly.
+      if (existing.status === "CANCELLED" && subOrder.status === "SHIPPED") {
+        const revived = await this.prisma.invoice.updateMany({
+          where: { id: existing.id, status: "CANCELLED" },
+          data: {
+            status: "ISSUED",
+            paidAt: null,
+            issuedAt: new Date(),
+            subtotal: fresh.subtotal,
+            vatAmount: fresh.vatAmount,
+            total: fresh.total,
+            items: fresh.items as unknown as Prisma.InputJsonValue,
+          },
+        });
+        if (revived.count === 0) {
+          throw new BadRequestException("Shipping invoice changed; try again");
+        }
+        return this.prisma.invoice.findUniqueOrThrow({ where: { id: existing.id } });
+      }
       if (toDecimal(existing.total).equals(fresh.total)) return existing;
       if (existing.status !== "ISSUED") {
         throw new BadRequestException("Shipping invoice is already settled");

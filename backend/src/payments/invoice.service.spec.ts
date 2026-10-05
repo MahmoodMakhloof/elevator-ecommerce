@@ -188,9 +188,10 @@ describe('InvoiceService', () => {
     });
   });
   describe('upsertShippingInvoice', () => {
-    const sub = (deliveryFee: number | null) => ({
+    const sub = (deliveryFee: number | null, status = 'SHIPPED') => ({
       id: 'so-1',
       deliveryFee,
+      status,
       order: {
         orderNumber: 'ORD-1',
         userId: 'u-1',
@@ -234,6 +235,35 @@ describe('InvoiceService', () => {
       expect(data.total).toBe(300);
       expect(data.subtotal + data.vatAmount).toBeCloseTo(300, 2);
       expect(prisma.invoice.update).not.toHaveBeenCalled();
+    });
+
+    it('revives a CANCELLED invoice to ISSUED at the new fee when the shipment is re-shipped', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(400, 'SHIPPED'));
+      prisma.invoice.findUnique.mockResolvedValue({ id: 'inv', invoiceNumber: 'INV-1', total: 228, status: 'CANCELLED' });
+      prisma.invoice.updateMany.mockResolvedValue({ count: 1 });
+      const revived = { id: 'inv', total: 400, status: 'ISSUED' };
+      prisma.invoice.findUniqueOrThrow.mockResolvedValue(revived);
+      await expect(service.upsertShippingInvoice('so-1')).resolves.toBe(revived);
+      const { where, data } = prisma.invoice.updateMany.mock.calls[0][0];
+      expect(where).toEqual({ id: 'inv', status: 'CANCELLED' });
+      expect(data).toMatchObject({ status: 'ISSUED', total: 400, paidAt: null });
+    });
+
+    it('revives a CANCELLED invoice even when the re-shipped fee equals the old one', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(228, 'SHIPPED'));
+      prisma.invoice.findUnique.mockResolvedValue({ id: 'inv', invoiceNumber: 'INV-1', total: 228, status: 'CANCELLED' });
+      prisma.invoice.updateMany.mockResolvedValue({ count: 1 });
+      prisma.invoice.findUniqueOrThrow.mockResolvedValue({ id: 'inv', total: 228, status: 'ISSUED' });
+      await service.upsertShippingInvoice('so-1');
+      expect(prisma.invoice.updateMany.mock.calls[0][0].data.status).toBe('ISSUED');
+    });
+
+    it('leaves a CANCELLED invoice alone while the shipment is not on the road', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(228, 'CANCELLED'));
+      const existing = { id: 'inv', invoiceNumber: 'INV-1', total: 228, status: 'CANCELLED' };
+      prisma.invoice.findUnique.mockResolvedValue(existing);
+      await expect(service.upsertShippingInvoice('so-1')).resolves.toBe(existing);
+      expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
     });
 
     it('refuses to re-price when the invoice was settled between the read and the write', async () => {

@@ -26,6 +26,8 @@ export interface SupplierViewInput {
     internalPrice: DecimalLike | null | undefined;
     /** Supplier-collected shipping fee; never in the deposit maths. */
     deliveryFee?: DecimalLike | null;
+    /** Sub-order status: a CANCELLED shipment's fee is never collected. */
+    status?: string | null;
   };
   order: Pick<OrderPaymentFields, "paymentMethod" | "paymentStatus" | "depositAmount"> & {
     /** Customer-facing order total (items + shipping, after discounts). */
@@ -102,7 +104,9 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
         depositStatus: order.depositStatus,
       }));
 
-  const deliveryFee = dec(subOrder.deliveryFee);
+  // A cancelled shipment never reaches the door, so its fee is not collected.
+  const deliveryFee =
+    subOrder.status === "CANCELLED" ? toDecimal(0) : dec(subOrder.deliveryFee);
   const toCollect = (fullyPrepaid
     ? toDecimal(0)
     : Decimal.max(customerTotal.minus(depositShare), 0)

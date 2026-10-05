@@ -302,6 +302,13 @@ describe("Shipping finalization", () => {
       expect(notifications.create).toHaveBeenCalledTimes(1);
     });
 
+    it("does not re-notify the customer when a re-pick leaves the fee unchanged", async () => {
+      shipped({ deliveryFee: toDecimal(500), shippingClass: "LARGE" });
+      await service.repickDeliveryFee("sub", "trader", "MEDIUM", "trader-user");
+      expect(invoices.upsertShippingInvoice).toHaveBeenCalledWith("sub");
+      expect(notifications.create).not.toHaveBeenCalled();
+    });
+
     it("an admin override stamps deliveryFeeOverriddenAt", async () => {
       shipped();
       await service.overrideDeliveryFee("sub", "admin", 350, "dispute");
@@ -309,6 +316,13 @@ describe("Shipping finalization", () => {
       expect(data.deliveryFee).toBe(350);
       expect(data.deliveryFeeOverriddenAt).toBeInstanceOf(Date);
       expect(notifications.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not re-notify the customer when an override keeps the same fee", async () => {
+      shipped();
+      await service.overrideDeliveryFee("sub", "admin", 200, "confirm");
+      expect(invoices.upsertShippingInvoice).toHaveBeenCalledWith("sub");
+      expect(notifications.create).not.toHaveBeenCalled();
     });
   });
 });

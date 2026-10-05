@@ -339,6 +339,16 @@ export class SubOrdersService {
 
   // ─────────────────────────── admin controls ───────────────────────────
 
+  /**
+   * A shipment pulled back off the road (rescheduled or withdrawn) has no
+   * price any more: the next ship re-prices it from scratch.
+   */
+  private static readonly CLEARED_DELIVERY_FEE = {
+    deliveryFee: null,
+    deliveryFeeSetAt: null,
+    deliveryFeeOverriddenAt: null,
+  } as const;
+
   /** Assignments an admin may withdraw: the trader has not shipped yet. */
   private static readonly WITHDRAWABLE_STATUSES: SubOrderStatus[] = [
     SubOrderStatus.ASSIGNED,
@@ -399,6 +409,7 @@ export class SubOrdersService {
         traderId: null,
         stockDecremented: false,
         assignedAt: null,
+        ...SubOrdersService.CLEARED_DELIVERY_FEE,
       },
     });
 
@@ -467,6 +478,7 @@ export class SubOrdersService {
     const withdrawn = await this.prisma.$transaction((tx) =>
       this.withdrawAssignmentInTx(tx, subOrderId, reason)
     );
+    await this.cancelShippingInvoiceSafely(subOrderId);
     await this.afterWithdrawal(subOrderId, adminId, reason, withdrawn);
     try {
       await this.updateOrderStatusBasedOnSubOrders(withdrawn.orderId);
@@ -498,6 +510,7 @@ export class SubOrdersService {
       withdrawn = await this.withdrawAssignmentInTx(tx, subOrderId, reason);
       await this.assignSubOrderToTrader(subOrderId, newTraderId, "manual", adminId, tx);
     });
+    await this.cancelShippingInvoiceSafely(subOrderId);
     await this.afterWithdrawal(subOrderId, adminId, reason, withdrawn, newTraderId);
     return { message: "SubOrder reassigned", subOrderId, traderId: newTraderId };
   }
@@ -3108,7 +3121,7 @@ export class SubOrdersService {
     } catch (error) {
       this.logger.error(`Failed to log delivery fee re-pick for SubOrder ${subOrderId}:`, error);
     }
-    await this.afterDeliveryFeeChanged(subOrderId);
+    await this.afterDeliveryFeeChanged(subOrderId, { notify: previous !== next });
     return { shippingClass: fee.shippingClass, deliveryFee: next };
   }
 
@@ -3138,19 +3151,22 @@ export class SubOrdersService {
     } catch (error) {
       this.logger.error(`Failed to log delivery fee override for SubOrder ${subOrderId}:`, error);
     }
-    await this.afterDeliveryFeeChanged(subOrderId);
+    await this.afterDeliveryFeeChanged(subOrderId, { notify: previous !== fee.toNumber() });
     return { deliveryFee: fee.toNumber() };
   }
 
-  /** Issue/refresh the shipping invoice, then tell the customer. Never fails the caller. */
-  private async afterDeliveryFeeChanged(subOrderId: string): Promise<void> {
+  /**
+   * Issue/refresh the shipping invoice, then tell the customer — unless the
+   * fee did not actually change (`notify: false`). Never fails the caller.
+   */
+  private async afterDeliveryFeeChanged(subOrderId: string, opts: { notify: boolean } = { notify: true }): Promise<void> {
     let invoiceId: string | null = null;
     try {
       invoiceId = (await this.invoiceService.upsertShippingInvoice(subOrderId)).id;
     } catch (error) {
       this.logger.error(`Shipping invoice failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
     }
-    await this.notifyDeliveryFee(subOrderId, invoiceId);
+    if (opts.notify) await this.notifyDeliveryFee(subOrderId, invoiceId);
   }
 
   /**
@@ -3715,6 +3731,8 @@ export class SubOrdersService {
           status: SubOrderStatus.ASSIGNED,
           assignedAt: new Date(),
           // Keep traderId - same trader can retry, or admin can reassign manually
+          // Back off the road: the next ship re-prices the shipment.
+          ...SubOrdersService.CLEARED_DELIVERY_FEE,
         },
         include: {
           order: {
@@ -3732,6 +3750,9 @@ export class SubOrdersService {
 
       return assigned;
     });
+
+    // The failed shipment's unpaid invoice is void; re-shipping revives it.
+    await this.cancelShippingInvoiceSafely(subOrderId);
 
     // Log activity
     try {
