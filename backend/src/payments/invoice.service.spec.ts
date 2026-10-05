@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, ForbiddenException } from '@nestjs/common';
+import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InvoiceService } from './invoice.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,7 +23,7 @@ describe('InvoiceService', () => {
   let prisma: MockPrisma;
 
   beforeEach(async () => {
-    prisma = createMockPrisma(['invoice', 'traderProfile', 'order']);
+    prisma = createMockPrisma(['invoice', 'traderProfile', 'order', 'subOrder']);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         InvoiceService,
@@ -184,6 +184,59 @@ describe('InvoiceService', () => {
       const result = await service.listInvoices('whoever', 'MYSTERY' as any);
       expect(result).toEqual([]);
       expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+    });
+  });
+  describe('upsertShippingInvoice', () => {
+    const sub = (deliveryFee: number | null) => ({
+      id: 'so-1',
+      deliveryFee,
+      order: {
+        orderNumber: 'ORD-1',
+        userId: 'u-1',
+        shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' },
+        user: { id: 'u-1', name: 'Buyer', email: 'b@x.com', phone: '0100' },
+      },
+    });
+
+    it('creates an ISSUED SHIPPING invoice linked by sub-order', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(228));
+      prisma.invoice.findUnique.mockResolvedValue(null);
+      prisma.invoice.findFirst.mockResolvedValue(null);
+      prisma.invoice.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'inv', ...data }));
+      const inv: any = await service.upsertShippingInvoice('so-1');
+      expect(inv).toMatchObject({ invoiceType: 'SHIPPING', subOrderId: 'so-1', orderId: null, total: 228, status: 'ISSUED' });
+    });
+
+    it('refuses when no fee is set yet', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(null));
+      await expect(service.upsertShippingInvoice('so-1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('returns the existing invoice untouched when the fee is unchanged', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(228));
+      const existing = { id: 'inv', invoiceNumber: 'INV-1', total: 228, status: 'PAID' };
+      prisma.invoice.findUnique.mockResolvedValue(existing);
+      await expect(service.upsertShippingInvoice('so-1')).resolves.toBe(existing);
+      expect(prisma.invoice.update).not.toHaveBeenCalled();
+      expect(prisma.invoice.create).not.toHaveBeenCalled();
+    });
+
+    it('re-prices an unpaid invoice in place', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(300));
+      prisma.invoice.findUnique.mockResolvedValue({ id: 'inv', invoiceNumber: 'INV-1', total: 228, status: 'ISSUED' });
+      prisma.invoice.update.mockResolvedValue({ id: 'inv' });
+      await service.upsertShippingInvoice('so-1');
+      const { where, data } = prisma.invoice.update.mock.calls[0][0];
+      expect(where).toEqual({ id: 'inv' });
+      expect(data.total).toBe(300);
+      expect(data.subtotal + data.vatAmount).toBeCloseTo(300, 2);
+    });
+
+    it('refuses to re-price a settled invoice', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue(sub(300));
+      prisma.invoice.findUnique.mockResolvedValue({ id: 'inv', invoiceNumber: 'INV-1', total: 228, status: 'PAID' });
+      await expect(service.upsertShippingInvoice('so-1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.invoice.update).not.toHaveBeenCalled();
     });
   });
 });

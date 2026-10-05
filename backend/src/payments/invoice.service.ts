@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
@@ -18,7 +19,11 @@ import {
   statusBadge,
 } from "../common/invoice-template";
 import { htmlToPdf } from "../common/pdf.util";
-import { buildClientInvoiceData, OrderForInvoice } from "./invoice-data.util";
+import {
+  buildClientInvoiceData,
+  buildShippingInvoiceData,
+  OrderForInvoice,
+} from "./invoice-data.util";
 import { toDecimal } from "../common/money.util";
 import { MailService } from "../common/mail/mail.service";
 import {
@@ -118,6 +123,83 @@ export class InvoiceService {
       }
     }
     // Unreachable: loop either returns or throws.
+    throw new Error("Failed to allocate an invoice number");
+  }
+
+  /**
+   * Issue — or re-price in place while still unpaid — the SHIPPING invoice of
+   * one shipment from its current deliveryFee. Idempotent per sub-order.
+   */
+  async upsertShippingInvoice(subOrderId: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: {
+        id: true,
+        deliveryFee: true,
+        order: {
+          select: {
+            orderNumber: true,
+            userId: true,
+            shippingAddress: true,
+            user: { select: InvoiceService.SAFE_USER_SELECT },
+          },
+        },
+      },
+    });
+    if (!subOrder) throw new NotFoundException("SubOrder not found");
+    if (subOrder.deliveryFee == null) throw new BadRequestException("Shipping fee is not set yet");
+
+    const input = {
+      subOrderId,
+      userId: subOrder.order.userId,
+      orderNumber: subOrder.order.orderNumber,
+      deliveryFee: toDecimal(subOrder.deliveryFee).toNumber(),
+      shippingAddress: subOrder.order.shippingAddress,
+      user: subOrder.order.user,
+    };
+
+    const existing = await this.prisma.invoice.findUnique({
+      where: { subOrderId_invoiceType: { subOrderId, invoiceType: "SHIPPING" } },
+    });
+    if (existing) {
+      const fresh = buildShippingInvoiceData(input, existing.invoiceNumber);
+      if (toDecimal(existing.total).equals(fresh.total)) return existing;
+      if (existing.status !== "ISSUED") {
+        throw new BadRequestException("Shipping invoice is already settled");
+      }
+      return this.prisma.invoice.update({
+        where: { id: existing.id },
+        data: {
+          subtotal: fresh.subtotal,
+          vatAmount: fresh.vatAmount,
+          total: fresh.total,
+          items: fresh.items as unknown as Prisma.InputJsonValue,
+        },
+      });
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const data = buildShippingInvoiceData(input, await this.generateInvoiceNumber());
+      try {
+        return await this.prisma.invoice.create({
+          data: data as unknown as Prisma.InvoiceUncheckedCreateInput,
+        });
+      } catch (error) {
+        const target = (error as any)?.meta?.target;
+        const isNumberCollision =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002" &&
+          String(target).includes("invoiceNumber");
+        if (isNumberCollision && attempt < 4) continue;
+        // A concurrent call created the same sub-order's invoice first.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          return this.prisma.invoice.findUniqueOrThrow({
+            where: { subOrderId_invoiceType: { subOrderId, invoiceType: "SHIPPING" } },
+          });
+        }
+        throw error;
+      }
+    }
     throw new Error("Failed to allocate an invoice number");
   }
 
