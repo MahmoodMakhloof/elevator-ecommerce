@@ -1,6 +1,6 @@
 import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
-import { Inter, Tajawal } from "next/font/google";
+import { IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
@@ -20,11 +20,17 @@ import {
   GOOGLE_SITE_VERIFICATION,
 } from "@/lib/analytics/config";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const tajawal = Tajawal({
-  subsets: ["arabic", "latin"],
-  variable: "--font-tajawal",
-  weight: ["400", "500", "700"]
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-arabic",
+  display: "swap",
+});
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-sans",
+  display: "swap",
 });
 
 /**
@@ -43,9 +49,9 @@ const tajawal = Tajawal({
  * convenience, applied before paint by the script in <head> below and kept in
  * sync by I18nProvider.
  */
-const TITLE_AR = "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع";
+const TITLE_AR = "مونترا — تركيب وصيانة المصاعد والكبائن وقطع الغيار في مصر";
 const DESCRIPTION_AR =
-  "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.";
+  "مونترا شركة مصاعد متكاملة: تركيب مصاعد جديدة، عقود صيانة، تصميم كبائن، وقطع غيار أصلية بضمان مكتوب وتوصيل لكل المحافظات.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -130,7 +136,7 @@ export default async function RootLayout({
         />
         <Analytics />
       </head>
-      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
+      <body className={`${plexArabic.variable} ${plexSans.variable} font-sans`}>
         <AnalyticsNoScript />
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>

@@ -43,11 +43,11 @@ export function MontraMark({ className, variant = "duotone" }: MarkProps) {
     >
       <path
         d={MARK_WINGS}
-        className={mono ? "fill-current" : "fill-[#0A7BE8] dark:fill-[#4FA8FF]"}
+        className={mono ? "fill-current" : "fill-primary"}
       />
       <path
         d={MARK_SHAFTS}
-        className={mono ? "fill-current" : "fill-[#0A3F8F] dark:fill-[#1F74DB]"}
+        className={mono ? "fill-current" : "fill-primary-hover"}
       />
     </svg>
   );
