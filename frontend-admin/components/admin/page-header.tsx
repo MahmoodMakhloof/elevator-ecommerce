@@ -21,7 +21,7 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   meta?: React.ReactNode;
 }
 
-/** Top of every portal page. */
+/** Top of every admin page. */
 export function PageHeader({
   title,
   description,

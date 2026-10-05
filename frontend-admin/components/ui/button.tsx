@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
  *   once) | secondary | outline | ghost | link | destructive | success
  * size: sm | default | lg | xl | icon | icon-sm | icon-lg
  *
- * Directional icons inside a button need `rtl:rotate-180`.
+ * Directional icons: LTR-drawn "forward" icons (ArrowRight, ChevronRight) need
+ * `rtl:rotate-180`; ChevronLeft used as RTL "forward" needs `ltr:rotate-180`.
  */
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded text-sm font-semibold transition-[color,background-color,border-color,box-shadow] duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

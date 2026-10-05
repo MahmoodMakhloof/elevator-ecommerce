@@ -1,7 +1,7 @@
 /*
  * Montra admin tokens. Ported 1:1 from frontend-trader/app/globals.css, which
  * is itself ported from frontend-client ("Elevated Premium Industrial").
- * Keep the three copies in sync by hand. Never hardcode hex or palette classes.
+ * Keep the three copies (client → trader → admin) in sync by hand. Never hardcode hex or palette classes.
  */
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -13,9 +13,10 @@
 /* ==========================================================================
    MONTRA ADMIN DASHBOARD — Design Tokens
    Ported 1:1 from frontend-client/app/globals.css ("Elevated Premium
-   Industrial", see frontend-client/MONTRA_DESIGN_SYSTEM.md) so the supplier /
-   factory portal and the storefront read as one product. Keep the two files in
-   sync: change a token there, change it here.
+   Industrial", see frontend-client/MONTRA_DESIGN_SYSTEM.md) via
+   frontend-trader, so the storefront, the supplier / factory portal and the
+   admin read as one product. Keep the three copies (client → trader → admin)
+   in sync: change a token there, change it here.
    All values are HSL channels (no hsl() wrapper) so opacity modifiers work
    (e.g. bg-primary/10). Never hardcode hex / slate-* / blue-* in components.
 

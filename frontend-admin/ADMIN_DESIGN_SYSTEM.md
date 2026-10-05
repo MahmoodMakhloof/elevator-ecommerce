@@ -52,6 +52,7 @@ import { CHART_COLORS, CHART_GRID, CHART_AXIS } from "@/lib/chart-colors";
 
 - A new backend status goes into `STATUS_TONES` (and the Arabic label into `lib/i18n`), never into a page.
 - Overrides exist (`label`, `tone`, `dot` props) for rare cases; prefer fixing the map.
+- When a status means something different on one page only, keep the global map and pass a page-local override: `const ORDER_STATUS_TONES = { CONFIRMED: "info" }` → `<StatusBadge status={s} tone={ORDER_STATUS_TONES[s]} />` (see `app/dashboard/orders/page.tsx`).
 - `getStatusTone(status)`, `TONE_SOFT_CLASSES`, `TONE_TEXT_CLASSES` and `Tone` are re-exported from `@/components/admin` for custom tiles.
 - `<Badge>` (`components/ui`) is for tags that are not backend statuses. Variants: `neutral | primary | success | warning | danger | info | outline` (legacy `default | secondary | destructive` still work).
 
@@ -202,9 +203,11 @@ if (reason === null) return;
 return <>{/* page */}{dialog}</>;
 ```
 
-Options: `title`, `label` (required), `description`, `placeholder`, `defaultValue`, `confirmLabel`, `required`, `multiline`, `inputMode`, `validate(value) => string | null`.
+Options: `title`, `label` (required), `description`, `placeholder`, `defaultValue`, `confirmLabel`, `required`, `requiredMessage` (default "هذا الحقل مطلوب"; prefer "<noun> مطلوب", see GLOSSARY), `multiline`, `inputMode`, `validate(value) => string | null`.
 
-Other kit pieces in `components/ui`: `Button` (variants `default | electric | secondary | outline | ghost | link | destructive | success`; sizes `sm | default | lg | xl | icon | icon-sm | icon-lg`), `Badge`, `Select`, `Input`, `Textarea`, `Dialog`, `AlertDialog`, `Tabs` (switching whole panels), `Tooltip`, `Skeleton`. Directional icons inside a button need `rtl:rotate-180`.
+Other kit pieces in `components/ui`: `Button` (variants `default | electric | secondary | outline | ghost | link | destructive | success`; sizes `sm | default | lg | xl | icon | icon-sm | icon-lg`), `Badge`, `Select`, `Input`, `Textarea`, `Dialog`, `AlertDialog`, `Tabs` (switching whole panels), `Tooltip`, `Skeleton`.
+
+Directional icons (RTL): lucide icons are drawn for LTR. An icon drawn pointing right as "forward" (`ArrowRight`, `ChevronRight`) gets `rtl:rotate-180`; an icon chosen because it already points the RTL "forward" way (`ChevronLeft` as next / breadcrumb separator) gets `ltr:rotate-180`. Pick one per icon, never both.
 
 Toasts use `react-hot-toast` (`toast.success("تم حفظ التغييرات")`, `toast.error(...)`).
 
@@ -219,7 +222,7 @@ Toasts use `react-hot-toast` (`toast.success("تم حفظ التغييرات")`,
 | `ml-* mr-* pl-* pr-* left-* right-* text-left text-right border-l/r` | `ms-* me-* ps-* pe-* start-* end-* text-start text-end border-s/e` |
 | Raw `<select>` | `Select` from `components/ui/select` |
 | Raw `<table>` | `ResponsiveTable` |
-| Raw `<button>` | `Button` (`FilterTabs` for tab rows) |
+| Raw `<button>` | `Button` (`FilterTabs` for tab rows). Exception: custom-styled interactive surfaces inside the shell (`components/shell`, e.g. the topbar search trigger and sidebar group headers) may use `<button type="button">` with token classes and a visible focus ring |
 | Per-page status colour/label maps | `<StatusBadge status=… />` (add the status to `STATUS_TONES`) |
 | Gradient-clip headings (`bg-clip-text text-transparent`) | `PageHeader` |
 | Full-page spinners | `LoadingState` |
@@ -230,7 +233,7 @@ Toasts use `react-hot-toast` (`toast.success("تم حفظ التغييرات")`,
 
 ## 7. Navigation
 
-Add **one entry** to `NAV_ITEMS` in `lib/nav/nav-config.ts`:
+Add **one entry** to `NAV_ITEMS` in `lib/nav/nav-config.ts`. Illustrative example (there is no `stock-moves` page; use your own key, label and path):
 
 ```ts
 page("stock-moves", "حركة المخزون", "/stock/moves", ArrowLeftRight, "catalog", { keywords: ["جرد"] }),

@@ -60,7 +60,7 @@ Sidebar and page titles come from `lib/nav/nav-config.ts`; reuse those labels ve
 | Failure | تعذّر حفظ التغييرات, followed by the reason from `arabicErrorMessage(message, status)` (`@/lib/i18n`) |
 | Load failure | `ErrorState` default: "تعذّر تحميل البيانات" |
 | Empty list | "لا توجد …" plus what will appear here or what to do |
-| Required field | "السبب مطلوب" style: noun + مطلوب |
+| Required field | "السبب مطلوب" style: noun + مطلوب; generic fallback "هذا الحقل مطلوب" only when no noun is available (usePrompt's default — pass `requiredMessage` to name the noun) |
 
 ```tsx
 try {

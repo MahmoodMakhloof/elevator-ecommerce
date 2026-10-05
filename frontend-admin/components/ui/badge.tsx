@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * Legacy aliases kept so old pages compile: default (= primary),
  *   secondary (= neutral), destructive (= danger)
  *
- * For backend statuses use <StatusBadge> (components/portal) — it picks the
+ * For backend statuses use <StatusBadge> (components/admin) — it picks the
  * label and tone for you.
  */
 const badgeVariants = cva(

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * Raised surface: bg-card, hairline border, shadow-sm, rounded-md (12px).
  * Compose: Card > CardHeader (CardTitle, CardDescription, CardAction) >
  * CardContent > CardFooter. Padding is 20px on phones, 24px from sm.
- * For a titled section with actions prefer <Section> from components/portal.
+ * For a titled section with actions prefer <Section> from components/admin.
  */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (

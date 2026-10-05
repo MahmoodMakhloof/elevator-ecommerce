@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /**
  * Data table on tokens. Cells are `text-start` so columns align correctly in
  * RTL. The wrapper scrolls horizontally inside its card — never the page.
- * On phones prefer <ResponsiveTable> (components/portal), which swaps to
+ * On phones prefer <ResponsiveTable> (components/admin), which swaps to
  * stacked cards below md.
  */
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(

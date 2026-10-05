@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 
 /**
  * Low-level alert dialog. For "are you sure?" flows (optionally with a
- * required reason) use <ConfirmDialog> from components/portal instead.
+ * required reason) use <ConfirmDialog> from components/admin instead.
  */
 const AlertDialog = AlertDialogPrimitive.Root;
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
