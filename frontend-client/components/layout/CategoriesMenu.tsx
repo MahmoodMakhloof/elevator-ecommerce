@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, ChevronDown, LayoutGrid, Package, RefreshCw } from "lucide-react";
+import { ArrowRight, ChevronDown, LayoutGrid, Package, RefreshCw, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { categoryPath } from "@/lib/seo/site";
 import type { Category } from "@/lib/types";
@@ -26,7 +26,16 @@ const HOVER_CLOSE_MS = 220;
  * Closes on Escape (focus returns to the trigger), on an outside click,
  * and on navigation.
  */
-export function CategoriesMenu() {
+interface CategoriesMenuProps {
+  /** Trigger text; defaults to "All categories". */
+  label?: string;
+  /** Replaces the default boxed trigger styling (the icon is dropped too). */
+  triggerClassName?: (open: boolean) => string;
+  /** Extra links shown in the panel's footer strip, next to "browse all". */
+  extraLinks?: { href: string; label: string; icon?: LucideIcon }[];
+}
+
+export function CategoriesMenu({ label: labelProp, triggerClassName, extraLinks = [] }: CategoriesMenuProps = {}) {
   const { locale } = useI18n();
   const pathname = usePathname();
   const ar = locale === "ar";
@@ -83,7 +92,7 @@ export function CategoriesMenu() {
   };
 
   const name = (c: Category) => (ar ? c.nameAr || c.name : c.name);
-  const label = ar ? "كل الفئات" : "All categories";
+  const label = labelProp ?? (ar ? "كل الفئات" : "All categories");
 
   return (
     // The panel is positioned against the sticky header (the nearest
@@ -106,14 +115,18 @@ export function CategoriesMenu() {
           void load();
           setOpen((v) => !v);
         }}
-        className={cn(
-          "flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          open
-            ? "border-electric/40 bg-accent text-accent-foreground"
-            : "border-border-strong bg-card text-foreground hover:border-electric/40 hover:bg-accent/60",
-        )}
+        className={
+          triggerClassName
+            ? triggerClassName(open)
+            : cn(
+                "flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                open
+                  ? "border-electric/40 bg-accent text-accent-foreground"
+                  : "border-border-strong bg-card text-foreground hover:border-electric/40 hover:bg-accent/60",
+              )
+        }
       >
-        <LayoutGrid className="h-4 w-4 text-electric" />
+        {!triggerClassName && <LayoutGrid className="h-4 w-4 text-electric" />}
         {label}
         <ChevronDown
           className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200", open && "rotate-180")}
@@ -229,7 +242,7 @@ export function CategoriesMenu() {
         </div>
 
         <div className="border-t border-border bg-surface">
-          <div className="container mx-auto flex items-center justify-between gap-4 px-4 py-3 text-[13px] sm:px-6 lg:px-8">
+          <div className="container mx-auto flex items-center justify-between gap-x-6 gap-y-2 px-4 py-3 text-[13px] sm:px-6 lg:px-8">
             <Link
               href="/categories"
               className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-electric"
@@ -238,7 +251,18 @@ export function CategoriesMenu() {
               {ar ? "عرض كل الفئات" : "Browse all categories"}
               <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Link>
-            <Link href="/support" className="text-muted-foreground hover:text-foreground" onClick={close}>
+            {extraLinks.map(({ href, label: text, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-electric"
+                onClick={close}
+              >
+                {Icon && <Icon className="h-3.5 w-3.5 text-muted-foreground" />}
+                {text}
+              </Link>
+            ))}
+            <Link href="/support" className="ms-auto text-muted-foreground hover:text-foreground" onClick={close}>
               {ar ? "مش لاقي القطعة؟ كلّمنا ونوفّرها لك" : "Can't find a part? Ask us and we'll source it"}
             </Link>
           </div>
