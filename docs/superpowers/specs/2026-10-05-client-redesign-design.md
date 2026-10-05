@@ -42,7 +42,7 @@ Owner brief: **easy, confident, premium, professional** — "a 10-billion compan
 
 | Label | Contents |
 |---|---|
-| قطع الغيار ▾ | photo mega-menu of categories · الماركات `/brands` · أسعار قطع الغيار `/prices` |
+| قطع الغيار ▾ | opens the existing `CategoriesMenu` photo mega menu directly (الماركات `/brands` and أسعار قطع الغيار `/prices` live in its footer strip) — not a dropdown wrapping it |
 | تركيب مصعد ▾ | تركيب مصعد جديد `/services/installation` · حاسبة السعر `/elevator-price-calculator` · مشاريع نفذناها `/projects-gallery` (the `/elevator-price/*` scenario pages are linked from a section on the calculator page — FE-2) |
 | الصيانة ▾ | إصلاح عطل الآن `/services/book?type=REPAIR` · عقود الصيانة الشهرية `/services/maintenance` · أدلة الصيانة `/guides` |
 | استوديو الكبائن | `/studio` (appears once) |
@@ -55,7 +55,7 @@ Rewards leaves the main nav (account + footer).
 - `/services` → real services hub (service-landing template).
 - **New `/help`** (public): FAQ, contact, warranty/returns policy summaries, link to tickets.
 - `/support` = logged-in ticket inbox only.
-- `/design-cabin/review` → 301 `/studio`.
+- `/design-cabin/review` is **not** redirected: it is the Cabin Studio's live order-review/submit step (StudioTopBar `goOrder` → `submitCabinDesign`). It stays; Wave 1 restyles it with the Flow template.
 - No other URL changes. Blog/guides keep URLs.
 
 ### Footer
@@ -176,6 +176,8 @@ overview (large rows, icons, counts) and each page has a back arrow + horizontal
 Detail pages render inside the shell; print/invoice pages stay outside. Header account
 menu: Overview · My orders · My services · Sign out. Overview uses existing endpoints only.
 
+**Wave 0 vs Wave 1:** the Wave 0 overview shows active orders, open service requests, active contracts, wallet and tier. The fields "next maintenance visit", "points", per-row counts on mobile, and project orders in "active orders" are delivered by FE-3 in Wave 1.
+
 ## 8. Delivery (Approach A)
 
 - **Wave 0 — foundation (lead), `feature/redesign-foundation` worktree:** tokens, fonts,
@@ -207,3 +209,11 @@ menu: Overview · My orders · My services · Sign out. Overview uses existing e
   `feature/deferred-shipping`, `feature/seo-brands-catalog`) rebase onto Wave 0 after it
   merges; Wave 0 keeps its diff to shared files minimal to ease that.
 - Other Claude sessions share the main worktree: stage explicit paths only.
+
+## 10. Known follow-ups for Wave 1
+
+- Floating WhatsApp/chat buttons overlap `StickyActionBar` on phones.
+- `AccountShell` `[&_.container]:px-0` is a stopgap; remove it once account pages are restyled.
+- `robots.ts` `/projects` disallow also blocks `/projects-gallery` (prefix match); use `/projects$`-style rules.
+- `CategoriesMenu` "مش لاقي القطعة؟" link should go to `/help`.
+- ~15 pages using `bg-ink` now render navy; nested `text-foreground` children must switch to `text-navy-foreground`.
