@@ -184,6 +184,17 @@ export interface SubOrder {
   status: SubOrderStatus;
   total: number;
   shippingCost: number;
+  /** Set later by Montra, paid to the courier on delivery. Null until priced. */
+  deliveryFee?: number | string | null;
+  deliveryFeeSetAt?: string | null;
+  /** Shipping invoices only (the API filters to SHIPPING). */
+  invoices?: Array<{
+    id: string;
+    invoiceNumber: string;
+    status: string;
+    total: number | string;
+    paidAt: string | null;
+  }>;
   sourceSectionId?: string;
   destinationSectionId?: string;
   assignedAt?: string;

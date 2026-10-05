@@ -22,6 +22,8 @@ interface InvoiceMeta {
   paidAt?: string | null;
   orderId?: string | null;
   order?: { orderNumber?: string | null } | null;
+  invoiceType?: string;
+  subOrder?: { order?: { orderNumber?: string | null } | null } | null;
 }
 
 const STATUS: Record<
@@ -169,7 +171,9 @@ export default function PublicInvoicePage() {
 
   const status = STATUS[(invoice?.status || "").toUpperCase()];
   const issuedAt = invoice?.issuedAt || invoice?.createdAt;
-  const orderNumber = invoice?.order?.orderNumber;
+  const isShipping = invoice?.invoiceType === "SHIPPING";
+  const orderNumber =
+    invoice?.order?.orderNumber ?? invoice?.subOrder?.order?.orderNumber;
   const backHref = invoice?.orderId ? `/orders/${invoice.orderId}` : "/orders";
 
   return (
@@ -195,7 +199,13 @@ export default function PublicInvoicePage() {
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-                  {isAr ? "فاتورة" : "Invoice"}{" "}
+                  {isShipping
+                    ? isAr
+                      ? "فاتورة شحن"
+                      : "Shipping invoice"
+                    : isAr
+                    ? "فاتورة"
+                    : "Invoice"}{" "}
                   <span dir="ltr" className="tabular-nums">
                     {invoiceNumber}
                   </span>
@@ -206,6 +216,13 @@ export default function PublicInvoicePage() {
                   </Badge>
                 )}
               </div>
+              {isShipping && (invoice?.status || "").toUpperCase() === "ISSUED" && (
+                <p className="text-sm text-muted-foreground">
+                  {isAr
+                    ? "تُدفع للمندوب عند الاستلام"
+                    : "Paid to the courier on delivery"}
+                </p>
+              )}
               <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
                 {issuedAt && (
                   <div className="flex gap-1.5">

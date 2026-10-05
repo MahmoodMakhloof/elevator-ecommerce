@@ -161,7 +161,11 @@ export default function OrderDetailsPage() {
   // The API total includes the server shipping estimate, finalized shipment
   // costs and loyalty adjustments. Rebuilding it from sub-orders dropped the
   // fee while assignment was pending and could disagree with the invoice.
-  const shippingTotal = Number(order.shippingCost ?? 0);
+  const knownFees = subOrders
+    .map((so) => so.deliveryFee)
+    .filter((f) => f != null)
+    .map(Number);
+  const shippingDue = knownFees.reduce((a, b) => a + b, 0);
   const loyaltyDiscount = order.loyaltyDiscount ?? 0;
   const grandTotal = Number(order.total);
   // The customer payload strips traderId along with the trader relation
@@ -596,16 +600,32 @@ export default function OrderDetailsPage() {
                               {isAr ? "مصاريف الشحن" : "Shipping"}
                             </span>
                             <span className="tabular-nums text-foreground">
-                              {/* Once it has left the warehouse the fee is final,
-                                  even when it is zero. */}
-                              {(isAssigned && subOrder.shippingCost > 0) ||
-                              ["SHIPPED", "DELIVERED"].includes(
-                                (subOrder.status || "").toUpperCase(),
-                              )
-                                ? formatCurrency(subOrder.shippingCost || 0)
-                                : isAr
-                                ? "تُحسب عند التأكيد"
-                                : "Set on confirmation"}
+                              {(() => {
+                                const fee =
+                                  subOrder.deliveryFee != null
+                                    ? Number(subOrder.deliveryFee)
+                                    : null;
+                                const shipInvoice = subOrder.invoices?.[0];
+                                if (fee == null) {
+                                  return isAr ? "في انتظار التسعير" : "Awaiting pricing";
+                                }
+                                return (
+                                  <span className="flex flex-wrap items-center justify-end gap-x-2">
+                                    <span>
+                                      {formatCurrency(fee)} ·{" "}
+                                      {isAr ? "يُدفع عند الاستلام" : "paid on delivery"}
+                                    </span>
+                                    {shipInvoice && (
+                                      <Link
+                                        href={`/invoice/${shipInvoice.id}`}
+                                        className="text-primary underline-offset-4 hover:underline"
+                                      >
+                                        {isAr ? "فاتورة الشحن" : "Shipping invoice"}
+                                      </Link>
+                                    )}
+                                  </span>
+                                );
+                              })()}
                             </span>
                           </div>
                         </li>
@@ -746,15 +766,11 @@ export default function OrderDetailsPage() {
                   <div className="flex justify-between text-muted-foreground">
                     <span>{isAr ? "الشحن" : "Shipping"}</span>
                     <span className="tabular-nums text-foreground">
-                      {shippingTotal > 0 ? (
-                        formatCurrency(shippingTotal)
-                      ) : hasUnassigned ? (
-                        <span className="text-muted-foreground">
-                          {isAr ? "قيد الحساب" : "Pending"}
-                        </span>
-                      ) : (
-                        formatCurrency(0)
-                      )}
+                      {knownFees.length
+                        ? `${formatCurrency(shippingDue)} — ${isAr ? "يُدفع عند الاستلام" : "paid on delivery"}`
+                        : isAr
+                        ? "يُحدَّد لاحقًا"
+                        : "Set later"}
                     </span>
                   </div>
                   {loyaltyDiscount > 0 && (
@@ -767,7 +783,7 @@ export default function OrderDetailsPage() {
                   )}
                   <div className="flex items-baseline justify-between border-t border-border pt-3">
                     <span className="text-base font-semibold">
-                      {isAr ? "الإجمالي" : "Total"}
+                      {isAr ? "إجمالي المنتجات المدفوع" : "Products total"}
                     </span>
                     <span className="text-xl font-bold tabular-nums text-foreground">
                       {formatCurrency(grandTotal)}
