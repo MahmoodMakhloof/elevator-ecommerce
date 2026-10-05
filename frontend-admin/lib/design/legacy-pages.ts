@@ -6,8 +6,6 @@
  */
 export const LEGACY_PAGES: readonly string[] = [
   // Operations
-  "service-requests/page.tsx",
-  "service-requests/[id]/page.tsx",
   "maintenance/page.tsx",
   "maintenance/[id]/page.tsx",
   "support/page.tsx",

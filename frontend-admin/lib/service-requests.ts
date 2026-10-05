@@ -221,16 +221,16 @@ export const SERVICE_STATUS_META: Record<
   { label: string; tone: StatusTone }
 > = {
   PENDING_PAYMENT: { label: "بانتظار دفع المعاينة", tone: "warning" },
-  RECEIPT_SUBMITTED: { label: "محتاج مراجعة", tone: "info" },
+  RECEIPT_SUBMITTED: { label: "محتاج مراجعة", tone: "warning" },
   PAID: { label: "مدفوع", tone: "info" },
   SCHEDULED: { label: "متحدد ميعاد", tone: "info" },
   INSPECTED: { label: "تمت المعاينة", tone: "info" },
-  QUOTED: { label: "عرض سعر", tone: "warning" },
+  QUOTED: { label: "عرض سعر", tone: "info" },
   ACCEPTED: { label: "بانتظار المقدم", tone: "warning" },
   DECLINED: { label: "مرفوض العرض", tone: "neutral" },
   IN_PROGRESS: { label: "تنفيذ", tone: "info" },
   COMPLETED: { label: "مكتمل", tone: "success" },
-  CANCELLED: { label: "ملغي", tone: "danger" },
+  CANCELLED: { label: "ملغي", tone: "neutral" },
 };
 
 export const SERVICE_DEPOSIT_STATUS_LABELS: Record<ServiceDepositStatus, string> = {
@@ -321,21 +321,6 @@ export interface UpsertCoverageEntry {
   type: ServiceType;
   isEnabled: boolean;
   inspectionFee?: number | null;
-}
-
-export function serviceStatusBadgeClass(tone: StatusTone): string {
-  switch (tone) {
-    case "success":
-      return "bg-green-600 hover:bg-green-700 text-white";
-    case "warning":
-      return "bg-orange-500 hover:bg-orange-600 text-white";
-    case "info":
-      return "bg-blue-600 hover:bg-blue-700 text-white";
-    case "danger":
-      return "bg-red-600 hover:bg-red-700 text-white";
-    default:
-      return "bg-gray-400 hover:bg-gray-500 text-white";
-  }
 }
 
 /**

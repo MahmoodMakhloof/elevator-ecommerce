@@ -1,41 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { ArrowRight, CheckCircle2, Clock3, FileText, Loader2 } from "lucide-react";
+import { CheckCircle2, ClipboardList, Clock3, FileText, Loader2, Wallet } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
 import {
   ADMIN_CANCELLABLE_STATUSES,
   SERVICE_STATUS_META,
   SERVICE_TYPE_LABELS,
   ServiceRequest,
   formatCairoDate,
-  serviceStatusBadgeClass,
 } from "@/lib/service-requests";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 import { RequestSummary } from "@/components/service-requests/RequestSummary";
 import { ReceiptReview } from "@/components/service-requests/ReceiptReview";
 import { ScheduleForm } from "@/components/service-requests/ScheduleForm";
 import { ReportForm } from "@/components/service-requests/ReportForm";
 import { QuoteBuilder } from "@/components/service-requests/QuoteBuilder";
 import { CancelDialog } from "@/components/service-requests/CancelDialog";
-import { formatCurrency } from "@/lib/utils";
 
 function errorMessage(err: unknown, fallback: string): string {
   if (isAxiosError(err)) {
@@ -47,49 +45,60 @@ function errorMessage(err: unknown, fallback: string): string {
 
 export default function ServiceRequestDetailPage() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
-  const [request, setRequest] = useState<ServiceRequest | null>(null);
-  const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
 
-  const load = useCallback(async () => {
-    try {
-      const data = await apiClient.getServiceRequest(params.id);
-      setRequest(data);
-    } catch (err) {
-      toast.error(errorMessage(err, "تعذر تحميل الطلب"));
-      router.push("/dashboard/service-requests");
-    } finally {
-      setLoading(false);
-    }
-  }, [params.id, router]);
+  const {
+    data: request,
+    error,
+    loading,
+    reload,
+  } = useAsync<ServiceRequest>(() => apiClient.getServiceRequest(params.id), [params.id]);
+  const load = async () => {
+    await reload();
+  };
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (error) toast.error(errorMessage(error, "تعذّر تحميل الطلب"));
+  }, [error]);
 
   const handleComplete = async () => {
     if (!request) return;
+    const { confirmed } = await confirm({
+      title: "تأكيد إتمام الطلب",
+      description: "سيتم تسجيل أن الطلب نُفّذ بالكامل. لا يمكن التراجع عن هذا الإجراء.",
+      confirmLabel: "تأكيد",
+      cancelLabel: "تراجع",
+    });
+    if (!confirmed) return;
     setCompleting(true);
     try {
       await apiClient.completeServiceRequest(request.id);
       toast.success("تم تنفيذ الطلب");
       await load();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر إتمام الطلب"));
+      toast.error(errorMessage(err, "تعذّر إتمام الطلب"));
     } finally {
       setCompleting(false);
     }
   };
 
-  if (loading) {
+  if (loading && !request) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        <PageHeader title="تفاصيل طلب الخدمة" backHref="/dashboard/service-requests" backLabel="طلبات الخدمة" />
+        <LoadingState variant="detail" />
       </div>
     );
   }
-  if (!request) return null;
+  if (!request) {
+    return (
+      <div>
+        <PageHeader title="تفاصيل طلب الخدمة" backHref="/dashboard/service-requests" backLabel="طلبات الخدمة" />
+        <ErrorState error={error} onRetry={reload} />
+      </div>
+    );
+  }
 
   const status = request.status;
   const statusMeta = SERVICE_STATUS_META[status];
@@ -121,23 +130,16 @@ export default function ServiceRequestDetailPage() {
     showComplete;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link
-            href="/dashboard/service-requests"
-            className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowRight className="h-4 w-4 rotate-180" /> رجوع لطلبات الخدمة
-          </Link>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">{request.referenceCode}</h1>
-            <Badge className={serviceStatusBadgeClass(statusMeta.tone)}>{statusMeta.label}</Badge>
-          </div>
-          <p className="mt-1 text-muted-foreground">{SERVICE_TYPE_LABELS[request.type]}</p>
-        </div>
-        {canCancel && <CancelDialog requestId={request.id} onCancelled={load} />}
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0 md:mb-0"
+        title={<bdi dir="ltr">{request.referenceCode}</bdi>}
+        description={SERVICE_TYPE_LABELS[request.type]}
+        backHref="/dashboard/service-requests"
+        backLabel="طلبات الخدمة"
+        meta={<StatusBadge status={status} label={statusMeta?.label} tone={statusMeta?.tone} />}
+        actions={canCancel ? <CancelDialog requestId={request.id} onCancelled={load} /> : null}
+      />
 
       {/* App is RTL end-to-end (html dir="rtl"): the action panel is placed
           first in source order so it lands on the right, and the summary
@@ -187,66 +189,36 @@ export default function ServiceRequestDetailPage() {
           )}
 
           {showDepositWaiting && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">المقدم</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <p className="text-2xl font-bold">{formatCurrency(request.depositAmount ?? 0)}</p>
+            <Section title="المقدم" icon={<Wallet />}>
+              <div className="flex flex-col gap-2">
+                <p className="text-2xl font-bold">
+                  <Money amount={request.depositAmount ?? 0} />
+                </p>
                 <p className="text-sm text-muted-foreground">في انتظار إيصال المقدم</p>
-              </CardContent>
-            </Card>
+              </div>
+            </Section>
           )}
 
           {showComplete && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">تنفيذ الطلب</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button disabled={completing}>
-                      {completing ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4" />
-                      )}
-                      تم التنفيذ
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>تأكيد إتمام الطلب</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        سيتم وضع علامة أن الطلب اتنفذ بالكامل. الإجراء ده مفيش رجوع فيه.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>تراجع</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleComplete}>تأكيد</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </CardContent>
-            </Card>
+            <Section title="تنفيذ الطلب" icon={<CheckCircle2 />}>
+              <Button variant="electric" disabled={completing} onClick={() => void handleComplete()}>
+                {completing ? (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 aria-hidden="true" />
+                )}
+                تم التنفيذ
+              </Button>
+            </Section>
           )}
 
           {!hasActivePanel && (
-            <Card>
-              <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
-                <Clock3 className="h-8 w-8" />
-                <p>لا يوجد إجراء متاح حاليًا لهذا الطلب</p>
-              </CardContent>
-            </Card>
+            <EmptyState compact icon={<Clock3 />} title="لا يوجد إجراء متاح حاليًا لهذا الطلب" />
           )}
 
           {showReportRecap && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">تقرير المعاينة</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
+            <Section title="تقرير المعاينة" icon={<ClipboardList />}>
+              <div className="flex flex-col gap-3">
                 <p className="whitespace-pre-line text-sm">{request.reportFindings}</p>
                 {request.inspectedAt && (
                   <p className="text-xs text-muted-foreground">{formatCairoDate(request.inspectedAt)}</p>
@@ -259,89 +231,91 @@ export default function ServiceRequestDetailPage() {
                         <img
                           src={url}
                           alt={`مرفق ${i + 1}`}
-                          className="aspect-square w-full rounded-md border object-cover"
+                          className="aspect-square w-full rounded-md border border-border object-cover"
                         />
                       </a>
                     ))}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </Section>
           )}
 
           {showQuoteRecap && request.quote && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <FileText className="h-4 w-4" /> عرض السعر
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="overflow-x-auto rounded-md border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
-                      <tr>
-                        <th className="px-3 py-2 text-start">البند</th>
-                        <th className="px-3 py-2 text-end">الكمية</th>
-                        <th className="px-3 py-2 text-end">السعر</th>
-                        <th className="px-3 py-2 text-end">الإجمالي</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {request.quote.lines.map((line, i) => (
-                        <tr key={i}>
-                          <td className="px-3 py-2">{line.description}</td>
-                          <td className="px-3 py-2 text-end tabular-nums">{line.quantity}</td>
-                          <td className="px-3 py-2 text-end tabular-nums">{formatCurrency(line.unitPrice)}</td>
-                          <td className="px-3 py-2 text-end tabular-nums">
-                            {formatCurrency(Number(line.lineTotal))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="space-y-1 text-sm">
+            <Section title="عرض السعر" icon={<FileText />}>
+              <div className="flex flex-col gap-3">
+                <ResponsiveTable
+                  data={request.quote.lines.map((line, i) => ({ ...line, key: String(i) }))}
+                  getRowKey={(line) => line.key}
+                  columns={[
+                    { key: "description", header: "البند", cell: (line) => line.description, mobile: "title" },
+                    {
+                      key: "quantity",
+                      header: "الكمية",
+                      cell: (line) => <span className="numeric">{formatNumber(line.quantity)}</span>,
+                      className: "text-end",
+                    },
+                    {
+                      key: "unitPrice",
+                      header: "السعر",
+                      cell: (line) => <Money amount={line.unitPrice} />,
+                      className: "text-end",
+                    },
+                    {
+                      key: "lineTotal",
+                      header: "الإجمالي",
+                      cell: (line) => <Money amount={Number(line.lineTotal)} />,
+                      className: "text-end",
+                    },
+                  ]}
+                />
+                <div className="flex flex-col gap-1 text-sm">
                   <div className="flex justify-between text-muted-foreground">
                     <span>الإجمالي</span>
-                    <span className="tabular-nums">{formatCurrency(request.quote.subtotal)}</span>
+                    <Money amount={request.quote.subtotal} />
                   </div>
-                  <div className="flex justify-between text-green-700">
+                  <div className="flex justify-between text-success">
                     <span>خصم المعاينة</span>
-                    <span className="tabular-nums">−{formatCurrency(request.quote.inspectionCredit)}</span>
+                    <span>
+                      −<Money amount={request.quote.inspectionCredit} />
+                    </span>
                   </div>
-                  <div className="flex justify-between border-t pt-1 text-base font-semibold">
+                  <div className="flex justify-between border-t border-border pt-1 text-base font-semibold">
                     <span>الصافي</span>
-                    <span className="tabular-nums">{formatCurrency(request.quote.total)}</span>
+                    <Money amount={request.quote.total} />
                   </div>
                   <div className="flex justify-between text-muted-foreground">
-                    <span>المقدم ({Math.round(request.quote.depositPercent)}%)</span>
-                    <span className="tabular-nums">{formatCurrency(request.quote.depositAmount)}</span>
+                    <span>المقدم ({formatNumber(Math.round(request.quote.depositPercent))}٪)</span>
+                    <Money amount={request.quote.depositAmount} />
                   </div>
                 </div>
                 {request.quote.notes && (
-                  <p className="whitespace-pre-line rounded-md bg-muted/30 p-3 text-sm">{request.quote.notes}</p>
+                  <p className="whitespace-pre-line rounded-md bg-muted p-3 text-sm">{request.quote.notes}</p>
                 )}
                 {request.quote.acceptedAt && (
-                  <Badge className="bg-green-600 text-white hover:bg-green-700">
+                  <Badge variant="success" className="w-fit">
                     تمت الموافقة {formatCairoDate(request.quote.acceptedAt)}
                   </Badge>
                 )}
                 {request.quote.declinedAt && (
-                  <div className="space-y-1">
-                    <Badge variant="destructive">مرفوض {formatCairoDate(request.quote.declinedAt)}</Badge>
+                  <div className="flex flex-col gap-1">
+                    <Badge variant="danger" className="w-fit">
+                      مرفوض {formatCairoDate(request.quote.declinedAt)}
+                    </Badge>
                     {request.quote.declineReason && (
                       <p className="text-sm text-muted-foreground">السبب: {request.quote.declineReason}</p>
                     )}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </Section>
           )}
         </div>
 
         <RequestSummary request={request} />
       </div>
+
+      {confirmDialog}
     </div>
   );
 }
