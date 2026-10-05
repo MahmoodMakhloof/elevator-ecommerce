@@ -15,6 +15,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { apiClient } from "@/lib/api/client";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
+import { DateText, ErrorState, LoadingState, Money, ResponsiveTable } from "@/components/admin";
+import { formatMoney, formatNumber } from "@/lib/format/format";
 import {
   Loader2,
   Save,
@@ -107,7 +109,7 @@ function parseBandRows(rows: BandRow[]): { bands?: CommissionBand[]; error?: str
         return { error: `الشريحة رقم ${i + 1}: يجب أن يكون الحد الأعلى مبلغًا موجبًا (ج.م)` };
       }
       if (upTo <= previousUpTo) {
-        return { error: `الشريحة رقم ${i + 1}: يجب أن يكون الحد الأعلى أكبر من الشريحة السابقة (${previousUpTo.toLocaleString("ar-EG")} ج.م)` };
+        return { error: `الشريحة رقم ${i + 1}: يجب أن يكون الحد الأعلى أكبر من الشريحة السابقة (${formatMoney(previousUpTo)})` };
       }
       bands.push({ upTo, rate: rate / 100 });
       previousUpTo = upTo;
@@ -123,6 +125,7 @@ type ApiErrorPayload = {
 export function PricingTab() {
   const [settings, setSettings] = useState<PricingSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
 
   const [commissionRate, setCommissionRate] = useState("");
@@ -163,6 +166,7 @@ export function PricingTab() {
   const fetchSettings = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const [pricing, system] = await Promise.all([
         apiClient.getAdminPricingSettings(),
         apiClient.getSystemSettings(),
@@ -239,12 +243,9 @@ export function PricingTab() {
       }
     } catch (error: unknown) {
       console.error("Error fetching pricing settings:", error);
-      let message = "تعذر تحميل الإعدادات";
-      if (isAxiosError(error)) {
-        const data = (error.response?.data as ApiErrorPayload) || {};
-        message = data.message || message;
-      }
-      toast.error(message);
+      // Every form below would otherwise start from placeholder values that a
+      // save could write over the real commission rules.
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -283,7 +284,7 @@ export function PricingTab() {
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving pricing settings:", error);
-      let message = "تعذر حفظ الإعدادات";
+      let message = "تعذّر حفظ الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -307,7 +308,7 @@ export function PricingTab() {
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving commission bands:", error);
-      let message = "تعذر حفظ شرائح العمولة";
+      let message = "تعذّر حفظ شرائح العمولة";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -387,7 +388,7 @@ export function PricingTab() {
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving marketplace policies:", error);
-      let message = "تعذر حفظ الإعدادات";
+      let message = "تعذّر حفظ الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -473,7 +474,7 @@ export function PricingTab() {
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving loyalty settings:", error);
-      let message = "تعذر حفظ الإعدادات";
+      let message = "تعذّر حفظ الإعدادات";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -504,7 +505,7 @@ export function PricingTab() {
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving supplier timeout:", error);
-      let message = "تعذر حفظ الإعداد";
+      let message = "تعذّر حفظ الإعداد";
       if (isAxiosError(error)) {
         const data = (error.response?.data as ApiErrorPayload) || {};
         message = data.message || message;
@@ -516,11 +517,11 @@ export function PricingTab() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <LoadingState variant="detail" />;
+  }
+
+  if (loadError) {
+    return <ErrorState error={loadError} onRetry={() => void fetchSettings()} />;
   }
 
   return (
@@ -555,7 +556,7 @@ export function PricingTab() {
                         من (ج.م)
                       </Label>
                     )}
-                    <Input value={from.toLocaleString("ar-EG")} disabled />
+                    <Input value={formatNumber(from)} disabled />
                   </div>
                   <div className="w-40">
                     {i === 0 && (
@@ -660,10 +661,10 @@ export function PricingTab() {
                         className="bg-muted rounded-md p-3 text-center"
                       >
                         <p className="text-xs text-muted-foreground">
-                          {price.toLocaleString("ar-EG")} ج.م
+                          <Money amount={price} />
                         </p>
                         <p className="text-lg font-bold text-primary">
-                          {Math.round(c).toLocaleString("ar-EG")}
+                          <Money amount={c} />
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {((c / price) * 100).toFixed(2)}% نسبة فعلية
@@ -775,7 +776,7 @@ export function PricingTab() {
 
             {settings?.updatedAt && (
               <p className="text-xs text-muted-foreground text-center">
-                آخر تحديث: {new Date(settings.updatedAt).toLocaleString("ar-EG")}
+                آخر تحديث: <DateText value={settings.updatedAt} withTime />
               </p>
             )}
           </CardContent>
@@ -807,7 +808,7 @@ export function PricingTab() {
                   الحد الأقصى
                 </p>
                 <p className="text-2xl font-bold text-primary">
-                  {settings?.commissionMaxCap} ج.م
+                  <Money amount={settings?.commissionMaxCap} />
                 </p>
               </div>
               <div className="space-y-1">
@@ -834,8 +835,8 @@ export function PricingTab() {
                           : settings.commissionBands![i - 1].upTo || 0;
                       return (
                         <div key={i} className="ps-4">
-                          {from.toLocaleString("ar-EG")} →{" "}
-                          {b.upTo === null ? "∞" : b.upTo.toLocaleString("ar-EG")} ج.م : {(b.rate * 100).toFixed(2)}%
+                          {formatNumber(from)} →{" "}
+                          {b.upTo === null ? "∞" : formatNumber(b.upTo)} ج.م : {(b.rate * 100).toFixed(2)}%
                         </div>
                       );
                     })}
@@ -846,7 +847,7 @@ export function PricingTab() {
                     <div className="ps-4">
                       سعر المورد × {settings?.commissionRatePercent}%,
                     </div>
-                    <div className="ps-4">{settings?.commissionMaxCap} ج.م</div>
+                    <div className="ps-4"><Money amount={settings?.commissionMaxCap} /></div>
                     <div>)</div>
                   </>
                 )}
@@ -1193,12 +1194,10 @@ export function PricingTab() {
             return (
               <p className="text-xs text-muted-foreground pt-2 border-t">
                 مثال: عميل ذهبي يطلب بقيمة{" "}
-                {exampleOrder.toLocaleString("ar-EG")} ج.م وهامش ربح{" "}
-                {exampleMargin.toLocaleString("ar-EG")} ج.م يحصل على الأقل من (
+                <Money amount={exampleOrder} /> وهامش ربح{" "}
+                <Money amount={exampleMargin} /> يحصل على الأقل من (
                 {goldPct}%، نسبة الحماية × الهامش) ={" "}
-                <span className="font-semibold text-foreground">
-                  {Math.round(discount).toLocaleString("ar-EG")} ج.م
-                </span>{" "}
+                <Money amount={discount} className="font-semibold text-foreground" />{" "}
                 خصمًا
               </p>
             );
@@ -1281,59 +1280,61 @@ export function PricingTab() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-start p-2 font-medium">سعر المورد</th>
-                  <th className="text-start p-2 font-medium">
-                    العمولة ({settings?.commissionRatePercent}%)
-                  </th>
-                  <th className="text-start p-2 font-medium">الحد الأدنى المطلوب</th>
-                  <th className="text-start p-2 font-medium">السعر النهائي</th>
-                  <th className="text-start p-2 font-medium">ربحك</th>
-                </tr>
-              </thead>
-              <tbody>
-                {settings?.examples.map((example, idx) => {
-                  const isCapped =
-                    example.commission >= (settings?.commissionMaxCap || 0);
-                  const initialPrice = example.supplierPrice + example.commission;
-                  const isMinimumApplied = example.finalPrice > initialPrice;
-                  const profit = example.finalPrice - example.supplierPrice;
-                  return (
-                    <tr key={idx} className="border-b hover:bg-muted/50">
-                      <td className="p-2 font-medium">
-                        {example.supplierPrice.toLocaleString("ar-EG")} ج.م
-                      </td>
-                      <td className="p-2">
-                        {example.commission.toLocaleString("ar-EG")} ج.م
-                        {isCapped && (
-                          <span className="text-orange-600 ms-1">⚠️</span>
-                        )}
-                      </td>
-                      <td className="p-2">
-                        {example.minimumRequired ? (
-                          <span className={isMinimumApplied ? "text-blue-600 font-medium" : "text-muted-foreground"}>
-                            {example.minimumRequired.toLocaleString("ar-EG")} ج.م
-                            {isMinimumApplied && " ✓"}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </td>
-                      <td className="p-2 font-bold">
-                        {example.finalPrice.toLocaleString("ar-EG")} ج.م
-                      </td>
-                      <td className="p-2 text-primary font-bold">
-                        {profit.toLocaleString("ar-EG")} ج.م
-                      </td>
-                    </tr>
+          <ResponsiveTable
+            data={(settings?.examples ?? []).map((example, idx) => ({ ...example, idx }))}
+            getRowKey={(example) => String(example.idx)}
+            columns={[
+              {
+                key: "supplierPrice",
+                header: "سعر المورد",
+                cell: (example) => <Money amount={example.supplierPrice} className="font-medium" />,
+                mobile: "title",
+              },
+              {
+                key: "commission",
+                header: `العمولة (${settings?.commissionRatePercent ?? ""}%)`,
+                cell: (example) => (
+                  <>
+                    <Money amount={example.commission} />
+                    {example.commission >= (settings?.commissionMaxCap || 0) && (
+                      <span className="ms-1 text-warning" title="العمولة وصلت للحد الأقصى">⚠️</span>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: "minimumRequired",
+                header: "الحد الأدنى المطلوب",
+                cell: (example) => {
+                  const isMinimumApplied =
+                    example.finalPrice > example.supplierPrice + example.commission;
+                  return example.minimumRequired ? (
+                    <span className={isMinimumApplied ? "font-medium text-info" : "text-muted-foreground"}>
+                      <Money amount={example.minimumRequired} />
+                      {isMinimumApplied && " ✓"}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">-</span>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+              {
+                key: "finalPrice",
+                header: "السعر النهائي",
+                cell: (example) => <Money amount={example.finalPrice} className="font-bold" />,
+              },
+              {
+                key: "profit",
+                header: "ربحك",
+                cell: (example) => (
+                  <Money
+                    amount={example.finalPrice - example.supplierPrice}
+                    className="font-bold text-primary"
+                  />
+                ),
+              },
+            ]}
+          />
           <p className="text-xs text-muted-foreground mt-4">
             ⚠️ = العمولة وصلت للحد الأقصى، ✓ = تم تطبيق الهامش الأدنى لضمان الربح
           </p>

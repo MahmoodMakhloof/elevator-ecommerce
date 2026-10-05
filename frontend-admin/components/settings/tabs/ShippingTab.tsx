@@ -1,8 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ErrorState, LoadingState, ResponsiveTable } from "@/components/admin";
 import { SystemSettingsGroups } from "@/components/settings/SystemSettingsGroups";
 
 const isShippingCategory = (category: string) => category === "shipping";
@@ -24,16 +33,19 @@ type Rates = {
 };
 export function ShippingTab() {
   const [rates, setRates] = useState<Rates>({ defaults, governorates: {} });
-  const [sections, setSections] = useState<any[]>([]);
+  const [sections, setSections] = useState<Array<{ id: string | number; name?: string; nameAr?: string }>>([]);
   const [destination, setDestination] = useState("DEFAULT");
   const [busy, setBusy] = useState(true);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    Promise.all([apiClient.getSystemSettings(), apiClient.getSections()])
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const load = useCallback(() => {
+    setBusy(true);
+    setLoadError(null);
+    return Promise.all([apiClient.getSystemSettings(), apiClient.getSections()])
       .then(([settings, sections]) => {
-        const raw = (Object.values(settings).flat() as any[]).find(
-          (setting: any) => setting.key === "shipping_class_rates",
-        )?.value;
+        const raw = (
+          Object.values(settings).flat() as Array<{ key: string; value: string | { value: string } }>
+        ).find((setting) => setting.key === "shipping_class_rates")?.value;
         if (raw) {
           const parsed = JSON.parse(typeof raw === "string" ? raw : raw.value);
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid shipping rates");
@@ -48,9 +60,14 @@ export function ShippingTab() {
         );
         setReady(true);
       })
-      .catch(() => toast.error("تعذر تحميل أسعار الشحن"))
+      // No placeholder defaults on screen (they could be saved over the real
+      // rates): show the failure with a retry instead.
+      .catch((error) => setLoadError(error))
       .finally(() => setBusy(false));
   }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
   const current =
     destination === "DEFAULT"
       ? rates.defaults
@@ -89,67 +106,71 @@ export function ShippingTab() {
       ]);
       toast.success("تم حفظ أسعار الشحن");
     } catch {
-      toast.error("تعذر حفظ الأسعار");
+      toast.error("تعذّر حفظ الأسعار");
     } finally {
       setBusy(false);
     }
   };
+  const rows = Object.entries(labels).map(([key, label]) => ({ key, label }));
   return (
-    <div dir="rtl" className="space-y-4 max-w-3xl">
+    <div className="max-w-3xl space-y-4">
       <p className="text-sm text-muted-foreground">
         يختار التاجر حجم الشحنة. السعر بين الحدين حسب المسافة، ويضاف للطلب
         والفاتورة.
       </p>
-      <select
-        className="border rounded p-2 bg-background"
-        aria-label="المحافظة"
-        value={destination}
-        onChange={(e) => setDestination(e.target.value)}
-      >
-        <option value="DEFAULT">الأسعار الافتراضية لكل المحافظات</option>
-        {sections.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.nameAr || s.name}
-          </option>
-        ))}
-      </select>
-      <table className="w-full">
-        <thead>
-          <tr>
-            <th>حجم الشحنة</th>
-            <th>الحد الأدنى (ج)</th>
-            <th>الحد الأقصى (ج)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Object.entries(labels).map(([key, label]) => (
-            <tr key={key}>
-              <td className="p-3">{label}</td>
-              {[0, 1].map((index) => (
-                <td key={index} className="p-2">
-                  <input
+      {busy && !ready ? (
+        <LoadingState variant="table" count={4} />
+      ) : loadError ? (
+        <ErrorState error={loadError} onRetry={() => void load()} />
+      ) : (
+        <>
+          <Select value={destination} onValueChange={setDestination}>
+            <SelectTrigger className="w-full sm:w-80" aria-label="المحافظة">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="DEFAULT">الأسعار الافتراضية لكل المحافظات</SelectItem>
+              {sections.map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>
+                  {s.nameAr || s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <ResponsiveTable
+            data={rows}
+            getRowKey={(r) => r.key}
+            columns={[
+              { key: "size", header: "حجم الشحنة", cell: (r) => r.label, mobile: "title" },
+              ...[0, 1].map((index) => ({
+                key: `bound-${index}`,
+                header: index === 0 ? "الحد الأدنى (ج.م)" : "الحد الأقصى (ج.م)",
+                cell: (r: { key: string; label: string }) => (
+                  <Input
                     type="number"
                     min="0"
-                    aria-label={`${label} ${index === 0 ? "الحد الأدنى" : "الحد الأقصى"}`}
-                    className="w-full border rounded p-2 bg-background"
-                    value={current[key][index]}
-                    onChange={(e) => change(key, index, e.target.value)}
+                    inputMode="decimal"
+                    dir="ltr"
+                    aria-label={`${r.label} ${index === 0 ? "الحد الأدنى" : "الحد الأقصى"}`}
+                    className="w-full min-w-[7rem] tabular-nums"
+                    value={current[r.key][index]}
+                    onChange={(e) => change(r.key, index, e.target.value)}
                   />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Button disabled={busy || !ready} onClick={save}>
-        حفظ الأسعار
-      </Button>
+                ),
+              })),
+            ]}
+          />
+          <Button disabled={busy || !ready} onClick={save}>
+            حفظ الأسعار
+          </Button>
+        </>
+      )}
 
       <div className="space-y-3 border-t pt-6">
         <h3 className="text-base font-semibold">معادلة الشحن التقديرية لطلبات الموردين</h3>
         <p className="text-sm text-muted-foreground">
-          بتتحسب بيها تكلفة الشحن لما الطلب يتسند لمورد: مبلغ أساسي + لكل كيلو
-          متر + حسب الوزن والحجم، بحد أقصى.
+          تُحسب بها تكلفة الشحن عند إسناد الطلب إلى مورد: مبلغ أساسي + مبلغ لكل
+          كيلومتر + حسب الوزن والحجم، بحد أقصى.
         </p>
         <SystemSettingsGroups includeCategory={isShippingCategory} />
       </div>

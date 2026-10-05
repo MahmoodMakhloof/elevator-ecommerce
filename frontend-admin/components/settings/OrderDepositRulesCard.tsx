@@ -5,13 +5,13 @@ import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { Loader2, Save, Wallet } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
-import { formatCurrency } from "@/lib/utils";
 import { depositExample } from "@/lib/settings/payment-rules";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { ErrorState, LoadingState, Money } from "@/components/admin";
 
 /**
  * How customers pay. There is no cash on delivery: every order is a transfer
@@ -24,14 +24,17 @@ export function OrderDepositRulesCard() {
   const [saving, setSaving] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [percent, setPercent] = useState("");
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const load = async () => {
+    setLoadError(null);
     try {
       const s = await apiClient.getAdminPricingSettings();
       setEnabled(s.orderDepositEnabled ?? true);
       setPercent(String(Math.round((s.orderDepositPercent ?? 0.25) * 100)));
-    } catch {
-      toast.error("تعذر تحميل إعدادات الدفع");
+    } catch (error) {
+      // Never show (and let the admin save) placeholder values over the real rule.
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -46,7 +49,7 @@ export function OrderDepositRulesCard() {
 
   const save = async () => {
     if (enabled && !percentValid) {
-      toast.error("نسبة العربون لازم تكون بين 1% و99%");
+      toast.error("يجب أن تكون نسبة العربون بين 1% و99%");
       return;
     }
     setSaving(true);
@@ -60,7 +63,7 @@ export function OrderDepositRulesCard() {
       await load();
     } catch (error) {
       const message = isAxiosError(error) ? error.response?.data?.message : undefined;
-      toast.error(Array.isArray(message) ? message.join("، ") : message || "تعذر حفظ طريقة الدفع");
+      toast.error(Array.isArray(message) ? message.join("، ") : message || "تعذّر حفظ طريقة الدفع");
     } finally {
       setSaving(false);
     }
@@ -74,12 +77,21 @@ export function OrderDepositRulesCard() {
           طريقة الدفع
         </CardTitle>
         <CardDescription>
-          مفيش دفع عند الاستلام. العميل بيحوّل على حساب المنصة (بنكي أو إنستاباي) كامل قيمة الطلب، أو عربون والباقي كاش عند الاستلام لو فعّلته هنا.
+          لا يوجد دفع عند الاستلام. يحوّل العميل إلى حساب المنصة (بنكي أو إنستاباي) كامل قيمة الطلب، أو عربونًا ويدفع الباقي نقدًا عند الاستلام إذا فعّلت ذلك هنا.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         {loading ? (
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <LoadingState variant="list" count={2} />
+        ) : loadError ? (
+          <ErrorState
+            compact
+            error={loadError}
+            onRetry={() => {
+              setLoading(true);
+              void load();
+            }}
+          />
         ) : (
           <>
             <div className="flex items-center justify-between rounded-lg border p-4">
@@ -88,7 +100,7 @@ export function OrderDepositRulesCard() {
                 <p className="text-xs text-muted-foreground">
                   {enabled
                     ? "مفعّل: العميل يختار بين تحويل كامل المبلغ أو عربون والباقي عند الاستلام."
-                    : "متوقف: العميل لازم يحوّل كامل قيمة الطلب."}
+                    : "متوقف: يجب أن يحوّل العميل كامل قيمة الطلب."}
                 </p>
               </div>
               <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="السماح بدفع عربون" />
@@ -104,7 +116,7 @@ export function OrderDepositRulesCard() {
                 step="1"
                 value={percent}
                 onChange={(e) => setPercent(e.target.value)}
-                className={enabled && !percentValid ? "border-red-500 focus-visible:ring-red-500" : ""}
+                className={enabled && !percentValid ? "border-destructive focus-visible:ring-destructive" : ""}
               />
               <p className="text-xs text-muted-foreground">من إجمالي الطلب، بين 1% و99%، على أي حجم طلب.</p>
             </div>
@@ -113,7 +125,7 @@ export function OrderDepositRulesCard() {
               <div className="rounded-lg bg-muted/50 p-4 text-sm">
                 <p className="font-medium mb-1">مثال:</p>
                 <p className="text-muted-foreground">
-                  طلب بـ {formatCurrency(example.orderTotal)} ← عربون {formatCurrency(example.deposit)}، والباقي {formatCurrency(example.balance)} كاش عند الاستلام.
+                  طلب بقيمة <Money amount={example.orderTotal} /> ← عربون <Money amount={example.deposit} />، والباقي <Money amount={example.balance} /> نقدًا عند الاستلام.
                 </p>
               </div>
             )}

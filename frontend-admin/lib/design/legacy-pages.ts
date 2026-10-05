@@ -12,7 +12,6 @@ export const LEGACY_PAGES: readonly string[] = [
   "whatsapp/page.tsx",
   "notifications/page.tsx",
   "service-coverage/page.tsx",
-  "settings/page.tsx",
   "danger-zone/page.tsx",
   "activity/page.tsx",
   // Sub-project 3 — heavy workflows

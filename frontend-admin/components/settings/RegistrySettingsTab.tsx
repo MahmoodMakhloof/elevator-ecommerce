@@ -75,7 +75,7 @@ export function RegistrySettingsTab({
         : null;
       toast.error(
         (Array.isArray(message) ? message.join(" — ") : message) ||
-          "تعذر حفظ الإعدادات",
+          "تعذّر حفظ الإعدادات",
       );
     } finally {
       setSaving(false);
@@ -91,7 +91,7 @@ export function RegistrySettingsTab({
       onChange(key, url);
       toast.success("تم رفع الصورة — اضغط حفظ للتأكيد");
     } catch {
-      toast.error("تعذر رفع الصورة");
+      toast.error("تعذّر رفع الصورة");
     } finally {
       setUploadingKey(null);
     }
@@ -106,9 +106,9 @@ export function RegistrySettingsTab({
         </div>
         <Button onClick={save} disabled={saving || !dirty}>
           {saving ? (
-            <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+            <Loader2 className="me-2 h-4 w-4 animate-spin" />
           ) : (
-            <Save className="ml-2 h-4 w-4" />
+            <Save className="me-2 h-4 w-4" />
           )}
           {dirty ? "حفظ التعديلات" : "لا توجد تعديلات"}
         </Button>
@@ -138,7 +138,7 @@ export function RegistrySettingsTab({
               ) : definition.type === "image" ? (
                 <div className="flex items-center gap-4">
                   {value ? (
-                    <div className="relative h-16 w-16 overflow-hidden rounded-lg border bg-white">
+                    <div className="relative h-16 w-16 overflow-hidden rounded-lg border bg-surface">
                       <Image
                         src={value}
                         alt={definition.label}
@@ -168,9 +168,9 @@ export function RegistrySettingsTab({
                     onClick={() => fileInputs.current[definition.key]?.click()}
                   >
                     {uploadingKey === definition.key ? (
-                      <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="me-2 h-4 w-4 animate-spin" />
                     ) : (
-                      <Upload className="ml-2 h-4 w-4" />
+                      <Upload className="me-2 h-4 w-4" />
                     )}
                     {value ? "تغيير الصورة" : "رفع صورة"}
                   </Button>
@@ -180,7 +180,7 @@ export function RegistrySettingsTab({
                       variant="ghost"
                       onClick={() => onChange(definition.key, "")}
                     >
-                      <X className="ml-2 h-4 w-4" />
+                      <X className="me-2 h-4 w-4" />
                       إزالة
                     </Button>
                   ) : null}
