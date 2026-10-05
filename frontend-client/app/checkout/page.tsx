@@ -102,12 +102,6 @@ export default function CheckoutPage() {
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string }>
   >([]);
-  const [shippingEstimate, setShippingEstimate] = useState<{
-    cost: number;
-    minCost?: number;
-    maxCost?: number;
-    breakdown?: any;
-  } | null>(null);
   // Loyalty profile (fetched once; null for guests / disabled program)
   const { profile: loyalty } = useLoyalty();
   const tierName = useLoyaltyTierName();
@@ -172,40 +166,6 @@ export default function CheckoutPage() {
     loadSections();
   }, []);
 
-  // Estimate real shipping cost once the destination is known.
-  useEffect(() => {
-    if (!formData.destinationSectionId || items.length === 0) {
-      setShippingEstimate(null);
-      return;
-    }
-
-    let cancelled = false;
-    const estimate = async () => {
-      try {
-        const result = await apiClient.estimateOrderShippingCost({
-          items: items.map((ci) => ({
-            itemId: ci.item.id,
-            quantity: ci.quantity,
-          })),
-          destinationSectionId: formData.destinationSectionId,
-        });
-        if (!cancelled) {
-          setShippingEstimate({ cost: result.cost || 0, breakdown: result.breakdown });
-        }
-      } catch (error) {
-        console.error("Failed to estimate shipping:", error);
-        if (!cancelled) {
-          setShippingEstimate(null);
-        }
-      }
-    };
-
-    estimate();
-    return () => {
-      cancelled = true;
-    };
-  }, [formData.destinationSectionId, items]);
-
   // Wait for hydration before checking auth/items
   useEffect(() => {
     if (!mounted) return;
@@ -243,7 +203,7 @@ export default function CheckoutPage() {
       : 0;
 
   const ar = locale === "ar";
-  const checkoutTotal = Math.max(0, subtotal - estimatedLoyaltyDiscount + (shippingEstimate?.cost || 0));
+  const checkoutTotal = Math.max(0, subtotal - estimatedLoyaltyDiscount);
   const amounts = transferAmounts(checkoutTotal, paymentOptions?.depositPercent ?? 0);
   const depositPercentLabel = Math.round((paymentOptions?.depositPercent ?? 0) * 100);
   const chosenAmount: "FULL" | "DEPOSIT" = depositEnabled ? bankTransferAmount : "FULL";
@@ -301,7 +261,6 @@ export default function CheckoutPage() {
         bankTransferAmount: chosenAmount,
         shippingAddress: formData,
         billingAddress: formData,
-        shippingCost: shippingEstimate?.cost || 0,
         destinationSectionId: formData.destinationSectionId || undefined,
       });
 
@@ -312,7 +271,7 @@ export default function CheckoutPage() {
         transaction_id: order.orderNumber || order.id,
         currency: "EGP",
         value: Number(order.total) || gaItems.reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 1), 0) || undefined,
-        shipping: shippingEstimate?.cost || undefined,
+        shipping: 0,
         payment_type: chosenAmount === "DEPOSIT" ? "bank_transfer_deposit" : "bank_transfer_full",
         items: gaItems,
       });
@@ -819,18 +778,9 @@ export default function CheckoutPage() {
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">
                       {t.cart.shipping}
-                      {shippingEstimate && (
-                        <span className="ms-1 text-xs">
-                          ({locale === "ar" ? "تقديري" : "est."})
-                        </span>
-                      )}
                     </dt>
-                    <dd className="tabular-nums">
-                      {shippingEstimate
-                        ? (shippingEstimate.minCost != null && shippingEstimate.maxCost != null ? `${formatCurrency(shippingEstimate.minCost)} – ${formatCurrency(shippingEstimate.maxCost)}` : formatCurrency(shippingEstimate.cost))
-                        : locale === "ar"
-                        ? "يُحدّد بعد اختيار المحافظة"
-                        : "After governorate"}
+                    <dd className="text-end text-muted-foreground">
+                      {t.checkout.shippingLater}
                     </dd>
                   </div>
                 </dl>
@@ -851,9 +801,12 @@ export default function CheckoutPage() {
                 {/* One footnote instead of stacked notices */}
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   {locale === "ar"
-                    ? "غير شامل الضريبة. الشحن يُحسب نهائيًا بعد تجهيز الطلب."
-                    : "Excludes tax. Shipping is finalised once the order is prepared."}
+                    ? "غير شامل الضريبة."
+                    : "Excludes tax."}
                   {estimatedLoyaltyDiscount > 0 && ` ${t.loyalty.finalizedAtOrderNote}`}
+                </p>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {t.checkout.shippingLaterNote}
                 </p>
 
                 <Button

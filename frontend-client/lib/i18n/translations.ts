@@ -1104,6 +1104,10 @@ export const translations = {
     },
 
     // Wallet
+    checkout: {
+      shippingLater: "يُحدَّد لاحقًا ويُدفع عند الاستلام",
+      shippingLaterNote: "الإجمالي ده للمنتجات بس. سعر الشحن هيوصلك في إشعار قبل التسليم، وله فاتورة منفصلة تدفعها للمندوب.",
+    },
     wallet: {
       title: 'محفظتي',
       balance: 'الرصيد الحالي',
@@ -2238,6 +2242,10 @@ export const translations = {
     },
 
     // Wallet
+    checkout: {
+      shippingLater: "Set later, paid on delivery",
+      shippingLaterNote: "This total covers the products only. You'll be notified of the shipping fee before delivery; it has its own invoice, paid to the courier.",
+    },
     wallet: {
       title: 'My Wallet',
       balance: 'Current balance',
