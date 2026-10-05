@@ -119,7 +119,7 @@ export class SubOrdersController {
   ) {
     const trader = await this.prisma.traderProfile.findUnique({ where: { userId: user.id } });
     if (!trader) throw new NotFoundException("Trader profile not found");
-    return this.subOrdersService.repickDeliveryFee(id, trader.id, dto.shippingClass);
+    return this.subOrdersService.repickDeliveryFee(id, trader.id, dto.shippingClass, user.id);
   }
 
   @Post(":id/admin-delivery-fee")

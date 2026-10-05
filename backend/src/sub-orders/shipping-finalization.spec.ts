@@ -254,4 +254,61 @@ describe("Shipping finalization", () => {
     expect(shipping.calculateClassShippingCost).not.toHaveBeenCalled();
     expect(prisma.subOrder.update).not.toHaveBeenCalled();
   });
+
+  describe("re-pick and admin override", () => {
+    const shipped = (extra: Record<string, unknown> = {}) =>
+      prisma.subOrder.findUnique.mockImplementation(() =>
+        Promise.resolve({
+          id: "sub",
+          orderId: "order",
+          traderId: "trader",
+          status: "SHIPPED",
+          sourceSectionId: "giza",
+          shippingClass: "SMALL",
+          deliveryFee: toDecimal(200),
+          deliveryFeeOverriddenAt: null,
+          order: parent,
+          subOrderItems: [{ orderItem: { itemId: "product", quantity: 2 } }],
+          ...extra,
+        }),
+      );
+
+    it("refuses a supplier re-pick once an admin overrode the fee", async () => {
+      shipped({ deliveryFeeOverriddenAt: new Date() });
+      await expect(service.repickDeliveryFee("sub", "trader", "LARGE", "trader-user")).rejects.toThrow(
+        "سعر الشحن اتحدد من الإدارة — كلّم الإدارة لو محتاج تغيّره",
+      );
+      expect(prisma.subOrder.updateMany).not.toHaveBeenCalled();
+      expect(invoices.upsertShippingInvoice).not.toHaveBeenCalled();
+    });
+
+    it("audits a re-pick with the previous and next class and fee", async () => {
+      shipped();
+      await service.repickDeliveryFee("sub", "trader", "MEDIUM", "trader-user");
+      expect(activityLogs.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: "trader-user",
+          entityId: "sub",
+          action: "delivery_fee_repicked",
+          metadata: expect.objectContaining({
+            previousClass: "SMALL",
+            nextClass: "MEDIUM",
+            previous: 200,
+            next: 500,
+          }),
+        }),
+      );
+      expect(invoices.upsertShippingInvoice).toHaveBeenCalledWith("sub");
+      expect(notifications.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("an admin override stamps deliveryFeeOverriddenAt", async () => {
+      shipped();
+      await service.overrideDeliveryFee("sub", "admin", 350, "dispute");
+      const data = prisma.subOrder.updateMany.mock.calls[0][0].data;
+      expect(data.deliveryFee).toBe(350);
+      expect(data.deliveryFeeOverriddenAt).toBeInstanceOf(Date);
+      expect(notifications.create).toHaveBeenCalledTimes(1);
+    });
+  });
 });

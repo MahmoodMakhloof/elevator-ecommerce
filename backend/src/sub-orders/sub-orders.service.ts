@@ -3074,19 +3074,42 @@ export class SubOrdersService {
   }
 
   /** Supplier corrects the shipment size after shipping, before delivery. */
-  async repickDeliveryFee(subOrderId: string, traderId: string, shippingClass: string) {
-    const so = await this.prisma.subOrder.findUnique({ where: { id: subOrderId }, select: { traderId: true, status: true } });
+  async repickDeliveryFee(subOrderId: string, traderId: string, shippingClass: string, userId: string) {
+    const so = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: { traderId: true, status: true, shippingClass: true, deliveryFee: true, deliveryFeeOverriddenAt: true },
+    });
     if (!so) throw new NotFoundException("SubOrder not found");
     if (so.traderId !== traderId) throw new ForbiddenException("You can only update your own SubOrders");
     this.assertFeeEditable(so.status);
+    // An admin override is final for the supplier: a re-pick must never
+    // silently replace the price the platform agreed with the customer.
+    if (so.deliveryFeeOverriddenAt) {
+      throw new BadRequestException("سعر الشحن اتحدد من الإدارة — كلّم الإدارة لو محتاج تغيّره");
+    }
     const fee = await this.computeDeliveryFee(subOrderId, shippingClass);
     const { count } = await this.prisma.subOrder.updateMany({
-      where: { id: subOrderId, status: so.status },
+      where: { id: subOrderId, status: so.status, deliveryFeeOverriddenAt: null },
       data: { shippingClass: fee.shippingClass, deliveryFee: fee.deliveryFee.toNumber(), deliveryFeeSetAt: new Date() },
     });
     if (count === 0) throw new ConflictException("SubOrder changed; reload and try again");
+    const previous = so.deliveryFee == null ? null : round2(toDecimal(so.deliveryFee)).toNumber();
+    const next = fee.deliveryFee.toNumber();
+    try {
+      await this.activityLogsService.create({
+        userId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "subOrder",
+        entityId: subOrderId,
+        action: "delivery_fee_repicked",
+        description: `Supplier re-picked shipment size ${so.shippingClass ?? "-"} → ${fee.shippingClass} (${previous ?? 0} → ${next} EGP)`,
+        metadata: { previousClass: so.shippingClass, nextClass: fee.shippingClass, previous, next },
+      });
+    } catch (error) {
+      this.logger.error(`Failed to log delivery fee re-pick for SubOrder ${subOrderId}:`, error);
+    }
     await this.afterDeliveryFeeChanged(subOrderId);
-    return { shippingClass: fee.shippingClass, deliveryFee: fee.deliveryFee.toNumber() };
+    return { shippingClass: fee.shippingClass, deliveryFee: next };
   }
 
   /** Admin sets the fee by hand (e.g. a dispute with the customer). */
@@ -3095,11 +3118,13 @@ export class SubOrdersService {
     if (!so) throw new NotFoundException("SubOrder not found");
     this.assertFeeEditable(so.status);
     const fee = round2(toDecimal(amount));
+    const now = new Date();
     const { count } = await this.prisma.subOrder.updateMany({
       where: { id: subOrderId, status: so.status },
-      data: { deliveryFee: fee.toNumber(), deliveryFeeSetAt: new Date() },
+      data: { deliveryFee: fee.toNumber(), deliveryFeeSetAt: now, deliveryFeeOverriddenAt: now },
     });
     if (count === 0) throw new ConflictException("SubOrder changed; reload and try again");
+    const previous = so.deliveryFee == null ? null : round2(toDecimal(so.deliveryFee)).toNumber();
     try {
       await this.activityLogsService.create({
         userId: adminId,
@@ -3107,8 +3132,8 @@ export class SubOrdersService {
         entityType: "subOrder",
         entityId: subOrderId,
         action: "delivery_fee_overridden",
-        description: `Admin set shipping fee ${toDecimal(so.deliveryFee ?? 0).toNumber()} → ${fee.toNumber()} EGP: ${reason}`,
-        metadata: { previous: toDecimal(so.deliveryFee ?? 0).toNumber(), next: fee.toNumber(), reason },
+        description: `Admin set shipping fee ${previous ?? 0} → ${fee.toNumber()} EGP: ${reason}`,
+        metadata: { previous: previous ?? 0, next: fee.toNumber(), reason },
       });
     } catch (error) {
       this.logger.error(`Failed to log delivery fee override for SubOrder ${subOrderId}:`, error);

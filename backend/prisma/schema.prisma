@@ -1511,6 +1511,8 @@ model SubOrder {
   // separate SHIPPING invoice; never part of the order total or platform dues.
   deliveryFee      Decimal?  @db.Decimal(19, 4)
   deliveryFeeSetAt DateTime?
+  /// Set when an admin overrides the fee; the supplier can no longer re-pick.
+  deliveryFeeOverriddenAt DateTime?
   sourceSectionId       String? // Trader's section (where shipment originates)
   destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader

@@ -269,4 +269,31 @@ describe('Deferred shipping (e2e)', () => {
 
     await http().get(`${P}/invoices/${invId}`).set(auth(otherCustomer)).expect(403);
   });
+
+  it('a supplier cannot re-pick the size after an admin overrode the fee', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: 275, reason: 'اتفاق' }).expect(201);
+    const res = await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(trader)).send({ shippingClass: 'LARGE' }).expect(400);
+    expect(res.body.message).toContain('سعر الشحن اتحدد من الإدارة');
+    const so = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(Number(so.deliveryFee)).toBe(275);
+    expect(so.deliveryFeeOverriddenAt).not.toBeNull();
+  });
+
+  it('a supplier re-pick is written to the activity log with the old and new size and fee', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    const before = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(trader)).send({ shippingClass: 'LARGE' }).expect(200);
+    const after = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    const log = await prisma.activityLog.findFirstOrThrow({ where: { action: 'delivery_fee_repicked', entityId: sub.id } });
+    expect(log.userId).toBe(trader.id);
+    expect(log.metadata).toMatchObject({
+      previousClass: 'SMALL',
+      nextClass: 'LARGE',
+      previous: Number(before.deliveryFee),
+      next: Number(after.deliveryFee),
+    });
+  });
 });
