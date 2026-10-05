@@ -35,17 +35,17 @@ const SectionHeader = React.forwardRef<HTMLDivElement, SectionHeaderProps>(
         {...props}
       >
         {eyebrow ? (
-          <Badge variant={eyebrowVariant} className="uppercase tracking-wide">
+          <Badge variant={eyebrowVariant}>
             {eyebrow}
           </Badge>
         ) : null}
-        <h2 className="text-2xl font-semibold leading-tight tracking-tight text-foreground md:text-3xl">
+        <h2 className="text-h2 text-foreground">
           {title}
         </h2>
         {description ? (
           <p
             className={cn(
-              "max-w-2xl text-base leading-relaxed text-muted-foreground",
+              "max-w-2xl text-body text-muted-foreground",
               centered && "mx-auto"
             )}
           >

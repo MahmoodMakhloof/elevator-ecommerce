@@ -55,7 +55,6 @@
   "components/trust/MontraReviewsSection.tsx": 1,
   "components/trust/Stars.tsx": 2,
   "components/ui/barcode.tsx": 1,
-  "components/ui/button.tsx": 1,
   "components/ui/guidance-panel.tsx": 1,
   "components/home/sections/CabinShowcaseSection.tsx": 27,
   "components/home/sections/InstallationSection.tsx": 1,
