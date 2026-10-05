@@ -239,3 +239,102 @@ describe('CatalogIoService.parseRows (multi-sheet)', () => {
     );
   });
 });
+
+describe('CatalogIoService — the delete column', () => {
+  const sub = { id: 'sub-1', slug: 'doors', parentId: 'main-1' };
+  const existing = [
+    { id: 'item-1', categoryId: 'sub-1' },
+    { id: 'item-2', categoryId: 'sub-1' },
+  ];
+  const makeService = (itemsAdmin: any = {}) =>
+    new CatalogIoService(
+      {
+        category: { findMany: jest.fn().mockResolvedValue([sub]) },
+        item: { findMany: jest.fn().mockResolvedValue(existing) },
+      } as any,
+      {} as any,
+      itemsAdmin,
+    );
+
+  const book = (rows: any[][]) => {
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), 'A');
+    return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  };
+
+  it('is exported blank, so a re-import deletes nothing', () => {
+    const service = makeService();
+    const [row] = service.toRows([{ id: 'x', name: 'x', category: { slug: 's' } }]);
+    expect(row.delete).toBe('');
+  });
+
+  it('TRUE marks the row for deletion, ignoring the rest of its cells', async () => {
+    const { rows } = await makeService().parseRows(
+      book([
+        ['id', 'delete', 'specifications'],
+        ['item-1', 'TRUE', '{not json'],
+      ]),
+    );
+    expect(rows[0]).toMatchObject({ action: 'delete', itemId: 'item-1' });
+  });
+
+  it('FALSE or blank leaves it an ordinary update', async () => {
+    const { rows } = await makeService().parseRows(
+      book([['id', 'delete'], ['item-1', 'FALSE'], ['item-2', '']]),
+    );
+    expect(rows.map((r) => r.action)).toEqual(['update', 'update']);
+  });
+
+  it('needs an id — a new row cannot be deleted', async () => {
+    const { rows } = await makeService().parseRows(
+      book([['id', 'name', 'delete'], ['', 'New', 'TRUE']]),
+    );
+    expect(rows[0].action).toBe('error');
+    expect(rows[0].error).toMatch(/delete.*id/i);
+  });
+
+  it('rejects anything that is not TRUE/FALSE', async () => {
+    const { rows } = await makeService().parseRows(
+      book([['id', 'delete'], ['item-1', 'maybe']]),
+    );
+    expect(rows[0].action).toBe('error');
+  });
+
+  it('a dry run reports products that cannot be deleted, and deletes nothing', async () => {
+    const itemsAdmin = {
+      partitionDeletable: jest.fn().mockResolvedValue({
+        deletable: ['item-1'],
+        skipped: [{ id: 'item-2', name: 'Two', reason: 'used in orders' }],
+      }),
+      bulk: jest.fn(),
+    };
+    const report = await makeService(itemsAdmin).import(
+      'admin',
+      book([['id', 'delete'], ['item-1', 'TRUE'], ['item-2', 'TRUE']]),
+      true,
+    );
+    expect(report.deleted).toBe(1);
+    expect(report.errors).toBe(1);
+    expect(report.rows[1].error).toMatch(/used in orders.*isActive/);
+    expect(itemsAdmin.bulk).not.toHaveBeenCalled();
+  });
+
+  it('a real import deletes through the audited bulk path', async () => {
+    const itemsAdmin = {
+      partitionDeletable: jest
+        .fn()
+        .mockResolvedValue({ deletable: ['item-1'], skipped: [] }),
+      bulk: jest.fn().mockResolvedValue({ affected: 1, skipped: [] }),
+    };
+    const report = await makeService(itemsAdmin).import(
+      'admin',
+      book([['id', 'delete'], ['item-1', 'TRUE']]),
+      false,
+    );
+    expect(itemsAdmin.bulk).toHaveBeenCalledWith('admin', {
+      action: 'delete',
+      ids: ['item-1'],
+    });
+    expect(report.deleted).toBe(1);
+  });
+});

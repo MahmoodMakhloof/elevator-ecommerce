@@ -181,7 +181,7 @@ export class ItemsAdminService {
    * listing. Those are reported back with a reason rather than failing the
    * whole batch — one undeletable product must not block the other 200.
    */
-  private async partitionDeletable(
+  async partitionDeletable(
     ids: string[],
   ): Promise<{ deletable: string[]; skipped: SkippedItem[] }> {
     const items = await this.prisma.item.findMany({

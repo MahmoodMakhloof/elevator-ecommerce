@@ -75,6 +75,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
       const result = await apiClient.importItems(file, false);
       toast.success(
         `${result.created} تم إنشاؤها، ${result.updated} تم تحديثها` +
+          (result.deleted ? `، ${result.deleted} تم حذفها` : "") +
           (result.errors ? `, ${result.errors} فشلت` : "")
       );
       onImported();
@@ -87,7 +88,8 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
 
   // Nothing to apply if every row is an error — the button would only produce
   // the same failures again.
-  const applicable = (report?.created ?? 0) + (report?.updated ?? 0);
+  const applicable =
+    (report?.created ?? 0) + (report?.updated ?? 0) + (report?.deleted ?? 0);
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
@@ -95,7 +97,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
         <DialogHeader>
           <DialogTitle>استيراد المنتجات</DialogTitle>
           <DialogDescription>
-            صدّر الكتالوج أولًا، ثم عدّله وارفعه هنا. كل شيت يُقرأ (ما عدا التي يبدأ اسمها بـ _)، ويمكنك حذف أو ترتيب الأعمدة كما تريد — العمود المحذوف يبقى كما هو. الصفوف التي تحتفظ بـ <strong>id</strong> تحدّث المنتج الموجود؛ والصفوف التي لا تحتوي على معرّف تنشئ منتجًا جديدًا. لن تُحفظ البيانات حتى تؤكد.
+            صدّر الكتالوج أولًا، ثم عدّله وارفعه هنا. كل شيت يُقرأ (ما عدا التي يبدأ اسمها بـ _)، ويمكنك حذف أو ترتيب الأعمدة كما تريد — العمود المحذوف يبقى كما هو. الصفوف التي تحتفظ بـ <strong>id</strong> تحدّث المنتج الموجود؛ والصفوف التي لا تحتوي على معرّف تنشئ منتجًا جديدًا. حذف صف من الملف لا يحذف المنتج — اكتب <strong>TRUE</strong> في عمود <strong>delete</strong>. لن تُحفظ البيانات حتى تؤكد.
           </DialogDescription>
         </DialogHeader>
 
@@ -133,6 +135,11 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
               <Badge variant="outline">{report.total} صفوف</Badge>
               <Badge variant="secondary">{report.created} للإنشاء</Badge>
               <Badge variant="secondary">{report.updated} للتحديث</Badge>
+              {report.deleted > 0 && (
+                <Badge variant="outline" className="border-destructive text-destructive">
+                  {report.deleted} للحذف
+                </Badge>
+              )}
               {report.errors > 0 && (
                 <Badge variant="destructive">{report.errors} بها أخطاء</Badge>
               )}
@@ -172,7 +179,16 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
                       <TableCell>
                         <Badge
                           variant={
-                            row.action === "error" ? "destructive" : "secondary"
+                            row.action === "error"
+                              ? "destructive"
+                              : row.action === "delete"
+                                ? "outline"
+                                : "secondary"
+                          }
+                          className={
+                            row.action === "delete"
+                              ? "border-destructive text-destructive"
+                              : undefined
                           }
                         >
                           {arabicLabel(row.action)}

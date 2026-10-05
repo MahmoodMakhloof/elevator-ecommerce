@@ -13,6 +13,10 @@ import { parseBooleanish } from '../common/boolean.util';
  * live Arabic SEO URLs already sitting in the sitemap, and a stray paste into a
  * spreadsheet must not silently break them. Slug edits stay in the single-item
  * form, where the consequence is visible.
+ *
+ * `delete` is always exported blank. Removing a row from the file never deletes
+ * anything — the export may well have been filtered — so deletion has to be
+ * asked for explicitly, per product.
  */
 export const CATALOG_COLUMNS = [
   'id',
@@ -31,6 +35,7 @@ export const CATALOG_COLUMNS = [
   'weight',
   'images',
   'specifications',
+  'delete',
 ] as const;
 
 export type CatalogColumn = (typeof CATALOG_COLUMNS)[number];
@@ -64,6 +69,8 @@ const COLUMN_HELP: Record<CatalogColumn, string> = {
   weight: 'الوزن (كجم).',
   images: 'روابط الصور مفصولة بفاصلة.',
   specifications: 'المواصفات بصيغة JSON.',
+  delete:
+    'اكتب TRUE لحذف المنتج نهائيًا. حذف الصف من الملف لا يحذف المنتج. المنتج المرتبط بطلبات أو عروض موردين لا يُحذف — اجعل isActive = FALSE لإخفائه.',
 };
 
 const INSTRUCTIONS: string[][] = [
@@ -71,6 +78,7 @@ const INSTRUCTIONS: string[][] = [
   ['كل تصنيف فرعي في شيت مستقل. يُقرأ كل شيت عند الاستيراد ما عدا الشيتات التي يبدأ اسمها بـ _'],
   ['يمكنك حذف أي عمود أو إعادة ترتيب الأعمدة. العمود المحذوف = القيمة تبقى كما هي.'],
   ['الخانة الفارغة = القيمة تبقى كما هي (لا تمسح القيمة الحالية).'],
+  ['حذف صف من الملف لا يحذف المنتج. للحذف اكتب TRUE في عمود delete.'],
   ['عمود id إجباري في كل شيت؛ صف بلا id يُنشئ منتجًا جديدًا.'],
   ['لا تكرر نفس المنتج في أكثر من صف.'],
   ['الاستيراد يعرض معاينة لكل صف قبل الحفظ.'],
@@ -116,7 +124,7 @@ export interface ImportRowResult {
   sheet: string;
   /** 1-based spreadsheet row, matching what the admin sees in Excel. */
   row: number;
-  action: 'create' | 'update' | 'error';
+  action: 'create' | 'update' | 'delete' | 'error';
   itemId?: string;
   name?: string;
   error?: string;
@@ -129,6 +137,7 @@ export interface ImportReport {
   total: number;
   created: number;
   updated: number;
+  deleted: number;
   errors: number;
   /** Not errors, but things the admin probably did not intend — e.g. a renamed column. */
   warnings: string[];
@@ -174,6 +183,7 @@ export class CatalogIoService {
       specifications: item.specifications
         ? JSON.stringify(item.specifications)
         : '',
+      delete: '',
     }));
   }
 
@@ -385,6 +395,19 @@ export class CatalogIoService {
           firstSeen.set(id, { sheet, row });
         }
       }
+
+      const rawDelete = parseBooleanish(cells.delete);
+      if (rawDelete !== undefined && typeof rawDelete !== 'boolean') {
+        errors.push(`delete must be TRUE or FALSE, got "${cells.delete}"`);
+      }
+      if (rawDelete === true) {
+        if (!isUpdate) errors.push('delete needs the product id');
+        // Nothing else on a row being deleted matters, so a stale bad cell
+        // must not stop the deletion.
+        return errors.length
+          ? { sheet, row, action: 'error' as const, name: name || undefined, error: errors.join('; ') }
+          : { sheet, row, action: 'delete' as const, itemId: id, name: name || undefined };
+      }
       if (!isUpdate && !name) {
         errors.push('name is required to create a product');
       }
@@ -502,6 +525,7 @@ export class CatalogIoService {
       total: rows.length,
       created: rows.filter((r) => r.action === 'create').length,
       updated: rows.filter((r) => r.action === 'update').length,
+      deleted: rows.filter((r) => r.action === 'delete').length,
       errors: rows.filter((r) => r.action === 'error').length,
       warnings,
       // payload is internal plumbing, not something the admin needs to see.
@@ -527,12 +551,22 @@ export class CatalogIoService {
   ): Promise<ImportReport> {
     const parsed = await this.parseRows(buffer);
 
+    // Checked in the dry run too, so the preview already says which products
+    // cannot be deleted instead of the commit surprising the admin.
+    const deletions = parsed.rows.filter((r) => r.action === 'delete');
+    if (deletions.length) {
+      const { skipped } = await this.itemsAdmin.partitionDeletable(
+        deletions.map((r) => r.itemId!),
+      );
+      this.refuseDeletions(deletions, skipped);
+    }
+
     if (dryRun) {
       return this.summarise(parsed, true);
     }
 
     for (const row of parsed.rows) {
-      if (row.action === 'error') continue;
+      if (row.action === 'error' || row.action === 'delete') continue;
       try {
         if (row.action === 'create') {
           // Through ItemsService so an imported product gets its Arabic slug
@@ -551,6 +585,31 @@ export class CatalogIoService {
       }
     }
 
+    // Through the bulk path: the same "never delete a product that was sold,
+    // listed or quoted" guard and one audit entry, as from the products table.
+    const toDelete = parsed.rows.filter((r) => r.action === 'delete');
+    if (toDelete.length) {
+      const { skipped } = await this.itemsAdmin.bulk(adminUserId, {
+        action: 'delete',
+        ids: toDelete.map((r) => r.itemId!),
+      });
+      this.refuseDeletions(toDelete, skipped);
+    }
+
     return this.summarise(parsed, false);
+  }
+
+  /** Turns deletions the guard refused into row errors that say what to do instead. */
+  private refuseDeletions(
+    rows: ImportRowResult[],
+    skipped: Array<{ id: string; reason: string }>,
+  ) {
+    const reasonById = new Map(skipped.map((s) => [s.id, s.reason]));
+    for (const row of rows) {
+      const reason = reasonById.get(row.itemId!);
+      if (!reason) continue;
+      row.action = 'error';
+      row.error = `Cannot delete: ${reason}. Set isActive to FALSE to hide it instead.`;
+    }
   }
 }

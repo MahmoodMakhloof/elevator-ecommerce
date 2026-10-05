@@ -4,7 +4,13 @@ import * as XLSX from 'xlsx';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createCategory, createSubCategory, createItem } from '../helpers/fixtures';
+import {
+  createCategory,
+  createSubCategory,
+  createItem,
+  createTrader,
+  createListing,
+} from '../helpers/fixtures';
 import {
   CATALOG_COLUMNS,
   INSTRUCTIONS_SHEET,
@@ -470,6 +476,70 @@ describe('Catalog import/export (e2e)', () => {
         .field('dryRun', 'true')
         .expect(400);
       expect(res.body.message).toMatch(/"Rails".*id/);
+    });
+  });
+
+  // ------------------------------------------------------------ delete
+
+  describe('the delete column', () => {
+    let unusedId: string;
+    let listedId: string;
+
+    beforeAll(async () => {
+      const prisma = getPrisma(app);
+      const unused = await createItem(prisma, {
+        name: 'Unused Bracket',
+        slug: 'unused-bracket',
+        categoryId: subAId,
+      });
+      unusedId = unused.id;
+      const listed = await createItem(prisma, {
+        name: 'Listed Bracket',
+        slug: 'listed-bracket',
+        categoryId: subAId,
+      });
+      listedId = listed.id;
+      const supplier = await createTrader(prisma);
+      await createListing(prisma, { itemId: listedId, supplierId: supplier.id });
+    });
+
+    const importWith = (dryRun: boolean) =>
+      http()
+        .post(`${P}/items/import`)
+        .set(auth(admin))
+        .attach(
+          'file',
+          buildSheet([
+            { id: unusedId, delete: 'TRUE' },
+            { id: listedId, delete: 'TRUE' },
+          ]),
+          'delete.xlsx',
+        )
+        .field('dryRun', String(dryRun))
+        .expect(201);
+
+    it('dry run previews the deletion and the refusal, deleting nothing', async () => {
+      const res = await importWith(true);
+      expect(res.body.deleted).toBe(1);
+      expect(res.body.errors).toBe(1);
+      expect(
+        res.body.rows.find((r: any) => r.itemId === listedId).error,
+      ).toMatch(/supplier listings.*isActive/);
+      expect(await getPrisma(app).item.count({ where: { id: unusedId } })).toBe(1);
+    });
+
+    it('deletes an unused product and keeps one a supplier lists', async () => {
+      const prisma = getPrisma(app);
+      const res = await importWith(false);
+      expect(res.body.deleted).toBe(1);
+      expect(await prisma.item.count({ where: { id: unusedId } })).toBe(0);
+      expect(await prisma.item.count({ where: { id: listedId } })).toBe(1);
+
+      const log = await prisma.activityLog.findFirst({
+        where: { type: 'ITEM_DELETED', action: 'bulk_delete' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(log).not.toBeNull();
     });
   });
 });

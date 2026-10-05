@@ -414,7 +414,7 @@ export interface ImportRowResult {
   sheet: string;
   /** 1-based spreadsheet row, matching what the admin sees in Excel. */
   row: number;
-  action: "create" | "update" | "error";
+  action: "create" | "update" | "delete" | "error";
   itemId?: string;
   name?: string;
   error?: string;
@@ -425,6 +425,7 @@ export interface ImportReport {
   total: number;
   created: number;
   updated: number;
+  deleted: number;
   errors: number;
   /** Not errors, but probably unintended — e.g. a renamed column that was ignored. */
   warnings: string[];
