@@ -23,8 +23,10 @@ Use a token through its Tailwind class (`bg-card`, `text-muted-foreground`, `bor
 | `accent` / `accent-foreground` | Soft primary tint (selected rows, icon wells) |
 | `electric` (+ `-foreground`, `-hover`) | **At most one main CTA per page** (`<Button variant="electric">`), plus "new" markers |
 | `ring` | Focus ring (already applied by kit components) |
-| `success`, `warning`, `info`, `destructive` | Status meaning; text and solid fills |
+| `success`, `warning`, `info`, `destructive` | Status meaning; text and solid fills (warning TEXT uses `warning-text`, below) |
 | `success-soft`, `warning-soft`, `info-soft`, `destructive-soft` | Matching soft backgrounds for badges and alerts |
+| `warning-text` | **Warning as text** (badges, alerts, amounts): `text-warning-text`. `--warning` is only 2.8:1 on `warning-soft` in light, so it stays for icons, fills, borders and charts; `warning-text` is 5.3:1 on `warning-soft` and 5.8:1 on `card` (dark: same value as `--warning`). `TONE_SOFT_CLASSES`, `TONE_TEXT_CLASSES` and `<Badge variant="warning">` already use it |
+| `qr-surface` | The one **always-light surface**: white in both themes, for things that must sit on white to work (the WhatsApp QR code, uploaded logo previews). Never use it as a general card colour |
 | `ink` / `ink-foreground` | Inverted bands (sidebar-style dark blocks) |
 | `popover`, `secondary`, `scrim` | Menus/popovers, secondary buttons, modal backdrop |
 | `chart-1` … `chart-5` | Chart series, only via `CHART_COLORS` |
@@ -61,17 +63,21 @@ import { CHART_COLORS, CHART_GRID, CHART_AXIS } from "@/lib/chart-colors";
 Top to bottom: `PageHeader` (title, description, actions) → filters (`FilterTabs`, `SearchInput`, `Select`) → content (`ResponsiveTable` or `Section`/cards) → `Pagination`.
 
 - Loading: `LoadingState` shaped like the final layout (never a full-page spinner).
-- Main fetch failed: `ErrorState` with `onRetry` (never a toast alone).
+- Main fetch failed: `ErrorState` with `onRetry` (never a toast alone) — but only when there is nothing to show (`error && !data`).
+- Toast-once rule: when a reload fails while rows are still on screen (`error && data`), keep the rows and toast once from a `useEffect` on `[error]`; never swap the list for `ErrorState`. A failed filter/search/page change clears `data`, so it falls into `ErrorState`.
+- Refreshing: `useAsync` returns `refreshing` (loading with rows on screen). Wrap the list in `aria-busy={refreshing}` + `opacity-60 transition-opacity`, and disable row actions while it is true.
 - No rows: `EmptyState` with a helpful `action`.
 - Layout rule R5: `ResponsiveTable` only renders the table/cards (and `empty` when `data` is empty); the page composes `LoadingState` / `ErrorState` / `EmptyState` around it.
 
 ```tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
+import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import {
   PageHeader, FilterTabs, SearchInput, ResponsiveTable, Pagination,
   LoadingState, ErrorState, EmptyState, StatusBadge, Money, DateText,
@@ -84,15 +90,21 @@ export default function ReturnsPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     () => apiClient.getAdminReturns({ status: status === "ALL" ? undefined : status, page, limit: PAGE_SIZE }),
     [status, page],
   );
+
+  // Toast once when a reload fails over rows already on screen.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   const rows = (data?.data ?? []).filter((r) => !search || String(r.id).includes(search));
 
   return (
     <div>
-      <PageHeader title="المرتجعات" description="مراجعة طلبات الاسترجاع واعتمادها." />
+      <PageHeader title="المرتجعات" description="مراجعة طلبات الاسترجاع واعتمادها" />
       <div className="mb-4 flex flex-col gap-3">
         <FilterTabs
           value={status}
@@ -109,10 +121,10 @@ export default function ReturnsPage() {
 
       {loading && !data ? (
         <LoadingState variant="table" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <ResponsiveTable
             data={rows}
             getRowKey={(r) => r.id}
@@ -126,7 +138,7 @@ export default function ReturnsPage() {
             ]}
           />
           <Pagination className="mt-4" page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
-        </>
+        </div>
       )}
     </div>
   );
