@@ -1,58 +1,60 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { Tag } from "lucide-react";
+
 import { apiClient } from "@/lib/api/client";
 import { Brand } from "@/lib/types";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/admin";
 import { BrandForm } from "../../BrandForm";
 
 export default function EditBrandPage() {
   const params = useParams();
   const id = params?.id as string;
 
-  const [brand, setBrand] = useState<Brand | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: brand, error, loading, reload } = useAsync(
+    async () => (id ? ((await apiClient.getBrand(id)) as Brand | null) : null),
+    [id],
+  );
 
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
+  const header = (title: string, description?: string) => (
+    <PageHeader
+      title={title}
+      description={description}
+      backHref="/dashboard/brands"
+      backLabel="العلامات التجارية"
+    />
+  );
 
-    (async () => {
-      try {
-        const data = await apiClient.getBrand(id);
-        if (!cancelled) setBrand(data);
-      } catch (error) {
-        console.error("Error loading brand:", error);
-        if (!cancelled) toast.error("تعذر تحميل العلامة التجارية");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (loading) {
+  if (loading && !brand) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        {header("تعديل العلامة التجارية")}
+        <LoadingState variant="detail" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div>
+        {header("تعديل العلامة التجارية")}
+        <ErrorState error={error} title="تعذّر تحميل العلامة التجارية" onRetry={reload} />
       </div>
     );
   }
 
   if (!brand) {
     return (
-      <div className="space-y-4">
-        <p className="text-muted-foreground">العلامة التجارية غير موجودة.</p>
-        <Button asChild variant="outline">
-          <Link href="/dashboard/brands">العودة إلى العلامات التجارية</Link>
-        </Button>
+      <div>
+        {header("تعديل العلامة التجارية")}
+        <EmptyState
+          icon={<Tag />}
+          title="العلامة التجارية غير موجودة"
+          description="ربما حُذفت. ارجع إلى قائمة العلامات التجارية."
+        />
       </div>
     );
   }
@@ -60,25 +62,13 @@ export default function EditBrandPage() {
   const itemCount = brand._count?.items ?? 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/brands">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            {brand.name}
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            {itemCount === 0
-              ? "لا توجد منتجات لهذه العلامة التجارية بعد"
-              : `${itemCount} منتج مرتبط بهذه العلامة التجارية`}
-          </p>
-        </div>
-      </div>
-
+    <div>
+      {header(
+        brand.name,
+        itemCount === 0
+          ? "لا توجد أصناف لهذه العلامة التجارية بعد"
+          : `${formatNumber(itemCount)} صنف مرتبط بهذه العلامة التجارية`,
+      )}
       <BrandForm brand={brand} />
     </div>
   );

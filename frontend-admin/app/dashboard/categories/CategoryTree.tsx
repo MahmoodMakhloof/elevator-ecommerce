@@ -14,6 +14,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { CategoryTreeNode } from "@/lib/types";
+import { formatNumber } from "@/lib/format/format";
 
 interface CategoryTreeProps {
   tree: CategoryTreeNode[];
@@ -26,7 +27,7 @@ interface CategoryTreeProps {
  * Item counts here are DIRECT, not rolled up the way the storefront shows them:
  * a main category with a non-zero count is holding products itself, which makes
  * them unbrowsable. That is flagged rather than hidden, with a link straight to
- * the product table's ⚠ filter so they can be bulk re-categorized.
+ * the items table's ⚠ filter so they can be bulk re-categorized.
  */
 export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -34,12 +35,13 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
   const toggle = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
 
   return (
-    <div className="divide-y rounded-md border">
+    <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card shadow-sm">
       {tree.map((main) => {
         const isCollapsed = collapsed.has(main.id);
         const children = main.children ?? [];
@@ -48,21 +50,19 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
         return (
           <div key={main.id}>
             <div className="flex flex-wrap items-center gap-3 p-3">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => toggle(main.id)}
-                className="text-muted-foreground hover:text-foreground"
-                aria-label={isCollapsed ? "توسيع" : "طيّ"}
+                className="text-muted-foreground"
+                aria-label={isCollapsed ? `توسيع ${main.name}` : `طيّ ${main.name}`}
                 aria-expanded={!isCollapsed}
               >
-                {isCollapsed ? (
-                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-              </button>
+                {isCollapsed ? <ChevronRight className="rtl:rotate-180" /> : <ChevronDown />}
+              </Button>
 
-              <FolderTree className="h-4 w-4 text-muted-foreground" />
+              <FolderTree className="size-4 text-muted-foreground" aria-hidden="true" />
 
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{main.name}</div>
@@ -74,31 +74,33 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
               </div>
 
               <Badge variant="outline">
-                {children.length} تصنيف فرعي
+                {formatNumber(children.length)} تصنيف فرعي
               </Badge>
 
               {holdsProductsDirectly && (
-                <Link href="/dashboard/items?orphan=1">
-                  <Badge variant="destructive" className="gap-1">
-                    <TriangleAlert className="h-3 w-3" />
-                    {main._count.items} منتج
-                     هنا مباشرة
+                <Link
+                  href="/dashboard/items?orphan=1"
+                  className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Badge variant="danger">
+                    <TriangleAlert aria-hidden="true" />
+                    {formatNumber(main._count.items)} صنف هنا مباشرة
                   </Badge>
                 </Link>
               )}
 
-              {!main.isActive && <Badge variant="secondary">غير نشط</Badge>}
+              {!main.isActive && <Badge variant="neutral">غير نشط</Badge>}
 
               <div className="flex gap-1">
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/dashboard/categories/new?parentId=${main.id}`}>
-                    <Plus className="me-1 h-4 w-4" />
+                    <Plus aria-hidden="true" />
                     فرعي
                   </Link>
                 </Button>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/dashboard/categories/${main.id}/edit`}>
-                    <Edit className="h-4 w-4" />
+                    <Edit aria-hidden="true" />
                     <span className="sr-only">تعديل {main.name}</span>
                   </Link>
                 </Button>
@@ -107,14 +109,14 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                   size="sm"
                   onClick={() => onDelete(main)}
                 >
-                  <Trash2 className="h-4 w-4 text-destructive" />
+                  <Trash2 className="text-destructive" aria-hidden="true" />
                   <span className="sr-only">حذف {main.name}</span>
                 </Button>
               </div>
             </div>
 
             {!isCollapsed && children.length > 0 && (
-              <div className="divide-y border-t bg-muted/30">
+              <div className="divide-y divide-border border-t border-border bg-surface">
                 {children.map((sub) => (
                   <div
                     key={sub.id}
@@ -130,15 +132,14 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                     </div>
 
                     <Badge variant="outline">
-                      {sub._count?.items ?? 0} منتج
-
+                      {formatNumber(sub._count?.items ?? 0)} صنف
                     </Badge>
 
-                    {!sub.isActive && <Badge variant="secondary">غير نشط</Badge>}
+                    {!sub.isActive && <Badge variant="neutral">غير نشط</Badge>}
 
                     <Button variant="ghost" size="sm" asChild>
                       <Link href={`/dashboard/categories/${sub.id}/edit`}>
-                        <Edit className="h-4 w-4" />
+                        <Edit aria-hidden="true" />
                         <span className="sr-only">تعديل {sub.name}</span>
                       </Link>
                     </Button>
@@ -147,7 +148,7 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                       size="sm"
                       onClick={() => onDelete(sub)}
                     >
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <Trash2 className="text-destructive" aria-hidden="true" />
                       <span className="sr-only">حذف {sub.name}</span>
                     </Button>
                   </div>
@@ -156,8 +157,8 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
             )}
 
             {!isCollapsed && children.length === 0 && (
-              <div className="border-t bg-muted/30 py-3 ps-12 pe-3 text-sm text-muted-foreground">
-                لا توجد تصنيفات فرعية بعد. أضف تصنيفًا فرعيًا أولًا لإضافة المنتجات إليه.
+              <div className="border-t border-border bg-surface py-3 ps-12 pe-3 text-sm text-muted-foreground">
+                لا توجد تصنيفات فرعية بعد. أضف تصنيفًا فرعيًا أولًا لإضافة الأصناف إليه.
               </div>
             )}
           </div>

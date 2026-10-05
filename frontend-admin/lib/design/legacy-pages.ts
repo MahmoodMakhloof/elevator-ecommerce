@@ -6,12 +6,6 @@
  */
 export const LEGACY_PAGES: readonly string[] = [
   // Catalog
-  "categories/page.tsx",
-  "categories/new/page.tsx",
-  "categories/[id]/edit/page.tsx",
-  "brands/page.tsx",
-  "brands/new/page.tsx",
-  "brands/[id]/edit/page.tsx",
   "items/new/page.tsx",
   "items/[id]/edit/page.tsx",
   // Finance
