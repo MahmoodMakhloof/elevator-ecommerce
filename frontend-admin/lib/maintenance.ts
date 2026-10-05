@@ -79,7 +79,7 @@ export const SUBSCRIPTION_STATUS_META: Record<MaintenanceSubscriptionStatus, { l
   ACTIVE: { label: "ساري", tone: "success" },
   PAUSED: { label: "متوقف مؤقتًا", tone: "warning" },
   EXPIRED: { label: "منتهي", tone: "neutral" },
-  CANCELLED: { label: "ملغي", tone: "danger" },
+  CANCELLED: { label: "ملغي", tone: "neutral" },
 };
 
 export const INVOICE_STATUS_LABELS: Record<MaintenanceInvoiceStatus, string> = {

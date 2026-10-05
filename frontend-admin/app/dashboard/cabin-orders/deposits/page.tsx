@@ -5,7 +5,7 @@ import { ArrowDownToLine, Ban, Factory, HandCoins, Inbox, Landmark, Undo2, Walle
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { formatNumber } from "@/lib/format/format";
-import type { Tone } from "@/lib/status/status-tones";
+import { ESCROW_ORDER_TONES } from "@/lib/cabin-orders";
 import type { CabinOrder, DepositEscrowSummary } from "@/lib/types/index";
 import {
   EmptyState,
@@ -32,13 +32,6 @@ const QUEUES: Array<{ key: QueueKey; title: string; hint: string }> = [
     hint: "العربون محفوظ، يُسوّى للمصنع بعد التسليم أو يُرد/يُحوّل عند الإلغاء.",
   },
 ];
-
-/**
- * Local tone overrides for the held-deposit queue: only the two order states
- * that decide where the money goes are coloured — delivered (settle to the
- * factory) and cancelled (refund or forfeit). Everything else is still running.
- */
-const ESCROW_ORDER_TONES: Record<string, Tone> = { DELIVERED: "success", CANCELLED: "danger" };
 
 function DepositQueue({ queue }: { queue: (typeof QUEUES)[number] }) {
   const { data, error, loading, reload } = useAsync(

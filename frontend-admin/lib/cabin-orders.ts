@@ -25,6 +25,14 @@ export const CABIN_DEPOSIT_LABELS: Record<string, string> = {
  */
 export const CABIN_DEPOSIT_TONES: Partial<Record<string, Tone>> = { CONFIRMED: "info" };
 
+/**
+ * Order-status tones for the held-deposit queue: only delivery is coloured,
+ * because that is when the deposit settles to the factory. Cancelled stays
+ * neutral like everywhere else (refund or forfeit is shown on the deposit);
+ * every other state is still running.
+ */
+export const ESCROW_ORDER_TONES: Record<string, Tone> = { DELIVERED: "success", CANCELLED: "neutral" };
+
 export function cabinDepositLabel(status: string | null | undefined): string | undefined {
   return status ? CABIN_DEPOSIT_LABELS[status] : undefined;
 }
