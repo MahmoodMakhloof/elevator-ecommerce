@@ -6,7 +6,7 @@
 
 **Architecture:** All design decisions live in `app/globals.css` tokens + `components/ui/*` primitives; all navigation lives in two pure config modules (`lib/navigation/site-nav.ts`, `lib/navigation/account-nav.ts`) consumed by Header, MobileDrawer, Footer and AccountShell; account routes move into an `app/(account)` route group (URLs unchanged). Pure logic is unit-tested with vitest; visual work is verified by `next build` + screenshots.
 
-**Tech Stack:** Next.js 16.3 App Router, React 19, Tailwind 4.1 (CSS-first `@theme`), Radix UI, lucide-react, framer-motion, vitest (node env), `@google/genai` (media generation, root package), sharp, ffmpeg.
+**Tech Stack:** Next.js 16.3 App Router, React 19, Tailwind 4.1 (CSS-first `@theme`), Radix UI, lucide-react, framer-motion, vitest (node env), OpenAI Images (gpt-image-1) + Videos (Sora 2) REST APIs via fetch, sharp, ffmpeg.
 
 **Spec:** `docs/superpowers/specs/2026-10-05-client-redesign-design.md`
 
@@ -73,7 +73,7 @@ frontend-client/
   lib/design-tokens.test.ts               CREATE  token sanity
   public/media/*                          CREATE  generated stills + video
   MONTRA_DESIGN_SYSTEM.md                 REWRITE
-scripts/media/generate.ts                 CREATE  (repo root, uses root @google/genai)
+scripts/media/generate.ts                 CREATE  (repo root, OpenAI REST via fetch)
 scripts/media/brief.ts                    CREATE  art-direction prompts
 MONTRA_REDESIGN_CONTRACT.md               MODIFY  replace body with pointer to new doc
 ```
@@ -1278,7 +1278,7 @@ git commit -m "feat(help): public help center; retire legacy cabin review page (
 
 ---
 
-### Task 11: Media manifest + generation pipeline (needs `GEMINI_API_KEY`)
+### Task 11: Media manifest + generation pipeline (needs `OPENAI_API_KEY`)
 
 **Files:** Create `scripts/media/brief.ts`, `scripts/media/generate.ts` (repo root), `frontend-client/lib/media.ts`, `lib/media.test.ts`, `frontend-client/public/media/*`
 
@@ -1290,7 +1290,7 @@ export const HERO_VIDEO: { poster: string; sources: { src: string; type: string;
 export function media(id: MediaId, locale: string): { src: string; alt: string }
 ```
 
-- [ ] **Step 1: Pre-flight** — `echo ${GEMINI_API_KEY:+set}` must print `set` (owner provides it). If not: STOP and ask the owner. Do not proceed with placeholders.
+- [ ] **Step 1: Pre-flight** — `echo ${OPENAI_API_KEY:+set}` must print `set` (owner provides it). If not: STOP and ask the owner. Do not proceed with placeholders.
 
 - [ ] **Step 2: Failing test**
 
@@ -1344,19 +1344,18 @@ export const SHOTS: { id: string; aspect: '16:9' | '4:3' | '1:1' | '3:4'; prompt
 export const VIDEO_PROMPT = 'Slow cinematic dolly-in toward modern elevator doors opening onto a luxurious stainless cabin with warm cove lighting, marble lobby, calm, 8 seconds, no people, no text'
 ```
 
-- [ ] **Step 4: `scripts/media/generate.ts`** — run with `npx tsx scripts/media/generate.ts [--only id,id] [--video]` from repo root:
-  - `new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })`.
-  - Stills: `ai.models.generateImages({ model: process.env.MEDIA_IMAGE_MODEL ?? 'imagen-4.0-generate-001', prompt: `${STYLE} ${shot.prompt}`, config: { numberOfImages: 2, aspectRatio: shot.aspect } })` → write both candidates to `frontend-client/public/media/_candidates/<id>-<n>.png`.
-  - `--pick id=n,...` converts the chosen candidate with sharp: `.resize({ width: 2400, withoutEnlargement: true }).webp({ quality: 80 })` → `public/media/<id>.webp`. The hero poster also gets `hero-poster.webp`.
-  - `--video`: `ai.models.generateVideos({ model: process.env.MEDIA_VIDEO_MODEL ?? 'veo-3.0-generate-001', prompt: VIDEO_PROMPT, config: { aspectRatio: '16:9', numberOfVideos: 1 } })`; poll `ai.operations.getVideosOperation({ operation })` every 10 s until `done`; download to `_candidates/hero.mp4`. Then ffmpeg:
+- [ ] **Step 4: `scripts/media/generate.ts`** — OpenAI REST via `fetch` (no new dependency). Run with `npx tsx scripts/media/generate.ts [--only id,id] [--video]` from repo root:
+  - Stills: `POST https://api.openai.com/v1/images/generations` with `Authorization: Bearer ${OPENAI_API_KEY}` and body `{ model: process.env.MEDIA_IMAGE_MODEL ?? 'gpt-image-1', prompt: `${STYLE} ${shot.prompt}`, n: 2, quality: 'high', size }` where size maps aspect → `16:9|4:3 → '1536x1024'`, `3:4 → '1024x1536'`, `1:1 → '1024x1024'`. Decode each `data[i].b64_json` → `frontend-client/public/media/_candidates/<id>-<n>.png`. Run shots sequentially; on HTTP 429 wait 20 s and retry (max 3).
+  - `--pick id=n,...` converts the chosen candidate with sharp: `.resize({ width: 2400, withoutEnlargement: true }).webp({ quality: 82 })` → `public/media/<id>.webp`. For 16:9 shots crop to 16:9 first (`sharp(...).resize({ width: 1536, height: 864, fit: 'cover' })` before the webp step). The hero also gets `hero-poster.webp` (taken from the first video frame if the video is approved: `ffmpeg -i _candidates/hero.mp4 -frames:v 1 _candidates/hero-frame.png`).
+  - `--video`: `POST https://api.openai.com/v1/videos` with `{ model: process.env.MEDIA_VIDEO_MODEL ?? 'sora-2', prompt: VIDEO_PROMPT, size: '1280x720', seconds: '8' }` → poll `GET /v1/videos/{id}` every 10 s until `status === 'completed'` (fail on `failed`) → download `GET /v1/videos/{id}/content` to `_candidates/hero.mp4`. If the owner wants 1080p and the account has `sora-2-pro`, use `size: '1792x1024'`. Then ffmpeg:
     ```bash
     ffmpeg -y -i _candidates/hero.mp4 -an -vf scale=-2:720 -c:v libx264 -crf 28 -preset slow -movflags +faststart hero-720.mp4
     ffmpeg -y -i _candidates/hero.mp4 -an -vf scale=-2:720 -c:v libvpx-vp9 -crf 38 -b:v 0 hero-720.webm
     ffmpeg -y -i _candidates/hero.mp4 -an -vf scale=-2:1080 -c:v libx264 -crf 26 -preset slow -movflags +faststart hero-1080.mp4
     ffmpeg -y -i _candidates/hero.mp4 -an -vf scale=-2:1080 -c:v libvpx-vp9 -crf 34 -b:v 0 hero-1080.webm
     ```
-    Check sizes: 720p ≤ 1.2 MB, 1080p ≤ 3 MB; raise `-crf` by 2 and re-encode if over.
-  - Verify the model ids against `node_modules/@google/genai` types before the first run; first run `--only hero` to check cost/quality.
+    Never upscale: if the source is 720p, encode the "1080" pair at the source height with `-crf 23`/`-crf 30` (keep the file names). Check sizes: mobile ≤ 1.2 MB, desktop ≤ 3 MB; raise `-crf` by 2 and re-encode if over.
+  - Check the current OpenAI API reference for `/v1/images/generations` and `/v1/videos` request fields before the first run (they change); first run `--only hero` to check cost/quality.
   - Add `frontend-client/public/media/_candidates/` to `.gitignore`.
 
 - [ ] **Step 5: Owner approval gate** — build a contact sheet HTML (all candidates, labelled `id-n`) and publish it as an Artifact; owner picks per shot (or asks for regenerations). **Do not continue until approved.** Then run `--pick`.

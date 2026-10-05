@@ -138,7 +138,7 @@ Sections `py-14 md:py-24`; cards `p-5 md:p-6`.
 - Set (~24 stills + 2 video encodes): hero poster + video, 4 intent tiles, 2 installation,
   3 maintenance, 3 cabin interiors, about/team/HQ, contractors site, help, category tile
   backgrounds, empty-state art.
-- Tooling: Gemini image model (`GEMINI_API_KEY`), Veo for video; `sharp` → one 2400px WebP
+- Tooling: OpenAI gpt-image-1 for stills, Sora 2 for video (`OPENAI_API_KEY`); `sharp` → one 2400px WebP
   master per image (next/image serves responsive WebP sizes; AVIF stays off for security —
   see `next.config.ts`); ffmpeg for video encodes. Script lives in `scripts/media/`.
 - **Owner approves a contact sheet before any page uses the set.**
