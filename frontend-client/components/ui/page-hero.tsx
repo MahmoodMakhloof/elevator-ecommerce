@@ -1,0 +1,98 @@
+"use client";
+import * as React from "react";
+import Image from "next/image";
+import { Pause, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
+
+type Media = { src: string; alt: string };
+type VideoSource = { src: string; type: string; media?: string };
+
+export interface PageHeroProps {
+  variant: "video" | "photo" | "navy" | "compact";
+  eyebrow?: React.ReactNode;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  image?: Media;
+  video?: { poster: string; sources: VideoSource[] };
+  children?: React.ReactNode;
+  className?: string;
+}
+
+/** Plays only when the visitor can afford it: no reduced-motion, no data saver. */
+function useCanPlayVideo() {
+  const [ok, setOk] = React.useState(false);
+  React.useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (reduced || saveData) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const start = () => setOk(true);
+    if (w.requestIdleCallback) w.requestIdleCallback(start); else setTimeout(start, 800);
+  }, []);
+  return ok;
+}
+
+export function PageHero({ variant, eyebrow, title, description, actions, image, video, children, className }: PageHeroProps) {
+  const { locale } = useI18n();
+  const canPlay = useCanPlayVideo();
+  const [ready, setReady] = React.useState(false);
+  const [paused, setPaused] = React.useState(false);
+  const ref = React.useRef<HTMLVideoElement>(null);
+  const media = variant === "video" || variant === "photo";
+  const poster = variant === "video" ? video?.poster : image?.src;
+
+  if (variant === "compact") {
+    return (
+      <header className={cn("border-b border-border bg-surface", className)}>
+        <div className="container px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+          {eyebrow ? <p className="mb-2 text-small font-medium text-primary">{eyebrow}</p> : null}
+          <h1 className="text-h1 text-foreground">{title}</h1>
+          {description ? <p className="mt-3 max-w-2xl text-body text-muted-foreground">{description}</p> : null}
+          {actions ? <div className="mt-6 flex flex-wrap gap-3">{actions}</div> : null}
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header className={cn("relative isolate overflow-hidden bg-navy text-navy-foreground", media && "min-h-[85svh] md:min-h-[640px]", className)}>
+      {media && poster ? (
+        <Image src={poster} alt={variant === "photo" ? image?.alt ?? "" : ""} fill preload sizes="100vw" className="-z-20 object-cover" />
+      ) : null}
+      {variant === "video" && video && canPlay ? (
+        <video
+          ref={ref}
+          className={cn("absolute inset-0 -z-10 h-full w-full object-cover transition-opacity duration-700", ready ? "opacity-100" : "opacity-0")}
+          autoPlay muted loop playsInline preload="none" poster={video.poster} aria-hidden="true"
+          onCanPlay={() => setReady(true)}
+        >
+          {video.sources.map((s) => <source key={s.src} src={s.src} type={s.type} media={s.media} />)}
+        </video>
+      ) : null}
+      {/* Navy gradient keeps text legible over any frame. On md+ the text sits at the inline-start
+          side, so the darkest stop must start there: left in LTR (to-r), right in RTL (to-l). */}
+      {media ? <div className="absolute inset-0 -z-10 bg-gradient-to-t from-navy via-navy/70 to-navy/20 md:bg-gradient-to-r md:rtl:bg-gradient-to-l md:from-navy/95 md:via-navy/60 md:to-transparent" /> : <div className="blueprint-grid absolute inset-0 -z-10" />}
+      <div className={cn("container flex px-4 sm:px-6 lg:px-8", media ? "min-h-[85svh] items-end pb-10 pt-24 md:min-h-[640px] md:items-center md:pb-16" : "py-14 md:py-24")}>
+        <div className="max-w-2xl">
+          {eyebrow ? <p className="mb-3 text-small font-medium text-navy-foreground/80">{eyebrow}</p> : null}
+          <h1 className="text-display text-navy-foreground">{title}</h1>
+          {description ? <p className="mt-4 text-body text-navy-foreground/80 md:text-lg">{description}</p> : null}
+          {actions ? <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">{actions}</div> : null}
+          {children ? <div className="mt-7">{children}</div> : null}
+        </div>
+      </div>
+      {variant === "video" && video && canPlay && ready ? (
+        <button
+          type="button"
+          onClick={() => { const v = ref.current; if (!v) return; if (v.paused) { void v.play(); setPaused(false); } else { v.pause(); setPaused(true); } }}
+          className="absolute bottom-4 end-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-navy/60 text-navy-foreground backdrop-blur hover:bg-navy/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={paused ? (locale === "ar" ? "تشغيل الفيديو" : "Play video") : (locale === "ar" ? "إيقاف الفيديو" : "Pause video")}
+        >
+          {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+        </button>
+      ) : null}
+    </header>
+  );
+}
