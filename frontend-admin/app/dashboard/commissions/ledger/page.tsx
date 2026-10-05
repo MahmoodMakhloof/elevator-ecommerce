@@ -304,7 +304,7 @@ export default function TraderLedgerPage() {
       if (result.integrity) {
         toast.success("تم التحقق من رصيد دفتر العمولات بنجاح");
       } else {
-        toast.error(`فشل التحقق من الرصيد. الفرق: ${formatMoney(result.discrepancy, { decimals: 2 })}`);
+        toast.error(`تعذّر التحقق من الرصيد. الفرق: ${formatMoney(result.discrepancy, { decimals: 2 })}`);
       }
     } catch (error) {
       console.error("Error verifying balance:", error);

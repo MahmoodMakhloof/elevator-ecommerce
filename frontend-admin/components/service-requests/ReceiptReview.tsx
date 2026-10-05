@@ -55,7 +55,7 @@ export function ReceiptReview({ title, amount, receiptUrl, reference, confirmLab
     try {
       await onConfirm();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر تأكيد استلام المبلغ"));
+      toast.error(errorMessage(err, "تعذّر تأكيد استلام المبلغ"));
     } finally {
       setConfirming(false);
     }
@@ -72,7 +72,7 @@ export function ReceiptReview({ title, amount, receiptUrl, reference, confirmLab
       setRejectOpen(false);
       setReason("");
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر رفض الإيصال"));
+      toast.error(errorMessage(err, "تعذّر رفض الإيصال"));
     } finally {
       setRejecting(false);
     }

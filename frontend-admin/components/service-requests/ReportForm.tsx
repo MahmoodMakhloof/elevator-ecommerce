@@ -32,7 +32,7 @@ export function ReportForm({ request, onSaved }: { request: ServiceRequest; onSa
       const result = await apiClient.uploadImage(file);
       setAttachments((prev) => [...prev, result.url]);
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر رفع المرفق"));
+      toast.error(errorMessage(err, "تعذّر رفع المرفق"));
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -57,7 +57,7 @@ export function ReportForm({ request, onSaved }: { request: ServiceRequest; onSa
       toast.success("تم حفظ تقرير المعاينة");
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر حفظ التقرير"));
+      toast.error(errorMessage(err, "تعذّر حفظ التقرير"));
     } finally {
       setSaving(false);
     }

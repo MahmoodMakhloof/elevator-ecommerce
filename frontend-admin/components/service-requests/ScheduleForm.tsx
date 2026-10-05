@@ -54,7 +54,7 @@ export function ScheduleForm({ request, onSaved }: { request: ServiceRequest; on
       toast.success(isReschedule ? "تم تحديث الميعاد" : "تم تحديد الميعاد");
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر حفظ الميعاد"));
+      toast.error(errorMessage(err, "تعذّر حفظ الميعاد"));
     } finally {
       setSaving(false);
     }

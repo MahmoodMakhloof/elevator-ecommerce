@@ -206,7 +206,7 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
       toast.success(existing ? "تم تحديث عرض السعر" : "تم نشر عرض السعر");
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر حفظ عرض السعر"));
+      toast.error(errorMessage(err, "تعذّر حفظ عرض السعر"));
     } finally {
       setSaving(false);
     }

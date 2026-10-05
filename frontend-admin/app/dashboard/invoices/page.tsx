@@ -123,7 +123,7 @@ export default function InvoicesPage() {
         toast.success(`تم إصدار ${successCount} فاتورة بنجاح`);
       }
       if (failCount > 0) {
-        toast.error(`فشل إصدار ${failCount} فاتورة`);
+        toast.error(`تعذّر إصدار ${failCount} فاتورة`);
       }
       loadInvoices();
     } catch (error) {
