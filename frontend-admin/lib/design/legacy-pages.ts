@@ -6,11 +6,6 @@
  */
 export const LEGACY_PAGES: readonly string[] = [
   // Cabins
-  "cabin-orders/page.tsx",
-  "cabin-orders/deposits/page.tsx",
-  "cabin-manufacturers/page.tsx",
-  "cabin-manufacturers/new/page.tsx",
-  "cabin-manufacturers/[id]/page.tsx",
   // Projects & BOM lists
   "projects/page.tsx",
   "projects/signals/page.tsx",

@@ -1,211 +1,199 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiClient } from "@/lib/api/client";
-import { CabinManufacturerRow } from "@/lib/types/cabin-manufacturer";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Loader2,
-  Search,
-  Factory,
-  Plus,
-  Eye,
-  EyeOff,
-  Power,
-  X,
-} from "lucide-react";
+import { Factory, Loader2, Plus, Power, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { arabicErrorMessage } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import type { CabinManufacturerRow } from "@/lib/types/cabin-manufacturer";
+import { Button } from "@/components/ui/button";
+import { ManufacturerBadges } from "@/components/cabin/manufacturer-badges";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  SearchInput,
+} from "@/components/admin";
+
+type ApiError = { response?: { data?: { message?: unknown }; status?: number }; message?: string };
+
 export default function CabinManufacturersPage() {
-  const [rows, setRows] = useState<CabinManufacturerRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  const load = useCallback(async (term: string) => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getCabinManufacturers(term.trim() || undefined);
-      setRows(data || []);
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "تعذر تحميل مصانع الكبائن"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // SearchInput debounces, so typing doesn't fire a request per keystroke.
+  const { data, error, loading, reload } = useAsync(
+    async () => ((await apiClient.getCabinManufacturers(search.trim() || undefined)) as CabinManufacturerRow[] | null) ?? [],
+    [search],
+  );
+  const rows = data ?? [];
 
-  // Debounced so typing in the search box doesn't fire a request per keystroke.
+  // A failed reload (e.g. after toggling a factory) keeps the previous rows; say so.
   useEffect(() => {
-    const timer = setTimeout(() => load(search), 300);
-    return () => clearTimeout(timer);
-  }, [search, load]);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   const toggleActive = async (row: CabinManufacturerRow) => {
     setTogglingId(row.id);
     try {
       await apiClient.updateCabinManufacturer(row.id, { isActive: !row.isActive });
       toast.success(row.isActive ? "تم إلغاء تفعيل المصنع" : "تم تفعيل المصنع");
-      await load(search);
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "تعذر تحديث المصنع"
-      );
+      await reload();
+    } catch (e) {
+      const err = e as ApiError;
+      toast.error(`تعذّر تحديث المصنع: ${arabicErrorMessage(err.response?.data?.message ?? err.message, err.response?.status)}`);
     } finally {
       setTogglingId(null);
     }
   };
 
+  const actions = (row: CabinManufacturerRow) => (
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" onClick={() => void toggleActive(row)} disabled={togglingId === row.id}>
+        {togglingId === row.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Power aria-hidden="true" />}
+        {row.isActive ? "إلغاء التفعيل" : "تفعيل"}
+      </Button>
+      <Button variant="outline" size="sm" asChild>
+        <Link href={`/dashboard/cabin-manufacturers/${row.id}`}>إدارة</Link>
+      </Button>
+    </div>
+  );
+
+  const contact = (row: CabinManufacturerRow) => (
+    <span className="text-sm text-muted-foreground">
+      {row.user?.email ? <bdi dir="ltr">{row.user.email}</bdi> : null}
+      {row.city ? ` · ${row.city}` : ""}
+      {row.governorate ? `، ${row.governorate}` : ""}
+    </span>
+  );
+
+  const flags = (row: CabinManufacturerRow) => (
+    <div className="flex flex-col gap-1.5">
+      <ManufacturerBadges factory={row} />
+      {!row.publiclyVisible && row.visibilityBlockers.length > 0 ? (
+        <p className="text-xs text-muted-foreground">مخفي بسبب: {row.visibilityBlockers.join("، ")}</p>
+      ) : null}
+    </div>
+  );
+
+  const counts = (row: CabinManufacturerRow) => (
+    <span className="numeric flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <span>{formatNumber(row.counts.materials)} الخامات</span>
+      <span>{formatNumber(row.counts.floorOptions)} الأرضيات</span>
+      <span>{formatNumber(row.counts.doorStyles)} أنواع الأبواب</span>
+      <span>{formatNumber(row.counts.orders)} طلبات</span>
+    </span>
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">مصانع الكبائن</h1>
-          <p className="text-muted-foreground mt-1">
-            مصانع يمكن للعملاء تصميم الكبائن معها
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/dashboard/cabin-manufacturers/new">
-            <Plus className="h-4 w-4 me-2" />
-            مصنع جديد
-          </Link>
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="مصانع الكبائن"
+        description="مصانع يمكن للعملاء تصميم الكبائن معها"
+        actions={
+          <Button variant="electric" asChild>
+            <Link href="/dashboard/cabin-manufacturers/new">
+              <Plus aria-hidden="true" />
+              مصنع جديد
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="relative max-w-md">
-        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="البحث باسم الشركة أو البريد الإلكتروني"
+      <div className="mb-4">
+        <SearchInput
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="ps-9 pe-9"
+          onChange={setSearch}
+          debounceMs={300}
+          placeholder="البحث باسم الشركة أو البريد الإلكتروني"
+          className="sm:max-w-md"
         />
-        {search && (
-          <button
-            type="button"
-            onClick={() => setSearch("")}
-            className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            aria-label="مسح البحث"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center min-h-[300px]">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      ) : rows.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-            <Factory className="h-10 w-10 text-muted-foreground" />
-            <p className="text-muted-foreground">
-              {search
-                ? "لا توجد مصانع كبائن تطابق البحث."
-                : "لا توجد مصانع كبائن بعد."}
-            </p>
-            {!search && (
-              <Button asChild>
-                <Link href="/dashboard/cabin-manufacturers/new">
-                  <Plus className="h-4 w-4 me-2" />
-                  إضافة أول مصنع
-                </Link>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className="space-y-3">
-          {rows.map((row) => (
-            <Card key={row.id}>
-              <CardContent className="flex flex-wrap items-start justify-between gap-4 py-5">
-                <div className="min-w-[240px] space-y-2">
-                  <Link
-                    href={`/dashboard/cabin-manufacturers/${row.id}`}
-                    className="text-lg font-semibold hover:underline"
-                  >
-                    {row.companyName}
-                  </Link>
-                  <p className="text-sm text-muted-foreground">
-                    {row.user?.email}
-                    {row.city ? ` · ${row.city}` : ""}
-                    {row.governorate ? `, ${row.governorate}` : ""}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={row.isActive ? "default" : "secondary"}>
-                      {row.isActive ? "نشط" : "غير نشط"}
-                    </Badge>
-                    {row.isVerified && (
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                        موثّق
-                      </Badge>
-                    )}
-                    {row.hasPricing && (
-                      <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">
-                        تم إعداد الأسعار
-                      </Badge>
-                    )}
-                    {row.publiclyVisible ? (
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                        <Eye className="h-3 w-3 me-1" />
-                        ظاهر للعملاء
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
-                        <EyeOff className="h-3 w-3 me-1" />
-                        مخفي
-                      </Badge>
-                    )}
-                  </div>
-
-                  {!row.publiclyVisible && row.visibilityBlockers.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      مخفي بسبب: {row.visibilityBlockers.join(", ")}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground">
-                  <span>{row.counts.materials} الخامات</span>
-                  <span>{row.counts.floorOptions} الأرضيات</span>
-                  <span>{row.counts.doorStyles} أنواع الأبواب</span>
-                  <span>{row.counts.orders} طلبات</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => toggleActive(row)}
-                    disabled={togglingId === row.id}
-                  >
-                    {togglingId === row.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Power className="h-4 w-4 me-2" />
-                        {row.isActive ? "إلغاء التفعيل" : "تفعيل"}
-                      </>
-                    )}
+        <ResponsiveTable
+          data={rows}
+          getRowKey={(r) => r.id}
+          rowHref={(r) => `/dashboard/cabin-manufacturers/${r.id}`}
+          empty={
+            search ? (
+              <EmptyState
+                icon={<Factory />}
+                title="لا توجد مصانع كبائن تطابق البحث"
+                description="جرّب كلمة بحث أخرى."
+                action={
+                  <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                    <X aria-hidden="true" />
+                    مسح البحث
                   </Button>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/dashboard/cabin-manufacturers/${row.id}`}>
-                      إدارة
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<Factory />}
+                title="لا توجد مصانع كبائن بعد"
+                description="أضف أول مصنع ليبدأ إعداد خاماته وأسعاره من بوابة الموردين."
+                action={
+                  <Button asChild>
+                    <Link href="/dashboard/cabin-manufacturers/new">
+                      <Plus aria-hidden="true" />
+                      إضافة أول مصنع
                     </Link>
                   </Button>
+                }
+              />
+            )
+          }
+          renderMobileCard={(r) => (
+            <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+              <Link
+                href={`/dashboard/cabin-manufacturers/${r.id}`}
+                className="flex flex-col gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate font-semibold text-foreground">{r.companyName}</span>
+                  <span className="truncate">{contact(r)}</span>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                {flags(r)}
+                {counts(r)}
+              </Link>
+              <div className="flex justify-end border-t border-border pt-3">{actions(r)}</div>
+            </div>
+          )}
+          columns={[
+            {
+              key: "company",
+              header: "المصنع",
+              cell: (r) => (
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-semibold">{r.companyName}</span>
+                  {contact(r)}
+                </span>
+              ),
+              mobile: "title",
+            },
+            { key: "flags", header: "الحالة", cell: flags, className: "max-w-[22rem]" },
+            { key: "counts", header: "الكتالوج والطلبات", cell: counts, className: "max-w-[16rem]" },
+            {
+              key: "actions",
+              header: "الإجراءات",
+              // Sits above the row link overlay so the buttons stay clickable.
+              cell: (r) => <div className="relative z-10 w-fit">{actions(r)}</div>,
+              mobile: "hidden",
+            },
+          ]}
+        />
       )}
     </div>
   );
