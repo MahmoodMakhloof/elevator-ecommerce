@@ -143,6 +143,9 @@ export const orders = {
   collectBreakdown: "متبقي المنتجات + الشحن",
   changeShipmentSize: "تعديل حجم الشحنة",
   repickTitle: "تعديل حجم الشحنة",
+  saveShipmentSize: "حفظ الحجم",
+  repickDescription: "اختار الحجم الصح للشحنة، وسعر الشحن والفاتورة هيتعدلوا تلقائي.",
+  shipmentSizeUpdated: "تم تعديل حجم الشحنة",
 
   itemsSection: "الأصناف",
   itemsCount: "{n} صنف",

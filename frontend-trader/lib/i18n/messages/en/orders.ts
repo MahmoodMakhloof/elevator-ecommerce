@@ -133,6 +133,9 @@ export const orders: typeof Ar = {
   collectBreakdown: "Products balance + shipping",
   changeShipmentSize: "Change shipment size",
   repickTitle: "Change shipment size",
+  saveShipmentSize: "Save size",
+  repickDescription: "Pick the correct size; the shipping fee and its invoice update automatically.",
+  shipmentSizeUpdated: "Shipment size updated",
 
   itemsSection: "Items",
   itemsCount: "{n} items",

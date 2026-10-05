@@ -884,6 +884,7 @@ function ShipDialog({
 }: ActionDialogProps & { mode?: "ship" | "repick" }) {
   const { t, locale } = useI18n();
   const [quotes, setQuotes] = React.useState<Record<string, number> | null>(null);
+  const [quotesFailed, setQuotesFailed] = React.useState(false);
   const [size, setSize] = React.useState<ShippingClass | null>(null);
   const [touched, setTouched] = React.useState(false);
   const [pending, setPending] = React.useState(false);
@@ -902,6 +903,8 @@ function ShipDialog({
   React.useEffect(() => {
     if (!open) return;
     let alive = true;
+    setQuotes(null);
+    setQuotesFailed(false);
     apiClient
       .getShippingQuotes(order.id)
       .then((q) => {
@@ -910,7 +913,10 @@ function ShipDialog({
         setSize((cur) => cur ?? q.suggestedClass);
       })
       .catch(() => {
-        if (alive) setQuotes(null);
+        if (alive) {
+          setQuotes(null);
+          setQuotesFailed(true);
+        }
       });
     return () => {
       alive = false;
@@ -925,7 +931,7 @@ function ShipDialog({
     try {
       if (mode === "repick") {
         await apiClient.repickDeliveryFee(order.id, size);
-        toast.success(t.orders.repickTitle);
+        toast.success(t.orders.shipmentSizeUpdated);
       } else {
         await apiClient.updateSubOrderStatus(order.id, "SHIPPED", size);
         toast.success(t.orders.shipped);
@@ -944,7 +950,7 @@ function ShipDialog({
       <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>{mode === "repick" ? t.orders.repickTitle : t.orders.shipDialogTitle}</DialogTitle>
-          <DialogDescription>{t.orders.shipDialogDescription}</DialogDescription>
+          <DialogDescription>{mode === "repick" ? t.orders.repickDescription : t.orders.shipDialogDescription}</DialogDescription>
         </DialogHeader>
 
         <fieldset className="flex flex-col gap-2" disabled={pending}>
@@ -973,7 +979,7 @@ function ShipDialog({
                     {t.orders.shippingClasses[value]}
                   </span>
                   <span className="ms-auto text-xs font-semibold tabular-nums text-muted-foreground">
-                    <bdi>{quotes?.[value] != null ? formatCurrency(quotes[value], locale) : "…"}</bdi>
+                    <bdi>{quotes?.[value] != null ? formatCurrency(quotes[value], locale) : quotesFailed ? "—" : "…"}</bdi>
                   </span>
                   <span
                     className={cn(
@@ -1001,8 +1007,8 @@ function ShipDialog({
             {t.ui.cancel}
           </Button>
           <Button variant="electric" onClick={() => void submit()} disabled={pending || (touched && !size)}>
-            {pending ? <ButtonLoading /> : <Truck aria-hidden="true" />}
-            {t.orders.confirmShip}
+            {pending ? <ButtonLoading /> : mode === "repick" ? <Check aria-hidden="true" /> : <Truck aria-hidden="true" />}
+            {mode === "repick" ? t.orders.saveShipmentSize : t.orders.confirmShip}
           </Button>
         </DialogFooter>
       </DialogContent>
