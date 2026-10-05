@@ -22,6 +22,7 @@ import {
   ReviewCustomerFaultDto,
   UnassignSubOrderDto,
 } from "./dto/admin-sub-order.dto";
+import { RepickDeliveryFeeDto, AdminDeliveryFeeDto } from "./dto/delivery-fee.dto";
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
 import { ReportDeliveryFailureDto } from "./dto/report-delivery-failure.dto";
 import { RescheduleDeliveryDto } from "./dto/reschedule-delivery.dto";
@@ -96,6 +97,40 @@ export class SubOrdersController {
     @CurrentUser() user: any
   ) {
     return this.subOrdersService.getSubOrderById(id, user.id, user.role);
+  }
+
+  @Get(":id/shipping-quotes")
+  @Roles("TRADER", "ADMIN")
+  @ApiOperation({ summary: "Price each shipment size for this sub-order" })
+  async getShippingQuotes(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: any) {
+    if (user.role === "ADMIN") return this.subOrdersService.getShippingQuotes(id, { isAdmin: true });
+    const trader = await this.prisma.traderProfile.findUnique({ where: { userId: user.id } });
+    if (!trader) throw new NotFoundException("Trader profile not found");
+    return this.subOrdersService.getShippingQuotes(id, { traderId: trader.id, isAdmin: false });
+  }
+
+  @Patch(":id/delivery-fee")
+  @Roles("TRADER")
+  @ApiOperation({ summary: "Correct the shipment size (and fee) before delivery" })
+  async repickDeliveryFee(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: RepickDeliveryFeeDto,
+    @CurrentUser() user: any
+  ) {
+    const trader = await this.prisma.traderProfile.findUnique({ where: { userId: user.id } });
+    if (!trader) throw new NotFoundException("Trader profile not found");
+    return this.subOrdersService.repickDeliveryFee(id, trader.id, dto.shippingClass);
+  }
+
+  @Post(":id/admin-delivery-fee")
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Override a shipment's shipping fee (admin only)" })
+  async overrideDeliveryFee(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: AdminDeliveryFeeDto,
+    @CurrentUser() user: any
+  ) {
+    return this.subOrdersService.overrideDeliveryFee(id, user.id, dto.amount, dto.reason);
   }
 
   @Get(":id/available-traders")

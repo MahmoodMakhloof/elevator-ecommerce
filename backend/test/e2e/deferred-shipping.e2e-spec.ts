@@ -177,4 +177,43 @@ describe('Deferred shipping (e2e)', () => {
     const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
     expect(inv.status).toBe('CANCELLED');
   });
+
+  it('quotes every size for the supplier before shipping', async () => {
+    const { sub } = await placeAndAssign();
+    const res = await http().get(`${P}/sub-orders/${sub.id}/shipping-quotes`).set(auth(trader)).expect(200);
+    expect(res.body.suggestedClass).toMatch(/^(SMALL|MEDIUM|LARGE|VERY_LARGE)$/);
+    expect(res.body.quotes.map((q: any) => q.shippingClass)).toEqual(['SMALL', 'MEDIUM', 'LARGE', 'VERY_LARGE']);
+    expect(res.body.quotes.every((q: any) => q.cost >= 0)).toBe(true);
+    await http().get(`${P}/sub-orders/${sub.id}/shipping-quotes`).set(auth(customer)).expect(403);
+  });
+
+  it('re-picking the size re-prices the same unpaid shipping invoice; locked after delivery', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    const first = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+
+    await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(trader)).send({ shippingClass: 'LARGE' }).expect(200);
+    const so = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(so.shippingClass).toBe('LARGE');
+    const invs = await prisma.invoice.findMany({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(invs).toHaveLength(1);
+    expect(invs[0].invoiceNumber).toBe(first.invoiceNumber);
+    expect(Number(invs[0].total)).toBe(Number(so.deliveryFee));
+
+    await shipAsTrader(sub.id, { status: 'DELIVERED' }).expect(200);
+    await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(trader)).send({ shippingClass: 'SMALL' }).expect(400);
+    await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: 10, reason: 'x' }).expect(400);
+  });
+
+  it('admin can override the fee with a free amount', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'MEDIUM' }).expect(200);
+    await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: 350, reason: 'اتفاق مع العميل' }).expect(201);
+    const so = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(Number(so.deliveryFee)).toBe(350);
+    const inv = await prisma.invoice.findFirstOrThrow({ where: { subOrderId: sub.id, invoiceType: 'SHIPPING' } });
+    expect(Number(inv.total)).toBe(350);
+    await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: -1, reason: 'x' }).expect(400);
+    await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(trader)).send({ amount: 1, reason: 'x' }).expect(403);
+  });
 });

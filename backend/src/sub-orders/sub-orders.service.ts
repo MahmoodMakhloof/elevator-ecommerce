@@ -3045,6 +3045,78 @@ export class SubOrdersService {
     }
   }
 
+  private static readonly FEE_EDITABLE = new Set<string>(["SHIPPED", "DELIVERY_FAILED"]);
+  private static readonly SHIPPING_CLASSES = ["SMALL", "MEDIUM", "LARGE", "VERY_LARGE"] as const;
+
+  private assertFeeEditable(status: string) {
+    if (status === "DELIVERED" || status === "CASH_RECEIVED") {
+      throw new BadRequestException("مصاريف الشحن اتقفلت بعد التسليم");
+    }
+    if (!SubOrdersService.FEE_EDITABLE.has(status)) {
+      throw new BadRequestException("الشحنة لسه ماتشحنتش");
+    }
+  }
+
+  /** Price every shipment size for this sub-order (supplier owner or admin). */
+  async getShippingQuotes(subOrderId: string, caller: { traderId?: string; isAdmin: boolean }) {
+    const so = await this.prisma.subOrder.findUnique({ where: { id: subOrderId }, select: { traderId: true } });
+    if (!so) throw new NotFoundException("SubOrder not found");
+    if (!caller.isAdmin && (!caller.traderId || so.traderId !== caller.traderId)) {
+      throw new ForbiddenException("You can only quote your own SubOrders");
+    }
+    const suggested = await this.computeDeliveryFee(subOrderId);
+    const quotes = [];
+    for (const shippingClass of SubOrdersService.SHIPPING_CLASSES) {
+      const q = await this.computeDeliveryFee(subOrderId, shippingClass);
+      quotes.push({ shippingClass, cost: q.deliveryFee.toNumber() });
+    }
+    return { suggestedClass: suggested.shippingClass, quotes };
+  }
+
+  /** Supplier corrects the shipment size after shipping, before delivery. */
+  async repickDeliveryFee(subOrderId: string, traderId: string, shippingClass: string) {
+    const so = await this.prisma.subOrder.findUnique({ where: { id: subOrderId }, select: { traderId: true, status: true } });
+    if (!so) throw new NotFoundException("SubOrder not found");
+    if (so.traderId !== traderId) throw new ForbiddenException("You can only update your own SubOrders");
+    this.assertFeeEditable(so.status);
+    const fee = await this.computeDeliveryFee(subOrderId, shippingClass);
+    const { count } = await this.prisma.subOrder.updateMany({
+      where: { id: subOrderId, status: so.status },
+      data: { shippingClass: fee.shippingClass, deliveryFee: fee.deliveryFee.toNumber(), deliveryFeeSetAt: new Date() },
+    });
+    if (count === 0) throw new ConflictException("SubOrder changed; reload and try again");
+    await this.afterDeliveryFeeChanged(subOrderId);
+    return { shippingClass: fee.shippingClass, deliveryFee: fee.deliveryFee.toNumber() };
+  }
+
+  /** Admin sets the fee by hand (e.g. a dispute with the customer). */
+  async overrideDeliveryFee(subOrderId: string, adminId: string, amount: number, reason: string) {
+    const so = await this.prisma.subOrder.findUnique({ where: { id: subOrderId }, select: { status: true, deliveryFee: true } });
+    if (!so) throw new NotFoundException("SubOrder not found");
+    this.assertFeeEditable(so.status);
+    const fee = round2(toDecimal(amount));
+    const { count } = await this.prisma.subOrder.updateMany({
+      where: { id: subOrderId, status: so.status },
+      data: { deliveryFee: fee.toNumber(), deliveryFeeSetAt: new Date() },
+    });
+    if (count === 0) throw new ConflictException("SubOrder changed; reload and try again");
+    try {
+      await this.activityLogsService.create({
+        userId: adminId,
+        type: ActivityType.ORDER_UPDATED,
+        entityType: "subOrder",
+        entityId: subOrderId,
+        action: "delivery_fee_overridden",
+        description: `Admin set shipping fee ${toDecimal(so.deliveryFee ?? 0).toNumber()} → ${fee.toNumber()} EGP: ${reason}`,
+        metadata: { previous: toDecimal(so.deliveryFee ?? 0).toNumber(), next: fee.toNumber(), reason },
+      });
+    } catch (error) {
+      this.logger.error(`Failed to log delivery fee override for SubOrder ${subOrderId}:`, error);
+    }
+    await this.afterDeliveryFeeChanged(subOrderId);
+    return { deliveryFee: fee.toNumber() };
+  }
+
   /** Issue/refresh the shipping invoice, then tell the customer. Never fails the caller. */
   private async afterDeliveryFeeChanged(subOrderId: string): Promise<void> {
     let invoiceId: string | null = null;
