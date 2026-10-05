@@ -151,7 +151,7 @@ export default async function RootLayout({
               {children}
             </main>
             <SiteChrome>
-              <Footer showProjectsGallery={completedProjects.length > 0} />
+              <Footer showProjectsGallery={completedProjects.length > 0} reviewSummary={reviewSummary} />
             </SiteChrome>
           </div>
           <Toaster position="top-right" richColors />
