@@ -21,6 +21,8 @@ export interface PromptOptions {
   requiredMessage?: string;
   multiline?: boolean;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  /** Text direction of the field, e.g. "ltr" for URLs, codes and emails. */
+  dir?: "ltr" | "rtl" | "auto";
   validate?: (value: string) => string | null;
 }
 
@@ -49,6 +51,9 @@ export function usePrompt() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    // The dialog is portalled, but React still bubbles the submit to any
+    // <form> that renders the hook (e.g. an editor inside a page form).
+    e.stopPropagation();
     if (!state) return;
     const v = value.trim();
     if (state.required && !v) return setError(state.requiredMessage ?? "هذا الحقل مطلوب");
@@ -69,10 +74,10 @@ export function usePrompt() {
             <div className="space-y-2">
               <Label htmlFor={id}>{state.label}</Label>
               {state.multiline ? (
-                <Textarea id={id} autoFocus value={value} placeholder={state.placeholder}
+                <Textarea id={id} autoFocus value={value} placeholder={state.placeholder} dir={state.dir}
                   onChange={(e) => { setValue(e.target.value); setError(null); }} aria-invalid={!!error} />
               ) : (
-                <Input id={id} autoFocus value={value} placeholder={state.placeholder} inputMode={state.inputMode}
+                <Input id={id} autoFocus value={value} placeholder={state.placeholder} inputMode={state.inputMode} dir={state.dir}
                   onChange={(e) => { setValue(e.target.value); setError(null); }} aria-invalid={!!error} />
               )}
               {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}

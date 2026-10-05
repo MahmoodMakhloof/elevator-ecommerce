@@ -203,7 +203,7 @@ if (reason === null) return;
 return <>{/* page */}{dialog}</>;
 ```
 
-Options: `title`, `label` (required), `description`, `placeholder`, `defaultValue`, `confirmLabel`, `required`, `requiredMessage` (default "هذا الحقل مطلوب"; prefer "<noun> مطلوب", see GLOSSARY), `multiline`, `inputMode`, `validate(value) => string | null`.
+Options: `title`, `label` (required), `description`, `placeholder`, `defaultValue`, `confirmLabel`, `required`, `requiredMessage` (default "هذا الحقل مطلوب"; prefer "<noun> مطلوب", see GLOSSARY), `multiline`, `inputMode`, `dir` (`"ltr"` for URLs, codes, emails), `validate(value) => string | null`. Safe inside a page `<form>`: the dialog stops its submit from bubbling to it.
 
 Other kit pieces in `components/ui`: `Button` (variants `default | electric | secondary | outline | ghost | link | destructive | success`; sizes `sm | default | lg | xl | icon | icon-sm | icon-lg`), `Badge`, `Select`, `Input`, `Textarea`, `Dialog`, `AlertDialog`, `Tabs` (switching whole panels), `Tooltip`, `Skeleton`.
 

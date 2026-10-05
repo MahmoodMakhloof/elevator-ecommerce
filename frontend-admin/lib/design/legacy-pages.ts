@@ -8,18 +8,6 @@ export const LEGACY_PAGES: readonly string[] = [
   // Finance
   // Accounts
   // Content
-  "banners/page.tsx",
-  "banners/new/page.tsx",
-  "banners/[id]/edit/page.tsx",
-  "blogs/page.tsx",
-  "blogs/new/page.tsx",
-  "blogs/[id]/edit/page.tsx",
-  "blog-categories/page.tsx",
-  "reviews/page.tsx",
-  "completed-projects/page.tsx",
-  "sections/page.tsx",
-  "sections/new/page.tsx",
-  "sections/[id]/edit/page.tsx",
   // System
   "whatsapp/page.tsx",
   "notifications/page.tsx",

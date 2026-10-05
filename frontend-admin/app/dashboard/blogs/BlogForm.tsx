@@ -2,18 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ButtonLoading } from "@/components/ui/loading";
+import { Section } from "@/components/admin";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
-import { Upload, X, ChevronDown } from "lucide-react";
+import { Upload, X, ChevronDown, Save } from "lucide-react";
 import type { BlogPost, BlogCategory } from "@/lib/types";
+import { fullImageUrl } from "@/lib/content";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
@@ -23,12 +26,8 @@ function isEmptyHtml(html: string): boolean {
   return !html || html.replace(/<[^>]*>/g, "").trim() === "";
 }
 
-function fullImageUrl(path?: string | null) {
-  if (!path) return null;
-  if (path.startsWith("http")) return path;
-  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-  return base.replace("/api/v1", "") + path;
-}
+/** The kit Select cannot hold "", so "no category" travels as this sentinel. */
+const NO_CATEGORY = "__none__";
 
 interface BlogFormValues {
   title: string;
@@ -68,7 +67,7 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<BlogFormValues>({
     defaultValues: {
       title: initial?.title ?? "",
@@ -90,6 +89,7 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
 
   const isFeatured = watch("isFeatured");
   const status = watch("status");
+  const categoryId = watch("categoryId");
 
   useEffect(() => {
     return () => {
@@ -130,7 +130,7 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
         const res = await apiClient.uploadImage(coverFile);
         coverUrl = res?.url || res;
       } catch {
-        toast.error("تعذر رفع صورة الغلاف");
+        toast.error("تعذّر رفع صورة الغلاف");
         return;
       }
     }
@@ -162,69 +162,77 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
     await onSubmit(payload);
   };
 
+  // isSubmitting covers the cover upload too, which runs before onSubmit.
+  const pending = submitting || isSubmitting;
+
   return (
     <form onSubmit={handleSubmit(submit)} className="grid gap-6 lg:grid-cols-3">
       {/* Main column */}
-      <div className="space-y-6 lg:col-span-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>المحتوى</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="en">
-              <TabsList>
-                <TabsTrigger value="en">الإنجليزية</TabsTrigger>
-                <TabsTrigger value="ar">العربية</TabsTrigger>
-              </TabsList>
+      <div className="min-w-0 space-y-6 lg:col-span-2">
+        <Section title="المحتوى">
+          <Tabs defaultValue="en">
+            <TabsList>
+              <TabsTrigger value="en">الإنجليزية</TabsTrigger>
+              <TabsTrigger value="ar">العربية</TabsTrigger>
+            </TabsList>
 
-              <TabsContent value="en" className="space-y-4 pt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">العنوان *</Label>
-                  <Input id="title" {...register("title", { required: "العنوان مطلوب" })} placeholder="عنوان المقال" />
-                  {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="excerpt">الملخص</Label>
-                  <Textarea id="excerpt" rows={2} {...register("excerpt")} placeholder="ملخص قصير يظهر على البطاقات" />
-                </div>
-                <div className="space-y-2">
-                  <Label>المحتوى *</Label>
-                  <RichTextEditor value={content} onChange={setContent} dir="ltr" />
-                </div>
-              </TabsContent>
+            <TabsContent value="en" className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="title">العنوان *</Label>
+                <Input id="title" dir="auto" {...register("title", { required: "العنوان مطلوب" })} placeholder="عنوان المقال" />
+                {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="excerpt">الملخص</Label>
+                <Textarea id="excerpt" dir="auto" rows={2} {...register("excerpt")} placeholder="ملخص قصير يظهر على البطاقات" />
+              </div>
+              <div className="space-y-2">
+                <Label>المحتوى *</Label>
+                <RichTextEditor value={content} onChange={setContent} dir="ltr" />
+              </div>
+            </TabsContent>
 
-              <TabsContent value="ar" className="space-y-4 pt-4" dir="rtl">
-                <div className="space-y-2">
-                  <Label htmlFor="titleAr">العنوان</Label>
-                  <Input id="titleAr" {...register("titleAr")} placeholder="عنوان المقال" dir="rtl" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="excerptAr">المقتطف</Label>
-                  <Textarea id="excerptAr" rows={2} {...register("excerptAr")} placeholder="ملخص قصير" dir="rtl" />
-                </div>
-                <div className="space-y-2">
-                  <Label>المحتوى</Label>
-                  <RichTextEditor value={contentAr} onChange={setContentAr} dir="rtl" />
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
+            <TabsContent value="ar" className="space-y-4 pt-4" dir="rtl">
+              <div className="space-y-2">
+                <Label htmlFor="titleAr">العنوان</Label>
+                <Input id="titleAr" {...register("titleAr")} placeholder="عنوان المقال" dir="rtl" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="excerptAr">المقتطف</Label>
+                <Textarea id="excerptAr" rows={2} {...register("excerptAr")} placeholder="ملخص قصير" dir="rtl" />
+              </div>
+              <div className="space-y-2">
+                <Label>المحتوى</Label>
+                <RichTextEditor value={contentAr} onChange={setContentAr} dir="rtl" />
+              </div>
+            </TabsContent>
+          </Tabs>
+        </Section>
 
         {/* SEO */}
-        <Card>
-          <CardHeader className="cursor-pointer" onClick={() => setSeoOpen((v) => !v)}>
-            <CardTitle className="flex items-center justify-between text-base">
-              تحسين محركات البحث (اختياري)
-              <ChevronDown className={`h-4 w-4 transition-transform ${seoOpen ? "rotate-180" : ""}`} />
-            </CardTitle>
-          </CardHeader>
+        <Section
+          title="تحسين محركات البحث (اختياري)"
+          flush={!seoOpen}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSeoOpen((v) => !v)}
+              aria-expanded={seoOpen}
+              aria-controls="blog-seo-fields"
+            >
+              {seoOpen ? "إخفاء" : "عرض"}
+              <ChevronDown className={`transition-transform ${seoOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </Button>
+          }
+        >
           {seoOpen && (
-            <CardContent className="space-y-4">
+            <div id="blog-seo-fields" className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="metaTitle">عنوان محركات البحث</Label>
-                  <Input id="metaTitle" {...register("metaTitle")} />
+                  <Input id="metaTitle" dir="auto" {...register("metaTitle")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="metaTitleAr">عنوان محركات البحث (بالعربية)</Label>
@@ -234,107 +242,114 @@ export function BlogForm({ initial, categories, submitting, submitLabel, onSubmi
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="metaDescription">وصف محركات البحث</Label>
-                  <Textarea id="metaDescription" rows={2} {...register("metaDescription")} />
+                  <Textarea id="metaDescription" dir="auto" rows={2} {...register("metaDescription")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="metaDescriptionAr">وصف محركات البحث (بالعربية)</Label>
                   <Textarea id="metaDescriptionAr" rows={2} {...register("metaDescriptionAr")} dir="rtl" />
                 </div>
               </div>
-            </CardContent>
+            </div>
           )}
-        </Card>
+        </Section>
       </div>
 
       {/* Sidebar column */}
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">النشر</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      <div className="min-w-0 space-y-6">
+        <Section title="النشر" contentClassName="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="status">الحالة</Label>
+            <Select
+              value={status}
+              onValueChange={(v) => setValue("status", v as BlogFormValues["status"], { shouldDirty: true })}
+            >
+              <SelectTrigger id="status" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DRAFT">مسودة</SelectItem>
+                <SelectItem value="PUBLISHED">منشور</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {status === "PUBLISHED" && (
             <div className="space-y-2">
-              <Label htmlFor="status">الحالة</Label>
-              <select
-                id="status"
-                {...register("status")}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-              >
-                <option value="DRAFT">مسودة</option>
-                <option value="PUBLISHED">منشور</option>
-              </select>
+              <Label htmlFor="publishedAt">تاريخ النشر</Label>
+              <Input id="publishedAt" type="date" {...register("publishedAt")} />
+              <p className="text-xs text-muted-foreground">اتركه فارغًا لاستخدام تاريخ اليوم.</p>
             </div>
-            {status === "PUBLISHED" && (
-              <div className="space-y-2">
-                <Label htmlFor="publishedAt">تاريخ النشر</Label>
-                <Input id="publishedAt" type="date" {...register("publishedAt")} />
-                <p className="text-xs text-muted-foreground">اتركه فارغًا لاستخدام تاريخ اليوم.</p>
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="isFeatured"
-                checked={isFeatured}
-                onCheckedChange={(c) => setValue("isFeatured", c === true)}
-              />
-              <Label htmlFor="isFeatured" className="cursor-pointer">مميز</Label>
-            </div>
-            <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? "جارٍ الحفظ…" : submitLabel}
-            </Button>
-          </CardContent>
-        </Card>
+          )}
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="isFeatured"
+              checked={isFeatured}
+              onCheckedChange={(c) => setValue("isFeatured", c === true)}
+            />
+            <Label htmlFor="isFeatured" className="cursor-pointer">مميز</Label>
+          </div>
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? <ButtonLoading /> : <Save aria-hidden="true" />}
+            {pending ? "جارٍ الحفظ..." : submitLabel}
+          </Button>
+        </Section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">صورة الغلاف</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {coverPreview ? (
-              <div className="relative">
-                <img src={coverPreview} alt="غلاف المقال" className="w-full rounded-md object-cover" />
-                <Button type="button" variant="outline" size="icon" className="absolute top-2 end-2" onClick={removeCover}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : (
-              <label className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input py-8 text-sm text-muted-foreground cursor-pointer hover:bg-muted/40">
-                <Upload className="h-5 w-5" />
-                رفع صورة الغلاف
-                <input type="file" accept="image/*" className="hidden" onChange={handleCoverChange} />
-              </label>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">التفاصيل</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="categoryId">التصنيف</Label>
-              <select
-                id="categoryId"
-                {...register("categoryId")}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+        <Section title="صورة الغلاف" contentClassName="space-y-3">
+          {coverPreview ? (
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={coverPreview} alt="غلاف المقال" className="w-full rounded-md object-cover" />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                className="absolute end-2 top-2"
+                onClick={removeCover}
+                aria-label="إزالة صورة الغلاف"
               >
-                <option value="">— بدون —</option>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input py-8 text-sm text-muted-foreground transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring">
+              <Upload className="size-5" aria-hidden="true" />
+              رفع صورة الغلاف
+              <span className="text-xs">JPG أو PNG أو WebP، بحد أقصى 5 ميجابايت</span>
+              <input type="file" accept="image/*" className="sr-only" onChange={handleCoverChange} />
+            </label>
+          )}
+        </Section>
+
+        <Section title="التفاصيل" contentClassName="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="categoryId">التصنيف</Label>
+            <Select
+              value={categoryId ? categoryId : NO_CATEGORY}
+              onValueChange={(v) => setValue("categoryId", v === NO_CATEGORY ? "" : v, { shouldDirty: true })}
+            >
+              <SelectTrigger id="categoryId" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_CATEGORY}>— بدون —</SelectItem>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                 ))}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="author">الكاتب</Label>
-              <Input id="author" {...register("author")} placeholder="اسم الكاتب" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="slug">الرابط المختصر</Label>
-              <Input id="slug" {...register("slug")} placeholder="يُنشأ تلقائيًا من العنوان" />
-            </div>
-          </CardContent>
-        </Card>
+                {/* Keep a category that is no longer listed selectable, so the stored value shows. */}
+                {categoryId && !categories.some((c) => c.id === categoryId) ? (
+                  <SelectItem value={categoryId}>{initial?.category?.name ?? "تصنيف غير متاح"}</SelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="author">الكاتب</Label>
+            <Input id="author" {...register("author")} placeholder="اسم الكاتب" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="slug">الرابط المختصر</Label>
+            <Input id="slug" dir="ltr" {...register("slug")} placeholder="يُنشأ تلقائيًا من العنوان" />
+          </div>
+        </Section>
       </div>
     </form>
   );
