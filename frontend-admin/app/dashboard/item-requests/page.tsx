@@ -283,7 +283,7 @@ export default function AdminItemRequestsPage() {
                     </p>
                     {req.description && <p className="mt-1 text-sm">{req.description}</p>}
                     {req.categoryNote && (
-                      <p className="mt-1 text-sm text-warning">ملاحظة التصنيف: {req.categoryNote}</p>
+                      <p className="mt-1 text-sm text-warning-text">ملاحظة التصنيف: {req.categoryNote}</p>
                     )}
                     {req.rejectionReason && (
                       <p className="mt-1 text-sm text-destructive">سبب الرفض: {req.rejectionReason}</p>
@@ -401,7 +401,7 @@ export default function AdminItemRequestsPage() {
                             </SelectContent>
                           </Select>
                           {isMainCategory(mode.request.categoryId) && (
-                            <p className="text-sm text-warning">{MAIN_CATEGORY_WARNING}</p>
+                            <p className="text-sm text-warning-text">{MAIN_CATEGORY_WARNING}</p>
                           )}
                         </div>
                       </div>

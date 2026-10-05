@@ -172,7 +172,7 @@ export default function ReturnDetailsPage() {
       />
 
       {ret.escalatedAt ? (
-        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning">
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning-text">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
             تم تصعيده للإدارة بتاريخ <DateText value={ret.escalatedAt} withTime /> لتأخر مراجعة المورد
@@ -356,7 +356,7 @@ export default function ReturnDetailsPage() {
                     <p className="text-xs text-muted-foreground">سيُضاف المبلغ تلقائيًا إلى محفظة العميل.</p>
                   ) : null}
                   {ret.order?.paymentStatus !== "PAID" ? (
-                    <p className="text-xs text-warning">الطلب غير مدفوع، لذلك لن يُسجل رد مبلغ.</p>
+                    <p className="text-xs text-warning-text">الطلب غير مدفوع، لذلك لن يُسجل رد مبلغ.</p>
                   ) : null}
                 </div>
                 {refundMethod !== "WALLET" ? (

@@ -154,7 +154,13 @@ export function ConnectionCard({ status, onStatus }: Props) {
 
         {linking && (
           <div className="grid items-center gap-6 rounded-lg border p-4 md:grid-cols-[auto_1fr]">
-            <div className="flex h-64 w-64 items-center justify-center justify-self-center rounded-lg border border-border bg-card p-2">
+            <div
+              className={cn(
+                "flex h-64 w-64 items-center justify-center justify-self-center rounded-lg border border-border p-2",
+                // The code must sit on white to scan in dark mode; the loading text stays on the card.
+                qr ? "bg-qr-surface" : "bg-card",
+              )}
+            >
               {qr ? (
                 // eslint-disable-next-line @next/next/no-img-element -- base64 data URL, nothing for next/image to optimise
                 <img src={qr} alt="كود QR لربط واتساب" className="h-full w-full object-contain" />

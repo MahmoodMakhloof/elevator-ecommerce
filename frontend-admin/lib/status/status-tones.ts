@@ -42,7 +42,7 @@ export const TONE_SOFT_CLASSES: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
   primary: "bg-accent text-accent-foreground",
   success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
+  warning: "bg-warning-soft text-warning-text",
   danger: "bg-destructive-soft text-destructive",
   info: "bg-info-soft text-info",
 };
@@ -51,7 +51,7 @@ export const TONE_TEXT_CLASSES: Record<Tone, string> = {
   neutral: "text-foreground",
   primary: "text-primary",
   success: "text-success",
-  warning: "text-warning",
+  warning: "text-warning-text",
   danger: "text-destructive",
   info: "text-info",
 };

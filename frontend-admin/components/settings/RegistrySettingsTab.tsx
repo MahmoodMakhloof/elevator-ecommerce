@@ -138,7 +138,7 @@ export function RegistrySettingsTab({
               ) : definition.type === "image" ? (
                 <div className="flex items-center gap-4">
                   {value ? (
-                    <div className="relative h-16 w-16 overflow-hidden rounded-lg border bg-surface">
+                    <div className="relative h-16 w-16 overflow-hidden rounded-lg border bg-qr-surface">
                       <Image
                         src={value}
                         alt={definition.label}

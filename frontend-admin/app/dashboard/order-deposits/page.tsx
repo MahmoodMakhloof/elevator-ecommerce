@@ -266,7 +266,7 @@ export default function OrderDepositsPage() {
         >
           <div className="flex flex-col gap-3">
             {pending.action === "WAIVE" && waiveWarning(pending.order) ? (
-              <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-2.5 text-sm font-medium text-warning">
+              <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-2.5 text-sm font-medium text-warning-text">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 {waiveWarning(pending.order)}
               </p>

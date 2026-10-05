@@ -278,7 +278,7 @@ function KpiGrid({ stats }: { stats: AdminStats }) {
             </span>
             <span>
               {"المستحقة "}
-              <Money amount={stats.commission?.pending} className="font-semibold text-warning" />
+              <Money amount={stats.commission?.pending} className="font-semibold text-warning-text" />
             </span>
           </span>
         }
@@ -324,7 +324,7 @@ function NeedsActionList({ rows }: { rows: ReturnType<typeof buildNeedsAction> }
               <span
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded [&_svg]:size-4",
-                  row.count > 0 ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground",
+                  row.count > 0 ? "bg-warning-soft text-warning-text" : "bg-muted text-muted-foreground",
                 )}
                 aria-hidden="true"
               >

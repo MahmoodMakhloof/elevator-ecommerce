@@ -229,7 +229,7 @@ export default function CustomerWalletPage() {
         {reconcile && !reconcile.consistent && (
           <div
             role="alert"
-            className="mt-3 flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning"
+            className="mt-3 flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning-text"
           >
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <span>

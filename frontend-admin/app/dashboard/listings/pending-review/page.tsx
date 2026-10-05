@@ -136,7 +136,7 @@ export default function PendingPriceReviewPage() {
                       </div>
                       <div>
                         <dt className="text-muted-foreground">الانحراف</dt>
-                        <dd className="font-semibold text-warning">
+                        <dd className="font-semibold text-warning-text">
                           <bdi dir="ltr">{formatSignedPercent(latest?.deviationPct)}</bdi>
                         </dd>
                       </div>

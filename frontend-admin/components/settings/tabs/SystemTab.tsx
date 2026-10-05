@@ -141,7 +141,7 @@ export function SystemTab() {
           <CardDescription>
             بيانات الحساب الذي يحوّل إليه العملاء قيمة الطلبات والعربون وشحن المحفظة، ويسدّد عليه الموردون فواتير العمولة.
             {!hasBankSetting && (
-              <span className="ms-1 text-warning">
+              <span className="ms-1 text-warning-text">
                 لم يتم ضبطها بعد — احفظها لإنشاء الإعداد.
               </span>
             )}

@@ -13,7 +13,7 @@ export const SESSION_STATUS: Record<
   },
   SCAN_QR_CODE: {
     label: "في انتظار مسح الكود",
-    className: "border-warning/30 bg-warning-soft text-warning",
+    className: "border-warning/30 bg-warning-soft text-warning-text",
   },
   STARTING: {
     label: "جارٍ التشغيل",

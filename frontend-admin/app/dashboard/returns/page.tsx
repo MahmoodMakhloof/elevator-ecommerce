@@ -89,7 +89,7 @@ export default function ReturnsPage() {
     <span className="flex flex-col items-start gap-1">
       <StatusBadge status={r.status} label={statusLabel(r.status)} tone={RETURN_STATUS_TONES[r.status]} />
       {r.status === "PROCESSING" ? (
-        <span className="text-xs font-medium text-warning">يحتاج إكمال الإدارة</span>
+        <span className="text-xs font-medium text-warning-text">يحتاج إكمال الإدارة</span>
       ) : null}
     </span>
   );

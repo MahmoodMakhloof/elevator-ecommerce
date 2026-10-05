@@ -223,7 +223,7 @@ export default function TradersPage() {
     typeof trader.commissionBalance === "number" ? (
       <Money
         amount={trader.commissionBalance}
-        className={cn("font-semibold", Math.round(trader.commissionBalance) > 0 ? "text-warning" : "text-muted-foreground")}
+        className={cn("font-semibold", Math.round(trader.commissionBalance) > 0 ? "text-warning-text" : "text-muted-foreground")}
       />
     ) : (
       <span className="text-muted-foreground">—</span>
