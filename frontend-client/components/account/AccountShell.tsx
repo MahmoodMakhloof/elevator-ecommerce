@@ -48,48 +48,57 @@ export const ACCOUNT_ICONS: Record<AccountIconKey, LucideIcon> = {
  *
  * Pages still wrap themselves in a padded `.container`; inside the shell that
  * padding is neutralised so the content column isn't double-inset.
+ *
+ * `children` always sits at the same position in the tree; only the chrome
+ * (sidebar, back link, tabs) and the wrappers' classes toggle. Auth resolves
+ * after hydration, so returning bare `children` first and a wrapped tree later
+ * would unmount and remount the whole page (lost state, refetch, layout jump).
+ * While the shell is off the wrappers are `display: contents`, so the page
+ * lays out exactly as if it were rendered bare.
  */
 export function AccountShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const { user } = useAuthStore();
   const mounted = useMounted();
   const { locale } = useI18n();
-  if (!mounted || !shouldShowAccountShell(pathname, !!user)) return <>{children}</>;
+  const show = mounted && shouldShowAccountShell(pathname, !!user);
 
   const active = activeAccountItem(pathname);
   const isOverview = pathname === "/account";
   const accountLabel = locale === "ar" ? "حسابي" : "My account";
 
   return (
-    <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
-      <div className="lg:grid lg:grid-cols-[16rem_1fr] lg:gap-8">
-        <nav aria-label={accountLabel} className="hidden lg:block">
-          <ul className="sticky top-[calc(var(--header-h)+1.5rem)] space-y-1 rounded-md border border-border bg-card p-2">
-            {ACCOUNT_NAV.map((item) => {
-              const Icon = ACCOUNT_ICONS[item.icon];
-              const on = active?.id === item.id;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    aria-current={on ? "page" : undefined}
-                    className={cn(
-                      "flex h-11 items-center gap-3 rounded px-3 text-small font-medium transition-colors",
-                      on
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    )}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden />
-                    {pick(item.label, locale)}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-        <div className="min-w-0 [&_.container]:px-0 [&_.container]:py-0">
-          {!isOverview ? (
+    <div className={show ? "container px-4 py-6 sm:px-6 md:py-10 lg:px-8" : "contents"}>
+      <div className={show ? "lg:grid lg:grid-cols-[16rem_1fr] lg:gap-8" : "contents"}>
+        {show ? (
+          <nav aria-label={accountLabel} className="hidden lg:block">
+            <ul className="sticky top-[calc(var(--header-h)+1.5rem)] space-y-1 rounded-md border border-border bg-card p-2">
+              {ACCOUNT_NAV.map((item) => {
+                const Icon = ACCOUNT_ICONS[item.icon];
+                const on = active?.id === item.id;
+                return (
+                  <li key={item.id}>
+                    <Link
+                      href={item.href}
+                      aria-current={on ? "page" : undefined}
+                      className={cn(
+                        "flex h-11 items-center gap-3 rounded px-3 text-small font-medium transition-colors",
+                        on
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden />
+                      {pick(item.label, locale)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        ) : null}
+        <div className={show ? "min-w-0 [&_.container]:px-0 [&_.container]:py-0" : "contents"}>
+          {show && !isOverview ? (
             <Link
               href="/account"
               className="mb-4 inline-flex h-11 items-center gap-2 text-small font-medium text-muted-foreground hover:text-foreground lg:hidden"
@@ -98,7 +107,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
               {accountLabel}
             </Link>
           ) : null}
-          {active?.tabs ? (
+          {show && active?.tabs ? (
             <div className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
               <div role="tablist" className="inline-flex gap-1 rounded-md border border-border bg-surface p-1">
                 {active.tabs.map((t) => {

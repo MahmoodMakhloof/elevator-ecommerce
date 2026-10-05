@@ -31,6 +31,33 @@ const list = (d: unknown): Status[] => {
   return Array.isArray(v) ? (v as Status[]) : [];
 };
 
+/** Loads everything the overview shows; `null` when every source failed. */
+async function fetchAccountSummary(): Promise<AccountSummary | null> {
+  const results = await Promise.allSettled([
+    apiClient.getOrders(),
+    apiClient.getCabinOrders(),
+    apiClient.getMyServiceRequests(),
+    apiClient.getMyMaintenanceContracts(),
+    apiClient.getWallet(),
+    apiClient.getMyLoyalty(),
+  ]);
+  if (results.every((r) => r.status === "rejected")) return null;
+  const [orders, cabins, services, contracts, wallet, loyalty] = results.map(
+    (r) => (r.status === "fulfilled" ? r.value : undefined),
+  );
+  const rawBalance = (wallet as { balance?: unknown } | undefined)?.balance;
+  const balance = rawBalance == null ? NaN : Number(rawBalance);
+  return summarizeAccount({
+    orders: [...list(orders), ...list(cabins)],
+    serviceRequests: list(services),
+    contracts: list(contracts),
+    wallet: Number.isFinite(balance) ? { balance } : null,
+    loyalty:
+      (loyalty as { enabled?: boolean; tier?: string | null } | undefined) ??
+      null,
+  });
+}
+
 export default function AccountOverviewPage() {
   const { ready, user } = useRequireAuth();
   const { locale } = useI18n();
@@ -39,41 +66,18 @@ export default function AccountOverviewPage() {
   const [summary, setSummary] = useState<AccountSummary | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(async () => {
-    setFailed(false);
-    setSummary(null);
-    const results = await Promise.allSettled([
-      apiClient.getOrders(),
-      apiClient.getCabinOrders(),
-      apiClient.getMyServiceRequests(),
-      apiClient.getMyMaintenanceContracts(),
-      apiClient.getWallet(),
-      apiClient.getMyLoyalty(),
-    ]);
-    if (results.every((r) => r.status === "rejected")) {
-      setFailed(true);
-      return;
-    }
-    const [orders, cabins, services, contracts, wallet, loyalty] = results.map(
-      (r) => (r.status === "fulfilled" ? r.value : undefined),
-    );
-    const rawBalance = (wallet as { balance?: unknown } | undefined)?.balance;
-    const balance = rawBalance == null ? NaN : Number(rawBalance);
-    setSummary(
-      summarizeAccount({
-        orders: [...list(orders), ...list(cabins)],
-        serviceRequests: list(services),
-        contracts: list(contracts),
-        wallet: Number.isFinite(balance) ? { balance } : null,
-        loyalty:
-          (loyalty as
-            { enabled?: boolean; tier?: string | null } | undefined) ?? null,
-      }),
-    );
+  // State is only set from the promise callback, never synchronously in the
+  // effect. The first load starts from the initial (null / false) state; a
+  // retry resets it in the click handler before loading again.
+  const load = useCallback(() => {
+    void fetchAccountSummary().then((next) => {
+      if (next) setSummary(next);
+      else setFailed(true);
+    });
   }, []);
 
   useEffect(() => {
-    if (ready) void load();
+    if (ready) load();
   }, [ready, load]);
 
   // PageContainer pads the page when it renders bare (pre-mount / signed out);
@@ -142,7 +146,13 @@ export default function AccountOverviewPage() {
         </header>
 
         {failed ? (
-          <ErrorState onRetry={() => void load()} />
+          <ErrorState
+            onRetry={() => {
+              setFailed(false);
+              setSummary(null);
+              load();
+            }}
+          />
         ) : !summary ? (
           <ListPageSkeleton rows={1} />
         ) : (
