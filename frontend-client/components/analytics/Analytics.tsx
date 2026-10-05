@@ -13,10 +13,13 @@ import { ContactClickTracker } from "./ContactClickTracker";
  * Renders nothing unless an id is configured AND the build is production (see
  * ANALYTICS_ENABLED), so this is safe to ship before the accounts exist.
  *
- * Server component: the <Script> tags are emitted in the initial HTML and
- * loaded with `afterInteractive`, so measurement never blocks first paint.
- * Keeping this off the critical path matters — Core Web Vitals are a ranking
- * input, and an analytics tag that delays LCP costs more than it measures.
+ * Server component. The tags load with `lazyOnload` — after the page's own
+ * `load` event. `afterInteractive` emitted a high-priority preload for gtag
+ * in <head> and ran GTM, GA and Clarity during hydration: on a throttled
+ * phone that was ~300 ms of main-thread blocking and bandwidth taken from the
+ * page itself. Core Web Vitals are a ranking input; a visit that leaves before
+ * `load` is the only thing this gives up. The GA4 queue itself is defined
+ * early (see ga4-init), so no event is dropped while the library waits.
  */
 export function Analytics() {
   if (!ANALYTICS_ENABLED) return null;
@@ -25,7 +28,7 @@ export function Analytics() {
     <>
       <ContactClickTracker />
       {GTM_ID ? (
-        <Script id="gtm-init" strategy="afterInteractive">
+        <Script id="gtm-init" strategy="lazyOnload">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
@@ -38,8 +41,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         <>
           <Script
             src={`https://www.googletagmanager.com/gtag/js?id=${GA4_MEASUREMENT_ID}`}
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
+          {/* Inline and tiny: defines the gtag queue up front, so events fired
+              before the library arrives (view_item on mount) are queued in
+              dataLayer and sent once it loads, not lost. */}
           <Script id="ga4-init" strategy="afterInteractive">
             {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
@@ -50,7 +56,7 @@ gtag('config', '${GA4_MEASUREMENT_ID}', { anonymize_ip: true });`}
       ) : null}
 
       {CLARITY_PROJECT_ID ? (
-        <Script id="clarity-init" strategy="afterInteractive">
+        <Script id="clarity-init" strategy="lazyOnload">
           {`(function(c,l,a,r,i,t,y){
 c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
 t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;

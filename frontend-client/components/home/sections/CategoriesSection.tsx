@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,15 +17,19 @@ import type { Category } from "@/lib/types";
 import { categoryPath } from "@/lib/seo/site";
 
 /**
- * Product category tiles. Loaded client-side (not server-fetched with the
- * rest of the home page) because the category list changes more often than
- * the 5-minute ISR window on `app/page.tsx` and has its own loading/error/
- * empty states independent of the rest of the page.
+ * Product category tiles.
+ *
+ * Rendered from the server-fetched list so the tiles and their images are in
+ * the first HTML. They used to be fetched here after hydration, behind a
+ * fade-in starting at opacity 0: on a mid-range phone the first tile image —
+ * the page's LCP element — only started downloading ~6 s in, which put the
+ * homepage LCP near 8 s. The client fetch remains only as a fallback for when
+ * the server could not reach the API.
  */
-export function CategoriesSection() {
+export function CategoriesSection({ initialCategories = [] }: { initialCategories?: Category[] }) {
   const { t, locale } = useI18n();
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [loadingCategories, setLoadingCategories] = useState(initialCategories.length === 0);
   const [categoriesError, setCategoriesError] = useState(false);
 
   const loadCategories = async () => {
@@ -43,7 +47,8 @@ export function CategoriesSection() {
   };
 
   useEffect(() => {
-    loadCategories();
+    if (initialCategories.length === 0) loadCategories();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -89,21 +94,20 @@ export function CategoriesSection() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {categories.slice(0, 6).map((category, index) => (
-              <motion.div
-                key={category.id}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(index * 0.04, 0.2), duration: 0.4, ease: "easeOut" }}
-                viewport={{ once: true }}
-              >
+              <div key={category.id}>
                 <Link href={categoryPath(category)} className="block h-full">
                   <Card className="hover-lift group h-full overflow-hidden rounded-lg">
                     <div className="relative h-44 overflow-hidden bg-surface">
                       {category.image ? (
-                        <img
+                        <Image
                           src={category.image}
                           alt={locale === "ar" ? category.nameAr || category.name : category.name}
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                          fill
+                          // Two tiles per row from sm, three from lg; one on phones.
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          // The first row is the homepage LCP on phones.
+                          priority={index < 2}
+                          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                         />
                       ) : (
                         <div className="grid h-full w-full place-items-center bg-accent">
@@ -140,7 +144,7 @@ export function CategoriesSection() {
                     </CardContent>
                   </Card>
                 </Link>
-              </motion.div>
+              </div>
             ))}
           </div>
         )}

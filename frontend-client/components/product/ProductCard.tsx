@@ -20,9 +20,15 @@ interface ProductCardProps {
   item: Item;
   /** Mark above-the-fold images as high priority for LCP */
   priority?: boolean;
+  /** Rendered image width per breakpoint; match the grid the card sits in. */
+  sizes?: string;
 }
 
-export function ProductCard({ item, priority = false }: ProductCardProps) {
+export function ProductCard({
+  item,
+  priority = false,
+  sizes = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw",
+}: ProductCardProps) {
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const { t, locale } = useI18n();
@@ -79,7 +85,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
               alt={itemName}
               fill
               priority={priority}
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              sizes={sizes}
               className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
               onError={() => setImageError(true)}
             />
