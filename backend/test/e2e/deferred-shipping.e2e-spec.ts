@@ -297,6 +297,58 @@ describe('Deferred shipping (e2e)', () => {
     });
   });
 
+  it('a multi-supplier order gets one shipping invoice and one fee notice per shipment', async () => {
+    const itemA = await createItem(prisma);
+    await createListing(prisma, { itemId: itemA.id, supplierId: trader.traderProfileId!, supplierPrice: 3000, stock: 10 });
+    const itemB = await createItem(prisma);
+    await createListing(prisma, { itemId: itemB.id, supplierId: otherTrader.traderProfileId!, supplierPrice: 2000, stock: 10 });
+    const { order } = await placeConfirmedOrder(app, customer, admin, [
+      { itemId: itemA.id, quantity: 1 },
+      { itemId: itemB.id, quantity: 1 },
+    ]);
+    const placed = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    const subs = await prisma.subOrder.findMany({ where: { orderId: order.id } });
+    expect(subs).toHaveLength(2);
+    const subA = subs.find((s) => s.traderId === trader.traderProfileId)!;
+    const subB = subs.find((s) => s.traderId === otherTrader.traderProfileId)!;
+    expect(subA).toBeDefined();
+    expect(subB).toBeDefined();
+
+    await shipAsTrader(subA.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await http().patch(`${P}/sub-orders/${subB.id}/status`).set(auth(otherTrader)).send({ status: 'SHIPPED', shippingClass: 'LARGE' }).expect(200);
+
+    const [shippedA, shippedB] = await Promise.all([
+      prisma.subOrder.findUniqueOrThrow({ where: { id: subA.id } }),
+      prisma.subOrder.findUniqueOrThrow({ where: { id: subB.id } }),
+    ]);
+    const invoices = await prisma.invoice.findMany({ where: { subOrderId: { in: [subA.id, subB.id] }, invoiceType: 'SHIPPING' } });
+    expect(invoices).toHaveLength(2);
+    const invA = invoices.find((i) => i.subOrderId === subA.id)!;
+    const invB = invoices.find((i) => i.subOrderId === subB.id)!;
+    expect(Number(invA.total)).toBe(Number(shippedA.deliveryFee));
+    expect(Number(invB.total)).toBe(Number(shippedB.deliveryFee));
+    expect(invA.orderId).toBeNull();
+    expect(invB.orderId).toBeNull();
+    expect(invA.status).toBe('ISSUED');
+    expect(invB.status).toBe('ISSUED');
+
+    const notices = await prisma.notification.findMany({
+      where: {
+        userId: customer.id,
+        AND: [
+          { metadata: { path: '$.reason', equals: 'DELIVERY_FEE_SET' } },
+          { metadata: { path: '$.orderId', equals: order.id } },
+        ],
+      },
+    });
+    expect(notices).toHaveLength(2);
+    expect(new Set(notices.map((n: any) => n.metadata.subOrderId))).toEqual(new Set([subA.id, subB.id]));
+
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(Number(after.total)).toBe(Number(placed.total));
+    expect(Number(after.shippingCost)).toBe(0);
+  });
+
   it('a rescheduled shipment drops its fee and voids its invoice; the next ship re-prices and revives the same invoice', async () => {
     const item = await listed();
     await createListing(prisma, { itemId: item.id, supplierId: otherTrader.traderProfileId!, supplierPrice: 3000, stock: 10 });
