@@ -21,6 +21,7 @@ describe('Deferred shipping (e2e)', () => {
   let customer: TestActor;
   let otherCustomer: TestActor;
   let trader: TestActor;
+  let otherTrader: TestActor;
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -32,6 +33,7 @@ describe('Deferred shipping (e2e)', () => {
     customer = await createActor(app, 'CUSTOMER');
     otherCustomer = await createActor(app, 'CUSTOMER');
     trader = await createActor(app, 'TRADER');
+    otherTrader = await createActor(app, 'TRADER');
   });
   afterAll(async () => { await app.close(); });
 
@@ -220,5 +222,25 @@ describe('Deferred shipping (e2e)', () => {
     expect(Number(inv.total)).toBe(350);
     await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: -1, reason: 'x' }).expect(400);
     await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(trader)).send({ amount: 1, reason: 'x' }).expect(403);
+  });
+
+  it('a trader who does not own the shipment cannot quote or re-price it; admin can quote', async () => {
+    const { sub } = await placeAndAssign();
+    await http().get(`${P}/sub-orders/${sub.id}/shipping-quotes`).set(auth(otherTrader)).expect(403);
+    await http().get(`${P}/sub-orders/${sub.id}/shipping-quotes`).set(auth(admin)).expect(200);
+    await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(otherTrader)).send({ shippingClass: 'SMALL' }).expect(403);
+  });
+
+  it('the fee cannot be re-picked before the shipment is shipped', async () => {
+    const { sub } = await placeAndAssign();
+    await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(trader)).send({ shippingClass: 'SMALL' }).expect(400);
+  });
+
+  it('an admin fee override is written to the activity log', async () => {
+    const { sub } = await placeAndAssign();
+    await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
+    await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: 120, reason: 'سبب' }).expect(201);
+    const log = await prisma.activityLog.findFirst({ where: { action: 'delivery_fee_overridden', entityId: sub.id } });
+    expect(log).not.toBeNull();
   });
 });
