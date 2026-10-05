@@ -107,7 +107,7 @@ export default function ActivityPage() {
 
   return (
     <div>
-      <PageHeader title="سجل النشاط" description="آخر الأنشطة والتغييرات على المنصة." />
+      <PageHeader title="سجل النشاط" description="آخر الأنشطة والتغييرات على المنصة" />
 
       <div className="mb-4 flex flex-col gap-3">
         <FilterTabs

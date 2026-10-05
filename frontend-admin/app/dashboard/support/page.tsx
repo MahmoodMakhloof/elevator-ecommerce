@@ -94,7 +94,7 @@ export default function SupportPage() {
 
   return (
     <div>
-      <PageHeader title="الدعم" description="إدارة تذاكر دعم العملاء والرد عليها." />
+      <PageHeader title="الدعم" description="إدارة تذاكر دعم العملاء والرد عليها" />
 
       {loading && !data ? (
         <LoadingState variant="table" />

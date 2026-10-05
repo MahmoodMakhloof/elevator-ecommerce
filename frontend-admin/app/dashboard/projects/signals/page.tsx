@@ -112,7 +112,7 @@ export default function ProjectRiskSignalsPage() {
     <div>
       <PageHeader
         title="مؤشرات المخاطر"
-        description="صفقات محتملة خارج المنصة: مشاريع متروكة بعد تلقي العروض وموردون بمعدلات إلغاء مرتفعة بعد الترسية."
+        description="صفقات محتملة خارج المنصة: مشاريع متروكة بعد تلقي العروض وموردون بمعدلات إلغاء مرتفعة بعد الترسية"
         actions={
           <>
             <Select value={String(staleDays)} onValueChange={(v) => setStaleDays(parseInt(v, 10))}>

@@ -77,7 +77,7 @@ export default function PendingPriceReviewPage() {
     <div>
       <PageHeader
         title="مراجعة الأسعار"
-        description="عروض أوقفها النظام لأن أسعارها بعيدة عن سعر السوق. اقبل العرض لتفعيله أو ارفضه لإلغاء تفعيله."
+        description="عروض أوقفها النظام لأن أسعارها بعيدة عن سعر السوق. اقبل العرض لتفعيله أو ارفضه لإلغاء تفعيله"
         meta={
           listings.length > 0 ? (
             <Badge variant="warning">{formatNumber(listings.length)} عرض</Badge>

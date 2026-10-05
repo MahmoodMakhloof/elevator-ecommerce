@@ -84,10 +84,10 @@ export default function NotificationsPage() {
         title="الإشعارات"
         description={
           !data
-            ? "تنبيهات الطلبات والدعم وباقي أحداث المنصة."
+            ? "تنبيهات الطلبات والدعم وباقي أحداث المنصة"
             : unreadCount > 0
               ? `${formatNumber(unreadCount)} إشعارات غير مقروءة`
-              : "لا توجد إشعارات غير مقروءة."
+              : "لا توجد إشعارات غير مقروءة"
         }
         actions={
           unreadCount > 0 ? (

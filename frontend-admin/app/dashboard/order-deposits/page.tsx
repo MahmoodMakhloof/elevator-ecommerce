@@ -178,7 +178,7 @@ export default function OrderDepositsPage() {
     <div>
       <PageHeader
         title="عربون طلبات الأصناف"
-        description="طلبات التحويل البنكي بانتظار تأكيد العربون أو مراجعة الإيصال."
+        description="طلبات التحويل البنكي بانتظار تأكيد العربون أو مراجعة الإيصال"
       />
 
       {loading && !data ? (

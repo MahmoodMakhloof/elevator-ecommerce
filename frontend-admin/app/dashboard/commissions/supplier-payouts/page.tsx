@@ -125,7 +125,7 @@ export default function SupplierPayoutsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="مستحقات الموردين"
-        description="مبالغ تحتفظ بها المنصة لصالح الموردين (عربون أو دفع مسبق لطلبات مسلَّمة) بعد خصم مستحقات المنصة."
+        description="مبالغ تحتفظ بها المنصة لصالح الموردين (عربون أو دفع مسبق لطلبات مسلَّمة) بعد خصم مستحقات المنصة"
         actions={
           <Button variant="outline" onClick={() => void reload()} disabled={loading}>
             <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />

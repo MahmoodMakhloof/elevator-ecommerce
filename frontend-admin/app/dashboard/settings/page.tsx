@@ -154,7 +154,7 @@ function SettingsScreen() {
     <div>
       <PageHeader
         title="الإعدادات"
-        description="كل إعدادات المنصة في مكان واحد: التواصل، بيانات الشركة، العمولات، العربون، الشحن، الإسناد والنظام."
+        description="كل إعدادات المنصة في مكان واحد: التواصل، بيانات الشركة، العمولات، العربون، الشحن، الإسناد والنظام"
       />
 
       <Tabs value={activeTab} onValueChange={selectTab}>

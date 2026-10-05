@@ -282,7 +282,7 @@ export default function TradersPage() {
     <div>
       <PageHeader
         title="التجار"
-        description="حسابات الموردين ومصانع الكبائن على المنصة. يُنشئ المسؤول هذه الحسابات فقط."
+        description="حسابات الموردين ومصانع الكبائن على المنصة. يُنشئ المسؤول هذه الحسابات فقط"
         actions={
           <Button variant="electric" asChild>
             <Link href="/dashboard/traders/new">

@@ -225,7 +225,7 @@ export default function CompletedProjectsPage() {
     <div>
       <PageHeader
         title="مشاريع نفذناها"
-        description="معرض المشاريع العام على الموقع. تظهر الصفحة ورابطها فقط عند نشر مشروع واحد على الأقل، وتُرتّب المشاريع تصاعديًا حسب رقم الترتيب. لا تذكر اسم أي مورد."
+        description="معرض المشاريع العام على الموقع. تظهر الصفحة ورابطها فقط عند نشر مشروع واحد على الأقل، وتُرتّب المشاريع تصاعديًا حسب رقم الترتيب. لا تذكر اسم أي مورد"
         meta={
           projects.length > 0 ? (
             <span className="text-sm text-muted-foreground">

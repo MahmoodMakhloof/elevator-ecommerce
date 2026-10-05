@@ -38,7 +38,7 @@ export default function BomPatternsPage() {
     <div>
       <PageHeader
         title="قوالب قوائم المواد"
-        description="حدد قوالب قوائم مواد قابلة لإعادة الاستخدام في مشاريع تركيب المصاعد."
+        description="حدد قوالب قوائم مواد قابلة لإعادة الاستخدام في مشاريع تركيب المصاعد"
         actions={
           <>
             <Button asChild variant="outline" size="sm">

@@ -109,7 +109,7 @@ export default function BomCoveragePage() {
     <div>
       <PageHeader
         title="تغطية قوائم المواد"
-        description="الأصناف التي لا يغطيها القالب، والبنود التي لا تجد صنفًا أو موردًا."
+        description="الأصناف التي لا يغطيها القالب، والبنود التي لا تجد صنفًا أو موردًا"
         actions={
           <Select value={patternId ?? ""} onValueChange={(v) => load(v)}>
             <SelectTrigger className="w-full sm:w-[260px]" aria-label="القالب">

@@ -217,7 +217,7 @@ export default function AdminProjectsPage() {
     <div>
       <PageHeader
         title="المشاريع"
-        description="جميع مشاريع العملاء في النظام وعروضها وطلباتها."
+        description="جميع مشاريع العملاء في النظام وعروضها وطلباتها"
         meta={data ? <Badge variant="neutral">{formatNumber(projects.length)} مشروع</Badge> : null}
         actions={
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={manualRefreshing}>

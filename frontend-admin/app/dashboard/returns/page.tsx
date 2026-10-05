@@ -98,7 +98,7 @@ export default function ReturnsPage() {
     <div>
       <PageHeader
         title="المرتجعات"
-        description="المورد يراجع الطلب ويستلم الأصناف، والإدارة تُكمل المرتجع وتسجل رد المبلغ للعميل."
+        description="المورد يراجع الطلب ويستلم الأصناف، والإدارة تُكمل المرتجع وتسجل رد المبلغ للعميل"
         actions={
           <Button asChild variant="outline">
             <Link href="/dashboard/returns/analytics">

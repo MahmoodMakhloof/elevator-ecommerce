@@ -41,7 +41,7 @@ export default function WhatsAppPage() {
   const header = (
     <PageHeader
       title="واتساب"
-      description="ربط رقم مونترا، والتحكم في البوت والإشعارات، والرد على محادثات العملاء والموردين."
+      description="ربط رقم مونترا، والتحكم في البوت والإشعارات، والرد على محادثات العملاء والموردين"
       className="mb-0"
     />
   );

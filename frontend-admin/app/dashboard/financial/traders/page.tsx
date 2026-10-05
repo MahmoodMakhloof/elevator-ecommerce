@@ -83,7 +83,7 @@ export default function TradersBalancesPage() {
 
   return (
     <div>
-      <PageHeader title="أرصدة التجار" description="مستحقات المنصة للموردين ومستحقاتها عليهم، والرصيد الصافي لكل مورد." />
+      <PageHeader title="أرصدة التجار" description="مستحقات المنصة للموردين ومستحقاتها عليهم، والرصيد الصافي لكل مورد" />
 
       {loading && !data ? (
         <div className="flex flex-col gap-6">
