@@ -2,6 +2,7 @@
  * Admin mirror of backend/src/maintenance (maintenance-admin.service ADMIN_INCLUDE).
  * Decimals arrive as numbers (global DecimalSerializationInterceptor).
  */
+import type { Tone } from "@/lib/status/status-tones";
 
 export type MaintenanceSubscriptionStatus = "ACTIVE" | "PAUSED" | "EXPIRED" | "CANCELLED";
 export type MaintenanceInvoiceStatus = "UNPAID" | "RECEIPT_SUBMITTED" | "PAID" | "VOID";
@@ -73,11 +74,12 @@ export interface MaintenanceListParams {
   limit?: number;
 }
 
-export const SUBSCRIPTION_STATUS_META: Record<MaintenanceSubscriptionStatus, { label: string; className: string }> = {
-  ACTIVE: { label: "ساري", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" },
-  PAUSED: { label: "متوقف مؤقتاً", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" },
-  EXPIRED: { label: "منتهي", className: "bg-muted text-muted-foreground" },
-  CANCELLED: { label: "ملغي", className: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300" },
+/** Contract wording and tone (a documented local override of the global status tones). */
+export const SUBSCRIPTION_STATUS_META: Record<MaintenanceSubscriptionStatus, { label: string; tone: Tone }> = {
+  ACTIVE: { label: "ساري", tone: "success" },
+  PAUSED: { label: "متوقف مؤقتًا", tone: "warning" },
+  EXPIRED: { label: "منتهي", tone: "neutral" },
+  CANCELLED: { label: "ملغي", tone: "danger" },
 };
 
 export const INVOICE_STATUS_LABELS: Record<MaintenanceInvoiceStatus, string> = {

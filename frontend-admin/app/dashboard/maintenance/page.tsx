@@ -1,24 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { Loader2, Search, Wrench } from "lucide-react";
+import { CalendarCheck, X } from "lucide-react";
+
 import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
 import {
   MaintenanceSubscription,
   MaintenanceSubscriptionStatus,
   SUBSCRIPTION_STATUS_META,
   formatContractDate,
 } from "@/lib/maintenance";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency } from "@/lib/utils";
+import {
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  Pagination,
+  ResponsiveTable,
+  SearchInput,
+  StatusBadge,
+} from "@/components/admin";
 
 type Tab = MaintenanceSubscriptionStatus | "ALL" | "NEEDS_ACTION";
 
@@ -26,7 +35,7 @@ const TABS: Array<{ value: Tab; label: string }> = [
   { value: "ALL", label: "الكل" },
   { value: "NEEDS_ACTION", label: "إيصالات للمراجعة" },
   { value: "ACTIVE", label: "ساري" },
-  { value: "PAUSED", label: "متوقف مؤقتاً" },
+  { value: "PAUSED", label: "متوقف مؤقتًا" },
   { value: "EXPIRED", label: "منتهي" },
   { value: "CANCELLED", label: "ملغي" },
 ];
@@ -34,168 +43,153 @@ const TABS: Array<{ value: Tab; label: string }> = [
 const LIMIT = 20;
 
 export default function MaintenanceContractsPage() {
-  const [rows, setRows] = useState<MaintenanceSubscription[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("ALL");
-  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await apiClient.getMaintenanceContracts({
+  const { data, error, loading, reload } = useAsync(
+    () =>
+      apiClient.getMaintenanceContracts({
         status: tab === "ALL" || tab === "NEEDS_ACTION" ? undefined : tab,
         needsAction: tab === "NEEDS_ACTION" ? true : undefined,
         q: search || undefined,
         page,
         limit: LIMIT,
-      });
-      setRows(result.data || []);
-      setTotal(result.total || 0);
-    } catch (error) {
-      const message = isAxiosError(error) ? (error.response?.data as { message?: string })?.message : null;
-      toast.error(message || "تعذر تحميل عقود الصيانة");
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, search, page]);
+      }),
+    [tab, search, page],
+  );
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!error) return;
+    const message = isAxiosError(error) ? (error.response?.data as { message?: string })?.message : null;
+    toast.error(message || "تعذّر تحميل عقود الصيانة");
+  }, [error]);
 
-  const totalPages = Math.max(1, Math.ceil(total / LIMIT));
+  const rows: MaintenanceSubscription[] = data?.data ?? [];
+  const total: number = data?.total ?? 0;
+  const hasFilters = !!search || tab !== "ALL";
+  const clearFilters = () => {
+    setSearch("");
+    setTab("ALL");
+    setPage(1);
+  };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">عقود الصيانة</h1>
-        <p className="mt-1 text-muted-foreground">{total.toLocaleString("ar-EG")} عقد صيانة شهري</p>
+    <div>
+      <PageHeader title="عقود الصيانة" description={`${formatNumber(total)} عقد صيانة شهري`} />
+
+      <div className="mb-4 flex flex-col gap-3">
+        <FilterTabs
+          value={tab}
+          onChange={(value) => {
+            setTab(value);
+            setPage(1);
+          }}
+          ariaLabel="تصفية عقود الصيانة"
+          options={TABS}
+        />
+        <SearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          debounceMs={300}
+          placeholder="ابحث بالمرجع أو الاسم أو رقم الهاتف"
+          className="sm:max-w-sm"
+        />
       </div>
 
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          setTab(value as Tab);
-          setPage(1);
-        }}
-      >
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-          {TABS.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      <Card>
-        <CardContent className="pt-6">
-          <div className="relative">
-            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="ابحث بالمرجع أو الاسم أو رقم التليفون..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="ps-10"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {loading ? (
-        <div className="flex min-h-[300px] items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      ) : rows.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Wrench className="mb-4 h-12 w-12 text-muted-foreground/50" />
-            <p className="text-lg text-muted-foreground">لا توجد عقود صيانة</p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>المرجع</TableHead>
-                  <TableHead>العميل</TableHead>
-                  <TableHead>الموقع</TableHead>
-                  <TableHead>الشهري</TableHead>
-                  <TableHead>المدة</TableHead>
-                  <TableHead>الحالة</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => {
-                  const meta = SUBSCRIPTION_STATUS_META[row.status];
-                  const pending = row._count?.invoices ?? 0;
+          <ResponsiveTable
+            data={rows}
+            getRowKey={(r) => r.id}
+            rowHref={(r) => `/dashboard/maintenance/${r.id}`}
+            empty={
+              <EmptyState
+                icon={<CalendarCheck />}
+                title={hasFilters ? "لا توجد عقود مطابقة" : "لا توجد عقود صيانة"}
+                description={
+                  hasFilters
+                    ? "جرّب تعديل البحث أو اختيار حالة أخرى."
+                    : "تظهر العقود هنا بعد قبول العميل لعرض سعر عقد صيانة دورية."
+                }
+                action={
+                  hasFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      <X aria-hidden="true" />
+                      مسح الفلاتر
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            columns={[
+              {
+                key: "ref",
+                header: "المرجع",
+                cell: (r) => (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <bdi dir="ltr">{r.referenceCode}</bdi>
+                    {r.autoRenew ? <Badge variant="outline">طلب تجديد</Badge> : null}
+                  </span>
+                ),
+                mobile: "title",
+              },
+              {
+                key: "customer",
+                header: "العميل",
+                cell: (r) => (
+                  <span className="flex flex-col items-end md:items-start">
+                    <span>{r.contactName || r.customer?.name}</span>
+                    <bdi dir="ltr" className="text-xs text-muted-foreground">
+                      {r.contactPhone || r.customer?.phone}
+                    </bdi>
+                  </span>
+                ),
+              },
+              { key: "location", header: "الموقع", cell: (r) => `${r.governorate} — ${r.city}`, mobile: "subtitle" },
+              {
+                key: "monthly",
+                header: "الشهري",
+                cell: (r) => <Money amount={r.monthlyPrice} />,
+                className: "text-end",
+              },
+              {
+                key: "period",
+                header: "المدة",
+                cell: (r) => (
+                  <span className="text-sm text-muted-foreground">
+                    {formatContractDate(r.startDate)} ← {formatContractDate(r.endDate)}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                cell: (r) => {
+                  const meta = SUBSCRIPTION_STATUS_META[r.status];
+                  const pending = r._count?.invoices ?? 0;
                   return (
-                    <TableRow key={row.id}>
-                      <TableCell className="font-medium">
-                        {row.referenceCode}
-                        {row.autoRenew && <Badge variant="outline" className="ms-2">طلب تجديد</Badge>}
-                      </TableCell>
-                      <TableCell>
-                        <div>{row.contactName || row.customer?.name}</div>
-                        <div className="text-xs text-muted-foreground" dir="ltr">
-                          {row.contactPhone || row.customer?.phone}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {row.governorate} — {row.city}
-                      </TableCell>
-                      <TableCell>{formatCurrency(row.monthlyPrice)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatContractDate(row.startDate)} → {formatContractDate(row.endDate)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          <Badge className={meta.className}>{meta.label}</Badge>
-                          {pending > 0 && <Badge variant="destructive">{pending} إيصال</Badge>}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Button variant="outline" size="sm" asChild>
-                          <Link href={`/dashboard/maintenance/${row.id}`}>فتح</Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                    <span className="flex flex-wrap justify-end gap-1 md:justify-start">
+                      <StatusBadge status={r.status} label={meta?.label} tone={meta?.tone} />
+                      {pending > 0 ? (
+                        <StatusBadge status="RECEIPT_SUBMITTED" label={`${formatNumber(pending)} إيصال`} />
+                      ) : null}
+                    </span>
                   );
-                })}
-              </TableBody>
-            </Table>
-          </Card>
+                },
+                mobile: "badge",
+              },
+            ]}
+          />
 
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
-              السابق
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {page} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-            >
-              التالي
-            </Button>
-          </div>
+          <Pagination className="mt-4" page={page} pageSize={LIMIT} total={total} onPageChange={setPage} />
         </>
       )}
     </div>

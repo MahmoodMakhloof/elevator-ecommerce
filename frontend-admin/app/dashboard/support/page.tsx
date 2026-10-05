@@ -1,22 +1,24 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Loader2, Search, MessageSquare } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { MessageSquare, X } from "lucide-react";
 import { toast } from "react-hot-toast";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { Button } from "@/components/ui/button";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  ResponsiveTable,
+  SearchInput,
+  StatusBadge,
+} from "@/components/admin";
 
 interface SupportTicket {
   id: string;
@@ -31,34 +33,39 @@ interface SupportTicket {
   createdAt: string;
 }
 
+const ALL = "all";
+/** Filter labels (unchanged from the previous status dropdown). */
+const STATUSES = [
+  { value: "OPEN", label: "مفتوحة" },
+  { value: "PENDING", label: "قيد الانتظار" },
+  { value: "RESOLVED", label: "تم الحل" },
+  { value: "CLOSED", label: "مغلقة" },
+] as const;
+
 export default function SupportPage() {
-  const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, reload } = useAsync<SupportTicket[]>(
+    async () => (await apiClient.getSupportTickets()) || [],
+    [],
+  );
+  const tickets = useMemo(() => data ?? [], [data]);
+
+  useEffect(() => {
+    if (error) toast.error("تعذّر تحميل تذاكر الدعم");
+  }, [error]);
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  useEffect(() => {
-    loadTickets();
-  }, []);
-
-  const loadTickets = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getSupportTickets();
-      setTickets(data || []);
-    } catch (error) {
-      console.error("Error loading tickets:", error);
-      toast.error("تعذر تحميل تذاكر الدعم");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of tickets) counts[t.status] = (counts[t.status] ?? 0) + 1;
+    return counts;
+  }, [tickets]);
 
   const filteredTickets = useMemo(() => {
     let filtered = [...tickets];
-
     if (search) {
       const searchLower = search.toLowerCase();
       filtered = filtered.filter(
@@ -66,187 +73,123 @@ export default function SupportPage() {
           t.title.toLowerCase().includes(searchLower) ||
           t.message.toLowerCase().includes(searchLower) ||
           t.user.name.toLowerCase().includes(searchLower) ||
-          t.user.email.toLowerCase().includes(searchLower)
+          t.user.email.toLowerCase().includes(searchLower),
       );
     }
-
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((t) => t.status === statusFilter);
-    }
-
+    if (statusFilter !== ALL) filtered = filtered.filter((t) => t.status === statusFilter);
     return filtered;
   }, [tickets, search, statusFilter]);
 
-  const totalPages = Math.ceil(filteredTickets.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedTickets = filteredTickets.slice(startIndex, endIndex);
+  const pages = Math.max(1, Math.ceil(filteredTickets.length / itemsPerPage));
+  const page = Math.min(currentPage, pages);
+  const paginatedTickets = filteredTickets.slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
-  useEffect(() => {
+  const hasFilters = !!search || statusFilter !== ALL;
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter(ALL);
     setCurrentPage(1);
-  }, [search, statusFilter]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          تذاكر الدعم
-        </h1>
-        <p className="text-muted-foreground text-base md:text-lg mt-2">
-          إدارة تذاكر دعم العملاء
-        </p>
-      </div>
+    <div>
+      <PageHeader title="الدعم" description="إدارة تذاكر دعم العملاء والرد عليها." />
 
-      <Card className="border-2 shadow-lg">
-        <CardContent className="p-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="البحث في التذاكر..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="ps-9"
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="جميع الحالات" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">جميع الحالات</SelectItem>
-                <SelectItem value="OPEN">مفتوحة</SelectItem>
-                <SelectItem value="PENDING">قيد الانتظار</SelectItem>
-                <SelectItem value="RESOLVED">تم الحل</SelectItem>
-                <SelectItem value="CLOSED">مغلقة</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-muted-foreground">
-                عدد الأصناف في الصفحة:
-              </label>
-              <select
-                value={itemsPerPage}
-                onChange={(e) => {
-                  setItemsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-              </select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="text-sm text-muted-foreground">
-        عرض {startIndex + 1}-{Math.min(endIndex, filteredTickets.length)} من{" "}
-        {filteredTickets.length} تذاكر
-      </div>
-
-      {filteredTickets.length === 0 ? (
-        <Card className="border-2 shadow-lg">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <MessageSquare className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">لا توجد تذاكر</p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          <div className="grid gap-4">
-            {paginatedTickets.map((ticket) => (
-              <Card
-                key={ticket.id}
-                className="border-2 hover:shadow-lg transition-all duration-300"
-              >
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-semibold text-lg">
-                          {ticket.title}
-                        </h3>
-                        <Badge variant="secondary">{arabicLabel(ticket.status)}</Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
-                        {ticket.message}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {ticket.user.name} • {ticket.user.email}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(ticket.createdAt).toLocaleDateString("ar-EG")}
-                      </p>
-                    </div>
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/dashboard/support/${ticket.id}`}>
-                        عرض التفاصيل
-                      </Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="mb-4 flex flex-col gap-3">
+            <FilterTabs
+              value={statusFilter}
+              onChange={(v) => {
+                setStatusFilter(v);
+                setCurrentPage(1);
+              }}
+              ariaLabel="تصفية التذاكر حسب الحالة"
+              options={[
+                { value: ALL, label: "الكل", count: tickets.length },
+                ...STATUSES.map((s) => ({ value: s.value, label: s.label, count: statusCounts[s.value] ?? 0 })),
+              ]}
+            />
+            <SearchInput
+              value={search}
+              onChange={(v) => {
+                setSearch(v);
+                setCurrentPage(1);
+              }}
+              placeholder="ابحث بالعنوان أو الرسالة أو اسم العميل أو البريد"
+              className="sm:max-w-sm"
+            />
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-6">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                السابق
-              </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setCurrentPage(pageNum)}
-                      className="min-w-[40px]"
-                    >
-                      {pageNum}
-                    </Button>
-                  );
-                })}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+          <ResponsiveTable
+            data={paginatedTickets}
+            getRowKey={(t) => t.id}
+            rowHref={(t) => `/dashboard/support/${t.id}`}
+            empty={
+              <EmptyState
+                icon={<MessageSquare />}
+                title={tickets.length === 0 ? "لا توجد تذاكر" : "لا توجد تذاكر مطابقة"}
+                description={
+                  tickets.length === 0
+                    ? "ستظهر تذاكر دعم العملاء هنا فور إرسالها."
+                    : "جرّب تعديل البحث أو اختيار حالة أخرى."
                 }
-                disabled={currentPage === totalPages}
-              >
-                التالي
-              </Button>
-            </div>
-          )}
+                action={
+                  hasFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      <X aria-hidden="true" />
+                      مسح الفلاتر
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            columns={[
+              { key: "title", header: "العنوان", cell: (t) => t.title, mobile: "title" },
+              {
+                key: "message",
+                header: "الرسالة",
+                cell: (t) => <span className="line-clamp-2 text-muted-foreground">{t.message}</span>,
+                className: "max-w-[20rem]",
+              },
+              {
+                key: "customer",
+                header: "العميل",
+                cell: (t) => (
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{t.user.name}</span>
+                    <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                      {t.user.email}
+                    </bdi>
+                  </span>
+                ),
+                mobile: "subtitle",
+              },
+              { key: "status", header: "الحالة", cell: (t) => <StatusBadge status={t.status} />, mobile: "badge" },
+              {
+                key: "date",
+                header: "التاريخ",
+                cell: (t) => <DateText value={t.createdAt} className="text-muted-foreground" />,
+              },
+            ]}
+          />
+
+          <Pagination
+            className="mt-4"
+            page={page}
+            pageSize={itemsPerPage}
+            total={filteredTickets.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setItemsPerPage(size);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 20, 50]}
+          />
         </>
       )}
     </div>

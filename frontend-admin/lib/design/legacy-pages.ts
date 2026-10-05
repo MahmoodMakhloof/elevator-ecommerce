@@ -5,11 +5,6 @@
  * The heavy workflows at the bottom belong to sub-project 3.
  */
 export const LEGACY_PAGES: readonly string[] = [
-  // Operations
-  "maintenance/page.tsx",
-  "maintenance/[id]/page.tsx",
-  "support/page.tsx",
-  "support/[id]/page.tsx",
   // Cabins
   "cabin-orders/page.tsx",
   "cabin-orders/deposits/page.tsx",
