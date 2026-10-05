@@ -42,3 +42,10 @@ test("percent keeps up to two decimals by default and drops trailing zeros", () 
   assert.equal(formatPercent(null), "٠٪");
   assert.equal(formatPercent(33.333, 0), "٣٣٪");
 });
+
+test("money stays whole pounds by default and shows exact piasters only when asked", () => {
+  assert.equal(formatMoney(0.37), formatMoney(0));
+  assert.match(formatMoney(0.37, { decimals: 2 }), /٠٫٣٧/);
+  assert.match(formatMoney(-12.5, { decimals: 2 }), /١٢٫٥٠/);
+  assert.equal(formatMoney(1575.4, { decimals: 0 }), formatMoney(1575.4));
+});

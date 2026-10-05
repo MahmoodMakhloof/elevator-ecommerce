@@ -25,7 +25,8 @@ export interface LedgerVerificationResult {
 /**
  * Result of "التحقق من الرصيد" on the commission ledger: stored vs recomputed
  * balance and up to five mismatching entries. Presentation only; the figures
- * come straight from the verify endpoint.
+ * come straight from the verify endpoint and show piasters (decimals={2}) so a
+ * sub-pound discrepancy is visible.
  */
 export function LedgerVerificationPanel({ result }: { result: LedgerVerificationResult }) {
   const ok = result.integrity;
@@ -51,13 +52,13 @@ export function LedgerVerificationPanel({ result }: { result: LedgerVerification
         <div>
           <dt className="text-muted-foreground">الرصيد المسجل</dt>
           <dd className="font-semibold text-foreground">
-            <Money amount={result.storedBalance} />
+            <Money amount={result.storedBalance} decimals={2} />
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">الرصيد المحسوب</dt>
           <dd className="font-semibold text-foreground">
-            <Money amount={result.calculatedBalance} />
+            <Money amount={result.calculatedBalance} decimals={2} />
           </dd>
         </div>
         <div>
@@ -68,7 +69,7 @@ export function LedgerVerificationPanel({ result }: { result: LedgerVerification
               Math.abs(result.discrepancy) > 0.01 ? "text-destructive" : "text-success",
             )}
           >
-            <Money amount={result.discrepancy} />
+            <Money amount={result.discrepancy} decimals={2} />
           </dd>
         </div>
         <div>
@@ -84,8 +85,8 @@ export function LedgerVerificationPanel({ result }: { result: LedgerVerification
           <ul className="mt-1 list-inside list-disc text-sm text-destructive">
             {result.discrepancies.slice(0, 5).map((d, idx) => (
               <li key={idx}>
-                القيد <bdi dir="ltr">{d.entryId.slice(0, 8)}</bdi>: المتوقع <Money amount={d.expectedBalanceAfter} />،
-                الفعلي <Money amount={d.actualBalanceAfter} /> (الفرق: <Money amount={d.difference} />)
+                القيد <bdi dir="ltr">{d.entryId.slice(0, 8)}</bdi>: المتوقع <Money amount={d.expectedBalanceAfter} decimals={2} />،
+                الفعلي <Money amount={d.actualBalanceAfter} decimals={2} /> (الفرق: <Money amount={d.difference} decimals={2} />)
               </li>
             ))}
           </ul>

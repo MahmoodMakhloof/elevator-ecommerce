@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { CheckCircle2, FileText, Loader2, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
-import { apiErrorText, arabicLabel } from "@/lib/i18n";
+import { apiErrorText } from "@/lib/i18n";
+import { INVOICE_STATUS_LABELS, invoiceStatusLabel } from "@/lib/commissions";
 import { formatNumber } from "@/lib/format/format";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -59,8 +60,6 @@ interface CommissionInvoice {
   };
 }
 
-const STATUSES = ["DRAFT", "ISSUED", "PAID", "OVERDUE", "CANCELLED"] as const;
-
 export default function InvoicesPage() {
   const [generating, setGenerating] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -77,6 +76,14 @@ export default function InvoicesPage() {
     // Handle paginated response
     return ((res?.invoices || res || []) as CommissionInvoice[]);
   }, []);
+
+  // A failed first load toasts as before (ErrorState shows too). A failed
+  // reload after a write or filter change keeps the previous figures on screen,
+  // so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل الفواتير");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   const invoices = useMemo(() => data ?? [], [data]);
 
   const filteredInvoices = useMemo(() => {
@@ -210,9 +217,9 @@ export default function InvoicesPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">جميع الحالات</SelectItem>
-            {STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {arabicLabel(s)}
+            {Object.entries(INVOICE_STATUS_LABELS).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -290,7 +297,7 @@ export default function InvoicesPage() {
                 header: "السجلات",
                 cell: (inv) => <span className="numeric">{formatNumber(inv._count.commissionRecords)}</span>,
               },
-              { key: "status", header: "الحالة", cell: (inv) => <StatusBadge status={inv.status} />, mobile: "badge" },
+              { key: "status", header: "الحالة", cell: (inv) => <StatusBadge status={inv.status} label={invoiceStatusLabel(inv.status)} />, mobile: "badge" },
               {
                 key: "due",
                 header: "تاريخ الاستحقاق",

@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { Landmark, Scale, TrendingDown, TrendingUp, X } from "lucide-react";
+
+import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
@@ -47,6 +49,14 @@ export default function TradersBalancesPage() {
     async () => ((await apiClient.getTradersBalances()) as TraderBalance[] | null) ?? [],
     [],
   );
+
+  // A failed first load toasts as before (ErrorState shows too). A failed
+  // reload after a write or filter change keeps the previous figures on screen,
+  // so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل بيانات الموردين");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   const traders = useMemo(() => data ?? [], [data]);
   const [search, setSearch] = useState("");
 

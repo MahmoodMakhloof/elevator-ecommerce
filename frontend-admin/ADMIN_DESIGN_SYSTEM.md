@@ -146,7 +146,7 @@ export default function ReturnsPage() {
 | `ErrorState` | Failed load | `error`, `title`, `description`, `onRetry`, `compact` |
 | `LoadingState` | Skeletons | `variant` (`list` default, `table`, `detail`, `cards`, `page`), `count` |
 | `StatusBadge` | Backend status pill | `status`, `label`, `tone`, `dot` |
-| `Money` | Whole-pound EGP | `amount`, `signed`, `colored` |
+| `Money` | Whole-pound EGP (except reconciliation/exact-amount figures: `decimals={2}`) | `amount`, `signed`, `colored`, `decimals` |
 | `DateText` | Date in `<time>` | `value`, `withTime`, `relative`, `fallback` |
 | `FilterTabs` / `SegmentedControl` | Status filter row / pill group | `value`, `onChange`, `options` (`{value,label,count?}`), `ariaLabel`, `variant` |
 | `SearchInput` | Search with clear button | `value`, `onChange(string)`, `debounceMs` |

@@ -5,10 +5,17 @@ function toNumber(v: number | string | null | undefined): number {
   return Number.isFinite(n) ? (n as number) : 0;
 }
 
-/** Whole Egyptian pounds ("١٬٥٧٥ ج.م."), never decimals (owner rule). */
-export function formatMoney(v: number | string | null | undefined): string {
+/**
+ * Whole Egyptian pounds ("١٬٥٧٥ ج.م."), never decimals (owner rule).
+ * `decimals` is an opt-in for reconciliation / exact-amount contexts only
+ * (e.g. a ledger discrepancy of 0.37 must not read "٠ ج.م.").
+ */
+export function formatMoney(
+  v: number | string | null | undefined,
+  { decimals = 0 }: { decimals?: number } = {},
+): string {
   return new Intl.NumberFormat(ADMIN_LOCALE, {
-    style: "currency", currency: "EGP", minimumFractionDigits: 0, maximumFractionDigits: 0,
+    style: "currency", currency: "EGP", minimumFractionDigits: decimals, maximumFractionDigits: decimals,
   }).format(toNumber(v));
 }
 

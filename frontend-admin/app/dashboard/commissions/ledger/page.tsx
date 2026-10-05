@@ -166,6 +166,8 @@ export default function TraderLedgerPage() {
   }, []);
 
   useEffect(() => {
+    // A verification result belongs to the trader it was run for.
+    setVerificationResult(null);
     if (selectedTraderId) {
       if (viewMode === "entries") {
         loadBalance();
@@ -302,7 +304,7 @@ export default function TraderLedgerPage() {
       if (result.integrity) {
         toast.success("تم التحقق من رصيد دفتر العمولات بنجاح");
       } else {
-        toast.error(`فشل التحقق من الرصيد. الفرق: ${formatMoney(result.discrepancy)}`);
+        toast.error(`فشل التحقق من الرصيد. الفرق: ${formatMoney(result.discrepancy, { decimals: 2 })}`);
       }
     } catch (error) {
       console.error("Error verifying balance:", error);

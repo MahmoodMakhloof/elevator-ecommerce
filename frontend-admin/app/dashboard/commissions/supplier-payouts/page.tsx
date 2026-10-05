@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Banknote, HandCoins, Loader2, RefreshCw, Send } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -57,6 +57,14 @@ export default function SupplierPayoutsPage() {
     async () => ((await apiClient.getSupplierPayables()) as SupplierPayable[] | null) ?? [],
     [],
   );
+
+  // A failed first load toasts as before (ErrorState shows too). A failed
+  // reload after a write or filter change keeps the previous figures on screen,
+  // so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل مستحقات الموردين");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   const rows = data ?? [];
   const [selected, setSelected] = useState<SupplierPayable | null>(null);
   const [amount, setAmount] = useState("");
@@ -227,7 +235,7 @@ export default function SupplierPayoutsPage() {
           <DialogHeader>
             <DialogTitle>تسجيل تحويل للمورد</DialogTitle>
             <DialogDescription>
-              {selected?.companyName} — المستحق الآن <Money amount={selected?.payableNow ?? 0} />
+              {selected?.companyName} — المستحق الآن <Money amount={selected?.payableNow ?? 0} decimals={2} />
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-2">

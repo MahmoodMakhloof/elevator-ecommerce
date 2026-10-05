@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Loader2, Percent, RefreshCw, TrendingUp, X } from "lucide-react";
 
+import { toast } from "react-hot-toast";
+
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
-import { arabicLabel } from "@/lib/i18n";
+import { COMMISSION_STATUS_LABELS, commissionStatusLabel } from "@/lib/commissions";
 import { formatPercent } from "@/lib/format/format";
 import { TraderProfile } from "@/lib/types";
 import { CommissionOrderReference } from "@/components/commissions/CommissionOrderReference";
@@ -64,7 +66,6 @@ interface CommissionRecord {
 }
 
 const LIMIT = 50;
-const STATUSES = ["ACCRUED", "INVOICED", "PAID", "WAIVED"] as const;
 
 /** Margin as a share of the selling price, unchanged from the previous page (two decimals). */
 function marginPercent(record: CommissionRecord): string {
@@ -96,6 +97,14 @@ export default function CommissionsPage() {
     const list = Array.isArray(res) ? (res as CommissionRecord[]) : [];
     return { records: list, total: list.length };
   }, [page, statusFilter, traderIdFilter]);
+
+  // A failed first load toasts as before (ErrorState shows too). A failed
+  // reload after a write or filter change keeps the previous figures on screen,
+  // so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل سجلات العمولات");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   const records = data?.records ?? [];
   const total = data?.total ?? 0;
@@ -163,9 +172,9 @@ export default function CommissionsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">جميع الحالات</SelectItem>
-              {STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {arabicLabel(s)}
+              {Object.entries(COMMISSION_STATUS_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -258,7 +267,7 @@ export default function CommissionsPage() {
                 cell: (r) => <Money amount={r.margin} className="font-semibold" />,
                 className: "text-end",
               },
-              { key: "status", header: "الحالة", cell: (r) => <StatusBadge status={r.status} />, mobile: "badge" },
+              { key: "status", header: "الحالة", cell: (r) => <StatusBadge status={r.status} label={commissionStatusLabel(r.status)} />, mobile: "badge" },
               {
                 key: "invoice",
                 header: "الفاتورة",

@@ -84,6 +84,14 @@ export default function CustomerWalletPage() {
     async () => (userId ? ((await apiClient.getCustomerWallet(userId)) as CustomerWallet | null) : null),
     [userId],
   );
+
+  // A failed first load toasts as before (ErrorState shows too). A failed
+  // reload after a write or filter change keeps the previous figures on screen,
+  // so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل بيانات المحفظة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   const wallet = data ?? null;
 
   // Manual entry form
@@ -225,8 +233,8 @@ export default function CustomerWalletPage() {
           >
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <span>
-              تحذير: يوجد تباين في رصيد المحفظة (المخزَّن: <Money amount={reconcile.cached} /> / المحسوب:{" "}
-              <Money amount={reconcile.computed} />)
+              تحذير: يوجد تباين في رصيد المحفظة (المخزَّن: <Money amount={reconcile.cached} decimals={2} /> / المحسوب:{" "}
+              <Money amount={reconcile.computed} decimals={2} />)
             </span>
           </div>
         )}
