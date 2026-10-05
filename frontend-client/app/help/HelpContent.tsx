@@ -12,7 +12,7 @@ import { whatsappHref } from "@/lib/site-config";
 type Faq = { q: string; a: React.ReactNode };
 type Group = { title: string; items: Faq[] };
 
-const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
+const linkClass = "inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline";
 
 export function HelpContent() {
   const { locale } = useI18n();
@@ -32,20 +32,20 @@ export function HelpContent() {
         {
           q: ar ? "إزاي أدفع تمن الطلب؟" : "How do I pay for my order?",
           a: ar
-            ? "الدفع بتحويل بنكي، إما بالكامل أو عن طريق دفعة مقدمة. مفيش دفع عند الاستلام."
-            : "Payment is by bank transfer, either in full or as a deposit. There is no cash on delivery.",
+            ? "كل طلب بيتأكد بتحويل بنكي أو إنستاباي لمونترا، يا إما دفع كامل يا إما دفعة مقدمة (لما تكون متاحة). مفيش طلب بيتشحن من غير تحويل مؤكد."
+            : "Every order is confirmed by a bank transfer or InstaPay to Montra, either full payment or a deposit (when available). No order ships without a confirmed transfer.",
         },
         {
-          q: ar ? "هل ينفع أدفع عربون بس؟" : "Can I pay just a deposit?",
+          q: ar ? "هدفع الباقي إمتى لو دفعت دفعة مقدمة؟" : "When do I pay the balance if I pay a deposit?",
           a: ar
-            ? "أيوه، ممكن تدفع دفعة مقدمة وتكمّل الباقي بعد التسليم."
-            : "Yes, you can pay a deposit and settle the rest after delivery.",
+            ? "مع الدفعة المقدمة، الباقي بتدفعه عند التسليم."
+            : "With a deposit, the balance is paid on delivery.",
         },
         {
-          q: ar ? "إمتى بتتسوّى الدفعة المقدمة؟" : "When is the deposit settled?",
+          q: ar ? "ينفع الطلب يتشحن قبل التحويل؟" : "Can an order ship before the transfer?",
           a: ar
-            ? "الدفعة المقدمة بتتسوّى بعد التسليم."
-            : "The deposit is settled after delivery.",
+            ? "لأ، مفيش طلب بيتشحن من غير تحويل بنكي مؤكد، سواء دفع كامل أو دفعة مقدمة."
+            : "No. No order ships without a confirmed bank transfer, whether full payment or a deposit.",
         },
       ],
     },
@@ -65,8 +65,8 @@ export function HelpContent() {
         {
           q: ar ? "هعرف تكلفة الشحن إمتى؟" : "When will I know the shipping cost?",
           a: ar
-            ? "لما حجم الطلب والمحافظة يتحددوا، بنوضّحلك تكلفة الشحن. ولو محتاج تفاصيل أكتر كلّمنا على واتساب أو بالتليفون."
-            : "Once the order size and governorate are set, we show you the shipping cost. For more detail, contact us on WhatsApp or by phone.",
+            ? "لما حجم الطلب والمحافظة يتحددوا، بنوضّحلك تكلفة الشحن."
+            : "Once the order size and governorate are set, we show you the shipping cost.",
         },
       ],
     },
@@ -96,8 +96,8 @@ export function HelpContent() {
         {
           q: ar ? "لو في مشكلة في الطلب أعمل إيه؟" : "What if there is a problem with my order?",
           a: ar
-            ? "افتح الطلب وابدأ منه، أو كلّمنا على واتساب أو افتح تذكرة دعم، وإحنا هنتابع معاك."
-            : "Open the order and start from there, or reach us on WhatsApp or open a support ticket and we will follow up.",
+            ? "افتح الطلب وابدأ منه، أو كلّمنا على واتساب أو افتح تذكرة دعم."
+            : "Open the order and start from there, or reach us on WhatsApp or open a support ticket.",
         },
       ],
     },
@@ -117,8 +117,8 @@ export function HelpContent() {
         {
           q: ar ? "أطلب خدمة منين؟" : "Where do I request a service?",
           a: ar
-            ? "كلّمنا على واتساب أو بالتليفون أو افتح تذكرة، وفريقنا هيرد عليك."
-            : "Contact us on WhatsApp or by phone, or open a ticket, and our team will reply.",
+            ? "كلّمنا على واتساب أو بالتليفون أو افتح تذكرة."
+            : "Contact us on WhatsApp or by phone, or open a ticket.",
         },
       ],
     },
@@ -137,7 +137,7 @@ export function HelpContent() {
       <Section>
         <div className="grid gap-4 md:grid-cols-3">
           {phone && (
-            <a href={`tel:${phone}`} className="block">
+            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="block">
               <Card className={cardClass}>
                 <Phone className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden />
                 <div>
