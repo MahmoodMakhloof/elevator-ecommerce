@@ -6,6 +6,7 @@ import { Users, X } from "lucide-react";
 import { User } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { arabicLabel } from "@/lib/i18n";
 import { roleVariant } from "@/lib/accounts";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ import {
 } from "@/components/admin";
 
 export default function UsersPage() {
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getUsers()) as User[] | null) ?? [],
     [],
   );
@@ -55,7 +56,7 @@ export default function UsersPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <div className="mb-4">
             <SearchInput
               value={search}
@@ -127,7 +128,7 @@ export default function UsersPage() {
             }}
             pageSizeOptions={[10, 20, 50]}
           />
-        </>
+        </div>
       )}
     </div>
   );

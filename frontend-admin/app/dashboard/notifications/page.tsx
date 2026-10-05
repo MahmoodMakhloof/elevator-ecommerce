@@ -35,7 +35,7 @@ function typeBadge(type: string) {
 }
 
 export default function NotificationsPage() {
-  const { data, error, loading, reload, setData } = useAsync(
+  const { data, error, loading, refreshing, reload, setData } = useAsync(
     async () => ((await apiClient.getNotifications()) as Notification[] | null) ?? [],
     [],
   );
@@ -115,8 +115,8 @@ export default function NotificationsPage() {
         />
       ) : (
         <ul
-          className={cn("flex flex-col gap-3 transition-opacity", loading && "pointer-events-none opacity-60")}
-          aria-busy={loading}
+          className={cn("flex flex-col gap-3 transition-opacity", refreshing && "pointer-events-none opacity-60")}
+          aria-busy={refreshing}
         >
           {notifications.map((notification) => (
             <li

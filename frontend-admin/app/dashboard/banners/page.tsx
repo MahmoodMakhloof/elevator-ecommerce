@@ -48,7 +48,7 @@ function BannerThumb({ banner }: { banner: Banner }) {
 
 export default function BannersPage() {
   const { confirm, confirmDialog } = useConfirm();
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => sortBanners(((await apiClient.getBanners()) as Banner[] | null) ?? []),
     [],
   );
@@ -61,7 +61,6 @@ export default function BannersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
-  const refreshing = loading && !!data;
   const rowsDisabled = refreshing || busyId !== null;
 
   const handleDelete = async (banner: Banner) => {

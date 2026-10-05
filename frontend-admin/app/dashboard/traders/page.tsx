@@ -40,7 +40,7 @@ type Accrued = { hasAccrued: boolean; count: number };
 const ALL = "all";
 
 export default function TradersPage() {
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getTraders()) as TraderProfile[] | null) ?? [],
     [],
   );
@@ -125,8 +125,6 @@ export default function TradersPage() {
     setCurrentPage(1);
   };
 
-  // Row actions wait while the list is refreshing so they never act on stale rows.
-  const refreshing = loading && !!data;
 
   const handleToggleStatus = async (traderId: string, currentStatus: boolean) => {
     setTogglingId(traderId);

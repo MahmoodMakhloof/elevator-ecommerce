@@ -44,7 +44,7 @@ const EMPTY: FormState = { name: "", nameAr: "", slug: "", order: 0, isActive: t
 
 export default function BlogCategoriesPage() {
   const { confirm, confirmDialog } = useConfirm();
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getBlogCategoriesAdmin()) as BlogCategory[] | null) ?? [],
     [],
   );
@@ -61,7 +61,6 @@ export default function BlogCategoriesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
-  const refreshing = loading && !!data;
 
   const openCreate = () => {
     setEditing(null);

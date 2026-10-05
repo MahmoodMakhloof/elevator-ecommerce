@@ -19,6 +19,8 @@ import { formatNumber } from "@/lib/format/format";
 interface CategoryTreeProps {
   tree: CategoryTreeNode[];
   onDelete: (category: CategoryTreeNode) => void;
+  /** Pauses the delete buttons while the tree is being refreshed. */
+  disabled?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ interface CategoryTreeProps {
  * them unbrowsable. That is flagged rather than hidden, with a link straight to
  * the items table's ⚠ filter so they can be bulk re-categorized.
  */
-export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
+export function CategoryTree({ tree, onDelete, disabled = false }: CategoryTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const toggle = (id: string) =>
@@ -108,6 +110,7 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => onDelete(main)}
+                  disabled={disabled}
                 >
                   <Trash2 className="text-destructive" aria-hidden="true" />
                   <span className="sr-only">حذف {main.name}</span>
@@ -147,6 +150,7 @@ export function CategoryTree({ tree, onDelete }: CategoryTreeProps) {
                       variant="ghost"
                       size="sm"
                       onClick={() => onDelete(sub)}
+                      disabled={disabled}
                     >
                       <Trash2 className="text-destructive" aria-hidden="true" />
                       <span className="sr-only">حذف {sub.name}</span>

@@ -6,6 +6,7 @@ import { toast } from "react-hot-toast";
 
 import { apiClient, type SupplierPayable } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { apiErrorText } from "@/lib/i18n";
 import { formatNumber } from "@/lib/format/format";
 import { Badge } from "@/components/ui/badge";
@@ -53,14 +54,14 @@ const METHODS: Array<{ value: string; label: string }> = [
  * out of it on the server; cabin deposits are settled per order elsewhere.
  */
 export default function SupplierPayoutsPage() {
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getSupplierPayables()) as SupplierPayable[] | null) ?? [],
     [],
   );
 
-  // A failed first load toasts as before (ErrorState shows too). A failed
-  // reload after a write or filter change keeps the previous figures on screen,
-  // so the toast is the only signal that they may be stale.
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
   useEffect(() => {
     if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل مستحقات الموردين");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,7 +142,7 @@ export default function SupplierPayoutsPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <div className="grid grid-cols-2 gap-4 md:max-w-xl">
             <StatCard
               label="المطلوب تحويله"
@@ -219,7 +220,7 @@ export default function SupplierPayoutsPage() {
                 key: "action",
                 header: "الإجراء",
                 cell: (row) => (
-                  <Button size="sm" onClick={() => openDialog(row)}>
+                  <Button size="sm" onClick={() => openDialog(row)} disabled={refreshing}>
                     <Send aria-hidden="true" />
                     تسجيل تحويل
                   </Button>
@@ -227,7 +228,7 @@ export default function SupplierPayoutsPage() {
               },
             ]}
           />
-        </>
+        </div>
       )}
 
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { CalendarCheck, X } from "lucide-react";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format/format";
 import {
   MaintenanceSubscription,
@@ -47,7 +48,7 @@ export default function MaintenanceContractsPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     () =>
       apiClient.getMaintenanceContracts({
         status: tab === "ALL" || tab === "NEEDS_ACTION" ? undefined : tab,
@@ -60,9 +61,7 @@ export default function MaintenanceContractsPage() {
   );
 
   useEffect(() => {
-    if (!error) return;
-    const message = isAxiosError(error) ? (error.response?.data as { message?: string })?.message : null;
-    toast.error(message || "تعذّر تحميل عقود الصيانة");
+    if (error) toast.error(`تعذّر تحميل عقود الصيانة: ${apiErrorText(error)}`);
   }, [error]);
 
   const rows: MaintenanceSubscription[] = data?.data ?? [];
@@ -105,7 +104,7 @@ export default function MaintenanceContractsPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <ResponsiveTable
             data={rows}
             getRowKey={(r) => r.id}
@@ -190,7 +189,7 @@ export default function MaintenanceContractsPage() {
           />
 
           <Pagination className="mt-4" page={page} pageSize={LIMIT} total={total} onPageChange={setPage} />
-        </>
+        </div>
       )}
     </div>
   );

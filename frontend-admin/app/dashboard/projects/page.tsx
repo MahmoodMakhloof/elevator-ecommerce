@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Clock,
@@ -12,10 +12,12 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
 import { formatPercent, projectStatusLabel } from "@/lib/projects";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -163,7 +165,7 @@ export default function AdminProjectsPage() {
   const [filter, setFilter] = useState<string>(ALL);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("newest");
-  const [refreshing, setRefreshing] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const statsQuery = useAsync(
     async () => (await apiClient.get("/admin/projects/stats")) as ProjectStats,
@@ -171,13 +173,19 @@ export default function AdminProjectsPage() {
   );
   const stats = statsQuery.data;
 
-  const { data, error, loading, reload } = useAsync(async () => {
+  const { data, error, loading, refreshing, reload } = useAsync(async () => {
     const params: Record<string, string | number> = { page: 1, limit: 100 };
     if (filter !== ALL) params.status = filter;
     if (search) params.search = search;
     const response = await apiClient.get("/admin/projects", { params });
     return ((response?.projects as Project[] | undefined) ?? []);
   }, [filter, search]);
+
+  // A failed refresh keeps the rows on screen; say they may be stale.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   const projects = useMemo(() => {
     const list = [...(data ?? [])];
@@ -194,9 +202,9 @@ export default function AdminProjectsPage() {
   const totalValue = useMemo(() => projects.reduce((sum, p) => sum + projectValue(p), 0), [projects]);
 
   const handleRefresh = async () => {
-    setRefreshing(true);
+    setManualRefreshing(true);
     await Promise.all([statsQuery.reload(), reload()]);
-    setRefreshing(false);
+    setManualRefreshing(false);
   };
 
   const hasFilters = filter !== ALL || !!search;
@@ -212,8 +220,8 @@ export default function AdminProjectsPage() {
         description="جميع مشاريع العملاء في النظام وعروضها وطلباتها."
         meta={data ? <Badge variant="neutral">{formatNumber(projects.length)} مشروع</Badge> : null}
         actions={
-          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
-            <RefreshCw className={refreshing ? "animate-spin" : undefined} aria-hidden="true" />
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={manualRefreshing}>
+            <RefreshCw className={manualRefreshing ? "animate-spin" : undefined} aria-hidden="true" />
             تحديث
           </Button>
         }
@@ -321,92 +329,94 @@ export default function AdminProjectsPage() {
 
       {loading && !data ? (
         <LoadingState variant="table" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <ResponsiveTable
-          data={projects}
-          getRowKey={(p) => p.id}
-          rowHref={(p) => `/dashboard/projects/${p.id}`}
-          empty={
-            <EmptyState
-              icon={<FolderKanban />}
-              title={hasFilters ? "لا توجد مشاريع مطابقة" : "لا توجد مشاريع"}
-              description={
-                hasFilters
-                  ? "جرّب تعديل البحث أو اختيار حالة أخرى."
-                  : "ستظهر مشاريع العملاء هنا فور إنشائها."
-              }
-              action={
-                hasFilters ? (
-                  <Button variant="outline" size="sm" onClick={clearFilters}>
-                    <X aria-hidden="true" />
-                    مسح الفلاتر
-                  </Button>
-                ) : null
-              }
-            />
-          }
-          columns={[
-            {
-              key: "name",
-              header: "المشروع",
-              cell: (p) => (
-                <span className="flex min-w-0 max-w-[14rem] flex-col">
-                  <span className="truncate font-semibold">{p.name}</span>
-                  {p.description ? (
-                    <span className="truncate text-xs font-normal text-muted-foreground">{p.description}</span>
-                  ) : null}
-                  <DateText value={p.createdAt} className="text-xs font-normal text-muted-foreground" />
-                </span>
-              ),
-              mobile: "title",
-            },
-            {
-              key: "status",
-              header: "الحالة",
-              cell: (p) => (
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge status={p.status} label={projectStatusLabel(p.status)} />
-                  {projectOrders(p).some((o) => o.commissionAccrued) ? (
-                    <Badge variant="success" className="gap-1">
-                      <CheckCircle2 className="size-3" aria-hidden="true" />
-                      عمولة مستحقة
-                    </Badge>
-                  ) : null}
-                </span>
-              ),
-              mobile: "badge",
-            },
-            {
-              key: "customer",
-              header: "العميل",
-              cell: (p) => (
-                <span className="flex min-w-0 max-w-[11rem] flex-col">
-                  <span className="truncate font-medium text-foreground">{p.customer.name}</span>
-                  <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
-                    {p.customer.email}
-                  </bdi>
-                </span>
-              ),
-              mobile: "subtitle",
-            },
-            { key: "supplier", header: "المورد المعين", cell: supplierCell, className: "max-w-[10rem]" },
-            { key: "spec", header: "المواصفات والعروض", cell: specCell },
-            { key: "orders", header: "الطلبات", cell: ordersCell },
-            {
-              key: "value",
-              header: "القيمة",
-              cell: (p) =>
-                projectOrders(p).length > 0 ? (
-                  <Money amount={projectValue(p)} className="font-semibold" />
-                ) : (
-                  <span className="text-muted-foreground">—</span>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={projects}
+            getRowKey={(p) => p.id}
+            rowHref={(p) => `/dashboard/projects/${p.id}`}
+            empty={
+              <EmptyState
+                icon={<FolderKanban />}
+                title={hasFilters ? "لا توجد مشاريع مطابقة" : "لا توجد مشاريع"}
+                description={
+                  hasFilters
+                    ? "جرّب تعديل البحث أو اختيار حالة أخرى."
+                    : "ستظهر مشاريع العملاء هنا فور إنشائها."
+                }
+                action={
+                  hasFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      <X aria-hidden="true" />
+                      مسح الفلاتر
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            columns={[
+              {
+                key: "name",
+                header: "المشروع",
+                cell: (p) => (
+                  <span className="flex min-w-0 max-w-[14rem] flex-col">
+                    <span className="truncate font-semibold">{p.name}</span>
+                    {p.description ? (
+                      <span className="truncate text-xs font-normal text-muted-foreground">{p.description}</span>
+                    ) : null}
+                    <DateText value={p.createdAt} className="text-xs font-normal text-muted-foreground" />
+                  </span>
                 ),
-              className: "text-end",
-            },
-          ]}
-        />
+                mobile: "title",
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                cell: (p) => (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={p.status} label={projectStatusLabel(p.status)} />
+                    {projectOrders(p).some((o) => o.commissionAccrued) ? (
+                      <Badge variant="success" className="gap-1">
+                        <CheckCircle2 className="size-3" aria-hidden="true" />
+                        عمولة مستحقة
+                      </Badge>
+                    ) : null}
+                  </span>
+                ),
+                mobile: "badge",
+              },
+              {
+                key: "customer",
+                header: "العميل",
+                cell: (p) => (
+                  <span className="flex min-w-0 max-w-[11rem] flex-col">
+                    <span className="truncate font-medium text-foreground">{p.customer.name}</span>
+                    <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                      {p.customer.email}
+                    </bdi>
+                  </span>
+                ),
+                mobile: "subtitle",
+              },
+              { key: "supplier", header: "المورد المعين", cell: supplierCell, className: "max-w-[10rem]" },
+              { key: "spec", header: "المواصفات والعروض", cell: specCell },
+              { key: "orders", header: "الطلبات", cell: ordersCell },
+              {
+                key: "value",
+                header: "القيمة",
+                cell: (p) =>
+                  projectOrders(p).length > 0 ? (
+                    <Money amount={projectValue(p)} className="font-semibold" />
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+                className: "text-end",
+              },
+            ]}
+          />
+        </div>
       )}
     </div>
   );

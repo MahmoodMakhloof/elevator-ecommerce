@@ -55,7 +55,7 @@ interface Country {
 
 export default function SectionsPage() {
   const { confirm, confirmDialog } = useConfirm();
-  const { data, error, loading, reload } = useAsync(async () => {
+  const { data, error, loading, refreshing, reload } = useAsync(async () => {
     const [countriesData, sectionsData] = await Promise.all([apiClient.getCountries(), apiClient.getSections()]);
     return {
       countries: (Array.isArray(countriesData) ? countriesData : []) as Country[],
@@ -74,7 +74,6 @@ export default function SectionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
-  const refreshing = loading && !!data;
 
   const handleDelete = async (section: Section) => {
     const { confirmed } = await confirm({

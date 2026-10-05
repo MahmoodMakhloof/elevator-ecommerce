@@ -51,7 +51,7 @@ export default function ReviewsPage() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const { data, error, loading, reload, setData } = useAsync(
+  const { data, error, loading, refreshing, reload, setData } = useAsync(
     () => apiClient.getAdminReviews({ page, limit: LIMIT }),
     [page],
   );
@@ -63,7 +63,6 @@ export default function ReviewsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
-  const refreshing = loading && !!data;
 
   const toggle = async (r: AdminOrderReview) => {
     setBusy(r.orderId);

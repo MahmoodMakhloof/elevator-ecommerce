@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { AlertTriangle, CheckCircle2, ExternalLink, Receipt, ShieldOff, XCircle } from "lucide-react";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { depositTag, waiveWarning } from "@/lib/orders/payment-label";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,6 +66,7 @@ export default function OrderDepositsPage() {
     data,
     error,
     loading,
+    refreshing,
     reload,
   } = useAsync<DepositOrder[]>(async () => (await apiClient.getOrderDeposits()) ?? [], []);
   const orders = data ?? [];
@@ -111,7 +113,7 @@ export default function OrderDepositsPage() {
       }
       void reload();
     } catch (e) {
-      toast.error((isAxiosError(e) && e.response?.data?.message) || "تعذّر تحديث الطلب");
+      toast.error(`تعذّر تحديث الطلب: ${apiErrorText(e)}`);
       throw e; // keep the dialog open with the error shown inside it
     } finally {
       setBusy(null);
@@ -122,14 +124,14 @@ export default function OrderDepositsPage() {
 
   const actions = (order: DepositOrder) => (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" disabled={busy === order.id} onClick={() => setPending({ order, action: "CONFIRM" })}>
+      <Button size="sm" disabled={busy === order.id || refreshing} onClick={() => setPending({ order, action: "CONFIRM" })}>
         <CheckCircle2 aria-hidden="true" />
         تأكيد استلام العربون
       </Button>
       <Button
         size="sm"
         variant="outline"
-        disabled={busy === order.id}
+        disabled={busy === order.id || refreshing}
         onClick={() => setPending({ order, action: "WAIVE" })}
       >
         <ShieldOff aria-hidden="true" />
@@ -139,7 +141,7 @@ export default function OrderDepositsPage() {
         <Button
           size="sm"
           variant="destructive"
-          disabled={busy === order.id}
+          disabled={busy === order.id || refreshing}
           onClick={() => setPending({ order, action: "REJECT" })}
         >
           <XCircle aria-hidden="true" />
@@ -184,64 +186,66 @@ export default function OrderDepositsPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <ResponsiveTable
-          data={orders}
-          getRowKey={(o) => o.id}
-          empty={
-            <EmptyState
-              icon={<Receipt />}
-              title="لا توجد طلبات بانتظار تأكيد العربون"
-              description="ستظهر هنا الطلبات المدفوعة بالتحويل البنكي حتى يتم تأكيد العربون."
-            />
-          }
-          renderMobileCard={(o) => (
-            <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate font-semibold">
-                    <bdi dir="ltr">{o.orderNumber}</bdi>
-                  </span>
-                  <span className="truncate text-sm text-muted-foreground">{o.user?.name ?? "—"}</span>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={orders}
+            getRowKey={(o) => o.id}
+            empty={
+              <EmptyState
+                icon={<Receipt />}
+                title="لا توجد طلبات بانتظار تأكيد العربون"
+                description="ستظهر هنا الطلبات المدفوعة بالتحويل البنكي حتى يتم تأكيد العربون."
+              />
+            }
+            renderMobileCard={(o) => (
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-semibold">
+                      <bdi dir="ltr">{o.orderNumber}</bdi>
+                    </span>
+                    <span className="truncate text-sm text-muted-foreground">{o.user?.name ?? "—"}</span>
+                  </div>
+                  <StatusBadge status={o.depositStatus} label={receiptLabel(o)} />
                 </div>
-                <StatusBadge status={o.depositStatus} label={receiptLabel(o)} />
-              </div>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">{depositTag(o)}</span>
-                <Money amount={o.depositAmount} className="font-semibold" />
-              </div>
-              {receipt(o)}
-              <div className="border-t border-border pt-3">{actions(o)}</div>
-            </div>
-          )}
-          columns={[
-            {
-              key: "order",
-              header: "رقم الطلب",
-              cell: (o) => <bdi dir="ltr" className="font-medium">{o.orderNumber}</bdi>,
-              mobile: "title",
-            },
-            { key: "customer", header: "العميل", cell: (o) => o.user?.name ?? "—", mobile: "subtitle" },
-            {
-              key: "amount",
-              header: "المبلغ المطلوب",
-              cell: (o) => (
-                <span className="flex flex-col items-end">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">{depositTag(o)}</span>
                   <Money amount={o.depositAmount} className="font-semibold" />
-                  <span className="text-xs text-muted-foreground">{depositTag(o)}</span>
-                </span>
-              ),
-              className: "text-end",
-            },
-            {
-              key: "status",
-              header: "الحالة",
-              cell: (o) => <StatusBadge status={o.depositStatus} label={receiptLabel(o)} />,
-              mobile: "badge",
-            },
-            { key: "receipt", header: "الإيصال", cell: receipt },
-            { key: "actions", header: "الإجراءات", cell: actions },
-          ]}
-        />
+                </div>
+                {receipt(o)}
+                <div className="border-t border-border pt-3">{actions(o)}</div>
+              </div>
+            )}
+            columns={[
+              {
+                key: "order",
+                header: "رقم الطلب",
+                cell: (o) => <bdi dir="ltr" className="font-medium">{o.orderNumber}</bdi>,
+                mobile: "title",
+              },
+              { key: "customer", header: "العميل", cell: (o) => o.user?.name ?? "—", mobile: "subtitle" },
+              {
+                key: "amount",
+                header: "المبلغ المطلوب",
+                cell: (o) => (
+                  <span className="flex flex-col items-end">
+                    <Money amount={o.depositAmount} className="font-semibold" />
+                    <span className="text-xs text-muted-foreground">{depositTag(o)}</span>
+                  </span>
+                ),
+                className: "text-end",
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                cell: (o) => <StatusBadge status={o.depositStatus} label={receiptLabel(o)} />,
+                mobile: "badge",
+              },
+              { key: "receipt", header: "الإيصال", cell: receipt },
+              { key: "actions", header: "الإجراءات", cell: actions },
+            ]}
+          />
+        </div>
       )}
 
       {pending && copy ? (

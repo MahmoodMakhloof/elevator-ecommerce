@@ -7,7 +7,8 @@ import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
-import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
+import { apiErrorText, arabicLabel } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import type { Tone } from "@/lib/status/status-tones";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,7 +48,7 @@ export default function ReturnsPage() {
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [search, setSearch] = useState("");
 
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     () =>
       apiClient.getAdminReturns({
         status: statusFilter === ALL ? undefined : statusFilter,
@@ -59,11 +60,7 @@ export default function ReturnsPage() {
 
   // Keep the previous toast on load failure; the ErrorState below adds a retry.
   useEffect(() => {
-    if (!error) return;
-    const err = error as { response?: { data?: { message?: unknown }; status?: number } };
-    toast.error(
-      arabicErrorMessage(err?.response?.data?.message, err?.response?.status) || "تعذّر تحميل المرتجعات",
-    );
+    if (error) toast.error(`تعذّر تحميل المرتجعات: ${apiErrorText(error)}`);
   }, [error]);
 
   const returns: AdminReturn[] = data?.data ?? [];
@@ -138,7 +135,7 @@ export default function ReturnsPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <ResponsiveTable
             data={filteredReturns}
             getRowKey={(r) => r.id}
@@ -227,7 +224,7 @@ export default function ReturnsPage() {
           />
 
           <Pagination className="mt-4" page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
-        </>
+        </div>
       )}
     </div>
   );

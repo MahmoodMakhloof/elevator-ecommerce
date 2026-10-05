@@ -7,6 +7,7 @@ import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { apiErrorText } from "@/lib/i18n";
 import {
   WALLET_TOPUP_METHOD_LABELS,
@@ -44,14 +45,14 @@ export default function WalletTopupsPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
-  const { data, error, loading, reload: fetchTopups } = useAsync(async () => {
+  const { data, error, loading, refreshing, reload: fetchTopups } = useAsync(async () => {
     const res = await apiClient.getWalletTopups(statusFilter);
     return (Array.isArray(res) ? res : res?.data || []) as WalletTopup[];
   }, [statusFilter]);
 
-  // A failed first load toasts as before (ErrorState shows too). A failed
-  // reload after a write or filter change keeps the previous figures on screen,
-  // so the toast is the only signal that they may be stale.
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
   useEffect(() => {
     if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل طلبات الشحن");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,7 +101,7 @@ export default function WalletTopupsPage() {
     const isRejecting = actionLoading === topup.id + "_reject";
     // Also locked while the list is reloading (e.g. after a tab switch), so an
     // action never runs against a row that is about to be replaced.
-    const busy = isConfirming || isRejecting || loading;
+    const busy = isConfirming || isRejecting || refreshing;
     return (
       <div className="flex gap-2">
         <Button variant="destructive" size="sm" disabled={busy} onClick={() => handleReject(topup.id)}>
@@ -132,10 +133,10 @@ export default function WalletTopupsPage() {
 
       {loading && !data ? (
         <LoadingState variant="table" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={fetchTopups} />
       ) : (
-        <div className={loading && data ? "opacity-60 transition-opacity" : undefined} aria-busy={loading}>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <ResponsiveTable
             data={topups}
             getRowKey={(t) => t.id}

@@ -8,6 +8,7 @@ import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { COMMISSION_STATUS_LABELS, commissionStatusLabel } from "@/lib/commissions";
 import { formatPercent } from "@/lib/format/format";
 import { TraderProfile } from "@/lib/types";
@@ -88,7 +89,7 @@ export default function CommissionsPage() {
     }
   }, []);
 
-  const { data, error, loading, reload } = useAsync(async () => {
+  const { data, error, loading, refreshing, reload } = useAsync(async () => {
     const params: { page: number; limit: number; status?: string; traderId?: string } = { page, limit: LIMIT };
     if (statusFilter !== "all") params.status = statusFilter;
     if (traderIdFilter !== "all") params.traderId = traderIdFilter;
@@ -98,9 +99,9 @@ export default function CommissionsPage() {
     return { records: list, total: list.length };
   }, [page, statusFilter, traderIdFilter]);
 
-  // A failed first load toasts as before (ErrorState shows too). A failed
-  // reload after a write or filter change keeps the previous figures on screen,
-  // so the toast is the only signal that they may be stale.
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
   useEffect(() => {
     if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل سجلات العمولات");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -206,10 +207,10 @@ export default function CommissionsPage() {
 
       {loading && !data ? (
         <LoadingState variant="table" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <ResponsiveTable
             data={filteredRecords}
             getRowKey={(r) => r.id}
@@ -296,7 +297,7 @@ export default function CommissionsPage() {
             ]}
           />
           <Pagination className="mt-4" page={page} pageSize={LIMIT} total={total} onPageChange={setPage} />
-        </>
+        </div>
       )}
     </div>
   );

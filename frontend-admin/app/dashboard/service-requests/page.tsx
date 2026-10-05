@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { Wrench, X } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { isAxiosError } from "axios";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format/format";
 import {
   SERVICE_STATUS_META,
@@ -55,7 +56,7 @@ export default function ServiceRequestsPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
 
-  const { data, error, loading, reload } = useAsync(() => {
+  const { data, error, loading, refreshing, reload } = useAsync(() => {
     // "محتاج مراجعة" isn't a single status: an ACCEPTED request with a
     // deposit receipt waiting also needs review, so that tab asks for
     // needsAction instead of filtering on status — the same set the
@@ -72,9 +73,7 @@ export default function ServiceRequestsPage() {
   }, [statusTab, type, search, page, limit]);
 
   useEffect(() => {
-    if (!error) return;
-    const message = isAxiosError(error) ? (error.response?.data as { message?: string })?.message : null;
-    toast.error(message || "تعذّر تحميل طلبات الخدمة");
+    if (error) toast.error(`تعذّر تحميل طلبات الخدمة: ${apiErrorText(error)}`);
   }, [error]);
 
   const requests: ServiceRequest[] = data?.data ?? [];
@@ -141,7 +140,7 @@ export default function ServiceRequestsPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <ResponsiveTable
             data={requests}
             getRowKey={(r) => r.id}
@@ -217,7 +216,7 @@ export default function ServiceRequestsPage() {
             }}
             pageSizeOptions={PAGE_SIZES}
           />
-        </>
+        </div>
       )}
     </div>
   );

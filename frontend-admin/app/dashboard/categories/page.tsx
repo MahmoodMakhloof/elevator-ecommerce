@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { FolderTree, Plus } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -7,6 +8,7 @@ import { toast } from "react-hot-toast";
 import { CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { apiErrorText } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,10 +25,17 @@ export default function CategoriesPage() {
   // The admin tree: inactive categories included, and DIRECT item counts
   // so a main category holding items itself is visible rather than
   // hidden behind a rolled-up total.
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getCategoryTree()) as CategoryTreeNode[] | null) ?? [],
     [],
   );
+
+  // A failed reload keeps the rows on screen; say they may be stale.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
   const tree = data ?? [];
 
   const handleDelete = async (category: CategoryTreeNode) => {
@@ -66,7 +75,7 @@ export default function CategoriesPage() {
 
       {loading && !data ? (
         <LoadingState variant="list" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : tree.length === 0 ? (
         <EmptyState
@@ -76,7 +85,9 @@ export default function CategoriesPage() {
           action={newCategoryButton("إنشاء أول تصنيف", "outline")}
         />
       ) : (
-        <CategoryTree tree={tree} onDelete={handleDelete} />
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <CategoryTree tree={tree} onDelete={handleDelete} disabled={refreshing} />
+        </div>
       )}
 
       {confirmDialog}

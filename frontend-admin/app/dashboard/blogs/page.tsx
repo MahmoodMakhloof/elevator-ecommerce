@@ -42,7 +42,7 @@ function Cover({ post }: { post: BlogPost }) {
 
 export default function BlogsPage() {
   const { confirm, confirmDialog } = useConfirm();
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getBlogPostsAdmin({ limit: 100 })) as { items?: BlogPost[] } | null)?.items ?? [],
     [],
   );
@@ -55,7 +55,6 @@ export default function BlogsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
-  const refreshing = loading && !!data;
 
   const handleDelete = async (post: BlogPost) => {
     const { confirmed } = await confirm({

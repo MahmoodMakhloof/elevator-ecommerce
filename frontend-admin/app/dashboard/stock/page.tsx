@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
@@ -18,6 +18,7 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/api/client";
 import { StockSummaryItem, Category } from "@/lib/types";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { apiErrorText, arabicName } from "@/lib/i18n";
 import { formatNumber } from "@/lib/format/format";
 import { STOCK_STATUS_LABELS, STOCK_STATUS_TONES, type StockStatus } from "@/lib/catalog";
@@ -56,7 +57,7 @@ export default function StockPage() {
   const [editingValue, setEditingValue] = useState<number>(0);
   const [savingMinStock, setSavingMinStock] = useState(false);
 
-  const { data, error, loading, reload } = useAsync(async () => {
+  const { data, error, loading, refreshing, reload } = useAsync(async () => {
     const params: { search?: string; categoryId?: string; status?: StockStatus } = {};
     if (searchQuery) params.search = searchQuery;
     if (categoryFilter !== ALL) params.categoryId = categoryFilter;
@@ -64,6 +65,13 @@ export default function StockPage() {
     const response = await apiClient.getStockSummary(params);
     return (response?.items ?? []) as StockSummaryItem[];
   }, [searchQuery, categoryFilter, statusFilter]);
+
+  // A failed reload keeps the rows on screen; say they may be stale.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
   const stockData = useMemo(() => data ?? [], [data]);
 
   // The category filter options; a failure only leaves the filter with "all".
@@ -184,7 +192,7 @@ export default function StockPage() {
           size="icon-sm"
           variant="ghost"
           onClick={() => void handleUpdateMinStock(item.itemId)}
-          disabled={savingMinStock}
+          disabled={savingMinStock || refreshing}
           aria-label="حفظ"
         >
           <Save />
@@ -200,6 +208,7 @@ export default function StockPage() {
           size="icon-sm"
           variant="ghost"
           onClick={() => startEditing(item)}
+          disabled={refreshing}
           aria-label={`تعديل الحد الأدنى للمخزون لـ ${item.itemName}`}
         >
           <Pencil />
@@ -315,113 +324,115 @@ export default function StockPage() {
 
       {firstLoad ? (
         <LoadingState variant="table" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <ResponsiveTable
-          data={stockData}
-          getRowKey={(item) => item.itemId}
-          empty={
-            hasActiveFilters ? (
-              <EmptyState
-                icon={<Package />}
-                title="لا توجد أصناف مطابقة"
-                description="جرّب تعديل التصفية أو كلمات البحث."
-                action={
-                  <Button variant="outline" size="sm" onClick={clearFilters}>
-                    <X aria-hidden="true" />
-                    مسح الفلاتر
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                icon={<Package />}
-                title="لا توجد بيانات مخزون"
-                description="ستظهر الأصناف هنا فور أن يضيف الموردون عروضهم."
-              />
-            )
-          }
-          columns={[
-            {
-              key: "item",
-              header: "الصنف",
-              mobile: "title",
-              className: "min-w-[14rem]",
-              cell: (item) => (
-                <span className="flex min-w-0 items-center gap-3">
-                  {item.images && item.images.length > 0 ? (
-                    <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted">
-                      <Image
-                        src={item.images[0]}
-                        alt={item.itemName}
-                        fill
-                        sizes="40px"
-                        className="object-cover"
-                      />
-                    </span>
-                  ) : (
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
-                      <Package className="size-5 text-muted-foreground" aria-hidden="true" />
-                    </span>
-                  )}
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-start font-medium text-foreground" dir="auto">
-                      {item.itemName}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {item.categoryName}
-                      {item.brand ? ` · ${item.brand}` : ""}
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={stockData}
+            getRowKey={(item) => item.itemId}
+            empty={
+              hasActiveFilters ? (
+                <EmptyState
+                  icon={<Package />}
+                  title="لا توجد أصناف مطابقة"
+                  description="جرّب تعديل التصفية أو كلمات البحث."
+                  action={
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      <X aria-hidden="true" />
+                      مسح الفلاتر
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon={<Package />}
+                  title="لا توجد بيانات مخزون"
+                  description="ستظهر الأصناف هنا فور أن يضيف الموردون عروضهم."
+                />
+              )
+            }
+            columns={[
+              {
+                key: "item",
+                header: "الصنف",
+                mobile: "title",
+                className: "min-w-[14rem]",
+                cell: (item) => (
+                  <span className="flex min-w-0 items-center gap-3">
+                    {item.images && item.images.length > 0 ? (
+                      <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted">
+                        <Image
+                          src={item.images[0]}
+                          alt={item.itemName}
+                          fill
+                          sizes="40px"
+                          className="object-cover"
+                        />
+                      </span>
+                    ) : (
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
+                        <Package className="size-5 text-muted-foreground" aria-hidden="true" />
+                      </span>
+                    )}
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-start font-medium text-foreground" dir="auto">
+                        {item.itemName}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {item.categoryName}
+                        {item.brand ? ` · ${item.brand}` : ""}
+                      </span>
                     </span>
                   </span>
-                </span>
-              ),
-            },
-            {
-              key: "status",
-              header: "الحالة",
-              mobile: "badge",
-              cell: (item) => (
-                <StatusBadge
-                  status={item.status}
-                  label={STOCK_STATUS_LABELS[item.status]}
-                  tone={STOCK_STATUS_TONES[item.status]}
-                />
-              ),
-            },
-            {
-              key: "total",
-              header: "إجمالي المخزون",
-              cell: (item) => (
-                <span className="numeric font-semibold">{formatNumber(item.totalStock)}</span>
-              ),
-            },
-            {
-              key: "available",
-              header: "المتاح",
-              cell: (item) => (
-                <span className="numeric text-muted-foreground">{formatNumber(item.availableStock)}</span>
-              ),
-            },
-            { key: "min", header: "الحد الأدنى للمخزون", cell: minStockCell },
-            {
-              key: "price",
-              header: "متوسط سعر المورد",
-              className: "text-end",
-              cell: (item) =>
-                item.averageSupplierPrice > 0 ? (
-                  <Money amount={item.averageSupplierPrice} />
-                ) : (
-                  <span className="text-muted-foreground">—</span>
                 ),
-            },
-            {
-              key: "traders",
-              header: "الموردون",
-              cell: (item) => <span className="numeric">{formatNumber(item.traderCount)}</span>,
-            },
-          ]}
-        />
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                mobile: "badge",
+                cell: (item) => (
+                  <StatusBadge
+                    status={item.status}
+                    label={STOCK_STATUS_LABELS[item.status]}
+                    tone={STOCK_STATUS_TONES[item.status]}
+                  />
+                ),
+              },
+              {
+                key: "total",
+                header: "إجمالي المخزون",
+                cell: (item) => (
+                  <span className="numeric font-semibold">{formatNumber(item.totalStock)}</span>
+                ),
+              },
+              {
+                key: "available",
+                header: "المتاح",
+                cell: (item) => (
+                  <span className="numeric text-muted-foreground">{formatNumber(item.availableStock)}</span>
+                ),
+              },
+              { key: "min", header: "الحد الأدنى للمخزون", cell: minStockCell },
+              {
+                key: "price",
+                header: "متوسط سعر المورد",
+                className: "text-end",
+                cell: (item) =>
+                  item.averageSupplierPrice > 0 ? (
+                    <Money amount={item.averageSupplierPrice} />
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+              },
+              {
+                key: "traders",
+                header: "الموردون",
+                cell: (item) => <span className="numeric">{formatNumber(item.traderCount)}</span>,
+              },
+            ]}
+          />
+        </div>
       )}
     </div>
   );

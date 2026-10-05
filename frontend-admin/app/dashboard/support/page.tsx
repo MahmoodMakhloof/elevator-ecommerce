@@ -6,6 +6,7 @@ import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DateText,
@@ -43,7 +44,7 @@ const STATUSES = [
 ] as const;
 
 export default function SupportPage() {
-  const { data, error, loading, reload } = useAsync<SupportTicket[]>(
+  const { data, error, loading, refreshing, reload } = useAsync<SupportTicket[]>(
     async () => (await apiClient.getSupportTickets()) || [],
     [],
   );
@@ -100,7 +101,7 @@ export default function SupportPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <div className="mb-4 flex flex-col gap-3">
             <FilterTabs
               value={statusFilter}
@@ -190,7 +191,7 @@ export default function SupportPage() {
             }}
             pageSizeOptions={[10, 20, 50]}
           />
-        </>
+        </div>
       )}
     </div>
   );

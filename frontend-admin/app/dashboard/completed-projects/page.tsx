@@ -100,7 +100,7 @@ function toPayload(f: FormState): CompletedProjectInput {
  */
 export default function CompletedProjectsPage() {
   const { confirm, confirmDialog } = useConfirm();
-  const { data, error, loading, reload } = useAsync(() => apiClient.getCompletedProjects(), []);
+  const { data, error, loading, refreshing, reload } = useAsync(() => apiClient.getCompletedProjects(), []);
   const projects = useMemo(() => (data ?? []) as AdminCompletedProject[], [data]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -115,7 +115,6 @@ export default function CompletedProjectsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
-  const refreshing = loading && !!data;
   const rowsDisabled = refreshing || busyId !== null;
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));

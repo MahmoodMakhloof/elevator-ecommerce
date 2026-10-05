@@ -7,6 +7,7 @@ import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
 import { formatMoney, formatNumber } from "@/lib/format/format";
 import {
@@ -117,7 +118,7 @@ export default function AdminCabinOrdersPage() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () =>
       ((await apiClient.get("/admin/cabin/orders", {
         params: status !== ALL ? { status } : {},
@@ -170,11 +171,11 @@ export default function AdminCabinOrdersPage() {
     const busy = processingId === o.id;
     return (
       <div className="flex items-center gap-2">
-        <Button size="sm" disabled={busy} onClick={() => void handleConfirmDeposit(o)}>
+        <Button size="sm" disabled={busy || refreshing} onClick={() => void handleConfirmDeposit(o)}>
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           تأكيد العربون
         </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleWaiveDeposit(o)}>
+        <Button size="sm" variant="outline" disabled={busy || refreshing} onClick={() => void handleWaiveDeposit(o)}>
           إعفاء
         </Button>
       </div>
@@ -235,7 +236,7 @@ export default function AdminCabinOrdersPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <EscalationQueue orders={orders} />
 
           <ResponsiveTable
@@ -329,7 +330,7 @@ export default function AdminCabinOrdersPage() {
               },
             ]}
           />
-        </>
+        </div>
       )}
 
       {confirmDialog}

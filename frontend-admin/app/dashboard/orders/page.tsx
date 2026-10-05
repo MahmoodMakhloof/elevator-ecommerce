@@ -8,6 +8,7 @@ import { toast } from "react-hot-toast";
 import { Order } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
 import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
 import { formatNumber } from "@/lib/format/format";
 import type { Tone } from "@/lib/status/status-tones";
@@ -78,7 +79,7 @@ function lineName(line: OrderLine): string {
 }
 
 export default function OrdersPage() {
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () => ((await apiClient.getOrders()) as AdminOrder[] | null) ?? [],
     [],
   );
@@ -160,7 +161,7 @@ export default function OrdersPage() {
     <Select
       value={order.status}
       onValueChange={(value) => void handleStatusUpdate(order, value)}
-      disabled={updatingId === order.id}
+      disabled={updatingId === order.id || refreshing}
     >
       <SelectTrigger className={className ?? "h-9 w-[140px]"} aria-label={`تحديث حالة الطلب ${order.id.slice(0, 8)}`}>
         <SelectValue />
@@ -215,7 +216,7 @@ export default function OrdersPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
           <div className="mb-4 flex flex-col gap-3">
             <FilterTabs
               value={statusFilter}
@@ -359,7 +360,7 @@ export default function OrdersPage() {
             }}
             pageSizeOptions={[10, 20, 50]}
           />
-        </>
+        </div>
       )}
 
       {confirmDialog}

@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Building2, Eye, RefreshCw, ShieldCheck, TrendingDown, UserX } from "lucide-react";
+import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
 import { formatPercent, projectStatusLabel } from "@/lib/projects";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -92,13 +94,19 @@ function ContactLine({ email, phone }: { email: string; phone?: string }) {
 export default function ProjectRiskSignalsPage() {
   const [staleDays, setStaleDays] = useState(14);
 
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     async () =>
       (await apiClient.get("/admin/projects/disintermediation-signals", {
         params: { staleDays },
       })) as SignalsResponse,
     [staleDays],
   );
+
+  // A failed manual refresh keeps the figures on screen; say they may be stale.
+  useEffect(() => {
+    if (error && data) toast.error("تعذّر تحديث البيانات");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   return (
     <div>
@@ -129,10 +137,10 @@ export default function ProjectRiskSignalsPage() {
 
       {loading && !data ? (
         <LoadingState variant="page" />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : data ? (
-        <div className="flex flex-col gap-6">
+        <div aria-busy={refreshing} className={cn("flex flex-col gap-6 transition-opacity", refreshing && "opacity-60")}>
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
               label="متروكة بعد تلقي العروض"

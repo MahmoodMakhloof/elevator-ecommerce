@@ -78,7 +78,7 @@ export default function ActivityPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>(ALL);
 
-  const { data, error, loading, reload } = useAsync(
+  const { data, error, loading, refreshing, reload } = useAsync(
     () =>
       apiClient.getActivityLogs({
         limit: 100,
@@ -129,7 +129,7 @@ export default function ActivityPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className={cn("transition-opacity", loading && "pointer-events-none opacity-60")} aria-busy={loading}>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "pointer-events-none opacity-60")}>
           <ResponsiveTable
             data={filtered}
             getRowKey={(a) => a.id}

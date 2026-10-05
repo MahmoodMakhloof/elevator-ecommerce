@@ -99,9 +99,9 @@ export default function TraderBalanceDetailsPage() {
     return { balance, breakdown, trader };
   }, [traderId]);
 
-  // A failed first load toasts as before (ErrorState shows too). A failed
-  // reload after a write or filter change keeps the previous figures on screen,
-  // so the toast is the only signal that they may be stale.
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
   useEffect(() => {
     if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل البيانات");
     // eslint-disable-next-line react-hooks/exhaustive-deps
