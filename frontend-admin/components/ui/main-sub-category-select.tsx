@@ -68,7 +68,7 @@ export function MainSubCategorySelect({
             if (firstSub) onChange(firstSub.id);
           }}
         >
-          <SelectTrigger>
+          <SelectTrigger className="w-full">
             <SelectValue placeholder="اختر تصنيفًا رئيسيًا" />
           </SelectTrigger>
           <SelectContent>
@@ -88,7 +88,7 @@ export function MainSubCategorySelect({
           disabled={disabled || !selectedMainId}
           onValueChange={(subId) => onChange(subId === NONE ? "" : subId)}
         >
-          <SelectTrigger>
+          <SelectTrigger className="w-full">
             <SelectValue
               placeholder={
                 selectedMainId
@@ -106,7 +106,7 @@ export function MainSubCategorySelect({
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          تُضاف المنتجات إلى التصنيفات الفرعية ليتمكن العملاء من تصفحها.
+          تُضاف الأصناف إلى التصنيفات الفرعية ليتمكن العملاء من تصفحها.
         </p>
       </div>
     </div>

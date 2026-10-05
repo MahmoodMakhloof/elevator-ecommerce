@@ -1,12 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
-import { ArrowRight, CalendarPlus, CheckCircle2, ImagePlus, Loader2, Pause, Play, X, XCircle } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarPlus,
+  CheckCircle2,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Pause,
+  Play,
+  ScrollText,
+  X,
+  XCircle,
+} from "lucide-react";
 import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
 import {
   INVOICE_STATUS_LABELS,
   MaintenanceSubscription,
@@ -16,7 +30,6 @@ import {
   formatContractDate,
 } from "@/lib/maintenance";
 import { formatCairoDate } from "@/lib/service-requests";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +44,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ReceiptReview } from "@/components/service-requests/ReceiptReview";
-import { formatCurrency } from "@/lib/utils";
+import {
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  LoadingState,
+  Money,
+  PageHeader,
+  Section,
+  StatusBadge,
+} from "@/components/admin";
 
 function errorMessage(err: unknown, fallback: string): string {
   if (isAxiosError(err)) {
@@ -46,30 +70,23 @@ const toIso = (local: string) => new Date(local).toISOString();
 
 export default function MaintenanceContractPage() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
-  const [sub, setSub] = useState<MaintenanceSubscription | null>(null);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [editVisit, setEditVisit] = useState<MaintenanceVisit | null>(null);
   const [completeVisit, setCompleteVisit] = useState<MaintenanceVisit | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setSub(await apiClient.getMaintenanceContract(params.id));
-    } catch (err) {
-      toast.error(errorMessage(err, "تعذر تحميل العقد"));
-      router.push("/dashboard/maintenance");
-    } finally {
-      setLoading(false);
-    }
-  }, [params.id, router]);
+  const {
+    data: sub,
+    error,
+    loading,
+    reload,
+    setData: setSub,
+  } = useAsync<MaintenanceSubscription>(() => apiClient.getMaintenanceContract(params.id), [params.id]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (error) toast.error(errorMessage(error, "تعذّر تحميل العقد"));
+  }, [error]);
 
   /** Runs an action that returns the updated contract. */
   const run = async (fn: () => Promise<MaintenanceSubscription>, success: string, fallback: string) => {
@@ -86,14 +103,22 @@ export default function MaintenanceContractPage() {
     }
   };
 
-  if (loading) {
+  if (loading && !sub) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        <PageHeader title="تفاصيل عقد الصيانة" backHref="/dashboard/maintenance" backLabel="عقود الصيانة" />
+        <LoadingState variant="detail" />
       </div>
     );
   }
-  if (!sub) return null;
+  if (!sub) {
+    return (
+      <div>
+        <PageHeader title="تفاصيل عقد الصيانة" backHref="/dashboard/maintenance" backLabel="عقود الصيانة" />
+        <ErrorState error={error} onRetry={reload} />
+      </div>
+    );
+  }
 
   const meta = SUBSCRIPTION_STATUS_META[sub.status];
   const running = sub.status === "ACTIVE" || sub.status === "PAUSED";
@@ -102,71 +127,93 @@ export default function MaintenanceContractPage() {
   const pendingReceipts = invoices.filter((i) => i.status === "RECEIPT_SUBMITTED");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Button variant="ghost" size="sm" asChild>
-            <Link href="/dashboard/maintenance">
-              <ArrowRight className="h-4 w-4" /> عقود الصيانة
-            </Link>
-          </Button>
-          <h1 className="mt-2 flex flex-wrap items-center gap-2 text-2xl font-bold">
-            {sub.referenceCode}
-            <Badge className={meta.className}>{meta.label}</Badge>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0 md:mb-0"
+        title={<bdi dir="ltr">{sub.referenceCode}</bdi>}
+        backHref="/dashboard/maintenance"
+        backLabel="عقود الصيانة"
+        meta={
+          <>
+            <StatusBadge status={sub.status} label={meta?.label} tone={meta?.tone} />
             {sub.autoRenew && <Badge variant="outline">العميل طلب التجديد</Badge>}
-          </h1>
-        </div>
-        {running && (
-          <div className="flex flex-wrap gap-2">
-            {sub.status === "ACTIVE" ? (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => run(() => apiClient.setMaintenanceContractState(sub.id, "pause"), "تم إيقاف العقد مؤقتاً", "تعذر الإيقاف")}
-              >
-                <Pause className="h-4 w-4" /> إيقاف مؤقت
+          </>
+        }
+        actions={
+          running ? (
+            <>
+              {sub.status === "ACTIVE" ? (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    run(() => apiClient.setMaintenanceContractState(sub.id, "pause"), "تم إيقاف العقد مؤقتًا", "تعذّر الإيقاف")
+                  }
+                >
+                  <Pause aria-hidden="true" /> إيقاف مؤقت
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    run(() => apiClient.setMaintenanceContractState(sub.id, "resume"), "عاد العقد ساريًا", "تعذّر الاستئناف")
+                  }
+                >
+                  <Play aria-hidden="true" /> استئناف
+                </Button>
+              )}
+              <Button variant="destructive" disabled={busy} onClick={() => setCancelOpen(true)}>
+                <XCircle aria-hidden="true" /> إلغاء العقد
               </Button>
-            ) : (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => run(() => apiClient.setMaintenanceContractState(sub.id, "resume"), "العقد رجع نشط", "تعذر الاستئناف")}
-              >
-                <Play className="h-4 w-4" /> استئناف
-              </Button>
-            )}
-            <Button variant="destructive" disabled={busy} onClick={() => setCancelOpen(true)}>
-              <XCircle className="h-4 w-4" /> إلغاء العقد
-            </Button>
-          </div>
-        )}
-      </div>
+            </>
+          ) : null
+        }
+      />
 
-      <Card>
-        <CardContent className="grid gap-4 pt-6 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Info label="العميل" value={`${sub.contactName} — ${sub.contactPhone}`} />
-          <Info label="العنوان" value={`${sub.governorate} — ${sub.city} — ${sub.street}${sub.landmark ? ` (${sub.landmark})` : ""}`} />
-          <Info label="المدة" value={`${formatContractDate(sub.startDate)} → ${formatContractDate(sub.endDate)} (${sub.contractMonths} شهر)`} />
-          <Info label="الزيارات" value={`${sub.visitsPerMonth} في الشهر`} />
-          <Info label="القيمة الشهرية" value={formatCurrency(sub.monthlyPrice)} />
-          <Info label="إجمالي العقد" value={formatCurrency(sub.contractTotal)} />
-          <Info label="مدفوع مقدماً" value={formatCurrency(sub.upfrontPaid)} />
+      <Section title="بيانات العقد" icon={<ScrollText />}>
+        <InfoList className="grid gap-x-8 sm:grid-cols-2 sm:divide-y-0">
+          <InfoRow
+            label="العميل"
+            value={
+              <span>
+                {sub.contactName} — <bdi dir="ltr">{sub.contactPhone}</bdi>
+              </span>
+            }
+          />
+          <InfoRow
+            label="العنوان"
+            value={`${sub.governorate} — ${sub.city} — ${sub.street}${sub.landmark ? ` (${sub.landmark})` : ""}`}
+          />
+          <InfoRow
+            label="المدة"
+            value={`${formatContractDate(sub.startDate)} ← ${formatContractDate(sub.endDate)} (${formatNumber(sub.contractMonths)} شهر)`}
+          />
+          <InfoRow label="الزيارات" value={`${formatNumber(sub.visitsPerMonth)} في الشهر`} />
+          <InfoRow label="القيمة الشهرية" value={<Money amount={sub.monthlyPrice} />} />
+          <InfoRow label="إجمالي العقد" value={<Money amount={sub.contractTotal} />} />
+          <InfoRow label="مدفوع مقدمًا" value={<Money amount={sub.upfrontPaid} />} />
           {sub.serviceRequest && (
-            <div>
-              <p className="text-xs text-muted-foreground">طلب الخدمة</p>
-              <Link href={`/dashboard/service-requests/${sub.serviceRequest.id}`} className="font-medium underline">
-                {sub.serviceRequest.referenceCode}
-              </Link>
-            </div>
+            <InfoRow
+              label="طلب الخدمة"
+              value={
+                <Link
+                  href={`/dashboard/service-requests/${sub.serviceRequest.id}`}
+                  className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <bdi dir="ltr">{sub.serviceRequest.referenceCode}</bdi>
+                </Link>
+              }
+            />
           )}
-          {sub.cancelReason && <Info label="سبب الإلغاء" value={sub.cancelReason} />}
-        </CardContent>
-      </Card>
+          {sub.cancelReason && <InfoRow label="سبب الإلغاء" value={sub.cancelReason} />}
+        </InfoList>
+      </Section>
 
       {pendingReceipts.map((inv) => (
         <ReceiptReview
           key={inv.id}
-          title={`إيصال فاتورة شهر ${inv.periodIndex}`}
+          title={`إيصال فاتورة شهر ${formatNumber(inv.periodIndex)}`}
           amount={inv.amountDue}
           receiptUrl={inv.receiptUrl}
           reference={inv.receiptReference}
@@ -181,26 +228,26 @@ export default function MaintenanceContractPage() {
         />
       ))}
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base">الزيارات</CardTitle>
-          {sub.status === "ACTIVE" && (
+      <Section
+        title="الزيارات"
+        icon={<CalendarClock />}
+        actions={
+          sub.status === "ACTIVE" ? (
             <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
-              <CalendarPlus className="h-4 w-4" /> زيارة إضافية
+              <CalendarPlus aria-hidden="true" /> زيارة إضافية
             </Button>
-          )}
-        </CardHeader>
-        <CardContent className="divide-y">
-          {visits.length === 0 && <p className="text-sm text-muted-foreground">لا توجد زيارات</p>}
+          ) : null
+        }
+        contentClassName="divide-y divide-border py-1 sm:py-1"
+      >
+        {visits.length === 0 && <EmptyState compact icon={<CalendarClock />} title="لا توجد زيارات" />}
           {visits.map((v) => (
             <div key={v.id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm">
                   <span className="font-medium">{formatCairoDate(v.scheduledFor)}</span>
                   {v.technicianName && <span className="text-muted-foreground"> · {v.technicianName}</span>}
-                  <Badge variant="outline" className="ms-2">
-                    {VISIT_STATUS_LABELS[v.status]}
-                  </Badge>
+                  <StatusBadge status={v.status} label={VISIT_STATUS_LABELS[v.status]} className="ms-2" />
                 </div>
                 {(v.status === "SCHEDULED" || v.status === "MISSED") && (
                   <div className="flex flex-wrap gap-2">
@@ -210,14 +257,14 @@ export default function MaintenanceContractPage() {
                       </Button>
                     )}
                     <Button size="sm" disabled={busy} onClick={() => setCompleteVisit(v)}>
-                      <CheckCircle2 className="h-4 w-4" /> تمت + تقرير
+                      <CheckCircle2 aria-hidden="true" /> تمت + تقرير
                     </Button>
                     {v.status === "SCHEDULED" && (
                       <Button
                         size="sm"
                         variant="ghost"
                         disabled={busy}
-                        onClick={() => run(() => apiClient.missMaintenanceVisit(sub.id, v.id), "اتسجلت كزيارة لم تتم", "تعذر التحديث")}
+                        onClick={() => run(() => apiClient.missMaintenanceVisit(sub.id, v.id), "سُجّلت كزيارة لم تتم", "تعذّر التحديث")}
                       >
                         لم تتم
                       </Button>
@@ -229,7 +276,7 @@ export default function MaintenanceContractPage() {
               {Array.isArray(v.photoUrls) && v.photoUrls.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {v.photoUrls.map((url) => (
-                    <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded border">
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded border border-border">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={url} alt="" className="h-full w-full object-cover" />
                     </a>
@@ -238,66 +285,56 @@ export default function MaintenanceContractPage() {
               )}
             </div>
           ))}
-        </CardContent>
-      </Card>
+      </Section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">الفواتير</CardTitle>
-        </CardHeader>
-        <CardContent className="divide-y">
+      <Section title="الفواتير" icon={<FileText />} contentClassName="divide-y divide-border py-1 sm:py-1">
+          {invoices.length === 0 && <EmptyState compact icon={<FileText />} title="لا توجد فواتير" />}
           {invoices.map((inv) => (
             <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div>
                 <p className="font-medium">
-                  شهر {inv.periodIndex}{" "}
+                  شهر {formatNumber(inv.periodIndex)}{" "}
                   <span className="text-xs text-muted-foreground">
                     {formatContractDate(inv.periodStart)} – {formatContractDate(inv.periodEnd)}
                   </span>
                 </p>
                 {inv.creditApplied > 0 && (
-                  <p className="text-xs text-muted-foreground">من المقدم: {formatCurrency(inv.creditApplied)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    من المقدم: <Money amount={inv.creditApplied} />
+                  </p>
                 )}
                 {inv.receiptRejectedReason && inv.status === "UNPAID" && (
                   <p className="text-xs text-destructive">رُفض الإيصال: {inv.receiptRejectedReason}</p>
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <span>{formatCurrency(inv.amountDue)}</span>
-                <Badge variant="outline">{INVOICE_STATUS_LABELS[inv.status]}</Badge>
+                <Money amount={inv.amountDue} />
+                <StatusBadge status={inv.status} label={INVOICE_STATUS_LABELS[inv.status]} />
               </div>
             </div>
           ))}
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* Cancel */}
-      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>إلغاء عقد الصيانة</DialogTitle>
-            <DialogDescription>الفواتير غير المدفوعة هتتلغي والزيارات المجدولة هتتلغي. الاسترداد (لو فيه) بيتم خارج المنصة.</DialogDescription>
-          </DialogHeader>
-          <Label htmlFor="cancel-reason">السبب</Label>
-          <Textarea id="cancel-reason" rows={3} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelOpen(false)}>
-              تراجع
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={busy || cancelReason.trim().length < 3}
-              onClick={async () => {
-                if (await run(() => apiClient.setMaintenanceContractState(sub.id, "cancel", cancelReason.trim()), "تم إلغاء العقد", "تعذر الإلغاء")) {
-                  setCancelOpen(false);
-                }
-              }}
-            >
-              تأكيد الإلغاء
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="إلغاء عقد الصيانة؟"
+        description="ستُلغى الفواتير غير المدفوعة والزيارات المجدولة. يتم الاسترداد (إن وُجد) خارج المنصة."
+        confirmLabel="تأكيد الإلغاء"
+        cancelLabel="تراجع"
+        tone="destructive"
+        reasonRequired
+        reasonMinLength={3}
+        onConfirm={async (reason) => {
+          const ok = await run(
+            () => apiClient.setMaintenanceContractState(sub.id, "cancel", (reason ?? "").trim()),
+            "تم إلغاء العقد",
+            "تعذّر الإلغاء",
+          );
+          if (!ok) throw new Error("تعذّر الإلغاء");
+        }}
+      />
 
       {/* Add / reschedule */}
       <ScheduleDialog
@@ -314,12 +351,12 @@ export default function MaintenanceContractPage() {
             ? await run(
                 () => apiClient.updateMaintenanceVisit(sub.id, editVisit.id, { scheduledFor, technicianName }),
                 "تم تحديث الزيارة",
-                "تعذر تحديث الزيارة",
+                "تعذّر تحديث الزيارة",
               )
             : await run(
                 () => apiClient.addMaintenanceVisit(sub.id, { scheduledFor, technicianName: technicianName || undefined }),
                 "تمت إضافة الزيارة",
-                "تعذر إضافة الزيارة",
+                "تعذّر إضافة الزيارة",
               );
           if (ok) {
             setAddOpen(false);
@@ -336,20 +373,11 @@ export default function MaintenanceContractPage() {
         onClose={() => setCompleteVisit(null)}
         onSave={async (dto) => {
           if (!completeVisit) return;
-          if (await run(() => apiClient.completeMaintenanceVisit(sub.id, completeVisit.id, dto), "تم حفظ التقرير", "تعذر حفظ التقرير")) {
+          if (await run(() => apiClient.completeMaintenanceVisit(sub.id, completeVisit.id, dto), "تم حفظ التقرير", "تعذّر حفظ التقرير")) {
             setCompleteVisit(null);
           }
         }}
       />
-    </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-medium">{value}</p>
     </div>
   );
 }
@@ -383,7 +411,7 @@ function ScheduleDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{visit ? "تعديل ميعاد الزيارة" : "زيارة إضافية"}</DialogTitle>
-          <DialogDescription>اسم الفني بيظهر للعميل كفني من مونترا — متكتبش اسم مورد.</DialogDescription>
+          <DialogDescription>يظهر اسم الفني للعميل كفني من مونترا — لا تكتب اسم مورد.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
@@ -432,7 +460,7 @@ function CompleteDialog({
       const result = await apiClient.uploadImage(file);
       setPhotos((prev) => [...prev, result.url]);
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر رفع الصورة"));
+      toast.error(errorMessage(err, "تعذّر رفع الصورة"));
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -444,11 +472,11 @@ function CompleteDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>تقرير الزيارة</DialogTitle>
-          <DialogDescription>التقرير والصور بيظهروا للعميل في صفحة عقود الصيانة.</DialogDescription>
+          <DialogDescription>يظهر التقرير والصور للعميل في صفحة عقود الصيانة.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <Label htmlFor="visit-report">اللي اتعمل في الزيارة</Label>
+            <Label htmlFor="visit-report">ما تم في الزيارة</Label>
             <Textarea id="visit-report" rows={5} value={report} onChange={(e) => setReport(e.target.value)} />
           </div>
           <div className="space-y-1">
@@ -467,22 +495,24 @@ function CompleteDialog({
               }}
             />
             <Button type="button" variant="outline" size="sm" disabled={uploading || photos.length >= 10} onClick={() => fileInput.current?.click()}>
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} إضافة صورة
+              {uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />} إضافة صورة
             </Button>
             {photos.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {photos.map((url, i) => (
-                  <div key={url} className="relative h-16 w-16 overflow-hidden rounded border">
+                  <div key={url} className="relative h-16 w-16 overflow-hidden rounded border border-border">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={url} alt="" className="h-full w-full object-cover" />
-                    <button
+                    <Button
                       type="button"
-                      aria-label="حذف"
-                      className="absolute end-0 top-0 rounded-bl bg-background/80 p-0.5"
+                      variant="secondary"
+                      size="icon-sm"
+                      aria-label={`حذف الصورة ${i + 1}`}
+                      className="absolute end-0.5 top-0.5 size-6 rounded-full shadow-sm"
                       onClick={() => setPhotos((prev) => prev.filter((_, j) => j !== i))}
                     >
-                      <X className="h-3 w-3" />
-                    </button>
+                      <X className="size-3" aria-hidden="true" />
+                    </Button>
                   </div>
                 ))}
               </div>

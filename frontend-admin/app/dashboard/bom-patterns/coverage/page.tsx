@@ -2,25 +2,28 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AlertTriangle, CheckCircle2, EyeOff, ListTree, Undo2 } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { apiClient } from "@/lib/api/client";
 import type { BomCoverageReport, BomPattern } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { arabicErrorMessage } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { formatPercent } from "@/lib/projects";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { AlertTriangle, EyeOff, Undo2 } from "lucide-react";
-import { toast } from "react-hot-toast";
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Section,
+  StatCard,
+  useConfirm,
+} from "@/components/admin";
+
+type ApiError = { response?: { data?: { message?: unknown }; status?: number }; message?: string };
 
 export default function BomCoveragePage() {
   const [patterns, setPatterns] = useState<BomPattern[]>([]);
@@ -29,7 +32,7 @@ export default function BomCoveragePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const [confirmingClear, setConfirmingClear] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const exclusionsRef = useRef<{ categoryIds: string[]; itemIds: string[] }>({ categoryIds: [], itemIds: [] });
   const savingRef = useRef(false);
   const lastPatternRef = useRef<string | undefined>(undefined);
@@ -44,7 +47,7 @@ export default function BomCoveragePage() {
       setPatternId(r.patternId);
       setError(false);
     } catch {
-      toast.error("مفيش قالب نشط أو حصل خطأ في تحميل التغطية");
+      toast.error("لا يوجد قالب نشط أو تعذّر تحميل التغطية");
       if (lastPatternRef.current) setPatternId(lastPatternRef.current);
       else setError(true);
     } finally {
@@ -65,8 +68,11 @@ export default function BomCoveragePage() {
       const r = await apiClient.setBomExclusions(report.patternId, next);
       exclusionsRef.current = r.exclusions;
       setReport(r);
-    } catch {
-      toast.error("مقدرناش نحفظ الاستثناء");
+    } catch (e) {
+      const err = e as ApiError;
+      toast.error(
+        `تعذّر حفظ الاستثناء: ${arabicErrorMessage(err.response?.data?.message ?? err.message, err.response?.status)}`,
+      );
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -82,121 +88,165 @@ export default function BomCoveragePage() {
   };
   const clearExclusions = () => saveExclusions({ categoryIds: [], itemIds: [] });
 
+  const askClearExclusions = async () => {
+    if (!report) return;
+    const { confirmed } = await confirm({
+      title: "إلغاء كل الاستثناءات؟",
+      description: `سيعود ${formatNumber(report.exclusions.categoryIds.length)} قسم و${formatNumber(
+        report.exclusions.itemIds.length,
+      )} صنف إلى قائمة الأصناف غير المغطاة.`,
+      confirmLabel: "إلغاء الاستثناءات",
+      cancelLabel: "رجوع",
+      tone: "destructive",
+    });
+    if (confirmed) void clearExclusions();
+  };
+
+  const hasExclusions =
+    !!report && (report.exclusions.categoryIds.length > 0 || report.exclusions.itemIds.length > 0);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold">تغطية قائمة المواد</h1>
-          <p className="text-muted-foreground mt-1">
-            المنتجات اللي القالب مش بيغطيها، والبنود اللي مش لاقية منتج أو مورد.
-          </p>
-        </div>
-        <Select value={patternId ?? ""} onValueChange={(v) => load(v)}>
-          <SelectTrigger className="w-full sm:w-[260px]"><SelectValue placeholder="القالب" /></SelectTrigger>
-          <SelectContent>
-            {patterns.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
+    <div>
+      <PageHeader
+        title="تغطية قوائم المواد"
+        description="الأصناف التي لا يغطيها القالب، والبنود التي لا تجد صنفًا أو موردًا"
+        actions={
+          <Select value={patternId ?? ""} onValueChange={(v) => load(v)}>
+            <SelectTrigger className="w-full sm:w-[260px]" aria-label="القالب">
+              <SelectValue placeholder="القالب" />
+            </SelectTrigger>
+            <SelectContent>
+              {patterns.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
 
       {error && !report ? (
-        <Card>
-          <CardContent className="p-6 space-y-3 text-sm">
-            <p>مفيش قالب نشط أو حصل خطأ في تحميل التغطية.</p>
-            <Link href="/dashboard/bom-patterns" className="text-primary underline">قوالب قوائم المواد</Link>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center gap-3">
+          <ErrorState
+            className="w-full"
+            title="تعذّر تحميل التغطية"
+            description="قد لا يوجد قالب نشط. راجع قوالب قوائم المواد ثم أعد المحاولة."
+            onRetry={() => void load(patternId)}
+          />
+          <Button asChild variant="link" size="sm">
+            <Link href="/dashboard/bom-patterns">قوالب قوائم المواد</Link>
+          </Button>
+        </div>
       ) : loading || !report ? (
-        <div className="grid gap-4 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
+        <LoadingState variant="cards" count={4} />
       ) : (
-        <>
-          <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
-            {[
-              { label: "نسبة التغطية", value: `${report.totals.coveredPct}%` },
-              { label: "مستثناة", value: report.totals.excluded },
-              { label: "بدائل مش لاقية منتجات", value: report.deadAlternatives.length },
-              { label: "بنود بدون مورد", value: report.unsuppliedLines.length },
-            ].map((k) => (
-              <Card key={k.label}>
-                <CardContent className="p-4">
-                  <p className="text-sm text-muted-foreground">{k.label}</p>
-                  <p className="text-2xl font-bold mt-1">{k.value}</p>
-                </CardContent>
-              </Card>
-            ))}
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <StatCard label="نسبة التغطية" value={formatPercent(report.totals.coveredPct)} />
+            <StatCard label="مستثناة" value={formatNumber(report.totals.excluded)} />
+            <StatCard label="بدائل لا تطابق أصنافًا" value={formatNumber(report.deadAlternatives.length)} />
+            <StatCard label="بنود بدون مورد" value={formatNumber(report.unsuppliedLines.length)} />
           </div>
 
-          {(report.deadAlternatives.length > 0 || report.unsuppliedLines.length > 0) && (
-            <Card className="border-destructive/40">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4 text-destructive" /> تنبيهات القالب</CardTitle></CardHeader>
-              <CardContent className="space-y-2 text-sm">
+          {report.deadAlternatives.length > 0 || report.unsuppliedLines.length > 0 ? (
+            <Section
+              title="تنبيهات القالب"
+              icon={<AlertTriangle className="text-destructive" />}
+              className="border-destructive/40"
+              actions={
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/dashboard/bom-patterns/${report.patternId}/edit`}>تعديل القالب</Link>
+                </Button>
+              }
+            >
+              <ul className="flex flex-col gap-2 text-sm">
                 {report.deadAlternatives.map((d) => (
-                  <p key={`${d.lineId}-${d.index}`}>البند <b>{d.lineLabel}</b>: البديل «{d.label}» مش بيطابق أي منتج نشط.</p>
+                  <li key={`${d.lineId}-${d.index}`}>
+                    البند <b>{d.lineLabel}</b>: البديل «{d.label}» لا يطابق أي صنف نشط.
+                  </li>
                 ))}
                 {report.unsuppliedLines.map((u) => (
-                  <p key={u.lineId}>البند <b>{u.lineLabel}</b>: ولا منتج من بدائله عليه مورد نشط.</p>
+                  <li key={u.lineId}>
+                    البند <b>{u.lineLabel}</b>: لا يوجد مورد نشط لأي صنف من بدائله.
+                  </li>
                 ))}
-                <Link href={`/dashboard/bom-patterns/${report.patternId}/edit`} className="text-primary underline">تعديل القالب</Link>
-              </CardContent>
-            </Card>
-          )}
+              </ul>
+            </Section>
+          ) : null}
 
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-base">منتجات غير مغطاة ({report.totals.uncovered})</CardTitle>
-              {(report.exclusions.categoryIds.length > 0 || report.exclusions.itemIds.length > 0) && (
-                <Button size="sm" variant="ghost" className="gap-1" disabled={saving} onClick={() => setConfirmingClear(true)}>
-                  <Undo2 className="h-4 w-4" /> إلغاء كل الاستثناءات
+          <Section
+            title={`أصناف غير مغطاة (${formatNumber(report.totals.uncovered)})`}
+            icon={<ListTree />}
+            actions={
+              hasExclusions ? (
+                <Button size="sm" variant="ghost" disabled={saving} onClick={() => void askClearExclusions()}>
+                  <Undo2 aria-hidden="true" />
+                  إلغاء كل الاستثناءات
                 </Button>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {report.uncovered.length === 0 ? (
-                <p className="text-muted-foreground text-sm">كل المنتجات النشطة متغطية أو مستثناة.</p>
-              ) : report.uncovered.map((g) => (
-                <details key={g.categoryId} className="rounded-lg border border-border/60 p-3">
-                  <summary className="flex cursor-pointer items-center justify-between gap-2">
-                    <span className="min-w-0 break-words font-medium">{g.categoryName} <Badge variant="secondary">{g.items.length}</Badge></span>
-                    <Button size="sm" variant="outline" className="gap-1 shrink-0" disabled={saving}
-                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); excludeCategory(g.categoryId); }}>
-                      <EyeOff className="h-4 w-4" /> استثناء القسم
-                    </Button>
-                  </summary>
-                  <ul className="mt-2 divide-y divide-border/60">
-                    {g.items.map((it) => (
-                      <li key={it.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                        <Link href={`/dashboard/items/${it.id}/edit`} className="min-w-0 break-words hover:underline">{it.name}</Link>
-                        <Button size="sm" variant="ghost" className="shrink-0" disabled={saving} onClick={() => excludeItem(it.id)}>استثناء</Button>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ))}
-            </CardContent>
-          </Card>
-        </>
+              ) : null
+            }
+          >
+            {report.uncovered.length === 0 ? (
+              <EmptyState
+                compact
+                icon={<CheckCircle2 />}
+                title="كل الأصناف النشطة مغطاة أو مستثناة"
+                description="لا يوجد صنف نشط خارج هذا القالب."
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {report.uncovered.map((g) => (
+                  <details key={g.categoryId} className="rounded-md border border-border p-3">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2 break-words font-medium">
+                        {g.categoryName}
+                        <Badge variant="neutral">{formatNumber(g.items.length)}</Badge>
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="shrink-0"
+                        disabled={saving}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          excludeCategory(g.categoryId);
+                        }}
+                      >
+                        <EyeOff aria-hidden="true" />
+                        استثناء القسم
+                      </Button>
+                    </summary>
+                    <ul className="mt-2 divide-y divide-border">
+                      {g.items.map((it) => (
+                        <li key={it.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
+                          <Link
+                            href={`/dashboard/items/${it.id}/edit`}
+                            className="min-w-0 break-words rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {it.name}
+                          </Link>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="shrink-0"
+                            disabled={saving}
+                            onClick={() => excludeItem(it.id)}
+                          >
+                            استثناء
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            )}
+          </Section>
+        </div>
       )}
-      <AlertDialog open={confirmingClear} onOpenChange={setConfirmingClear}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>إلغاء كل الاستثناءات؟</AlertDialogTitle>
-            <AlertDialogDescription>
-              {report
-                ? `هيرجع ${report.exclusions.categoryIds.length} قسم و${report.exclusions.itemIds.length} منتج لقائمة المنتجات غير المغطاة.`
-                : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>رجوع</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => clearExclusions()}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              إلغاء الاستثناءات
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDialog}
     </div>
   );
 }

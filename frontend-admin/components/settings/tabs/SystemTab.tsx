@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Loader2, Save, Landmark } from "lucide-react";
+import { ErrorState, LoadingState } from "@/components/admin";
 import {
   BANK_DETAILS_KEY,
   SystemSettingsGroups,
@@ -69,8 +70,10 @@ export function SystemTab() {
   const [bank, setBank] = useState<BankDetails>({ ...EMPTY_BANK });
   const [hasBankSetting, setHasBankSetting] = useState(false);
   const [savingBank, setSavingBank] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const fetchBank = async () => {
+    setLoadError(null);
     try {
       const data: GroupedSettings = await apiClient.getSystemSettings();
       const row = Object.values(data)
@@ -80,7 +83,8 @@ export function SystemTab() {
       setHasBankSetting(Boolean(row));
     } catch (error: unknown) {
       console.error("Error fetching bank details:", error);
-      toast.error("تعذر تحميل البيانات البنكية");
+      // Empty inputs here could be saved over the real account details.
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -92,7 +96,7 @@ export function SystemTab() {
 
   const handleSaveBank = async () => {
     if (bank.instapayLink.trim() !== "" && !isValidInstapayLink(bank.instapayLink)) {
-      toast.error("رابط إنستاباي لازم يكون رابط https من ipn.eg أو instapay.com.eg");
+      toast.error("يجب أن يكون رابط إنستاباي رابط https من ipn.eg أو instapay.com.eg");
       return;
     }
     try {
@@ -104,32 +108,40 @@ export function SystemTab() {
       await fetchBank();
     } catch (error: unknown) {
       console.error("Error saving bank details:", error);
-      toast.error("تعذر حفظ البيانات البنكية");
+      toast.error("تعذّر حفظ البيانات البنكية");
     } finally {
       setSavingBank(false);
     }
   };
 
   if (loading) {
+    return <LoadingState variant="detail" />;
+  }
+
+  if (loadError) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <ErrorState
+        error={loadError}
+        onRetry={() => {
+          setLoading(true);
+          void fetchBank();
+        }}
+      />
     );
   }
 
   return (
     <div className="space-y-6">
       {/* Platform bank details — shown to customers paying cabin deposits into escrow */}
-      <Card className="border-2">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Landmark className="h-5 w-5" /> البيانات البنكية للمنصة
           </CardTitle>
           <CardDescription>
-            بيانات الحساب اللي العملاء بيحوّلوا عليها ثمن الطلبات والعربون وشحن المحفظة، وبيسدّد عليها الموردين فواتير العمولة.
+            بيانات الحساب الذي يحوّل إليه العملاء قيمة الطلبات والعربون وشحن المحفظة، ويسدّد عليه الموردون فواتير العمولة.
             {!hasBankSetting && (
-              <span className="ms-1 text-amber-600">
+              <span className="ms-1 text-warning-text">
                 لم يتم ضبطها بعد — احفظها لإنشاء الإعداد.
               </span>
             )}
@@ -146,6 +158,7 @@ export function SystemTab() {
                   id={`bank-${f.key}`}
                   value={bank[f.key] || ""}
                   placeholder={f.placeholder}
+                  dir={f.key === "bankName" || f.key === "accountName" ? undefined : "ltr"}
                   onChange={(e) =>
                     setBank((prev) => ({ ...prev, [f.key]: e.target.value }))
                   }
@@ -156,16 +169,17 @@ export function SystemTab() {
           {bank.instapayLink.trim() !== "" &&
             (isValidInstapayLink(bank.instapayLink) ? (
               <div className="flex items-center gap-4 rounded-lg border p-4">
-                <div className="rounded-md bg-white p-2">
-                  <QRCodeSVG value={bank.instapayLink.trim()} size={112} />
+                {/* The QR draws its own light quiet zone so it stays scannable in dark mode. */}
+                <div className="shrink-0 overflow-hidden rounded-md">
+                  <QRCodeSVG value={bank.instapayLink.trim()} size={128} marginSize={2} />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  ده الـ QR اللي العميل هيشوفه جنب زرار «ادفع بإنستاباي». امسحه بموبايلك واتأكد إنه بيفتح صفحة الدفع الصح قبل الحفظ.
+                  هذا رمز QR الذي سيظهر للعميل بجانب زر «ادفع بإنستاباي». امسحه بهاتفك وتأكد أنه يفتح صفحة الدفع الصحيحة قبل الحفظ.
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-red-600">
-                الرابط ده مش رابط إنستاباي صالح — لازم يبدأ بـ https://ipn.eg أو يكون على instapay.com.eg.
+              <p className="text-sm text-destructive">
+                هذا الرابط ليس رابط إنستاباي صالحًا. يجب أن يبدأ بـ https://ipn.eg أو يكون على instapay.com.eg.
               </p>
             ))}
           <div className="flex justify-end">
@@ -186,7 +200,7 @@ export function SystemTab() {
 
       <SystemSettingsGroups
         includeCategory={isSystemCategory}
-        emptyMessage="مفيش إعدادات نظام تانية — كل الإعدادات ليها تاب خاص فوق."
+        emptyMessage="لا توجد إعدادات نظام أخرى. باقي الإعدادات لها تبويبات خاصة في الأعلى."
       />
     </div>
   );

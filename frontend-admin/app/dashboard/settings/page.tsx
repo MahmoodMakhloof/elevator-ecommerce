@@ -3,7 +3,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
-import { toast } from "react-hot-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   RegistrySettingsTab,
@@ -15,8 +14,8 @@ import { ShippingTab } from "@/components/settings/tabs/ShippingTab";
 import { SystemTab } from "@/components/settings/tabs/SystemTab";
 import { CalculatorTab } from "@/components/settings/tabs/CalculatorTab";
 import { SystemSettingsGroups } from "@/components/settings/SystemSettingsGroups";
+import { PageHeader, LoadingState, ErrorState } from "@/components/admin";
 import {
-  Loader2,
   Phone,
   Building2,
   Percent,
@@ -56,6 +55,7 @@ function SettingsScreen() {
     : "contact";
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [tabMeta, setTabMeta] = useState<
     Array<{ id: string; label: string; description: string }>
   >([]);
@@ -72,22 +72,25 @@ function SettingsScreen() {
     );
   }, [activeTab]);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const data = await apiClient.getUnifiedSettings();
-        setTabMeta(data.tabs);
-        setDefinitions(data.definitions);
-        setValues(data.values);
-        setSavedValues(data.values);
-      } catch {
-        toast.error("تعذر تحميل الإعدادات");
-      } finally {
-        setLoading(false);
-      }
-    };
-    void load();
+  const loadRegistry = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await apiClient.getUnifiedSettings();
+      setTabMeta(data.tabs);
+      setDefinitions(data.definitions);
+      setValues(data.values);
+      setSavedValues(data.values);
+    } catch (error) {
+      setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadRegistry();
+  }, [loadRegistry]);
 
   const dirtyKeys = useMemo(
     () =>
@@ -126,7 +129,13 @@ function SettingsScreen() {
     setSavedValues((prev) => ({ ...prev, ...updated }));
   };
 
+  // The registry only feeds the contact / company / services tabs; the other
+  // tabs load their own data, so a failed registry load must not block them.
   const renderRegistryTab = (tab: TabId) => {
+    if (loading) return <LoadingState variant="detail" />;
+    if (loadError) {
+      return <ErrorState error={loadError} onRetry={() => void loadRegistry()} />;
+    }
     const meta = tabMeta.find((t) => t.id === tab);
     return (
       <RegistrySettingsTab
@@ -141,23 +150,12 @@ function SettingsScreen() {
     );
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">الإعدادات</h1>
-        <p className="mt-2 text-muted-foreground">
-          كل إعدادات المنصة في مكان واحد — بيانات التواصل، الشركة، العمولات،
-          العربون، الشحن، الإسناد والنظام.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        title="الإعدادات"
+        description="كل إعدادات المنصة في مكان واحد: التواصل، بيانات الشركة، العمولات، العربون، الشحن، الإسناد والنظام"
+      />
 
       <Tabs value={activeTab} onValueChange={selectTab}>
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
@@ -167,8 +165,9 @@ function SettingsScreen() {
               {label}
               {REGISTRY_TABS.includes(id) && isTabDirty(id) ? (
                 <span
-                  className="h-2 w-2 rounded-full bg-amber-500"
+                  className="h-2 w-2 rounded-full bg-warning"
                   title="تعديلات غير محفوظة"
+                  aria-label="تعديلات غير محفوظة"
                 />
               ) : null}
             </TabsTrigger>
@@ -244,8 +243,9 @@ export default function SettingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[400px] items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div>
+          <PageHeader title="الإعدادات" />
+          <LoadingState variant="detail" />
         </div>
       }
     >

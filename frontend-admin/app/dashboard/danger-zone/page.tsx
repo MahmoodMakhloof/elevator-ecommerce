@@ -27,6 +27,9 @@ import {
 } from "@/components/ui/select";
 import { AlertTriangle, Download, Loader2, ShieldX, Search, X } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { PageHeader, ResponsiveTable, EmptyState, DateText } from "@/components/admin";
 
 const KIND_LABELS: Record<PurgeKind, string> = {
   TRADER: "تاجر / مصنّع كبائن",
@@ -77,6 +80,27 @@ const COUNT_LABELS: Record<string, string> = {
 };
 
 const countLabel = (key: string) => COUNT_LABELS[key] ?? key;
+
+const PAGE_TITLE = "منطقة الخطر";
+const PAGE_DESCRIPTION =
+  "حذف نهائي لا يمكن التراجع عنه. راجع أثر العملية قبل التنفيذ، واستخدم «إخفاء الهوية» إذا كان السجل المالي مطلوبًا للمحاسبة.";
+
+/** Row-count grid shared by the preview and the result. */
+function CountGrid({ counts }: { counts: Record<string, number> }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {Object.entries(counts).map(([key, value]) => (
+        <div
+          key={key}
+          className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
+        >
+          <span className="text-muted-foreground">{countLabel(key)}</span>
+          <span className="font-semibold tabular-nums">{formatNumber(value)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const SEARCH_PLACEHOLDERS: Record<PurgeKind, string> = {
   TRADER: "اسم الشركة أو البريد أو الهاتف",
@@ -145,7 +169,8 @@ export default function DangerZonePage() {
 
   if (!isSuperAdmin()) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title={PAGE_TITLE} />
         <Card className="border-destructive/40">
           <CardContent className="flex items-start gap-3 p-6">
             <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
@@ -177,15 +202,17 @@ export default function DangerZonePage() {
     resetPreview();
     try {
       setPreview(await apiClient.purgePreview({ kind, id: targetId.trim(), mode }));
-    } catch (error: any) {
-      toast.error(error?.message ?? "تعذّر حساب أثر الحذف");
+    } catch (error) {
+      toast.error(`تعذّر حساب أثر الحذف: ${apiErrorText(error)}`);
     } finally {
       setPreviewing(false);
     }
   };
 
   const handleExecute = async () => {
-    if (!preview) return;
+    // The typed-phrase (and force) checks are re-applied here, not only on the
+    // button, and a second click while the request runs is ignored.
+    if (!preview || !canExecute) return;
     setExecuting(true);
     try {
       const res = await apiClient.purgeExecute({
@@ -202,8 +229,8 @@ export default function DangerZonePage() {
       setConfirmation("");
       toast.success(mode === "PURGE" ? "تم الحذف نهائيًا" : "تم إخفاء الهوية");
       void loadAudits();
-    } catch (error: any) {
-      toast.error(error?.message ?? "تعذّر تنفيذ العملية");
+    } catch (error) {
+      toast.error(`تعذّر تنفيذ العملية: ${apiErrorText(error)}`);
     } finally {
       setExecuting(false);
     }
@@ -219,8 +246,8 @@ export default function DangerZonePage() {
       a.download = `purge-${label}-${auditId.slice(0, 8)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-    } catch (error: any) {
-      toast.error(error?.message ?? "لا توجد نسخة محفوظة لهذه العملية");
+    } catch (error) {
+      toast.error(`تعذّر تنزيل النسخة المحفوظة: ${apiErrorText(error)}`);
     }
   };
 
@@ -230,17 +257,8 @@ export default function DangerZonePage() {
   const canExecute = confirmationMatches && (!preview?.requiresForce || force) && !executing;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <ShieldX className="h-6 w-6 text-destructive" />
-          منطقة الخطر
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          حذف نهائي لا يمكن التراجع عنه. راجع أثر العملية قبل التنفيذ، واستخدم «إخفاء الهوية» إذا
-          كان السجل المالي مطلوبًا للمحاسبة.
-        </p>
-      </header>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} className="mb-0" />
 
       <Card>
         <CardHeader>
@@ -274,7 +292,7 @@ export default function DangerZonePage() {
             <div className="space-y-2">
               <Label>العنصر</Label>
               {selected ? (
-                <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+                <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{selected.label}</p>
                     {selected.detail && (
@@ -308,7 +326,7 @@ export default function DangerZonePage() {
           </div>
 
           {!selected && (
-            <div className="max-h-72 overflow-y-auto rounded-md border">
+            <div className="max-h-72 overflow-y-auto rounded-md border border-border">
               {searching && options.length === 0 ? (
                 <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" /> جارٍ البحث…
@@ -316,12 +334,13 @@ export default function DangerZonePage() {
               ) : options.length === 0 ? (
                 <p className="p-3 text-sm text-muted-foreground">لا توجد نتائج.</p>
               ) : (
-                <ul className="divide-y">
+                <ul className="divide-y divide-border">
                   {options.map((o) => (
                     <li key={o.id}>
-                      <button
+                      <Button
                         type="button"
-                        className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-muted/60"
+                        variant="ghost"
+                        className="h-auto w-full justify-start gap-3 rounded-none px-3 py-2 text-start font-normal"
                         onClick={() => {
                           setSelected(o);
                           resetPreview();
@@ -332,8 +351,8 @@ export default function DangerZonePage() {
                           <p className="truncate text-xs text-muted-foreground">{o.detail}</p>
                         </div>
                         {o.inactive && <Badge variant="outline">موقوف</Badge>}
-                        <Badge variant="secondary">{o.tag}</Badge>
-                      </button>
+                        <Badge variant="neutral">{o.tag}</Badge>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -390,21 +409,11 @@ export default function DangerZonePage() {
             {Object.keys(preview.counts).length === 0 ? (
               <p className="text-sm text-muted-foreground">لا توجد بيانات مرتبطة.</p>
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {Object.entries(preview.counts).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
-                  >
-                    <span className="text-muted-foreground">{countLabel(key)}</span>
-                    <span className="font-semibold tabular-nums">{value}</span>
-                  </div>
-                ))}
-              </div>
+              <CountGrid counts={preview.counts} />
             )}
 
             {blocking.length > 0 && (
-              <div className="space-y-2 rounded-md border border-destructive/50 bg-destructive/5 p-3">
+              <div className="space-y-2 rounded-md border border-destructive/50 bg-destructive-soft p-3">
                 <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
                   <AlertTriangle className="h-4 w-4" />
                   أسباب تمنع الحذف
@@ -426,7 +435,7 @@ export default function DangerZonePage() {
             )}
 
             {warnings.length > 0 && (
-              <ul className="space-y-1 rounded-md border bg-muted/40 p-3 text-sm">
+              <ul className="space-y-1 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm">
                 {warnings.map((b) => (
                   <li key={b.code}>• {b.messageAr}</li>
                 ))}
@@ -457,22 +466,12 @@ export default function DangerZonePage() {
       )}
 
       {result && (
-        <Card className="border-green-600/40">
+        <Card className="border-success/40">
           <CardHeader>
             <CardTitle className="text-base">تمت العملية على «{result.targetLabel}»</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {Object.entries(result.counts).map(([key, value]) => (
-                <div
-                  key={key}
-                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
-                >
-                  <span className="text-muted-foreground">{countLabel(key)}</span>
-                  <span className="font-semibold tabular-nums">{value}</span>
-                </div>
-              ))}
-            </div>
+            <CountGrid counts={result.counts} />
             {result.archiveAvailable && (
               <Button
                 variant="outline"
@@ -491,34 +490,55 @@ export default function DangerZonePage() {
           <CardTitle className="text-base">سجل العمليات</CardTitle>
         </CardHeader>
         <CardContent>
-          {audits.length === 0 ? (
-            <p className="text-sm text-muted-foreground">لم تُنفَّذ أي عملية حذف بعد.</p>
-          ) : (
-            <ul className="divide-y">
-              {audits.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
-                  <Badge variant={a.mode === "PURGE" ? "destructive" : "secondary"}>
-                    {a.mode === "PURGE" ? "حذف نهائي" : "إخفاء هوية"}
-                  </Badge>
-                  <span className="font-medium">{a.targetLabel}</span>
-                  <span className="text-muted-foreground">{KIND_LABELS[a.targetKind]}</span>
-                  {a.forced && <Badge variant="outline">تم التجاوز</Badge>}
-                  <span className="ms-auto text-xs text-muted-foreground">
-                    {a.performedByEmail} — {new Date(a.createdAt).toLocaleString("ar-EG")}
+          <ResponsiveTable
+            data={audits}
+            getRowKey={(a) => a.id}
+            empty={<EmptyState compact icon={<ShieldX />} title="لم تُنفَّذ أي عملية حذف بعد" />}
+            columns={[
+              {
+                key: "target",
+                header: "العنصر",
+                cell: (a) => <span className="font-medium">{a.targetLabel}</span>,
+                mobile: "title",
+              },
+              {
+                key: "mode",
+                header: "العملية",
+                cell: (a) => (
+                  <span className="inline-flex flex-wrap gap-1">
+                    <Badge variant={a.mode === "PURGE" ? "danger" : "neutral"}>
+                      {a.mode === "PURGE" ? "حذف نهائي" : "إخفاء هوية"}
+                    </Badge>
+                    {a.forced && <Badge variant="outline">تم التجاوز</Badge>}
                   </span>
-                  {a.mode === "PURGE" && (
+                ),
+                mobile: "badge",
+              },
+              { key: "kind", header: "النوع", cell: (a) => KIND_LABELS[a.targetKind], mobile: "subtitle" },
+              {
+                key: "by",
+                header: "بواسطة",
+                cell: (a) => <bdi dir="ltr">{a.performedByEmail}</bdi>,
+              },
+              { key: "date", header: "التاريخ", cell: (a) => <DateText value={a.createdAt} withTime /> },
+              {
+                key: "archive",
+                header: <span className="sr-only">النسخة المحفوظة</span>,
+                className: "text-end",
+                cell: (a) =>
+                  a.mode === "PURGE" ? (
                     <Button
                       size="sm"
                       variant="ghost"
+                      aria-label={`تنزيل النسخة المحفوظة لـ ${a.targetLabel}`}
                       onClick={() => downloadArchive(a.id, a.targetLabel)}
                     >
                       <Download className="h-4 w-4" />
                     </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                  ) : null,
+              },
+            ]}
+          />
         </CardContent>
       </Card>
     </div>

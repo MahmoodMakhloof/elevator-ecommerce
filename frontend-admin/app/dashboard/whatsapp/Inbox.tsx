@@ -32,6 +32,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { formatNumber } from "@/lib/format/format";
+import { SegmentedControl } from "@/components/admin";
 import { Linkified, clockTime, conversationTitle, formatPhone, relativeTime, usePolling, errorMessage } from "./whatsapp-utils";
 
 const LIST_LIMIT = 30;
@@ -59,17 +61,17 @@ const KIND_STYLE: Record<
   AI: {
     label: "البوت",
     icon: Bot,
-    bubble: "bg-blue-50 border-blue-200 dark:bg-blue-950/60 dark:border-blue-900",
+    bubble: "bg-info-soft border-info/30",
   },
   AGENT: {
     label: "موظف",
     icon: Hand,
-    bubble: "bg-green-50 border-green-200 dark:bg-green-950/60 dark:border-green-900",
+    bubble: "bg-success-soft border-success/30",
   },
   NOTIFICATION: {
     label: "إشعار",
     icon: Bell,
-    bubble: "bg-amber-50 border-amber-200 dark:bg-amber-950/60 dark:border-amber-900",
+    bubble: "bg-warning-soft border-warning/30",
   },
 };
 
@@ -77,7 +79,7 @@ function ModeChip({ mode, className }: { mode: WhatsAppConversationMode; classNa
   return mode === "HUMAN" ? (
     <Badge
       variant="outline"
-      className={cn("border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300", className)}
+      className={cn("border-success/30 bg-success-soft text-success", className)}
     >
       <Hand />
       موظف
@@ -85,7 +87,7 @@ function ModeChip({ mode, className }: { mode: WhatsAppConversationMode; classNa
   ) : (
     <Badge
       variant="outline"
-      className={cn("border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300", className)}
+      className={cn("border-info/30 bg-info-soft text-info", className)}
     >
       <Bot />
       البوت
@@ -432,7 +434,7 @@ export function Inbox({ handoffHours }: Props) {
       <div className="flex items-center gap-2 border-b px-4 py-3 md:px-6">
         <MessageCircle className="h-5 w-5" />
         <h2 className="text-lg font-semibold">المحادثات</h2>
-        <span className="text-sm text-muted-foreground">({total.toLocaleString("ar-EG")})</span>
+        <span className="text-sm text-muted-foreground">({formatNumber(total)})</span>
       </div>
 
       <div className="grid h-[calc(100dvh-10rem)] min-h-[520px] md:h-[680px] md:grid-cols-[340px_1fr]">
@@ -448,25 +450,13 @@ export function Inbox({ handoffHours }: Props) {
                 className="ps-9"
               />
             </div>
-            <div className="flex gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="تصفية حسب الوضع">
-              {MODE_FILTERS.map((f) => (
-                <button
-                  key={f.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={modeFilter === f.value}
-                  onClick={() => setModeFilter(f.value)}
-                  className={cn(
-                    "flex-1 rounded-md px-2 py-1 text-sm font-medium transition-colors",
-                    modeFilter === f.value
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={modeFilter}
+              onChange={setModeFilter}
+              options={MODE_FILTERS}
+              ariaLabel="تصفية حسب الوضع"
+              className="w-full"
+            />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -477,7 +467,7 @@ export function Inbox({ handoffHours }: Props) {
             ) : conversations.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-sm text-muted-foreground">
                 <MessageCircle className="h-10 w-10 opacity-40" />
-                {debouncedSearch || modeFilter !== "ALL" ? "مفيش محادثات مطابقة للبحث" : "لسه مفيش محادثات"}
+                {debouncedSearch || modeFilter !== "ALL" ? "لا توجد محادثات مطابقة للبحث" : "لا توجد محادثات بعد"}
               </div>
             ) : (
               <ul>
@@ -492,7 +482,7 @@ export function Inbox({ handoffHours }: Props) {
                         type="button"
                         onClick={() => openConversation(c)}
                         className={cn(
-                          "flex w-full flex-col gap-1 border-b px-3 py-3 text-start transition-colors",
+                          "flex w-full flex-col gap-1 border-b border-border px-3 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                           active ? "bg-muted" : "hover:bg-muted/50",
                         )}
                       >
@@ -522,8 +512,8 @@ export function Inbox({ handoffHours }: Props) {
                               : "—"}
                           </span>
                           {c.unread > 0 && (
-                            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-green-600 px-1.5 text-xs font-semibold text-white">
-                              {c.unread > 99 ? "99+" : c.unread.toLocaleString("ar-EG")}
+                            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-success-foreground">
+                              {c.unread > 99 ? "99+" : formatNumber(c.unread)}
                             </span>
                           )}
                         </div>
@@ -636,7 +626,7 @@ export function Inbox({ handoffHours }: Props) {
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Info className="h-3.5 w-3.5 shrink-0" />
                     ردّك هيستلم المحادثة من البوت، والبوت مش هيرد عليها لمدة{" "}
-                    {handoffHours.toLocaleString("ar-EG")} ساعة.
+                    {formatNumber(handoffHours)} ساعة.
                   </p>
                 )}
                 <div className="flex items-end gap-2">
@@ -661,7 +651,7 @@ export function Inbox({ handoffHours }: Props) {
                 </div>
                 {reply.length > MAX_REPLY - 300 && (
                   <p className={cn("text-xs", replyTooLong ? "text-destructive" : "text-muted-foreground")}>
-                    {reply.length.toLocaleString("ar-EG")} / {MAX_REPLY.toLocaleString("ar-EG")} حرف
+                    {formatNumber(reply.length)} / {formatNumber(MAX_REPLY)} حرف
                   </p>
                 )}
               </form>

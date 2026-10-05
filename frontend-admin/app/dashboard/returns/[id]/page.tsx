@@ -1,9 +1,30 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "react-hot-toast";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Ban,
+  CheckCircle,
+  ClipboardList,
+  Loader2,
+  MessageSquare,
+  Package,
+  ShieldCheck,
+  Store,
+  User,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
+import { formatMoney, formatNumber } from "@/lib/format/format";
+import type { Tone } from "@/lib/status/status-tones";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,60 +37,51 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { apiClient } from "@/lib/api/client";
-import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
-import { toast } from "react-hot-toast";
-import { Loader2, ArrowLeft, User, CheckCircle, XCircle, Ban, ArrowUpRight } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/utils";
-
-const statusColors: Record<string, string> = {
-  REQUESTED: "bg-orange-500",
-  UNDER_REVIEW: "bg-blue-500",
-  APPROVED: "bg-green-500",
-  REJECTED: "bg-red-500",
-  PROCESSING: "bg-purple-500",
-  COMPLETED: "bg-green-600",
-  CANCELLED: "bg-gray-500",
-};
+import {
+  DateText,
+  ErrorState,
+  InfoList,
+  InfoRow,
+  LoadingState,
+  Money,
+  PageHeader,
+  Section,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 
 const REFUND_METHODS = ["WALLET", "BANK_TRANSFER", "INSTAPAY", "CASH"];
 const NEEDS_REFERENCE = ["BANK_TRANSFER", "INSTAPAY"];
+
+/** Same local override as the returns list: PROCESSING waits on the admin. */
+const RETURN_STATUS_TONES: Partial<Record<string, Tone>> = { PROCESSING: "warning" };
 
 /** Forward moves an admin can push for a stuck return (the supplier normally does these). */
 const FORWARD_LABELS: Record<string, string> = {
   UNDER_REVIEW: "نقل إلى قيد المراجعة",
   APPROVED: "الموافقة بدلًا من المورد",
-  PROCESSING: "تأكيد استلام المنتجات",
+  PROCESSING: "تأكيد استلام الأصناف",
 };
+
+type ApiError = { response?: { data?: { message?: unknown }; status?: number } };
 
 export default function ReturnDetailsPage() {
   const params = useParams();
-  const router = useRouter();
   const id = params.id as string;
-  const [ret, setRet] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [refundMethod, setRefundMethod] = useState("WALLET");
   const [refundReference, setRefundReference] = useState("");
+  const { confirm, confirmDialog } = useConfirm();
 
-  const fetchReturn = async () => {
-    try {
-      setLoading(true);
-      const data = await apiClient.getAdminReturn(id);
-      setRet(data);
-    } catch (error: any) {
-      toast.error(arabicErrorMessage(error?.response?.data?.message, error?.response?.status));
-      router.push("/dashboard/returns");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: ret, error, loading, reload } = useAsync<any>(() => apiClient.getAdminReturn(id), [id]);
 
   useEffect(() => {
-    if (id) fetchReturn();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    if (!error) return;
+    const err = error as ApiError;
+    toast.error(arabicErrorMessage(err?.response?.data?.message, err?.response?.status));
+  }, [error]);
 
   const changeStatus = async (status: string) => {
     if (!ret) return;
@@ -82,279 +94,319 @@ export default function ReturnDetailsPage() {
       toast.error("اكتب سبب الرفض أو الإلغاء في الملاحظات");
       return;
     }
-    const confirmText =
+    const description =
       status === "COMPLETED"
         ? isRefund
-          ? `سيتم رد ${formatCurrency(ret.refundableAmount || 0)} للعميل (${arabicLabel(refundMethod)}) وعكس عمولة المنصة. متابعة؟`
-          : "تأكيد تسليم المنتج البديل للعميل وإكمال المرتجع؟"
-        : `تأكيد تغيير الحالة إلى "${arabicLabel(status)}"؟`;
-    if (!window.confirm(confirmText)) return;
+          ? `سيتم رد ${formatMoney(ret.refundableAmount || 0)} للعميل (${arabicLabel(refundMethod)}) وعكس عمولة المنصة.`
+          : "تأكيد تسليم الصنف البديل للعميل وإكمال المرتجع."
+        : `ستتغير حالة المرتجع إلى «${arabicLabel(status)}».`;
+    const destructive = status === "REJECTED" || status === "CANCELLED";
+    const { confirmed } = await confirm({
+      title:
+        status === "COMPLETED"
+          ? "إكمال المرتجع؟"
+          : status === "REJECTED"
+            ? "رفض المرتجع؟"
+            : status === "CANCELLED"
+              ? "إلغاء المرتجع؟"
+              : "تغيير حالة المرتجع؟",
+      description,
+      confirmLabel: status === "REJECTED" ? "رفض" : "تأكيد",
+      cancelLabel: "رجوع",
+      tone: destructive ? "destructive" : "default",
+    });
+    if (!confirmed) return;
 
     setSaving(status);
     try {
       await apiClient.adminUpdateReturnStatus(ret.id, {
         status,
         notes: notes.trim() || undefined,
-        ...(isRefund
-          ? { refundMethod, refundReference: refundReference.trim() || undefined }
-          : {}),
+        ...(isRefund ? { refundMethod, refundReference: refundReference.trim() || undefined } : {}),
       });
       toast.success("تم تحديث حالة المرتجع");
       setNotes("");
       setRefundReference("");
-      await fetchReturn();
-    } catch (error: any) {
-      toast.error(arabicErrorMessage(error?.response?.data?.message, error?.response?.status));
+      await reload();
+    } catch (e) {
+      const err = e as ApiError;
+      toast.error(arabicErrorMessage(err?.response?.data?.message, err?.response?.status));
     } finally {
       setSaving(null);
     }
   };
 
-  if (loading) {
+  if (loading && !ret) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div>
+        <PageHeader title="تفاصيل المرتجع" backHref="/dashboard/returns" backLabel="المرتجعات" />
+        <LoadingState variant="detail" />
       </div>
     );
   }
 
-  if (!ret) return null;
+  if (!ret) {
+    return (
+      <div>
+        <PageHeader title="تفاصيل المرتجع" backHref="/dashboard/returns" backLabel="المرتجعات" />
+        <ErrorState error={error} onRetry={reload} />
+      </div>
+    );
+  }
 
   const allowed: string[] = ret.allowedTransitions || [];
   const canComplete = allowed.includes("COMPLETED");
   const forwardMoves = allowed.filter((s) => FORWARD_LABELS[s]);
   const isTerminal = allowed.length === 0;
+  const spin = <Loader2 className="animate-spin" aria-hidden="true" />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">تفاصيل المرتجع</h1>
-          <p className="text-muted-foreground mt-2">{ret.returnNumber}</p>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0 md:mb-0"
+        title="تفاصيل المرتجع"
+        description={<bdi dir="ltr">{ret.returnNumber}</bdi>}
+        backHref="/dashboard/returns"
+        backLabel="المرتجعات"
+        meta={<StatusBadge status={ret.status} tone={RETURN_STATUS_TONES[ret.status]} />}
+      />
+
+      {ret.escalatedAt ? (
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning-text">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            تم تصعيده للإدارة بتاريخ <DateText value={ret.escalatedAt} withTime /> لتأخر مراجعة المورد
+          </span>
         </div>
-        <Button variant="outline" asChild>
-          <Link href="/dashboard/returns">
-            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
-            العودة للمرتجعات
-          </Link>
-        </Button>
-      </div>
+      ) : null}
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>حالة المرتجع</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <Badge className={`${statusColors[ret.status] || "bg-gray-500"} text-base px-3 py-1`}>
-              {arabicLabel(ret.status)}
-            </Badge>
-            <p>
-              <span className="text-muted-foreground">النوع:</span> {arabicLabel(ret.returnType)}
-              {ret.isShippingError && <Badge variant="destructive" className="ms-2">شحن خاطئ</Badge>}
-            </p>
-            <p><span className="text-muted-foreground">تاريخ الطلب:</span> {formatDate(ret.requestedAt)}</p>
-            {ret.reviewedAt && <p><span className="text-muted-foreground">تاريخ المراجعة:</span> {formatDate(ret.reviewedAt)}</p>}
-            {ret.completedAt && <p><span className="text-muted-foreground">تاريخ الإكمال:</span> {formatDate(ret.completedAt)}</p>}
-            {ret.escalatedAt && (
-              <p className="text-orange-600">تم تصعيده للإدارة بتاريخ {formatDate(ret.escalatedAt)} لتأخر مراجعة المورد</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Section title="حالة المرتجع" icon={<ClipboardList />}>
+          <InfoList>
+            <InfoRow label="الحالة" value={<StatusBadge status={ret.status} tone={RETURN_STATUS_TONES[ret.status]} />} />
+            <InfoRow
+              label="النوع"
+              value={
+                <span className="flex flex-wrap items-center gap-2">
+                  {arabicLabel(ret.returnType)}
+                  {ret.isShippingError ? <Badge variant="danger">شحن خاطئ</Badge> : null}
+                </span>
+              }
+            />
+            <InfoRow label="تاريخ الطلب" value={<DateText value={ret.requestedAt} withTime />} />
+            {ret.reviewedAt ? <InfoRow label="تاريخ المراجعة" value={<DateText value={ret.reviewedAt} withTime />} /> : null}
+            {ret.completedAt ? <InfoRow label="تاريخ الإكمال" value={<DateText value={ret.completedAt} withTime />} /> : null}
+          </InfoList>
+        </Section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>العميل</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            <div className="flex items-center gap-2">
-              <User className="h-4 w-4 text-muted-foreground" />
-              <p className="font-medium">{ret.user?.name || "عميل"}</p>
-            </div>
-            <p className="text-muted-foreground">{ret.user?.email}</p>
-            <p className="text-muted-foreground">{ret.user?.phone}</p>
-            <p className="pt-2">
-              <span className="text-muted-foreground">الطلب:</span>{" "}
-              <Link href={`/dashboard/orders/${ret.orderId}`} className="text-primary hover:underline">
-                {ret.order?.orderNumber || ret.orderId?.slice(-6)}
-              </Link>{" "}
-              <span className="text-muted-foreground">({arabicLabel(ret.order?.paymentStatus)})</span>
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>المورد</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            <p className="font-medium">{ret.trader?.companyName || ret.trader?.user?.name || "غير معروف"}</p>
-            <p className="text-muted-foreground">{ret.trader?.phone || ret.trader?.user?.email}</p>
-            {ret.traderId && (
-              <Link href={`/dashboard/traders/${ret.traderId}`} className="text-primary hover:underline text-xs">
-                عرض المورد
-              </Link>
-            )}
-            {ret.siblingReturns?.length > 0 && (
-              <div className="pt-3 border-t mt-3 space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">مرتجعات أخرى من نفس الطلب:</p>
-                {ret.siblingReturns.map((s: any) => (
-                  <Link key={s.id} href={`/dashboard/returns/${s.id}`} className="flex items-center justify-between text-xs hover:underline">
-                    <span>{s.returnNumber} — {s.traderName || "مورد"}</span>
-                    <span>{arabicLabel(s.status)}</span>
+        <Section title="العميل" icon={<User />}>
+          <InfoList>
+            <InfoRow label="الاسم" value={ret.user?.name || "عميل"} />
+            <InfoRow label="البريد الإلكتروني" value={ret.user?.email} ltr copyable />
+            <InfoRow label="الهاتف" value={ret.user?.phone} ltr copyable />
+            <InfoRow
+              label="الطلب"
+              value={
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Link href={`/dashboard/orders/${ret.orderId}`} className="text-primary hover:underline">
+                    <bdi dir="ltr">{ret.order?.orderNumber || ret.orderId?.slice(-6)}</bdi>
                   </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  <span className="text-muted-foreground">({arabicLabel(ret.order?.paymentStatus)})</span>
+                </span>
+              }
+            />
+          </InfoList>
+        </Section>
+
+        <Section
+          title="المورد"
+          icon={<Store />}
+          actions={
+            ret.traderId ? (
+              <Button asChild variant="link" size="sm" className="h-auto p-0">
+                <Link href={`/dashboard/traders/${ret.traderId}`}>عرض المورد</Link>
+              </Button>
+            ) : null
+          }
+        >
+          <InfoList>
+            <InfoRow label="الاسم" value={ret.trader?.companyName || ret.trader?.user?.name || "غير معروف"} />
+            <InfoRow label="التواصل" value={ret.trader?.phone || ret.trader?.user?.email} ltr />
+          </InfoList>
+          {ret.siblingReturns?.length > 0 ? (
+            <div className="mt-3 flex flex-col gap-1.5 border-t border-border pt-3">
+              <p className="text-xs font-semibold text-muted-foreground">مرتجعات أخرى من نفس الطلب:</p>
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {ret.siblingReturns.map((s: any) => (
+                <Link
+                  key={s.id}
+                  href={`/dashboard/returns/${s.id}`}
+                  className="flex items-center justify-between gap-2 rounded-sm text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="min-w-0 truncate">
+                    <bdi dir="ltr">{s.returnNumber}</bdi> — {s.traderName || "مورد"}
+                  </span>
+                  <StatusBadge status={s.status} tone={RETURN_STATUS_TONES[s.status]} />
+                </Link>
+              ))}
+            </div>
+          ) : null}
+        </Section>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>سبب المرتجع</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <Section title="سبب المرتجع" icon={<MessageSquare />}>
+        <div className="flex flex-col gap-3">
           <p className="text-sm">{ret.reason}</p>
-          {ret.notes && (
-            <div className="p-3 rounded-lg border bg-muted/40">
-              <p className="text-xs font-semibold text-muted-foreground mb-1">الملاحظات:</p>
-              <p className="text-sm whitespace-pre-wrap">{ret.notes}</p>
+          {ret.notes ? (
+            <div className="rounded-md border border-border bg-muted p-3">
+              <p className="mb-1 text-xs font-semibold text-muted-foreground">الملاحظات:</p>
+              <p className="whitespace-pre-wrap text-sm">{ret.notes}</p>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          ) : null}
+        </div>
+      </Section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>المنتجات المرتجعة</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {ret.returnItems?.map((item: any) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 last:border-0">
-                <div className="flex-1">
-                  <p className="font-medium">{item.orderItem?.item?.nameAr || item.orderItem?.item?.name || "منتج"}</p>
-                  <p className="text-sm text-muted-foreground">الكمية: {item.quantity}</p>
-                  {item.reason && <p className="text-xs text-muted-foreground">السبب: {item.reason}</p>}
-                  {item.exchangeItem && (
-                    <p className="text-xs mt-1">
-                      البديل: {item.exchangeItem.nameAr || item.exchangeItem.name} × {item.exchangeQuantity || 1}
-                    </p>
-                  )}
-                </div>
-                <div className="text-end text-sm">
-                  <p>سعر العميل: {formatCurrency(Number(item.orderItem?.price || 0))}</p>
-                  {item.orderItem?.internalSupplierPrice != null && (
-                    <p className="text-muted-foreground">سعر المورد: {formatCurrency(Number(item.orderItem.internalSupplierPrice))}</p>
-                  )}
-                  <p className="font-semibold">المجموع: {formatCurrency(Number(item.orderItem?.price || 0) * item.quantity)}</p>
-                </div>
+      <Section title="الأصناف المرتجعة" icon={<Package />}>
+        <ul className="flex flex-col divide-y divide-border">
+          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+          {ret.returnItems?.map((item: any) => (
+            <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{item.orderItem?.item?.nameAr || item.orderItem?.item?.name || "صنف"}</p>
+                <p className="text-sm text-muted-foreground">الكمية: {formatNumber(item.quantity)}</p>
+                {item.reason ? <p className="text-xs text-muted-foreground">السبب: {item.reason}</p> : null}
+                {item.exchangeItem ? (
+                  <p className="mt-1 text-xs">
+                    البديل: {item.exchangeItem.nameAr || item.exchangeItem.name} ×{" "}
+                    {formatNumber(item.exchangeQuantity || 1)}
+                  </p>
+                ) : null}
               </div>
-            ))}
-          </div>
-          <div className="flex justify-end pt-4 text-base font-semibold">
-            قيمة المرتجع: {formatCurrency(ret.refundableAmount || 0)}
-          </div>
-        </CardContent>
-      </Card>
+              <div className="flex flex-col items-end gap-0.5 text-sm">
+                <p>
+                  سعر العميل: <Money amount={Number(item.orderItem?.price || 0)} />
+                </p>
+                {item.orderItem?.internalSupplierPrice != null ? (
+                  <p className="text-muted-foreground">
+                    سعر المورد: <Money amount={Number(item.orderItem.internalSupplierPrice)} />
+                  </p>
+                ) : null}
+                <p className="font-semibold">
+                  المجموع: <Money amount={Number(item.orderItem?.price || 0) * item.quantity} />
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex justify-end border-t border-border pt-3 text-base font-semibold">
+          قيمة المرتجع:&nbsp;<Money amount={ret.refundableAmount || 0} />
+        </div>
+      </Section>
 
-      {ret.refundedAt && (
-        <Card className="border-green-500/50">
-          <CardHeader>
-            <CardTitle>رد المبلغ للعميل</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2 text-sm md:grid-cols-4">
-            <p><span className="text-muted-foreground">المبلغ:</span> {formatCurrency(Number(ret.refundAmount || 0))}</p>
-            <p><span className="text-muted-foreground">الطريقة:</span> {arabicLabel(ret.refundMethod)}</p>
-            <p className="break-all"><span className="text-muted-foreground">المرجع:</span> {ret.refundReference || "—"}</p>
-            <p><span className="text-muted-foreground">التاريخ:</span> {formatDate(ret.refundedAt)}</p>
-          </CardContent>
-        </Card>
-      )}
+      {ret.refundedAt ? (
+        <Section title="رد المبلغ للعميل" icon={<Wallet />} className="border-success/40">
+          <InfoList className="md:grid md:grid-cols-2 md:gap-x-8 md:divide-y-0">
+            <InfoRow label="المبلغ" value={<Money amount={Number(ret.refundAmount || 0)} />} />
+            <InfoRow label="الطريقة" value={arabicLabel(ret.refundMethod)} />
+            <InfoRow label="المرجع" value={ret.refundReference} ltr copyable />
+            <InfoRow label="التاريخ" value={<DateText value={ret.refundedAt} withTime />} />
+          </InfoList>
+        </Section>
+      ) : null}
 
-      {!isTerminal && (
-        <Card className="border-2 border-primary/30">
-          <CardHeader>
-            <CardTitle>إجراءات الإدارة</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {ret.status === "PROCESSING"
-                ? "استلم المورد المنتجات. راجع الحالة ثم أكمل المرتجع."
-                : "المرتجع ما زال لدى المورد. يمكنك دفعه للأمام إذا تأخر، أو رفضه/إلغاؤه."}
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-2">
+      {!isTerminal ? (
+        <Section
+          title="إجراءات الإدارة"
+          icon={<ShieldCheck />}
+          className="border-primary/30"
+          description={
+            ret.status === "PROCESSING"
+              ? "استلم المورد الأصناف. راجع الحالة ثم أكمل المرتجع."
+              : "المرتجع ما زال لدى المورد. يمكنك دفعه للأمام إذا تأخر، أو رفضه/إلغاؤه."
+          }
+        >
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="notes">ملاحظات (مطلوبة عند الرفض أو الإلغاء)</Label>
-              <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="اكتب ملاحظات الإدارة..." />
+              <Textarea
+                id="notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="اكتب ملاحظات الإدارة..."
+              />
             </div>
 
-            {canComplete && ret.returnType === "REFUND_ONLY" && (
+            {canComplete && ret.returnType === "REFUND_ONLY" ? (
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>طريقة رد المبلغ</Label>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="refundMethod">طريقة رد المبلغ</Label>
                   <Select value={refundMethod} onValueChange={setRefundMethod}>
-                    <SelectTrigger>
+                    <SelectTrigger id="refundMethod">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {REFUND_METHODS.map((m) => (
-                        <SelectItem key={m} value={m}>{arabicLabel(m)}</SelectItem>
+                        <SelectItem key={m} value={m}>
+                          {arabicLabel(m)}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  {refundMethod === "WALLET" && (
+                  {refundMethod === "WALLET" ? (
                     <p className="text-xs text-muted-foreground">سيُضاف المبلغ تلقائيًا إلى محفظة العميل.</p>
-                  )}
-                  {ret.order?.paymentStatus !== "PAID" && (
-                    <p className="text-xs text-orange-600">الطلب غير مدفوع، لذلك لن يُسجل رد مبلغ.</p>
-                  )}
+                  ) : null}
+                  {ret.order?.paymentStatus !== "PAID" ? (
+                    <p className="text-xs text-warning-text">الطلب غير مدفوع، لذلك لن يُسجل رد مبلغ.</p>
+                  ) : null}
                 </div>
-                {refundMethod !== "WALLET" && (
-                  <div className="space-y-2">
+                {refundMethod !== "WALLET" ? (
+                  <div className="flex flex-col gap-2">
                     <Label htmlFor="refundReference">
                       مرجع التحويل {NEEDS_REFERENCE.includes(refundMethod) ? "(مطلوب)" : "(اختياري)"}
                     </Label>
                     <Input
                       id="refundReference"
+                      dir="ltr"
                       value={refundReference}
                       onChange={(e) => setRefundReference(e.target.value)}
                       placeholder="رقم العملية أو الإيصال"
                     />
                   </div>
-                )}
+                ) : null}
               </div>
-            )}
+            ) : null}
 
             <div className="flex flex-wrap gap-3">
-              {canComplete && (
-                <Button onClick={() => changeStatus("COMPLETED")} disabled={!!saving}>
-                  {saving === "COMPLETED" ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <CheckCircle className="me-2 h-4 w-4" />}
+              {canComplete ? (
+                <Button variant="electric" onClick={() => changeStatus("COMPLETED")} disabled={!!saving}>
+                  {saving === "COMPLETED" ? spin : <CheckCircle aria-hidden="true" />}
                   {ret.returnType === "REFUND_ONLY" ? "إكمال المرتجع ورد المبلغ" : "إكمال المرتجع (تم تسليم البديل)"}
                 </Button>
-              )}
+              ) : null}
               {forwardMoves.map((s) => (
                 <Button key={s} variant="outline" onClick={() => changeStatus(s)} disabled={!!saving}>
-                  {saving === s ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <ArrowUpRight className="me-2 h-4 w-4" />}
+                  {saving === s ? spin : <ArrowUpRight aria-hidden="true" />}
                   {FORWARD_LABELS[s]}
                 </Button>
               ))}
-              {allowed.includes("REJECTED") && (
+              {allowed.includes("REJECTED") ? (
                 <Button variant="destructive" onClick={() => changeStatus("REJECTED")} disabled={!!saving}>
-                  {saving === "REJECTED" ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <XCircle className="me-2 h-4 w-4" />}
+                  {saving === "REJECTED" ? spin : <XCircle aria-hidden="true" />}
                   رفض المرتجع
                 </Button>
-              )}
-              {allowed.includes("CANCELLED") && (
+              ) : null}
+              {allowed.includes("CANCELLED") ? (
                 <Button variant="outline" onClick={() => changeStatus("CANCELLED")} disabled={!!saving}>
-                  {saving === "CANCELLED" ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Ban className="me-2 h-4 w-4" />}
+                  {saving === "CANCELLED" ? spin : <Ban aria-hidden="true" />}
                   إلغاء المرتجع
                 </Button>
-              )}
+              ) : null}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        </Section>
+      ) : null}
+
+      {confirmDialog}
     </div>
   );
 }

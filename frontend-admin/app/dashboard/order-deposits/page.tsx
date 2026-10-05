@@ -1,21 +1,25 @@
 "use client";
 
-import { isAxiosError } from "axios";import { useEffect, useState } from "react";
-import { apiClient } from "@/lib/api/client";
+import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Receipt, ShieldOff, XCircle } from "lucide-react";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { depositTag, waiveWarning } from "@/lib/orders/payment-label";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { depositTag, waiveWarning } from "@/lib/orders/payment-label";
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+} from "@/components/admin";
 
 type DepositAction = "CONFIRM" | "WAIVE" | "REJECT";
 
@@ -37,81 +41,80 @@ const ACTION_COPY: Record<
   CONFIRM: {
     title: "تأكيد استلام العربون",
     description:
-      "أكّد فقط بعد ما تتحقق إن المبلغ وصل فعلاً لحساب المنصة. الطلب هيتحول للتنفيذ بعد التأكيد.",
+      "أكّد فقط بعد التحقق من وصول المبلغ فعلًا إلى حساب المنصة. سيتحول الطلب إلى التنفيذ بعد التأكيد.",
     confirm: "تأكيد الاستلام",
   },
   WAIVE: {
     title: "إعفاء الطلب من العربون",
-    description:
-      "الطلب هيبدأ التنفيذ من غير ما يدفع العميل عربون. الإجراء ده مالوش رجعة.",
+    description: "سيبدأ تنفيذ الطلب دون أن يدفع العميل عربونًا. لا يمكن التراجع عن هذا الإجراء.",
     confirm: "إعفاء وبدء التنفيذ",
   },
   REJECT: {
     title: "رفض إيصال التحويل",
-    description:
-      "العميل هيتبلغ بسبب الرفض عشان يبعت إيصال صحيح. اكتب السبب بوضوح.",
+    description: "سيُبلَّغ العميل بسبب الرفض ليرسل إيصالًا صحيحًا. اكتب السبب بوضوح.",
     confirm: "رفض الإيصال",
     needsReason: true,
   },
 };
 
-const money = (value: unknown) =>
-  Number(value ?? 0).toLocaleString("ar-EG", { maximumFractionDigits: 0 });
+function receiptLabel(order: DepositOrder) {
+  return order.depositStatus === "RECEIPT_SUBMITTED" ? "إيصال مرسل — يحتاج مراجعة" : "بانتظار إرسال الإيصال";
+}
 
 export default function OrderDepositsPage() {
-  const [orders, setOrders] = useState<DepositOrder[]>([]);
+  const {
+    data,
+    error,
+    loading,
+    refreshing,
+    reload,
+  } = useAsync<DepositOrder[]>(async () => (await apiClient.getOrderDeposits()) ?? [], []);
+  const orders = data ?? [];
   const [busy, setBusy] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  // The styled confirmation the rest of the app uses, instead of window.confirm
-  // / window.prompt: money is moving, so the admin sees exactly which order and
-  // how much before committing.
+  // Money is moving, so the admin sees exactly which order and how much before committing.
   const [pending, setPending] = useState<{ order: DepositOrder; action: DepositAction } | null>(null);
-  const [reason, setReason] = useState("");
 
-  const load = async () => {
-    try {
-      setOrders(await apiClient.getOrderDeposits());
-    } catch {
-      toast.error("تعذر تحميل العربون");
-    } finally {
-      setLoading(false);
-    }
-  };
   useEffect(() => {
-    void load();
-  }, []);
+    if (error) toast.error("تعذّر تحميل العربون");
+  }, [error]);
 
-  const ask = (order: DepositOrder, action: DepositAction) => {
-    setReason("");
-    setPending({ order, action });
-  };
-
-  const settle = async () => {
+  const settle = async (reason?: string) => {
     if (!pending) return;
     const { order, action } = pending;
     const copy = ACTION_COPY[action];
-    const trimmed = reason.trim();
+    const trimmed = (reason ?? "").trim();
     if (copy.needsReason && !trimmed) {
       toast.error("اكتب سبب رفض الإيصال");
-      return;
+      throw new Error("السبب مطلوب");
     }
     setBusy(order.id);
     try {
       const result = await apiClient.settleOrderDeposit(order.id, action, copy.needsReason ? trimmed : undefined);
-      setPending(null);
       // Say whether a trader actually has the order — confirming the money
       // doesn't guarantee someone could take it.
       const f = result?.fulfillment;
       if (!f || action === "REJECT" || (f.status !== "FAILED" && !f.awaitingAssignment)) {
-        toast.success(action === "REJECT" ? "تم رفض الإيصال" : f?.status === "ASSIGNED" ? "تم التأكيد والطلب اتسند لتاجر" : "تم تحديث الطلب");
+        toast.success(
+          action === "REJECT"
+            ? "تم رفض الإيصال"
+            : f?.status === "ASSIGNED"
+              ? "تم التأكيد وأُسند الطلب إلى تاجر"
+              : "تم تحديث الطلب",
+        );
       } else if (f.status === "FAILED") {
-        toast.error(`العربون اتأكد بس الإسناد فشل: ${f.error ?? ""} — افتح الطلب واسنده يدويًا`, { duration: 8000 });
+        toast.error(`تم تأكيد العربون لكن تعذّر الإسناد: ${f.error ?? ""} — افتح الطلب وأسنده يدويًا`, {
+          duration: 8000,
+        });
       } else {
-        toast(`العربون اتأكد، بس ${f.awaitingAssignment} طلب فرعي بانتظار إسناد (مفيش تاجر متاح). افتح الطلب واسنده يدويًا.`, { icon: "⚠️", duration: 8000 });
+        toast(
+          `تم تأكيد العربون، لكن ${f.awaitingAssignment} طلب فرعي بانتظار الإسناد (لا يوجد تاجر متاح). افتح الطلب وأسنده يدويًا.`,
+          { icon: "⚠️", duration: 8000 },
+        );
       }
-      await load();
-    } catch (error) {
-      toast.error((isAxiosError(error) && error.response?.data?.message) || "تعذر تحديث الطلب");
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر تحديث الطلب: ${apiErrorText(e)}`);
+      throw e; // keep the dialog open with the error shown inside it
     } finally {
       setBusy(null);
     }
@@ -119,127 +122,176 @@ export default function OrderDepositsPage() {
 
   const copy = pending ? ACTION_COPY[pending.action] : null;
 
-  return (
-    <div dir="rtl" className="space-y-4">
-      <h1 className="text-2xl font-bold">عربون طلبات الأصناف</h1>
-      {loading ? (
-        <p>جاري التحميل...</p>
-      ) : orders.length === 0 ? (
-        <p>لا توجد طلبات بانتظار تأكيد العربون</p>
+  const actions = (order: DepositOrder) => (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" disabled={busy === order.id || refreshing} onClick={() => setPending({ order, action: "CONFIRM" })}>
+        <CheckCircle2 aria-hidden="true" />
+        تأكيد استلام العربون
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy === order.id || refreshing}
+        onClick={() => setPending({ order, action: "WAIVE" })}
+      >
+        <ShieldOff aria-hidden="true" />
+        إعفاء من العربون
+      </Button>
+      {order.depositStatus === "RECEIPT_SUBMITTED" ? (
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={busy === order.id || refreshing}
+          onClick={() => setPending({ order, action: "REJECT" })}
+        >
+          <XCircle aria-hidden="true" />
+          رفض الإيصال
+        </Button>
+      ) : null}
+    </div>
+  );
+
+  const receipt = (order: DepositOrder) => (
+    <span className="flex flex-col items-start gap-1 text-sm">
+      {order.paymentReceiptUrl ? (
+        <a
+          href={order.paymentReceiptUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          عرض إيصال التحويل
+          <ExternalLink className="size-3.5" aria-hidden="true" />
+        </a>
       ) : (
-        orders.map((order) => (
-          <div key={order.id} className="rounded-lg border p-5 space-y-3">
-            <h2 className="font-bold">
-              {order.orderNumber} — {order.user?.name}
-            </h2>
-            <p>
-              {depositTag(order)}: {money(order.depositAmount)} ج
-            </p>
-            <p>
-              {order.depositStatus === "RECEIPT_SUBMITTED"
-                ? "إيصال مرسل — يحتاج مراجعة"
-                : "بانتظار إرسال الإيصال"}
-            </p>
-            {order.paymentReceiptUrl && (
-              <a
-                href={order.paymentReceiptUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-600 underline"
-              >
-                عرض إيصال التحويل
-              </a>
+        <span className="text-muted-foreground">لا يوجد إيصال</span>
+      )}
+      {order.paymentReceiptRef ? (
+        <span className="text-xs text-muted-foreground">
+          مرجع التحويل: <bdi dir="ltr">{order.paymentReceiptRef}</bdi>
+        </span>
+      ) : null}
+    </span>
+  );
+
+  return (
+    <div>
+      <PageHeader
+        title="عربون طلبات الأصناف"
+        description="طلبات التحويل البنكي بانتظار تأكيد العربون أو مراجعة الإيصال"
+      />
+
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={orders}
+            getRowKey={(o) => o.id}
+            empty={
+              <EmptyState
+                icon={<Receipt />}
+                title="لا توجد طلبات بانتظار تأكيد العربون"
+                description="ستظهر هنا الطلبات المدفوعة بالتحويل البنكي حتى يتم تأكيد العربون."
+              />
+            }
+            renderMobileCard={(o) => (
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-semibold">
+                      <bdi dir="ltr">{o.orderNumber}</bdi>
+                    </span>
+                    <span className="truncate text-sm text-muted-foreground">{o.user?.name ?? "—"}</span>
+                  </div>
+                  <StatusBadge status={o.depositStatus} label={receiptLabel(o)} />
+                </div>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">{depositTag(o)}</span>
+                  <Money amount={o.depositAmount} className="font-semibold" />
+                </div>
+                {receipt(o)}
+                <div className="border-t border-border pt-3">{actions(o)}</div>
+              </div>
             )}
-            {order.paymentReceiptRef && (
-              <p>مرجع التحويل: {order.paymentReceiptRef}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={busy === order.id} onClick={() => ask(order, "CONFIRM")}>
-                تأكيد استلام العربون
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy === order.id}
-                onClick={() => ask(order, "WAIVE")}
-              >
-                إعفاء من العربون
-              </Button>
-              {order.depositStatus === "RECEIPT_SUBMITTED" && (
-                <Button
-                  variant="destructive"
-                  disabled={busy === order.id}
-                  onClick={() => ask(order, "REJECT")}
-                >
-                  رفض الإيصال
-                </Button>
-              )}
-            </div>
-          </div>
-        ))
+            columns={[
+              {
+                key: "order",
+                header: "رقم الطلب",
+                cell: (o) => <bdi dir="ltr" className="font-medium">{o.orderNumber}</bdi>,
+                mobile: "title",
+              },
+              { key: "customer", header: "العميل", cell: (o) => o.user?.name ?? "—", mobile: "subtitle" },
+              {
+                key: "amount",
+                header: "المبلغ المطلوب",
+                cell: (o) => (
+                  <span className="flex flex-col items-end">
+                    <Money amount={o.depositAmount} className="font-semibold" />
+                    <span className="text-xs text-muted-foreground">{depositTag(o)}</span>
+                  </span>
+                ),
+                className: "text-end",
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                cell: (o) => <StatusBadge status={o.depositStatus} label={receiptLabel(o)} />,
+                mobile: "badge",
+              },
+              { key: "receipt", header: "الإيصال", cell: receipt },
+              { key: "actions", header: "الإجراءات", cell: actions },
+            ]}
+          />
+        </div>
       )}
 
-      <Dialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
-        <DialogContent>
-          {pending && copy && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{copy.title}</DialogTitle>
-                <DialogDescription>{copy.description}</DialogDescription>
-              </DialogHeader>
-              {pending.action === "WAIVE" && waiveWarning(pending.order) && (
-                <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm font-medium text-amber-900">
-                  {waiveWarning(pending.order)}
-                </p>
-              )}
-              <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">رقم الطلب</p>
-                  <p className="font-semibold">{pending.order.orderNumber}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">العميل</p>
-                  <p className="font-semibold">{pending.order.user?.name ?? "غير متاح"}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">{depositTag(pending.order)}</p>
-                  <p className="font-semibold">{money(pending.order.depositAmount)} ج</p>
-                </div>
+      {pending && copy ? (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPending(null);
+          }}
+          title={copy.title}
+          description={copy.description}
+          confirmLabel={copy.confirm}
+          tone={pending.action === "REJECT" ? "destructive" : "default"}
+          withReason={copy.needsReason}
+          reasonRequired={copy.needsReason}
+          reasonLabel="سبب رفض الإيصال"
+          reasonPlaceholder="مثلًا: الإيصال غير واضح أو المبلغ أقل من المطلوب"
+          onConfirm={settle}
+        >
+          <div className="flex flex-col gap-3">
+            {pending.action === "WAIVE" && waiveWarning(pending.order) ? (
+              <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-2.5 text-sm font-medium text-warning-text">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {waiveWarning(pending.order)}
+              </p>
+            ) : null}
+            <dl className="grid gap-2 rounded-md border border-border bg-muted p-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">رقم الطلب</dt>
+                <dd className="font-semibold">
+                  <bdi dir="ltr">{pending.order.orderNumber}</bdi>
+                </dd>
               </div>
-              {copy.needsReason && (
-                <div className="space-y-2">
-                  <Label htmlFor="deposit-reason">سبب رفض الإيصال *</Label>
-                  <Textarea
-                    id="deposit-reason"
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="مثلاً: الإيصال غير واضح أو المبلغ أقل من المطلوب"
-                  />
-                </div>
-              )}
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setPending(null)}
-                  disabled={busy === pending.order.id}
-                >
-                  إلغاء
-                </Button>
-                <Button
-                  variant={pending.action === "REJECT" ? "destructive" : "default"}
-                  onClick={settle}
-                  disabled={busy === pending.order.id}
-                >
-                  {busy === pending.order.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    copy.confirm
-                  )}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+              <div>
+                <dt className="text-xs text-muted-foreground">العميل</dt>
+                <dd className="font-semibold">{pending.order.user?.name ?? "غير متاح"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{depositTag(pending.order)}</dt>
+                <dd className="font-semibold">
+                  <Money amount={pending.order.depositAmount} />
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

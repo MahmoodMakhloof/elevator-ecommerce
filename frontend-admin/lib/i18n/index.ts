@@ -180,6 +180,15 @@ export function arabicErrorMessage(message: unknown, status?: number): string {
   return "تعذر تنفيذ الإجراء. راجع البيانات المدخلة وحاول مرة أخرى";
 }
 
+/**
+ * Arabic reason for a failed API call (an axios error or anything thrown):
+ *   toast.error(`تعذّر حفظ التغييرات: ${apiErrorText(e)}`)
+ */
+export function apiErrorText(error: unknown): string {
+  const err = error as { response?: { data?: { message?: unknown }; status?: number }; message?: string } | null;
+  return arabicErrorMessage(err?.response?.data?.message ?? err?.message, err?.response?.status);
+}
+
 const settings: Record<string, { label: string; description: string }> = {
   project_commission_rate: { label: "نسبة عمولة المشاريع", description: "هامش يضاف إلى عروض المشاريع دون سقف (0.03 تعني 3%)." },
   cabin_commission_rate: { label: "نسبة عمولة الكبائن (%)", description: "هامش يضاف إلى طلبات الكبائن المخصصة دون سقف (4 تعني 4%)." },

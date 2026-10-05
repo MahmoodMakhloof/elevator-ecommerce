@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +16,9 @@ import { Brand } from "@/lib/types";
 import { toast } from "react-hot-toast";
 import { Save, Upload, X } from "lucide-react";
 import { ButtonLoading } from "@/components/ui/loading";
+import { Section } from "@/components/admin";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
 
 const brandSchema = z.object({
   name: z.string().min(1, "الاسم مطلوب"),
@@ -125,7 +127,7 @@ export function BrandForm({ brand }: Props) {
           logo = uploadResult?.url || uploadResult;
         } catch (uploadError) {
           console.error("Failed to upload logo:", uploadError);
-          toast.error("تعذر رفع الشعار");
+          toast.error("تعذّر رفع الشعار");
           return;
         } finally {
           setUploading(false);
@@ -161,12 +163,8 @@ export function BrandForm({ brand }: Props) {
       }
       router.push("/dashboard/brands");
       router.refresh();
-    } catch (error: any) {
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        `تعذر ${isEdit ? "تحديث" : "إنشاء"} العلامة التجارية`;
-      toast.error(message);
+    } catch (error) {
+      toast.error(`تعذّر ${isEdit ? "تحديث" : "إنشاء"} العلامة التجارية: ${apiErrorText(error)}`);
     } finally {
       setSaving(false);
     }
@@ -176,11 +174,7 @@ export function BrandForm({ brand }: Props) {
   const nameValue = watch("name");
 
   return (
-    <Card className="border-2 shadow-lg">
-      <CardHeader>
-        <CardTitle>بيانات العلامة التجارية</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <Section title="بيانات العلامة التجارية">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
@@ -214,30 +208,30 @@ export function BrandForm({ brand }: Props) {
               <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
               <Textarea id="descriptionAr" dir="rtl" rows={8} {...register("descriptionAr")} />
               <p className="text-xs text-muted-foreground">
-                يظهر في صفحة الماركة. افصل بين الفقرات بسطر فاضي — الفقرة الأولى تظهر أعلى الصفحة.
+                يظهر في صفحة العلامة التجارية. افصل بين الفقرات بسطر فارغ؛ تظهر الفقرة الأولى أعلى الصفحة.
               </p>
             </div>
           </div>
 
-          <div className="space-y-4 rounded-lg border p-4">
+          <div className="space-y-4 rounded-md border border-border bg-surface p-4">
             <div>
-              <h3 className="font-semibold">صفحة الماركة في جوجل</h3>
+              <h3 className="font-semibold">صفحة العلامة التجارية في جوجل</h3>
               <p className="text-sm text-muted-foreground">
-                اتركهم فاضيين ليتولّد العنوان والوصف تلقائيًا.
+                اترك الحقلين فارغين ليُنشأ العنوان والوصف تلقائيًا.
               </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="seoTitle">عنوان SEO</Label>
               <Input id="seoTitle" dir="rtl" maxLength={255} {...register("seoTitle")} />
               <p className={`text-xs ${(watch("seoTitle") ?? "").length > 60 ? "text-destructive" : "text-muted-foreground"}`}>
-                {(watch("seoTitle") ?? "").length} / 60 حرف
+                {formatNumber((watch("seoTitle") ?? "").length)} / {formatNumber(60)} حرف
               </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="seoDescription">وصف SEO</Label>
               <Textarea id="seoDescription" dir="rtl" rows={2} maxLength={500} {...register("seoDescription")} />
               <p className={`text-xs ${(watch("seoDescription") ?? "").length > 160 ? "text-destructive" : "text-muted-foreground"}`}>
-                {(watch("seoDescription") ?? "").length} / 160 حرف
+                {formatNumber((watch("seoDescription") ?? "").length)} / {formatNumber(160)} حرف
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
@@ -247,17 +241,20 @@ export function BrandForm({ brand }: Props) {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="country">بلد المنشأ (بالإنجليزية)</Label>
-                <Input id="country" dir="ltr" placeholder="Italy" {...register("country")} />
+                <Input id="country" dir="ltr" placeholder="Italy" aria-describedby="country-hint" {...register("country")} />
+                <p id="country-hint" className="text-xs text-muted-foreground">
+                  يُكتب بالإنجليزية (مثل Italy) ويظهر للعملاء بالعربية «إيطاليا».
+                </p>
               </div>
             </div>
           </div>
 
           <div className="space-y-2">
             <Label>الشعار</Label>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               {logoPreview ? (
                 <div className="relative">
-                  <div className="relative h-32 w-32 rounded-lg overflow-hidden border-2 border-primary/20 bg-white">
+                  <div className="relative h-32 w-32 rounded-lg overflow-hidden border-2 border-border bg-card">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={logoPreview}
@@ -269,8 +266,9 @@ export function BrandForm({ brand }: Props) {
                     type="button"
                     variant="destructive"
                     size="icon"
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                    className="absolute -top-2 -end-2 size-6 rounded-full"
                     onClick={removeLogo}
+                    aria-label="حذف الشعار"
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -280,7 +278,7 @@ export function BrandForm({ brand }: Props) {
                   <Upload className="h-8 w-8 text-muted-foreground/50" />
                 </div>
               )}
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <Input
                   type="file"
                   accept="image/*"
@@ -327,7 +325,7 @@ export function BrandForm({ brand }: Props) {
 
           <div className="flex gap-2">
             <Button type="submit" disabled={busy}>
-              {busy ? <ButtonLoading /> : <Save className="me-2 h-4 w-4" />}
+              {busy ? <ButtonLoading /> : <Save aria-hidden="true" />}
               {busy
                 ? isEdit
                   ? "جارٍ الحفظ..."
@@ -341,7 +339,6 @@ export function BrandForm({ brand }: Props) {
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </Section>
   );
 }

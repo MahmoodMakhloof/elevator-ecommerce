@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MessageCircle, PowerOff, RefreshCw } from "lucide-react";
+import { PowerOff } from "lucide-react";
 import { apiClient, type WhatsAppConfig, type WhatsAppStatus } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { PageHeader, LoadingState, ErrorState } from "@/components/admin";
 import { ConnectionCard } from "./ConnectionCard";
 import { ControlsCard } from "./ControlsCard";
 import { Inbox } from "./Inbox";
@@ -39,24 +39,18 @@ export default function WhatsAppPage() {
     setStatus((s) => (s ? { ...s, config } : s));
 
   const header = (
-    <div>
-      <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight md:text-4xl">
-        <MessageCircle className="h-8 w-8 text-green-600" />
-        واتساب
-      </h1>
-      <p className="mt-2 text-base text-muted-foreground md:text-lg">
-        ربط رقم مونترا، والتحكم في البوت والإشعارات، والرد على محادثات العملاء والموردين.
-      </p>
-    </div>
+    <PageHeader
+      title="واتساب"
+      description="ربط رقم مونترا، والتحكم في البوت والإشعارات، والرد على محادثات العملاء والموردين"
+      className="mb-0"
+    />
   );
 
   if (loading) {
     return (
       <div className="space-y-6">
         {header}
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
+        <LoadingState variant="cards" />
       </div>
     );
   }
@@ -65,21 +59,14 @@ export default function WhatsAppPage() {
     return (
       <div className="space-y-6">
         {header}
-        <Card className="border-2">
-          <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-            <p className="text-muted-foreground">{loadError ?? "تعذّر تحميل حالة واتساب"}</p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setLoading(true);
-                void loadStatus(true);
-              }}
-            >
-              <RefreshCw className="h-4 w-4" />
-              إعادة المحاولة
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorState
+          title="تعذّر تحميل حالة واتساب"
+          description={loadError ?? undefined}
+          onRetry={() => {
+            setLoading(true);
+            void loadStatus(true);
+          }}
+        />
       </div>
     );
   }
@@ -88,18 +75,18 @@ export default function WhatsAppPage() {
     return (
       <div className="space-y-6">
         {header}
-        <Card className="border-2 shadow-lg">
+        <Card>
           <CardContent className="flex items-start gap-4 p-6">
             <PowerOff className="mt-1 h-6 w-6 shrink-0 text-muted-foreground" />
             <div className="space-y-2">
               <p className="text-lg font-semibold">خدمة واتساب متوقفة على السيرفر</p>
               <p className="text-sm text-muted-foreground">
-                القناة مقفولة من إعدادات السيرفر نفسه، فمفيش ربط رقم ولا بوت ولا إشعارات دلوقتي. علشان
-                تتفعّل، لازم فريق التشغيل يضبط المتغير{" "}
+                القناة مغلقة من إعدادات السيرفر نفسه، فلا يوجد ربط رقم ولا بوت ولا إشعارات حاليًا. لتفعيلها
+                يجب أن يضبط فريق التشغيل المتغير{" "}
                 <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs" dir="ltr">
                   WHATSAPP_ENABLED=true
                 </code>{" "}
-                ويشغّل خدمة واتساب ويعيد تشغيل الـ backend.
+                ويشغّل خدمة واتساب ثم يعيد تشغيل الخادم.
               </p>
             </div>
           </CardContent>

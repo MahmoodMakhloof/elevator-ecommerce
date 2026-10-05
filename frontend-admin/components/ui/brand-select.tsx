@@ -70,7 +70,7 @@ export function BrandSelect({
         onValueChange(val, brands.find((b) => b.id === val) ?? null);
       }}
     >
-      <SelectTrigger>
+      <SelectTrigger className="w-full">
         <SelectValue placeholder={loading ? "جارٍ تحميل العلامات التجارية..." : placeholder} />
       </SelectTrigger>
       <SelectContent>

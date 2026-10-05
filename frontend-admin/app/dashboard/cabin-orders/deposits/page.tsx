@@ -1,15 +1,26 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { apiClient } from "@/lib/api/client";
-import type { CabinOrder, DepositEscrowSummary } from "@/lib/types/index";
+import { ArrowDownToLine, Ban, Factory, HandCoins, Inbox, Landmark, Undo2, Wallet } from "lucide-react";
 
-const QUEUES: Array<{ key: "RECEIPT_SUBMITTED" | "CONFIRMED"; title: string; hint: string }> = [
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import { ESCROW_ORDER_TONES } from "@/lib/cabin-orders";
+import type { CabinOrder, DepositEscrowSummary } from "@/lib/types/index";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin";
+
+type QueueKey = "RECEIPT_SUBMITTED" | "CONFIRMED";
+
+const QUEUES: Array<{ key: QueueKey; title: string; hint: string }> = [
   {
     key: "RECEIPT_SUBMITTED",
     title: "بانتظار مراجعة الإيصال",
@@ -22,132 +33,147 @@ const QUEUES: Array<{ key: "RECEIPT_SUBMITTED" | "CONFIRMED"; title: string; hin
   },
 ];
 
-function fmt(n: number | undefined, cur = "EGP") {
-  return `${(n ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)}`;
+function DepositQueue({ queue }: { queue: (typeof QUEUES)[number] }) {
+  const { data, error, loading, reload } = useAsync(
+    async () => ((await apiClient.getCabinDeposits(queue.key)) as CabinOrder[] | null) ?? [],
+    [queue.key],
+  );
+  const items = data ?? [];
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby={`queue-${queue.key}`}>
+      <div>
+        <h2 id={`queue-${queue.key}`} className="text-lg font-semibold text-foreground">
+          {queue.title}
+          {data ? (
+            <span className="numeric ms-2 text-sm font-normal text-muted-foreground">({formatNumber(items.length)})</span>
+          ) : null}
+        </h2>
+        <p className="text-sm text-muted-foreground">{queue.hint}</p>
+      </div>
+      {loading && !data ? (
+        <LoadingState variant="table" count={2} />
+      ) : error && !data ? (
+        <ErrorState compact error={error} onRetry={reload} />
+      ) : (
+        <ResponsiveTable
+          data={items}
+          getRowKey={(o) => o.id}
+          rowHref={(o) => `/dashboard/cabin-orders/${o.id}`}
+          empty={<EmptyState compact icon={<Inbox />} title="لا توجد طلبات في هذه القائمة" description="ستظهر الطلبات هنا عند وصولها لهذه المرحلة." />}
+          columns={[
+            {
+              key: "number",
+              header: "رقم الطلب",
+              cell: (o) => (
+                <bdi dir="ltr" className="block max-w-[10rem] break-all font-mono text-xs">
+                  {o.orderNumber}
+                </bdi>
+              ),
+              mobile: "title",
+            },
+            {
+              key: "parties",
+              header: "المصنع / العميل",
+              cell: (o) => (
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium text-foreground">{o.manufacturer?.companyName ?? "—"}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {o.user?.name ?? "—"}
+                    {o.user?.phone ? (
+                      <>
+                        {" · "}
+                        <bdi dir="ltr">{o.user.phone}</bdi>
+                      </>
+                    ) : null}
+                  </span>
+                </span>
+              ),
+              mobile: "subtitle",
+            },
+            ...(queue.key === "CONFIRMED"
+              ? [
+                  {
+                    key: "status",
+                    header: "حالة الطلب",
+                    cell: (o: CabinOrder) => (
+                      <StatusBadge status={o.status} tone={ESCROW_ORDER_TONES[o.status] ?? "neutral"} />
+                    ),
+                    mobile: "badge" as const,
+                  },
+                ]
+              : []),
+            {
+              key: "deposit",
+              header: "العربون",
+              cell: (o) => (
+                <span className="whitespace-nowrap">
+                  <Money amount={o.depositAmount} className="font-semibold" />
+                  {o.depositPercent != null ? (
+                    <span className="numeric ms-1 text-xs text-muted-foreground">
+                      ({formatNumber(Math.round((o.depositPercent ?? 0) * 100))}٪)
+                    </span>
+                  ) : null}
+                </span>
+              ),
+              className: "text-end",
+            },
+          ]}
+        />
+      )}
+    </section>
+  );
 }
 
 export default function CabinDepositsQueuePage() {
-  const [summary, setSummary] = useState<DepositEscrowSummary | null>(null);
-  const [queues, setQueues] = useState<Record<string, CabinOrder[] | null>>({
-    RECEIPT_SUBMITTED: null,
-    CONFIRMED: null,
-  });
-
-  const load = useCallback(() => {
-    apiClient
-      .getDepositEscrowSummary()
-      .then((d: DepositEscrowSummary) => setSummary(d))
-      .catch(() => setSummary(null));
-    QUEUES.forEach((q) => {
-      apiClient
-        .getCabinDeposits(q.key)
-        .then((d: CabinOrder[]) => setQueues((prev) => ({ ...prev, [q.key]: d })))
-        .catch(() => setQueues((prev) => ({ ...prev, [q.key]: [] })));
-    });
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const stats: Array<{ label: string; value: string; accent?: string }> = [
-    { label: "عرابين محفوظة حالياً", value: `${summary?.heldCount ?? 0}`, accent: "text-primary" },
-    { label: "إجمالي المحفوظ", value: fmt(summary?.heldTotal) },
-    { label: "إجمالي المستلم", value: fmt(summary?.receivedTotal) },
-    { label: "المُسوّى للمصنّعين", value: fmt(summary?.settledTotal) },
-    { label: "عمولة محصّلة", value: fmt(summary?.duesCollectedTotal), accent: "text-emerald-600" },
-    { label: "مردود للعملاء", value: fmt(summary?.refundedTotal) },
-    { label: "عرابين مُصادرة", value: fmt(summary?.forfeitedTotal) },
-  ];
+  const { data: summary, error, loading, reload } = useAsync(
+    () => apiClient.getDepositEscrowSummary() as Promise<DepositEscrowSummary>,
+    [],
+  );
+  const busy = loading && !summary;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Wallet className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">طلبات العربون</h1>
-        </div>
-        <Link
-          href="/dashboard/cabin-orders"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> كل طلبات الكبائن
-        </Link>
-      </div>
+    <div>
+      <PageHeader
+        title="عربون الكبائن"
+        description="العرابين المحفوظة لدى المنصة: مراجعة الإيصالات ومتابعة التسوية مع المصانع"
+        backHref="/dashboard/cabin-orders"
+        backLabel="طلبات الكبائن"
+      />
 
-      {/* Escrow summary stat cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-        {stats.map((s) => (
-          <Card key={s.label} className="p-3">
-            <p className="text-[11px] text-muted-foreground">{s.label}</p>
-            <p className={`mt-1 text-base font-bold ${s.accent ?? ""}`}>{s.value}</p>
-          </Card>
+      {error && !summary ? (
+        <ErrorState compact error={error} onRetry={reload} className="mb-6" />
+      ) : (
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="عرابين محفوظة حاليًا"
+            value={formatNumber(summary?.heldCount ?? 0)}
+            icon={<Wallet />}
+            tone="primary"
+            emphasis
+            loading={busy}
+          />
+          <StatCard label="إجمالي المحفوظ" value={<Money amount={summary?.heldTotal} />} icon={<Landmark />} loading={busy} />
+          <StatCard label="إجمالي المستلم" value={<Money amount={summary?.receivedTotal} />} icon={<ArrowDownToLine />} loading={busy} />
+          <StatCard label="المُسوّى للمصانع" value={<Money amount={summary?.settledTotal} />} icon={<Factory />} loading={busy} />
+          <StatCard
+            label="عمولة محصّلة"
+            value={<Money amount={summary?.duesCollectedTotal} />}
+            icon={<HandCoins />}
+            tone="success"
+            emphasis
+            loading={busy}
+          />
+          <StatCard label="مردود للعملاء" value={<Money amount={summary?.refundedTotal} />} icon={<Undo2 />} loading={busy} />
+          <StatCard label="عرابين مُصادرة" value={<Money amount={summary?.forfeitedTotal} />} icon={<Ban />} loading={busy} />
+        </div>
+      )}
+
+      <div className="flex flex-col gap-6">
+        {QUEUES.map((q) => (
+          <DepositQueue key={q.key} queue={q} />
         ))}
       </div>
-
-      {/* Queues */}
-      {QUEUES.map((q) => {
-        const items = queues[q.key];
-        return (
-          <div key={q.key} className="space-y-3">
-            <div>
-              <h2 className="text-lg font-semibold">
-                {q.title}
-                {items && (
-                  <span className="ms-2 text-sm font-normal text-muted-foreground">({items.length})</span>
-                )}
-              </h2>
-              <p className="text-xs text-muted-foreground">{q.hint}</p>
-            </div>
-
-            {!items && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
-            {items && items.length === 0 && (
-              <Card className="p-6 text-center text-sm text-muted-foreground">لا يوجد طلبات في هذا الطابور.</Card>
-            )}
-
-            <div className="space-y-2">
-              {items?.map((o) => (
-                <Link key={o.id} href={`/dashboard/cabin-orders/${o.id}`}>
-                  <Card className="flex flex-wrap items-center justify-between gap-3 p-4 transition-shadow hover:shadow-md">
-                    <div>
-                      <p className="font-mono text-sm font-semibold">{o.orderNumber}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {o.manufacturer?.companyName} → {o.user?.name}
-                        {o.user?.phone ? ` · ${o.user.phone}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm font-semibold">
-                        عربون {o.depositAmount?.toLocaleString("ar-EG")} {arabicLabel(o.currency)}
-                        {o.depositPercent != null && (
-                          <span className="ms-1 text-xs font-normal text-muted-foreground">
-                            ({Math.round((o.depositPercent ?? 0) * 100)}%)
-                          </span>
-                        )}
-                      </span>
-                      {q.key === "CONFIRMED" && (
-                        <Badge
-                          variant="outline"
-                          className={
-                            o.status === "DELIVERED"
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                              : o.status === "CANCELLED"
-                                ? "border-rose-300 bg-rose-50 text-rose-700"
-                                : ""
-                          }
-                        >
-                          {arabicLabel(o.status)}
-                        </Badge>
-                      )}
-                      <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
-                    </div>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

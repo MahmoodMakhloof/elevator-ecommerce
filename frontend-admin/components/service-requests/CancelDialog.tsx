@@ -44,7 +44,7 @@ export function CancelDialog({ requestId, onCancelled }: { requestId: string; on
       setReason("");
       onCancelled();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر إلغاء الطلب"));
+      toast.error(errorMessage(err, "تعذّر إلغاء الطلب"));
     } finally {
       setSaving(false);
     }

@@ -5,26 +5,21 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Item, CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
 import { buildItemUpdatePayload } from "@/lib/items/item-payload";
 import { rowsToSpecs, specsToRows, type SpecRowValue } from "@/lib/items/spec-rows";
 import { SpecsEditor } from "@/components/items/SpecsEditor";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { MainSubCategorySelect } from "@/components/ui/main-sub-category-select";
 import { BrandSelect } from "@/components/ui/brand-select";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, Loader2, Upload, X } from "lucide-react";
+import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
 
 export default function EditItemPage() {
   const router = useRouter();
@@ -32,6 +27,7 @@ export default function EditItemPage() {
   const itemId = params.id as string;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
@@ -62,6 +58,7 @@ export default function EditItemPage() {
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [itemData, categoriesData] = await Promise.all([
         apiClient.getItem(itemId),
@@ -91,10 +88,9 @@ export default function EditItemPage() {
         height: itemData.height ? String(itemData.height) : "",
         weight: itemData.weight ? String(itemData.weight) : "",
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error loading data:", error);
-      toast.error(error?.response?.data?.message || "تعذر تحميل الصنف");
-      router.push("/dashboard/items");
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -109,9 +105,9 @@ export default function EditItemPage() {
         images: [...prev.images, response.url],
       }));
       toast.success("تم رفع الصورة بنجاح");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error uploading image:", error);
-      toast.error(error?.response?.data?.message || "تعذر رفع الصورة");
+      toast.error(`تعذّر رفع الصورة: ${apiErrorText(error)}`);
     } finally {
       setUploading(false);
     }
@@ -144,48 +140,42 @@ export default function EditItemPage() {
 
       toast.success("تم تحديث الصنف بنجاح");
       router.push("/dashboard/items");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error updating item:", error);
-      toast.error(error?.response?.data?.message || "تعذر تحديث الصنف");
+      toast.error(`تعذّر تحديث الصنف: ${apiErrorText(error)}`);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
+  if (loading || loadError || !item) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        <PageHeader title="تعديل الصنف" backHref="/dashboard/items" backLabel="الأصناف" />
+        {loading ? (
+          <LoadingState variant="detail" />
+        ) : (
+          <ErrorState
+            error={loadError}
+            title="تعذّر تحميل الصنف"
+            onRetry={() => void loadData()}
+          />
+        )}
       </div>
     );
   }
 
-  if (!item) {
-    return null;
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/items">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold">تعديل الصنف</h1>
-          <p className="text-muted-foreground mt-1">
-            تحديث بيانات الصنف
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="تعديل الصنف"
+        description="تحديث بيانات الصنف"
+        backHref="/dashboard/items"
+        backLabel="الأصناف"
+      />
 
-      <form onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>بيانات الصنف</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Section title="بيانات الصنف" contentClassName="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">الاسم *</Label>
@@ -216,7 +206,7 @@ export default function EditItemPage() {
               onChange={(categoryId) => setFormData({ ...formData, categoryId })}
             />
 
-            <div className="flex items-center gap-3 rounded-md border p-3">
+            <div className="flex items-center gap-3 rounded-md border border-border p-3">
               <Switch
                 checked={formData.isActive}
                 onCheckedChange={(isActive) =>
@@ -226,7 +216,7 @@ export default function EditItemPage() {
               <div>
                 <Label>ظاهر في المتجر</Label>
                 <p className="text-xs text-muted-foreground">
-                  إخفاء المنتج يزيله من الكتالوج والبحث وخريطة الموقع. تظل الطلبات وعروض الموردين الحالية محفوظة.
+                  إخفاء الصنف يزيله من الكتالوج والبحث وخريطة الموقع. تظل الطلبات وعروض الموردين الحالية محفوظة.
                 </p>
               </div>
             </div>
@@ -280,11 +270,11 @@ export default function EditItemPage() {
               />
             </div>
 
-            <div className="space-y-4 rounded-lg border p-4">
+            <div className="space-y-4 rounded-md border border-border bg-surface p-4">
               <div>
                 <h3 className="font-semibold">الظهور في جوجل</h3>
                 <p className="text-sm text-muted-foreground">
-                  اتركهم فاضيين ليتولّد العنوان والوصف تلقائيًا من اسم المنتج.
+                  اترك الحقلين فارغين ليُنشأ العنوان والوصف تلقائيًا من اسم الصنف.
                 </p>
               </div>
               <div className="space-y-2">
@@ -296,7 +286,7 @@ export default function EditItemPage() {
                   onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
                 />
                 <p className={`text-xs ${formData.seoTitle.length > 60 ? "text-destructive" : "text-muted-foreground"}`}>
-                  {formData.seoTitle.length} / 60 حرف — جوجل يقص ما بعد 60 تقريبًا
+                  {formatNumber(formData.seoTitle.length)} / {formatNumber(60)} حرف؛ يقتطع جوجل ما بعد {formatNumber(60)} حرفًا تقريبًا
                 </p>
               </div>
               <div className="space-y-2">
@@ -309,14 +299,14 @@ export default function EditItemPage() {
                   onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
                 />
                 <p className={`text-xs ${formData.seoDescription.length > 160 ? "text-destructive" : "text-muted-foreground"}`}>
-                  {formData.seoDescription.length} / 160 حرف
+                  {formatNumber(formData.seoDescription.length)} / {formatNumber(160)} حرف
                 </p>
               </div>
             </div>
 
             <SpecsEditor rows={specRows} onChange={setSpecRows} />
 
-            <div className="border-t pt-4">
+            <div className="border-t border-border pt-4">
               <h3 className="text-lg font-semibold mb-4">أبعاد الشحن والوزن</h3>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-2">
@@ -382,27 +372,30 @@ export default function EditItemPage() {
               <div className="flex flex-wrap gap-4">
                 {formData.images.map((url, index) => (
                   <div key={index} className="relative group">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={url}
                       alt={`الصورة ${index + 1}`}
-                      className="w-24 h-24 object-cover rounded border"
+                      className="size-24 rounded border border-border object-cover"
                     />
                     <Button
                       type="button"
                       variant="destructive"
                       size="icon"
-                      className="absolute -top-2 -right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute -top-2 -end-2 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                       onClick={() => removeImage(index)}
+                      aria-label={`حذف الصورة ${index + 1}`}
                     >
                       <X className="h-3 w-3" />
                     </Button>
                   </div>
                 ))}
-                <label className="flex items-center justify-center w-24 h-24 border-2 border-dashed rounded cursor-pointer hover:bg-muted transition-colors">
+                <label className="flex size-24 cursor-pointer items-center justify-center rounded border-2 border-dashed border-border transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+                  <span className="sr-only">إضافة صورة</span>
                   <input
                     type="file"
                     accept="image/*"
-                    className="hidden"
+                    className="sr-only"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) handleImageUpload(file);
@@ -417,8 +410,7 @@ export default function EditItemPage() {
                 </label>
               </div>
             </div>
-          </CardContent>
-        </Card>
+        </Section>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>

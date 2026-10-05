@@ -1,160 +1,183 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { apiClient } from "@/lib/api/client";
-import { Loader2, TrendingUp, ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { useEffect, type ReactNode } from "react";
 import { toast } from "react-hot-toast";
+import {
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  Percent,
+  RotateCcw,
+  Store,
+} from "lucide-react";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Section,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin";
+
+type Row = { key: string; label: ReactNode; count: number };
+
+/** Label + count with a proportional bar (token colours only). */
+function BarList({ rows }: { rows: Row[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  return (
+    <ul className="flex flex-col gap-3">
+      {rows.map((r) => (
+        <li key={r.key} className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate">{r.label}</span>
+            <span className="numeric shrink-0 font-semibold">
+              {formatNumber(r.count)}
+            </span>
+          </div>
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+            aria-hidden="true"
+          >
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${(r.count / max) * 100}%` }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function ReturnsAnalyticsPage() {
-  const [analytics, setAnalytics] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Analytics = any;
+  const { data: analytics, error, loading, reload } = useAsync<Analytics>(
+    () => apiClient.getReturnsAnalytics({ days: 30 }),
+    [],
+  );
 
   useEffect(() => {
-    const fetchAnalytics = async () => {
-      try {
-        setLoading(true);
-        const data = await apiClient.getReturnsAnalytics({ days: 30 });
-        setAnalytics(data);
-      } catch (error) {
-        console.error("Error fetching analytics:", error);
-        toast.error("فشل تحميل الإحصائيات");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAnalytics();
-  }, []);
+    if (error) toast.error("تعذّر تحميل الإحصائيات");
+  }, [error]);
 
-  if (loading) {
+  const header = (
+    <PageHeader
+      title="تحليلات المرتجعات"
+      description="تحليل شامل لطلبات المرتجعات خلال آخر ٣٠ يومًا"
+      backHref="/dashboard/returns"
+      backLabel="المرتجعات"
+    />
+  );
+
+  if (loading && !analytics) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div>
+        {header}
+        <LoadingState variant="cards" count={4} />
       </div>
     );
   }
 
-  if (!analytics) return null;
+  if (!analytics) {
+    return (
+      <div>
+        {header}
+        <ErrorState error={error} onRetry={reload} />
+      </div>
+    );
+  }
 
   const { overview, byStatus, byTrader, commonReasons } = analytics;
+  const statusRows: Row[] = Object.entries(
+    (byStatus ?? {}) as Record<string, number>,
+  ).map(([status, count]) => ({
+    key: status,
+    label: <StatusBadge status={status} />,
+    count: Number(count) || 0,
+  }));
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">إحصائيات المرتجعات</h1>
-          <p className="text-muted-foreground mt-2">تحليل شامل لطلبات المرتجعات</p>
+    <div>
+      {header}
+      <div className="flex flex-col gap-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="إجمالي المرتجعات"
+            value={formatNumber(overview?.totalReturns)}
+            icon={<RotateCcw />}
+          />
+          <StatCard
+            label="قيد المراجعة"
+            value={formatNumber(overview?.underReview)}
+            icon={<Clock />}
+            tone="warning"
+            emphasis
+          />
+          <StatCard
+            label="موافق عليها"
+            value={formatNumber(overview?.approved)}
+            icon={<CheckCircle2 />}
+            tone="success"
+            emphasis
+          />
+          <StatCard
+            label="معدل الموافقة"
+            value={`${formatNumber(overview?.approvalRate)}٪`}
+            icon={<Percent />}
+            tone="info"
+          />
         </div>
-        <Button variant="outline" asChild>
-          <Link href="/dashboard/returns">
-            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
-            العودة للمرتجعات
-          </Link>
-        </Button>
+
+        <Section title="توزيع المرتجعات حسب الحالة" icon={<BarChart3 />}>
+          {statusRows.length > 0 ? (
+            <BarList rows={statusRows} />
+          ) : (
+            <EmptyState
+              compact
+              icon={<BarChart3 />}
+              title="لا توجد مرتجعات في هذه الفترة"
+            />
+          )}
+        </Section>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          {byTrader && byTrader.length > 0 ? (
+            <Section title="المرتجعات حسب المورد" icon={<Store />}>
+              <BarList
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                rows={byTrader.slice(0, 10).map((t: any) => ({
+                  key: String(t.traderId),
+                  label: t.traderName,
+                  count: Number(t.count) || 0,
+                }))}
+              />
+            </Section>
+          ) : null}
+
+          {commonReasons && commonReasons.length > 0 ? (
+            <Section
+              title="أسباب المرتجعات الأكثر شيوعًا"
+              icon={<MessageSquare />}
+            >
+              <BarList
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                rows={commonReasons.map((r: any, index: number) => ({
+                  key: String(index),
+                  label: r.reason,
+                  count: Number(r.count) || 0,
+                }))}
+              />
+            </Section>
+          ) : null}
+        </div>
       </div>
-
-      {/* Overview Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              إجمالي المرتجعات
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{overview.totalReturns}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              قيد المراجعة
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-500">{overview.underReview}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              موافق عليها
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-500">{overview.approved}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              معدل الموافقة
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{overview.approvalRate}%</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* By Status */}
-      <Card>
-        <CardHeader>
-          <CardTitle>توزيع المرتجعات حسب الحالة</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            {Object.entries(byStatus).map(([status, count]: [string, any]) => (
-              <div key={arabicLabel(status)} className="flex items-center justify-between">
-                <span className="text-sm">{arabicLabel(status)}</span>
-                <span className="font-medium">{count}</span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* By Trader */}
-      {byTrader && byTrader.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>المرتجعات حسب المورد</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {byTrader.slice(0, 10).map((trader: any) => (
-                <div key={trader.traderId} className="flex items-center justify-between">
-                  <span className="text-sm">{trader.traderName}</span>
-                  <span className="font-medium">{trader.count}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Common Reasons */}
-      {commonReasons && commonReasons.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>أسباب المرتجعات الأكثر شيوعاً</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {commonReasons.map((reason: any, index: number) => (
-                <div key={index} className="flex items-center justify-between">
-                  <span className="text-sm line-clamp-1">{reason.reason}</span>
-                  <span className="font-medium">{reason.count}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
-

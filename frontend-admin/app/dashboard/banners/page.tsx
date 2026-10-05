@@ -1,196 +1,250 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Banner } from "@/lib/types";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Loader2, Image as ImageIcon, Plus, Edit, Trash2, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Image as ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
+import { Banner } from "@/lib/types";
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { fullImageUrl } from "@/lib/content";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
+
+/** Display order first; banners without one fall back to newest first. */
+function sortBanners(list: Banner[]): Banner[] {
+  return [...list].sort((a, b) => {
+    if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+  });
+}
+
+function BannerThumb({ banner }: { banner: Banner }) {
+  const [failed, setFailed] = useState(false);
+  const src = fullImageUrl(banner.image);
+  return (
+    <span className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted">
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        <ImageIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
 export default function BannersPage() {
-  const [banners, setBanners] = useState<Banner[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { confirm, confirmDialog } = useConfirm();
+  const { data, error, loading, refreshing, reload } = useAsync(
+    async () => sortBanners(((await apiClient.getBanners()) as Banner[] | null) ?? []),
+    [],
+  );
+  const banners = useMemo(() => data ?? [], [data]);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
+  // A failed reload (after a toggle or delete) keeps the previous rows; say so.
   useEffect(() => {
-    loadBanners();
-  }, []);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
-  const loadBanners = async () => {
-    setLoading(true);
+  const rowsDisabled = refreshing || busyId !== null;
+
+  const handleDelete = async (banner: Banner) => {
+    const { confirmed } = await confirm({
+      title: "حذف البانر؟",
+      description: `سيُحذف البانر «${banner.title}» من الصفحة الرئيسية. لن تتمكن من التراجع عن هذا الإجراء.`,
+      confirmLabel: "حذف",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+
+    setBusyId(banner.id);
     try {
-      const data = await apiClient.getBanners();
-      // Sort by order if available, otherwise by createdAt
-      const sorted = (data || []).sort((a: Banner, b: Banner) => {
-        if (a.order !== undefined && b.order !== undefined) {
-          return a.order - b.order;
-        }
-        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-      });
-      setBanners(sorted);
-    } catch (error) {
-      console.error("Error loading banners:", error);
-      toast.error("تعذر تحميل البانرات");
+      await apiClient.deleteBanner(banner.id);
+      toast.success("تم حذف البانر");
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر حذف البانر: ${apiErrorText(e)}`);
     } finally {
-      setLoading(false);
+      setBusyId(null);
     }
   };
 
-  const handleDelete = async (bannerId: string, bannerTitle: string) => {
-    if (!confirm(`هل أنت متأكد من حذف «${bannerTitle}»؟`)) {
-      return;
-    }
-
+  const handleToggleStatus = async (banner: Banner) => {
+    setBusyId(banner.id);
     try {
-      await apiClient.deleteBanner(bannerId);
-      toast.success("تم حذف البانر بنجاح");
-      loadBanners();
-    } catch (error) {
-      console.error("Error deleting banner:", error);
-      toast.error("تعذر حذف البانر");
+      await apiClient.updateBanner(banner.id, { isActive: !banner.isActive });
+      toast.success(banner.isActive ? "تم إيقاف البانر" : "تم تفعيل البانر");
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر تحديث البانر: ${apiErrorText(e)}`);
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleToggleStatus = async (bannerId: string, currentStatus: boolean) => {
-    try {
-      await apiClient.updateBanner(bannerId, { isActive: !currentStatus });
-      toast.success(`البانر ${!currentStatus ? "تم تفعيله" : "تم إلغاء تفعيله"} بنجاح`);
-      loadBanners();
-    } catch (error) {
-      console.error("Error updating banner:", error);
-      toast.error("تعذر تحديث البانر");
-    }
-  };
+  const newBannerButton = (label: string, variant: "electric" | "outline") => (
+    <Button asChild variant={variant}>
+      <Link href="/dashboard/banners/new">
+        <Plus aria-hidden="true" />
+        {label}
+      </Link>
+    </Button>
+  );
 
-  const getFullImageUrl = (path: string) => {
-    if (!path) return null;
-    if (path.startsWith("http")) return path;
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-    return apiBaseUrl.replace("/api/v1", "") + path;
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const active = banners.filter((b) => b.isActive).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">البانرات</h1>
-          <p className="text-muted-foreground mt-1">إدارة بانرات الصفحة الرئيسية</p>
-        </div>
-        <Link href="/dashboard/banners/new">
-          <Button>
-            <Plus className="h-4 w-4 me-2" />
-            إضافة بانر
-          </Button>
-        </Link>
-      </div>
+    <div>
+      <PageHeader
+        title="البانرات"
+        description={
+          banners.length > 0
+            ? `${formatNumber(banners.length)} بانر في الصفحة الرئيسية، ${formatNumber(active)} منها نشط`
+            : "إدارة بانرات الصفحة الرئيسية"
+        }
+        actions={newBannerButton("إضافة بانر", "electric")}
+      />
 
-      {banners.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <ImageIcon className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">لا توجد بانرات</p>
-            <Link href="/dashboard/banners/new" className="mt-4">
-              <Button variant="outline">
-                <Plus className="h-4 w-4 me-2" />
-                إنشاء أول بانر
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {banners.map((banner) => {
-            const imageUrl = getFullImageUrl(banner.image);
-            return (
-              <Card key={banner.id} className="overflow-hidden">
-                <div className="relative h-48 w-full bg-muted overflow-hidden">
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={banner.title}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        console.error("Failed to load image:", imageUrl);
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <div className="flex items-center justify-center h-full">
-                      <ImageIcon className="h-12 w-12 text-muted-foreground" />
-                    </div>
-                  )}
-                  <div className="absolute top-2 end-2">
-                    <Badge variant={banner.isActive ? "default" : "secondary"}>
-                      {banner.isActive ? "نشط" : "غير نشط"}
-                    </Badge>
-                  </div>
-                </div>
-                <CardContent className="p-4">
-                  <h3 className="font-semibold text-lg mb-1">{banner.title}</h3>
-                  {banner.titleAr && (
-                    <p className="text-sm text-muted-foreground mb-2">{banner.titleAr}</p>
-                  )}
-                  {banner.description && (
-                    <p className="text-sm text-muted-foreground line-clamp-2 mb-3">
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={banners}
+            getRowKey={(b) => b.id}
+            empty={
+              <EmptyState
+                icon={<ImageIcon />}
+                title="لا توجد بانرات"
+                description="أضف بانرًا ليظهر في أعلى الصفحة الرئيسية للمتجر."
+                action={newBannerButton("إنشاء أول بانر", "outline")}
+              />
+            }
+            columns={[
+              {
+                key: "banner",
+                header: "البانر",
+                mobile: "title",
+                cell: (banner) => (
+                  <span className="flex min-w-0 items-center gap-3">
+                    <BannerThumb banner={banner} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium text-foreground" dir="auto">
+                        {banner.title}
+                      </span>
+                      {banner.titleAr ? (
+                        <span className="truncate text-xs font-normal text-muted-foreground" dir="rtl">
+                          {banner.titleAr}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                mobile: "badge",
+                cell: (banner) => <StatusBadge status={banner.isActive ? "ACTIVE" : "INACTIVE"} />,
+              },
+              {
+                key: "description",
+                header: "الوصف",
+                className: "max-w-[18rem]",
+                cell: (banner) =>
+                  banner.description ? (
+                    <span className="line-clamp-2 text-sm text-muted-foreground" dir="auto">
                       {banner.description}
-                    </p>
-                  )}
-                  {banner.link && (
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+              },
+              {
+                key: "link",
+                header: "رابط الوجهة",
+                className: "max-w-[14rem]",
+                cell: (banner) =>
+                  banner.link ? (
                     <a
                       href={banner.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-primary hover:underline"
+                      className="block truncate rounded-sm text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {banner.link}
+                      <bdi dir="ltr">{banner.link}</bdi>
                     </a>
-                  )}
-                  {banner.order !== undefined && (
-                    <p className="text-xs text-muted-foreground mt-2">الترتيب: {banner.order}</p>
-                  )}
-                  <div className="flex items-center gap-2 mt-4">
-                    <Link href={`/dashboard/banners/${banner.id}/edit`} className="flex-1">
-                      <Button variant="outline" size="sm" className="w-full">
-                        <Edit className="h-4 w-4 me-2" />
-                        تعديل
-                      </Button>
-                    </Link>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleToggleStatus(banner.id, banner.isActive)}
-                    >
-                      {banner.isActive ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+              },
+              {
+                key: "order",
+                header: "الترتيب",
+                cell: (banner) =>
+                  banner.order !== undefined ? (
+                    <span className="numeric">{formatNumber(banner.order)}</span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+              },
+              {
+                key: "actions",
+                header: "الإجراءات",
+                className: "text-end",
+                cell: (banner) => (
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="icon-sm" asChild>
+                      <Link href={`/dashboard/banners/${banner.id}/edit`} aria-label={`تعديل ${banner.title}`}>
+                        <Pencil aria-hidden="true" />
+                      </Link>
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm"
-                      onClick={() => handleDelete(banner.id, banner.title)}
+                      size="icon-sm"
+                      onClick={() => void handleToggleStatus(banner)}
+                      disabled={rowsDisabled}
+                      aria-label={banner.isActive ? `إيقاف ${banner.title}` : `تفعيل ${banner.title}`}
+                      title={banner.isActive ? "إيقاف البانر" : "تفعيل البانر"}
                     >
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      {banner.isActive ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => void handleDelete(banner)}
+                      disabled={rowsDisabled}
+                      aria-label={`حذف ${banner.title}`}
+                      title="حذف البانر"
+                    >
+                      <Trash2 className="text-destructive" aria-hidden="true" />
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                ),
+              },
+            ]}
+          />
         </div>
       )}
+
+      {confirmDialog}
     </div>
   );
 }
-

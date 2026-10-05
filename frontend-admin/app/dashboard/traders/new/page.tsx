@@ -1,26 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { Store } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { apiClient } from "@/lib/api/client";
 import { ButtonLoading } from "@/components/ui/loading";
-import { toast } from "react-hot-toast";
-import { ArrowLeft } from "lucide-react";
+import { apiClient } from "@/lib/api/client";
+import { apiErrorText } from "@/lib/i18n";
+import { PageHeader, Section } from "@/components/admin";
 
 const registerTraderSchema = z.object({
   name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
@@ -42,6 +38,8 @@ export default function NewTraderPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Guards a second Enter press before the disabled state renders.
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -52,220 +50,143 @@ export default function NewTraderPage() {
   });
 
   const onSubmit = async (data: RegisterTraderFormData) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
     setLoading(true);
     try {
       await apiClient.registerTrader(data);
-      toast.success("تم إنشاء التاجر بنجاح!");
+      toast.success("تم إنشاء التاجر بنجاح");
       router.push("/dashboard/traders");
-    } catch (err) {
-      const message =
-        typeof err === "object" && err && "response" in err
-          ? (err as { response?: { data?: { message?: string } } }).response
-              ?.data?.message ?? "تعذر إنشاء التاجر. يرجى المحاولة مرة أخرى."
-          : "تعذر إنشاء التاجر. يرجى المحاولة مرة أخرى.";
+    } catch (e) {
+      const message = `تعذّر إنشاء التاجر: ${apiErrorText(e)}`;
       toast.error(message);
       setError(message);
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/traders">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            إنشاء تاجر جديد
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            تسجيل حساب تاجر جديد
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="تاجر جديد"
+        description="إنشاء حساب مورد يدخل به المالك إلى بوابة الموردين"
+        backHref="/dashboard/traders"
+        backLabel="التجار"
+      />
 
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>بيانات التاجر</CardTitle>
-          <CardDescription>أدخل بيانات حساب التاجر الجديد</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {error && (
-              <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                {error}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="name">الاسم الكامل *</Label>
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="أحمد محمد"
-                  {...register("name")}
-                />
-                {errors.name && (
-                  <p className="text-sm text-destructive">
-                    {errors.name.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">البريد الإلكتروني *</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  {...register("email")}
-                />
-                {errors.email && (
-                  <p className="text-sm text-destructive">
-                    {errors.email.message}
-                  </p>
-                )}
-              </div>
+      <Section
+        title="بيانات التاجر"
+        description="أدخل بيانات حساب التاجر الجديد. حسابات التجار يُنشئها المسؤول فقط."
+        icon={<Store />}
+        className="max-w-3xl"
+      >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {error && (
+            <div role="alert" className="rounded-md bg-destructive-soft p-3 text-sm text-destructive">
+              {error}
             </div>
+          )}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="phone">رقم الهاتف *</Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  placeholder="+201234567890"
-                  {...register("phone")}
-                />
-                {errors.phone && (
-                  <p className="text-sm text-destructive">
-                    {errors.phone.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">كلمة المرور *</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  {...register("password")}
-                />
-                {errors.password && (
-                  <p className="text-sm text-destructive">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="name">الاسم الكامل *</Label>
+              <Input id="name" type="text" placeholder="أحمد محمد" {...register("name")} />
+              {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="companyName">اسم الشركة *</Label>
+              <Label htmlFor="email">البريد الإلكتروني *</Label>
+              <Input id="email" type="email" dir="ltr" placeholder="you@example.com" {...register("email")} />
+              {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phone">رقم الهاتف *</Label>
+              <Input id="phone" type="tel" dir="ltr" placeholder="+201234567890" {...register("phone")} />
+              {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">كلمة المرور *</Label>
               <Input
-                id="companyName"
-                type="text"
-                placeholder="اسم شركتك"
-                {...register("companyName")}
+                id="password"
+                type="password"
+                dir="ltr"
+                autoComplete="new-password"
+                placeholder="••••••••"
+                {...register("password")}
               />
-              {errors.companyName && (
-                <p className="text-sm text-destructive">
-                  {errors.companyName.message}
-                </p>
-              )}
+              {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="companyName">اسم الشركة *</Label>
+            <Input id="companyName" type="text" placeholder="اسم الشركة" {...register("companyName")} />
+            {errors.companyName && <p className="text-sm text-destructive">{errors.companyName.message}</p>}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="description">الوصف</Label>
+            <Textarea id="description" rows={3} placeholder="اكتب نبذة عن النشاط…" {...register("description")} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="commercialRecord">السجل التجاري</Label>
+              <Input
+                id="commercialRecord"
+                type="text"
+                dir="ltr"
+                placeholder="رقم السجل التجاري"
+                {...register("commercialRecord")}
+              />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">الوصف</Label>
-              <Textarea
-                id="description"
-                placeholder="اكتب نبذة عن النشاط..."
-                {...register("description")}
-              />
+              <Label htmlFor="taxId">الرقم الضريبي</Label>
+              <Input id="taxId" type="text" dir="ltr" placeholder="123456789" {...register("taxId")} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="address">العنوان</Label>
+              <Input id="address" type="text" placeholder="عنوان الشارع" {...register("address")} />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="commercialRecord">السجل التجاري</Label>
-                <Input
-                  id="commercialRecord"
-                  type="text"
-                  placeholder="CR123456"
-                  {...register("commercialRecord")}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="taxId">الرقم الضريبي</Label>
-                <Input
-                  id="taxId"
-                  type="text"
-                  placeholder="123456789"
-                  {...register("taxId")}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="city">المدينة</Label>
+              <Input id="city" type="text" placeholder="القاهرة" {...register("city")} />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="space-y-2">
-                <Label htmlFor="address">العنوان</Label>
-                <Input
-                  id="address"
-                  type="text"
-                  placeholder="عنوان الشارع"
-                  {...register("address")}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="city">المدينة</Label>
-                <Input
-                  id="city"
-                  type="text"
-                  placeholder="القاهرة"
-                  {...register("city")}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="governorate">المحافظة</Label>
-                <Input
-                  id="governorate"
-                  type="text"
-                  placeholder="القاهرة"
-                  {...register("governorate")}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="governorate">المحافظة</Label>
+              <Input id="governorate" type="text" placeholder="القاهرة" {...register("governorate")} />
             </div>
+          </div>
 
-            <div className="flex gap-4 pt-4">
-              <Button
-                type="submit"
-                className="shadow-lg hover:shadow-xl transition-all duration-300"
-                disabled={loading}
-                size="lg"
-              >
-                {loading ? <ButtonLoading /> : "إنشاء التاجر"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push("/dashboard/traders")}
-                size="lg"
-              >
-                إلغاء
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          <p className="text-sm text-muted-foreground">
+            مصانع الكبائن تُنشأ من صفحة{" "}
+            <Link href="/dashboard/cabin-manufacturers/new" className="font-medium text-primary hover:underline">
+              مصانع الكبائن
+            </Link>
+            ؛ وكلاهما يعمل من بوابة الموردين نفسها.
+          </p>
+
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/traders">إلغاء</Link>
+            </Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? <ButtonLoading /> : "إنشاء التاجر"}
+            </Button>
+          </div>
+        </form>
+      </Section>
     </div>
   );
 }
-

@@ -154,12 +154,18 @@ export function ConnectionCard({ status, onStatus }: Props) {
 
         {linking && (
           <div className="grid items-center gap-6 rounded-lg border p-4 md:grid-cols-[auto_1fr]">
-            <div className="flex h-64 w-64 items-center justify-center justify-self-center rounded-lg border bg-white p-2">
+            <div
+              className={cn(
+                "flex h-64 w-64 items-center justify-center justify-self-center rounded-lg border border-border p-2",
+                // The code must sit on white to scan in dark mode; the loading text stays on the card.
+                qr ? "bg-qr-surface" : "bg-card",
+              )}
+            >
               {qr ? (
                 // eslint-disable-next-line @next/next/no-img-element -- base64 data URL, nothing for next/image to optimise
                 <img src={qr} alt="كود QR لربط واتساب" className="h-full w-full object-contain" />
               ) : (
-                <div className="flex flex-col items-center gap-2 text-sm text-neutral-500">
+                <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-6 w-6 animate-spin" />
                   {session.status === "STARTING" ? "جارٍ تجهيز الكود…" : "جارٍ تحميل الكود…"}
                 </div>
@@ -186,8 +192,8 @@ export function ConnectionCard({ status, onStatus }: Props) {
           </div>
         )}
 
-        <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
+        <div className="flex gap-3 rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm text-foreground">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <ul className="list-disc space-y-1 ps-4">
             <li>استخدم رقم مخصّص للخدمة دي، مش الرقم الأساسي للشركة.</li>
             <li>خلّي الموبايل متصل بالإنترنت ومشحون طول الوقت.</li>

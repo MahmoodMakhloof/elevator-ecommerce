@@ -1,21 +1,56 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { apiClient } from "@/lib/api/client";
-import {
-  Users,
-  Package,
-  ShoppingBag,
-  Loader2,
-  TrendingUp,
-  FolderTree,
-  Target,
-} from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "react-hot-toast";
+import * as React from "react";
 import Link from "next/link";
+import {
+  BadgePercent,
+  BarChart3,
+  ChevronLeft,
+  CircleCheckBig,
+  ClipboardList,
+  FolderTree,
+  HandCoins,
+  LifeBuoy,
+  Package,
+  PackagePlus,
+  Receipt,
+  RotateCcw,
+  ShoppingBag,
+  Store,
+  TrendingUp,
+  Users,
+  Wallet,
+  Wrench,
+} from "lucide-react";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
+import {
+  NEEDS_ACTION_SOURCES,
+  buildNeedsAction,
+  countOf,
+  countOpenTickets,
+  countSubmittedDeposits,
+  type NeedsActionKey,
+} from "@/lib/dashboard/needs-action";
+import type { Order } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin";
 
 type AdminStats = {
   users: number;
@@ -34,240 +69,303 @@ type AdminStats = {
   };
 };
 
+const RECENT_ORDERS = 8;
+
+/** Fetches one count per needs-action source. Keyed so the order always follows NEEDS_ACTION_SOURCES. */
+const NEEDS_ACTION_LOADERS: Record<NeedsActionKey, () => Promise<number>> = {
+  pendingReview: async () => countOf(await apiClient.getPendingReviewListings()),
+  itemRequests: async () => countOf(await apiClient.getItemRequests("PENDING")),
+  returns: async () => countOf(await apiClient.getAdminReturns({ status: "REQUESTED", limit: 1 })),
+  orderDeposits: async () => countSubmittedDeposits(await apiClient.getOrderDeposits()),
+  cabinDeposits: async () => countOf(await apiClient.getCabinDeposits("RECEIPT_SUBMITTED")),
+  supportTickets: async () => countOpenTickets(await apiClient.getSupportTickets()),
+  serviceRequests: async () => countOf(await apiClient.getServiceRequestActionCount()),
+};
+
+const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
+  pendingReview: <BadgePercent />,
+  itemRequests: <PackagePlus />,
+  returns: <RotateCcw />,
+  orderDeposits: <Wallet />,
+  cabinDeposits: <Receipt />,
+  supportTickets: <LifeBuoy />,
+  serviceRequests: <Wrench />,
+};
+
+const SHORTCUTS = [
+  { label: "إدارة التجار", href: "/dashboard/traders", icon: <Users /> },
+  { label: "إدارة الأصناف", href: "/dashboard/items", icon: <Package /> },
+  { label: "إدارة التصنيفات", href: "/dashboard/categories", icon: <FolderTree /> },
+  { label: "عرض التحليلات", href: "/dashboard/analytics", icon: <BarChart3 /> },
+];
+
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const stats = useAsync(() => apiClient.getAdminStats() as Promise<AdminStats>, []);
 
-  useEffect(() => {
-    loadStats();
-  }, []);
+  const needsAction = useAsync(
+    async () =>
+      buildNeedsAction(
+        await Promise.allSettled(NEEDS_ACTION_SOURCES.map((source) => NEEDS_ACTION_LOADERS[source.key]())),
+      ),
+    [],
+  );
 
-  const loadStats = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getAdminStats();
-      setStats(data);
-    } catch (error) {
-      console.error("Error loading admin stats:", error);
-      toast.error("تعذر تحميل بيانات لوحة التحكم");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <div>
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-6 w-96 mt-2" />
-        </div>
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="border-2">
-              <CardHeader className="pb-2">
-                <Skeleton className="h-4 w-24" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-9 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const orders = useAsync(() => apiClient.getOrders() as Promise<Order[]>, []);
+  const recentOrders = React.useMemo(
+    () =>
+      [...(orders.data ?? [])]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, RECENT_ORDERS),
+    [orders.data],
+  );
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-          لوحة تحكم الإدارة
-        </h1>
-        <p className="text-muted-foreground text-base md:text-lg mt-2">
-          نظرة عامة وإحصاءات المنصة
+    <div className="flex flex-col gap-6">
+      <PageHeader title="لوحة التحكم" description="نظرة عامة على أداء المنصة وما يحتاج إلى إجراء" className="mb-0 md:mb-0" />
+
+      {/* KPI row */}
+      {stats.loading && !stats.data ? (
+        <LoadingState variant="cards" count={7} />
+      ) : stats.error ? (
+        <ErrorState error={stats.error} onRetry={stats.reload} />
+      ) : stats.data ? (
+        <KpiGrid stats={stats.data} />
+      ) : null}
+
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        {/* Recent orders */}
+        <Section
+          className="lg:col-span-2"
+          title="أحدث الطلبات"
+          icon={<ShoppingBag />}
+          flush
+          actions={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/orders">
+                عرض كل الطلبات
+                <ChevronLeft className="ltr:rotate-180" aria-hidden="true" />
+              </Link>
+            </Button>
+          }
+        >
+          {orders.loading && !orders.data ? (
+            <div className="p-4 sm:p-5">
+              <LoadingState variant="list" count={4} />
+            </div>
+          ) : orders.error ? (
+            <div className="p-4 sm:p-5">
+              <ErrorState compact error={orders.error} onRetry={orders.reload} />
+            </div>
+          ) : (
+            <ResponsiveTable
+              // The table sits inside the section card: drop its own frame.
+              className="[&>div:first-child]:rounded-none [&>div:first-child]:border-0 [&>div:first-child]:shadow-none [&>ul]:p-4"
+              data={recentOrders}
+              getRowKey={(o) => o.id}
+              rowHref={(o) => `/dashboard/orders/${o.id}`}
+              empty={
+                <div className="p-4 sm:p-5">
+                  <EmptyState
+                    compact
+                    icon={<ShoppingBag />}
+                    title="لا توجد طلبات بعد"
+                    description="ستظهر أحدث طلبات الأصناف هنا فور وصولها."
+                  />
+                </div>
+              }
+              columns={[
+                {
+                  key: "id",
+                  header: "رقم الطلب",
+                  cell: (o) => <bdi dir="ltr">#{o.id.slice(0, 8)}</bdi>,
+                  mobile: "title",
+                },
+                { key: "customer", header: "العميل", cell: (o) => o.user?.name ?? "—", mobile: "subtitle" },
+                { key: "status", header: "الحالة", cell: (o) => <StatusBadge status={o.status} />, mobile: "badge" },
+                { key: "total", header: "الإجمالي", cell: (o) => <Money amount={o.total} />, className: "text-end" },
+                {
+                  key: "date",
+                  header: "التاريخ",
+                  cell: (o) => <DateText value={o.createdAt} relative className="text-muted-foreground" />,
+                },
+              ]}
+            />
+          )}
+        </Section>
+
+        <div className="flex flex-col gap-6">
+          {/* Needs action */}
+          <Section
+            title="تحتاج إجراء"
+            description="القوائم التي تنتظر مراجعة أو اعتمادًا من الإدارة"
+            icon={<ClipboardList />}
+            flush
+          >
+            {needsAction.loading && !needsAction.data ? (
+              <NeedsActionSkeleton />
+            ) : needsAction.data && needsAction.data.length > 0 ? (
+              <NeedsActionList rows={needsAction.data} />
+            ) : (
+              <div className="p-4 sm:p-5">
+                <ErrorState compact onRetry={needsAction.reload} />
+              </div>
+            )}
+          </Section>
+
+          {/* Shortcuts (kept from the previous dashboard's quick actions) */}
+          <Section title="اختصارات" flush>
+            <ul className="grid grid-cols-2 gap-2 p-4 sm:p-5">
+              {SHORTCUTS.map((s) => (
+                <li key={s.href}>
+                  <Link
+                    href={s.href}
+                    className="flex h-full items-center gap-2.5 rounded-md border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+                  >
+                    {s.icon}
+                    {s.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KpiGrid({ stats }: { stats: AdminStats }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard
+        label="المستخدمون"
+        value={formatNumber(stats.users ?? 0)}
+        hint="المستخدمون المسجلون"
+        icon={<Users />}
+        href="/dashboard/users"
+      />
+      <StatCard
+        label="التجار النشطون"
+        value={formatNumber(stats.traders ?? 0)}
+        hint="حسابات التجار النشطة"
+        icon={<Store />}
+        href="/dashboard/traders"
+      />
+      <StatCard
+        label="الأصناف"
+        value={formatNumber(stats.items ?? 0)}
+        hint={`${formatNumber(stats.listings ?? 0)} عروض نشطة`}
+        icon={<Package />}
+        href="/dashboard/items"
+      />
+      <StatCard
+        label="الطلبات"
+        value={formatNumber(stats.orders ?? 0)}
+        hint={`مدفوعة ${formatNumber(stats.paidOrders ?? 0)} · مسلّمة ${formatNumber(stats.deliveredOrders ?? 0)}`}
+        icon={<ShoppingBag />}
+        tone="info"
+        href="/dashboard/orders"
+      />
+      <StatCard
+        className="sm:col-span-2"
+        label="العمولات"
+        value={<Money amount={stats.commission?.total} />}
+        hint={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>
+              {"المحصّلة "}
+              <Money amount={stats.commission?.paid} className="font-semibold text-success" />
+            </span>
+            <span>
+              {"المستحقة "}
+              <Money amount={stats.commission?.pending} className="font-semibold text-warning-text" />
+            </span>
+          </span>
+        }
+        icon={<HandCoins />}
+        tone="primary"
+        href="/dashboard/commissions"
+      />
+      <StatCard
+        label="إجمالي الإيرادات"
+        value={<Money amount={stats.totalRevenue} />}
+        hint={`من ${formatNumber(stats.paidOrders ?? 0)} طلبات مدفوعة`}
+        icon={<TrendingUp />}
+        tone="success"
+      />
+      <StatCard
+        label="طلبات المشاريع"
+        value={formatNumber(stats.projectOrders ?? 0)}
+        hint="طلبات عروض الأسعار وقوائم المواد"
+        icon={<FolderTree />}
+        href="/dashboard/projects"
+      />
+    </div>
+  );
+}
+
+function NeedsActionList({ rows }: { rows: ReturnType<typeof buildNeedsAction> }) {
+  const allClear = rows.every((r) => r.count === 0);
+  return (
+    <>
+      {allClear ? (
+        <p className="flex items-center gap-2 border-b border-border bg-success-soft px-4 py-2.5 text-sm font-medium text-success sm:px-5">
+          <CircleCheckBig className="size-4 shrink-0" aria-hidden="true" />
+          لا توجد قوائم معلّقة الآن
         </p>
-      </div>
+      ) : null}
+      <ul className="divide-y divide-border">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <Link
+              href={row.href}
+              className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+            >
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded [&_svg]:size-4",
+                  row.count > 0 ? "bg-warning-soft text-warning-text" : "bg-muted text-muted-foreground",
+                )}
+                aria-hidden="true"
+              >
+                {NEEDS_ACTION_ICONS[row.key]}
+              </span>
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-sm",
+                  row.count > 0 ? "font-medium text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {row.label}
+              </span>
+              <Badge variant={row.count > 0 ? "warning" : "neutral"} className="numeric min-w-7">
+                {formatNumber(row.count)}
+              </Badge>
+              <ChevronLeft
+                className="size-4 shrink-0 text-muted-foreground ltr:rotate-180"
+                aria-hidden="true"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">إجمالي المستخدمين</CardTitle>
-            <div className="p-2 rounded-lg bg-blue-500/10">
-              <Users className="h-5 w-5 text-blue-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-blue-600">
-              {stats?.users || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              المستخدمون المسجلون
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">التجار النشطون</CardTitle>
-            <div className="p-2 rounded-lg bg-green-500/10">
-              <Users className="h-5 w-5 text-green-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-green-600">
-              {stats?.traders || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              الموردون النشطون
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">أصناف الكتالوج</CardTitle>
-            <div className="p-2 rounded-lg bg-purple-500/10">
-              <Package className="h-5 w-5 text-purple-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-purple-600">
-              {stats?.items || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {stats?.listings || 0} عروض نشطة
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">إجمالي الطلبات</CardTitle>
-            <div className="p-2 rounded-lg bg-rose-500/10">
-              <ShoppingBag className="h-5 w-5 text-rose-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-rose-600">
-              {stats?.orders || 0}
-            </div>
-            <p className="text-xs text-green-600 font-medium mt-1">
-              {stats?.paidOrders || 0} مدفوعة · {stats?.deliveredOrders || 0} تم تسليمها
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 hover:border-primary/50 transition-all duration-300 shadow-md hover:shadow-xl hover:scale-[1.02]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">طلبات المشاريع</CardTitle>
-            <div className="p-2 rounded-lg bg-indigo-500/10">
-              <FolderTree className="h-5 w-5 text-indigo-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">
-              {stats?.projectOrders || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              طلبات عروض الأسعار وقوائم المواد
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Revenue & Commission Cards */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="border-2 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-900/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-green-600" />
-              إجمالي الإيرادات
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold text-green-600">
-              {new Intl.NumberFormat("ar-EG", {
-                style: "currency",
-                currency: "EGP",
-                maximumFractionDigits: 0,
-              }).format(stats?.totalRevenue || 0)}
-            </div>
-            <p className="text-sm text-muted-foreground mt-2">
-              من {stats?.paidOrders || 0} طلبات مدفوعة
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-2 shadow-lg bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-900/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-purple-600" />
-              عمولة المنصة
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold text-purple-600">
-              {new Intl.NumberFormat("ar-EG", {
-                style: "currency",
-                currency: "EGP",
-                maximumFractionDigits: 0,
-              }).format(stats?.commission.total || 0)}
-            </div>
-            <div className="flex gap-4 mt-2 text-sm">
-              <p className="text-green-600 font-medium">
-                المدفوعة: {new Intl.NumberFormat("ar-EG", {
-                  style: "currency",
-                  currency: "EGP",
-                  maximumFractionDigits: 0,
-                }).format(stats?.commission.paid || 0)}
-              </p>
-              <p className="text-orange-600 font-medium">
-                المعلقة: {new Intl.NumberFormat("ar-EG", {
-                  style: "currency",
-                  currency: "EGP",
-                  maximumFractionDigits: 0,
-                }).format(stats?.commission.pending || 0)}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="border-2 shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-lg">إجراءات سريعة</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Button asChild variant="outline" className="w-full justify-start">
-              <Link href="/dashboard/traders">
-                <Users className="me-2 h-4 w-4" />
-                إدارة التجار
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full justify-start">
-              <Link href="/dashboard/items">
-                <Package className="me-2 h-4 w-4" />
-                إدارة الأصناف
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full justify-start">
-              <Link href="/dashboard/categories">
-                <FolderTree className="me-2 h-4 w-4" />
-                إدارة التصنيفات
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full justify-start">
-              <Link href="/dashboard/analytics">
-                <TrendingUp className="me-2 h-4 w-4" />
-                عرض التحليلات
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+function NeedsActionSkeleton() {
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">جاري التحميل…</span>
+      <ul className="divide-y divide-border">
+      {NEEDS_ACTION_SOURCES.map((s) => (
+        <li key={s.key} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+          <Skeleton className="size-8 shrink-0 rounded" />
+          <Skeleton className="h-4 flex-1" />
+          <Skeleton className="h-5 w-8 rounded-full" />
+        </li>
+      ))}
+      </ul>
     </div>
   );
 }

@@ -1,21 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Loader2, ShieldCheck, ShieldX, UserPlus, Users } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { AdminAccount, apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { ADMIN_STATUS_LABELS, ADMIN_STATUS_TONES, accountStatus } from "@/lib/accounts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -25,38 +22,35 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Loader2, ShieldCheck, ShieldX, UserPlus, Users } from "lucide-react";
-import { toast } from "react-hot-toast";
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 
 /** Matches the MinLength(12) on the API's CreateAdminDto. */
 const MIN_PASSWORD_LENGTH = 12;
 
 const emptyForm = { name: "", email: "", phone: "", password: "", confirm: "" };
 
-const errorMessage = (error: any, fallback: string): string => {
-  const message = error?.response?.data?.message;
-  if (Array.isArray(message)) return message.join("، ");
-  return typeof message === "string" ? message : fallback;
-};
+const TITLE = "حسابات المسؤولين";
+const DESCRIPTION = "إنشاء حسابات المسؤولين وتعطيلها. تعطيل الحساب ينهي جلساته فورًا.";
+
+const errorMessage = (error: unknown, fallback: string): string => `${fallback}: ${apiErrorText(error)}`;
 
 export default function AdminsPage() {
   const { isSuperAdmin, user } = useAuthStore();
   const [admins, setAdmins] = useState<AdminAccount[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
-  const [pendingStatus, setPendingStatus] = useState<AdminAccount | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   useEffect(() => {
     if (isSuperAdmin()) void loadAdmins();
@@ -66,41 +60,43 @@ export default function AdminsPage() {
 
   const loadAdmins = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       setAdmins(await apiClient.listAdmins());
     } catch (error) {
-      toast.error(errorMessage(error, "تعذّر تحميل قائمة المسؤولين"));
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
   };
 
+  // Superadmin only: the API refuses everyone else, and the page says so instead of loading.
   if (!isSuperAdmin()) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
-        <Card className="border-destructive/40">
-          <CardContent className="flex items-start gap-3 p-6">
-            <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
-            <div>
-              <p className="font-semibold">هذه الصفحة مخصّصة للمدير العام فقط.</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                إدارة حسابات المسؤولين متاحة للمدير العام وحده، وصلاحيته تُمنَح من خادم النظام مباشرة.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+      <div>
+        <PageHeader title={TITLE} />
+        <div className="flex max-w-2xl items-start gap-3 rounded-md border border-destructive/40 bg-destructive-soft p-6">
+          <ShieldX className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-foreground">هذه الصفحة مخصّصة للمدير العام فقط.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              إدارة حسابات المسؤولين متاحة للمدير العام وحده، وصلاحيته تُمنَح من خادم النظام مباشرة.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
 
   const handleCreate = async () => {
+    if (saving) return;
     const name = form.name.trim();
     const email = form.email.trim();
 
     if (!name) return toast.error("الاسم مطلوب");
     if (!email) return toast.error("البريد الإلكتروني مطلوب");
     if (form.password.length < MIN_PASSWORD_LENGTH) {
-      return toast.error(`كلمة المرور يجب ألا تقل عن ${MIN_PASSWORD_LENGTH} حرفًا`);
+      return toast.error(`كلمة المرور يجب ألا تقل عن ${formatNumber(MIN_PASSWORD_LENGTH)} حرفًا`);
     }
     if (form.password !== form.confirm) return toast.error("كلمتا المرور غير متطابقتين");
 
@@ -124,7 +120,6 @@ export default function AdminsPage() {
   };
 
   const handleToggleStatus = async (admin: AdminAccount) => {
-    setPendingStatus(null);
     setUpdatingId(admin.id);
     try {
       const updated = await apiClient.setAdminStatus(admin.id, !admin.isActive);
@@ -137,116 +132,143 @@ export default function AdminsPage() {
     }
   };
 
+  /** Same confirmation as before (disable logs the account out at once); disabling is destructive. */
+  const requestToggle = async (admin: AdminAccount) => {
+    const { confirmed } = await confirm({
+      title: admin.isActive ? "تعطيل الحساب؟" : "تفعيل الحساب؟",
+      description: admin.isActive
+        ? `سيتم تسجيل خروج ${admin.email} فورًا ولن يستطيع الدخول مجددًا حتى تُعيد تفعيل الحساب.`
+        : `سيستعيد ${admin.email} إمكانية الدخول، وسيحتاج إلى تسجيل الدخول من جديد.`,
+      confirmLabel: "تأكيد",
+      tone: admin.isActive ? "destructive" : "default",
+    });
+    if (!confirmed) return;
+    await handleToggleStatus(admin);
+  };
+
+  const statusAction = (admin: AdminAccount) => {
+    const isSelf = admin.id === user?.id;
+    return (
+      <Button
+        size="sm"
+        variant={admin.isActive ? "destructive" : "outline"}
+        disabled={isSelf || updatingId === admin.id}
+        title={isSelf ? "لا يمكنك تعطيل حسابك" : undefined}
+        onClick={() => void requestToggle(admin)}
+      >
+        {updatingId === admin.id ? (
+          <Loader2 className="animate-spin" aria-label="جارٍ التحديث" />
+        ) : admin.isActive ? (
+          "تعطيل"
+        ) : (
+          "تفعيل"
+        )}
+      </Button>
+    );
+  };
+
+  const statusBadge = (admin: AdminAccount) => {
+    const status = accountStatus(admin.isActive);
+    return <StatusBadge status={status} label={ADMIN_STATUS_LABELS[status]} tone={ADMIN_STATUS_TONES[status]} />;
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Users className="h-6 w-6" />
-            حسابات المسؤولين
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            إنشاء حسابات المسؤولين وتعطيلها. تعطيل الحساب ينهي جلساته فورًا.
-          </p>
-        </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <UserPlus className="ms-2 h-4 w-4" />
-          إضافة مسؤول
-        </Button>
+    <div>
+      <PageHeader
+        title={TITLE}
+        description={DESCRIPTION}
+        actions={
+          <Button variant="electric" onClick={() => setCreateOpen(true)}>
+            <UserPlus aria-hidden="true" />
+            إضافة مسؤول
+          </Button>
+        }
+      />
+
+      {loading ? (
+        <LoadingState variant="table" count={3} />
+      ) : loadError ? (
+        <ErrorState error={loadError} title="تعذّر تحميل قائمة المسؤولين" onRetry={() => void loadAdmins()} />
+      ) : (
+        <>
+          {admins.length > 0 ? (
+            <p className="mb-3 text-sm text-muted-foreground">
+              <span className="numeric">{formatNumber(admins.length)}</span> حساب
+            </p>
+          ) : null}
+          <ResponsiveTable
+            data={admins}
+            getRowKey={(a) => a.id}
+            empty={<EmptyState icon={<Users />} title="لا توجد حسابات بعد" description="أضف مسؤولًا ليظهر هنا." />}
+            renderMobileCard={(admin) => (
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-semibold text-foreground">
+                      {admin.name}
+                      {admin.id === user?.id ? (
+                        <span className="ms-2 text-xs font-normal text-muted-foreground">(أنت)</span>
+                      ) : null}
+                    </span>
+                    <bdi dir="ltr" className="truncate text-start text-sm text-muted-foreground">
+                      {admin.email}
+                    </bdi>
+                  </div>
+                  {statusBadge(admin)}
+                </div>
+                <dl className="grid grid-cols-1 gap-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">الهاتف</dt>
+                    <dd className="text-foreground">{admin.phone ? <bdi dir="ltr">{admin.phone}</bdi> : "—"}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">الصلاحية</dt>
+                    <dd>{roleBadge(admin)}</dd>
+                  </div>
+                </dl>
+                <div className="flex justify-end border-t border-border pt-3">{statusAction(admin)}</div>
+              </div>
+            )}
+            columns={[
+              {
+                key: "name",
+                header: "الاسم",
+                cell: (admin) => (
+                  <span className="font-medium text-foreground">
+                    {admin.name}
+                    {admin.id === user?.id ? (
+                      <span className="ms-2 text-xs font-normal text-muted-foreground">(أنت)</span>
+                    ) : null}
+                  </span>
+                ),
+                mobile: "title",
+              },
+              {
+                key: "email",
+                header: "البريد الإلكتروني",
+                cell: (admin) => <bdi dir="ltr">{admin.email}</bdi>,
+                mobile: "subtitle",
+              },
+              {
+                key: "phone",
+                header: "الهاتف",
+                cell: (admin) => (admin.phone ? <bdi dir="ltr">{admin.phone}</bdi> : "—"),
+              },
+              { key: "role", header: "الصلاحية", cell: roleBadge },
+              { key: "status", header: "الحالة", cell: statusBadge, mobile: "badge" },
+              { key: "actions", header: "الإجراءات", cell: statusAction, mobile: "hidden" },
+            ]}
+          />
+        </>
+      )}
+
+      <div className="mt-6 flex items-start gap-3 rounded-md border border-border bg-surface p-4 text-sm text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p>
+          صلاحية «المدير العام» لا تُمنَح من هذه الصفحة — تُمنَح من خادم النظام وحده، حتى لا يستطيع حساب
+          مخترَق ترقية نفسه. وحذف حساب المسؤول نهائيًا يتم من «منطقة الخطر».
+        </p>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {loading ? "جارٍ التحميل…" : `${admins.length} حساب`}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex justify-center py-10">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : admins.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">لا توجد حسابات بعد.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="text-right">الاسم</TableHead>
-                  <TableHead className="text-right">البريد الإلكتروني</TableHead>
-                  <TableHead className="text-right">الهاتف</TableHead>
-                  <TableHead className="text-right">الصلاحية</TableHead>
-                  <TableHead className="text-right">الحالة</TableHead>
-                  <TableHead className="text-right">إجراءات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {admins.map((admin) => {
-                  const isSelf = admin.id === user?.id;
-                  return (
-                    <TableRow key={admin.id}>
-                      <TableCell className="font-medium">
-                        {admin.name}
-                        {isSelf && (
-                          <span className="ms-2 text-xs text-muted-foreground">(أنت)</span>
-                        )}
-                      </TableCell>
-                      <TableCell dir="ltr" className="text-right">
-                        {admin.email}
-                      </TableCell>
-                      <TableCell dir="ltr" className="text-right">
-                        {admin.phone || "—"}
-                      </TableCell>
-                      <TableCell>
-                        {admin.isSuperAdmin ? (
-                          <Badge className="gap-1">
-                            <ShieldCheck className="h-3 w-3" />
-                            مدير عام
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary">مسؤول</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={admin.isActive ? "default" : "destructive"}>
-                          {admin.isActive ? "نشط" : "معطّل"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          variant={admin.isActive ? "destructive" : "outline"}
-                          disabled={isSelf || updatingId === admin.id}
-                          title={isSelf ? "لا يمكنك تعطيل حسابك" : undefined}
-                          onClick={() => setPendingStatus(admin)}
-                        >
-                          {updatingId === admin.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : admin.isActive ? (
-                            "تعطيل"
-                          ) : (
-                            "تفعيل"
-                          )}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="border-muted">
-        <CardContent className="flex items-start gap-3 p-4 text-sm text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            صلاحية «المدير العام» لا تُمنَح من هذه الصفحة — تُمنَح من خادم النظام وحده، حتى لا
-            يستطيع حساب مخترَق ترقية نفسه. وحذف حساب المسؤول نهائيًا يتم من «منطقة الخطر».
-          </p>
-        </CardContent>
-      </Card>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
@@ -293,11 +315,14 @@ export default function AdminsPage() {
               <Input
                 id="admin-password"
                 type="password"
+                dir="ltr"
+                autoComplete="new-password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
               <p className="text-xs text-muted-foreground">
-                {MIN_PASSWORD_LENGTH} أحرف على الأقل — الحساب يرى كل الطلبات والأسعار والمستحقات.
+                <span className="numeric">{formatNumber(MIN_PASSWORD_LENGTH)}</span> حرفًا على الأقل — الحساب يرى كل
+                الطلبات والأسعار والمستحقات.
               </p>
             </div>
             <div className="space-y-2">
@@ -305,6 +330,8 @@ export default function AdminsPage() {
               <Input
                 id="admin-confirm"
                 type="password"
+                dir="ltr"
+                autoComplete="new-password"
                 value={form.confirm}
                 onChange={(e) => setForm({ ...form, confirm: e.target.value })}
               />
@@ -315,37 +342,26 @@ export default function AdminsPage() {
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={saving}>
               إلغاء
             </Button>
-            <Button onClick={handleCreate} disabled={saving}>
-              {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+            <Button onClick={() => void handleCreate()} disabled={saving}>
+              {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
               إنشاء الحساب
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
-        open={pendingStatus !== null}
-        onOpenChange={(open) => !open && setPendingStatus(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingStatus?.isActive ? "تعطيل الحساب؟" : "تفعيل الحساب؟"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingStatus?.isActive
-                ? `سيتم تسجيل خروج ${pendingStatus?.email} فورًا ولن يستطيع الدخول مجددًا حتى تُعيد تفعيل الحساب.`
-                : `سيستعيد ${pendingStatus?.email} إمكانية الدخول، وسيحتاج إلى تسجيل الدخول من جديد.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
-            <AlertDialogAction onClick={() => pendingStatus && handleToggleStatus(pendingStatus)}>
-              تأكيد
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDialog}
     </div>
+  );
+}
+
+function roleBadge(admin: AdminAccount) {
+  return admin.isSuperAdmin ? (
+    <Badge variant="primary" className="gap-1">
+      <ShieldCheck className="size-3" aria-hidden="true" />
+      مدير عام
+    </Badge>
+  ) : (
+    <Badge variant="neutral">مسؤول</Badge>
   );
 }

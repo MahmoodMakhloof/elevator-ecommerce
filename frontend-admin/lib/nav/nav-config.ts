@@ -1,0 +1,189 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  LayoutDashboard, BarChart3, History, ShoppingCart, Receipt, RotateCcw, Wrench, CalendarCheck,
+  LifeBuoy, Box, Wallet, BookOpen, Factory, FolderKanban, AlertTriangle, ListTree, ShieldCheck,
+  Package, FilePlus2, BadgeCheck, Warehouse, FolderTree, Tags, Percent, BookText, FileText,
+  HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
+  MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
+  MapPin, Cog, LineChart,
+} from "lucide-react";
+
+export type NavGroupKey =
+  | "home" | "operations" | "cabins" | "projects" | "catalog" | "finance" | "accounts" | "content" | "system";
+
+export interface NavGroup { key: NavGroupKey; label: string }
+
+export interface NavItem {
+  key: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  group: NavGroupKey;
+  keywords?: string[];
+  superAdminOnly?: boolean;
+  /** "palette" = reachable via Cmd+K / breadcrumbs only (settings tabs, create pages, sub-reports). */
+  placement: "sidebar" | "palette";
+  kind: "page" | "action";
+  /** Live count shown on the sidebar item. */
+  badge?: "serviceActions";
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  { key: "home", label: "الرئيسية" },
+  { key: "operations", label: "العمليات" },
+  { key: "cabins", label: "الكبائن" },
+  { key: "projects", label: "المشاريع" },
+  { key: "catalog", label: "الكتالوج" },
+  { key: "finance", label: "المالية" },
+  { key: "accounts", label: "الحسابات" },
+  { key: "content", label: "المحتوى" },
+  { key: "system", label: "النظام" },
+];
+
+const D = "/dashboard";
+const page = (
+  key: string, label: string, path: string, icon: LucideIcon, group: NavGroupKey,
+  extra: Partial<NavItem> = {},
+): NavItem => ({ key, label, href: `${D}${path}`, icon, group, placement: "sidebar", kind: "page", ...extra });
+const hidden = (key: string, label: string, path: string, icon: LucideIcon, group: NavGroupKey, extra: Partial<NavItem> = {}) =>
+  page(key, label, path, icon, group, { placement: "palette", ...extra });
+const action = (key: string, label: string, path: string, group: NavGroupKey, keywords: string[] = []) =>
+  page(key, label, path, Plus, group, { placement: "palette", kind: "action", keywords: ["جديد", "إضافة", ...keywords] });
+
+export const NAV_ITEMS: NavItem[] = [
+  // الرئيسية
+  page("overview", "لوحة التحكم", "", LayoutDashboard, "home", { keywords: ["الرئيسية", "home"] }),
+  page("analytics", "التحليلات", "/analytics", BarChart3, "home", { keywords: ["إحصائيات", "تقارير"] }),
+  page("activity", "سجل النشاط", "/activity", History, "home", { keywords: ["لوج", "سجل"] }),
+  // العمليات
+  page("orders", "الطلبات", "/orders", ShoppingCart, "operations", { keywords: ["أوردر", "orders"] }),
+  page("order-deposits", "عربون طلبات الأصناف", "/order-deposits", Receipt, "operations", { keywords: ["دفعة مقدمة", "تحويل"] }),
+  page("returns", "المرتجعات", "/returns", RotateCcw, "operations", { keywords: ["استرجاع", "استبدال"] }),
+  hidden("returns-analytics", "تحليلات المرتجعات", "/returns/analytics", LineChart, "operations"),
+  page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
+  page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),
+  page("support", "الدعم", "/support", LifeBuoy, "operations", { keywords: ["تذاكر", "شكاوى"] }),
+  // الكبائن
+  page("cabin-orders", "طلبات الكبائن", "/cabin-orders", Box, "cabins", { keywords: ["كابينة"] }),
+  page("cabin-deposits", "عربون الكبائن", "/cabin-orders/deposits", Wallet, "cabins"),
+  page("cabin-catalog", "كتالوج الكبائن", "/cabin-catalog", BookOpen, "cabins", { keywords: ["تشطيبات", "خامات"] }),
+  page("cabin-manufacturers", "مصانع الكبائن", "/cabin-manufacturers", Factory, "cabins", { keywords: ["مصنع"] }),
+  // المشاريع
+  page("projects", "المشاريع", "/projects", FolderKanban, "projects", { keywords: ["عروض أسعار"] }),
+  page("project-signals", "مؤشرات المخاطر", "/projects/signals", AlertTriangle, "projects"),
+  page("bom-patterns", "قوالب قوائم المواد", "/bom-patterns", ListTree, "projects", { keywords: ["BOM", "بوم"] }),
+  page("bom-coverage", "تغطية قوائم المواد", "/bom-patterns/coverage", ShieldCheck, "projects", { keywords: ["BOM"] }),
+  // الكتالوج
+  page("items", "الأصناف", "/items", Package, "catalog", { keywords: ["منتجات", "قطع غيار"] }),
+  page("item-requests", "طلبات إضافة الأصناف", "/item-requests", FilePlus2, "catalog"),
+  page("pending-review", "مراجعة الأسعار", "/listings/pending-review", BadgeCheck, "catalog", { keywords: ["عروض الموردين"] }),
+  page("stock", "المخزون", "/stock", Warehouse, "catalog"),
+  page("categories", "التصنيفات", "/categories", FolderTree, "catalog", { keywords: ["فئات"] }),
+  page("brands", "العلامات التجارية", "/brands", Tags, "catalog", { keywords: ["ماركات", "براندات"] }),
+  // المالية
+  page("commissions", "سجلات العمولات", "/commissions", Percent, "finance"),
+  page("commission-ledger", "دفتر العمولات", "/commissions/ledger", BookText, "finance"),
+  page("invoices", "الفواتير", "/invoices", FileText, "finance"),
+  page("supplier-payouts", "مستحقات الموردين", "/commissions/supplier-payouts", HandCoins, "finance"),
+  page("trader-balances", "أرصدة التجار", "/financial/traders", Landmark, "finance", { keywords: ["الشؤون المالية"] }),
+  page("wallets", "محافظ العملاء", "/wallet", PiggyBank, "finance", { keywords: ["رصيد"] }),
+  // الحسابات
+  page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
+  page("users", "المستخدمون", "/users", Users, "accounts", { keywords: ["عملاء"] }),
+  page("admins", "حسابات المسؤولين", "/admins", UserCog, "accounts", { superAdminOnly: true }),
+  // المحتوى
+  page("banners", "البانرات", "/banners", Image, "content"),
+  page("blogs", "المدونة", "/blogs", Newspaper, "content", { keywords: ["مقالات"] }),
+  page("blog-categories", "تصنيفات المقالات", "/blog-categories", FolderTree, "content"),
+  page("reviews", "تقييمات العملاء", "/reviews", Star, "content"),
+  page("completed-projects", "مشاريع نفذناها", "/completed-projects", Building, "content", { keywords: ["أعمالنا"] }),
+  page("sections", "المناطق", "/sections", MapPinned, "content"),
+  // النظام
+  page("whatsapp", "واتساب", "/whatsapp", MessageCircle, "system"),
+  page("notifications", "الإشعارات", "/notifications", Bell, "system"),
+  page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
+  page("settings", "الإعدادات", "/settings", Settings, "system"),
+  page("danger-zone", "منطقة الخطر", "/danger-zone", Skull, "system", { superAdminOnly: true }),
+  // Settings tabs (palette only)
+  hidden("settings-contact", "التواصل والسوشيال", "/settings?tab=contact", MessageSquare, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-company", "بيانات الشركة", "/settings?tab=company", Building2, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-pricing", "العمولات والتسعير", "/settings?tab=pricing", TrendingUp, "system", { keywords: ["إعدادات", "هامش"] }),
+  hidden("settings-deposits", "إعدادات العربون", "/settings?tab=deposits", Receipt, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-shipping", "الشحن", "/settings?tab=shipping", MapPin, "system", { keywords: ["إعدادات", "توصيل"] }),
+  hidden("settings-services", "الخدمات", "/settings?tab=services", Wrench, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-system", "إعدادات النظام", "/settings?tab=system", Cog, "system", { keywords: ["إعدادات"] }),
+  // Quick actions (palette only)
+  action("new-item", "صنف جديد", "/items/new", "catalog"),
+  action("new-trader", "تاجر جديد", "/traders/new", "accounts", ["مورد"]),
+  action("new-banner", "بانر جديد", "/banners/new", "content"),
+  action("new-blog", "مقال جديد", "/blogs/new", "content"),
+  action("new-bom-pattern", "قالب قائمة مواد جديد", "/bom-patterns/new", "projects", ["BOM"]),
+  action("new-cabin-manufacturer", "مصنع كبائن جديد", "/cabin-manufacturers/new", "cabins"),
+  action("new-category", "تصنيف جديد", "/categories/new", "catalog"),
+  action("new-brand", "علامة تجارية جديدة", "/brands/new", "catalog"),
+  action("new-section", "منطقة جديدة", "/sections/new", "content"),
+];
+
+/** Legacy routes that only redirect to a settings tab. */
+export const REDIRECT_STUBS = [`${D}/settings/company`, `${D}/settings/system`, `${D}/shipping-rates`];
+
+export function getNavItems(isSuperAdmin: boolean): NavItem[] {
+  return NAV_ITEMS.filter((i) => !i.superAdminOnly || isSuperAdmin);
+}
+
+export function getSidebarGroups(isSuperAdmin: boolean) {
+  const items = getNavItems(isSuperAdmin).filter((i) => i.placement === "sidebar");
+  return NAV_GROUPS.map((group) => ({ group, items: items.filter((i) => i.group === group.key) }))
+    .filter((g) => g.items.length > 0);
+}
+
+function pathMatches(itemPath: string, pathname: string): boolean {
+  if (itemPath === D) return pathname === D;
+  return pathname === itemPath || pathname.startsWith(itemPath + "/");
+}
+
+/**
+ * Longest matching path wins. Actions and ?tab= entries never activate: the
+ * settings page stays highlighted and resolveBreadcrumbs adds the tab label.
+ * `search` is accepted for API symmetry with resolveBreadcrumbs.
+ */
+export function findActiveItem(pathname: string, _search: string, items: NavItem[]): NavItem | undefined {
+  let best: NavItem | undefined;
+  let bestLen = -1;
+  for (const item of items) {
+    if (item.kind === "action" || item.href.includes("?")) continue;
+    if (!pathMatches(item.href, pathname)) continue;
+    if (item.href.length > bestLen) { best = item; bestLen = item.href.length; }
+  }
+  return best;
+}
+
+export function isNavItemActive(item: NavItem, pathname: string, search: string, items: NavItem[]): boolean {
+  return findActiveItem(pathname, search, items)?.key === item.key;
+}
+
+export interface Crumb { label: string; href?: string }
+
+export function resolveBreadcrumbs(pathname: string, search = ""): Crumb[] {
+  const items = NAV_ITEMS;
+  const active = findActiveItem(pathname, search, items);
+  if (!active) return [];
+  if (active.key === "overview") return [{ label: active.label }];
+  const group = NAV_GROUPS.find((g) => g.key === active.group)!;
+  const crumbs: Crumb[] = [{ label: group.label }];
+  const rest = pathname.slice(active.href.length).split("/").filter(Boolean);
+  const tab = new URLSearchParams(search).get("tab");
+  const tabItem = tab ? items.find((i) => i.href === `${active.href}?tab=${tab}`) : undefined;
+  if (rest.length === 0 && !tabItem) {
+    crumbs.push({ label: active.label });
+    return crumbs;
+  }
+  crumbs.push({ label: active.label, href: active.href });
+  if (tabItem) crumbs.push({ label: tabItem.label });
+  else if (rest[0] === "new") {
+    const create = items.find((i) => i.kind === "action" && i.href === `${active.href}/new`);
+    crumbs.push({ label: create?.label ?? "إضافة" });
+  } else if (rest[rest.length - 1] === "edit") crumbs.push({ label: "تعديل" });
+  else crumbs.push({ label: "تفاصيل" });
+  return crumbs;
+}

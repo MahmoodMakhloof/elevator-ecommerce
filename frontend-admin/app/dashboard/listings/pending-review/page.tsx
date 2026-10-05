@@ -1,20 +1,23 @@
 "use client";
 
-import { arabicLabel, arabicName } from "@/lib/i18n";
-
-import { useCallback, useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import {
-  AlertTriangle,
-  CheckCircle,
-  Loader2,
-  ShieldAlert,
-  XCircle,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, CheckCircle, Loader2, XCircle } from "lucide-react";
+
 import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { apiErrorText, arabicLabel, arabicName } from "@/lib/i18n";
+import { formatNumber, formatSignedPercent } from "@/lib/format/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+} from "@/components/admin";
 
 interface PriceHistoryEntry {
   id: string;
@@ -42,168 +45,136 @@ interface PendingListing {
   priceHistory?: PriceHistoryEntry[];
 }
 
-function fmtPct(pct: number | null | undefined) {
-  if (pct === null || pct === undefined) return "—";
-  return `${pct > 0 ? "+" : ""}${Math.round(pct)}%`;
-}
-
 export default function PendingPriceReviewPage() {
-  const [listings, setListings] = useState<PendingListing[]>([]);
-  const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
+  const { data, error, loading, refreshing, reload, setData } = useAsync(
+    async () => ((await apiClient.getPendingReviewListings()) as PendingListing[] | null) ?? [],
+    [],
+  );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getPendingReviewListings();
-      setListings(data || []);
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "تعذر تحميل مراجعات الأسعار"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // A failed reload keeps the rows on screen; say they may be stale.
   useEffect(() => {
-    load();
-  }, [load]);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
+  const listings = data ?? [];
 
   const review = async (id: string, action: "APPROVE" | "REJECT") => {
     setActingId(id);
     try {
       await apiClient.reviewListing(id, action);
-      toast.success(
-        action === "APPROVE" ? "تم قبول العرض وتفعيله" : "تم رفض العرض"
-      );
-      setListings((prev) => prev.filter((l) => l.id !== id));
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر تنفيذ الإجراء");
+      toast.success(action === "APPROVE" ? "تم قبول العرض وتفعيله" : "تم رفض العرض");
+      setData((prev) => (prev ?? []).filter((l) => l.id !== id));
+    } catch (e) {
+      toast.error(`تعذّر تنفيذ الإجراء: ${apiErrorText(e)}`);
     } finally {
       setActingId(null);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <ShieldAlert className="h-7 w-7 text-amber-500" />
-        <div>
-          <h1 className="text-3xl font-bold">مراجعة الأسعار</h1>
-          <p className="text-muted-foreground mt-1">
-            عروض أوقفها النظام لأن أسعارها بعيدة عن سعر السوق. اقبل العرض لتفعيله أو ارفضه لإلغاء تفعيله.
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="مراجعة الأسعار"
+        description="عروض أوقفها النظام لأن أسعارها بعيدة عن سعر السوق. اقبل العرض لتفعيله أو ارفضه لإلغاء تفعيله"
+        meta={
+          listings.length > 0 ? (
+            <Badge variant="warning">{formatNumber(listings.length)} عرض</Badge>
+          ) : null
+        }
+      />
 
-      {listings.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <CheckCircle className="h-12 w-12 mx-auto text-green-500 mb-4" />
-            <h3 className="text-lg font-semibold mb-1">لا توجد مراجعات معلقة</h3>
-            <p className="text-muted-foreground">
-              لا توجد عروض تنتظر مراجعة السعر حاليًا.
-            </p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="list" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : listings.length === 0 ? (
+        <EmptyState
+          icon={<CheckCircle />}
+          title="لا توجد مراجعات معلقة"
+          description="لا توجد عروض تنتظر مراجعة السعر حاليًا."
+        />
       ) : (
-        <div className="space-y-4">
-          {listings.map((listing) => {
-            const latest = listing.priceHistory?.[0];
-            return (
-              <Card key={listing.id}>
-                <CardContent className="p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="flex-1 min-w-[240px]">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-semibold text-lg">
-                          {listing.item?.name ?? "الصنف"}
-                        </h3>
-                        <Badge
-                          variant="outline"
-                          className="border-amber-500 text-amber-600 dark:text-amber-400"
-                        >
-                          <AlertTriangle className="h-3 w-3 me-1" />
-                          {fmtPct(latest?.deviationPct)} مقارنة بالسوق
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {listing.supplier?.companyName ?? "المورد"}
-                        {listing.item?.category
-                          ? ` · ${arabicName(listing.item.category)}`
-                          : ""}
-                      </p>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mt-4">
-                        <div>
-                          <p className="text-muted-foreground">السعر المرسل</p>
-                          <p className="font-semibold">
-                            {listing.supplierPrice} ج.م
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">السعر السابق</p>
-                          <p className="font-semibold">
-                            {latest?.oldPrice != null
-                              ? `${latest.oldPrice} ج.م`
-                              : "— (جديد)"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">الانحراف</p>
-                          <p className="font-semibold text-amber-600 dark:text-amber-400">
-                            {fmtPct(latest?.deviationPct)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">المصدر</p>
-                          <p className="font-semibold">
-                            {arabicLabel(latest?.source ?? "MANUAL")}
-                          </p>
-                        </div>
-                      </div>
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ul className="flex flex-col gap-3">
+            {listings.map((listing) => {
+              const latest = listing.priceHistory?.[0];
+              const busy = actingId === listing.id;
+              return (
+                <li
+                  key={listing.id}
+                  className="flex flex-wrap items-start justify-between gap-4 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+                >
+                  <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold text-foreground">
+                        {listing.item?.name ?? "الصنف"}
+                      </h2>
+                      <Badge variant="warning">
+                        <AlertTriangle aria-hidden="true" />
+                        <bdi dir="ltr">{formatSignedPercent(latest?.deviationPct)}</bdi> مقارنة بالسوق
+                      </Badge>
                     </div>
+                    <p className="text-sm text-muted-foreground">
+                      {listing.supplier?.companyName ?? "المورد"}
+                      {listing.item?.category ? ` · ${arabicName(listing.item.category)}` : ""}
+                    </p>
 
-                    <div className="flex gap-2">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => review(listing.id, "APPROVE")}
-                        disabled={actingId === listing.id}
-                      >
-                        {actingId === listing.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <>
-                            <CheckCircle className="h-4 w-4 me-2" />
-                            قبول
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => review(listing.id, "REJECT")}
-                        disabled={actingId === listing.id}
-                      >
-                        <XCircle className="h-4 w-4 me-2" />
-                        رفض
-                      </Button>
-                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                      <div>
+                        <dt className="text-muted-foreground">السعر المرسل</dt>
+                        <dd className="font-semibold">
+                          <Money amount={listing.supplierPrice} />
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">السعر السابق</dt>
+                        <dd className="font-semibold">
+                          {latest?.oldPrice != null ? <Money amount={latest.oldPrice} /> : "— (جديد)"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">الانحراف</dt>
+                        <dd className="font-semibold text-warning-text">
+                          <bdi dir="ltr">{formatSignedPercent(latest?.deviationPct)}</bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">المصدر</dt>
+                        <dd className="font-semibold">{arabicLabel(latest?.source ?? "MANUAL")}</dd>
+                      </div>
+                    </dl>
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+
+                  <div className="flex gap-2">
+                    <Button
+                      variant="success"
+                      size="sm"
+                      onClick={() => void review(listing.id, "APPROVE")}
+                      disabled={busy || refreshing}
+                    >
+                      {busy ? (
+                        <Loader2 className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle aria-hidden="true" />
+                      )}
+                      قبول
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => void review(listing.id, "REJECT")}
+                      disabled={busy || refreshing}
+                    >
+                      <XCircle aria-hidden="true" />
+                      رفض
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>
