@@ -1,118 +1,108 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ListTree, Plus, ShieldCheck } from "lucide-react";
+
 import { apiClient } from "@/lib/api/client";
 import type { BomPattern } from "@/lib/types";
-import { Card, CardContent } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Filter } from "lucide-react";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+} from "@/components/admin";
 
 export default function BomPatternsPage() {
-  const [patterns, setPatterns] = useState<BomPattern[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getBomPatterns();
-        setPatterns(data || []);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
+  const { data, error, loading, reload } = useAsync(
+    async () => ((await apiClient.getBomPatterns()) as BomPattern[] | null) ?? [],
+    [],
+  );
+  const patterns = data ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">قوالب قوائم المواد</h1>
-          <p className="text-muted-foreground mt-1">
-            حدد قوالب قوائم مواد قابلة لإعادة الاستخدام في مشاريع تركيب المصاعد.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="gap-2">
-            <Filter className="h-4 w-4" />
-            تصفية
-          </Button>
-          <Link href="/dashboard/bom-patterns/coverage">
-            <Button variant="outline" size="sm">التغطية</Button>
-          </Link>
-          <Link href="/dashboard/bom-patterns/new">
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              قالب جديد
+    <div>
+      <PageHeader
+        title="قوالب قوائم المواد"
+        description="حدد قوالب قوائم مواد قابلة لإعادة الاستخدام في مشاريع تركيب المصاعد."
+        actions={
+          <>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/bom-patterns/coverage">
+                <ShieldCheck aria-hidden="true" />
+                التغطية
+              </Link>
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Button asChild variant="electric" size="sm">
+              <Link href="/dashboard/bom-patterns/new">
+                <Plus aria-hidden="true" />
+                قالب جديد
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
-      {loading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-40 rounded-xl" />
-          ))}
-        </div>
-      ) : patterns.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-muted-foreground">
-            <p className="font-medium">لا توجد قوالب قوائم مواد بعد.</p>
-            <p className="mt-2 text-sm">
-              أنشئ أول قالب لتحديد طريقة إنشاء أصناف قائمة المواد حسب مواصفات المشروع.
-            </p>
-            <Link href="/dashboard/bom-patterns/new">
-              <Button className="mt-4">إنشاء قالب</Button>
-            </Link>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {patterns.map((pattern) => (
-            <Link key={pattern.id} href={`/dashboard/bom-patterns/${pattern.id}`}>
-              <Card className="h-full cursor-pointer border border-border/60 transition hover:border-primary/60 hover:shadow-md">
-                <CardContent className="flex h-full flex-col justify-between p-5">
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-lg font-semibold">{pattern.name}</h2>
-                      <Badge
-                        variant={pattern.isActive ? "default" : "secondary"}
-                        className="uppercase text-[11px]"
-                      >
-                        {pattern.isActive ? "نشط" : "غير نشط"}
-                      </Badge>
-                    </div>
-                    {pattern.description && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {pattern.description}
-                      </p>
-                    )}
-                  </div>
-                  <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-                    <span>
-                      الأصناف:{" "}
-                      <span className="font-semibold">
-                        {pattern.items?.length ?? 0}
-                      </span>
-                    </span>
-                    <span>
-                      الأولوية:{" "}
-                      <span className="font-semibold">{pattern.priority}</span>
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
+        <ResponsiveTable
+          data={patterns}
+          getRowKey={(p) => p.id}
+          rowHref={(p) => `/dashboard/bom-patterns/${p.id}`}
+          empty={
+            <EmptyState
+              icon={<ListTree />}
+              title="لا توجد قوالب قوائم مواد بعد"
+              description="أنشئ أول قالب لتحديد طريقة إنشاء أصناف قائمة المواد حسب مواصفات المشروع."
+              action={
+                <Button asChild size="sm">
+                  <Link href="/dashboard/bom-patterns/new">إنشاء قالب</Link>
+                </Button>
+              }
+            />
+          }
+          columns={[
+            {
+              key: "name",
+              header: "القالب",
+              cell: (p) => (
+                <span className="flex min-w-0 max-w-[28rem] flex-col">
+                  <span className="truncate font-semibold">{p.name}</span>
+                  {p.description ? (
+                    <span className="line-clamp-2 text-xs font-normal text-muted-foreground">{p.description}</span>
+                  ) : null}
+                </span>
+              ),
+              mobile: "title",
+            },
+            {
+              key: "status",
+              header: "الحالة",
+              cell: (p) => <StatusBadge status={p.isActive ? "ACTIVE" : "INACTIVE"} />,
+              mobile: "badge",
+            },
+            {
+              key: "items",
+              header: "الأصناف",
+              cell: (p) => <span className="numeric">{formatNumber(p.items?.length ?? 0)}</span>,
+              className: "text-end",
+            },
+            {
+              key: "priority",
+              header: "الأولوية",
+              cell: (p) => <span className="numeric">{formatNumber(p.priority)}</span>,
+              className: "text-end",
+            },
+          ]}
+        />
       )}
     </div>
   );
 }
-
-

@@ -1,21 +1,32 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { AlertTriangle, Building2, Eye, RefreshCw, ShieldCheck, TrendingDown, UserX } from "lucide-react";
+
 import { apiClient } from "@/lib/api/client";
-import { useRouter } from "next/navigation";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import { formatPercent, projectStatusLabel } from "@/lib/projects";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
-  ShieldAlert,
-  RefreshCw,
-  TrendingDown,
-  UserX,
-  Eye,
-  AlertTriangle,
-  Building2,
-} from "lucide-react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  Section,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin";
 
 /**
  * Disintermediation / circumvention monitoring (docs/BREAK-THE-SYSTEM-CASES.md,
@@ -56,261 +67,252 @@ interface SignalsResponse {
   flaggedSuppliers: SupplierStat[];
 }
 
+const STALE_OPTIONS = [
+  { value: "7", label: "متروكة لأكثر من ٧ أيام" },
+  { value: "14", label: "متروكة لأكثر من ١٤ يومًا" },
+  { value: "30", label: "متروكة لأكثر من ٣٠ يومًا" },
+];
+
+function ContactLine({ email, phone }: { email: string; phone?: string }) {
+  return (
+    <span className="flex min-w-0 flex-wrap gap-x-1.5 text-xs text-muted-foreground">
+      <bdi dir="ltr" className="truncate">
+        {email}
+      </bdi>
+      {phone ? (
+        <>
+          <span aria-hidden="true">•</span>
+          <bdi dir="ltr">{phone}</bdi>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
 export default function ProjectRiskSignalsPage() {
-  const router = useRouter();
-  const [data, setData] = useState<SignalsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
   const [staleDays, setStaleDays] = useState(14);
 
-  const load = async () => {
-    try {
-      setLoading(true);
-      const response = await apiClient.get("/admin/projects/disintermediation-signals", {
+  const { data, error, loading, reload } = useAsync(
+    async () =>
+      (await apiClient.get("/admin/projects/disintermediation-signals", {
         params: { staleDays },
-      });
-      setData(response);
-    } catch (error) {
-      console.error("Failed to load risk signals:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staleDays]);
-
-  const fmt = (n: number | null, currency = "EGP") =>
-    n == null ? "—" : `${n.toLocaleString("ar-EG")} ${currency}`;
+      })) as SignalsResponse,
+    [staleDays],
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-            <ShieldAlert className="size-6" />
+    <div>
+      <PageHeader
+        title="مؤشرات المخاطر"
+        description="صفقات محتملة خارج المنصة: مشاريع متروكة بعد تلقي العروض وموردون بمعدلات إلغاء مرتفعة بعد الترسية."
+        actions={
+          <>
+            <Select value={String(staleDays)} onValueChange={(v) => setStaleDays(parseInt(v, 10))}>
+              <SelectTrigger className="w-[210px]" aria-label="مدة عدم النشاط">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STALE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={() => void reload()} disabled={loading}>
+              <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
+              تحديث
+            </Button>
+          </>
+        }
+      />
+
+      {loading && !data ? (
+        <LoadingState variant="page" />
+      ) : error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : data ? (
+        <div className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label="متروكة بعد تلقي العروض"
+              value={formatNumber(data.abandonedAfterOffers.length)}
+              icon={<Eye />}
+              tone="warning"
+            />
+            <StatCard
+              label="عملاء يكررون ترك المشاريع"
+              value={formatNumber(data.repeatCustomers.length)}
+              icon={<UserX />}
+              tone="danger"
+            />
+            <StatCard
+              label="موردون تحت المراقبة"
+              value={formatNumber(data.flaggedSuppliers.length)}
+              icon={<TrendingDown />}
+              tone="danger"
+            />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">مؤشرات مخاطر المشاريع</h1>
-            <p className="text-sm text-muted-foreground">
-              صفقات محتملة خارج المنصة: مشاريع متروكة بعد تلقي العروض وموردون بمعدلات إلغاء مرتفعة بعد الترسية.
-            </p>
-          </div>
+
+          {data.repeatCustomers.length > 0 ? (
+            <Section
+              title="عملاء يتركون المشاريع بشكل متكرر"
+              icon={<AlertTriangle className="text-destructive" />}
+              className="border-destructive/40"
+            >
+              <ul className="flex flex-col gap-2">
+                {data.repeatCustomers.map((rc) => (
+                  <li
+                    key={rc.customer.id}
+                    className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-medium">{rc.customer.name}</span>
+                      <ContactLine email={rc.customer.email} phone={rc.customer.phone} />
+                    </span>
+                    <Badge variant="danger" className="shrink-0">
+                      {formatNumber(rc.count)} مشاريع متروكة
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold">مشاريع متروكة بعد تلقي العروض</h2>
+            <ResponsiveTable
+              data={data.abandonedAfterOffers}
+              getRowKey={(r) => r.projectId}
+              rowHref={(r) => `/dashboard/projects/${r.projectId}`}
+              empty={
+                <EmptyState
+                  compact
+                  icon={<ShieldCheck />}
+                  title="لا توجد مشاريع متروكة بعد العروض في هذه الفترة"
+                  description="جرّب مدة أقصر لعدم النشاط لعرض مشاريع أحدث."
+                />
+              }
+              columns={[
+                {
+                  key: "project",
+                  header: "المشروع",
+                  cell: (r) => <span className="font-medium">{r.projectName}</span>,
+                  mobile: "title",
+                },
+                {
+                  key: "status",
+                  header: "الحالة",
+                  cell: (r) => <StatusBadge status={r.status} label={projectStatusLabel(r.status)} />,
+                  mobile: "badge",
+                },
+                {
+                  key: "customer",
+                  header: "العميل",
+                  cell: (r) => (
+                    <span className="flex min-w-0 flex-col">
+                      <span>{r.customer.name}</span>
+                      <ContactLine email={r.customer.email} phone={r.customer.phone} />
+                    </span>
+                  ),
+                  mobile: "subtitle",
+                },
+                {
+                  key: "offers",
+                  header: "العروض",
+                  cell: (r) => <span className="numeric">{formatNumber(r.offersCount)}</span>,
+                  className: "text-end",
+                },
+                {
+                  key: "best",
+                  header: "أفضل عرض",
+                  cell: (r) =>
+                    r.bestOfferTotal == null ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      <Money amount={r.bestOfferTotal} />
+                    ),
+                  className: "text-end",
+                },
+                {
+                  key: "days",
+                  header: "أيام عدم النشاط",
+                  cell: (r) =>
+                    r.daysSinceOffers == null ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      <span className="numeric">{formatNumber(r.daysSinceOffers)}</span>
+                    ),
+                  className: "text-end",
+                },
+              ]}
+            />
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
+              معدلات إلغاء الموردين بعد الترسية
+            </h2>
+            <ResponsiveTable
+              data={data.supplierCancellationStats}
+              getRowKey={(s) => s.trader.id}
+              empty={
+                <EmptyState
+                  compact
+                  icon={<Building2 />}
+                  title="لا توجد طلبات مشاريع تمت ترسيتها بعد"
+                  description="ستظهر معدلات إلغاء الموردين هنا بعد أول ترسية."
+                />
+              }
+              columns={[
+                {
+                  key: "supplier",
+                  header: "المورد",
+                  cell: (s) => <span className="font-medium">{s.trader.companyName || <bdi dir="ltr">{s.trader.id}</bdi>}</span>,
+                  mobile: "title",
+                },
+                {
+                  key: "flag",
+                  header: "المراقبة",
+                  cell: (s) =>
+                    s.flagged ? (
+                      <Badge variant="danger" className="gap-1">
+                        <AlertTriangle className="size-3" aria-hidden="true" />
+                        تحت المراقبة
+                      </Badge>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    ),
+                  mobile: "badge",
+                },
+                {
+                  key: "awarded",
+                  header: "تمت الترسية",
+                  cell: (s) => <span className="numeric">{formatNumber(s.awardedOrders)}</span>,
+                  className: "text-end",
+                },
+                {
+                  key: "cancelled",
+                  header: "ملغاة",
+                  cell: (s) => <span className="numeric">{formatNumber(s.cancelledOrders)}</span>,
+                  className: "text-end",
+                },
+                {
+                  key: "rate",
+                  header: "النسبة",
+                  cell: (s) => (
+                    <span className={s.flagged ? "numeric font-semibold text-destructive" : "numeric font-semibold"}>
+                      {formatPercent(s.cancellationRate * 100, 0)}
+                    </span>
+                  ),
+                  className: "text-end",
+                },
+              ]}
+            />
+          </section>
         </div>
-        <div className="flex items-center gap-2">
-          <select
-            value={staleDays}
-            onChange={(e) => setStaleDays(parseInt(e.target.value))}
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-          >
-            <option value={7}>متروكة لأكثر من 7 أيام</option>
-            <option value={14}>متروكة لأكثر من 14 يومًا</option>
-            <option value={30}>متروكة لأكثر من 30 يومًا</option>
-          </select>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            تحديث
-          </Button>
-        </div>
-      </div>
-
-      {/* Summary tiles */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex size-11 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-              <Eye className="size-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">
-                {data?.abandonedAfterOffers.length ?? 0}
-              </p>
-              <p className="text-xs text-muted-foreground">متروكة بعد تلقي العروض</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex size-11 items-center justify-center rounded-lg bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
-              <UserX className="size-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">
-                {data?.repeatCustomers.length ?? 0}
-              </p>
-              <p className="text-xs text-muted-foreground">عملاء يكررون ترك المشاريع</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex size-11 items-center justify-center rounded-lg bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
-              <TrendingDown className="size-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">
-                {data?.flaggedSuppliers.length ?? 0}
-              </p>
-              <p className="text-xs text-muted-foreground">موردون تحت المراقبة</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Repeat abandoners */}
-      {data && data.repeatCustomers.length > 0 && (
-        <Card className="border-red-200 dark:border-red-900/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="size-4 text-red-600" />
-              عملاء يتركون المشاريع بشكل متكرر
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {data.repeatCustomers.map((rc) => (
-              <div
-                key={rc.customer.id}
-                className="flex items-center justify-between rounded-lg border border-border p-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{rc.customer.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {rc.customer.email}
-                    {rc.customer.phone ? ` • ${rc.customer.phone}` : ""}
-                  </p>
-                </div>
-                <Badge variant="destructive">{rc.count} مشاريع متروكة</Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Abandoned after offers */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">مشاريع متروكة بعد تلقي العروض</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">جارٍ التحميل…</div>
-          ) : !data || data.abandonedAfterOffers.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">
-              لا توجد مشاريع متروكة بعد العروض في هذه الفترة.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3 text-start font-medium">المشروع</th>
-                    <th className="px-4 py-3 text-start font-medium">العميل</th>
-                    <th className="px-4 py-3 text-end font-medium">العروض</th>
-                    <th className="px-4 py-3 text-end font-medium">أفضل عرض</th>
-                    <th className="px-4 py-3 text-end font-medium">أيام عدم النشاط</th>
-                    <th className="px-4 py-3 text-end font-medium"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {data.abandonedAfterOffers.map((row) => (
-                    <tr key={row.projectId} className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
-                        <div className="font-medium">{row.projectName}</div>
-                        <Badge variant="secondary" className="mt-1">
-                          {arabicLabel(row.status)}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div>{row.customer.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {row.customer.email}
-                          {row.customer.phone ? ` • ${row.customer.phone}` : ""}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-end tabular-nums">{row.offersCount}</td>
-                      <td className="px-4 py-3 text-end tabular-nums">
-                        {fmt(row.bestOfferTotal, row.currency)}
-                      </td>
-                      <td className="px-4 py-3 text-end tabular-nums">
-                        {row.daysSinceOffers ?? "—"}
-                      </td>
-                      <td className="px-4 py-3 text-end">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            router.push(`/dashboard/projects/${row.projectId}`)
-                          }
-                        >
-                          <Eye className="size-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Supplier cancellation rates */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Building2 className="size-4" />
-            معدلات إلغاء الموردين بعد الترسية
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">جارٍ التحميل…</div>
-          ) : !data || data.supplierCancellationStats.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">
-              لا توجد طلبات مشاريع تمت ترسيتها بعد.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3 text-start font-medium">المورد</th>
-                    <th className="px-4 py-3 text-end font-medium">تمت الترسية</th>
-                    <th className="px-4 py-3 text-end font-medium">ملغاة</th>
-                    <th className="px-4 py-3 text-end font-medium">النسبة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {data.supplierCancellationStats.map((s) => (
-                    <tr
-                      key={s.trader.id}
-                      className={s.flagged ? "bg-red-50 dark:bg-red-900/10" : "hover:bg-muted/30"}
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2 font-medium">
-                          {s.trader.companyName || s.trader.id}
-                          {s.flagged && (
-                            <Badge variant="destructive" className="gap-1">
-                              <AlertTriangle className="size-3" />
-                              تحت المراقبة
-                            </Badge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-end tabular-nums">{s.awardedOrders}</td>
-                      <td className="px-4 py-3 text-end tabular-nums">{s.cancelledOrders}</td>
-                      <td className="px-4 py-3 text-end tabular-nums font-semibold">
-                        {(s.cancellationRate * 100).toFixed(0)}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      ) : null}
     </div>
   );
 }
