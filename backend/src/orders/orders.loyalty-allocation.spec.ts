@@ -185,7 +185,7 @@ describe("OrdersService.create — loyalty discount allocation", () => {
       expect.objectContaining({ itemId: "item-a", subtotal: 375, price: 187.5, adminMargin: 37.5 }),
       expect.objectContaining({ itemId: "item-b", subtotal: 295, price: 295, adminMargin: 15 }),
     ]);
-    expect(order.total).toBe(695); // 700 − 30 + 25 shipping
+    expect(order.total).toBe(670); // 700 − 30; shipping is not charged at checkout
   });
 
   it("gives the rounding remainder to the last line so the shares sum to the discount exactly", async () => {
@@ -275,7 +275,7 @@ describe("OrdersService.create — loyalty discount allocation", () => {
 
     assertConserved(order, lines, 0);
     expect(order.lines.map((l) => l.subtotal)).toEqual([400, 300]);
-    expect(order.total).toBe(715);
+    expect(order.total).toBe(700); // shipping is not charged at checkout
   });
 
   /**

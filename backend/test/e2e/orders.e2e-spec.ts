@@ -97,7 +97,6 @@ describe('Orders (e2e)', () => {
       ['get', `${P}/orders/${NIL}/assignments`],
       ['post', `${P}/orders/${NIL}/assignments/manual`],
       ['get', `${P}/orders/items/${NIL}/available-traders`],
-      ['post', `${P}/orders/shipping-cost`],
     ];
 
     it.each(routes)('%s %s -> 401 without token', async (method, url) => {
