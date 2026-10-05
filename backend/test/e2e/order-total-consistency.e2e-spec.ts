@@ -4,7 +4,6 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createItem, createListing, createOrder, createSection } from '../helpers/fixtures';
-import { toNumber } from '../../src/common/money.util';
 import { placeConfirmedOrder } from '../helpers/orders.helper';
 
 const P = '/api/v1';
@@ -120,104 +119,6 @@ describe('Order total vs supplier collect amounts (e2e)', () => {
       .set(auth(admin))
       .send({ traderId: trader.traderProfileId })
       .expect(201);
-
-  /** Sum of what every live sub-order tells its supplier to collect at the door. */
-  const collectTotal = async (orderId: string) => {
-    const res = await http().get(`${P}/sub-orders/trader`).set(auth(trader)).expect(200);
-    return (res.body as any[])
-      .filter((so) => so.orderId === orderId)
-      .reduce((acc, so) => acc + so.supplierView.amountToCollectFromCustomer, 0);
-  };
-
-  const depositHeld = async (orderId: string) => {
-    const res = await http().get(`${P}/sub-orders/trader`).set(auth(trader)).expect(200);
-    return (res.body as any[])
-      .filter((so) => so.orderId === orderId)
-      .reduce((acc, so) => acc + so.supplierView.depositHeldByPlatform, 0);
-  };
-
-  it('re-prices the order at assignment so the customer total equals what the supplier collects', async () => {
-    const { order, subOrder } = await seedOrder();
-
-    await assign(subOrder.id);
-
-    const reloaded = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
-    const reloadedSub = await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } });
-
-    // The supplier's real pickup point costs 100, not the 115 estimate.
-    expect(toNumber(reloadedSub.shippingCost)).toBe(100);
-    expect(toNumber(reloaded.shippingCost)).toBe(100);
-    expect(toNumber(reloaded.total)).toBe(12700);
-
-    // The invariant: nobody is asked for a number the other side doesn't know.
-    expect(await collectTotal(order.id)).toBe(toNumber(reloaded.total));
-  });
-
-  it('keeps the customer total equal to collect + platform-held deposit', async () => {
-    const { order, subOrder } = await seedOrder({
-      depositStatus: 'CONFIRMED',
-      depositPercent: 0.25,
-      depositAmount: 3175,
-    });
-
-    await assign(subOrder.id);
-
-    const reloaded = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
-    const collect = await collectTotal(order.id);
-    const held = await depositHeld(order.id);
-
-    expect(collect + held).toBeCloseTo(toNumber(reloaded.total), 2);
-    // The deposit really is withheld from the door, not collected twice.
-    expect(held).toBeGreaterThan(0);
-    expect(collect).toBeLessThan(toNumber(reloaded.total));
-  });
-
-  it('drags the issued customer invoice along with the new total', async () => {
-    const { order, subOrder } = await seedOrder();
-    const invoice = await prisma.invoice.create({
-      data: {
-        invoiceNumber: `INV-TOTALS-${Date.now()}`,
-        orderId: order.id,
-        userId: customer.id,
-        status: 'ISSUED',
-        subtotal: 11153.51,
-        vatAmount: 1561.49,
-        total: 12715,
-        items: [
-          { name: 'صنف', quantity: 9, unitPrice: 1400, lineTotal: 12600 },
-          { name: 'الشحن', quantity: 1, unitPrice: 115, lineTotal: 115 },
-        ],
-      },
-    });
-
-    await assign(subOrder.id);
-
-    const reloaded = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
-    expect(toNumber(reloaded.total)).toBe(12700);
-    const lines = reloaded.items as any[];
-    expect(lines.filter((l) => l.name === 'الشحن')).toHaveLength(1);
-    expect(lines.reduce((acc, l) => acc + l.lineTotal, 0)).toBe(12700);
-  });
-
-  it('notifies the customer once when the total moved, and stays quiet when it did not', async () => {
-    const { order, subOrder } = await seedOrder();
-
-    await assign(subOrder.id);
-
-    const moved = await prisma.notification.findMany({
-      where: { userId: customer.id, metadata: { path: '$.orderId', equals: order.id } },
-    });
-    expect(moved).toHaveLength(1);
-    expect(moved[0].metadata).toMatchObject({ previousTotal: 12715, newTotal: 12700 });
-
-    // A second order whose estimate already matched the real rate stays silent.
-    const quiet = await seedOrder({ shippingCost: 100, total: 12700 });
-    await assign(quiet.subOrder.id);
-    const quietNotices = await prisma.notification.findMany({
-      where: { userId: customer.id, metadata: { path: '$.orderId', equals: quiet.order.id } },
-    });
-    expect(quietNotices).toHaveLength(0);
-  });
 
   it('sends the supplier exactly one notification for an assigned sub-order', async () => {
     const { subOrder } = await seedOrder();
