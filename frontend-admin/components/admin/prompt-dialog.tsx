@@ -17,6 +17,8 @@ export interface PromptOptions {
   defaultValue?: string;
   confirmLabel?: React.ReactNode;
   required?: boolean;
+  /** Shown when a required value is empty. GLOSSARY: "<noun> مطلوب" (e.g. "السبب مطلوب"); defaults to the generic "هذا الحقل مطلوب". */
+  requiredMessage?: string;
   multiline?: boolean;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   validate?: (value: string) => string | null;
@@ -49,7 +51,7 @@ export function usePrompt() {
     e.preventDefault();
     if (!state) return;
     const v = value.trim();
-    if (state.required && !v) return setError("هذا الحقل مطلوب");
+    if (state.required && !v) return setError(state.requiredMessage ?? "هذا الحقل مطلوب");
     const msg = state.validate?.(v) ?? null;
     if (msg) return setError(msg);
     close(v);
