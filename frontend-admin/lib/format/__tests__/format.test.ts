@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatMoney, formatNumber, formatDateText, formatRelativeTime } from "../format";
+import { formatMoney, formatNumber, formatDateText, formatRelativeTime, formatSignedPercent } from "../format";
 
 test("money is whole EGP in Arabic digits and accepts Decimal strings", () => {
   const s = formatMoney("1575.40");
@@ -25,4 +25,12 @@ test("relative time is relative under a week and absolute after", () => {
   const now = new Date("2026-10-05T12:00:00Z");
   assert.match(formatRelativeTime("2026-10-05T11:55:00Z", now), /دقائق|دقيقة/);
   assert.equal(formatRelativeTime("2026-09-01T12:00:00Z", now), formatDateText("2026-09-01T12:00:00Z"));
+});
+
+test("signed percent keeps the sign, rounds to whole points and shows a dash when unknown", () => {
+  assert.equal(formatSignedPercent(35.4), "+٣٥٪");
+  assert.equal(formatSignedPercent(-12), "-١٢٪");
+  assert.equal(formatSignedPercent(0), "٠٪");
+  assert.equal(formatSignedPercent(null), "—");
+  assert.equal(formatSignedPercent(undefined), "—");
 });

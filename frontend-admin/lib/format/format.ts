@@ -47,3 +47,13 @@ export function formatRelativeTime(v: string | number | Date | null | undefined,
   if (a < 7 * 86400) return rtf.format(Math.round(s / 86400), "day");
   return formatDateText(d);
 }
+
+/**
+ * Whole-point change with an explicit sign ("+٣٥٪", "-١٢٪", "٠٪"); "—" when
+ * unknown. Render inside <bdi dir="ltr"> so the sign stays in front.
+ */
+export function formatSignedPercent(points: number | null | undefined): string {
+  if (points === null || points === undefined || !Number.isFinite(Number(points))) return "—";
+  const n = Math.round(Number(points));
+  return `${n > 0 ? "+" : n < 0 ? "-" : ""}${formatNumber(Math.abs(n))}٪`;
+}
