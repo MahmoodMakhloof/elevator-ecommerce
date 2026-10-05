@@ -553,6 +553,17 @@ class ApiClient {
     return response.data;
   }
 
+  async getShippingQuotes(subOrderId: string): Promise<{ suggestedClass: ShippingClass; quotes: Array<{ shippingClass: ShippingClass; cost: number }> }> {
+    const response = await this.client.get(`/sub-orders/${subOrderId}/shipping-quotes`);
+    return response.data;
+  }
+
+  /** SHIPPED / DELIVERY_FAILED only. */
+  async repickDeliveryFee(subOrderId: string, shippingClass: ShippingClass) {
+    const response = await this.client.patch(`/sub-orders/${subOrderId}/delivery-fee`, { shippingClass });
+    return response.data;
+  }
+
   /** SHIPPED only. `notes` is required by the API when reason is OTHER. */
   async reportDeliveryFailure(subOrderId: string, reason: DeliveryFailureReason, notes?: string) {
     const response = await this.client.post(`/sub-orders/${subOrderId}/delivery-failed`, {

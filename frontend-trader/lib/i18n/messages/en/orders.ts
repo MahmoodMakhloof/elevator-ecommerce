@@ -129,6 +129,10 @@ export const orders: typeof Ar = {
   paymentMethod: "Payment method",
   paymentMethodBalanceDue: "Bank transfer — balance due on delivery",
   shipmentSizeLabel: "Shipment size",
+  shippingFeeHint: "Priced from the platform rate table by size and distance. The customer pays it to the courier on delivery; it is all yours.",
+  collectBreakdown: "Products balance + shipping",
+  changeShipmentSize: "Change shipment size",
+  repickTitle: "Change shipment size",
 
   itemsSection: "Items",
   itemsCount: "{n} items",

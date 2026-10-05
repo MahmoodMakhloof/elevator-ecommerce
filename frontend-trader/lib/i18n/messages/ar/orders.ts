@@ -139,6 +139,10 @@ export const orders = {
   paymentMethod: "طريقة الدفع",
   paymentMethodBalanceDue: "تحويل بنكي — يوجد رصيد للتحصيل عند التسليم",
   shipmentSizeLabel: "حجم الشحنة",
+  shippingFeeHint: "سعر الشحن محسوب من جدول أسعار المنصة حسب الحجم والمسافة، والعميل بيدفعه للمندوب عند الاستلام، وده حقك بالكامل.",
+  collectBreakdown: "متبقي المنتجات + الشحن",
+  changeShipmentSize: "تعديل حجم الشحنة",
+  repickTitle: "تعديل حجم الشحنة",
 
   itemsSection: "الأصناف",
   itemsCount: "{n} صنف",
