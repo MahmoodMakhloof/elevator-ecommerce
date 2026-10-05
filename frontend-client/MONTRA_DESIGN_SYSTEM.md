@@ -19,6 +19,7 @@ Use only Tailwind token classes (`bg-primary`, `text-muted-foreground`, `border-
 | `surface`, `surface-raised` | recessed section bands (`Section tone="surface"`), table heads |
 | `card` / `card-foreground`, `popover` | raised cards, menus, dialogs |
 | `primary` / `primary-hover` / `primary-foreground` | logo blue `#0A7BE8` (dark: `#4FA8FF`): links, default buttons, active states |
+| `logo-wing` / `logo-shaft` | the logo duotone at exact brand values (`#0A7BE8`/`#0A3F8F`, dark `#4FA8FF`/`#1F74DB`). **Only** `MontraLogo` uses them; UI `primary` is the logo blue darkened to `#0974D7` so white text passes AA |
 | `navy` / `navy-foreground` | hero bands, footer, feature panels. **Navy in both themes.** Children on navy use `text-navy-foreground`, never `text-foreground` |
 | `ink` / `ink-foreground` | **deprecated alias of navy.** Do not use in new code; migrate to `navy` when touching a file |
 | `electric` / `electric-hover` / `electric-foreground` | **Reserved:** ONE primary CTA per screen (`Button variant="electric"`) + focus ring. Not for decoration |

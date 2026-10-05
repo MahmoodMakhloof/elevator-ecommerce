@@ -9,8 +9,17 @@ const block = (sel: string) => {
 }
 
 describe('design tokens', () => {
-  it('primary is the logo blue #0A7BE8 (hsl 209 92% 47%)', () => {
-    expect(block(':root')).toMatch(/--primary:\s*209 92% 47%;/)
+  it('primary is the logo blue darkened for AA (hsl 209 92% 44%, white text 4.69:1)', () => {
+    expect(block(':root')).toMatch(/--primary:\s*209 92% 44%;/)
+    expect(block(':root')).toMatch(/--primary-hover:\s*211 88% 36%;/)
+  })
+  it('logo keeps the exact brand duotone in both themes', () => {
+    expect(block(':root')).toMatch(/--logo-wing:\s*209\.5 91\.7% 47\.5%;/) // #0A7BE8
+    expect(block(':root')).toMatch(/--logo-shaft:\s*216\.1 86\.9% 30%;/) // #0A3F8F
+    expect(block('.dark')).toMatch(/--logo-wing:\s*209\.7 100% 65\.5%;/) // #4FA8FF
+    expect(block('.dark')).toMatch(/--logo-shaft:\s*212\.9 75\.2% 49%;/) // #1F74DB
+    expect(css).toContain('--color-logo-wing: hsl(var(--logo-wing));')
+    expect(css).toContain('--color-logo-shaft: hsl(var(--logo-shaft));')
   })
   it('navy exists and stays navy in dark mode', () => {
     expect(block(':root')).toMatch(/--navy:\s*215 65% 12%;/)

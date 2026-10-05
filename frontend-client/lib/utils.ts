@@ -1,5 +1,18 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/**
+ * tailwind-merge doesn't know our type-scale utilities (`@utility text-h1 …`
+ * in globals.css) and would file them as text *colours*, so
+ * `cn("text-h2 text-foreground")` silently dropped the size. Registering them
+ * in the font-size group keeps size and colour side by side, while a later
+ * size (`text-h2`, `text-sm`) still overrides an earlier one.
+ */
+export const TYPE_SCALE = ["display", "h1", "h2", "h3", "body", "small", "caption"] as const;
+
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { "font-size": [{ text: [...TYPE_SCALE] }] } },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

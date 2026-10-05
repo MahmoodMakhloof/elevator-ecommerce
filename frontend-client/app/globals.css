@@ -27,10 +27,16 @@
   --popover: 0 0% 100%;
   --popover-foreground: 222 45% 10%;
 
-  /* Brand Primary — the logo blue (#0A7BE8). One blue across logo, links, buttons. */
-  --primary: 209 92% 47%;
-  --primary-hover: 211 88% 39%;    /* #0C63BA */
+  /* Brand Primary — the logo blue darkened 3 points of lightness (#0974D7)
+     so white button text clears WCAG AA (4.69:1). The logo keeps the exact
+     brand blue through --logo-wing below. */
+  --primary: 209 92% 44%;
+  --primary-hover: 211 88% 36%;    /* #0B59AD */
   --primary-foreground: 0 0% 100%;
+
+  /* Logo duotone — exact brand values, independent of the UI primary. */
+  --logo-wing: 209.5 91.7% 47.5%;  /* #0A7BE8 */
+  --logo-shaft: 216.1 86.9% 30%;   /* #0A3F8F */
 
   /* Navy — hero bands, footer, feature panels. Navy in BOTH themes. (#0B1B33) */
   --navy: 215 65% 12%;
@@ -111,6 +117,8 @@
   --primary: 209 95% 64%;          /* #4FA8FF — logo dark-mode blue */
   --primary-hover: 209 95% 72%;
   --primary-foreground: 222 48% 9%;
+  --logo-wing: 209.7 100% 65.5%;   /* #4FA8FF */
+  --logo-shaft: 212.9 75.2% 49%;   /* #1F74DB */
   --electric: 213 90% 62%;
   --electric-hover: 213 90% 70%;
   --electric-foreground: 222 48% 9%;
@@ -163,6 +171,8 @@
   --color-primary: hsl(var(--primary));
   --color-primary-hover: hsl(var(--primary-hover));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-logo-wing: hsl(var(--logo-wing));
+  --color-logo-shaft: hsl(var(--logo-shaft));
 
   --color-electric: hsl(var(--electric));
   --color-electric-hover: hsl(var(--electric-hover));
