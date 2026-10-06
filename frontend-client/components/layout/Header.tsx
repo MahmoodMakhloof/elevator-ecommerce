@@ -296,7 +296,7 @@ export function Header() {
                 accountMenu
               )}
 
-              <Button variant="electric" asChild className="ms-2 hidden h-10 lg:inline-flex">
+              <Button asChild className="ms-2 hidden h-10 lg:inline-flex">
                 <Link href={PRIMARY_CTA.href}>{pick(PRIMARY_CTA.label, locale)}</Link>
               </Button>
             </div>
