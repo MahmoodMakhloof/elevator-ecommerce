@@ -7,35 +7,25 @@ import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
-import type { SupportTicket, SupportStatus } from "@/lib/types";
+import type { SupportTicket } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Stat } from "@/components/ui/stat";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { TicketStatusBadge } from "@/components/support/TicketStatusBadge";
+import { ticketCategoryLabel } from "@/components/support/ticket-categories";
 import {
   Plus,
   MessageSquare,
   Clock,
   CheckCircle,
-  XCircle,
-  LifeBuoy,
   ArrowUpRight,
   Inbox,
 } from "lucide-react";
-
-const statusConfig: Record<
-  SupportStatus,
-  { ar: string; en: string; variant: BadgeProps["variant"]; icon: typeof Clock }
-> = {
-  OPEN: { ar: "مفتوحة", en: "Open", variant: "info", icon: MessageSquare },
-  PENDING: { ar: "قيد المعالجة", en: "Pending", variant: "warning", icon: Clock },
-  RESOLVED: { ar: "تم الحل", en: "Resolved", variant: "success", icon: CheckCircle },
-  CLOSED: { ar: "مغلقة", en: "Closed", variant: "secondary", icon: XCircle },
-};
 
 export default function SupportPage() {
   const router = useRouter();
@@ -75,22 +65,16 @@ export default function SupportPage() {
   const resolvedCount = tickets.filter((tk) => tk.status === "RESOLVED").length;
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+    <PageContainer>
+      <div className="mx-auto max-w-5xl">
         <PageHeader
-          breadcrumb={
-            <Badge variant="outline">
-              <LifeBuoy className="size-3.5" />
-              {L("الدعم", "Support")}
-            </Badge>
-          }
           title={L("تذاكر الدعم", "My tickets")}
           description={L(
             "تابع طلبات الدعم الخاصة بك وتواصل مع فريقنا.",
             "Track your support requests and stay in touch with our team."
           )}
           actions={
-            <Button variant="electric" size="lg" asChild>
+            <Button variant="electric" size="lg" asChild className="w-full sm:w-auto">
               <Link href="/support/new">
                 <Plus className="size-5" />
                 {L("تذكرة جديدة", "New ticket")}
@@ -150,7 +134,7 @@ export default function SupportPage() {
               "Create your first support ticket to get help from our team."
             )}
             action={
-              <Button variant="electric" size="lg" asChild>
+              <Button size="lg" asChild>
                 <Link href="/support/new">
                   <Plus className="size-5" />
                   {L("إنشاء تذكرة", "Create ticket")}
@@ -161,8 +145,6 @@ export default function SupportPage() {
         ) : (
           <div className="grid gap-4">
             {tickets.map((ticket, i) => {
-              const cfg = statusConfig[ticket.status];
-              const StatusIcon = cfg.icon;
               return (
                 <motion.div
                   key={ticket.id}
@@ -174,27 +156,27 @@ export default function SupportPage() {
                     ease: "easeOut",
                   }}
                 >
-                  <Link href={`/support/${ticket.id}`} className="group block">
+                  <Link
+                    href={`/support/${ticket.id}`}
+                    className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     <Card className="hover-lift">
-                      <CardContent className="p-5 sm:p-6">
+                      <CardContent className="p-5 md:p-6">
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0 flex-1 space-y-2.5">
-                            <div className="flex flex-wrap items-center gap-3">
-                              <h3 className="truncate text-base font-semibold tracking-tight transition-colors group-hover:text-primary">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                              <h2 dir="auto" className="min-w-0 break-words text-body font-semibold text-foreground transition-colors group-hover:text-primary">
                                 {ticket.title}
-                              </h3>
-                              <Badge variant={cfg.variant}>
-                                <StatusIcon className="size-3" />
-                                {L(cfg.ar, cfg.en)}
-                              </Badge>
+                              </h2>
+                              <TicketStatusBadge status={ticket.status} />
                             </div>
-                            <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                            <p dir="auto" className="line-clamp-2 break-words text-small leading-relaxed text-muted-foreground">
                               {ticket.message}
                             </p>
-                            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-muted-foreground">
+                            <div className="flex flex-wrap items-center gap-3 pt-1 text-caption text-muted-foreground">
                               {ticket.category && (
-                                <span className="rounded-md bg-muted px-2 py-1 font-medium">
-                                  {ticket.category}
+                                <span className="rounded bg-muted px-2 py-1 font-medium">
+                                  {ticketCategoryLabel(ticket.category, locale)}
                                 </span>
                               )}
                               <span className="inline-flex items-center gap-1.5">
@@ -217,6 +199,6 @@ export default function SupportPage() {
           </div>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

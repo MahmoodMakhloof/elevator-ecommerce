@@ -8,7 +8,7 @@ export type StatusTone = 'success' | 'warning' | 'info' | 'destructive' | 'secon
  * Montra / in progress; success = done; destructive = failed/expired/void;
  * secondary = a neutral end state that needs no alarm.
  */
-export type StatusDomain = 'service-request' | 'maintenance-subscription' | 'maintenance-invoice' | 'maintenance-visit'
+export type StatusDomain = 'service-request' | 'maintenance-subscription' | 'maintenance-invoice' | 'maintenance-visit' | 'support-ticket'
 
 const SUCCESS = new Set(['DELIVERED', 'COMPLETED', 'PAID', 'APPROVED', 'PARTIALLY_APPROVED', 'PARTIALLY_COMPLETED', 'ACTIVE', 'RESOLVED', 'ACCEPTED', 'DONE', 'CONFIRMED_PAID'])
 const WARNING = new Set(['PENDING', 'PENDING_PAYMENT', 'PROCESSING', 'CONFIRMED', 'SHIPPED', 'ASSIGNED', 'IN_PROGRESS', 'SCHEDULED', 'INSPECTED', 'RECEIPT_SUBMITTED', 'UNDER_REVIEW', 'PAUSED', 'OPEN', 'UNPAID', 'RE_SCHEDULED', 'PENDING_QUOTES'])
@@ -23,6 +23,9 @@ const DOMAIN_OVERRIDES: Record<StatusDomain, Partial<Record<string, StatusTone>>
   'maintenance-subscription': {},
   'maintenance-invoice': { RECEIPT_SUBMITTED: 'info' },
   'maintenance-visit': { SCHEDULED: 'info', CANCELLED: 'secondary' },
+  // A customer can't act on a ticket once it's filed, so OPEN/PENDING both mean
+  // "with Montra" (info), not amber; CLOSED is a calm end state.
+  'support-ticket': { OPEN: 'info', PENDING: 'info', CLOSED: 'secondary' },
 }
 
 /** Without `domain` the result is exactly the global mapping (orders, returns, cabins, projects …). */

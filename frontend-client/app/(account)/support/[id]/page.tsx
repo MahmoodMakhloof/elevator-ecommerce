@@ -7,37 +7,27 @@ import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
-import type { SupportTicket, SupportStatus } from "@/lib/types";
+import type { SupportTicket } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { TicketStatusBadge } from "@/components/support/TicketStatusBadge";
+import { ticketCategoryLabel } from "@/components/support/ticket-categories";
 import {
-  ArrowLeft,
+  ArrowRight,
   MessageSquare,
-  Clock,
-  CheckCircle,
-  XCircle,
   Tag,
   CalendarDays,
   Paperclip,
   LifeBuoy,
   Send,
   Headset,
-  User as UserIcon,
 } from "lucide-react";
-
-const statusConfig: Record<
-  SupportStatus,
-  { ar: string; en: string; variant: BadgeProps["variant"]; icon: typeof Clock }
-> = {
-  OPEN: { ar: "مفتوحة", en: "Open", variant: "info", icon: MessageSquare },
-  PENDING: { ar: "قيد المعالجة", en: "Pending", variant: "warning", icon: Clock },
-  RESOLVED: { ar: "تم الحل", en: "Resolved", variant: "success", icon: CheckCircle },
-  CLOSED: { ar: "مغلقة", en: "Closed", variant: "secondary", icon: XCircle },
-};
 
 export default function TicketDetailPage() {
   const router = useRouter();
@@ -74,21 +64,24 @@ export default function TicketDetailPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-6">
-          <Skeleton className="h-9 w-40 rounded-md" />
-          <Skeleton className="h-20 rounded-md" />
-          <Skeleton className="h-32 rounded-md" />
-          <Skeleton className="h-24 rounded-md" />
+      <PageContainer>
+        <div className="mx-auto max-w-3xl space-y-6" aria-busy="true">
+          <div className="space-y-3 border-b border-border pb-6">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <Skeleton className="ms-auto h-32 w-4/5 rounded-lg" />
+          <Skeleton className="h-24 w-4/5 rounded-lg" />
           <Skeleton className="h-28 rounded-md" />
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
   if (!ticket) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-16">
+      <PageContainer>
         <EmptyState
           icon={<LifeBuoy />}
           title={L("التذكرة غير موجودة", "Ticket not found")}
@@ -102,12 +95,10 @@ export default function TicketDetailPage() {
             </Button>
           }
         />
-      </div>
+      </PageContainer>
     );
   }
 
-  const cfg = statusConfig[ticket.status];
-  const StatusIcon = cfg.icon;
   const isClosed = ticket.status === "CLOSED" || ticket.status === "RESOLVED";
   const userInitial = (user.name || user.email || "U").trim().charAt(0).toUpperCase();
   const attachments: string[] = ticket.attachments
@@ -126,193 +117,226 @@ export default function TicketDetailPage() {
       timeStyle: "short",
     });
 
+  const backLink = (
+    <Link
+      href="/support"
+      className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ArrowRight className="size-4 ltr:rotate-180" />
+      {L("العودة للتذاكر", "Back to tickets")}
+    </Link>
+  );
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-6">
-          {/* Back */}
-          <Button
-            variant="ghost"
-            size="sm"
-            asChild
-            className="-ms-2 text-muted-foreground"
+    <PageContainer>
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          size="detail"
+          breadcrumb={backLink}
+          title={<span dir="auto" className="break-words">{ticket.title}</span>}
+          description={
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small">
+              <span>
+                {L("تذكرة", "Ticket")}{" "}
+                <span dir="ltr" className="font-mono tabular-nums">
+                  #{ticket.id.slice(0, 8)}
+                </span>
+              </span>
+              {ticket.category && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Tag className="size-3.5" aria-hidden />
+                  {ticketCategoryLabel(ticket.category, locale)}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="size-3.5" aria-hidden />
+                {fmtTime(ticket.createdAt)}
+              </span>
+            </span>
+          }
+          actions={<TicketStatusBadge status={ticket.status} />}
+        />
+
+        {/* Conversation thread — the customer's messages sit at the end on a
+            tonal accent surface; Montra's sit at the start on a card surface
+            with the headset avatar and team name, so authorship never relies
+            on colour alone. */}
+        <ol
+          className="space-y-5"
+          aria-label={L("المحادثة", "Conversation")}
+        >
+          {/* Customer opening message — end-aligned */}
+          <motion.li
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
+            className="flex flex-row-reverse items-start gap-3"
           >
-            <Link href="/support">
-              <ArrowLeft className="size-4 rtl:rotate-180" />
-              {L("العودة للتذاكر", "Back to tickets")}
-            </Link>
-          </Button>
-
-          {/* Conversation header card */}
-          <Card>
-            <CardContent className="p-5 sm:p-6">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-1.5">
-                  <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-                    {L("تذكرة", "Ticket")} #{ticket.id.slice(0, 8)}
-                  </p>
-                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                    {ticket.title}
-                  </h1>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-muted-foreground">
-                    {ticket.category && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Tag className="size-3.5" />
-                        {ticket.category}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1.5">
-                      <CalendarDays className="size-3.5" />
-                      {fmtTime(ticket.createdAt)}
-                    </span>
-                  </div>
-                </div>
-                <Badge variant={cfg.variant} className="shrink-0 self-start">
-                  <StatusIcon className="size-3.5" />
-                  {L(cfg.ar, cfg.en)}
-                </Badge>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Conversation thread */}
-          <div className="space-y-5">
-            {/* User opening message — aligned to the start (sender) */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: "easeOut" }}
-              className="flex items-start gap-3"
+            <div
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-small font-semibold text-primary-foreground"
+              aria-hidden
             >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                {userInitial}
+              {userInitial}
+            </div>
+            <div className="flex min-w-0 max-w-[85%] flex-col items-end sm:max-w-[80%]">
+              <div className="mb-1.5 flex flex-wrap items-baseline justify-end gap-x-2">
+                <span className="text-small font-semibold text-foreground">
+                  {user.name || L("أنت", "You")}
+                </span>
+                <span className="text-caption text-muted-foreground">
+                  {fmtTime(ticket.createdAt)}
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="mb-1.5 flex items-center gap-2">
-                  <span className="text-sm font-semibold">
-                    {user.name || L("أنت", "You")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {fmtTime(ticket.createdAt)}
-                  </span>
-                </div>
-                <div className="rounded-lg rounded-ss-none border border-border bg-card p-4 shadow-xs">
-                  <p className="whitespace-pre-wrap leading-relaxed">
-                    {ticket.message}
-                  </p>
-                  {attachments.length > 0 && (
-                    <div className="mt-4 space-y-2 border-t border-border pt-4">
-                      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        <Paperclip className="size-3.5" />
-                        {L("المرفقات", "Attachments")}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {attachments.map((url, idx) => (
-                          <a
-                            key={idx}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-accent"
-                          >
-                            <Paperclip className="size-3.5" />
-                            {L("مرفق", "Attachment")} {idx + 1}
-                          </a>
-                        ))}
-                      </div>
+              <div className="w-full rounded-lg rounded-se-none border border-primary/20 bg-accent p-4 text-accent-foreground">
+                <p dir="auto" className="whitespace-pre-wrap break-words text-body leading-relaxed">
+                  {ticket.message}
+                </p>
+                {attachments.length > 0 && (
+                  <div className="mt-4 space-y-2 border-t border-border pt-4">
+                    <p className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
+                      <Paperclip className="size-3.5" aria-hidden />
+                      {L("المرفقات", "Attachments")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {attachments.map((url, idx) => (
+                        <a
+                          key={idx}
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded border border-border bg-card px-3 text-small font-medium text-primary transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Paperclip className="size-3.5" aria-hidden />
+                          {L("مرفق", "Attachment")} {idx + 1}
+                        </a>
+                      ))}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            </motion.div>
+            </div>
+          </motion.li>
 
-            {/* Agent / system status note — aligned to the end (support side) */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.06, duration: 0.4, ease: "easeOut" }}
-              className="flex items-start gap-3"
+          {/* Support team status note — start-aligned */}
+          <motion.li
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.06, duration: 0.4, ease: "easeOut" }}
+            className="flex items-start gap-3"
+          >
+            <div
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy text-navy-foreground ring-1 ring-border"
+              aria-hidden
             >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                <Headset className="size-4" />
+              <Headset className="size-4" />
+            </div>
+            <div className="flex min-w-0 max-w-[85%] flex-col items-start sm:max-w-[80%]">
+              <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-small font-semibold text-foreground">
+                  {L("فريق الدعم", "Support team")}
+                </span>
+                <span className="text-caption text-muted-foreground">
+                  {fmtTime(ticket.updatedAt)}
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="mb-1.5 flex items-center gap-2">
-                  <span className="text-sm font-semibold">
-                    {L("فريق الدعم", "Support team")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {fmtTime(ticket.updatedAt)}
-                  </span>
-                </div>
-                <div className="rounded-lg rounded-ss-none border border-border bg-accent/40 p-4">
-                  <p className="text-sm leading-relaxed text-foreground">
-                    {isClosed
-                      ? L(
-                          "تم إغلاق هذه التذكرة. إذا كنت بحاجة لمزيد من المساعدة، يمكنك فتح تذكرة جديدة.",
-                          "This ticket has been closed. If you need further help, you can open a new ticket."
-                        )
-                      : L(
-                          "استلمنا طلبك وفريقنا يعمل عليه. سنوافيك بالتحديثات هنا في أقرب وقت.",
-                          "We've received your request and our team is on it. We'll post updates here shortly."
-                        )}
-                  </p>
-                </div>
+              <div className="w-full rounded-lg rounded-ss-none border border-border bg-card p-4 shadow-xs">
+                <p className="text-body leading-relaxed text-card-foreground">
+                  {isClosed
+                    ? L(
+                        "تم إغلاق هذه التذكرة. إذا كنت بحاجة لمزيد من المساعدة، يمكنك فتح تذكرة جديدة.",
+                        "This ticket has been closed. If you need further help, you can open a new ticket."
+                      )
+                    : L(
+                        "استلمنا طلبك وفريقنا يعمل عليه. سنوافيك بالتحديثات هنا في أقرب وقت.",
+                        "We've received your request and our team is on it. We'll post updates here shortly."
+                      )}
+                </p>
               </div>
-            </motion.div>
-          </div>
+            </div>
+          </motion.li>
+        </ol>
 
-          {/* Composer */}
-          <Card className="overflow-hidden">
-            <CardContent className="p-4 sm:p-5">
-              {isClosed ? (
-                <div className="flex flex-col items-center gap-3 py-6 text-center sm:flex-row sm:justify-between sm:py-2 sm:text-start">
-                  <p className="text-sm text-muted-foreground">
+        {/* Composer */}
+        {isClosed ? (
+          <>
+            <Card className="mt-6">
+              <CardContent className="flex flex-col items-center gap-3 p-5 text-center md:flex-row md:justify-between md:p-6 md:text-start">
+                <p className="text-small text-muted-foreground">
+                  {L(
+                    "هذه المحادثة مغلقة ولا يمكن إضافة ردود جديدة.",
+                    "This conversation is closed — no new replies can be added."
+                  )}
+                </p>
+                <Button
+                  variant="electric"
+                  size="lg"
+                  asChild
+                  className="hidden shrink-0 md:inline-flex"
+                >
+                  <Link href="/support/new">
+                    <MessageSquare className="size-4" />
+                    {L("تذكرة جديدة", "New ticket")}
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+            <StickyActionBar>
+              <Button variant="electric" size="touch" asChild>
+                <Link href="/support/new">
+                  <MessageSquare className="size-4" />
+                  {L("تذكرة جديدة", "New ticket")}
+                </Link>
+              </Button>
+            </StickyActionBar>
+          </>
+        ) : (
+          <>
+            {/* md+: inline composer card */}
+            <Card className="mt-6 hidden md:block">
+              <CardContent className="space-y-3 p-5 md:p-6">
+                <Textarea
+                  rows={3}
+                  aria-label={L("ردك", "Your reply")}
+                  placeholder={L("اكتب ردك هنا...", "Write a reply...")}
+                  className="min-h-[88px]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-caption text-muted-foreground">
                     {L(
-                      "هذه المحادثة مغلقة ولا يمكن إضافة ردود جديدة.",
-                      "This conversation is closed — no new replies can be added."
+                      "سيتلقى فريق الدعم ردك ويتابع معك.",
+                      "Our support team will receive your reply and follow up."
                     )}
                   </p>
-                  <Button variant="electric" asChild className="shrink-0">
-                    <Link href="/support/new">
-                      <MessageSquare className="size-4" />
-                      {L("تذكرة جديدة", "New ticket")}
-                    </Link>
+                  <Button variant="electric" size="lg" type="button" className="shrink-0">
+                    <Send className="size-4 rtl:-scale-x-100" />
+                    {L("إرسال", "Send")}
                   </Button>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground sm:flex">
-                      <UserIcon className="size-4" />
-                    </div>
-                    <Textarea
-                      rows={3}
-                      placeholder={L(
-                        "اكتب ردك هنا...",
-                        "Write a reply..."
-                      )}
-                      className="min-h-[88px] flex-1"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 ps-0 sm:ps-12">
-                    <p className="text-xs text-muted-foreground">
-                      {L(
-                        "سيتلقى فريق الدعم ردك ويتابع معك.",
-                        "Our support team will receive your reply and follow up."
-                      )}
-                    </p>
-                    <Button variant="electric" type="button" className="shrink-0">
-                      <Send className="size-4 rtl:-scale-x-100" />
-                      {L("إرسال", "Send")}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+              </CardContent>
+            </Card>
+            {/* Phones: the composer stays in thumb reach */}
+            <StickyActionBar>
+              <div className="flex items-end gap-2">
+                <Textarea
+                  rows={1}
+                  aria-label={L("ردك", "Your reply")}
+                  placeholder={L("اكتب ردك هنا...", "Write a reply...")}
+                  className="min-h-11 flex-1 resize-none py-2.5"
+                />
+                <Button
+                  variant="electric"
+                  size="icon"
+                  type="button"
+                  className="size-11 shrink-0"
+                  aria-label={L("إرسال", "Send")}
+                >
+                  <Send className="size-4 rtl:-scale-x-100" />
+                </Button>
+              </div>
+            </StickyActionBar>
+          </>
+        )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

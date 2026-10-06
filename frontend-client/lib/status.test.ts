@@ -14,6 +14,7 @@ describe('statusTone — no domain is unchanged', () => {
   it.each([
     ['ACCEPTED', 'success'], ['QUOTED', 'info'], ['CANCELLED', 'destructive'], ['SCHEDULED', 'warning'],
     ['RECEIPT_SUBMITTED', 'warning'], ['INSPECTED', 'warning'], ['IN_PROGRESS', 'warning'], ['DECLINED', 'destructive'],
+    ['OPEN', 'warning'], ['CLOSED', 'info'],
     ['PAID', 'success'], ['VOID', 'destructive'], ['EXPIRED', 'destructive'], ['DELIVERED', 'success'],
   ])('%s → %s', (s, tone) => expect(statusTone(s)).toBe(tone))
 })
@@ -33,6 +34,9 @@ describe('statusTone — domain overrides', () => {
     ['maintenance-visit', 'DONE', 'success'], ['maintenance-visit', 'MISSED', 'destructive'],
     ['maintenance-subscription', 'ACTIVE', 'success'], ['maintenance-subscription', 'PAUSED', 'warning'],
     ['maintenance-subscription', 'EXPIRED', 'destructive'], ['maintenance-subscription', 'CANCELLED', 'destructive'],
+    // support-ticket: the customer never has to act, so open/pending read as "with Montra"
+    ['support-ticket', 'OPEN', 'info'], ['support-ticket', 'PENDING', 'info'],
+    ['support-ticket', 'RESOLVED', 'success'], ['support-ticket', 'CLOSED', 'secondary'],
   ] as const)('%s: %s → %s', (domain, s, tone) => expect(statusTone(s, domain)).toBe(tone))
 
   it('is case-insensitive under a domain', () => expect(statusTone('quoted', 'service-request')).toBe('warning'))
