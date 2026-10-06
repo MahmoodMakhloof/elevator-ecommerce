@@ -93,6 +93,7 @@ export function ChatWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="افتح المساعد"
+        data-floating-launcher="chat"
         className="group fixed bottom-[calc(var(--sticky-bar-h,0px)+1.5rem)] start-6 z-30 md:bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <span className="absolute -end-0.5 -top-0.5 flex h-3 w-3">

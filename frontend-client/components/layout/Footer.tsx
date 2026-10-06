@@ -90,7 +90,7 @@ export function Footer({ showProjectsGallery = false, reviewSummary }: FooterPro
   );
 
   return (
-    <footer className="mt-20 bg-navy text-navy-foreground">
+    <footer className="site-footer mt-20 bg-navy text-navy-foreground">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {/* brand + trust */}
         <div className="flex flex-col gap-6 border-b border-navy-foreground/10 py-10 lg:flex-row lg:items-end lg:justify-between">

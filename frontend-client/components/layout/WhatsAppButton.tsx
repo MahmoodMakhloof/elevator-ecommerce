@@ -36,6 +36,7 @@ export function WhatsAppButton() {
       rel="noopener noreferrer"
       aria-label={label}
       title={label}
+      data-floating-launcher="whatsapp"
       className="group fixed bottom-[calc(var(--sticky-bar-h,0px)+6rem)] start-6 md:bottom-24 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg shadow-black/20 transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <WhatsAppIcon className="h-7 w-7" />
