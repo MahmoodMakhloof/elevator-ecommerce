@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
 import { CategoryGuide } from "@/components/catalog/CategoryGuide";
@@ -125,24 +124,9 @@ export default async function CategoryPage({
 
       <PageHeader
         breadcrumb={
-          <nav aria-label="مسار التصفح" className="text-small text-muted-foreground">
-            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              {trail.slice(0, -1).map((t) => (
-                <li key={t.url} className="flex items-center gap-1.5">
-                  <Link
-                    href={t.url.replace(SITE_URL, "") || "/"}
-                    className="transition-colors hover:text-foreground hover:underline"
-                  >
-                    {t.name}
-                  </Link>
-                  <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
-                </li>
-              ))}
-              <li aria-current="page" className="min-w-0 truncate text-foreground">
-                {name}
-              </li>
-            </ol>
-          </nav>
+          <Breadcrumbs
+            items={trail.map((t) => ({ name: t.name, href: t.url.replace(SITE_URL, "") || "/" }))}
+          />
         }
         title={content?.h1Ar ?? name}
         description={lead}

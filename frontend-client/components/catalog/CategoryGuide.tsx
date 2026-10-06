@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { CategoryContent } from "@/content/categories/types";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { guideBySlug } from "@/content/guides";
+import { Card } from "@/components/ui/card";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { ChevronDown } from "lucide-react";
 
 /**
  * The authored buying guide under a category's product grid: sections,
@@ -28,7 +31,7 @@ export function CategoryGuide({
   const siblings = content.relatedCategories.filter((s) => siblingNames[s]);
 
   return (
-    <article className="mx-auto max-w-3xl space-y-10 leading-relaxed">
+    <article className="mx-auto max-w-3xl space-y-10 text-body leading-relaxed">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -45,7 +48,7 @@ export function CategoryGuide({
 
       {content.sections.map((s) => (
         <section key={s.headingAr} className="space-y-3">
-          <h2 className="text-xl font-bold md:text-2xl">{s.headingAr}</h2>
+          <h2 className="text-h2 text-foreground">{s.headingAr}</h2>
           {s.paragraphs.map((p, i) => (
             <p key={i} className="text-foreground/90">{p}</p>
           ))}
@@ -57,57 +60,61 @@ export function CategoryGuide({
             </ul>
           )}
           {s.table && (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[32rem] text-sm">
-                <thead className="bg-muted/50">
-                  <tr>
-                    {s.table.headers.map((h) => (
-                      <th key={h} scope="col" className="px-3 py-2 text-start font-semibold">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.table.rows.map((row, r) => (
-                    <tr key={r} className="border-t">
-                      {row.map((cell, c) =>
-                        c === 0 ? (
-                          <th key={c} scope="row" className="px-3 py-2 text-start font-medium">{cell}</th>
-                        ) : (
-                          <td key={c} className="px-3 py-2">{cell}</td>
-                        ),
-                      )}
-                    </tr>
+            // Comparison tables keep their columns: on phones they scroll
+            // sideways inside the table frame, never the page.
+            <Table className="min-w-[32rem]">
+              <THead>
+                <tr>
+                  {s.table.headers.map((h) => (
+                    <TH key={h} className="px-3 font-semibold text-foreground">{h}</TH>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </tr>
+              </THead>
+              <TBody>
+                {s.table.rows.map((row, r) => (
+                  <TR key={r}>
+                    {row.map((cell, c) =>
+                      c === 0 ? (
+                        <TH key={c} scope="row" className="px-3">{cell}</TH>
+                      ) : (
+                        <TD key={c} className="px-3">{cell}</TD>
+                      ),
+                    )}
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
           )}
         </section>
       ))}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold md:text-2xl">أسئلة شائعة</h2>
-        <div className="divide-y rounded-lg border">
+        <h2 className="text-h2 text-foreground">أسئلة شائعة</h2>
+        <Card className="divide-y divide-border">
           {content.faq.map((f) => (
-            <details key={f.q} className="group p-4">
-              <summary className="cursor-pointer list-none font-semibold marker:hidden">
+            <details key={f.q} className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 p-4 font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
                 {f.q}
+                <ChevronDown
+                  aria-hidden
+                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                />
               </summary>
-              <p className="mt-2 text-foreground/90">{f.a}</p>
+              <p className="px-4 pb-4 text-foreground/90">{f.a}</p>
             </details>
           ))}
-        </div>
+        </Card>
       </section>
 
       {(guides.length > 0 || siblings.length > 0) && (
-        <nav aria-label="روابط ذات صلة" className="grid gap-6 sm:grid-cols-2">
+        <nav aria-label="روابط ذات صلة" className="grid gap-6 border-t border-border pt-8 sm:grid-cols-2">
           {guides.length > 0 && (
             <div>
-              <h2 className="mb-2 text-base font-bold">أدلة الأعطال والصيانة</h2>
-              <ul className="space-y-1.5">
+              <h2 className="mb-2 text-h3 text-foreground">أدلة الأعطال والصيانة</h2>
+              <ul className="space-y-1">
                 {guides.map((g) => (
                   <li key={g.slug}>
-                    <Link href={`/guides/${encodeURIComponent(g.slug)}`} className="text-primary hover:underline">
+                    <Link href={`/guides/${encodeURIComponent(g.slug)}`} className="inline-flex min-h-11 items-center text-primary hover:underline">
                       {g.titleAr}
                     </Link>
                   </li>
@@ -117,11 +124,11 @@ export function CategoryGuide({
           )}
           {siblings.length > 0 && (
             <div>
-              <h2 className="mb-2 text-base font-bold">أقسام قد تحتاجها</h2>
-              <ul className="space-y-1.5">
+              <h2 className="mb-2 text-h3 text-foreground">أقسام قد تحتاجها</h2>
+              <ul className="space-y-1">
                 {siblings.map((slug) => (
                   <li key={slug}>
-                    <Link href={`/categories/${encodeURIComponent(slug)}`} className="text-primary hover:underline">
+                    <Link href={`/categories/${encodeURIComponent(slug)}`} className="inline-flex min-h-11 items-center text-primary hover:underline">
                       {siblingNames[slug]}
                     </Link>
                   </li>
