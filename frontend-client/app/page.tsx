@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
-import type { HeroBanner } from "@/components/home/HomeHero";
+import type { HeroBanner } from "@/components/home/PromoStrip";
+import type { HomeGuide } from "@/components/home/sections/KnowledgeSection";
+import { guideHref, splitGuideTitle } from "@/components/guides/hub-data";
+import { guideBySlug } from "@/content/guides";
 import { fetchFromApi } from "@/lib/api/server";
 import { fetchCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
-import { fetchReviewSummary } from "@/lib/trust/server";
-import { MontraReviewsSection } from "@/components/trust/MontraReviewsSection";
+import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 
 /**
  * The homepage was force-dynamic and read the locale cookie, so it was
@@ -67,17 +69,40 @@ async function getData() {
   };
 }
 
+/** The three guides the home page's knowledge band links to, most-searched first. */
+const HOME_GUIDE_SLUGS = ["المصعد-لا-يتحرك", "المصعد-يقف-بين-الأدوار", "اشتراطات-الصيانة"];
+
+/** Slim, serialisable teasers: the full guide objects never reach the client bundle. */
+function homeGuides(): HomeGuide[] {
+  return HOME_GUIDE_SLUGS.flatMap((slug) => {
+    const guide = guideBySlug(slug);
+    if (!guide) return [];
+    const [name, angle] = splitGuideTitle(guide.titleAr);
+    return [{ href: guideHref(guide.slug), name, angle }];
+  });
+}
+
 export default async function HomePage() {
-  const [data, reviewSummary, categories] = await Promise.all([
+  // `fetchCompletedProjects` is the same cached GET the root layout makes for
+  // the footer, so Next dedupes it: it only decides whether the proof band
+  // links to the projects gallery.
+  const [data, reviewSummary, categories, completedProjects] = await Promise.all([
     getData(),
     fetchReviewSummary(),
     fetchCategories().catch(() => []),
+    fetchCompletedProjects(),
   ]);
 
   return (
     <div>
-      <HomeContent banners={data.banners} featuredItems={data.featuredItems} categories={categories} />
-      <MontraReviewsSection summary={reviewSummary} />
+      <HomeContent
+        banners={data.banners}
+        featuredItems={data.featuredItems}
+        categories={categories}
+        reviewSummary={reviewSummary}
+        hasGallery={completedProjects.length > 0}
+        guides={homeGuides()}
+      />
     </div>
   );
 }

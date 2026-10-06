@@ -2,17 +2,14 @@
 
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BadgePercent,
-  FileSignature,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Calculator, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
+import { SectionHeader } from "@/components/ui/section-header";
 import {
   BookSurveyArt,
   HandoverArt,
-  QuoteArt,
   SiteSurveyArt,
 } from "@/components/home/illustrations/ServiceIllustrations";
 import { useI18n } from "@/lib/i18n";
@@ -27,9 +24,9 @@ interface Step {
 }
 
 /**
- * New-installation pitch built to be understood from the pictures alone: the
- * four-step journey as illustrated stations on one track, three short
- * guarantees, and the survey fee next to the booking button.
+ * New installation (spec §4.4): the journey in three steps, the calculator
+ * teaser, and the booking link with the survey fee beside it. The line-art
+ * panels stand in for the installation photo until FE1-8 adds it.
  *
  * The full wording of each step lives in `lib/services/installationSteps.ts`
  * on the installation service page; the home page shows the short form.
@@ -49,123 +46,83 @@ export function InstallationSection() {
     },
     {
       art: SiteSurveyArt,
-      title: L("مهندس يقيس البئر", "An engineer measures"),
-      hint: L("زيارة في موقعك", "A visit to your site"),
-    },
-    {
-      art: QuoteArt,
-      title: L("تقرير وعرض سعر", "Report and quote"),
-      hint: L("واضح قبل أي تنفيذ", "Clear before any work"),
+      title: L("مهندس يقيس ويقدّم عرض سعر", "An engineer measures and quotes"),
+      hint: L("سعر ثابت قبل أي تنفيذ", "A fixed price before any work"),
     },
     {
       art: HandoverArt,
       title: L("تركيب وتسليم", "Install and hand over"),
-      hint: L("تشغيل بضمان مكتوب", "Running, under warranty"),
+      hint: L("تشغيل بضمان مكتوب", "Running, under a written warranty"),
     },
-  ];
-
-  const promises = [
-    {
-      icon: BadgePercent,
-      text: L(
-        "رسوم المعاينة بتتخصم من التنفيذ",
-        "Survey fee comes off the job",
-      ),
-    },
-    {
-      icon: FileSignature,
-      text: L("سعر ثابت في عقد", "A fixed price in a contract"),
-    },
-    { icon: ShieldCheck, text: L("ضمان مكتوب", "Written warranty") },
   ];
 
   return (
-    <section
-      aria-labelledby="installation-title"
-      className="border-y border-border bg-surface py-16 md:py-24"
-    >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-2xl text-center">
-          <h2
-            id="installation-title"
-            className="text-balance text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl"
-          >
-            {L("أسانسير جديد في ٤ خطوات", "A new elevator in 4 steps")}
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-            {L(
-              "من أول معاينة لحد ما تركب أول رحلة.",
-              "From the first survey to your first ride.",
-            )}
-          </p>
-        </div>
+    <Section aria-labelledby="installation-title">
+      <SectionHeader
+        title={<span id="installation-title">{L("مصعد جديد في ٣ خطوات", "A new elevator in 3 steps")}</span>}
+        description={L(
+          "من أول معاينة لحد أول رحلة — ورسوم المعاينة بتتخصم من التنفيذ.",
+          "From the first survey to the first ride — and the survey fee comes off the job.",
+        )}
+      />
 
-        {/* The track: one line through every station, numbered because it is a sequence. */}
-        <ol className="relative grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-x-6">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-[12.5%] top-4 hidden h-px bg-gradient-to-r from-electric/0 via-electric/50 to-electric/0 md:block"
-          />
-          {steps.map(({ art: Art, title, hint }, i) => (
-            <li
-              key={title}
-              className="relative flex flex-col items-center text-center"
-            >
-              <span className="relative z-10 mb-4 grid size-8 place-items-center rounded-full bg-electric text-sm font-bold text-electric-foreground ring-4 ring-surface">
-                {num(i + 1)}
-              </span>
-              <div className="w-full rounded-2xl border border-border bg-card px-3 pb-2 pt-4 shadow-xs">
-                <Art className="mx-auto max-w-[13.5rem]" />
+      <ol className="mt-8 grid gap-3 md:grid-cols-3 md:gap-5">
+        {steps.map(({ art: Art, title, hint }, i) => (
+          <li key={title}>
+            <Card className="flex h-full items-center gap-4 p-4 md:flex-col md:items-stretch md:p-6">
+              <div className="w-24 shrink-0 rounded bg-surface px-2 pt-2 md:w-full md:px-6 md:pt-4" aria-hidden>
+                <Art className="mx-auto md:max-w-48" />
               </div>
-              <h3 className="mt-4 text-base font-bold text-foreground md:text-lg">
-                {title}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
-            </li>
-          ))}
-        </ol>
+              <div className="min-w-0">
+                <p className="text-caption font-semibold text-primary">
+                  {L("خطوة", "Step")} {num(i + 1)}
+                </p>
+                <h3 className="mt-1 text-body font-semibold text-foreground md:text-h3">{title}</h3>
+                <p className="mt-1 text-small text-muted-foreground">{hint}</p>
+              </div>
+            </Card>
+          </li>
+        ))}
+      </ol>
 
-        <ul className="mx-auto mt-12 flex max-w-3xl flex-wrap items-center justify-center gap-x-8 gap-y-3">
-          {promises.map(({ icon: Icon, text }) => (
-            <li
-              key={text}
-              className="flex items-center gap-2 text-sm font-semibold text-foreground"
-            >
-              <Icon className="size-5 text-success" aria-hidden />
-              {text}
-            </li>
-          ))}
-        </ul>
+      <div className="mt-5 grid gap-5 md:mt-6 md:grid-cols-2 md:items-center">
+        <Link
+          href="/elevator-price-calculator"
+          className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Card className="flex items-center gap-4 p-4 transition-[border-color,box-shadow] group-hover:border-primary/40 group-hover:shadow-md md:p-5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded bg-accent text-primary" aria-hidden>
+              <Calculator className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold text-foreground">
+                {L("حاسبة سعر المصعد", "Elevator price calculator")}
+              </span>
+              <span className="block text-small text-muted-foreground">
+                {L("اعرف التكلفة التقريبية في دقيقة", "Get a ballpark cost in a minute")}
+              </span>
+            </span>
+            <ChevronLeft className="size-5 shrink-0 text-muted-foreground ltr:rotate-180" aria-hidden />
+          </Card>
+        </Link>
 
-        <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <Button
-            size="lg"
-            variant="electric"
-            asChild
-            className="w-full sm:w-auto"
-          >
+        <div className="flex flex-col gap-3 sm:flex-row md:justify-end">
+          <Button size="touch" asChild className="w-full sm:w-auto">
             <Link href="/services/book?type=NEW_INSTALLATION">
               {L("احجز معاينة", "Book a survey")}
               {minFee != null ? (
-                <span className="rounded-md bg-electric-foreground/15 px-2 py-0.5 text-xs font-semibold tabular-nums">
+                <span className="rounded border border-primary-foreground/40 px-2 py-0.5 text-caption font-semibold tabular-nums">
                   {L("من", "from")} {formatCurrency(minFee)}
                 </span>
               ) : null}
               <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
             </Link>
           </Button>
-          <Button
-            size="lg"
-            variant="ghost"
-            asChild
-            className="w-full sm:w-auto"
-          >
-            <Link href="/services/installation">
-              {L("تفاصيل الخدمة", "Service details")}
-            </Link>
+          <Button size="touch" variant="outline" asChild className="w-full sm:w-auto">
+            <Link href="/services/installation">{L("تفاصيل الخدمة", "Service details")}</Link>
           </Button>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }
