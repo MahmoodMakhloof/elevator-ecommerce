@@ -7,7 +7,9 @@ import { toast } from "react-hot-toast";
 import { AlertOctagon, AlertTriangle, ArrowLeft, Loader2, CheckCircle2, Clock, DraftingCompass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
@@ -19,6 +21,7 @@ import { ELEVATOR_TYPES } from "@/components/studio/tools";
 import { useEngineering } from "@/components/studio/useEngineering";
 import { useStoresHydrated } from "@/components/studio/useStoresHydrated";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
+import { FlowStepIndicator } from "@/components/services/booking/FlowStepIndicator";
 import { cabinCarriesDoorLeaves } from "@/lib/cabin/geometry";
 import type { DoorOpening } from "@/lib/cabin/types";
 import { formatCurrency } from "@/lib/utils";
@@ -35,10 +38,11 @@ export default function ReviewCabinPage() {
 
 function ReviewSkeleton() {
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" aria-busy="true">
+    <div className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 md:py-12 lg:px-8" aria-busy="true">
       <Skeleton className="mb-2 h-4 w-28" />
-      <Skeleton className="mb-6 h-8 w-56" />
-      <Skeleton className="h-72 w-full rounded-xl" />
+      <Skeleton className="mb-6 h-9 w-56" />
+      <Skeleton className="mb-8 h-10 w-full" />
+      <Skeleton className="h-72 w-full rounded-md" />
     </div>
   );
 }
@@ -155,24 +159,54 @@ function ReviewCabin() {
     }
   };
 
+  const submitLabel = submitting ? (
+    <>
+      <Loader2 className="size-4 animate-spin" />
+      {L("بنسجّل…", "Placing…")}
+    </>
+  ) : (
+    <>
+      <CheckCircle2 className="size-4" />
+      {blocked
+        ? L("صحّح التصميم الأول", "Fix the design first")
+        : user
+          ? L("أكّد الطلب", "Place the order")
+          : L("سجّل الدخول عشان تأكّد", "Log in to place the order")}
+    </>
+  );
+
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+      <PageHeader
+        className="mb-6 md:mb-8"
+        breadcrumb={
+          <p className="text-caption font-semibold text-muted-foreground">
             {L("استوديو الكبائن", "Cabin Studio")}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {L("مراجعة وتأكيد", "Review & confirm")}
-          </h1>
-        </div>
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/studio">
-            <ArrowLeft className="size-4 rtl:rotate-180" />
-            {L("تعديل التصميم", "Edit design")}
-          </Link>
-        </Button>
-      </div>
+        }
+        title={L("مراجعة وتأكيد", "Review & confirm")}
+        actions={
+          <Button asChild variant="ghost" size="lg" className="-ms-3 sm:ms-0">
+            <Link href="/studio">
+              <ArrowLeft className="size-4 rtl:rotate-180" />
+              {L("تعديل التصميم", "Edit design")}
+            </Link>
+          </Button>
+        }
+      />
+
+      {/* Display-only: the design is done in the studio, this page is the
+          review, and the order page carries production and tracking. */}
+      <FlowStepIndicator
+        className="mb-8"
+        steps={[
+          L("التصميم", "Design"),
+          L("المراجعة والتأكيد", "Review & confirm"),
+          L("التصنيع والمتابعة", "Production & tracking"),
+        ]}
+        current={2}
+        ariaLabel={L("خطوات طلب الكابينة", "Cabin order steps")}
+      />
 
       {blocked && (
         <Card className="mb-6 border-destructive/30 bg-destructive-soft" role="alert">
@@ -180,17 +214,17 @@ function ReviewCabin() {
             <div className="flex gap-3">
               <AlertOctagon className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
               <div>
-                <p className="text-sm font-semibold text-destructive">
+                <p className="text-small font-semibold text-destructive">
                   {L("لازم تصحّح التصميم قبل الطلب", "Fix the design before ordering")}
                 </p>
-                <ul className="mt-1.5 list-disc space-y-1 ps-4 text-sm text-foreground">
+                <ul className="mt-1.5 list-disc space-y-1 ps-4 text-small text-foreground">
                   {errors.map((c) => (
                     <li key={c.code}>{c.message[locale]}</li>
                   ))}
                 </ul>
               </div>
             </div>
-            <Button asChild variant="outline" size="sm" className="shrink-0 self-start bg-card">
+            <Button asChild variant="outline" size="lg" className="shrink-0 self-start bg-card">
               <Link href={FIX_HREF}>
                 <DraftingCompass className="size-4" />
                 {L("صحّح في الاستوديو", "Fix in Studio")}
@@ -202,16 +236,16 @@ function ReviewCabin() {
 
       {quoteError && (
         <Card className="border-destructive/30 bg-destructive-soft">
-          <CardContent className="flex items-center justify-between gap-4 p-5">
-            <span className="text-sm text-destructive">{quoteError}</span>
-            <Button asChild variant="outline" size="sm">
+          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-small text-destructive">{quoteError}</span>
+            <Button asChild variant="outline" size="lg" className="shrink-0 self-start sm:self-auto">
               <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {!quote && !quoteError && <Skeleton className="h-72 w-full rounded-xl" />}
+      {!quote && !quoteError && <Skeleton className="h-72 w-full rounded-md" />}
 
       {summary && quote && (
         <div className="space-y-6">
@@ -230,10 +264,10 @@ function ReviewCabin() {
               <CardContent className="flex gap-3 p-5">
                 <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
                 <div>
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-small font-semibold text-foreground">
                     {L("ملاحظات هندسية — مش هتمنع الطلب", "Engineering notes — these won't stop your order")}
                   </p>
-                  <ul className="mt-1.5 list-disc space-y-1 ps-4 text-sm text-muted-foreground">
+                  <ul className="mt-1.5 list-disc space-y-1 ps-4 text-small text-muted-foreground">
                     {warnings.map((c) => (
                       <li key={c.code}>{c.message[locale]}</li>
                     ))}
@@ -252,7 +286,7 @@ function ReviewCabin() {
           <Card>
             <CardContent className="space-y-3 p-5">
               <label className="block">
-                <span className="mb-1 block text-sm font-medium text-foreground">
+                <span className="mb-1 block text-small font-medium text-foreground">
                   {L("ملاحظات (اختياري)", "Notes (optional)")}
                 </span>
                 <Textarea
@@ -270,56 +304,63 @@ function ReviewCabin() {
 
           <Card className="border-primary/20">
             <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <span className="text-small font-medium text-muted-foreground">
                   {L("سعرك", "Your price")}
                 </span>
-                <span className="text-2xl font-bold tabular-nums text-foreground">
+                <span className="text-h2 font-bold tabular-nums text-foreground">
                   {formatCurrency(quote.total, locale, quote.currency)}
                 </span>
               </div>
 
-              <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Clock className="size-3.5" />
+              <p className="mt-1 inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+                <Clock className="size-3.5 shrink-0" />
                 {L(
                   `التسليم خلال ${quote.estimatedLeadTimeDays} يوم تقريبًا`,
                   `Ready in about ${quote.estimatedLeadTimeDays} days`,
                 )}
               </p>
 
-              <p className="mt-3 rounded-md bg-surface p-3 text-xs text-muted-foreground">
+              <p className="mt-3 rounded-md bg-surface p-3 text-caption leading-relaxed text-muted-foreground">
                 {L(
                   "السعر ده مثبّت. إحنا اللي بنختار المصنع اللي هينفّذ، ولو اعتذر بنحوّلها لغيره — من غير ما يتغير سعرك أو معادك.",
                   "This price is locked. We choose the factory that builds it, and if one cannot take it we move it to another — your price and your date do not change.",
                 )}
               </p>
 
+              {/* md+ only: phones get the same button (same handler, same
+                  `submitting || blocked` guard) in the sticky bar below. */}
               <Button
-                className="mt-4 w-full"
+                className="mt-4 hidden w-full md:inline-flex"
                 size="lg"
                 variant="electric"
                 disabled={submitting || blocked}
                 onClick={handleSubmit}
               >
-                {submitting ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    {L("بنسجّل…", "Placing…")}
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="size-4" />
-                    {blocked
-                      ? L("صحّح التصميم الأول", "Fix the design first")
-                      : user
-                        ? L("أكّد الطلب", "Place the order")
-                        : L("سجّل الدخول عشان تأكّد", "Log in to place the order")}
-                  </>
-                )}
+                {submitLabel}
               </Button>
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {summary && quote && (
+        <StickyActionBar>
+          <div className="flex min-w-0 flex-col justify-center">
+            <span className="truncate text-caption text-muted-foreground">{L("سعرك", "Your price")}</span>
+            <span className="truncate text-h3 font-bold tabular-nums text-foreground">
+              {formatCurrency(quote.total, locale, quote.currency)}
+            </span>
+          </div>
+          <Button
+            size="touch"
+            variant="electric"
+            disabled={submitting || blocked}
+            onClick={handleSubmit}
+          >
+            {submitLabel}
+          </Button>
+        </StickyActionBar>
       )}
     </div>
   );
@@ -366,7 +407,7 @@ function DesignFacts({
           <span dir="ltr" className="tabular-nums">
             {loadKg} {t("unit.kg")}
           </span>
-          {autoLoad && <span className="ms-1.5 text-xs font-normal text-muted-foreground">({t("eng.auto")})</span>}
+          {autoLoad && <span className="ms-1.5 text-caption font-normal text-muted-foreground">({t("eng.auto")})</span>}
         </span>
       ),
     },
@@ -395,13 +436,13 @@ function DesignFacts({
   return (
     <Card>
       <CardContent className="p-5">
-        <p className="text-xs font-medium text-muted-foreground">{L("اسم التصميم", "Design name")}</p>
-        <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-foreground">{name}</h2>
-        <dl className="mt-4 grid gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
+        <p className="text-caption font-medium text-muted-foreground">{L("اسم التصميم", "Design name")}</p>
+        <h2 className="mt-0.5 break-words text-h3 font-semibold text-foreground">{name}</h2>
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 md:grid-cols-4">
           {facts.map((f) => (
             <div key={f.label}>
-              <dt className="text-xs text-muted-foreground">{f.label}</dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">{f.value}</dd>
+              <dt className="text-caption text-muted-foreground">{f.label}</dt>
+              <dd className="mt-1 text-small font-semibold text-foreground">{f.value}</dd>
             </div>
           ))}
         </dl>

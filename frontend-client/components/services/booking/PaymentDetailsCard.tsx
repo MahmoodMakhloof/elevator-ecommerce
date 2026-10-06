@@ -8,15 +8,43 @@ import { formatCurrency } from "@/lib/utils";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
 
-/** One read-only label/value row in a bank-details block. Renders nothing when the value is empty. */
-export function DetailRow({ label, value }: { label: string; value?: string | null }) {
+/**
+ * One read-only label/value row in a bank-details block. Renders nothing when
+ * the value is empty.
+ *
+ * - `code` (default) is for numbers people copy: account number, IBAN,
+ *   InstaPay handle. Monospace, LTR, `select-all`, and `break-all` so a
+ *   29-character IBAN wraps inside a 390px card instead of overflowing it.
+ * - `code={false}` is for names (bank, account holder), which are often
+ *   Arabic: body font, natural direction.
+ *
+ * Phones stack the label over the value; from sm up they sit side by side.
+ */
+export function DetailRow({
+  label,
+  value,
+  code = true,
+}: {
+  label: string;
+  value?: string | null;
+  code?: boolean;
+}) {
   if (!value) return null;
   return (
-    <div className="flex items-start justify-between gap-3 py-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-mono text-sm font-medium text-foreground" dir="ltr">
-        {value}
-      </span>
+    <div className="flex flex-col items-start gap-0.5 py-2 sm:flex-row sm:justify-between sm:gap-3">
+      <span className="shrink-0 text-caption text-muted-foreground">{label}</span>
+      {code ? (
+        <span
+          className="min-w-0 max-w-full select-all break-all font-mono text-small font-medium text-foreground sm:text-end"
+          dir="ltr"
+        >
+          {value}
+        </span>
+      ) : (
+        <span className="min-w-0 max-w-full break-words text-small font-medium text-foreground sm:text-end">
+          {value}
+        </span>
+      )}
     </div>
   );
 }
@@ -31,12 +59,12 @@ export function DetailRow({ label, value }: { label: string; value?: string | nu
 export function BankDetailsRows({
   rows,
 }: {
-  rows: Array<{ label: string; value?: string | null }>;
+  rows: Array<{ label: string; value?: string | null; code?: boolean }>;
 }) {
   return (
-    <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+    <div className="divide-y divide-border rounded-md border border-border bg-card px-4">
       {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} />
+        <DetailRow key={row.label} label={row.label} value={row.value} code={row.code} />
       ))}
     </div>
   );
@@ -73,19 +101,19 @@ export function PaymentDetailsCard({ details, amount, isLoggedIn, amountLabel }:
   return (
     <Card className="border-electric/30">
       <CardContent className="space-y-4 p-5">
-        <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg bg-accent/60 p-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 rounded-md bg-accent/60 p-4">
           <div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {amountLabel ? L(amountLabel.ar, amountLabel.en) : L("رسوم المعاينة", "Inspection fee")}
             </p>
-            <p className="text-2xl font-bold tabular-nums text-foreground" dir="ltr">
+            <p className="text-h2 font-bold tabular-nums text-foreground" dir="ltr">
               {formatCurrency(amount)}
             </p>
           </div>
         </div>
 
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+          <div className="mb-2 flex items-center gap-2 text-small font-semibold text-foreground">
             <Landmark className="size-4 text-primary" />
             {L("بيانات التحويل", "Transfer details")}
           </div>
@@ -93,8 +121,8 @@ export function PaymentDetailsCard({ details, amount, isLoggedIn, amountLabel }:
             <>
               <BankDetailsRows
                 rows={[
-                  { label: L("اسم البنك", "Bank name"), value: details.bankName },
-                  { label: L("اسم الحساب", "Account name"), value: details.accountName },
+                  { label: L("اسم البنك", "Bank name"), value: details.bankName, code: false },
+                  { label: L("اسم الحساب", "Account name"), value: details.accountName, code: false },
                   { label: L("رقم الحساب", "Account number"), value: details.accountNumber },
                   { label: L("الآيبان", "IBAN"), value: details.iban },
                   { label: L("إنستاباي", "InstaPay"), value: details.instapay },

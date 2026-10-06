@@ -46,9 +46,9 @@ const SLOT_LABEL: Record<string, { ar: string; en: string }> = {
 function SummaryRow({ label, value }: { label: string; value?: string | number | null }) {
   if (value === undefined || value === null || value === "") return null;
   return (
-    <div className="flex items-start justify-between gap-3 py-1.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium text-foreground">{value}</span>
+    <div className="flex items-start justify-between gap-3 py-1.5 text-small">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words text-end font-medium text-foreground">{value}</span>
     </div>
   );
 }
@@ -118,10 +118,10 @@ export function StepReview({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-bold text-foreground">
+        <h2 className="text-h3 font-semibold text-foreground">
           {L("المراجعة والدفع", "Review and payment")}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-small text-muted-foreground">
           {L(
             "راجع بيانات الحجز، وادفع رسوم المعاينة عشان نأكد الميعاد.",
             "Review the booking details, then pay the inspection fee so we can confirm the visit.",
@@ -133,15 +133,15 @@ export function StepReview({
       <Card>
         <CardContent className="divide-y divide-border p-5">
           <div className="pb-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="text-caption font-semibold text-muted-foreground">
               {L("الخدمة", "Service")}
             </p>
-            <p className="mt-1 text-sm font-semibold text-foreground">
+            <p className="mt-1 text-small font-semibold text-foreground">
               {typeMeta ? (locale === "ar" ? typeMeta.ar : typeMeta.en) : "—"}
             </p>
           </div>
           <div className="space-y-0 py-3">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="mb-1 text-caption font-semibold text-muted-foreground">
               {L("الأسانسير", "Elevator")}
             </p>
             <SummaryRow
@@ -163,7 +163,7 @@ export function StepReview({
             />
           </div>
           <div className="space-y-0 py-3">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="mb-1 text-caption font-semibold text-muted-foreground">
               {L("العنوان والتواصل", "Address and contact")}
             </p>
             <SummaryRow label={L("المحافظة", "Governorate")} value={governorateDisplay} />
@@ -195,7 +195,7 @@ export function StepReview({
           />
 
           {!isLoggedIn && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {L(
                 "هتقدر ترفع إيصال الدفع بعدين من صفحة الطلب لو دفعت قبل ما تسجّل دخولك.",
                 "You can upload the payment receipt later from the request page if you pay before signing in.",
@@ -220,15 +220,15 @@ export function StepReview({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="lg"
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="size-4" />
                 {fileName ? L("تغيير الملف", "Change file") : L("رفع صورة الإيصال", "Upload receipt photo")}
               </Button>
               {fileName && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                  <CheckCircle2 className="size-4" />
+                <span className="inline-flex min-w-0 items-center gap-1.5 break-all text-caption font-medium text-success">
+                  <CheckCircle2 className="size-4 shrink-0" />
                   {fileName}
                 </span>
               )}
@@ -256,11 +256,13 @@ export function StepReview({
             </Alert>
           )}
 
+          {/* md+ only: phones get the same button (same handler, same
+              `submitting` guard) in BookServiceContent's sticky bar. */}
           <Button
             type="button"
             variant="electric"
             size="lg"
-            className="w-full sm:w-auto"
+            className="hidden md:inline-flex"
             disabled={submitting}
             onClick={onSubmit}
           >
@@ -271,7 +273,7 @@ export function StepReview({
       ) : feeState === "loading" ? (
         <Card className="border-electric/30">
           <CardContent className="space-y-3 p-5">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2 text-small text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
               {L("جارٍ حساب رسوم المعاينة…", "Calculating the inspection fee…")}
             </div>
@@ -293,7 +295,7 @@ export function StepReview({
                     "The governorate you picked is no longer available for this service — choose another one.",
                   )}
             </p>
-            <Button type="button" variant="outline" size="sm" onClick={onBackToAddress}>
+            <Button type="button" variant="outline" size="lg" onClick={onBackToAddress}>
               {L("رجوع لاختيار المحافظة", "Back to choose governorate")}
             </Button>
           </AlertDescription>

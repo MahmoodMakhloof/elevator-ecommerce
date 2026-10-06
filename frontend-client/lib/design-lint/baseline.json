@@ -1,5 +1,4 @@
 {
-  "app/services/book/BookServiceContent.tsx": 1,
   "app/studio/shared/[token]/SharedDesignClient.tsx": 1,
   "components/NotificationAlerts.tsx": 1,
   "components/brand/MontraLogo.tsx": 2,
@@ -26,7 +25,6 @@
   "components/home/sections/CabinShowcaseSection.tsx": 27,
   "components/home/sections/InstallationSection.tsx": 1,
   "components/home/sections/MaintenanceSection.tsx": 2,
-  "components/services/booking/StepElevator.tsx": 2,
   "components/studio/panels/AccessoriesPanel.tsx": 1,
   "components/studio/panels/DoorsPanel.tsx": 2,
   "components/studio/panels/EngineeringPanel.tsx": 5,

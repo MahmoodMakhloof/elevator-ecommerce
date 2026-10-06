@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import type {
   CreateServiceRequestInput,
@@ -21,6 +23,7 @@ import { StepType } from "@/components/services/booking/StepType";
 import { StepElevator } from "@/components/services/booking/StepElevator";
 import { StepAddress, PHONE_RE, HTTP_URL_RE } from "@/components/services/booking/StepAddress";
 import { StepReview, type FeeState } from "@/components/services/booking/StepReview";
+import { FlowStepIndicator } from "@/components/services/booking/FlowStepIndicator";
 
 const BUILDING_TYPES: ServiceBuildingType[] = [
   "RESIDENTIAL",
@@ -404,62 +407,40 @@ export function BookServiceContent() {
 
   if (!hydrated || !initialized) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-16 text-center text-sm text-muted-foreground">
-        {L("جارٍ التحميل…", "Loading…")}
+      <div className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 md:py-12 lg:px-8" aria-busy="true">
+        <span className="sr-only">{L("جارٍ التحميل…", "Loading…")}</span>
+        <Skeleton className="h-9 w-48" />
+        <Skeleton className="mt-3 h-5 w-72 max-w-full" />
+        <Skeleton className="mt-8 h-10 w-full" />
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <Skeleton className="h-40 w-full rounded-md" />
+          <Skeleton className="h-40 w-full rounded-md" />
+        </div>
       </div>
     );
   }
 
-  return (
-    <div
-      dir={locale === "ar" ? "rtl" : "ltr"}
-      className="container mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8"
-    >
-      <div className="border-b border-border pb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-          {L("احجز معاينة", "Book an inspection")}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {L(
-            "أربع خطوات بسيطة، وميعاد المعاينة بيتأكد بعد دفع رسومها.",
-            "Four simple steps — the visit is confirmed once the fee is paid.",
-          )}
-        </p>
-      </div>
+  // Step 4's "تأكيد الحجز" exists only once the fee is resolved — the same
+  // condition StepReview uses for its inline (md+) button.
+  const canSubmit = step === 4 && feeState === "ready" && fee != null;
+  const stepLabels = STEP_LABELS.map((s) => (locale === "ar" ? s.ar : s.en));
 
-      {/* Progress indicator */}
-      <ol className="mt-6 flex items-center gap-1 sm:gap-2">
-        {STEP_LABELS.map((s, i) => {
-          const reached = s.n <= step;
-          return (
-            <li key={s.n} className="flex flex-1 items-center gap-1 sm:gap-2">
-              <div className="flex flex-1 flex-col items-center gap-1.5">
-                <span
-                  className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                    reached ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {s.n < step ? <Check className="size-3.5" /> : s.n}
-                </span>
-                <span
-                  className={cn(
-                    "hidden text-center text-[11px] leading-tight sm:block",
-                    reached ? "text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {locale === "ar" ? s.ar : s.en}
-                </span>
-              </div>
-              {i < STEP_LABELS.length - 1 && (
-                <span
-                  className={cn("h-0.5 flex-1 rounded-full", s.n < step ? "bg-primary" : "bg-border")}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
+  return (
+    <div className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+      <PageHeader
+        className="mb-6 md:mb-8"
+        title={L("احجز معاينة", "Book an inspection")}
+        description={L(
+          "أربع خطوات بسيطة، وميعاد المعاينة بيتأكد بعد دفع رسومها.",
+          "Four simple steps — the visit is confirmed once the fee is paid.",
+        )}
+      />
+
+      <FlowStepIndicator
+        steps={stepLabels}
+        current={step}
+        ariaLabel={L("خطوات الحجز", "Booking steps")}
+      />
 
       <div className="mt-8" ref={contentRef}>
         {step === 1 && (
@@ -511,31 +492,80 @@ export function BookServiceContent() {
         )}
       </div>
 
+      {/* Inline navigation from md up; phones get the same buttons (same
+          handlers, same guards) in the sticky bar below. */}
       {step < 4 && (
-        <div className="mt-8 flex items-center justify-between border-t border-border pt-6">
+        <div className="mt-8 hidden items-center justify-between border-t border-border pt-6 md:flex">
           <Button
             type="button"
             variant="outline"
+            size="lg"
             disabled={step === 1}
             onClick={() => goToStep(step - 1)}
           >
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {L("السابق", "Back")}
           </Button>
-          <Button type="button" variant="electric" onClick={handleNext}>
+          <Button type="button" variant="electric" size="lg" onClick={handleNext}>
             {L("التالي", "Next")}
             <ArrowRight className="size-4 rtl:rotate-180" />
           </Button>
         </div>
       )}
       {step === 4 && (
-        <div className="mt-6 border-t border-border pt-6">
+        <div className="mt-6 hidden border-t border-border pt-6 md:block">
           <Button type="button" variant="ghost" onClick={() => goToStep(3)}>
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {L("رجوع للتعديل", "Back to edit")}
           </Button>
         </div>
       )}
+
+      <StickyActionBar>
+        {step < 4 ? (
+          <>
+            {step > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                onClick={() => goToStep(step - 1)}
+              >
+                <ArrowLeft className="size-4 rtl:rotate-180" />
+                {L("السابق", "Back")}
+              </Button>
+            )}
+            <Button type="button" variant="electric" size="touch" onClick={handleNext}>
+              {L("التالي", "Next")}
+              <ArrowRight className="size-4 rtl:rotate-180" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              onClick={() => goToStep(3)}
+            >
+              <ArrowLeft className="size-4 rtl:rotate-180" />
+              {L("رجوع للتعديل", "Back to edit")}
+            </Button>
+            {canSubmit && (
+              <Button
+                type="button"
+                variant="electric"
+                size="touch"
+                disabled={submitting}
+                onClick={handleSubmit}
+              >
+                {submitting && <Loader2 className="size-4 animate-spin" />}
+                {submitting ? L("جارٍ التأكيد…", "Confirming…") : L("تأكيد الحجز", "Confirm booking")}
+              </Button>
+            )}
+          </>
+        )}
+      </StickyActionBar>
     </div>
   );
 }
