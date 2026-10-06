@@ -235,9 +235,12 @@
 :lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4,
 :lang(ar) .tracking-tight, :lang(ar) .tracking-wide, :lang(ar) .tracking-wider { letter-spacing: 0; }
 
-* {
-  box-sizing: border-box;
-  border-color: hsl(var(--border));
+/* Layered so `border-<color>` utilities can override it (unlayered rules beat every layer). */
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-color: hsl(var(--border));
+  }
 }
 
 html {
