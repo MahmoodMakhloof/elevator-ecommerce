@@ -26,14 +26,13 @@ export function EmergencyCallout({ className }: { className?: string }) {
 
   return (
     <div
-      dir={locale === "ar" ? "rtl" : "ltr"}
       className={cn(
-        "flex flex-col gap-5 rounded-2xl border border-s-4 border-destructive/25 border-s-destructive bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6",
+        "flex flex-col gap-5 rounded-md border border-s-4 border-destructive/25 border-s-destructive bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between md:p-6",
         className
       )}
     >
       <div className="flex items-start gap-4">
-        <span className="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-destructive-soft text-destructive">
+        <span className="relative flex size-12 shrink-0 items-center justify-center rounded bg-destructive-soft text-destructive">
           <Siren className="size-6" aria-hidden />
           <span className="absolute -end-0.5 -top-0.5 flex size-3" aria-hidden>
             <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-60 motion-safe:animate-ping" />
@@ -41,10 +40,10 @@ export function EmergencyCallout({ className }: { className?: string }) {
           </span>
         </span>
         <div>
-          <h3 className="text-lg font-bold text-foreground">
+          <h3 className="text-h3 text-foreground">
             {locale === "ar" ? "عطل طارئ؟ اتصل دلوقتي" : "Emergency breakdown? Call now"}
           </h3>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1 text-small text-muted-foreground">
             {locale === "ar"
               ? "الأسانسير واقف أو فيه خطر؟ كلمنا فوراً وهنوجهك للخطوة الصح."
               : "Elevator stuck or unsafe? Call us right away and we'll guide you through the next step."}

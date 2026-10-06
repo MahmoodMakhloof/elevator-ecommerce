@@ -40,7 +40,6 @@
   "components/projects/ProjectForm.tsx": 1,
   "components/projects/ProjectLifecycle.tsx": 2,
   "components/projects-gallery/ProjectCard.tsx": 1,
-  "components/services/EmergencyCallout.tsx": 1,
   "components/shared/MontraGuarantee.tsx": 1,
   "components/studio/ShareDialog.tsx": 1,
   "components/studio/StatusBar.tsx": 1,
