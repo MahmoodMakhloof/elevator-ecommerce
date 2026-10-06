@@ -5,7 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import type { SupportTicket } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,9 @@ import {
 export default function TicketDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const { user } = useAuthStore();
+  // Waits for the session check before deciding (a direct load used to see
+  // no user yet and bounce signed-in customers to /login).
+  const { ready, user } = useRequireAuth();
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const config = useSiteConfig();
@@ -41,14 +43,11 @@ export default function TicketDetailPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) {
-      router.push("/login?redirect=/support");
-      return;
-    }
+    if (!ready) return;
     if (params.id) {
       fetchTicket(params.id as string);
     }
-  }, [user, params.id, router]);
+  }, [ready, params.id]);
 
   const fetchTicket = async (id: string) => {
     try {
@@ -62,7 +61,7 @@ export default function TicketDetailPage() {
     }
   };
 
-  if (!user) return null;
+  if (!ready || !user) return null;
 
   if (loading) {
     return (
