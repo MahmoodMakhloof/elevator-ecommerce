@@ -55,7 +55,7 @@ const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
           ) : null}
         </div>
         {onRetry ? (
-          <Button variant="outline" size="sm" onClick={onRetry}>
+          <Button variant="outline" size="touch" onClick={onRetry}>
             <RotateCcw className="rtl:rotate-180" />
             {resolvedRetry}
           </Button>
