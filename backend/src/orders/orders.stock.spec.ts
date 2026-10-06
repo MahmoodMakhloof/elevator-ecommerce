@@ -61,9 +61,6 @@ describe("OrdersService.create stock reservation fixes", () => {
     } as any;
     const supplierAssign = { assignSupplierForItem: jest.fn() } as any;
     const subOrdersService = { createSubOrdersForOrder: jest.fn() } as any;
-    const shippingCostService = {
-      calculateClassShippingCost: jest.fn().mockResolvedValue({ cost: 0 }),
-    } as any;
     const sectionsService = { findAll: jest.fn().mockResolvedValue([]) } as any;
     const invoiceService = { createInvoiceForOrder: jest.fn() } as any;
     const loyaltyService = {
@@ -83,7 +80,6 @@ describe("OrdersService.create stock reservation fixes", () => {
       pricingEngine,
       supplierAssign,
       subOrdersService,
-      shippingCostService,
       sectionsService,
       invoiceService,
       loyaltyService,

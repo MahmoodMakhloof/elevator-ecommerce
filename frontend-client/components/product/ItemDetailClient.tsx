@@ -183,7 +183,7 @@ export function ItemDetailClient({
           },
         ]
       : []),
-    { icon: Receipt, text: t.productDelivery.costAtCheckout },
+    { icon: Receipt, text: t.productDelivery.shippingCost },
   ];
 
   const breadcrumb = [

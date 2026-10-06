@@ -1,12 +1,16 @@
 "use client";
 
-import { arabicSystemText } from "@/lib/i18n";
-
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { AlertTriangle, Loader2, Receipt, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText, arabicSystemText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,14 +23,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Loader2,
-  ArrowLeft,
-  AlertTriangle,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react";
-import { toast } from "react-hot-toast";
-import { formatCurrency, formatDate } from "@/lib/utils";
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  Section,
+} from "@/components/admin";
 
 const CREDIT_REASONS = [
   { value: "CASHBACK", label: "استرداد نقدي (Cashback)" },
@@ -53,12 +57,42 @@ const txTypeLabel: Record<string, string> = {
   ADJUSTMENT: "تعديل",
 };
 
+interface WalletTransaction {
+  id: string;
+  type: string;
+  reason?: string | null;
+  amount: number | string;
+  balanceAfter: number | string;
+  description?: string | null;
+  createdAt: string;
+}
+
+interface CustomerWallet {
+  summary?: { balance?: number | string; isInDebt?: boolean; currency?: string } | null;
+  reconcile?: { consistent: boolean; cached: number | string; computed: number | string } | null;
+  transactions?: WalletTransaction[] | null;
+}
+
+const TITLE = "تفاصيل المحفظة";
+const BACK_HREF = "/dashboard/wallet";
+
 export default function CustomerWalletPage() {
   const params = useParams();
   const userId = params.userId as string;
 
-  const [wallet, setWallet] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, reload: fetchWallet } = useAsync(
+    async () => (userId ? ((await apiClient.getCustomerWallet(userId)) as CustomerWallet | null) : null),
+    [userId],
+  );
+
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل بيانات المحفظة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+  const wallet = data ?? null;
 
   // Manual entry form
   const [entryType, setEntryType] = useState<"CREDIT" | "DEBIT">("CREDIT");
@@ -68,26 +102,6 @@ export default function CustomerWalletPage() {
   const [reference, setReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchWallet = async () => {
-    try {
-      setLoading(true);
-      const data = await apiClient.getCustomerWallet(userId);
-      setWallet(data);
-    } catch (error) {
-      console.error("Error fetching wallet:", error);
-      toast.error("فشل تحميل بيانات المحفظة");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (userId) {
-      fetchWallet();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
-
   // Reset reason when entry type changes
   useEffect(() => {
     setReason("");
@@ -95,6 +109,7 @@ export default function CustomerWalletPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
 
     const parsedAmount = parseFloat(amount);
     if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
@@ -137,30 +152,56 @@ export default function CustomerWalletPage() {
 
       // Reload wallet
       fetchWallet();
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || error?.message || "فشلت العملية";
-      toast.error(msg);
+    } catch (error) {
+      toast.error(`تعذّر حفظ القيد: ${apiErrorText(error)}`);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
+  const header = (
+    <PageHeader
+      title={TITLE}
+      description={
+        <>
+          معرّف العميل: <bdi dir="ltr">{userId}</bdi>
+        </>
+      }
+      backHref={BACK_HREF}
+    />
+  );
+
+  if (loading && !data) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div>
+        {header}
+        <LoadingState variant="detail" />
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div>
+        {header}
+        <ErrorState error={error} onRetry={fetchWallet} />
       </div>
     );
   }
 
   if (!wallet) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg">لم يتم العثور على المحفظة</p>
-        <Button asChild className="mt-4">
-          <Link href="/dashboard/wallet">العودة إلى المحافظ</Link>
-        </Button>
+      <div>
+        {header}
+        <EmptyState
+          icon={<Wallet />}
+          title="لم يتم العثور على المحفظة"
+          action={
+            <Button asChild variant="outline">
+              <Link href={BACK_HREF}>العودة إلى المحافظ</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -168,230 +209,189 @@ export default function CustomerWalletPage() {
   const { summary, reconcile, transactions } = wallet;
   const isInDebt = summary?.isInDebt;
   const balance = summary?.balance ?? 0;
-  const currency = summary?.currency || "EGP";
 
   const currentReasons = entryType === "CREDIT" ? CREDIT_REASONS : DEBIT_REASONS;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/wallet">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">تفاصيل المحفظة</h1>
-          <p className="text-muted-foreground mt-1">معرّف العميل: {userId}</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      {header}
 
-      {/* Balance card */}
-      <Card
-        className={`border-2 shadow-lg ${
-          isInDebt ? "border-red-400" : "border-green-400"
-        }`}
+      {/* Balance */}
+      <Section
+        title="الرصيد الحالي"
+        icon={isInDebt ? <TrendingDown className="text-destructive" /> : <TrendingUp className="text-success" />}
+        className={cn("border-2", isInDebt ? "border-destructive/50" : "border-success/50")}
       >
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            {isInDebt ? (
-              <TrendingDown className="h-5 w-5 text-red-500" />
-            ) : (
-              <TrendingUp className="h-5 w-5 text-green-500" />
-            )}
-            الرصيد الحالي
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p
-            className={`text-4xl font-bold ${
-              isInDebt ? "text-red-600" : "text-green-600"
-            }`}
+        <p className={cn("text-4xl font-bold", isInDebt ? "text-destructive" : "text-success")}>
+          <Money amount={balance} />
+        </p>
+        {isInDebt && <p className="mt-2 text-sm font-medium text-destructive">العميل في حالة مديونية</p>}
+        {reconcile && !reconcile.consistent && (
+          <div
+            role="alert"
+            className="mt-3 flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning-text"
           >
-            {formatCurrency(balance, currency)}
-          </p>
-          {isInDebt && (
-            <p className="text-sm text-red-500 mt-2 font-medium">
-              العميل في حالة مديونية
-            </p>
-          )}
-          {reconcile && !reconcile.consistent && (
-            <div className="mt-3 flex items-center gap-2 rounded-md border border-yellow-400 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>
-                تحذير: يوجد تباين في رصيد المحفظة (المخزَّن:{" "}
-                {formatCurrency(reconcile.cached, currency)} / المحسوب:{" "}
-                {formatCurrency(reconcile.computed, currency)})
-              </span>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              تحذير: يوجد تباين في رصيد المحفظة (المخزَّن: <Money amount={reconcile.cached} decimals={2} /> / المحسوب:{" "}
+              <Money amount={reconcile.computed} decimals={2} />)
+            </span>
+          </div>
+        )}
+      </Section>
 
       {/* Manual entry form */}
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>إضافة قيد يدوي</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Entry type toggle */}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant={entryType === "CREDIT" ? "default" : "outline"}
-                onClick={() => setEntryType("CREDIT")}
-                className="flex-1"
-              >
-                <TrendingUp className="h-4 w-4 me-2" />
-                إضافة رصيد
-              </Button>
-              <Button
-                type="button"
-                variant={entryType === "DEBIT" ? "destructive" : "outline"}
-                onClick={() => setEntryType("DEBIT")}
-                className="flex-1"
-              >
-                <TrendingDown className="h-4 w-4 me-2" />
-                خصم رصيد
-              </Button>
-            </div>
+      <Section title="إضافة قيد يدوي">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {/* Entry type toggle */}
+          <div className="flex gap-2" role="group" aria-label="نوع القيد">
+            <Button
+              type="button"
+              variant={entryType === "CREDIT" ? "default" : "outline"}
+              onClick={() => setEntryType("CREDIT")}
+              className="flex-1"
+              aria-pressed={entryType === "CREDIT"}
+            >
+              <TrendingUp aria-hidden="true" />
+              إضافة رصيد
+            </Button>
+            <Button
+              type="button"
+              variant={entryType === "DEBIT" ? "destructive" : "outline"}
+              onClick={() => setEntryType("DEBIT")}
+              className="flex-1"
+              aria-pressed={entryType === "DEBIT"}
+            >
+              <TrendingDown aria-hidden="true" />
+              خصم رصيد
+            </Button>
+          </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              {/* Amount */}
-              <div className="space-y-2">
-                <Label htmlFor="amount">المبلغ (جنيه مصري) *</Label>
-                <Input
-                  id="amount"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  required
-                />
-              </div>
-
-              {/* Reason */}
-              <div className="space-y-2">
-                <Label htmlFor="reason">السبب *</Label>
-                <Select value={reason} onValueChange={setReason} required>
-                  <SelectTrigger id="reason">
-                    <SelectValue placeholder="اختر السبب" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {currentReasons.map((r) => (
-                      <SelectItem key={r.value} value={r.value}>
-                        {r.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Note */}
-            <div className="space-y-2">
-              <Label htmlFor="note">ملاحظة *</Label>
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Amount */}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="amount">المبلغ (جنيه مصري) *</Label>
               <Input
-                id="note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="أدخل ملاحظة توضيحية..."
+                id="amount"
+                type="number"
+                inputMode="decimal"
+                dir="ltr"
+                step="0.01"
+                min="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0.00"
                 required
               />
             </div>
 
-            {/* Reference (optional) */}
-            <div className="space-y-2">
-              <Label htmlFor="reference">رقم المرجع (اختياري)</Label>
-              <Input
-                id="reference"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-                placeholder="رقم الطلب أو أي مرجع..."
-              />
+            {/* Reason */}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="reason">السبب *</Label>
+              <Select value={reason} onValueChange={setReason} required>
+                <SelectTrigger id="reason" className="w-full">
+                  <SelectValue placeholder="اختر السبب" />
+                </SelectTrigger>
+                <SelectContent>
+                  {currentReasons.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+          </div>
 
-            <div className="flex justify-end pt-2">
-              <Button
-                type="submit"
-                disabled={submitting}
-                variant={entryType === "DEBIT" ? "destructive" : "default"}
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                    جارٍ الحفظ...
-                  </>
-                ) : entryType === "CREDIT" ? (
-                  "إضافة رصيد"
-                ) : (
-                  "خصم رصيد"
-                )}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          {/* Note */}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="note">ملاحظة *</Label>
+            <Input
+              id="note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="أدخل ملاحظة توضيحية..."
+              required
+            />
+          </div>
+
+          {/* Reference (optional) */}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="reference">رقم المرجع (اختياري)</Label>
+            <Input
+              id="reference"
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              placeholder="رقم الطلب أو أي مرجع..."
+            />
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button type="submit" disabled={submitting} variant={entryType === "DEBIT" ? "destructive" : "default"}>
+              {submitting ? (
+                <>
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                  جارٍ الحفظ...
+                </>
+              ) : entryType === "CREDIT" ? (
+                "إضافة رصيد"
+              ) : (
+                "خصم رصيد"
+              )}
+            </Button>
+          </div>
+        </form>
+      </Section>
 
       {/* Transaction history */}
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>سجل المعاملات ({transactions?.length || 0})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!transactions || transactions.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              لا توجد معاملات بعد
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {transactions.map((tx: any) => {
-                // amount is always a positive magnitude; direction comes from type.
-                const isCredit = tx.type === "CREDIT";
-                return (
-                  <div
-                    key={tx.id}
-                    className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className="text-xs shrink-0">
-                          {txTypeLabel[tx.type] || txTypeLabel[tx.reason] || tx.reason || tx.type}
-                        </Badge>
-                        {tx.description && (
-                          <p className="text-sm text-muted-foreground truncate">
-                            {arabicSystemText(tx.description)}
-                          </p>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {formatDate(tx.createdAt)}
-                      </p>
+      <Section
+        title={
+          <>
+            سجل المعاملات (<span className="numeric">{formatNumber(transactions?.length || 0)}</span>)
+          </>
+        }
+        icon={<Receipt />}
+      >
+        {!transactions || transactions.length === 0 ? (
+          <EmptyState compact icon={<Receipt />} title="لا توجد معاملات بعد" />
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {transactions.map((tx) => {
+              // amount is always a positive magnitude; direction comes from type.
+              // Display unchanged: credits get "+", debits show the magnitude in red.
+              const isCredit = tx.type === "CREDIT";
+              return (
+                <li
+                  key={tx.id}
+                  className="flex items-center justify-between gap-4 rounded-md border border-border p-3 hover:bg-muted/50"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="shrink-0 text-xs">
+                        {txTypeLabel[tx.type] || (tx.reason ? txTypeLabel[tx.reason] : undefined) || tx.reason || tx.type}
+                      </Badge>
+                      {tx.description && (
+                        <p className="truncate text-sm text-muted-foreground">{arabicSystemText(tx.description)}</p>
+                      )}
                     </div>
-                    <div className="text-end shrink-0 ms-4">
-                      <p
-                        className={`font-bold text-base ${
-                          isCredit ? "text-green-600" : "text-red-600"
-                        }`}
-                      >
-                        {isCredit ? "+" : ""}
-                        {formatCurrency(tx.amount, currency)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        الرصيد: {formatCurrency(tx.balanceAfter, currency)}
-                      </p>
-                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      <DateText value={tx.createdAt} withTime fallback="" />
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                  <div className="shrink-0 text-end">
+                    <p className={cn("text-base font-bold", isCredit ? "text-success" : "text-destructive")}>
+                      <Money amount={tx.amount} signed={isCredit} />
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      الرصيد: <Money amount={tx.balanceAfter} />
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
     </div>
   );
 }

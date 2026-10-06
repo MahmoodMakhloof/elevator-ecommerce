@@ -1,14 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
-import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Loader2, Search, DollarSign, TrendingDown, TrendingUp } from "lucide-react";
+import { Landmark, Scale, TrendingDown, TrendingUp, X } from "lucide-react";
+
 import { toast } from "react-hot-toast";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { formatNumber } from "@/lib/format/format";
+import { Button } from "@/components/ui/button";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  SearchInput,
+  StatCard,
+} from "@/components/admin";
 
 interface TraderBalance {
   traderId: string;
@@ -28,38 +40,33 @@ interface TraderBalance {
   totalCommission: number;
 }
 
+/** Net balance colour, unchanged from the previous page: zero and above read as green. */
+function netClass(n: number) {
+  return n >= 0 ? "text-success" : "text-destructive";
+}
+
 export default function TradersBalancesPage() {
-  const [traders, setTraders] = useState<TraderBalance[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const { data, error, loading, refreshing, reload } = useAsync(
+    async () => ((await apiClient.getTradersBalances()) as TraderBalance[] | null) ?? [],
+    [],
+  );
 
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
   useEffect(() => {
-    loadTradersBalances();
-  }, []);
-
-  const loadTradersBalances = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getTradersBalances();
-      setTraders(data);
-    } catch (error: any) {
-      console.error("Error loading traders balances:", error);
-      toast.error(error?.response?.data?.message || "فشل تحميل بيانات الموردين");
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل بيانات الموردين");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+  const traders = useMemo(() => data ?? [], [data]);
+  const [search, setSearch] = useState("");
 
   const filteredTraders = traders.filter((trader) => {
     const searchTerm = search.toLowerCase();
     const companyName = trader.trader.companyName?.toLowerCase() || "";
     const userName = trader.trader.user?.name?.toLowerCase() || "";
     const email = trader.trader.user?.email?.toLowerCase() || "";
-    return (
-      companyName.includes(searchTerm) ||
-      userName.includes(searchTerm) ||
-      email.includes(searchTerm)
-    );
+    return companyName.includes(searchTerm) || userName.includes(searchTerm) || email.includes(searchTerm);
   });
 
   const totals = traders.reduce(
@@ -69,172 +76,147 @@ export default function TradersBalancesPage() {
       acc.totalNetBalance += trader.netBalance;
       return acc;
     },
-    { totalPayable: 0, totalReceivable: 0, totalNetBalance: 0 }
+    { totalPayable: 0, totalReceivable: 0, totalNetBalance: 0 },
   );
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("ar-EG", {
-      style: "currency",
-      currency: "EGP",
-      minimumFractionDigits: 0, maximumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const traderName = (t: TraderBalance) => t.trader.companyName || t.trader.user?.name || "غير محدد";
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">المديونيات - الموردين</h1>
-      </div>
+    <div>
+      <PageHeader title="أرصدة التجار" description="مستحقات المنصة للموردين ومستحقاتها عليهم، والرصيد الصافي لكل مورد" />
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">إجمالي المستحقات (ليه)</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {formatCurrency(totals.totalPayable)}
+      {loading && !data ? (
+        <div className="flex flex-col gap-6">
+          <LoadingState variant="cards" count={3} />
+          <LoadingState variant="table" />
+        </div>
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <div className="flex flex-col gap-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <StatCard
+                label="إجمالي المستحقات (له)"
+                value={<Money amount={totals.totalPayable} />}
+                hint="ما يجب على المنصة للموردين"
+                icon={<TrendingUp />}
+                tone="success"
+                emphasis
+              />
+              <StatCard
+                label="إجمالي المستحقات (عليه)"
+                value={<Money amount={totals.totalReceivable} />}
+                hint="ما يجب على الموردين للمنصة"
+                icon={<TrendingDown />}
+                tone="danger"
+                emphasis
+              />
+              <StatCard
+                label="الرصيد الصافي"
+                value={<Money amount={totals.totalNetBalance} />}
+                hint="الفرق بين المستحقات"
+                icon={<Scale />}
+                tone={totals.totalNetBalance >= 0 ? "success" : "danger"}
+                emphasis
+              />
             </div>
-            <p className="text-xs text-muted-foreground">ما يجب على المنصة للموردين</p>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">إجمالي المستحقات (عليه)</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatCurrency(totals.totalReceivable)}
-            </div>
-            <p className="text-xs text-muted-foreground">ما يجب على الموردين للمنصة</p>
-          </CardContent>
-        </Card>
+            <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم المورد أو البريد" className="sm:max-w-sm" />
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">الرصيد الصافي</CardTitle>
-            <DollarSign className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${
-                totals.totalNetBalance >= 0 ? "text-green-600" : "text-red-600"
-              }`}
-            >
-              {formatCurrency(totals.totalNetBalance)}
-            </div>
-            <p className="text-xs text-muted-foreground">الفرق بين المستحقات</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Search */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="relative">
-            <Search className="absolute end-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="ابحث عن مورد..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pe-10"
+            <ResponsiveTable
+              data={filteredTraders}
+              getRowKey={(t) => t.traderId}
+              rowHref={(t) => `/dashboard/financial/traders/${t.traderId}`}
+              empty={
+                search ? (
+                  <EmptyState
+                    icon={<Landmark />}
+                    title="لا توجد نتائج"
+                    description="جرّب البحث باسم آخر أو بالبريد الإلكتروني."
+                    action={
+                      <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                        <X aria-hidden="true" />
+                        مسح البحث
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<Landmark />}
+                    title="لا يوجد موردون"
+                    description="تظهر أرصدة الموردين هنا بعد إسناد أول طلب لهم."
+                  />
+                )
+              }
+              columns={[
+                {
+                  key: "name",
+                  header: "المورد",
+                  cell: (t) => (
+                    <span className="flex min-w-0 flex-col">
+                      <span dir="auto" className="text-start font-medium text-foreground">{traderName(t)}</span>
+                      {t.trader.user?.email ? (
+                        <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                          {t.trader.user.email}
+                        </bdi>
+                      ) : null}
+                    </span>
+                  ),
+                  className: "min-w-[12rem]",
+                  mobile: "title",
+                },
+                {
+                  key: "payable",
+                  header: "مستحقات (له)",
+                  cell: (t) => <Money amount={t.payable} className="font-medium text-success" />,
+                  className: "text-end",
+                },
+                {
+                  key: "receivable",
+                  header: "مستحقات (عليه)",
+                  cell: (t) => <Money amount={t.receivable} className="font-medium text-destructive" />,
+                  className: "text-end",
+                },
+                {
+                  key: "net",
+                  header: "الرصيد الصافي",
+                  cell: (t) => <Money amount={t.netBalance} className={`font-semibold ${netClass(t.netBalance)}`} />,
+                  className: "text-end",
+                },
+                {
+                  key: "subOrders",
+                  header: "عدد الطلبات الفرعية",
+                  cell: (t) => <span className="numeric">{formatNumber(t.subOrdersCount)}</span>,
+                },
+                {
+                  key: "projectOrders",
+                  header: "عدد طلبات المشاريع",
+                  cell: (t) => <span className="numeric">{formatNumber(t.projectOrdersCount)}</span>,
+                },
+                {
+                  key: "commission",
+                  header: "إجمالي العمولة",
+                  cell: (t) => <Money amount={t.totalCommission} className="font-medium text-info" />,
+                  className: "text-end",
+                },
+                {
+                  key: "actions",
+                  header: "الإجراءات",
+                  cell: (t) => (
+                    <div className="relative z-10 w-fit">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/dashboard/financial/traders/${t.traderId}`}>التفاصيل</Link>
+                      </Button>
+                    </div>
+                  ),
+                  mobile: "hidden",
+                },
+              ]}
             />
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Traders Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>قائمة الموردين</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-end p-3 font-semibold">اسم المورد</th>
-                  <th className="text-end p-3 font-semibold">البريد الإلكتروني</th>
-                  <th className="text-end p-3 font-semibold">مستحقات (ليه)</th>
-                  <th className="text-end p-3 font-semibold">مستحقات (عليه)</th>
-                  <th className="text-end p-3 font-semibold">الرصيد الصافي</th>
-                  <th className="text-end p-3 font-semibold">عدد الطلبات الفرعية</th>
-                  <th className="text-end p-3 font-semibold">عدد طلبات المشاريع</th>
-                  <th className="text-end p-3 font-semibold">إجمالي العمولة</th>
-                  <th className="text-end p-3 font-semibold">الإجراءات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTraders.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center p-8 text-muted-foreground">
-                      {search ? "لا توجد نتائج" : "لا يوجد موردين"}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredTraders.map((trader) => (
-                    <tr key={trader.traderId} className="border-b hover:bg-muted/50">
-                      <td className="p-3">
-                        {trader.trader.companyName || trader.trader.user?.name || "غير محدد"}
-                      </td>
-                      <td className="p-3">{trader.trader.user?.email || "-"}</td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="bg-green-50 text-green-700">
-                          {formatCurrency(trader.payable)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="bg-red-50 text-red-700">
-                          {formatCurrency(trader.receivable)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">
-                        <Badge
-                          variant="outline"
-                          className={
-                            trader.netBalance >= 0
-                              ? "bg-green-50 text-green-700"
-                              : "bg-red-50 text-red-700"
-                          }
-                        >
-                          {formatCurrency(trader.netBalance)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">{trader.subOrdersCount}</td>
-                      <td className="p-3">{trader.projectOrdersCount}</td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700">
-                          {formatCurrency(trader.totalCommission)}
-                        </Badge>
-                      </td>
-                      <td className="p-3">
-                        <Link href={`/dashboard/financial/traders/${trader.traderId}`}>
-                          <Button variant="outline" size="sm">
-                            التفاصيل
-                          </Button>
-                        </Link>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }
-

@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
+import { DateText, EmptyState, ErrorState, LoadingState } from "@/components/admin";
 import {
   Loader2,
   Save,
@@ -118,10 +119,12 @@ export function SystemSettingsGroups({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const fetchSettings = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const data: GroupedSettings = await apiClient.getSystemSettings();
 
       const visible: GroupedSettings = {};
@@ -138,7 +141,7 @@ export function SystemSettingsGroups({
       setFormData(initial);
     } catch (error: unknown) {
       console.error("Error fetching system settings:", error);
-      toast.error("تعذر تحميل الإعدادات");
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -160,34 +163,30 @@ export function SystemSettingsGroups({
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving settings:", error);
-      toast.error("تعذر حفظ الإعدادات");
+      toast.error("تعذّر حفظ الإعدادات");
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[200px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <LoadingState variant="list" count={3} />;
+  }
+
+  if (loadError) {
+    return <ErrorState error={loadError} onRetry={() => void fetchSettings()} />;
   }
 
   const categories = Object.keys(settings);
 
   if (categories.length === 0) {
     return (
-      <Card className="border-dashed">
-        <CardContent className="py-10 text-center text-muted-foreground">
-          {emptyMessage}
-        </CardContent>
-      </Card>
+      <EmptyState compact icon={<Settings />} title={emptyMessage} />
     );
   }
 
   const renderCategory = (category: string) => (
-    <Card className="border-2">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {categoryIcon(category)}
@@ -220,7 +219,7 @@ export function SystemSettingsGroups({
                 className="max-w-md"
               />
               <p className="text-xs text-muted-foreground">
-                آخر تحديث: {new Date(setting.updatedAt).toLocaleString("ar-EG")}
+                آخر تحديث: <DateText value={setting.updatedAt} withTime />
               </p>
             </div>
           );

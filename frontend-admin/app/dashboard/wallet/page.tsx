@@ -2,65 +2,62 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { CheckCircle2, ExternalLink, Loader2, Wallet, XCircle } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { apiErrorText } from "@/lib/i18n";
+import {
+  WALLET_TOPUP_METHOD_LABELS,
+  WALLET_TOPUP_STATUS_LABELS,
+  isTopupActionable,
+  walletTopupStatusLabel,
+} from "@/lib/wallet";
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Loader2, Wallet, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
-import { toast } from "react-hot-toast";
-import { formatCurrency, formatDate } from "@/lib/utils";
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 
-const statusLabels: Record<string, string> = {
-  PENDING: "بانتظار التحويل",
-  RECEIPT_SUBMITTED: "بانتظار التأكيد",
-  CONFIRMED: "مؤكَّد",
-  REJECTED: "مرفوض",
-  CANCELLED: "ملغي",
-};
-
-const statusColors: Record<string, string> = {
-  PENDING: "bg-yellow-500",
-  RECEIPT_SUBMITTED: "bg-blue-500",
-  CONFIRMED: "bg-green-500",
-  REJECTED: "bg-red-500",
-  CANCELLED: "bg-gray-500",
-};
-
-const methodLabels: Record<string, string> = {
-  BANK_TRANSFER: "تحويل بنكي",
-  INSTAPAY: "إنستاباي",
-};
+interface WalletTopup {
+  id: string;
+  amount: number | string;
+  method: string;
+  referenceCode?: string | null;
+  status: string;
+  createdAt: string;
+  proofImageUrl?: string | null;
+  wallet?: { user?: { id: string; name?: string | null; email?: string | null } | null } | null;
+}
 
 export default function WalletTopupsPage() {
-  const [topups, setTopups] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("RECEIPT_SUBMITTED");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
-  const fetchTopups = async () => {
-    try {
-      setLoading(true);
-      const data = await apiClient.getWalletTopups(statusFilter);
-      setTopups(Array.isArray(data) ? data : data.data || []);
-    } catch (error) {
-      console.error("Error fetching wallet top-ups:", error);
-      toast.error("فشل تحميل طلبات الشحن");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchTopups();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { data, error, loading, refreshing, reload: fetchTopups } = useAsync(async () => {
+    const res = await apiClient.getWalletTopups(statusFilter);
+    return (Array.isArray(res) ? res : res?.data || []) as WalletTopup[];
   }, [statusFilter]);
+
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل طلبات الشحن");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+  const topups = data ?? [];
 
   const handleConfirm = async (id: string) => {
     setActionLoading(id + "_confirm");
@@ -68,184 +65,165 @@ export default function WalletTopupsPage() {
       await apiClient.confirmWalletTopup(id);
       toast.success("تم تأكيد الشحن بنجاح");
       fetchTopups();
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || "فشل تأكيد الشحن";
-      toast.error(msg);
+    } catch (error) {
+      toast.error(`تعذّر تأكيد الشحن: ${apiErrorText(error)}`);
     } finally {
       setActionLoading(null);
     }
   };
 
   const handleReject = async (id: string) => {
-    const reason = window.prompt("سبب الرفض:");
-    if (!reason || !reason.trim()) return;
+    const { confirmed, reason } = await confirm({
+      title: "رفض طلب الشحن؟",
+      description: "سيُبلَّغ العميل بسبب الرفض.",
+      confirmLabel: "رفض",
+      tone: "destructive",
+      withReason: true,
+      reasonRequired: true,
+      reasonLabel: "سبب الرفض",
+    });
+    if (!confirmed || !reason || !reason.trim()) return;
     setActionLoading(id + "_reject");
     try {
       await apiClient.rejectWalletTopup(id, reason.trim());
       toast.success("تم رفض طلب الشحن");
       fetchTopups();
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || "فشل رفض الشحن";
-      toast.error(msg);
+    } catch (error) {
+      toast.error(`تعذّر رفض الشحن: ${apiErrorText(error)}`);
     } finally {
       setActionLoading(null);
     }
   };
 
-  const canAction = (status: string) =>
-    status === "RECEIPT_SUBMITTED" || status === "PENDING";
-
-  if (loading) {
+  const actions = (topup: WalletTopup) => {
+    if (!isTopupActionable(topup.status)) return null;
+    const isConfirming = actionLoading === topup.id + "_confirm";
+    const isRejecting = actionLoading === topup.id + "_reject";
+    // Also locked while the list is reloading (e.g. after a tab switch), so an
+    // action never runs against a row that is about to be replaced.
+    const busy = isConfirming || isRejecting || refreshing;
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex gap-2">
+        <Button variant="destructive" size="sm" disabled={busy} onClick={() => handleReject(topup.id)}>
+          {isRejecting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <XCircle aria-hidden="true" />}
+          رفض
+        </Button>
+        <Button variant="success" size="sm" disabled={busy} onClick={() => handleConfirm(topup.id)}>
+          {isConfirming ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
+          تأكيد
+        </Button>
       </div>
     );
-  }
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">محافظ العملاء</h1>
-          <p className="text-muted-foreground mt-2">
-            مراجعة طلبات شحن المحافظ وإدارتها
-          </p>
+    <div>
+      <PageHeader title="محافظ العملاء" description="مراجعة طلبات شحن المحافظ وإدارتها" />
+
+      <FilterTabs
+        className="mb-4"
+        value={statusFilter}
+        onChange={setStatusFilter}
+        ariaLabel="تصفية طلبات الشحن حسب الحالة"
+        options={[
+          { value: "all", label: "جميع الحالات" },
+          ...Object.entries(WALLET_TOPUP_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+        ]}
+      />
+
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={fetchTopups} />
+      ) : (
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={topups}
+            getRowKey={(t) => t.id}
+            empty={
+              <EmptyState
+                icon={<Wallet />}
+                title="لا توجد طلبات شحن"
+                description="تظهر هنا طلبات شحن المحافظ التي يرسلها العملاء."
+              />
+            }
+            columns={[
+              {
+                key: "amount",
+                header: "المبلغ",
+                cell: (t) => <Money amount={t.amount} className="text-base font-semibold" />,
+                mobile: "title",
+              },
+              {
+                key: "method",
+                header: "طريقة التحويل",
+                cell: (t) => (
+                  <span className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+                    <span>{WALLET_TOPUP_METHOD_LABELS[t.method] || t.method}</span>
+                    {t.referenceCode && (
+                      <span className="text-xs">
+                        رقم المرجع: <bdi dir="ltr" className="font-mono">{t.referenceCode}</bdi>
+                      </span>
+                    )}
+                  </span>
+                ),
+                mobile: "subtitle",
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                cell: (t) => <StatusBadge status={t.status} label={walletTopupStatusLabel(t.status)} />,
+                mobile: "badge",
+              },
+              {
+                key: "customer",
+                header: "العميل",
+                cell: (t) => (
+                  <span className="flex min-w-0 flex-col">
+                    <Link
+                      href={`/dashboard/wallet/${t.wallet?.user?.id}`}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {t.wallet?.user?.name || "غير معروف"}
+                    </Link>
+                    {t.wallet?.user?.email ? (
+                      <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                        {t.wallet.user.email}
+                      </bdi>
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                key: "date",
+                header: "تاريخ الطلب",
+                cell: (t) => <DateText value={t.createdAt} withTime className="font-medium" />,
+              },
+              {
+                key: "receipt",
+                header: "إيصال التحويل",
+                cell: (t) =>
+                  t.proofImageUrl ? (
+                    <a
+                      href={t.proofImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                    >
+                      عرض الإيصال
+                      <ExternalLink className="size-3" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+              },
+              { key: "actions", header: "الإجراءات", cell: actions },
+            ]}
+          />
         </div>
-      </div>
+      )}
 
-      {/* Filter */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-4">
-            <Wallet className="h-5 w-5 text-muted-foreground" />
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[220px]">
-                <SelectValue placeholder="جميع الحالات" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">جميع الحالات</SelectItem>
-                {Object.entries(statusLabels).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {topups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12">
-              <Wallet className="h-12 w-12 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium text-muted-foreground">
-                لا توجد طلبات شحن
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {topups.map((topup) => {
-                const isConfirming = actionLoading === topup.id + "_confirm";
-                const isRejecting = actionLoading === topup.id + "_reject";
-                const busy = isConfirming || isRejecting;
-
-                return (
-                  <Card key={topup.id} className="hover:shadow-lg transition-shadow">
-                    <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <CardTitle className="text-xl">
-                            {formatCurrency(topup.amount, "EGP")}
-                          </CardTitle>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {methodLabels[topup.method] || topup.method}
-                            {topup.referenceCode && (
-                              <span className="ms-2 font-mono text-xs">
-                                رقم المرجع: {topup.referenceCode}
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                        <Badge
-                          className={statusColors[topup.status] || "bg-gray-500"}
-                        >
-                          {statusLabels[topup.status] || topup.status}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">العميل</p>
-                          <Link
-                            href={`/dashboard/wallet/${topup.wallet?.user?.id}`}
-                            className="font-medium text-primary hover:underline"
-                          >
-                            {topup.wallet?.user?.name || "غير معروف"}
-                          </Link>
-                          <p className="text-xs text-muted-foreground">
-                            {topup.wallet?.user?.email}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">تاريخ الطلب</p>
-                          <p className="font-medium">
-                            {formatDate(topup.createdAt)}
-                          </p>
-                        </div>
-                        {topup.proofImageUrl && (
-                          <div>
-                            <p className="text-muted-foreground">إيصال التحويل</p>
-                            <a
-                              href={topup.proofImageUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-primary hover:underline text-sm font-medium"
-                            >
-                              عرض الإيصال
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          </div>
-                        )}
-                      </div>
-
-                      {canAction(topup.status) && (
-                        <div className="flex justify-end gap-2 pt-2">
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => handleReject(topup.id)}
-                          >
-                            {isRejecting ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <XCircle className="h-4 w-4 me-1" />
-                            )}
-                            رفض
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => handleConfirm(topup.id)}
-                          >
-                            {isConfirming ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="h-4 w-4 me-1" />
-                            )}
-                            تأكيد
-                          </Button>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {confirmDialog}
     </div>
   );
 }

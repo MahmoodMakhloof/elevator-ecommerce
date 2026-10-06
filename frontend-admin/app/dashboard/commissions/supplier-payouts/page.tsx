@@ -1,26 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
+import { Banknote, CheckCircle2, Clock, HandCoins, Hourglass, Loader2, RefreshCw, Send } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import {
   apiClient,
   type SupplierPayable,
   type SupplierPendingRelease,
 } from "@/lib/api/client";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -41,9 +33,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatCurrency } from "@/lib/utils";
-import { CheckCircle2, Clock, Loader2, RefreshCw, Send } from "lucide-react";
-import { toast } from "react-hot-toast";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  StatCard,
+  useConfirm,
+} from "@/components/admin";
 
 const METHODS: Array<{ value: string; label: string }> = [
   { value: "BANK_TRANSFER", label: "تحويل بنكي" },
@@ -63,35 +63,27 @@ const METHODS: Array<{ value: string; label: string }> = [
  * passes — it is listed with its orders so the admin can confirm them.
  */
 export default function SupplierPayoutsPage() {
-  const [rows, setRows] = useState<SupplierPayable[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, refreshing, reload } = useAsync(
+    async () => ((await apiClient.getSupplierPayables()) as SupplierPayable[] | null) ?? [],
+    [],
+  );
+
+  // A failed first load (or filter change) toasts as before and shows
+  // ErrorState. A failed reload after a write keeps the previous figures on
+  // screen, so the toast is the only signal that they may be stale.
+  useEffect(() => {
+    if (error) toast.error(data ? "تعذّر تحديث البيانات" : "تعذّر تحميل مستحقات الموردين");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+  const rows = data ?? [];
   const [selected, setSelected] = useState<SupplierPayable | null>(null);
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [method, setMethod] = useState("BANK_TRANSFER");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
-  const [confirming, setConfirming] = useState<{
-    row: SupplierPayable;
-    item: SupplierPendingRelease;
-  } | null>(null);
-  const [confirmReason, setConfirmReason] = useState("");
-  const [confirmSaving, setConfirmSaving] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      setRows(await apiClient.getSupplierPayables());
-    } catch {
-      toast.error("تعذر تحميل مستحقات الموردين");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   const openDialog = (row: SupplierPayable) => {
     setSelected(row);
@@ -102,7 +94,7 @@ export default function SupplierPayoutsPage() {
   };
 
   const submit = async () => {
-    if (!selected) return;
+    if (!selected || saving) return;
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
       toast.error("أدخل مبلغاً صحيحاً");
@@ -130,38 +122,46 @@ export default function SupplierPayoutsPage() {
           : "تم تسجيل التحويل للمورد"
       );
       setSelected(null);
-      await load();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر تسجيل التحويل");
+      await reload();
+    } catch (error) {
+      toast.error(`تعذّر تسجيل التحويل: ${apiErrorText(error)}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const openConfirm = (row: SupplierPayable, item: SupplierPendingRelease) => {
-    setConfirming({ row, item });
-    setConfirmReason("");
-  };
-
-  const submitConfirm = async () => {
-    if (!confirming) return;
-    if (!confirmReason.trim()) {
-      toast.error("اكتب كيف تم التأكد من الاستلام");
-      return;
-    }
-    setConfirmSaving(true);
+  const confirmDelivery = async (row: SupplierPayable, item: SupplierPendingRelease) => {
+    if (confirmingId) return;
+    const { confirmed, reason } = await confirm({
+      title: "تأكيد استلام الطلب",
+      description: (
+        <span className="flex flex-col gap-2">
+          <span>
+            المورد هو من سجّل التسليم، لذلك يبقى المبلغ محجوزاً حتى يؤكد العميل الاستلام أو تمر مدة
+            الحجز. أكّد فقط بعد التحقق من وصول الطلب للعميل.
+          </span>
+          <span className="font-medium text-foreground">
+            <bdi dir="auto">{row.companyName}</bdi> — طلب{" "}
+            <bdi dir="ltr">{item.orderNumber ?? "—"}</bdi> — <Money amount={item.amount} />
+          </span>
+        </span>
+      ),
+      withReason: true,
+      reasonRequired: true,
+      reasonLabel: "كيف تم التأكد؟",
+      reasonPlaceholder: "مثال: تم الاتصال بالعميل وأكد الاستلام",
+      confirmLabel: "تأكيد الاستلام",
+    });
+    if (!confirmed || !reason) return;
+    setConfirmingId(item.subOrderId);
     try {
-      await apiClient.adminConfirmSubOrderDelivery(
-        confirming.item.subOrderId,
-        confirmReason.trim()
-      );
+      await apiClient.adminConfirmSubOrderDelivery(item.subOrderId, reason);
       toast.success("تم تأكيد الاستلام وأصبح المبلغ متاحاً للتحويل");
-      setConfirming(null);
-      await load();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر تأكيد الاستلام");
+      await reload();
+    } catch (error) {
+      toast.error(`تعذّر تأكيد الاستلام: ${apiErrorText(error)}`);
     } finally {
-      setConfirmSaving(false);
+      setConfirmingId(null);
     }
   };
 
@@ -169,158 +169,198 @@ export default function SupplierPayoutsPage() {
   const totalPending = rows.reduce((sum, r) => sum + (r.heldPendingDeliveryAck ?? 0), 0);
 
   return (
-    <div dir="rtl" className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">مستحقات الموردين</h1>
-          <p className="text-sm text-muted-foreground">
-            مبالغ تحتفظ بها المنصة لصالح الموردين (عربون أو دفع مسبق لطلبات مسلَّمة) بعد خصم مستحقات المنصة.
-          </p>
-        </div>
-        <Button variant="outline" size="icon" onClick={load} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="مستحقات الموردين"
+        description="مبالغ تحتفظ بها المنصة لصالح الموردين (عربون أو دفع مسبق لطلبات مسلَّمة) بعد خصم مستحقات المنصة"
+        actions={
+          <Button variant="outline" onClick={() => void reload()} disabled={loading}>
+            <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
+            تحديث
+          </Button>
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>المطلوب تحويله ({rows.length})</CardTitle>
-          <CardDescription>
-            المتاح للتحويل الآن: {formatCurrency(total)}
+      {loading && !data ? (
+        <div className="flex flex-col gap-6">
+          <LoadingState variant="cards" count={2} />
+          <LoadingState variant="table" />
+        </div>
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <div className={cn("grid grid-cols-2 gap-4", totalPending > 0 ? "md:max-w-3xl md:grid-cols-3" : "md:max-w-xl")}>
+            <StatCard
+              label="المطلوب تحويله"
+              value={formatNumber(rows.length)}
+              hint="عدد الموردين"
+              icon={<HandCoins />}
+              tone="warning"
+            />
+            <StatCard
+              label="المتاح للتحويل الآن"
+              value={<Money amount={total} />}
+              icon={<Banknote />}
+              tone="warning"
+              emphasis
+            />
             {totalPending > 0 && (
-              <> — في انتظار تأكيد الاستلام: {formatCurrency(totalPending)}</>
+              <StatCard
+                label="في انتظار تأكيد الاستلام"
+                value={<Money amount={totalPending} />}
+                icon={<Hourglass />}
+              />
             )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              جارٍ التحميل...
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              لا توجد مستحقات للموردين حالياً
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>المورد</TableHead>
-                    <TableHead>المستحق له الآن</TableHead>
-                    <TableHead>في انتظار تأكيد الاستلام</TableHead>
-                    <TableHead>عربون كبائن قيد التسوية</TableHead>
-                    <TableHead>آخر تحويل</TableHead>
-                    <TableHead>الإجراء</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.traderId}>
-                      <TableCell>
-                        <div className="font-medium">{row.companyName}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {row.phone || row.email || "—"}
+          </div>
+
+          <ResponsiveTable
+            data={rows}
+            getRowKey={(row) => row.traderId}
+            empty={
+              <EmptyState
+                icon={<HandCoins />}
+                title="لا توجد مستحقات للموردين حالياً"
+                description="تظهر هنا المبالغ المحفوظة لصالح الموردين بعد تسليم طلباتهم."
+              />
+            }
+            columns={[
+              {
+                key: "supplier",
+                header: "المورد",
+                cell: (row) => (
+                  <div className="flex flex-col items-start gap-0.5">
+                    <span dir="auto" className="text-start font-medium text-foreground">{row.companyName}</span>
+                    <bdi dir="ltr" className="text-xs text-muted-foreground">
+                      {row.phone || row.email || "—"}
+                    </bdi>
+                    {row.isCabinManufacturer && (
+                      <Badge variant="secondary" className="mt-1">
+                        مصنع كبائن
+                      </Badge>
+                    )}
+                  </div>
+                ),
+                mobile: "title",
+              },
+              {
+                key: "payable",
+                header: "المستحق له الآن",
+                cell: (row) => <Money amount={row.payableNow} className="font-semibold" />,
+                className: "text-end",
+              },
+              {
+                key: "pending",
+                header: "في انتظار تأكيد الاستلام",
+                cell: (row) =>
+                  row.pendingRelease?.length ? (
+                    <div className="flex flex-col gap-2">
+                      {row.pendingRelease.map((item) => (
+                        <div key={item.subOrderId} className="flex flex-wrap items-center gap-2 text-sm">
+                          <bdi dir="ltr" className="font-mono text-xs">
+                            {item.orderNumber ?? "—"}
+                          </bdi>
+                          <Money amount={item.amount} className="font-semibold" />
+                          {item.releasesAt && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Clock className="size-3" aria-hidden="true" />
+                              يُتاح تلقائياً <DateText value={item.releasesAt} />
+                            </span>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void confirmDelivery(row, item)}
+                            disabled={refreshing || confirmingId !== null}
+                          >
+                            {confirmingId === item.subOrderId ? (
+                              <Loader2 className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 aria-hidden="true" />
+                            )}
+                            تأكيد الاستلام
+                          </Button>
                         </div>
-                        {row.isCabinManufacturer && (
-                          <Badge variant="secondary" className="mt-1">مصنع كبائن</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-semibold">
-                        {formatCurrency(row.payableNow)}
-                      </TableCell>
-                      <TableCell>
-                        {row.pendingRelease?.length ? (
-                          <div className="space-y-2">
-                            {row.pendingRelease.map((item) => (
-                              <div
-                                key={item.subOrderId}
-                                className="flex flex-wrap items-center gap-2 text-sm"
-                              >
-                                <span className="font-mono text-xs">{item.orderNumber ?? "—"}</span>
-                                <span className="font-semibold">{formatCurrency(item.amount)}</span>
-                                {item.releasesAt && (
-                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                    <Clock className="h-3 w-3" />
-                                    يُتاح تلقائياً {new Date(item.releasesAt).toLocaleDateString("ar-EG")}
-                                  </span>
-                                )}
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => openConfirm(row, item)}
-                                >
-                                  <CheckCircle2 className="me-1 h-4 w-4" />
-                                  تأكيد الاستلام
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {row.cabinEscrowPending > 0 ? formatCurrency(row.cabinEscrowPending) : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {row.lastPayout ? (
-                          <div className="text-sm">
-                            {formatCurrency(row.lastPayout.amount)}
-                            <div className="text-xs text-muted-foreground">
-                              {new Date(row.lastPayout.date).toLocaleDateString("ar-EG")}
-                              {row.lastPayout.reference ? ` — ${row.lastPayout.reference}` : ""}
-                            </div>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          onClick={() => openDialog(row)}
-                          disabled={row.payableNow <= 0}
-                          title={
-                            row.payableNow <= 0
-                              ? "أكّد استلام الطلبات أولاً ليصبح المبلغ متاحاً للتحويل"
-                              : undefined
-                          }
-                        >
-                          <Send className="me-2 h-4 w-4" />
-                          تسجيل تحويل
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    "—"
+                  ),
+              },
+              {
+                key: "escrow",
+                header: "عربون كبائن قيد التسوية",
+                cell: (row) => (row.cabinEscrowPending > 0 ? <Money amount={row.cabinEscrowPending} /> : "—"),
+                className: "text-end",
+              },
+              {
+                key: "last",
+                header: "آخر تحويل",
+                cell: (row) =>
+                  row.lastPayout ? (
+                    <div className="text-sm">
+                      <Money amount={row.lastPayout.amount} />
+                      <div className="text-xs text-muted-foreground">
+                        <DateText value={row.lastPayout.date} />
+                        {row.lastPayout.reference ? (
+                          <>
+                            {" — "}
+                            <bdi dir="ltr">{row.lastPayout.reference}</bdi>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    "—"
+                  ),
+              },
+              {
+                key: "action",
+                header: "الإجراء",
+                cell: (row) => (
+                  <Button
+                    size="sm"
+                    onClick={() => openDialog(row)}
+                    disabled={refreshing || row.payableNow <= 0}
+                    title={
+                      row.payableNow <= 0
+                        ? "أكّد استلام الطلبات أولاً ليصبح المبلغ متاحاً للتحويل"
+                        : undefined
+                    }
+                  >
+                    <Send aria-hidden="true" />
+                    تسجيل تحويل
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
 
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>تسجيل تحويل للمورد</DialogTitle>
             <DialogDescription>
-              {selected?.companyName} — المستحق الآن {formatCurrency(selected?.payableNow ?? 0)}
+              {selected?.companyName} — المستحق الآن <Money amount={selected?.payableNow ?? 0} decimals={2} />
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
+          <div className="flex flex-col gap-4 py-2">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="payout-amount">المبلغ المحوَّل</Label>
               <Input
                 id="payout-amount"
                 type="number"
+                inputMode="decimal"
+                dir="ltr"
                 min={0}
                 step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="payout-reference">مرجع التحويل</Label>
               <Input
                 id="payout-reference"
@@ -329,7 +369,7 @@ export default function SupplierPayoutsPage() {
                 onChange={(e) => setReference(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-1.5">
               <Label>طريقة التحويل</Label>
               <Select value={method} onValueChange={setMethod}>
                 <SelectTrigger>
@@ -344,7 +384,7 @@ export default function SupplierPayoutsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="payout-notes">ملاحظات (اختياري)</Label>
               <Textarea
                 id="payout-notes"
@@ -360,7 +400,7 @@ export default function SupplierPayoutsPage() {
             <Button onClick={submit} disabled={saving}>
               {saving ? (
                 <>
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="animate-spin" aria-hidden="true" />
                   جارٍ التسجيل...
                 </>
               ) : (
@@ -371,47 +411,7 @@ export default function SupplierPayoutsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!confirming} onOpenChange={(open) => !open && setConfirming(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>تأكيد استلام الطلب</DialogTitle>
-            <DialogDescription>
-              {confirming?.row.companyName} — طلب {confirming?.item.orderNumber ?? "—"} —{" "}
-              {formatCurrency(confirming?.item.amount ?? 0)}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <p className="text-sm text-muted-foreground">
-              المورد هو من سجّل التسليم، لذلك يبقى المبلغ محجوزاً حتى يؤكد العميل الاستلام أو
-              تمر مدة الحجز. أكّد فقط بعد التحقق من وصول الطلب للعميل.
-            </p>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-reason">كيف تم التأكد؟</Label>
-              <Textarea
-                id="confirm-reason"
-                placeholder="مثال: تم الاتصال بالعميل وأكد الاستلام"
-                value={confirmReason}
-                onChange={(e) => setConfirmReason(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(null)} disabled={confirmSaving}>
-              إلغاء
-            </Button>
-            <Button onClick={submitConfirm} disabled={confirmSaving}>
-              {confirmSaving ? (
-                <>
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                  جارٍ التأكيد...
-                </>
-              ) : (
-                "تأكيد الاستلام"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirmDialog}
     </div>
   );
 }

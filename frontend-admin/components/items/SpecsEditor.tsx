@@ -48,8 +48,8 @@ export function SpecsEditor({
     <div className="space-y-2">
       <Label>المواصفات الفنية</Label>
       <p className="text-xs text-muted-foreground">
-        مواصفات حقيقية فقط (مثال: power = 10 حصان، origin = إيطاليا). بتظهر في جدول المواصفات
-        في صفحة المنتج. الاسم والعلامة التجارية مش محتاجين يتكرروا هنا.
+        مواصفات حقيقية فقط (مثال: power = ١٠ حصان، origin = إيطاليا). تظهر في جدول المواصفات
+        في صفحة الصنف، ولا داعي لتكرار الاسم أو العلامة التجارية هنا.
       </p>
 
       <datalist id="spec-key-suggestions">
@@ -61,30 +61,30 @@ export function SpecsEditor({
       </datalist>
 
       {rows.length === 0 ? (
-        <p className="rounded-md border border-dashed p-3 text-center text-sm text-muted-foreground">
-          مفيش مواصفات لسه
+        <p className="rounded-md border border-dashed border-border p-3 text-center text-sm text-muted-foreground">
+          لا توجد مواصفات بعد
         </p>
       ) : (
         <div className="space-y-2">
           {rows.map((row, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <Input
-                aria-label={`اسم المواصفة ${index + 1}`}
-                placeholder="المواصفة (مثال: power)"
-                list="spec-key-suggestions"
-                value={row.key}
-                onChange={(e) => update(index, { key: e.target.value })}
-                className="flex-1"
-                dir="auto"
-              />
-              <Input
-                aria-label={`قيمة المواصفة ${index + 1}`}
-                placeholder="القيمة (مثال: 10 حصان)"
-                value={row.value}
-                onChange={(e) => update(index, { value: e.target.value })}
-                className="flex-1"
-                dir="auto"
-              />
+            <div key={index} className="flex items-start gap-2">
+              <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                <Input
+                  aria-label={`اسم المواصفة ${index + 1}`}
+                  placeholder="المواصفة (مثال: power)"
+                  list="spec-key-suggestions"
+                  value={row.key}
+                  onChange={(e) => update(index, { key: e.target.value })}
+                  dir="auto"
+                />
+                <Input
+                  aria-label={`قيمة المواصفة ${index + 1}`}
+                  placeholder="القيمة (مثال: 10 حصان)"
+                  value={row.value}
+                  onChange={(e) => update(index, { value: e.target.value })}
+                  dir="auto"
+                />
+              </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -92,7 +92,7 @@ export function SpecsEditor({
                 onClick={() => remove(index)}
                 aria-label={`حذف المواصفة ${index + 1}`}
               >
-                <Trash2 className="h-4 w-4 text-destructive" />
+                <Trash2 className="text-destructive" aria-hidden="true" />
               </Button>
             </div>
           ))}
@@ -100,7 +100,7 @@ export function SpecsEditor({
       )}
 
       <Button type="button" variant="outline" size="sm" onClick={add} className="gap-1.5">
-        <Plus className="h-4 w-4" />
+        <Plus aria-hidden="true" />
         إضافة مواصفة
       </Button>
     </div>

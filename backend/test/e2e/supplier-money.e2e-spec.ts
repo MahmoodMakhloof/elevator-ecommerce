@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createItem } from '../helpers/fixtures';
+import { createItem, createSection } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
 import { formatEGP } from '../../src/common/invoice-template';
 import { CommissionService } from '../../src/commissions/commission.service';
@@ -34,6 +34,8 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
   let traderC: TestActor;
   let traderD: TestActor;
   let customer: TestActor;
+  /** Shipping is priced at ship time, which needs the customer's governorate. */
+  let destinationSectionId: string;
 
   const http = () => request(app.getHttpServer());
 
@@ -59,6 +61,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         paymentStatus: 'PENDING',
         paymentMethod: 'CASH_ON_DELIVERY',
         total,
+        destinationSectionId,
         shippingAddress: { name: 'Buyer', street: '1 St', city: 'Cairo', phone: '0100' },
         ...opts.order,
       },
@@ -96,7 +99,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
   };
 
   const ship = (trader: TestActor, id: string) =>
-    http().patch(`${P}/sub-orders/${id}/status`).set(auth(trader)).send({ status: 'SHIPPED' }).expect(200);
+    http().patch(`${P}/sub-orders/${id}/status`).set(auth(trader)).send({ status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
   const deliver = (trader: TestActor, id: string) =>
     http().patch(`${P}/sub-orders/${id}/status`).set(auth(trader)).send({ status: 'DELIVERED' }).expect(200);
   const deliverFresh = async (trader: TestActor, id: string) => {
@@ -135,6 +138,7 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
+    destinationSectionId = (await createSection(prisma, { name: 'Cairo' })).id;
     admin = await createActor(app, 'ADMIN');
     traderA = await createActor(app, 'TRADER');
     traderB = await createActor(app, 'TRADER');
@@ -266,9 +270,11 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         .get(`${P}/sub-orders/${partialSubOrderId}/order-details-html`)
         .set(auth(traderA))
         .expect(200);
-      // customer total 1030, deposit 250 held → collect 780, owed 1000
+      // customer total 1030, deposit 250 held → collect 780 + the shipment's
+      // shipping fee (the courier collects it too), owed 1000
+      const { deliveryFee } = await prisma.subOrder.findUniqueOrThrow({ where: { id: partialSubOrderId } });
       expect(res.body.html).not.toContain(formatEGP(1030));
-      expect(res.body.html).toContain(formatEGP(780));
+      expect(res.body.html).toContain(formatEGP(780 + Number(deliveryFee ?? 0)));
       expect(res.body.html).toContain(formatEGP(1000));
       expect(res.body.html).toContain('مستحقك');
       expect(res.body.html).toContain('الدفع عند الاستلام');
@@ -964,13 +970,15 @@ describe('Supplier money: held money, payouts, position (e2e)', () => {
         .expect(201);
       expect(confirmed.body.commissionRecord).not.toHaveProperty('margin');
 
+      // COD-style collection: the customer total plus this shipment's shipping fee.
+      const fee = Number((await prisma.subOrder.findUniqueOrThrow({ where: { id: subOrder.id } })).deliveryFee ?? 0);
       for (const url of [`${P}/delivery-notes/sub-orders/${subOrder.id}`, `${P}/delivery-notes/${created.body.id}`, `${P}/sub-orders/${subOrder.id}/delivery-note`]) {
         const res = await http().get(url).set(auth(traderB)).expect(200);
         const keys = allKeys(res.body);
         for (const key of [...MARGIN_KEYS, 'email']) expect(keys.has(key)).toBe(false);
         expect(res.body.subOrder).not.toHaveProperty('total');
         expect(res.body.subOrder.order).not.toHaveProperty('total');
-        expect(res.body.subOrder.supplierView).toMatchObject({ amountOwedToSupplier: 1000, amountToCollectFromCustomer: 1030 });
+        expect(res.body.subOrder.supplierView).toMatchObject({ amountOwedToSupplier: 1000, amountToCollectFromCustomer: 1030 + fee, deliveryFee: fee });
       }
 
       const asAdmin = await http().get(`${P}/delivery-notes/${created.body.id}`).set(auth(admin)).expect(200);

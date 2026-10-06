@@ -9,20 +9,24 @@ import { useI18n } from "@/lib/i18n";
 interface OrderSummaryCardProps {
   order: Order;
   itemsSubtotal: number;
-  shippingTotal: number;
+  /** Some priced shipment still has its fee due at the door. */
+  hasDueShipments: boolean;
+  shippingDue: number;
+  shippingPaid: number;
   loyaltyDiscount: number;
+  /** Products only — shipping is billed per shipment and never added here. */
   grandTotal: number;
-  hasUnassigned: boolean;
 }
 
 /** Totals + payment method. Markup moved verbatim from the order detail page (figures are computed there). */
 export function OrderSummaryCard({
   order,
   itemsSubtotal,
-  shippingTotal,
+  hasDueShipments,
+  shippingDue,
+  shippingPaid,
   loyaltyDiscount,
   grandTotal,
-  hasUnassigned,
 }: OrderSummaryCardProps) {
   const { t, locale } = useI18n();
   const isAr = locale === "ar";
@@ -40,15 +44,21 @@ export function OrderSummaryCard({
         <div className="flex justify-between text-muted-foreground">
           <span>{isAr ? "الشحن" : "Shipping"}</span>
           <span className="tabular-nums text-foreground">
-            {shippingTotal > 0 ? (
-              formatCurrency(shippingTotal)
-            ) : hasUnassigned ? (
-              <span className="text-muted-foreground">{isAr ? "قيد الحساب" : "Pending"}</span>
-            ) : (
-              formatCurrency(0)
-            )}
+            {hasDueShipments
+              ? `${formatCurrency(shippingDue)} — ${isAr ? "يُدفع عند الاستلام" : "paid on delivery"}`
+              : shippingPaid > 0
+              ? `${formatCurrency(shippingPaid)} — ${isAr ? "مدفوعة" : "Paid"}`
+              : isAr
+              ? "يُحدَّد لاحقًا"
+              : "Set later"}
           </span>
         </div>
+        {hasDueShipments && shippingPaid > 0 && (
+          <div className="flex justify-between text-muted-foreground">
+            <span>{isAr ? "شحن مدفوع" : "Shipping paid"}</span>
+            <span className="tabular-nums text-foreground">{formatCurrency(shippingPaid)}</span>
+          </div>
+        )}
         {loyaltyDiscount > 0 && (
           <div className="flex justify-between text-success">
             <span>{t.loyalty.loyaltyDiscountLabel}</span>
@@ -56,7 +66,9 @@ export function OrderSummaryCard({
           </div>
         )}
         <div className="flex items-baseline justify-between border-t border-border pt-3">
-          <span className="text-body font-semibold">{isAr ? "الإجمالي" : "Total"}</span>
+          <span className="text-body font-semibold">
+            {isAr ? "الإجمالي (المنتجات فقط)" : "Total (products only)"}
+          </span>
           <span className="text-h3 font-bold tabular-nums text-foreground">
             {formatCurrency(grandTotal)}
           </span>
@@ -64,13 +76,6 @@ export function OrderSummaryCard({
         <p className="text-caption text-muted-foreground">
           {isAr ? "شامل ضريبة القيمة المضافة" : "VAT included"}
         </p>
-        {hasUnassigned && (
-          <p className="rounded-md bg-warning-soft px-3 py-2 text-caption text-warning">
-            {isAr
-              ? "ملاحظة: المبلغ الإجمالي ممكن يتغير لما باقي الشحنات تتأكد"
-              : "Note: the total may change once the remaining shipments are confirmed"}
-          </p>
-        )}
         <div className="!mt-4 flex justify-between gap-4 border-t border-border pt-3">
           <span className="text-muted-foreground">{t.orders.paymentMethod}</span>
           <span className="text-end font-medium text-foreground">

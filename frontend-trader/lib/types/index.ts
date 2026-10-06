@@ -451,6 +451,8 @@ export interface SupplierView {
   amountToCollectFromCustomer: number;
   /** Customer money the platform already holds for this order. */
   depositHeldByPlatform: number;
+  /** Shipping paid by the customer to the courier; the supplier's own money, included in amountToCollectFromCustomer. */
+  deliveryFee: number;
 }
 
 export interface TraderSubOrderItem {
@@ -481,6 +483,8 @@ export interface TraderSubOrder {
   internalPrice: MoneyValue | null;
   shippingCost: MoneyValue | null;
   shippingClass: ShippingClass | null;
+  deliveryFee?: number | string | null;
+  deliveryFeeSetAt?: string | null;
   assignedAt: string | null;
   acceptedAt: string | null;
   shippedAt: string | null;

@@ -1,142 +1,198 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { BookOpen, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { toast } from "react-hot-toast";
+
+import type { BlogPost } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { fullImageUrl } from "@/lib/content";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Plus, Edit, Trash2, Star, BookOpen } from "lucide-react";
-import { toast } from "react-hot-toast";
-import type { BlogPost } from "@/lib/types";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 
-function fullImageUrl(path?: string | null) {
-  if (!path) return null;
-  if (path.startsWith("http")) return path;
-  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-  return base.replace("/api/v1", "") + path;
+function Cover({ post }: { post: BlogPost }) {
+  const [failed, setFailed] = useState(false);
+  const src = failed ? null : fullImageUrl(post.coverImage);
+  return (
+    <span className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" />
+      )}
+    </span>
+  );
 }
 
 export default function BlogsPage() {
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { confirm, confirmDialog } = useConfirm();
+  const { data, error, loading, refreshing, reload } = useAsync(
+    async () => ((await apiClient.getBlogPostsAdmin({ limit: 100 })) as { items?: BlogPost[] } | null)?.items ?? [],
+    [],
+  );
+  const posts = useMemo(() => data ?? [], [data]);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getBlogPostsAdmin({ limit: 100 });
-      setPosts(data?.items || []);
-    } catch (error) {
-      console.error("Error loading posts:", error);
-      toast.error("تعذر تحميل المقالات");
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // A failed reload (after a delete) keeps the previous rows; say so.
   useEffect(() => {
-    load();
-  }, []);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`حذف «${title}»؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+
+  const handleDelete = async (post: BlogPost) => {
+    const { confirmed } = await confirm({
+      title: "حذف المقال؟",
+      description: `سيُحذف المقال «${post.title}» من المدونة. لن تتمكن من التراجع عن هذا الإجراء.`,
+      confirmLabel: "حذف",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+
+    setDeletingId(post.id);
     try {
-      await apiClient.deleteBlogPost(id);
+      await apiClient.deleteBlogPost(post.id);
       toast.success("تم حذف المقال");
-      load();
-    } catch {
-      toast.error("تعذر حذف المقال");
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر حذف المقال: ${apiErrorText(e)}`);
+    } finally {
+      setDeletingId(null);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const newPostButton = (label: string, variant: "electric" | "outline") => (
+    <Button asChild variant={variant}>
+      <Link href="/dashboard/blogs/new">
+        <Plus aria-hidden="true" />
+        {label}
+      </Link>
+    </Button>
+  );
+
+  const published = posts.filter((p) => p.status === "PUBLISHED").length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">المدونة</h1>
-          <p className="text-muted-foreground mt-1">إنشاء المقالات وإدارتها</p>
-        </div>
-        <Link href="/dashboard/blogs/new">
-          <Button>
-            <Plus className="h-4 w-4 me-2" />
-            مقال جديد
-          </Button>
-        </Link>
-      </div>
+    <div>
+      <PageHeader
+        title="المدونة"
+        description={
+          posts.length > 0
+            ? `${formatNumber(posts.length)} مقال، ${formatNumber(published)} منها منشور`
+            : "إنشاء المقالات وإدارتها"
+        }
+        actions={newPostButton("مقال جديد", "electric")}
+      />
 
-      {posts.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">لا توجد مقالات بعد</p>
-            <Link href="/dashboard/blogs/new" className="mt-4">
-              <Button variant="outline">
-                <Plus className="h-4 w-4 me-2" />
-                اكتب أول مقال
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className="space-y-3">
-          {posts.map((post) => {
-            const cover = fullImageUrl(post.coverImage);
-            return (
-              <Card key={post.id}>
-                <CardContent className="flex items-center gap-4 p-4">
-                  <div className="h-16 w-24 shrink-0 overflow-hidden rounded-md bg-muted">
-                    {cover ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={cover} alt={post.title} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <BookOpen className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="truncate font-semibold">{post.title}</h3>
-                      {post.isFeatured && <Star className="h-4 w-4 fill-amber-400 text-amber-400" />}
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant={post.status === "PUBLISHED" ? "default" : "secondary"}>
-                        {post.status === "PUBLISHED" ? "منشور" : "مسودة"}
-                      </Badge>
-                      {post.category && <span>· {post.category.name}</span>}
-                      <span>· /{post.slug}</span>
-                      {post.publishedAt && (
-                        <span>· {new Date(post.publishedAt).toLocaleDateString("ar-EG")}</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Link href={`/dashboard/blogs/${post.id}/edit`}>
-                      <Button variant="outline" size="sm">
-                        <Edit className="h-4 w-4 me-2" />
-                        تعديل
-                      </Button>
-                    </Link>
-                    <Button variant="outline" size="sm" onClick={() => handleDelete(post.id, post.title)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={posts}
+            getRowKey={(p) => p.id}
+            empty={
+              <EmptyState
+                icon={<BookOpen />}
+                title="لا توجد مقالات بعد"
+                description="تظهر المقالات المنشورة في مدونة المتجر."
+                action={newPostButton("اكتب أول مقال", "outline")}
+              />
+            }
+            columns={[
+              {
+                key: "post",
+                header: "المقال",
+                mobile: "title",
+                className: "max-w-[26rem]",
+                cell: (post) => (
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Cover post={post} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-medium text-foreground" dir="auto">
+                          {post.title}
+                        </span>
+                        {post.isFeatured ? (
+                          <Star className="size-4 shrink-0 fill-warning text-warning" aria-label="مميز" />
+                        ) : null}
+                      </span>
+                      <bdi dir="ltr" className="truncate text-start text-xs font-normal text-muted-foreground">
+                        /{post.slug}
+                      </bdi>
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                mobile: "badge",
+                cell: (post) => <StatusBadge status={post.status} />,
+              },
+              {
+                key: "category",
+                header: "التصنيف",
+                cell: (post) =>
+                  post.category ? (
+                    <Badge variant="neutral">{post.category.name}</Badge>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  ),
+              },
+              {
+                key: "publishedAt",
+                header: "تاريخ النشر",
+                cell: (post) => <DateText value={post.publishedAt} fallback="—" className="text-muted-foreground" />,
+              },
+              {
+                key: "actions",
+                header: "الإجراءات",
+                className: "text-end",
+                cell: (post) => (
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="icon-sm" asChild>
+                      <Link href={`/dashboard/blogs/${post.id}/edit`} aria-label={`تعديل ${post.title}`}>
+                        <Pencil aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => void handleDelete(post)}
+                      disabled={refreshing || deletingId !== null}
+                      aria-label={`حذف ${post.title}`}
+                      title="حذف المقال"
+                    >
+                      <Trash2 className="text-destructive" aria-hidden="true" />
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                ),
+              },
+            ]}
+          />
         </div>
       )}
+
+      {confirmDialog}
     </div>
   );
 }

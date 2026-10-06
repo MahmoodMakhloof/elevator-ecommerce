@@ -33,9 +33,14 @@ export const revalidate = 300;
 const GRID_SIZE = 24;
 const SNAPSHOT_LIMIT = 300;
 
+/**
+ * Rendered on first request, then cached (ISR), instead of all at build time:
+ * a build that fetched every page in one burst hit API rate limits, and a
+ * page that failed there shipped as a 404. On demand, a failure is a one-off
+ * 500 that the next request retries.
+ */
 export async function generateStaticParams() {
-  const categories = await fetchAllCategories();
-  return categories.map((c) => ({ slug: c.slug }));
+  return [];
 }
 
 function categoryName(category: { name: string; nameAr?: string | null }) {

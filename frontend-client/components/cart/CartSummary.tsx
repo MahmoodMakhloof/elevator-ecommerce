@@ -52,7 +52,7 @@ export function CartSummary({
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">{t.cart.shipping}</dt>
               <dd className="text-end text-muted-foreground">
-                {locale === "ar" ? "يُحدّد عند الدفع" : "Calculated at checkout"}
+                {t.checkout.shippingLater}
               </dd>
             </div>
           </dl>
@@ -129,8 +129,8 @@ export function CartSummary({
         <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <span>
           {locale === "ar"
-            ? "تُراجَع الأسعار النهائية ومصاريف الشحن قبل تأكيد الطلب."
-            : "Final pricing and shipping are reviewed before you confirm the order."}
+            ? "تُراجَع الأسعار النهائية قبل تأكيد الطلب. الشحن يُحدَّد لاحقًا ويُدفع عند الاستلام."
+            : "Final pricing is reviewed before you confirm the order. Shipping is set later and paid on delivery."}
         </span>
       </div>
     </div>

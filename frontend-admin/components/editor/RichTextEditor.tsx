@@ -21,6 +21,8 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { usePrompt } from "@/components/admin";
 
 interface RichTextEditorProps {
   value: string;
@@ -41,27 +43,40 @@ function ToolbarButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       onClick={onClick}
       title={title}
       aria-label={title}
+      aria-pressed={active === undefined ? undefined : active}
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-muted-foreground hover:bg-muted hover:text-foreground transition-colors",
-        active && "bg-muted text-foreground border-input"
+        "size-8 border border-transparent p-0 font-normal text-muted-foreground hover:text-foreground",
+        active && "border-input bg-muted text-foreground"
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
 function Toolbar({ editor }: { editor: Editor }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { prompt, dialog } = usePrompt();
 
-  const addLink = () => {
+  const addLink = async () => {
     const previous = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("رابط الوجهة", previous || "https://");
+    const url = await prompt({
+      title: previous ? "تعديل الرابط" : "إضافة رابط",
+      label: "رابط الوجهة",
+      description: "اترك الحقل فارغًا لإزالة الرابط من النص المحدد.",
+      defaultValue: previous || "https://",
+      placeholder: "https://",
+      required: false,
+      inputMode: "url",
+      dir: "ltr",
+      confirmLabel: "حفظ",
+    });
     if (url === null) return;
     if (url === "") {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -79,12 +94,13 @@ function Toolbar({ editor }: { editor: Editor }) {
       const url = res?.url || res;
       if (url) editor.chain().focus().setImage({ src: url }).run();
     } catch {
-      toast.error("تعذر رفع الصورة");
+      toast.error("تعذّر رفع الصورة");
     }
   };
 
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/30 px-2 py-1.5">
+      {dialog}
       <ToolbarButton onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="عريض">
         <Bold className="h-4 w-4" />
       </ToolbarButton>
@@ -94,14 +110,14 @@ function Toolbar({ editor }: { editor: Editor }) {
       <ToolbarButton onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title="تسطير">
         <UnderlineIcon className="h-4 w-4" />
       </ToolbarButton>
-      <span className="mx-1 h-5 w-px bg-border" />
+      <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
       <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })} title="عنوان فرعي 2">
         <Heading2 className="h-4 w-4" />
       </ToolbarButton>
       <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive("heading", { level: 3 })} title="عنوان فرعي 3">
         <Heading3 className="h-4 w-4" />
       </ToolbarButton>
-      <span className="mx-1 h-5 w-px bg-border" />
+      <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
       <ToolbarButton onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive("bulletList")} title="قائمة نقطية">
         <List className="h-4 w-4" />
       </ToolbarButton>
@@ -111,15 +127,15 @@ function Toolbar({ editor }: { editor: Editor }) {
       <ToolbarButton onClick={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive("blockquote")} title="اقتباس">
         <Quote className="h-4 w-4" />
       </ToolbarButton>
-      <span className="mx-1 h-5 w-px bg-border" />
-      <ToolbarButton onClick={addLink} active={editor.isActive("link")} title="رابط">
+      <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+      <ToolbarButton onClick={() => void addLink()} active={editor.isActive("link")} title="رابط">
         <LinkIcon className="h-4 w-4" />
       </ToolbarButton>
       <ToolbarButton onClick={() => fileInputRef.current?.click()} title="إدراج صورة">
         <ImageIcon className="h-4 w-4" />
       </ToolbarButton>
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onPickImage} />
-      <span className="mx-1 h-5 w-px bg-border" />
+      <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
       <ToolbarButton onClick={() => editor.chain().focus().undo().run()} title="تراجع">
         <Undo className="h-4 w-4" />
       </ToolbarButton>
@@ -164,7 +180,6 @@ export function RichTextEditor({ value, onChange, dir = "ltr", placeholder }: Ri
     if (incoming !== current) {
       editor.commands.setContent(incoming, { emitUpdate: false });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editor]);
 
   return (

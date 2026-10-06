@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatCurrency } from "@/lib/utils";
+import { Money } from "@/components/admin";
 
 interface Props {
   title: string;
@@ -55,7 +55,7 @@ export function ReceiptReview({ title, amount, receiptUrl, reference, confirmLab
     try {
       await onConfirm();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر تأكيد استلام المبلغ"));
+      toast.error(errorMessage(err, "تعذّر تأكيد استلام المبلغ"));
     } finally {
       setConfirming(false);
     }
@@ -72,7 +72,7 @@ export function ReceiptReview({ title, amount, receiptUrl, reference, confirmLab
       setRejectOpen(false);
       setReason("");
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر رفض الإيصال"));
+      toast.error(errorMessage(err, "تعذّر رفض الإيصال"));
     } finally {
       setRejecting(false);
     }
@@ -84,8 +84,14 @@ export function ReceiptReview({ title, amount, receiptUrl, reference, confirmLab
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-2xl font-bold">{formatCurrency(amount)}</p>
-        {reference && <p className="text-sm text-muted-foreground">مرجع التحويل: {reference}</p>}
+        <p className="text-2xl font-bold">
+          <Money amount={amount} />
+        </p>
+        {reference && (
+          <p className="text-sm text-muted-foreground">
+            مرجع التحويل: <bdi dir="ltr">{reference}</bdi>
+          </p>
+        )}
 
         {receiptUrl ? (
           <a href={receiptUrl} target="_blank" rel="noopener noreferrer">
@@ -93,7 +99,7 @@ export function ReceiptReview({ title, amount, receiptUrl, reference, confirmLab
             <img
               src={receiptUrl}
               alt="إيصال الدفع"
-              className="max-h-80 w-full rounded-lg border object-contain"
+              className="max-h-80 w-full rounded-md border border-border object-contain"
             />
           </a>
         ) : (

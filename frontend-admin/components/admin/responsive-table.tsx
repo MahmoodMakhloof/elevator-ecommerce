@@ -1,0 +1,190 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+
+export interface ResponsiveColumn<T> {
+  /** Stable key for React. */
+  key: string;
+  /** Translated column header. */
+  header: React.ReactNode;
+  /** Cell renderer. */
+  cell: (row: T) => React.ReactNode;
+  /** Extra classes for <th>/<td> (e.g. "text-end" for money). */
+  className?: string;
+  /**
+   * Mobile card role:
+   *  "title"    — big line at the top of the card
+   *  "subtitle" — muted line under the title
+   *  "badge"    — top end corner (status)
+   *  "field"    — label/value row (default)
+   *  "hidden"   — desktop only
+   */
+  mobile?: "title" | "subtitle" | "badge" | "field" | "hidden";
+}
+
+export interface ResponsiveTableProps<T> {
+  data: T[];
+  columns: ResponsiveColumn<T>[];
+  getRowKey: (row: T) => string;
+  /** Whole row/card navigates here. */
+  rowHref?: (row: T) => string;
+  /** Alternative to rowHref for non-navigation clicks. */
+  onRowClick?: (row: T) => void;
+  /** Replace the generated mobile card entirely. */
+  renderMobileCard?: (row: T) => React.ReactNode;
+  /** Rendered instead of the table when data is empty (e.g. <EmptyState>). */
+  empty?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * Table on md+ and stacked cards below md, from one column definition — no
+ * horizontal page scroll on phones.
+ *
+ *   <ResponsiveTable
+ *     data={orders}
+ *     getRowKey={(o) => o.id}
+ *     rowHref={(o) => `/dashboard/orders/${o.id}`}
+ *     columns={[
+ *       { key: "no", header: "رقم الطلب", cell: (o) => o.number, mobile: "title" },
+ *       { key: "status", header: "الحالة", cell: (o) => <StatusBadge status={o.status} />, mobile: "badge" },
+ *       { key: "total", header: "الإجمالي", cell: (o) => <Money amount={o.total} />, className: "text-end" },
+ *     ]}
+ *   />
+ */
+export function ResponsiveTable<T>({
+  data,
+  columns,
+  getRowKey,
+  rowHref,
+  onRowClick,
+  renderMobileCard,
+  empty,
+  className,
+}: ResponsiveTableProps<T>) {
+  if (data.length === 0 && empty) return <>{empty}</>;
+
+  const interactive = Boolean(rowHref || onRowClick);
+  const titleCol = columns.find((c) => c.mobile === "title");
+  const subtitleCol = columns.find((c) => c.mobile === "subtitle");
+  const badgeCol = columns.find((c) => c.mobile === "badge");
+  const fieldCols = columns.filter((c) => !c.mobile || c.mobile === "field");
+
+  return (
+    <div className={className}>
+      {/* md+ : table */}
+      <div className="hidden overflow-hidden rounded-md border border-border bg-card shadow-sm md:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              {columns.map((col) => (
+                <TableHead key={col.key} className={col.className}>
+                  {col.header}
+                </TableHead>
+              ))}
+              {rowHref ? <TableHead className="w-8" aria-hidden="true" /> : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.map((row) => {
+              const href = rowHref?.(row);
+              return (
+                <TableRow
+                  key={getRowKey(row)}
+                  className={cn(interactive && "cursor-pointer", href && "relative")}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                >
+                  {columns.map((col, index) => (
+                    <TableCell key={col.key} className={col.className}>
+                      {href && index === 0 ? (
+                        <Link
+                          href={href}
+                          className="font-medium text-foreground after:absolute after:inset-0 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {col.cell(row)}
+                        </Link>
+                      ) : (
+                        col.cell(row)
+                      )}
+                    </TableCell>
+                  ))}
+                  {href ? (
+                    <TableCell className="w-8 text-muted-foreground">
+                      <ChevronLeft className="size-4 ltr:rotate-180" aria-hidden="true" />
+                    </TableCell>
+                  ) : null}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* < md : cards */}
+      <ul className="flex flex-col gap-3 md:hidden">
+        {data.map((row) => {
+          const key = getRowKey(row);
+          if (renderMobileCard) return <li key={key}>{renderMobileCard(row)}</li>;
+          const href = rowHref?.(row);
+          const card = (
+            <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+              {(titleCol || badgeCol) && (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    {titleCol ? (
+                      <span className="truncate font-semibold text-foreground">{titleCol.cell(row)}</span>
+                    ) : null}
+                    {subtitleCol ? (
+                      <span className="truncate text-sm text-muted-foreground">{subtitleCol.cell(row)}</span>
+                    ) : null}
+                  </div>
+                  {badgeCol ? <div className="shrink-0">{badgeCol.cell(row)}</div> : null}
+                </div>
+              )}
+              {fieldCols.length > 0 && (
+                <dl className="grid grid-cols-1 gap-2 text-sm">
+                  {fieldCols.map((col) => (
+                    <div key={col.key} className="flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground">{col.header}</dt>
+                      <dd className="min-w-0 text-end font-medium text-foreground">{col.cell(row)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          );
+          return (
+            <li key={key}>
+              {href ? (
+                <Link
+                  href={href}
+                  className="block rounded-md transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {card}
+                </Link>
+              ) : onRowClick ? (
+                <button type="button" onClick={() => onRowClick(row)} className="block w-full text-start">
+                  {card}
+                </button>
+              ) : (
+                card
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

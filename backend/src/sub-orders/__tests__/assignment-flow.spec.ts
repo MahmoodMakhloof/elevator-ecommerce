@@ -80,9 +80,9 @@ describe("Assignment Flow Integration Tests", () => {
     accrueCommission: jest.fn(),
   };
 
-  const mockShippingCostService = {
-    calculateSubOrderShippingCost: jest.fn().mockResolvedValue(0),
-  };
+  // Sub-order creation and assignment no longer price shipping (it is billed
+  // per shipment at ship time), so the service needs no behaviour here.
+  const mockShippingCostService = {};
 
   const mockSectionsService = {
     findAll: jest.fn().mockResolvedValue([]),
@@ -142,7 +142,6 @@ describe("Assignment Flow Integration Tests", () => {
     // Prisma updateMany returns an affected-row count; the stock-decrement guard
     // relies on it, so provide a sensible default for every test.
     mockPrisma.supplierListing.updateMany.mockResolvedValue({ count: 1 });
-    mockShippingCostService.calculateSubOrderShippingCost.mockResolvedValue(0);
     mockSectionsService.findAll.mockResolvedValue([]);
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { Calculator, Loader2, Save } from "lucide-react";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorState, LoadingState, ResponsiveTable, type ResponsiveColumn } from "@/components/admin";
 
 /**
  * Rate card for the storefront's elevator price calculator
@@ -156,9 +157,12 @@ export function CalculatorTab() {
   const [form, setForm] = useState<FormCard>(() => toForm(null));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
-  useEffect(() => {
-    apiClient
+  const load = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    return apiClient
       .getSystemSettings()
       .then((settings: Record<string, Array<{ key: string; value: string }>>) => {
         const raw = Object.values(settings)
@@ -166,9 +170,15 @@ export function CalculatorTab() {
           .find((s) => s.key === CALCULATOR_RATES_KEY)?.value;
         setForm(toForm(raw ? JSON.parse(raw) : null));
       })
-      .catch(() => toast.error("تعذر تحميل أسعار الحاسبة"))
+      // A blank form here would let "save" wipe the real rate card, so a
+      // failed load shows an error with retry instead of empty inputs.
+      .catch((error) => setLoadError(error))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const setTier = (tier: TierId, patch: (t: FormTier) => FormTier) =>
     setForm((f) => ({ ...f, tiers: { ...f.tiers, [tier]: patch(f.tiers[tier]) } }));
@@ -180,18 +190,64 @@ export function CalculatorTab() {
       toast.success("تم حفظ أسعار الحاسبة");
     } catch (error) {
       const message = isAxiosError(error) ? error.response?.data?.message : undefined;
-      toast.error(Array.isArray(message) ? message.join("، ") : message || "تعذر حفظ أسعار الحاسبة");
+      toast.error(Array.isArray(message) ? message.join("، ") : message || "تعذّر حفظ أسعار الحاسبة");
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
-    return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />;
+    return <LoadingState variant="detail" />;
   }
 
+  if (loadError) {
+    return <ErrorState error={loadError} onRetry={() => void load()} />;
+  }
+
+  type Capacity = (typeof CAPACITIES)[number];
+  const capacityColumns: ResponsiveColumn<Capacity>[] = [
+    { key: "capacity", header: "الحمولة", cell: (c) => c.label, mobile: "title" },
+    ...TIERS.flatMap((t) =>
+      (["base", "perExtraStop"] as const).map((field) => ({
+        key: `${t.id}-${field}`,
+        header: (
+          <span className="flex flex-col">
+            <span>
+              {t.label} <span className="text-xs font-normal">({t.hint})</span>
+            </span>
+            <span className="text-xs font-normal">
+              {field === "base" ? "السعر الأساسي" : "الوقفة الإضافية"}
+            </span>
+          </span>
+        ),
+        cell: (c: Capacity) => (
+          <MoneyInput
+            label={`${t.label} ${c.label} ${field === "base" ? "السعر الأساسي" : "الوقفة الإضافية"}`}
+            value={form.tiers[t.id].capacities[c.id][field]}
+            onChange={(v) =>
+              setTier(t.id, (tier) => ({
+                ...tier,
+                capacities: {
+                  ...tier.capacities,
+                  [c.id]: { ...tier.capacities[c.id], [field]: v },
+                },
+              }))
+            }
+          />
+        ),
+      })),
+    ),
+  ];
+
+  const EXTRAS = [
+    { id: "automaticDoorPerStop", label: "فرق الأبواب الأوتوماتيك (لكل وقفة)", short: "فرق الأبواب الأوتوماتيك" },
+    { id: "gearlessFlat", label: "فرق الماكينة الجيرلس (مبلغ ثابت)", short: "فرق الماكينة الجيرلس" },
+  ] as const;
+  type Extra = (typeof EXTRAS)[number];
+  type Band = (typeof BANDS)[number];
+
   return (
-    <div dir="rtl" className="space-y-6">
+    <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -256,76 +312,26 @@ export function CalculatorTab() {
             الوقفات الأساسي. «الوقفة الإضافية» = كل وقفة فوق العدد ده.
           </CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-sm">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="p-2 text-start font-medium">الحمولة</th>
-                {TIERS.map((t) => (
-                  <th key={t.id} colSpan={2} className="p-2 text-start font-medium">
-                    {t.label} <span className="text-xs">({t.hint})</span>
-                  </th>
-                ))}
-              </tr>
-              <tr className="border-b text-xs text-muted-foreground">
-                <th />
-                {TIERS.map((t) => [
-                  <th key={`${t.id}-b`} className="p-2 text-start font-normal">السعر الأساسي</th>,
-                  <th key={`${t.id}-x`} className="p-2 text-start font-normal">الوقفة الإضافية</th>,
-                ])}
-              </tr>
-            </thead>
-            <tbody>
-              {CAPACITIES.map((c) => (
-                <tr key={c.id} className="border-b last:border-0">
-                  <th scope="row" className="whitespace-nowrap p-2 text-start font-medium">{c.label}</th>
-                  {TIERS.map((t) =>
-                    (["base", "perExtraStop"] as const).map((field) => (
-                      <td key={`${t.id}-${field}`} className="p-1.5">
-                        <MoneyInput
-                          label={`${t.label} ${c.label} ${field === "base" ? "السعر الأساسي" : "الوقفة الإضافية"}`}
-                          value={form.tiers[t.id].capacities[c.id][field]}
-                          onChange={(v) =>
-                            setTier(t.id, (tier) => ({
-                              ...tier,
-                              capacities: {
-                                ...tier.capacities,
-                                [c.id]: { ...tier.capacities[c.id], [field]: v },
-                              },
-                            }))
-                          }
-                        />
-                      </td>
-                    )),
-                  )}
-                </tr>
-              ))}
-              <tr className="border-t-2">
-                <th scope="row" className="p-2 text-start font-medium">فرق الأبواب الأوتوماتيك (لكل وقفة)</th>
-                {TIERS.map((t) => (
-                  <td key={t.id} colSpan={2} className="p-1.5">
-                    <MoneyInput
-                      label={`${t.label} فرق الأبواب الأوتوماتيك`}
-                      value={form.tiers[t.id].automaticDoorPerStop}
-                      onChange={(v) => setTier(t.id, (tier) => ({ ...tier, automaticDoorPerStop: v }))}
-                    />
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <th scope="row" className="p-2 text-start font-medium">فرق الماكينة الجيرلس (مبلغ ثابت)</th>
-                {TIERS.map((t) => (
-                  <td key={t.id} colSpan={2} className="p-1.5">
-                    <MoneyInput
-                      label={`${t.label} فرق الماكينة الجيرلس`}
-                      value={form.tiers[t.id].gearlessFlat}
-                      onChange={(v) => setTier(t.id, (tier) => ({ ...tier, gearlessFlat: v }))}
-                    />
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
+        <CardContent className="space-y-4">
+          <ResponsiveTable data={[...CAPACITIES]} getRowKey={(c) => c.id} columns={capacityColumns} />
+          <ResponsiveTable
+            data={[...EXTRAS]}
+            getRowKey={(x) => x.id}
+            columns={[
+              { key: "extra", header: "فروق إضافية", cell: (x: Extra) => x.label, mobile: "title" },
+              ...TIERS.map((t) => ({
+                key: t.id,
+                header: t.label,
+                cell: (x: Extra) => (
+                  <MoneyInput
+                    label={`${t.label} ${x.short}`}
+                    value={form.tiers[t.id][x.id]}
+                    onChange={(v) => setTier(t.id, (tier) => ({ ...tier, [x.id]: v }))}
+                  />
+                ),
+              })),
+            ]}
+          />
         </CardContent>
       </Card>
 
@@ -336,35 +342,27 @@ export function CalculatorTab() {
             سعر عقد الصيانة الشهري حسب عدد الوقفات والفئة — بيظهر في صفحة «تكلفة صيانة الأسانسير الشهرية».
           </CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-sm">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="p-2 text-start font-medium">عدد الوقفات</th>
-                {TIERS.map((t) => (
-                  <th key={t.id} className="p-2 text-start font-medium">{t.label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {BANDS.map((b) => (
-                <tr key={b.id} className="border-b last:border-0">
-                  <th scope="row" className="p-2 text-start font-medium">{b.label}</th>
-                  {TIERS.map((t) => (
-                    <td key={t.id} className="p-1.5">
-                      <MoneyInput
-                        label={`${t.label} صيانة ${b.label}`}
-                        value={form.tiers[t.id].maintenance[b.id]}
-                        onChange={(v) =>
-                          setTier(t.id, (tier) => ({ ...tier, maintenance: { ...tier.maintenance, [b.id]: v } }))
-                        }
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <CardContent>
+          <ResponsiveTable
+            data={[...BANDS]}
+            getRowKey={(b) => b.id}
+            columns={[
+              { key: "band", header: "عدد الوقفات", cell: (b: Band) => b.label, mobile: "title" },
+              ...TIERS.map((t) => ({
+                key: t.id,
+                header: t.label,
+                cell: (b: Band) => (
+                  <MoneyInput
+                    label={`${t.label} صيانة ${b.label}`}
+                    value={form.tiers[t.id].maintenance[b.id]}
+                    onChange={(v) =>
+                      setTier(t.id, (tier) => ({ ...tier, maintenance: { ...tier.maintenance, [b.id]: v } }))
+                    }
+                  />
+                ),
+              })),
+            ]}
+          />
         </CardContent>
       </Card>
 

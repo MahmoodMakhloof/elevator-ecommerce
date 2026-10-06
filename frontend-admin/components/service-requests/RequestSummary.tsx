@@ -5,7 +5,7 @@ import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { formatCurrency } from "@/lib/utils";
+import { Money } from "@/components/admin";
 import { ServiceRequest, formatCairoDate } from "@/lib/service-requests";
 
 const BUILDING_TYPE_LABELS: Record<string, string> = {
@@ -63,7 +63,7 @@ export function RequestSummary({ request }: { request: ServiceRequest }) {
             <div className="mt-2 flex flex-wrap gap-2">
               <a
                 href={`tel:${digitsOnly(request.contactPhone)}`}
-                className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 dir="ltr"
               >
                 <Phone className="h-3.5 w-3.5" /> {request.contactPhone}
@@ -71,7 +71,7 @@ export function RequestSummary({ request }: { request: ServiceRequest }) {
               {request.altPhone && (
                 <a
                   href={`tel:${digitsOnly(request.altPhone)}`}
-                  className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   dir="ltr"
                 >
                   <Phone className="h-3.5 w-3.5" /> {request.altPhone}
@@ -82,7 +82,7 @@ export function RequestSummary({ request }: { request: ServiceRequest }) {
                   href={`https://wa.me/${digitsOnly(request.whatsapp).replace(/^\+/, "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-green-600 px-3 py-1.5 text-sm text-green-700 hover:bg-green-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-success px-3 py-1.5 text-sm text-success hover:bg-success-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   dir="ltr"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> واتساب
@@ -110,7 +110,7 @@ export function RequestSummary({ request }: { request: ServiceRequest }) {
               href={request.mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm text-blue-600 underline underline-offset-2"
+              className="inline-flex items-center gap-1.5 rounded-sm text-sm text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MapPin className="h-3.5 w-3.5" /> عرض على الخريطة
             </a>
@@ -181,9 +181,11 @@ export function RequestSummary({ request }: { request: ServiceRequest }) {
           <CardTitle className="text-base">رسوم المعاينة</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          <p className="text-xl font-bold">{formatCurrency(request.inspectionFee)}</p>
+          <p className="text-xl font-bold">
+            <Money amount={request.inspectionFee} />
+          </p>
           {request.paidAt && (
-            <Badge className="bg-green-600 text-white hover:bg-green-700">
+            <Badge variant="success">
               تم الدفع {formatCairoDate(request.paidAt, { timeStyle: undefined })}
             </Badge>
           )}

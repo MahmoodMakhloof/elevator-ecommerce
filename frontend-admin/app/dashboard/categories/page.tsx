@@ -1,98 +1,96 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
+import { FolderTree, Plus } from "lucide-react";
+import { toast } from "react-hot-toast";
+
 import { CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { apiErrorText } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Loader2, FolderTree, Plus } from "lucide-react";
-import { toast } from "react-hot-toast";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  useConfirm,
+} from "@/components/admin";
 import { CategoryTree } from "./CategoryTree";
 
 export default function CategoriesPage() {
-  const [tree, setTree] = useState<CategoryTreeNode[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { confirm, confirmDialog } = useConfirm();
+  // The admin tree: inactive categories included, and DIRECT item counts
+  // so a main category holding items itself is visible rather than
+  // hidden behind a rolled-up total.
+  const { data, error, loading, refreshing, reload } = useAsync(
+    async () => ((await apiClient.getCategoryTree()) as CategoryTreeNode[] | null) ?? [],
+    [],
+  );
 
+  // A failed reload keeps the rows on screen; say they may be stale.
   useEffect(() => {
-    loadCategories();
-  }, []);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
-  const loadCategories = async () => {
-    setLoading(true);
-    try {
-      // The admin tree: inactive categories included, and DIRECT item counts
-      // so a main category holding products itself is visible rather than
-      // hidden behind a rolled-up total.
-      const data = await apiClient.getCategoryTree();
-      setTree(data || []);
-    } catch (error) {
-      console.error("Error loading categories:", error);
-      toast.error("تعذر تحميل التصنيفات");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const tree = data ?? [];
 
   const handleDelete = async (category: CategoryTreeNode) => {
-    if (!confirm(`هل أنت متأكد من حذف «${category.name}»؟`)) {
-      return;
-    }
+    const { confirmed } = await confirm({
+      title: "حذف التصنيف؟",
+      description: `سيُحذف التصنيف «${category.name}». لن تتمكن من التراجع عن هذا الإجراء.`,
+      confirmLabel: "حذف",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
 
     try {
       await apiClient.deleteCategory(category.id);
       toast.success("تم حذف التصنيف بنجاح");
-      loadCategories();
-    } catch (error) {
-      console.error("Error deleting category:", error);
-      toast.error("تعذر حذف التصنيف");
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر حذف التصنيف: ${apiErrorText(e)}`);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const newCategoryButton = (label: string, variant: "electric" | "outline") => (
+    <Button asChild variant={variant}>
+      <Link href="/dashboard/categories/new">
+        <Plus aria-hidden="true" />
+        {label}
+      </Link>
+    </Button>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            إدارة التصنيفات
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            التصنيفات الرئيسية تنظم الكتالوج؛ والمنتجات تضاف إلى التصنيفات الفرعية
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/dashboard/categories/new">
-            <Plus className="me-2 h-4 w-4" />
-            تصنيف جديد
-          </Link>
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="التصنيفات"
+        description="التصنيفات الرئيسية تنظّم الكتالوج، والأصناف تُضاف إلى التصنيفات الفرعية"
+        actions={newCategoryButton("تصنيف جديد", "electric")}
+      />
 
-      {tree.length === 0 ? (
-        <Card className="border-2 shadow-lg">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <FolderTree className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">لا توجد تصنيفات</p>
-            <Button asChild className="mt-4">
-              <Link href="/dashboard/categories/new">
-                <Plus className="me-2 h-4 w-4" />
-                إنشاء أول تصنيف
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="list" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : tree.length === 0 ? (
+        <EmptyState
+          icon={<FolderTree />}
+          title="لا توجد تصنيفات"
+          description="أنشئ تصنيفًا رئيسيًا، ثم أضف إليه تصنيفات فرعية لتضع فيها الأصناف."
+          action={newCategoryButton("إنشاء أول تصنيف", "outline")}
+        />
       ) : (
-        <CategoryTree tree={tree} onDelete={handleDelete} />
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <CategoryTree tree={tree} onDelete={handleDelete} disabled={refreshing} />
+        </div>
       )}
+
+      {confirmDialog}
     </div>
   );
 }
-

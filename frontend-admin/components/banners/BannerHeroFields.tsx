@@ -55,30 +55,32 @@ export function BannerServicesPicker({ value, onChange }: ServicesPickerProps) {
           const position = value.indexOf(key);
           const selected = position !== -1;
           return (
-            <button
+            <Button
               key={key}
               type="button"
+              variant="outline"
+              size="sm"
               aria-pressed={selected}
               onClick={() => toggle(key)}
               className={cn(
-                "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                "rounded-full",
                 selected
-                  ? "border-primary bg-primary/10 font-semibold text-foreground"
-                  : "border-border text-muted-foreground hover:bg-muted"
+                  ? "border-primary bg-accent font-semibold text-accent-foreground hover:bg-accent"
+                  : "text-muted-foreground"
               )}
             >
               {selected && (
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">
+                <span className="numeric grid h-5 w-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">
                   {position + 1}
                 </span>
               )}
               {BANNER_SERVICE_LABELS[key].title}
-            </button>
+            </Button>
           );
         })}
       </div>
       <p className="text-xs text-muted-foreground">
-        الترتيب حسب ترتيب الاختيار. كل خدمة بتودّي لصفحتها تلقائياً. البحث بيظهر دايماً في البانر.
+        تظهر الخدمات بترتيب اختيارها، وتنقل كل خدمة إلى صفحتها تلقائيًا. يظهر البحث دائمًا في البانر.
       </p>
     </div>
   );
@@ -94,11 +96,11 @@ export function BannerEyebrowFields({ eyebrow, eyebrowAr }: EyebrowFieldsProps) 
     <div className="grid grid-cols-2 gap-4">
       <div className="space-y-2">
         <Label htmlFor="eyebrow">السطر العلوي</Label>
-        <Input id="eyebrow" placeholder="The smart way" {...eyebrow} />
+        <Input id="eyebrow" dir="auto" placeholder="The smart way" {...eyebrow} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="eyebrowAr">السطر العلوي (بالعربية)</Label>
-        <Input id="eyebrowAr" placeholder="الطريقة الذكية" {...eyebrowAr} />
+        <Input id="eyebrowAr" dir="rtl" placeholder="الطريقة الذكية" {...eyebrowAr} />
       </div>
     </div>
   );
@@ -115,21 +117,22 @@ interface PreviewProps {
 /** Approximates the storefront hero (Arabic copy) so the admin sees the slide before saving. */
 export function BannerHeroPreview({ image, eyebrow, title, description, services }: PreviewProps) {
   return (
-    <div dir="rtl" className="relative overflow-hidden rounded-lg border bg-slate-950 text-white">
+    <div dir="rtl" className="relative overflow-hidden rounded-lg border border-border bg-scrim text-scrim-foreground">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-      <div className="absolute inset-0 bg-slate-950/70" />
+      <div className="absolute inset-0 bg-scrim/70" />
       <div className="relative px-6 py-10 text-center">
         {eyebrow && (
-          <span className="inline-block rounded-full border border-white/20 bg-white/10 px-3 py-0.5 text-xs">
+          <span className="inline-block rounded-full border border-scrim-foreground/20 bg-scrim-foreground/10 px-3 py-0.5 text-xs">
             {eyebrow}
           </span>
         )}
         <p className="mt-3 line-clamp-2 text-2xl font-bold leading-tight">{title || "عنوان البانر"}</p>
         {description && (
-          <p className="mx-auto mt-2 line-clamp-2 max-w-md text-sm text-white/75">{description}</p>
+          <p className="mx-auto mt-2 line-clamp-2 max-w-md text-sm text-scrim-foreground/75">{description}</p>
         )}
-        <div className="mx-auto mt-5 flex max-w-sm items-center gap-2 rounded-md bg-white px-3 py-2 text-sm text-slate-500">
-          <Search className="h-4 w-4" />
+        <div className="mx-auto mt-5 flex max-w-sm items-center gap-2 rounded-md bg-scrim-foreground px-3 py-2 text-sm text-scrim/60">
+          <Search className="h-4 w-4" aria-hidden="true" />
           ابحث عن قطع الغيار...
         </div>
         {services.length > 0 && (
@@ -137,10 +140,10 @@ export function BannerHeroPreview({ image, eyebrow, title, description, services
             {services.map((key) => (
               <div
                 key={key}
-                className="w-32 rounded-md border border-white/15 bg-white/5 p-2.5 text-start"
+                className="w-32 rounded-md border border-scrim-foreground/15 bg-scrim-foreground/5 p-2.5 text-start"
               >
                 <p className="text-xs font-semibold">{BANNER_SERVICE_LABELS[key].title}</p>
-                <p className="mt-0.5 line-clamp-2 text-[10px] text-white/65">
+                <p className="mt-0.5 line-clamp-2 text-[10px] text-scrim-foreground/65">
                   {BANNER_SERVICE_LABELS[key].desc}
                 </p>
               </div>

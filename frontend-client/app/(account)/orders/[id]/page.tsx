@@ -18,7 +18,10 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { OrderPaymentReceiptCard } from "@/components/orders/OrderPaymentReceiptCard";
 import { OrderProgress } from "@/components/orders/detail/OrderProgress";
 import { OrderItemsCard } from "@/components/orders/detail/OrderItemsCard";
-import { OrderShipmentsCard } from "@/components/orders/detail/OrderShipmentsCard";
+import {
+  OrderShipmentsCard,
+  type ShipFeeState,
+} from "@/components/orders/detail/OrderShipmentsCard";
 import { OrderReturnsCard } from "@/components/orders/detail/OrderReturnsCard";
 import { OrderSummaryCard } from "@/components/orders/detail/OrderSummaryCard";
 import { OrderAddressCard } from "@/components/orders/detail/OrderAddressCard";
@@ -137,10 +140,27 @@ export default function OrderDetailsPage() {
     return sum + subOrderItemsTotal;
   }, 0);
 
-  // The API total includes the server shipping estimate, finalized shipment
-  // costs and loyalty adjustments. Rebuilding it from sub-orders dropped the
-  // fee while assignment was pending and could disagree with the invoice.
-  const shippingTotal = Number(order.shippingCost ?? 0);
+  // The API total is products only (after loyalty adjustments): shipping is
+  // billed per shipment on its own invoice and paid to the courier, so it
+  // is summarised separately below and never added to the total.
+  //
+  // A shipment's fee state follows its shipping invoice: PAID once the
+  // courier collected it, CANCELLED with the shipment, otherwise still due
+  // at the door (ISSUED, or priced but not invoiced yet).
+  const shipFeeState = (so: SubOrder): ShipFeeState => {
+    const invoiceStatus = so.invoices?.[0]?.status;
+    if (invoiceStatus === "PAID") return "PAID";
+    if (invoiceStatus === "CANCELLED" || (so.status || "").toUpperCase() === "CANCELLED") {
+      return "CANCELLED";
+    }
+    return "DUE";
+  };
+  const pricedShipments = subOrders.filter((so) => so.deliveryFee != null);
+  const sumFees = (list: SubOrder[]) =>
+    list.reduce((sum, so) => sum + Number(so.deliveryFee), 0);
+  const dueShipments = pricedShipments.filter((so) => shipFeeState(so) === "DUE");
+  const shippingDue = sumFees(dueShipments);
+  const shippingPaid = sumFees(pricedShipments.filter((so) => shipFeeState(so) === "PAID"));
   const loyaltyDiscount = order.loyaltyDiscount ?? 0;
   const grandTotal = Number(order.total);
   // The customer payload strips traderId along with the trader relation
@@ -150,7 +170,6 @@ export default function OrderDetailsPage() {
   // implies one has.
   const isSubOrderUnassigned = (status: string) =>
     ["PENDING", "CONFIRMED"].includes((status || "").toUpperCase());
-  const hasUnassigned = subOrders.some((so) => isSubOrderUnassigned(so.status));
   // A rejected/cancelled sub-order is usually superseded by a reassignment
   // to another sub-order — it isn't an active shipment any more, so it must
   // not get a "Shipment N" number (numbering every row by array position
@@ -339,6 +358,7 @@ export default function OrderDetailsPage() {
                 shipmentNumberById={shipmentNumberById}
                 isSubOrderUnassigned={isSubOrderUnassigned}
                 isSubOrderInactive={isSubOrderInactive}
+                shipFeeState={shipFeeState}
               />
 
               {/* Returns — delivered orders only */}
@@ -356,10 +376,11 @@ export default function OrderDetailsPage() {
               <OrderSummaryCard
                 order={order}
                 itemsSubtotal={itemsSubtotal}
-                shippingTotal={shippingTotal}
+                hasDueShipments={dueShipments.length > 0}
+                shippingDue={shippingDue}
+                shippingPaid={shippingPaid}
                 loyaltyDiscount={loyaltyDiscount}
                 grandTotal={grandTotal}
-                hasUnassigned={hasUnassigned}
               />
 
               <OrderAddressCard order={order} />

@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { DecimalLike, toDecimal } from '../common/money.util';
 import { CartLineAvailability } from './dto/check-availability.dto';
+import { CatalogSearchService } from './catalog-search.service';
 
 export interface ClientItemDto {
   id: string;
@@ -38,6 +39,7 @@ export class ClientItemsService {
   constructor(
     private prisma: PrismaService,
     private pricingEngine: PricingEngineService,
+    private catalogSearch: CatalogSearchService,
   ) {}
 
   /**
@@ -69,7 +71,14 @@ export class ClientItemsService {
     page: number;
     limit: number;
     featured?: boolean;
-  }): Promise<{ items: ClientItemDto[]; total: number; page: number; limit: number }> {
+  }): Promise<{
+    items: ClientItemDto[];
+    total: number;
+    page: number;
+    limit: number;
+    /** The corrected query, when the search only matched after fixing a typo. */
+    didYouMean?: string;
+  }> {
     // Disabled products are invisible to customers everywhere: list, search,
     // category browse, detail, and the sitemap. Internal reads (orders, supplier
     // listings, stock, assignment) deliberately do NOT filter on this, so
@@ -88,15 +97,11 @@ export class ClientItemsService {
       where.brandRef = { slug: filters.brand, isActive: true };
     }
 
-    if (filters.search) {
-      // NOTE: no `mode: 'insensitive'` here — Prisma rejects it on MySQL.
-      // The default utf8mb4 collation is already case-insensitive.
-      where.OR = [
-        { name: { contains: filters.search } },
-        { nameAr: { contains: filters.search } },
-        { description: { contains: filters.search } },
-      ];
-    }
+    // Search is typo-tolerant ("قلون" finds "كالون"), so matching and ranking
+    // happen in CatalogSearchService, not in SQL. The DB still applies every
+    // other filter; the page is then cut from the ranked ids.
+    const hit = filters.search ? await this.catalogSearch.search(filters.search) : null;
+    if (hit) return this.findSearchPage(where, hit.ids, hit.didYouMean, filters);
 
     // For featured items, we'll get items that have supplier listings (popular items)
     // A brand page reads as a range (6 hp, 7.5 hp, 9 hp …), so it is listed
@@ -146,6 +151,40 @@ export class ClientItemsService {
    * sitemap needs none), so it stays one cheap query however large the
    * catalogue grows — the paginated list above is capped at 50 per page.
    */
+  private async findSearchPage(
+    where: any,
+    rankedIds: string[],
+    didYouMean: string | undefined,
+    filters: { page: number; limit: number },
+  ) {
+    const extra = didYouMean ? { didYouMean } : {};
+    const empty = { items: [], total: 0, page: filters.page, limit: filters.limit, ...extra };
+    if (!rankedIds.length) return empty;
+
+    const allowed = await this.prisma.item.findMany({
+      where: { ...where, id: { in: rankedIds } },
+      select: { id: true },
+    });
+    const allowedIds = new Set(allowed.map((r) => r.id));
+    const ordered = rankedIds.filter((id) => allowedIds.has(id));
+    const start = (filters.page - 1) * filters.limit;
+    const pageIds = ordered.slice(start, start + filters.limit);
+    if (!pageIds.length) return { ...empty, total: ordered.length };
+
+    const rows = await this.prisma.item.findMany({
+      where: { id: { in: pageIds } },
+      include: {
+        category: true,
+        brandRef: { select: { slug: true, name: true, nameAr: true, isActive: true } },
+      },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const items = await Promise.all(
+      pageIds.filter((id) => byId.has(id)).map((id) => this.enrichItem(byId.get(id)!)),
+    );
+    return { items, total: ordered.length, page: filters.page, limit: filters.limit, ...extra };
+  }
+
   async findAllForSitemap(): Promise<{ id: string; slug: string | null; updatedAt: Date }[]> {
     return this.prisma.item.findMany({
       where: { isActive: true },

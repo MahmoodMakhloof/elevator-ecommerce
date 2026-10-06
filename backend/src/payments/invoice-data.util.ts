@@ -101,3 +101,67 @@ export function buildClientInvoiceData(
     paidAt: isPaid ? now : null,
   };
 }
+
+/** What a shipping invoice needs from its sub-order. */
+export interface ShippingInvoiceInput {
+  subOrderId: string;
+  userId: string | null;
+  orderNumber: string;
+  deliveryFee: number;
+  shippingAddress: any;
+  user: { id: string; name: string | null; email: string | null; phone: string | null } | null;
+}
+
+export interface ShippingInvoiceData {
+  invoiceNumber: string;
+  invoiceType: "SHIPPING";
+  orderId: null;
+  subOrderId: string;
+  userId: string | null;
+  subtotal: number;
+  platformFee: number;
+  vatAmount: number;
+  vatPercentage: number;
+  total: number;
+  items: InvoiceLineItem[];
+  clientName: string | null;
+  clientPhone: string | null;
+  clientAddress: string | null;
+  status: "ISSUED";
+  issuedAt: Date;
+  paidAt: null;
+  notes: string;
+}
+
+/**
+ * Build the separate shipping invoice for one shipment. The fee is paid to the
+ * courier at delivery; it is linked by sub-order (orderId stays null so an
+ * order can carry one per shipment next to its single CLIENT invoice).
+ */
+export function buildShippingInvoiceData(
+  input: ShippingInvoiceInput,
+  invoiceNumber: string
+): ShippingInvoiceData {
+  const { subtotal, vatAmount, total } = splitVatInclusive(input.deliveryFee, VAT_PERCENTAGE);
+  const fee = total.toNumber();
+  return {
+    invoiceNumber,
+    invoiceType: "SHIPPING",
+    orderId: null,
+    subOrderId: input.subOrderId,
+    userId: input.userId,
+    subtotal: subtotal.toNumber(),
+    platformFee: 0,
+    vatAmount: vatAmount.toNumber(),
+    vatPercentage: VAT_PERCENTAGE,
+    total: fee,
+    items: [{ name: "مصاريف الشحن", quantity: 1, unitPrice: fee, lineTotal: fee }],
+    clientName: input.user?.name ?? null,
+    clientPhone: input.user?.phone ?? null,
+    clientAddress: formatAddress(input.shippingAddress),
+    status: "ISSUED",
+    issuedAt: new Date(),
+    paidAt: null,
+    notes: `مصاريف شحن الطلب رقم ${input.orderNumber} — تُدفع للمندوب عند الاستلام.`,
+  };
+}

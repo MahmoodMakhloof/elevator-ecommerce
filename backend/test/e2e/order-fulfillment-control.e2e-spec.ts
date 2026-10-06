@@ -242,7 +242,7 @@ describe('Order fulfillment control (e2e)', () => {
 
       it('is refused once the trader has shipped', async () => {
         const { trader, subOrder } = await placeAssignedOrder();
-        await http().patch(`${P}/sub-orders/${subOrder.id}/status`).set(auth(trader)).send({ status: 'SHIPPED' }).expect(200);
+        await http().patch(`${P}/sub-orders/${subOrder.id}/status`).set(auth(trader)).send({ status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
 
         await adminPost(`/sub-orders/${subOrder.id}/unassign`, { reason: 'late' }).expect(400);
       });

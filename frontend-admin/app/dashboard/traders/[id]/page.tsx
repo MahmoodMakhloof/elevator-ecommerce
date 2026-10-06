@@ -648,7 +648,7 @@ export default function TraderDetailsPage() {
               {trader.isActive !== false ? "نشط" : "غير نشط"}
             </Badge>
             {trader.isVerified && (
-              <Badge variant="outline" className="bg-green-50 ms-2">
+              <Badge variant="outline" className="bg-success-soft ms-2">
                 موثّق
               </Badge>
             )}
@@ -699,7 +699,7 @@ export default function TraderDetailsPage() {
                 {trader.isActive !== false ? "نشط" : "غير نشط"}
               </Badge>
               {trader.isVerified && (
-                <Badge variant="outline" className="bg-green-50">
+                <Badge variant="outline" className="bg-success-soft">
                   موثّق
                 </Badge>
               )}

@@ -32,7 +32,7 @@ export function ReportForm({ request, onSaved }: { request: ServiceRequest; onSa
       const result = await apiClient.uploadImage(file);
       setAttachments((prev) => [...prev, result.url]);
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر رفع المرفق"));
+      toast.error(errorMessage(err, "تعذّر رفع المرفق"));
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -57,7 +57,7 @@ export function ReportForm({ request, onSaved }: { request: ServiceRequest; onSa
       toast.success("تم حفظ تقرير المعاينة");
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر حفظ التقرير"));
+      toast.error(errorMessage(err, "تعذّر حفظ التقرير"));
     } finally {
       setSaving(false);
     }
@@ -90,14 +90,17 @@ export function ReportForm({ request, onSaved }: { request: ServiceRequest; onSa
               {attachments.map((url, i) => (
                 <div key={i} className="group relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={`مرفق ${i + 1}`} className="aspect-square w-full rounded-md border object-cover" />
-                  <button
+                  <img src={url} alt={`مرفق ${i + 1}`} className="aspect-square w-full rounded-md border border-border object-cover" />
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="icon-sm"
                     onClick={() => removeAttachment(i)}
-                    className="absolute end-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100"
+                    aria-label={`حذف المرفق ${i + 1}`}
+                    className="absolute end-1 top-1 size-7 rounded-full opacity-0 shadow-sm transition group-hover:opacity-100 focus-visible:opacity-100"
                   >
-                    <X className="h-3 w-3" />
-                  </button>
+                    <X className="size-3.5" aria-hidden="true" />
+                  </Button>
                 </div>
               ))}
             </div>

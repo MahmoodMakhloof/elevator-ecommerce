@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import type { SubOrder } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import Link from "next/link";
 import { Truck } from "lucide-react";
 import { localizedItemName } from "./item-name";
 
@@ -13,7 +14,12 @@ interface OrderShipmentsCardProps {
   shipmentNumberById: Map<string, number>;
   isSubOrderUnassigned: (status: string) => boolean;
   isSubOrderInactive: (status: string) => boolean;
+  /** Fee state from the shipment's SHIPPING invoice (computed by the page). */
+  shipFeeState: (subOrder: SubOrder) => ShipFeeState;
 }
+
+/** PAID once the courier collected it, CANCELLED with the shipment, else due at the door. */
+export type ShipFeeState = "PAID" | "CANCELLED" | "DUE";
 
 /** Shipments (sub-orders) of an order. Markup + labels moved verbatim from the order detail page. */
 export function OrderShipmentsCard({
@@ -21,6 +27,7 @@ export function OrderShipmentsCard({
   shipmentNumberById,
   isSubOrderUnassigned,
   isSubOrderInactive,
+  shipFeeState,
 }: OrderShipmentsCardProps) {
   const { t, locale } = useI18n();
   const isAr = locale === "ar";
@@ -102,14 +109,39 @@ export function OrderShipmentsCard({
                 <div className="flex justify-between border-t border-dashed border-border pt-2 text-small">
                   <span className="text-muted-foreground">{isAr ? "مصاريف الشحن" : "Shipping"}</span>
                   <span className="tabular-nums text-foreground">
-                    {/* Once it has left the warehouse the fee is final,
-                        even when it is zero. */}
-                    {(isAssigned && subOrder.shippingCost > 0) ||
-                    ["SHIPPED", "DELIVERED"].includes((subOrder.status || "").toUpperCase())
-                      ? formatCurrency(subOrder.shippingCost || 0)
-                      : isAr
-                      ? "تُحسب عند التأكيد"
-                      : "Set on confirmation"}
+                    {(() => {
+                      // Deferred shipping: Montra prices each shipment later and
+                      // bills it on its own SHIPPING invoice, paid to the courier.
+                      const fee =
+                        subOrder.deliveryFee != null ? Number(subOrder.deliveryFee) : null;
+                      const shipInvoice = subOrder.invoices?.[0];
+                      if (fee == null) {
+                        return isAr ? "في انتظار التسعير" : "Awaiting pricing";
+                      }
+                      const state = shipFeeState(subOrder);
+                      const stateLabel =
+                        state === "PAID"
+                          ? isAr ? "مدفوعة" : "Paid"
+                          : state === "CANCELLED"
+                          ? isAr ? "ملغاة" : "Cancelled"
+                          : isAr ? "يُدفع عند الاستلام" : "paid on delivery";
+                      return (
+                        <span className="flex flex-wrap items-center justify-end gap-x-2">
+                          <span className={state === "CANCELLED" ? "line-through" : undefined}>
+                            {formatCurrency(fee)}
+                          </span>
+                          <span>· {stateLabel}</span>
+                          {shipInvoice && (
+                            <Link
+                              href={`/invoice/${shipInvoice.id}`}
+                              className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+                            >
+                              {isAr ? "فاتورة الشحن" : "Shipping invoice"}
+                            </Link>
+                          )}
+                        </span>
+                      );
+                    })()}
                   </span>
                 </div>
               </li>

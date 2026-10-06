@@ -1,11 +1,26 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  FileText,
+  FolderKanban,
+  Package,
+  RefreshCw,
+  TrendingUp,
+  X,
+  XCircle,
+} from "lucide-react";
+import { toast } from "react-hot-toast";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
+import { formatPercent, projectStatusLabel } from "@/lib/projects";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -13,26 +28,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { apiClient } from "@/lib/api/client";
-import { useRouter } from "next/navigation";
 import {
-  Package,
-  Calendar,
-  User,
-  DollarSign,
-  Eye,
-  Search,
-  TrendingUp,
-  Filter,
-  Download,
-  RefreshCw,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  FileText,
-  Building2,
-  Layers,
-} from "lucide-react";
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin";
 
 interface ProjectStats {
   total: number;
@@ -82,488 +90,332 @@ interface Project {
   createdAt: string;
 }
 
+const ALL = "all";
+type SortKey = "newest" | "oldest" | "value";
+
+// Composite awards split a project across several supplier orders
+const projectOrders = (p: Project): ProjectOrderSummary[] => p.orders ?? (p.order ? [p.order] : []);
+const projectValue = (p: Project) => projectOrders(p).reduce((sum, o) => sum + (o?.total || 0), 0);
+
+function supplierCell(p: Project) {
+  const orders = projectOrders(p);
+  if (p.assignedTrader) {
+    return <span className="font-medium text-foreground">{p.assignedTrader.companyName}</span>;
+  }
+  if (orders.length > 1) {
+    return (
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs text-muted-foreground">موردون متعددون (عرض مركّب)</span>
+        <span className="font-medium text-foreground">
+          {orders
+            .map((o) => o.trader?.companyName)
+            .filter(Boolean)
+            .join("، ")}
+        </span>
+      </span>
+    );
+  }
+  return <span className="text-muted-foreground">لم يتم تعيين مورد بعد</span>;
+}
+
+function specCell(p: Project) {
+  return (
+    <span className="numeric flex flex-col whitespace-nowrap text-sm">
+      <span>
+        {formatNumber(p.buildingsCount)} مبنى · {formatNumber(p.floorsPerBuilding)} دور
+      </span>
+      <span className="text-muted-foreground">
+        {formatNumber(p.elevatorsCount)} مصعد · {formatNumber(p.offersCount)} عروض
+      </span>
+    </span>
+  );
+}
+
+/** One line per supplier order: number, supplier, lines × total, status, commission. */
+function ordersCell(p: Project) {
+  const orders = projectOrders(p);
+  if (orders.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    <ul className="flex min-w-[10rem] flex-col gap-2 text-sm">
+      {orders.map((order) => (
+        <li key={order.id} className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex flex-wrap items-center gap-2">
+            <bdi dir="ltr" className="font-medium text-foreground">
+              {order.orderNumber}
+            </bdi>
+            <StatusBadge status={order.status} />
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {order.trader?.companyName ? `${order.trader.companyName} · ` : ""}
+            {formatNumber(order.itemsCount)} صنف · <Money amount={order.total} />
+          </span>
+          {order.commissionAmount ? (
+            <span className="text-xs text-muted-foreground">
+              العمولة ({formatPercent(order.commissionRate)}):{" "}
+              <Money amount={order.commissionAmount} className="font-semibold text-foreground" />
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function AdminProjectsPage() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [stats, setStats] = useState<ProjectStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<string>(ALL);
   const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState<string>("newest");
-  const router = useRouter();
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
+  const statsQuery = useAsync(
+    async () => (await apiClient.get("/admin/projects/stats")) as ProjectStats,
+    [],
+  );
+  const stats = statsQuery.data;
+
+  const { data, error, loading, refreshing, reload } = useAsync(async () => {
+    const params: Record<string, string | number> = { page: 1, limit: 100 };
+    if (filter !== ALL) params.status = filter;
+    if (search) params.search = search;
+    const response = await apiClient.get("/admin/projects", { params });
+    return ((response?.projects as Project[] | undefined) ?? []);
+  }, [filter, search]);
+
+  // A failed refresh keeps the rows on screen; say they may be stale.
   useEffect(() => {
-    loadStats();
-  }, []);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
-  useEffect(() => {
-    loadProjects();
-  }, [filter, search, sortBy]);
-
-  const loadStats = async () => {
-    try {
-      const response = await apiClient.get("/admin/projects/stats");
-      setStats(response);
-    } catch (error) {
-      console.error("Failed to load stats:", error);
+  const projects = useMemo(() => {
+    const list = [...(data ?? [])];
+    if (sortBy === "newest") {
+      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } else if (sortBy === "oldest") {
+      list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    } else {
+      list.sort((a, b) => projectValue(b) - projectValue(a));
     }
-  };
+    return list;
+  }, [data, sortBy]);
 
-  const loadProjects = async () => {
-    try {
-      setLoading(true);
-      const params: any = { page: 1, limit: 100 };
-      if (filter !== "all") params.status = filter;
-      if (search) params.search = search;
-
-      const response = await apiClient.get("/admin/projects", { params });
-      let projectsList = response.projects || [];
-
-      // Apply sorting
-      if (sortBy === "newest") {
-        projectsList.sort((a: Project, b: Project) => 
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-      } else if (sortBy === "oldest") {
-        projectsList.sort((a: Project, b: Project) => 
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-        );
-      } else if (sortBy === "value") {
-        projectsList.sort(
-          (a: Project, b: Project) => projectValue(b) - projectValue(a)
-        );
-      }
-
-      setProjects(projectsList);
-    } catch (error) {
-      console.error("Failed to load projects:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const totalValue = useMemo(() => projects.reduce((sum, p) => sum + projectValue(p), 0), [projects]);
 
   const handleRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([loadStats(), loadProjects()]);
-    setRefreshing(false);
+    setManualRefreshing(true);
+    await Promise.all([statsQuery.reload(), reload()]);
+    setManualRefreshing(false);
   };
 
-  // Composite awards split a project across several supplier orders
-  const projectOrders = (p: Project): ProjectOrderSummary[] =>
-    p.orders ?? (p.order ? [p.order] : []);
-  const projectValue = (p: Project) =>
-    projectOrders(p).reduce((sum, o) => sum + (o?.total || 0), 0);
-
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      DRAFT: "bg-gray-500",
-      PENDING_QUOTES: "bg-yellow-500",
-      QUOTED: "bg-blue-500",
-      ORDERED: "bg-green-500",
-      CANCELLED: "bg-red-500",
-    };
-    return colors[status] || "bg-gray-500";
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels: Record<string, string> = {
-      DRAFT: "مسودة",
-      PENDING_QUOTES: "في انتظار العروض",
-      QUOTED: "تم تقديم العروض",
-      ORDERED: "تم الطلب",
-      CANCELLED: "ملغي",
-    };
-    return labels[status] || status;
-  };
-
-  const getTotalProjectValue = () => {
-    return projects.reduce((sum, p) => sum + projectValue(p), 0);
+  const hasFilters = filter !== ALL || !!search;
+  const clearFilters = () => {
+    setFilter(ALL);
+    setSearch("");
   };
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">إدارة المشاريع</h1>
-          <p className="text-muted-foreground">
-            جميع المشاريع في النظام • {projects.length} مشروع
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={refreshing}
-          >
-            <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
+    <div>
+      <PageHeader
+        title="المشاريع"
+        description="جميع مشاريع العملاء في النظام وعروضها وطلباتها"
+        meta={data ? <Badge variant="neutral">{formatNumber(projects.length)} مشروع</Badge> : null}
+        actions={
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={manualRefreshing}>
+            <RefreshCw className={manualRefreshing ? "animate-spin" : undefined} aria-hidden="true" />
             تحديث
           </Button>
-          <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 me-2" />
-            تصدير
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Stats Cards */}
-      {stats && (
-        <div className="grid md:grid-cols-6 gap-4">
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900 border-blue-200 dark:border-blue-800">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-blue-700 dark:text-blue-300 flex items-center gap-2">
-                <TrendingUp className="h-4 w-4" />
-                إجمالي المشاريع
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-3xl font-bold text-blue-900 dark:text-blue-100">{stats.total}</p>
-              <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                {getTotalProjectValue().toFixed(0)} ج.م قيمة
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <FileText className="h-4 w-4" />
-                مسودة
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">{stats.byStatus.draft}</p>
-              <p className="text-xs text-muted-foreground mt-1">قيد الإنشاء</p>
-            </CardContent>
-          </Card>
-          <Card className="hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4 text-yellow-600" />
-                في انتظار العروض
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-yellow-600">
-                {stats.byStatus.pendingQuotes}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">منتظرة</p>
-            </CardContent>
-          </Card>
-          <Card className="hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Package className="h-4 w-4 text-blue-600" />
-                تم تقديم العروض
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-blue-600">{stats.byStatus.quoted}</p>
-              <p className="text-xs text-muted-foreground mt-1">جاهزة للطلب</p>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 border-green-200 dark:border-green-800">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-green-700 dark:text-green-300 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4" />
-                تم الطلب
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-green-900 dark:text-green-100">
-                {stats.byStatus.ordered}
-              </p>
-              <p className="text-xs text-green-600 dark:text-green-400 mt-1">نشطة</p>
-            </CardContent>
-          </Card>
-          <Card className="hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-red-600" />
-                ملغية
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-red-600">{stats.byStatus.cancelled}</p>
-              <p className="text-xs text-muted-foreground mt-1">غير نشطة</p>
-            </CardContent>
-          </Card>
+      {statsQuery.error && !stats ? (
+        <ErrorState compact className="mb-6" error={statsQuery.error} onRetry={statsQuery.reload} />
+      ) : (
+        <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+          <StatCard
+            label="إجمالي المشاريع"
+            value={formatNumber(stats?.total)}
+            hint={
+              <>
+                قيمة المعروض: <Money amount={totalValue} />
+              </>
+            }
+            icon={<TrendingUp />}
+            tone="primary"
+            emphasis
+            loading={!stats}
+          />
+          <StatCard
+            label="مسودة"
+            value={formatNumber(stats?.byStatus.draft)}
+            hint="قيد الإنشاء"
+            icon={<FileText />}
+            loading={!stats}
+          />
+          <StatCard
+            label="في انتظار العروض"
+            value={formatNumber(stats?.byStatus.pendingQuotes)}
+            hint="منتظرة"
+            icon={<Clock />}
+            tone="warning"
+            emphasis
+            loading={!stats}
+          />
+          <StatCard
+            label="تم تقديم العروض"
+            value={formatNumber(stats?.byStatus.quoted)}
+            hint="جاهزة للطلب"
+            icon={<Package />}
+            tone="info"
+            emphasis
+            loading={!stats}
+          />
+          <StatCard
+            label="تم الطلب"
+            value={formatNumber(stats?.byStatus.ordered)}
+            hint="نشطة"
+            icon={<CheckCircle2 />}
+            tone="success"
+            emphasis
+            loading={!stats}
+          />
+          <StatCard
+            label="ملغية"
+            value={formatNumber(stats?.byStatus.cancelled)}
+            hint="غير نشطة"
+            icon={<XCircle />}
+            tone="danger"
+            loading={!stats}
+          />
         </div>
       )}
 
-      {/* Filters and Search */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex gap-2 flex-wrap flex-1">
-              <Button
-                variant={filter === "all" ? "default" : "outline"}
-                onClick={() => setFilter("all")}
-                size="sm"
-              >
-                الكل ({stats?.total || 0})
-              </Button>
-              <Button
-                variant={filter === "ORDERED" ? "default" : "outline"}
-                onClick={() => setFilter("ORDERED")}
-                size="sm"
-                className="gap-1"
-              >
-                <CheckCircle2 className="h-3 w-3" />
-                تم الطلب ({stats?.byStatus.ordered || 0})
-              </Button>
-              <Button
-                variant={filter === "QUOTED" ? "default" : "outline"}
-                onClick={() => setFilter("QUOTED")}
-                size="sm"
-                className="gap-1"
-              >
-                <Package className="h-3 w-3" />
-                تم تقديم العروض ({stats?.byStatus.quoted || 0})
-              </Button>
-              <Button
-                variant={filter === "PENDING_QUOTES" ? "default" : "outline"}
-                onClick={() => setFilter("PENDING_QUOTES")}
-                size="sm"
-                className="gap-1"
-              >
-                <Clock className="h-3 w-3" />
-                في انتظار العروض ({stats?.byStatus.pendingQuotes || 0})
-              </Button>
-              <Button
-                variant={filter === "DRAFT" ? "default" : "outline"}
-                onClick={() => setFilter("DRAFT")}
-                size="sm"
-                className="gap-1"
-              >
-                <FileText className="h-3 w-3" />
-                مسودة ({stats?.byStatus.draft || 0})
-              </Button>
-            </div>
-            <div className="flex gap-2">
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="ترتيب حسب" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="newest">الأحدث أولاً</SelectItem>
-                  <SelectItem value="oldest">الأقدم أولاً</SelectItem>
-                  <SelectItem value="value">الأعلى قيمة</SelectItem>
-                </SelectContent>
-              </Select>
-              <div className="relative w-full md:w-64">
-                <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="بحث في المشاريع..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="ps-10"
-                />
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Projects List */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="mb-4 flex flex-col gap-3">
+        <FilterTabs
+          value={filter}
+          onChange={setFilter}
+          ariaLabel="تصفية المشاريع حسب الحالة"
+          options={[
+            { value: ALL, label: "الكل", count: stats?.total ?? 0 },
+            { value: "ORDERED", label: projectStatusLabel("ORDERED")!, count: stats?.byStatus.ordered ?? 0 },
+            { value: "QUOTED", label: projectStatusLabel("QUOTED")!, count: stats?.byStatus.quoted ?? 0 },
+            {
+              value: "PENDING_QUOTES",
+              label: projectStatusLabel("PENDING_QUOTES")!,
+              count: stats?.byStatus.pendingQuotes ?? 0,
+            },
+            { value: "DRAFT", label: projectStatusLabel("DRAFT")!, count: stats?.byStatus.draft ?? 0 },
+          ]}
+        />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            debounceMs={300}
+            placeholder="ابحث في المشاريع…"
+            className="sm:max-w-sm sm:flex-1"
+          />
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+            <SelectTrigger className="w-full sm:w-[180px]" aria-label="ترتيب المشاريع">
+              <SelectValue placeholder="ترتيب حسب" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">الأحدث أولاً</SelectItem>
+              <SelectItem value="oldest">الأقدم أولاً</SelectItem>
+              <SelectItem value="value">الأعلى قيمة</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-      ) : projects.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <p className="text-lg font-medium">لا توجد مشاريع</p>
-          </CardContent>
-        </Card>
+      </div>
+
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className="grid gap-4">
-          {projects.map((project) => (
-            <Card key={project.id} className="hover:shadow-lg transition-all hover:border-primary/50">
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2 flex-wrap">
-                      <h3 className="text-xl font-semibold">{project.name}</h3>
-                      <Badge className={getStatusColor(project.status)}>
-                        {getStatusLabel(project.status)}
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ResponsiveTable
+            data={projects}
+            getRowKey={(p) => p.id}
+            rowHref={(p) => `/dashboard/projects/${p.id}`}
+            empty={
+              <EmptyState
+                icon={<FolderKanban />}
+                title={hasFilters ? "لا توجد مشاريع مطابقة" : "لا توجد مشاريع"}
+                description={
+                  hasFilters
+                    ? "جرّب تعديل البحث أو اختيار حالة أخرى."
+                    : "ستظهر مشاريع العملاء هنا فور إنشائها."
+                }
+                action={
+                  hasFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      <X aria-hidden="true" />
+                      مسح الفلاتر
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            columns={[
+              {
+                key: "name",
+                header: "المشروع",
+                cell: (p) => (
+                  <span className="flex min-w-0 max-w-[14rem] flex-col">
+                    <span className="truncate font-semibold">{p.name}</span>
+                    {p.description ? (
+                      <span className="truncate text-xs font-normal text-muted-foreground">{p.description}</span>
+                    ) : null}
+                    <DateText value={p.createdAt} className="text-xs font-normal text-muted-foreground" />
+                  </span>
+                ),
+                mobile: "title",
+              },
+              {
+                key: "status",
+                header: "الحالة",
+                cell: (p) => (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={p.status} label={projectStatusLabel(p.status)} />
+                    {projectOrders(p).some((o) => o.commissionAccrued) ? (
+                      <Badge variant="success" className="gap-1">
+                        <CheckCircle2 className="size-3" aria-hidden="true" />
+                        عمولة مستحقة
                       </Badge>
-                      {projectOrders(project).some((o) => o.commissionAccrued) && (
-                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
-                          <CheckCircle2 className="h-3 w-3 me-1" />
-                          عمولة مستحقة
-                        </Badge>
-                      )}
-                    </div>
-                    {project.description && (
-                      <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-                        {project.description}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    onClick={() =>
-                      router.push(`/dashboard/projects/${project.id}`)
-                    }
-                    size="sm"
-                    className="shrink-0"
-                  >
-                    <Eye className="h-4 w-4 me-2" />
-                    عرض التفاصيل
-                  </Button>
-                </div>
-
-                {/* Project Info Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
-                  <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
-                    <Building2 className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">المباني</p>
-                      <p className="font-semibold">{project.buildingsCount}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
-                    <Layers className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">الأدوار</p>
-                      <p className="font-semibold">{project.floorsPerBuilding}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
-                    <Package className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">المصاعد</p>
-                      <p className="font-semibold">{project.elevatorsCount}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">العروض</p>
-                      <p className="font-semibold">{project.offersCount}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">التاريخ</p>
-                      <p className="font-semibold text-xs">
-                        {new Date(project.createdAt).toLocaleDateString("ar-EG", {
-                          month: "short",
-                          day: "numeric",
-                          year: "2-digit",
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                  {projectOrders(project).length > 0 && (
-                    <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-950 rounded-lg">
-                      <DollarSign className="h-4 w-4 text-green-600" />
-                      <div>
-                        <p className="text-xs text-green-700 dark:text-green-300">القيمة</p>
-                        <p className="font-semibold text-green-900 dark:text-green-100 text-xs">
-                          {projectValue(project).toLocaleString("ar-EG")} ج.م
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Customer and Trader */}
-                <div className="grid md:grid-cols-2 gap-3">
-                  <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-blue-100/50 dark:from-blue-950 dark:to-blue-900/50 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-full">
-                      <User className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs text-blue-700 dark:text-blue-300 font-medium">العميل</p>
-                      <p className="text-sm font-semibold truncate text-blue-900 dark:text-blue-100">
-                        {project.customer.name}
-                      </p>
-                      <p className="text-xs text-blue-600 dark:text-blue-400 truncate">
-                        {project.customer.email}
-                      </p>
-                    </div>
-                  </div>
-                  {project.assignedTrader ? (
-                    <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50 rounded-lg border border-purple-200 dark:border-purple-800">
-                      <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-full">
-                        <Package className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-purple-700 dark:text-purple-300 font-medium">المورد المعين</p>
-                        <p className="text-sm font-semibold truncate text-purple-900 dark:text-purple-100">
-                          {project.assignedTrader.companyName}
-                        </p>
-                      </div>
-                    </div>
-                  ) : projectOrders(project).length > 1 ? (
-                    <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50 rounded-lg border border-purple-200 dark:border-purple-800">
-                      <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-full">
-                        <Package className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-purple-700 dark:text-purple-300 font-medium">موردون متعددون (عرض مركّب)</p>
-                        <p className="text-sm font-semibold truncate text-purple-900 dark:text-purple-100">
-                          {projectOrders(project)
-                            .map((o) => o.trader?.companyName)
-                            .filter(Boolean)
-                            .join('، ')}
-                        </p>
-                      </div>
-                    </div>
+                    ) : null}
+                  </span>
+                ),
+                mobile: "badge",
+              },
+              {
+                key: "customer",
+                header: "العميل",
+                cell: (p) => (
+                  <span className="flex min-w-0 max-w-[11rem] flex-col">
+                    <span className="truncate font-medium text-foreground">{p.customer.name}</span>
+                    <bdi dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                      {p.customer.email}
+                    </bdi>
+                  </span>
+                ),
+                mobile: "subtitle",
+              },
+              { key: "supplier", header: "المورد المعين", cell: supplierCell, className: "max-w-[10rem]" },
+              { key: "spec", header: "المواصفات والعروض", cell: specCell },
+              { key: "orders", header: "الطلبات", cell: ordersCell },
+              {
+                key: "value",
+                header: "القيمة",
+                cell: (p) =>
+                  projectOrders(p).length > 0 ? (
+                    <Money amount={projectValue(p)} className="font-semibold" />
                   ) : (
-                    <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border border-dashed">
-                      <Package className="h-5 w-5 text-muted-foreground" />
-                      <div className="flex-1">
-                        <p className="text-sm text-muted-foreground">لم يتم تعيين مورد بعد</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Order Info — one row per supplier order */}
-                {projectOrders(project).map((order) => (
-                  <div key={order.id} className="mt-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950 rounded-lg border border-green-200 dark:border-green-800">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-green-100 dark:bg-green-900 rounded-full">
-                          <DollarSign className="h-5 w-5 text-green-600 dark:text-green-400" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-green-900 dark:text-green-100">
-                            {order.orderNumber}
-                            {order.trader?.companyName && (
-                              <span className="ms-2 text-xs font-normal text-green-700 dark:text-green-300">
-                                ({order.trader.companyName})
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-xs text-green-700 dark:text-green-300">
-                            {order.itemsCount} منتج • {order.total.toLocaleString("ar-EG")} {arabicLabel(order.currency)}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge variant="outline" className="text-xs bg-white dark:bg-gray-900">
-                        {arabicLabel(order.status)}
-                      </Badge>
-                    </div>
-                    {order.commissionAmount && (
-                      <div className="flex items-center justify-between pt-2 border-t border-green-200 dark:border-green-800">
-                        <p className="text-xs text-green-700 dark:text-green-300">
-                          العمولة ({(order.commissionRate ?? 0).toFixed(2)}%)
-                        </p>
-                        <p className="text-sm font-bold text-green-900 dark:text-green-100">
-                          {order.commissionAmount.toLocaleString("ar-EG")} ج.م
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ))}
+                    <span className="text-muted-foreground">—</span>
+                  ),
+                className: "text-end",
+              },
+            ]}
+          />
         </div>
       )}
     </div>

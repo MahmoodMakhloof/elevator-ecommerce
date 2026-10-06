@@ -226,7 +226,14 @@ export class OrderDetailsService {
               ? `<div class="line"><span>المطلوب تحصيله من العميل</span><span class="v">${formatEGP(
                   supplierView.amountToCollectFromCustomer
                 )}</span></div>
-          <div class="grand"><span>مستحقك</span><span class="v">${formatEGP(
+          ${
+            supplierView.deliveryFee > 0
+              ? `<div class="line"><span>منها مصاريف الشحن</span><span class="v">${formatEGP(
+                  supplierView.deliveryFee
+                )}</span></div>
+          `
+              : ""
+          }<div class="grand"><span>مستحقك</span><span class="v">${formatEGP(
                   supplierView.amountOwedToSupplier
                 )}</span></div>`
               : `<div class="grand"><span>المبلغ الإجمالي</span><span class="v">${formatEGP(

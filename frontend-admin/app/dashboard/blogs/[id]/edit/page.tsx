@@ -1,37 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { apiClient } from "@/lib/api/client";
+import { BookOpen } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { BlogForm } from "../../BlogForm";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
 import type { BlogPost, BlogCategory } from "@/lib/types";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/admin";
+import { BlogForm } from "../../BlogForm";
 
 export default function EditBlogPostPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id as string;
 
-  const [post, setPost] = useState<BlogPost | null>(null);
-  const [categories, setCategories] = useState<BlogCategory[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [post, categories] = await Promise.all([apiClient.getBlogPost(id), apiClient.getBlogCategoriesAdmin()]);
+    return { post: (post as BlogPost | null) ?? null, categories: ((categories as BlogCategory[] | null) ?? []) };
+  }, [id]);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    Promise.all([apiClient.getBlogPost(id), apiClient.getBlogCategoriesAdmin()])
-      .then(([p, cats]) => {
-        setPost(p);
-        setCategories(cats || []);
-      })
-      .catch(() => {
-        toast.error("تعذر تحميل المقال");
-        router.push("/dashboard/blogs");
-      })
-      .finally(() => setLoading(false));
-  }, [id, router]);
 
   const handleSubmit = async (payload: Record<string, unknown>) => {
     setSubmitting(true);
@@ -39,37 +29,52 @@ export default function EditBlogPostPage() {
       await apiClient.updateBlogPost(id, payload);
       toast.success("تم تحديث المقال");
       router.push("/dashboard/blogs");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر تحديث المقال");
+    } catch (error) {
+      toast.error(`تعذّر تحديث المقال: ${apiErrorText(error)}`);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
+  const header = (description?: string) => (
+    <PageHeader title="تعديل المقال" description={description} backHref="/dashboard/blogs" backLabel="المدونة" />
+  );
+
+  if (loading && !data) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div>
+        {header()}
+        <LoadingState variant="detail" />
       </div>
     );
   }
 
-  if (!post) return null;
+  if (error && !data) {
+    return (
+      <div>
+        {header()}
+        <ErrorState error={error} title="تعذّر تحميل المقال" onRetry={reload} />
+      </div>
+    );
+  }
+
+  const post = data?.post;
+  if (!post) {
+    return (
+      <div>
+        {header()}
+        <EmptyState icon={<BookOpen />} title="المقال غير موجود" description="ربما حُذف. ارجع إلى قائمة المقالات." />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/blogs">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <h1 className="text-3xl font-bold tracking-tight">تعديل المقال</h1>
-      </div>
+    <div>
+      {header(post.titleAr || post.title)}
 
       <BlogForm
         initial={post}
-        categories={categories}
+        categories={data.categories}
         submitting={submitting}
         submitLabel="حفظ التغييرات"
         onSubmit={handleSubmit}

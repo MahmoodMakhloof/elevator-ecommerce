@@ -6,15 +6,16 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
+import { apiErrorText } from "@/lib/i18n";
 import { Category } from "@/lib/types";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Save } from "lucide-react";
+import { ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
+import { Save } from "lucide-react";
 import { ButtonLoading } from "@/components/ui/loading";
 import { CategorySelect } from "@/components/ui/category-select";
 
@@ -46,6 +47,7 @@ export default function EditCategoryPage() {
   const [category, setCategory] = useState<Category | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export default function EditCategoryPage() {
 
   const loadCategory = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await apiClient.getCategory(id);
       setCategory(data);
@@ -81,8 +84,8 @@ export default function EditCategoryPage() {
       setValue("parentId", data.parentId || "");
       
       // Set image preview if exists
-      if ((data as any).image) {
-        const imagePath = (data as any).image;
+      const imagePath = (data as { image?: string | null }).image;
+      if (imagePath) {
         if (imagePath.startsWith("/uploads/")) {
           const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
           setImagePreview(apiBaseUrl.replace("/api/v1", "") + imagePath);
@@ -92,8 +95,7 @@ export default function EditCategoryPage() {
       }
     } catch (error) {
       console.error("Error loading category:", error);
-      toast.error("تعذر تحميل التصنيف");
-      router.push("/dashboard/categories");
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -144,7 +146,7 @@ export default function EditCategoryPage() {
           imageUrl = uploadResult?.url || uploadResult;
         } catch (uploadError) {
           console.error("Failed to upload image:", uploadError);
-          toast.error("تعذر رفع الصورة");
+          toast.error("تعذّر رفع الصورة");
           setUploadingImage(false);
           return;
         } finally {
@@ -172,50 +174,45 @@ export default function EditCategoryPage() {
       });
       toast.success("تم تحديث التصنيف بنجاح");
       router.push("/dashboard/categories");
-    } catch (error: any) {
-      const message = error.response?.data?.message || error.message || "تعذر تحديث التصنيف";
-      toast.error(message);
+    } catch (error) {
+      toast.error(`تعذّر تحديث التصنيف: ${apiErrorText(error)}`);
     } finally {
       setSaving(false);
     }
   };
 
 
-  if (loading) {
+  if (loading || loadError || !category) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <ButtonLoading />
+      <div>
+        <PageHeader
+          title="تعديل التصنيف"
+          backHref="/dashboard/categories"
+          backLabel="التصنيفات"
+        />
+        {loading ? (
+          <LoadingState variant="detail" />
+        ) : (
+          <ErrorState
+            error={loadError}
+            title="تعذّر تحميل التصنيف"
+            onRetry={() => void loadCategory()}
+          />
+        )}
       </div>
     );
   }
 
-  if (!category) {
-    return null;
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/categories">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            تعديل التصنيف
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            تحديث بيانات التصنيف
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="تعديل التصنيف"
+        description="تحديث بيانات التصنيف"
+        backHref="/dashboard/categories"
+        backLabel="التصنيفات"
+      />
 
-      <Card className="border-2 shadow-lg">
-        <CardHeader>
-          <CardTitle>بيانات التصنيف</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Section title="بيانات التصنيف">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
@@ -277,7 +274,7 @@ export default function EditCategoryPage() {
 
             <div className="flex gap-2">
               <Button type="submit" disabled={saving || uploadingImage}>
-                {saving || uploadingImage ? <ButtonLoading /> : <Save className="me-2 h-4 w-4" />}
+                {saving || uploadingImage ? <ButtonLoading /> : <Save aria-hidden="true" />}
                 {saving || uploadingImage ? "جارٍ الحفظ..." : "حفظ التغييرات"}
               </Button>
               <Button type="button" variant="outline" asChild>
@@ -285,8 +282,7 @@ export default function EditCategoryPage() {
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+      </Section>
     </div>
   );
 }

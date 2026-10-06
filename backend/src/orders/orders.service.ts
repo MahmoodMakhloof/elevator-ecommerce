@@ -34,7 +34,6 @@ import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { FulfillmentSummary, SubOrdersService } from "../sub-orders/sub-orders.service";
 import { buildOrderTimeline } from "./order-timeline.util";
-import { ShippingCostService } from "../shipping/shipping-cost.service";
 import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
@@ -82,7 +81,6 @@ export class OrdersService {
     private pricingEngine: PricingEngineService,
     private supplierAssign: SupplierAssignService,
     private subOrdersService: SubOrdersService,
-    private shippingCostService: ShippingCostService,
     private sectionsService: SectionsService,
     private invoiceService: InvoiceService,
     private loyaltyService: LoyaltyService,
@@ -341,34 +339,12 @@ export class OrdersService {
     // here as a defense-in-depth server-side gate.
     await this.assertOrdersEnabled(destinationSectionId);
 
-    // SECURITY: Never trust a client-supplied shipping cost — a buyer could send
-    // 0 (or a negative value) to zero out / reduce their order total. Real
-    // shipping is computed server-side. Never trust a client-supplied fee.
-    let calculatedShippingCost = toDecimal(0);
-    // Store a server-calculated estimate; the supplier finalizes shipment size.
-    if (destinationSectionId && itemBasedOrders.length > 0) {
-      try {
-        const shippingItems = itemBasedOrders.map((item) => ({
-          itemId: item.itemId!,
-          quantity: item.quantity,
-        }));
+    // Shipping is not charged at checkout. The supplier picks a shipment size
+    // when shipping, the platform rate table prices it, and the customer pays
+    // it to the courier on a separate shipping invoice (SubOrder.deliveryFee).
 
-        const shippingResult = await this.shippingCostService.calculateClassShippingCost({
-          items: shippingItems,
-          destinationSectionId,
-          sourceSectionId: undefined, // Will be calculated per suborder later
-        });
-
-        calculatedShippingCost = toDecimal(shippingResult.cost);
-        this.logger.log(`Calculated shipping cost: ${calculatedShippingCost} EGP for order items`);
-      } catch (error) {
-        this.logger.warn(`Could not calculate shipping cost: ${error.message}`);
-        throw new BadRequestException("تعذر حساب الشحن. راجع المحافظة وبيانات الأصناف.");
-      }
-    }
-
-    // Add shipping cost and round total to integer
-    total = round2(total.plus(calculatedShippingCost));
+    // Round total to integer
+    total = round2(total);
     if (!total.gt(0)) {
       throw new BadRequestException("Order total must be greater than zero");
     }
@@ -380,7 +356,7 @@ export class OrdersService {
     const paymentMethod: PaymentMethod = PaymentMethod.BANK_TRANSFER;
 
     // Calculate admin margin (round to integer)
-    const adminMargin = round2(total.minus(calculatedShippingCost).minus(totalInternalSupplierPrice));
+    const adminMargin = round2(total.minus(totalInternalSupplierPrice));
 
     const deposit = await this.resolvePaymentHold(total, dto.bankTransferAmount);
     const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
@@ -499,7 +475,7 @@ export class OrdersService {
           shippingAddress: dto.shippingAddress,
           billingAddress: dto.billingAddress,
           notes: dto.notes,
-          shippingCost: calculatedShippingCost.toNumber(),
+          shippingCost: 0,
           destinationSectionId,
           status: initialOrderStatus,
           paymentStatus: initialPaymentStatus,
@@ -1114,11 +1090,14 @@ export class OrdersService {
     }
     await this.alertIfAwaitingAssignment(orderId, order.orderNumber, fulfillment);
 
-    // Ensure a customer invoice exists.
+    // Ensure a customer invoice exists, then bring its status in line with the
+    // order: the invoice was issued unpaid at checkout, and createInvoiceForOrder
+    // returns that existing row untouched.
     try {
       await this.invoiceService.createInvoiceForOrder(orderId);
+      await this.invoiceService.updateInvoiceStatusByOrder(orderId);
     } catch (err) {
-      this.logger.error(`Failed to create invoice for paid order ${orderId}:`, err);
+      this.logger.error(`Failed to issue/sync invoice for paid order ${orderId}:`, err);
     }
 
     try {
@@ -1737,6 +1716,10 @@ export class OrdersService {
                 },
               },
             },
+            invoices: {
+              where: { invoiceType: "SHIPPING" },
+              select: { id: true, invoiceNumber: true, status: true, total: true, paidAt: true },
+            },
             // Customers only ever see Montra: the fulfilling supplier's
             // identity never enters this payload. Admin and the assigned
             // trader still need it, so it is only skipped for CUSTOMER.
@@ -2086,6 +2069,8 @@ export class OrdersService {
     });
 
     for (const cancelled of cancelledSubOrders) {
+      // A shipment that failed delivery already has a shipping invoice.
+      await this.subOrdersService.cancelShippingInvoiceSafely(cancelled.id);
       try {
         await this.activityLogsService.logSubOrderStatusChanged(
           cancelled.id,
@@ -2495,25 +2480,6 @@ export class OrdersService {
       supplierScore: listing.supplierScore || 0, // supplierScore is on the listing, not the trader
       listingId: listing.id,
     }));
-  }
-
-  /**
-   * Estimate shipping cost for items before order creation (for checkout)
-   */
-  async estimateShippingCost(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string) {
-    await this.assertOrdersEnabled(destinationSectionId);
-    try {
-      const result = await this.shippingCostService.calculateClassShippingCost({
-        items,
-        destinationSectionId,
-        sourceSectionId: undefined, // Will be calculated per suborder after assignment
-      });
-
-      return result;
-    } catch (error) {
-      this.logger.error(`Error estimating shipping cost: ${error.message}`);
-      throw new BadRequestException(`Could not estimate shipping cost: ${error.message}`);
-    }
   }
 
   /**

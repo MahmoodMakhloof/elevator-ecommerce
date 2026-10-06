@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
 import type { HeroBanner } from "@/components/home/HomeHero";
 import { fetchFromApi } from "@/lib/api/server";
+import { fetchCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
 import { fetchReviewSummary } from "@/lib/trust/server";
@@ -67,11 +68,15 @@ async function getData() {
 }
 
 export default async function HomePage() {
-  const [data, reviewSummary] = await Promise.all([getData(), fetchReviewSummary()]);
+  const [data, reviewSummary, categories] = await Promise.all([
+    getData(),
+    fetchReviewSummary(),
+    fetchCategories().catch(() => []),
+  ]);
 
   return (
     <div>
-      <HomeContent banners={data.banners} featuredItems={data.featuredItems} />
+      <HomeContent banners={data.banners} featuredItems={data.featuredItems} categories={categories} />
       <MontraReviewsSection summary={reviewSummary} />
     </div>
   );

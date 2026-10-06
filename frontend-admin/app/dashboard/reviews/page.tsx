@@ -1,131 +1,183 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { toast } from "react-hot-toast";
+
 import { apiClient } from "@/lib/api/client";
 import type { AdminOrderReview } from "@/lib/trust";
-import { Card, CardContent } from "@/components/ui/card";
+import { useAsync } from "@/lib/use-async";
+import { apiErrorText } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  ResponsiveTable,
+} from "@/components/admin";
 
 const LIMIT = 20;
+
+function Stars({ rating }: { rating: number }) {
+  return (
+    <span
+      className="inline-flex items-center gap-0.5"
+      role="img"
+      aria-label={`${formatNumber(rating)} من ${formatNumber(5)}`}
+    >
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star
+          key={i}
+          aria-hidden="true"
+          className={i <= rating ? "size-4 fill-warning text-warning" : "size-4 text-muted-foreground/40"}
+        />
+      ))}
+    </span>
+  );
+}
 
 /**
  * Order reviews moderation. Hiding a review removes its comment and rating
  * from the public "تقييمات عملاء مونترا" block and the site rating.
  */
 export default function ReviewsPage() {
-  const [items, setItems] = useState<AdminOrderReview[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(async (p: number) => {
-    setLoading(true);
-    try {
-      const res = await apiClient.getAdminReviews({ page: p, limit: LIMIT });
-      setItems(res.items);
-      setTotal(res.total);
-    } catch {
-      toast.error("تعذر تحميل التقييمات");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { data, error, loading, refreshing, reload, setData } = useAsync(
+    () => apiClient.getAdminReviews({ page, limit: LIMIT }),
+    [page],
+  );
+  const items = data?.items ?? [];
 
+  // A failed page change keeps the previous rows on screen; say so.
   useEffect(() => {
-    load(page);
-  }, [load, page]);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
 
   const toggle = async (r: AdminOrderReview) => {
     setBusy(r.orderId);
     try {
       await apiClient.setReviewVisibility(r.orderId, !r.isPublic);
-      setItems((prev) => prev.map((x) => (x.orderId === r.orderId ? { ...x, isPublic: !r.isPublic } : x)));
+      setData((prev) =>
+        prev
+          ? { ...prev, items: prev.items.map((x) => (x.orderId === r.orderId ? { ...x, isPublic: !r.isPublic } : x)) }
+          : prev,
+      );
       toast.success(r.isPublic ? "تم إخفاء التقييم من الموقع" : "التقييم ظاهر على الموقع");
-    } catch {
-      toast.error("تعذر تحديث التقييم");
+    } catch (e) {
+      toast.error(`تعذّر تحديث التقييم: ${apiErrorText(e)}`);
     } finally {
       setBusy(null);
     }
   };
 
-  const pages = Math.max(1, Math.ceil(total / LIMIT));
+  const orderLink = (r: AdminOrderReview) =>
+    r.orderNumber ? (
+      <Link
+        href={`/dashboard/orders/${r.orderId}`}
+        className="rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <bdi dir="ltr">{r.orderNumber}</bdi>
+      </Link>
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    );
+
+  const comment = (r: AdminOrderReview) => (
+    <p className="whitespace-pre-line break-words text-sm leading-7" dir="auto">
+      {r.comment || <span className="text-muted-foreground">بدون تعليق</span>}
+    </p>
+  );
+
+  const visibility = (r: AdminOrderReview) => (
+    <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+      <span>ظاهر على الموقع</span>
+      <Switch
+        checked={r.isPublic}
+        disabled={busy === r.orderId || refreshing}
+        onCheckedChange={() => void toggle(r)}
+        aria-label={`إظهار تقييم ${r.customerName || "العميل"} على الموقع`}
+      />
+    </label>
+  );
+
+  const customer = (r: AdminOrderReview) => (
+    <span className="flex items-center gap-2">
+      <span className="font-medium text-foreground">{r.customerName || "عميل"}</span>
+      {!r.isPublic ? <Badge variant="neutral">مخفي</Badge> : null}
+    </span>
+  );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">تقييمات العملاء</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          تقييم واحد لكل طلب. التقييمات الظاهرة بتتعرض في الصفحة الرئيسية وصفحات المنتجات (بعد 3 تقييمات على الأقل)
-          باسم العميل الأول وأول حرف من اسم العيلة بس. اخفي أي تعليق مسيء أو فيه بيانات شخصية.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        title="تقييمات العملاء"
+        description="تقييم واحد لكل طلب. تظهر التقييمات المعروضة في الصفحة الرئيسية وصفحات الأصناف (بعد ثلاثة تقييمات على الأقل) باسم العميل الأول والحرف الأول من اسم العائلة فقط. أخفِ أي تعليق مسيء أو يتضمن بيانات شخصية"
+      />
 
-      {loading ? (
-        <div className="flex min-h-[300px] items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      ) : items.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">لا توجد تقييمات بعد</CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <div className="space-y-3">
-          {items.map((r) => (
-            <Card key={r.orderId}>
-              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="inline-flex items-center gap-0.5" aria-label={`${r.rating} من 5`}>
-                      {[1, 2, 3, 4, 5].map((i) => (
-                        <Star
-                          key={i}
-                          className={i <= r.rating ? "h-4 w-4 fill-amber-400 text-amber-400" : "h-4 w-4 text-muted-foreground/40"}
-                        />
-                      ))}
-                    </span>
-                    <span className="font-semibold">{r.customerName || "عميل"}</span>
-                    {r.orderNumber && (
-                      <Link href={`/dashboard/orders/${r.orderId}`} className="text-primary hover:underline" dir="ltr">
-                        {r.orderNumber}
-                      </Link>
-                    )}
-                    <span className="text-muted-foreground">
-                      {new Date(r.createdAt).toLocaleDateString("ar-EG")}
-                    </span>
-                    {!r.isPublic && <Badge variant="secondary">مخفي</Badge>}
+        <>
+          <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+            <ResponsiveTable
+              data={items}
+              getRowKey={(r) => r.orderId}
+              empty={
+                <EmptyState
+                  icon={<Star />}
+                  title="لا توجد تقييمات بعد"
+                  description="تظهر هنا تقييمات العملاء بعد استلام طلباتهم."
+                />
+              }
+              renderMobileCard={(r) => (
+                <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {customer(r)}
+                    <Stars rating={r.rating} />
                   </div>
-                  <p className="whitespace-pre-line break-words text-sm leading-7">
-                    {r.comment || <span className="text-muted-foreground">بدون تعليق</span>}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    {orderLink(r)}
+                    <DateText value={r.createdAt} />
+                  </div>
+                  {comment(r)}
+                  <div className="flex justify-end border-t border-border pt-3">{visibility(r)}</div>
                 </div>
-                <label className="flex shrink-0 items-center gap-2 text-sm">
-                  <span>ظاهر على الموقع</span>
-                  <Switch checked={r.isPublic} disabled={busy === r.orderId} onCheckedChange={() => toggle(r)} />
-                </label>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-3">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            السابق
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            صفحة {page} من {pages}
-          </span>
-          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-            التالي
-          </Button>
-        </div>
+              )}
+              columns={[
+                { key: "rating", header: "التقييم", cell: (r) => <Stars rating={r.rating} /> },
+                { key: "customer", header: "العميل", cell: customer },
+                { key: "order", header: "الطلب", cell: orderLink },
+                {
+                  key: "date",
+                  header: "التاريخ",
+                  cell: (r) => <DateText value={r.createdAt} className="text-muted-foreground" />,
+                },
+                { key: "comment", header: "التعليق", cell: comment, className: "min-w-[16rem] max-w-[28rem]" },
+                { key: "visibility", header: "الظهور", cell: visibility, className: "text-end" },
+              ]}
+            />
+          </div>
+          <Pagination
+            className="mt-4"
+            page={page}
+            pageSize={LIMIT}
+            total={data?.total ?? 0}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </div>
   );

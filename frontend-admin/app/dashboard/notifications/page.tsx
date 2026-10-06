@@ -1,14 +1,23 @@
 "use client";
 
-import { arabicLabel, arabicSystemText } from "@/lib/i18n";
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bell, CheckCircle2, Loader2 } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { apiErrorText, arabicLabel, arabicSystemText } from "@/lib/i18n";
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { formatNumber } from "@/lib/format/format";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { apiClient } from "@/lib/api/client";
-import { Loader2, Bell, CheckCircle2 } from "lucide-react";
-import { toast } from "react-hot-toast";
-import Link from "next/link";
+import {
+  PageHeader,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+  DateText,
+} from "@/components/admin";
 
 interface Notification {
   id: string;
@@ -20,145 +29,140 @@ interface Notification {
   createdAt: string;
 }
 
+/** Badge variant per notification type (tags, not backend statuses). */
+function typeBadge(type: string) {
+  return type === "order" ? "primary" : type === "support" ? "info" : "outline";
+}
+
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, refreshing, reload, setData } = useAsync(
+    async () => ((await apiClient.getNotifications()) as Notification[] | null) ?? [],
+    [],
+  );
+  const [markingId, setMarkingId] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
-    loadNotifications();
-  }, []);
+    if (error && data) toast.error("تعذّر تحديث الإشعارات");
+  }, [error, data]);
 
-  const loadNotifications = async () => {
-    setLoading(true);
-    try {
-      const data = await apiClient.getNotifications();
-      setNotifications(data || []);
-    } catch (error) {
-      console.error("Error loading notifications:", error);
-      toast.error("تعذر تحميل الإشعارات");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const notifications = data ?? [];
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const markAsRead = async (id: string) => {
+    if (markingId || markingAll) return;
+    setMarkingId(id);
     try {
       await apiClient.markNotificationAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-      );
-    } catch (error) {
-      console.error("Error marking notification as read:", error);
-      toast.error("تعذر تسجيل الإشعار كمقروء");
+      setData((prev) => prev?.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    } catch (e) {
+      console.error("Error marking notification as read:", e);
+      toast.error(`تعذّر تسجيل الإشعار كمقروء: ${apiErrorText(e)}`);
+    } finally {
+      setMarkingId(null);
     }
   };
 
   const markAllAsRead = async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
     try {
       await apiClient.markAllNotificationsAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      setData((prev) => prev?.map((n) => ({ ...n, read: true })));
       toast.success("تم تسجيل جميع الإشعارات كمقروءة");
-    } catch (error) {
-      console.error("Error marking all as read:", error);
-      toast.error("تعذر تسجيل جميع الإشعارات كمقروءة");
+    } catch (e) {
+      console.error("Error marking all as read:", e);
+      toast.error(`تعذّر تسجيل جميع الإشعارات كمقروءة: ${apiErrorText(e)}`);
+    } finally {
+      setMarkingAll(false);
     }
   };
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            الإشعارات
-          </h1>
-          <p className="text-muted-foreground text-base md:text-lg mt-2">
-            {unreadCount > 0 ? `${unreadCount} إشعارات غير مقروءة` : "أنت على اطلاع بكل جديد!"}
-          </p>
-        </div>
-        {unreadCount > 0 && (
-          <Button variant="outline" onClick={markAllAsRead}>
-            <CheckCircle2 className="me-2 h-4 w-4" />
-            تسجيل الكل كمقروء
-          </Button>
-        )}
-      </div>
+    <div>
+      <PageHeader
+        title="الإشعارات"
+        description={
+          !data
+            ? "تنبيهات الطلبات والدعم وباقي أحداث المنصة"
+            : unreadCount > 0
+              ? `${formatNumber(unreadCount)} إشعارات غير مقروءة`
+              : "لا توجد إشعارات غير مقروءة"
+        }
+        actions={
+          unreadCount > 0 ? (
+            <Button variant="outline" onClick={markAllAsRead} disabled={markingAll}>
+              {markingAll ? (
+                <Loader2 className="me-2 h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="me-2 h-4 w-4" />
+              )}
+              تسجيل الكل كمقروء
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {notifications.length === 0 ? (
-        <Card className="border-2 shadow-lg">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Bell className="h-16 w-16 text-muted-foreground/50 mb-4" />
-            <p className="text-lg text-muted-foreground">لا توجد إشعارات</p>
-          </CardContent>
-        </Card>
+      {loading && !data ? (
+        <LoadingState variant="list" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : notifications.length === 0 ? (
+        <EmptyState
+          icon={<Bell />}
+          title="لا توجد إشعارات"
+          description="ستظهر هنا تنبيهات الطلبات الجديدة وتذاكر الدعم وباقي أحداث المنصة."
+        />
       ) : (
-        <div className="space-y-4">
+        <ul
+          className={cn("flex flex-col gap-3 transition-opacity", refreshing && "pointer-events-none opacity-60")}
+          aria-busy={refreshing}
+        >
           {notifications.map((notification) => (
-            <Card
+            <li
               key={notification.id}
-              className={`border-2 shadow-lg transition-all duration-300 ${
-                !notification.read ? "bg-primary/5 border-primary/20" : ""
-              }`}
+              className={cn(
+                "rounded-md border bg-card p-4 shadow-sm",
+                notification.read ? "border-border" : "border-primary/30 bg-accent",
+              )}
             >
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Badge
-                        variant={
-                          notification.type === "order"
-                            ? "default"
-                            : notification.type === "support"
-                            ? "secondary"
-                            : "outline"
-                        }
-                      >
-                        {arabicLabel(notification.type)}
-                      </Badge>
-                      {!notification.read && (
-                        <div className="h-2 w-2 rounded-full bg-primary" />
-                      )}
-                    </div>
-                    <h3 className="font-semibold text-lg">{arabicSystemText(notification.title)}</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {arabicSystemText(notification.message)}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {new Date(notification.createdAt).toLocaleString("ar-EG")}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    {notification.link && (
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={notification.link}>عرض</Link>
-                      </Button>
-                    )}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-center gap-2">
+                    <Badge variant={typeBadge(notification.type)}>{arabicLabel(notification.type)}</Badge>
                     {!notification.read && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => markAsRead(notification.id)}
-                      >
-                        تسجيل كمقروء
-                      </Button>
+                      <span className="h-2 w-2 rounded-full bg-primary" aria-label="غير مقروء" title="غير مقروء" />
                     )}
                   </div>
+                  <h3 className="font-semibold text-foreground">{arabicSystemText(notification.title)}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{arabicSystemText(notification.message)}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    <DateText value={notification.createdAt} withTime />
+                  </p>
                 </div>
-              </CardContent>
-            </Card>
+                <div className="flex shrink-0 gap-2">
+                  {notification.link && (
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={notification.link}>عرض</Link>
+                    </Button>
+                  )}
+                  {!notification.read && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={markingId === notification.id || markingAll}
+                      onClick={() => markAsRead(notification.id)}
+                    >
+                      {markingId === notification.id && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+                      تسجيل كمقروء
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
 }
-

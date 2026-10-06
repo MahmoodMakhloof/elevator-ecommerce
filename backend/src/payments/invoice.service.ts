@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
@@ -18,7 +19,11 @@ import {
   statusBadge,
 } from "../common/invoice-template";
 import { htmlToPdf } from "../common/pdf.util";
-import { buildClientInvoiceData, OrderForInvoice } from "./invoice-data.util";
+import {
+  buildClientInvoiceData,
+  buildShippingInvoiceData,
+  OrderForInvoice,
+} from "./invoice-data.util";
 import { toDecimal } from "../common/money.util";
 import { MailService } from "../common/mail/mail.service";
 import {
@@ -122,6 +127,137 @@ export class InvoiceService {
   }
 
   /**
+   * Issue — or re-price in place while still unpaid — the SHIPPING invoice of
+   * one shipment from its current deliveryFee. Idempotent per sub-order.
+   */
+  async upsertShippingInvoice(subOrderId: string) {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: {
+        id: true,
+        deliveryFee: true,
+        status: true,
+        order: {
+          select: {
+            orderNumber: true,
+            userId: true,
+            shippingAddress: true,
+            user: { select: InvoiceService.SAFE_USER_SELECT },
+          },
+        },
+      },
+    });
+    if (!subOrder) throw new NotFoundException("SubOrder not found");
+    if (subOrder.deliveryFee == null) throw new BadRequestException("Shipping fee is not set yet");
+
+    const input = {
+      subOrderId,
+      userId: subOrder.order.userId,
+      orderNumber: subOrder.order.orderNumber,
+      deliveryFee: toDecimal(subOrder.deliveryFee).toNumber(),
+      shippingAddress: subOrder.order.shippingAddress,
+      user: subOrder.order.user,
+    };
+
+    const existing = await this.prisma.invoice.findUnique({
+      where: { subOrderId_invoiceType: { subOrderId, invoiceType: "SHIPPING" } },
+    });
+    if (existing) {
+      const fresh = buildShippingInvoiceData(input, existing.invoiceNumber);
+      // A shipment pulled back (reschedule/reassign) voided its invoice; the
+      // unique (subOrderId, invoiceType) key means the re-ship reuses that row.
+      // Guarded on CANCELLED so a concurrent revive or settlement wins cleanly.
+      if (existing.status === "CANCELLED" && subOrder.status === "SHIPPED") {
+        const revived = await this.prisma.invoice.updateMany({
+          where: { id: existing.id, status: "CANCELLED" },
+          data: {
+            status: "ISSUED",
+            paidAt: null,
+            issuedAt: new Date(),
+            subtotal: fresh.subtotal,
+            vatAmount: fresh.vatAmount,
+            total: fresh.total,
+            items: fresh.items as unknown as Prisma.InputJsonValue,
+          },
+        });
+        if (revived.count === 0) {
+          throw new BadRequestException("Shipping invoice changed; try again");
+        }
+        return this.prisma.invoice.findUniqueOrThrow({ where: { id: existing.id } });
+      }
+      if (toDecimal(existing.total).equals(fresh.total)) return existing;
+      if (existing.status !== "ISSUED") {
+        throw new BadRequestException("Shipping invoice is already settled");
+      }
+      // Guarded on ISSUED: delivery (PAID) or a cancellation may land between
+      // the read above and this write, and a settled invoice is never re-priced.
+      const repriced = await this.prisma.invoice.updateMany({
+        where: { id: existing.id, status: "ISSUED" },
+        data: {
+          subtotal: fresh.subtotal,
+          vatAmount: fresh.vatAmount,
+          total: fresh.total,
+          items: fresh.items as unknown as Prisma.InputJsonValue,
+        },
+      });
+      if (repriced.count === 0) {
+        throw new BadRequestException("Shipping invoice is already settled");
+      }
+      return this.prisma.invoice.findUniqueOrThrow({ where: { id: existing.id } });
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const data = buildShippingInvoiceData(input, await this.generateInvoiceNumber());
+      try {
+        return await this.prisma.invoice.create({
+          data: data as unknown as Prisma.InvoiceUncheckedCreateInput,
+        });
+      } catch (error) {
+        const isUniqueViolation =
+          error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+        if (!isUniqueViolation) throw error;
+        const isNumberCollision = String((error as any)?.meta?.target ?? "").includes("invoiceNumber");
+        if (isNumberCollision) {
+          if (attempt < 4) continue;
+          throw error;
+        }
+        // Not the number index: a concurrent call created this sub-order's invoice first.
+        return this.prisma.invoice.findUniqueOrThrow({
+          where: { subOrderId_invoiceType: { subOrderId, invoiceType: "SHIPPING" } },
+        });
+      }
+    }
+    // Type-level backstop: the loop above always returns or throws.
+    throw new Error("Failed to allocate an invoice number");
+  }
+
+  /**
+   * The courier collected this shipment's shipping fee at delivery. Only an
+   * ISSUED invoice moves to PAID (atomically), so a CANCELLED one never does.
+   */
+  async markShippingInvoicePaid(subOrderId: string): Promise<void> {
+    const so = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      select: { deliveryFee: true },
+    });
+    if (!so || so.deliveryFee == null) return;
+    const invoice = await this.upsertShippingInvoice(subOrderId);
+    if (invoice.status !== "ISSUED") return;
+    await this.prisma.invoice.updateMany({
+      where: { id: invoice.id, status: "ISSUED" },
+      data: { status: "PAID", paidAt: new Date() },
+    });
+  }
+
+  /** The shipment was cancelled: its unpaid shipping invoice is void. */
+  async cancelShippingInvoice(subOrderId: string): Promise<void> {
+    await this.prisma.invoice.updateMany({
+      where: { subOrderId, invoiceType: "SHIPPING", status: "ISSUED" },
+      data: { status: "CANCELLED" },
+    });
+  }
+
+  /**
    * Email the rendered invoice to the customer.
    *
    * `caller` is enforced exactly like a read: the owning customer, a trader
@@ -212,7 +348,7 @@ export class InvoiceService {
           },
         },
         user: { select: InvoiceService.SAFE_USER_SELECT },
-        subOrder: { select: { traderId: true } },
+        subOrder: { select: { traderId: true, order: { select: { orderNumber: true, userId: true } } } },
       },
     });
 
@@ -225,7 +361,9 @@ export class InvoiceService {
       const isAdmin = caller.role === "ADMIN";
       const isOwner =
         !!caller.userId &&
-        (invoice.userId === caller.userId || invoice.order?.userId === caller.userId);
+        (invoice.userId === caller.userId ||
+          invoice.order?.userId === caller.userId ||
+          invoice.subOrder?.order?.userId === caller.userId);
       let isSubOrderTrader = false;
       if (!isAdmin && !isOwner && caller.role === "TRADER" && caller.userId && invoice.subOrder?.traderId) {
         const trader = await this.prisma.traderProfile.findUnique({
@@ -338,6 +476,14 @@ export class InvoiceService {
     const company = await this.settingsService.getCompanyInfo();
 
     const order = invoice.order;
+    const isShipping = invoice.invoiceType === "SHIPPING";
+    const orderNumber =
+      order?.orderNumber || (invoice as any).subOrder?.order?.orderNumber || "—";
+    const paymentLabel = isShipping
+      ? "نقدًا للمندوب عند الاستلام"
+      : order
+        ? orderPaymentLabelAr(order)
+        : "—";
     const customer = order?.user ?? invoice.user;
     const items = this.parseItems(invoice.items);
 
@@ -395,11 +541,11 @@ export class InvoiceService {
         <div class="info-card">
           <h3>تفاصيل الفاتورة</h3>
           <div class="row"><span class="k">رقم الطلب</span><span class="v">${escapeHtml(
-            order?.orderNumber || "—"
+            orderNumber
           )}</span></div>
           <div class="row"><span class="k">تاريخ الإصدار</span><span class="v">${issuedAt}</span></div>
           <div class="row"><span class="k">طريقة الدفع</span><span class="v">${escapeHtml(
-            order ? orderPaymentLabelAr(order) : "—"
+            paymentLabel
           )}</span></div>
           ${paidLine}
         </div>
@@ -409,7 +555,7 @@ export class InvoiceService {
         <thead>
           <tr>
             <th class="num" style="width:32px;">#</th>
-            <th>الصنف</th>
+            <th>${isShipping ? "البند" : "الصنف"}</th>
             <th class="num">الكمية</th>
             <th class="num">سعر الوحدة</th>
             <th class="num">الإجمالي</th>
@@ -445,8 +591,8 @@ export class InvoiceService {
     `;
 
     return renderInvoiceShell({
-      documentTitle: "فاتورة",
-      documentSubtitle: "INVOICE",
+      documentTitle: isShipping ? "فاتورة شحن" : "فاتورة",
+      documentSubtitle: isShipping ? "SHIPPING INVOICE" : "INVOICE",
       invoiceNumber: invoice.invoiceNumber,
       statusHtml: statusBadge(invoice.status),
       company,

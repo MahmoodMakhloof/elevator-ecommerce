@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
-import { formatCurrency } from "@/lib/utils";
+import { formatMoney } from "@/lib/format/format";
 import { ServiceRequest } from "@/lib/service-requests";
 
 interface DraftLine {
@@ -206,7 +206,7 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
       toast.success(existing ? "تم تحديث عرض السعر" : "تم نشر عرض السعر");
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر حفظ عرض السعر"));
+      toast.error(errorMessage(err, "تعذّر حفظ عرض السعر"));
     } finally {
       setSaving(false);
     }
@@ -261,6 +261,7 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
                   size="icon-sm"
                   onClick={() => removeLine(i)}
                   disabled={saving || lines.length <= 1}
+                  aria-label={`حذف البند ${i + 1}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -332,22 +333,22 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
           <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} disabled={saving} />
         </div>
 
-        <div className="space-y-1.5 rounded-lg border bg-muted/30 p-4 text-sm">
+        <div className="space-y-1.5 rounded-md border border-border bg-muted p-4 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">الإجمالي</span>
-            <span className="font-medium tabular-nums">{formatCurrency(preview.subtotal)}</span>
+            <span className="font-medium tabular-nums">{formatMoney(preview.subtotal)}</span>
           </div>
-          <div className="flex justify-between text-green-700">
+          <div className="flex justify-between text-success">
             <span>خصم المعاينة</span>
-            <span className="font-medium tabular-nums">−{formatCurrency(preview.inspectionCredit)}</span>
+            <span className="font-medium tabular-nums">−{formatMoney(preview.inspectionCredit)}</span>
           </div>
-          <div className="flex justify-between border-t pt-1.5 text-base font-semibold">
+          <div className="flex justify-between border-t border-border pt-1.5 text-base font-semibold">
             <span>الصافي</span>
-            <span className="tabular-nums">{formatCurrency(preview.total)}</span>
+            <span className="tabular-nums">{formatMoney(preview.total)}</span>
           </div>
           <div className="flex justify-between text-muted-foreground">
             <span>المقدم ({depositPercent || 0}%)</span>
-            <span className="font-medium tabular-nums">{formatCurrency(preview.depositAmount)}</span>
+            <span className="font-medium tabular-nums">{formatMoney(preview.depositAmount)}</span>
           </div>
         </div>
 

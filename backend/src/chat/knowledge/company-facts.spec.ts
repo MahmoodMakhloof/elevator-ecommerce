@@ -152,12 +152,17 @@ describe('get_company_info topics', () => {
     expect(text).toContain('لو ماترفعش إيصال التحويل خلال 72 ساعة');
     expect(text).not.toContain('ماوصلش');
     expect(text).toContain('https://montralift.com/orders');
+    expect(text).toContain('التحويل بيغطي ثمن المنتجات بس');
+    expect(text).toContain('مصاريف الشحن بتدفعها للمندوب عند الاستلام بفاتورة شحن منفصلة');
   });
 
   it('payment without deposits or bank details stays honest', () => {
     const text = renderCompanyInfo('payment', blank);
     expect(text).not.toContain('عربون');
-    expect(text).not.toContain('عند الاستلام'); // no COD, and no deposit balance either
+    // No COD and no deposit balance: the only door payment is the courier's
+    // shipping fee, on its own invoice.
+    expect(text).not.toMatch(/كاش عند الاستلام|الباقي/);
+    expect(text).toContain('مصاريف الشحن بتدفعها للمندوب عند الاستلام');
     expect(text).toContain('لازم يتدفع مقدماً');
     expect(text).toContain('بتظهر في صفحة الطلب');
     expect(text).not.toContain('ساعة');
@@ -168,7 +173,11 @@ describe('get_company_info topics', () => {
     expect(text).toContain('100 ج.م');
     expect(text).toContain('5,000 ج.م');
     expect(text).toContain('المحافظة');
-    expect(text).toContain('صفحة الدفع');
+    expect(text).not.toContain('صفحة الدفع');
+    expect(text).toContain('بتتحدد لما الطلب يتشحن');
+    expect(text).toContain('حجم الشحنة');
+    expect(text).toContain('فاتورة شحن منفصلة');
+    expect(text).toContain('للمندوب عند الاستلام');
     expect(text).toContain('ماعندناش مدة توصيل ثابتة');
   });
 

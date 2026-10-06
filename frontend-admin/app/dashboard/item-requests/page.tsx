@@ -1,26 +1,41 @@
 "use client";
 
-import { arabicLabel, arabicName } from "@/lib/i18n";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import {
-  CheckCircle,
-  GitMerge,
-  Loader2,
-  PackagePlus,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle, GitMerge, Loader2, PackagePlus, XCircle } from "lucide-react";
+
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { apiErrorText, arabicLabel, arabicName } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { apiClient } from "@/lib/api/client";
+import {
+  DateText,
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  PageHeader,
+  StatusBadge,
+} from "@/components/admin";
 
 interface Category {
   id: string;
@@ -31,7 +46,7 @@ interface Category {
 
 /**
  * Only leaves may be approved onto: the API rejects a main category, because a
- * product hanging off one is unbrowsable. Mains stay as <optgroup> headings so
+ * product hanging off one is unbrowsable. Mains stay as group headings so
  * the admin still sees where each sub-category sits. A main with no children at
  * all is dropped — it offers nothing to choose.
  */
@@ -71,24 +86,14 @@ interface ItemRequest {
   };
 }
 
-const statusColors: Record<string, string> = {
-  PENDING: "bg-orange-500",
-  APPROVED: "bg-green-600",
-  MERGED: "bg-blue-500",
-  REJECTED: "bg-red-500",
-  CANCELLED: "bg-gray-400",
-};
-
+const ALL = "ALL";
 const STATUSES = ["PENDING", "APPROVED", "MERGED", "REJECTED", "CANCELLED"] as const;
+const MAIN_CATEGORY_WARNING = "التصنيف الذي اختاره المورد تصنيف رئيسي؛ اختر تصنيفًا فرعيًا";
 
 type ActionMode = { type: "approve" | "merge" | "reject"; request: ItemRequest } | null;
 
 export default function AdminItemRequestsPage() {
-  const [requests, setRequests] = useState<ItemRequest[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [items, setItems] = useState<CatalogItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("PENDING");
-  const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
   const [mode, setMode] = useState<ActionMode>(null);
 
@@ -107,34 +112,33 @@ export default function AdminItemRequestsPage() {
   const [reason, setReason] = useState("");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [reqs, cats, allItems] = await Promise.all([
-        apiClient.getItemRequests(statusFilter || undefined),
-        apiClient.getCategories(),
-        apiClient.getItems(),
-      ]);
-      setRequests(reqs);
-      setCategories(cats);
-      setItems(allItems);
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "تعذر تحميل طلبات الأصناف"
-      );
-    } finally {
-      setLoading(false);
-    }
+  const { data, error, loading, refreshing, reload } = useAsync(async () => {
+    const [reqs, cats, allItems] = await Promise.all([
+      apiClient.getItemRequests(statusFilter === ALL ? undefined : statusFilter),
+      apiClient.getCategories(),
+      apiClient.getItems(),
+    ]);
+    return {
+      requests: (reqs ?? []) as ItemRequest[],
+      categories: (cats ?? []) as Category[],
+      items: (allItems ?? []) as CatalogItem[],
+    };
   }, [statusFilter]);
 
+  // A failed reload keeps the rows on screen; say they may be stale.
   useEffect(() => {
-    load();
-  }, [load]);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
+  const requests = data?.requests ?? [];
+  const categories = useMemo(() => data?.categories ?? [], [data]);
+  const items = data?.items ?? [];
 
   const groupedCategories = useMemo(() => leafGroups(categories), [categories]);
   const leafIds = useMemo(
     () => new Set(groupedCategories.flatMap((g) => g.leaves.map((l) => l.id))),
-    [groupedCategories]
+    [groupedCategories],
   );
   const categoryQuery = categoryFilter.trim().toLowerCase();
   const filteredCategories = categoryQuery
@@ -144,7 +148,7 @@ export default function AdminItemRequestsPage() {
           leaves: group.leaves.filter((leaf) =>
             `${leaf.name} ${leaf.nameAr ?? ""} ${group.main.name} ${group.main.nameAr ?? ""}`
               .toLowerCase()
-              .includes(categoryQuery)
+              .includes(categoryQuery),
           ),
         }))
         .filter((group) => group.leaves.length > 0)
@@ -174,7 +178,7 @@ export default function AdminItemRequestsPage() {
     try {
       if (mode.type === "approve") {
         if (!leafIds.has(edit.categoryId)) {
-          toast.error("القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي");
+          toast.error(MAIN_CATEGORY_WARNING);
           setActing(false);
           return;
         }
@@ -203,9 +207,9 @@ export default function AdminItemRequestsPage() {
         toast.success("تم رفض الطلب");
       }
       setMode(null);
-      await load();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "تعذر تنفيذ الإجراء");
+      await reload();
+    } catch (e) {
+      toast.error(`تعذّر تنفيذ الإجراء: ${apiErrorText(e)}`);
     } finally {
       setActing(false);
     }
@@ -213,253 +217,227 @@ export default function AdminItemRequestsPage() {
 
   const filteredItems = itemFilter.trim()
     ? items.filter((i) =>
-        `${i.name} ${i.brand || ""}`
-          .toLowerCase()
-          .includes(itemFilter.toLowerCase())
+        `${i.name} ${i.brand || ""}`.toLowerCase().includes(itemFilter.toLowerCase()),
       )
     : items;
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const supplierName = (req: ItemRequest) => req.supplier?.companyName || req.supplier?.user?.name;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">طلبات إضافة الأصناف</h1>
-          <p className="text-muted-foreground">
-            أصناف اقترحها الموردون وتنتظر المراجعة
-          </p>
-        </div>
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="">جميع الحالات</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {arabicLabel(s)}
-            </option>
-          ))}
-        </select>
-      </div>
+    <div>
+      <PageHeader
+        title="طلبات إضافة الأصناف"
+        description="أصناف اقترحها الموردون وتنتظر المراجعة"
+      />
 
-      {requests.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <PackagePlus className="h-12 w-12 text-muted-foreground mb-3" />
-            <p className="text-muted-foreground">لا توجد طلبات أصناف</p>
-          </CardContent>
-        </Card>
+      <FilterTabs
+        className="mb-4"
+        value={statusFilter}
+        onChange={(v) => {
+          setStatusFilter(v);
+          setMode(null);
+        }}
+        ariaLabel="تصفية الطلبات حسب الحالة"
+        options={[
+          { value: ALL, label: "جميع الحالات" },
+          ...STATUSES.map((s) => ({ value: s, label: arabicLabel(s) })),
+        ]}
+      />
+
+      {loading && !data ? (
+        <LoadingState variant="list" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : requests.length === 0 ? (
+        <EmptyState
+          icon={<PackagePlus />}
+          title="لا توجد طلبات أصناف"
+          description={
+            statusFilter === "PENDING"
+              ? "لا توجد طلبات تنتظر المراجعة حاليًا. ستظهر هنا فور أن يقترح مورد صنفًا جديدًا."
+              : "جرّب اختيار حالة أخرى."
+          }
+        />
       ) : (
-        <div className="space-y-3">
-          {requests.map((req) => (
-            <Card key={req.id}>
-              <CardContent className="py-4 space-y-3">
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <ul className="flex flex-col gap-3">
+            {requests.map((req) => (
+              <li
+                key={req.id}
+                className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-medium">
-                      {req.name}
-                      {req.nameAr ? ` / ${req.nameAr}` : ""}
-                      {req.brand ? ` — ${req.brand}` : ""}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {arabicName(req.category)} ·{" "}
-                      {req.supplier?.companyName || req.supplier?.user?.name} ·{" "}
-                      {new Date(req.createdAt).toLocaleString("ar-EG")}
-                    </p>
-                    {req.description && (
-                      <p className="text-sm mt-1">{req.description}</p>
-                    )}
-                    {req.categoryNote && (
-                      <p className="text-sm text-amber-700 mt-1">
-                        ملاحظة التصنيف: {req.categoryNote}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-foreground">
+                        {req.name}
+                        {req.nameAr ? ` / ${req.nameAr}` : ""}
+                        {req.brand ? ` — ${req.brand}` : ""}
                       </p>
+                      <StatusBadge status={req.status} />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {arabicName(req.category)}
+                      {supplierName(req) ? ` · ${supplierName(req)}` : ""} ·{" "}
+                      <DateText value={req.createdAt} withTime />
+                    </p>
+                    {req.description && <p className="mt-1 text-sm">{req.description}</p>}
+                    {req.categoryNote && (
+                      <p className="mt-1 text-sm text-warning-text">ملاحظة التصنيف: {req.categoryNote}</p>
                     )}
                     {req.rejectionReason && (
-                      <p className="text-sm text-red-600 mt-1">
-                        مرفوض: {req.rejectionReason}
-                      </p>
+                      <p className="mt-1 text-sm text-destructive">سبب الرفض: {req.rejectionReason}</p>
                     )}
 
                     {/* The supplier's photos. approve() falls through to
                         request.images, so whatever is shown here is what the
-                        created product will carry. */}
+                        created item will carry. */}
                     {Array.isArray(req.images) && req.images.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {req.images.map((url) => (
-                          <button
+                        {req.images.map((url, index) => (
+                          <Button
                             key={url}
                             type="button"
+                            variant="outline"
                             onClick={() => setPreviewImage(url)}
-                            className="h-16 w-16 overflow-hidden rounded border hover:ring-2 hover:ring-primary"
+                            className="size-16 overflow-hidden p-0"
+                            aria-label={`عرض الصورة ${index + 1} لـ ${req.name}`}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={url}
-                              alt={`${req.name} photo`}
-                              className="h-full w-full object-cover"
-                            />
-                          </button>
+                            <img src={url} alt="" className="size-full object-cover" />
+                          </Button>
                         ))}
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className={statusColors[req.status]}>
-                      {arabicLabel(req.status)}
-                    </Badge>
-                    {req.status === "PENDING" && (
-                      <>
-                        <Button size="sm" onClick={() => openAction("approve", req)}>
-                          <CheckCircle className="h-4 w-4 me-1" /> قبول
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openAction("merge", req)}
-                        >
-                          <GitMerge className="h-4 w-4 me-1" /> دمج
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => openAction("reject", req)}
-                        >
-                          <XCircle className="h-4 w-4 me-1" /> رفض
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                  {req.status === "PENDING" && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button size="sm" variant="success" onClick={() => openAction("approve", req)} disabled={refreshing}>
+                        <CheckCircle aria-hidden="true" /> قبول
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => openAction("merge", req)} disabled={refreshing}>
+                        <GitMerge aria-hidden="true" /> دمج
+                      </Button>
+                      <Button size="sm" variant="destructive" onClick={() => openAction("reject", req)} disabled={refreshing}>
+                        <XCircle aria-hidden="true" /> رفض
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {mode?.request.id === req.id && (
-                  <div className="rounded-md border p-4 space-y-3 bg-muted/30">
-                    {mode.type === "approve" &&
-                      Array.isArray(req.images) &&
-                      req.images.length > 0 && (
-                        <div>
-                          <p className="text-sm font-medium mb-2">
-                            ستُنقل الصور إلى المنتج الجديد
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {req.images.map((url) => (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                key={url}
-                                src={url}
-                                alt=""
-                                className="h-16 w-16 rounded border object-cover"
-                              />
-                            ))}
-                          </div>
+                  <div className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4">
+                    {mode.type === "approve" && Array.isArray(req.images) && req.images.length > 0 && (
+                      <div>
+                        <p className="mb-2 text-sm font-medium">ستُنقل الصور إلى الصنف الجديد</p>
+                        <div className="flex flex-wrap gap-2">
+                          {req.images.map((url) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              key={url}
+                              src={url}
+                              alt=""
+                              className="size-16 rounded border border-border object-cover"
+                            />
+                          ))}
                         </div>
-                      )}
+                      </div>
+                    )}
 
                     {mode.type === "approve" && (
                       <div className="grid gap-3 md:grid-cols-2">
-                        <div>
-                          <label className="text-sm font-medium">الاسم (بالإنجليزية)</label>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`approve-name-${req.id}`}>الاسم (بالإنجليزية)</Label>
                           <Input
+                            id={`approve-name-${req.id}`}
+                            dir="ltr"
                             value={edit.name}
-                            onChange={(e) =>
-                              setEdit((s) => ({ ...s, name: e.target.value }))
-                            }
+                            onChange={(e) => setEdit((s) => ({ ...s, name: e.target.value }))}
                           />
                         </div>
-                        <div>
-                          <label className="text-sm font-medium">الاسم (بالعربية)</label>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`approve-name-ar-${req.id}`}>الاسم (بالعربية)</Label>
                           <Input
+                            id={`approve-name-ar-${req.id}`}
                             dir="rtl"
                             value={edit.nameAr}
-                            onChange={(e) =>
-                              setEdit((s) => ({ ...s, nameAr: e.target.value }))
-                            }
+                            onChange={(e) => setEdit((s) => ({ ...s, nameAr: e.target.value }))}
                           />
                         </div>
-                        <div>
-                          <label className="text-sm font-medium">العلامة التجارية</label>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`approve-brand-${req.id}`}>العلامة التجارية</Label>
                           <Input
+                            id={`approve-brand-${req.id}`}
                             value={edit.brand}
-                            onChange={(e) =>
-                              setEdit((s) => ({ ...s, brand: e.target.value }))
-                            }
+                            onChange={(e) => setEdit((s) => ({ ...s, brand: e.target.value }))}
                           />
                         </div>
-                        <div className="space-y-2">
-                          <label className="text-sm font-medium">القسم</label>
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`approve-category-${req.id}`}>التصنيف</Label>
                           <Input
-                            placeholder="ابحث في الأقسام..."
+                            placeholder="ابحث في التصنيفات…"
+                            aria-label="ابحث في التصنيفات"
                             value={categoryFilter}
                             onChange={(e) => setCategoryFilter(e.target.value)}
                           />
-                          <select
-                            className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          <Select
                             value={leafIds.has(edit.categoryId) ? edit.categoryId : ""}
-                            onChange={(e) =>
-                              setEdit((s) => ({ ...s, categoryId: e.target.value }))
-                            }
+                            onValueChange={(value) => setEdit((s) => ({ ...s, categoryId: value }))}
                           >
-                            <option value="">— اختر قسمًا فرعيًا —</option>
-                            {filteredCategories.map((group) => (
-                              <optgroup key={group.main.id} label={arabicName(group.main)}>
-                                {group.leaves.map((leaf) => (
-                                  <option key={leaf.id} value={leaf.id}>
-                                    {"\u00a0\u00a0"}
-                                    {arabicName(leaf)}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            ))}
-                          </select>
+                            <SelectTrigger id={`approve-category-${req.id}`} className="w-full">
+                              <SelectValue placeholder="اختر تصنيفًا فرعيًا" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {filteredCategories.map((group) => (
+                                <SelectGroup key={group.main.id}>
+                                  <SelectLabel>{arabicName(group.main)}</SelectLabel>
+                                  {group.leaves.map((leaf) => (
+                                    <SelectItem key={leaf.id} value={leaf.id} className="ps-6">
+                                      {arabicName(leaf)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              ))}
+                            </SelectContent>
+                          </Select>
                           {isMainCategory(mode.request.categoryId) && (
-                            <p className="text-sm text-amber-700">
-                              القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي
-                            </p>
+                            <p className="text-sm text-warning-text">{MAIN_CATEGORY_WARNING}</p>
                           )}
                         </div>
                       </div>
                     )}
 
                     {mode.type === "merge" && (
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium">
-                          دمج مع صنف موجود
-                        </label>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`merge-item-${req.id}`}>دمج مع صنف موجود</Label>
                         <Input
-                          placeholder="البحث في الأصناف..."
+                          placeholder="ابحث في الأصناف…"
+                          aria-label="ابحث في الأصناف"
                           value={itemFilter}
                           onChange={(e) => setItemFilter(e.target.value)}
                         />
-                        <select
-                          className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                          value={mergeItemId}
-                          onChange={(e) => setMergeItemId(e.target.value)}
-                        >
-                          <option value="">— اختر صنفًا —</option>
-                          {filteredItems.slice(0, 50).map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {i.name}
-                              {i.brand ? ` — ${i.brand}` : ""}
-                            </option>
-                          ))}
-                        </select>
+                        <Select value={mergeItemId} onValueChange={setMergeItemId}>
+                          <SelectTrigger id={`merge-item-${req.id}`} className="w-full">
+                            <SelectValue placeholder="اختر صنفًا" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {filteredItems.slice(0, 50).map((i) => (
+                              <SelectItem key={i.id} value={i.id}>
+                                {i.name}
+                                {i.brand ? ` — ${i.brand}` : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     )}
 
                     {mode.type === "reject" && (
-                      <div>
-                        <label className="text-sm font-medium">
-                          سبب الرفض *
-                        </label>
-                        <textarea
-                          className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`reject-reason-${req.id}`}>سبب الرفض *</Label>
+                        <Textarea
+                          id={`reject-reason-${req.id}`}
+                          className="min-h-[80px]"
                           value={reason}
                           onChange={(e) => setReason(e.target.value)}
                         />
@@ -467,34 +445,30 @@ export default function AdminItemRequestsPage() {
                     )}
 
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={runAction} disabled={acting}>
-                        {acting && (
-                          <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                        )}
-                        تأكيد {arabicLabel(mode.type)}
-                      </Button>
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => setMode(null)}
+                        variant={mode.type === "reject" ? "destructive" : "default"}
+                        onClick={() => void runAction()}
+                        disabled={acting || refreshing}
                       >
+                        {acting && <Loader2 className="animate-spin" aria-hidden="true" />}
+                        تأكيد {arabicLabel(mode.type)}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setMode(null)}>
                         إلغاء
                       </Button>
                     </div>
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          ))}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       {/* Full-size view — supplier photos are often the only way to tell two
           similar parts apart, and a 64px thumbnail is not enough. */}
-      <Dialog
-        open={!!previewImage}
-        onOpenChange={(open) => !open && setPreviewImage(null)}
-      >
+      <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>الصورة المرسلة</DialogTitle>
@@ -503,7 +477,7 @@ export default function AdminItemRequestsPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewImage}
-              alt="صورة المنتج المرسلة"
+              alt="صورة الصنف المرسلة"
               className="max-h-[70vh] w-full object-contain"
             />
           )}

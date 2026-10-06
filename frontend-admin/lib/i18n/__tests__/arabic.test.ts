@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { arabicLabel, arabicName, arabicErrorCode, arabicErrorMessage, arabicSetting, arabicDeletionReason, arabicSystemText } from "../index";
+import { arabicLabel, arabicName, arabicErrorCode, arabicErrorMessage, apiErrorText, arabicSetting, arabicDeletionReason, arabicSystemText } from "../index";
 import { formatCurrency, formatDate } from "../../utils";
 
 test("all persisted API enum values have Arabic display labels", () => {
@@ -75,4 +75,11 @@ test("API error codes carry a reason the admin can act on", () => {
   );
   assert.equal(arabicErrorCode("SOMETHING_ELSE"), undefined);
   assert.equal(arabicErrorCode(undefined), undefined);
+});
+
+test("apiErrorText reads the server message, then the status, then a connection failure", () => {
+  assert.equal(apiErrorText({ response: { data: { message: "الصنف غير موجود" }, status: 404 } }), "الصنف غير موجود");
+  assert.equal(apiErrorText({ response: { data: {}, status: 403 } }), "ليس لديك صلاحية لتنفيذ هذا الإجراء");
+  assert.match(apiErrorText(new Error("Network Error")), /الاتصال بالخادم/);
+  assert.match(apiErrorText(null), /الاتصال بالخادم/);
 });

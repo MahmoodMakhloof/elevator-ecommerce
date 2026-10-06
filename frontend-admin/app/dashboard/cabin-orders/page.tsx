@@ -1,294 +1,339 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Boxes, ChevronRight, Loader2, Wallet, AlertTriangle, Clock } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { apiClient } from "@/lib/api/client";
+import { AlertTriangle, Boxes, Clock, Loader2, Wallet } from "lucide-react";
 import { toast } from "react-hot-toast";
 
-const STATUSES = ["", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+import { apiClient } from "@/lib/api/client";
+import { useAsync } from "@/lib/use-async";
+import { cn } from "@/lib/utils";
+import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
+import { formatMoney, formatNumber } from "@/lib/format/format";
+import {
+  CABIN_ASSIGNMENT_LABELS,
+  CABIN_ASSIGNMENT_TONES,
+  CABIN_DEPOSIT_TONES,
+  cabinDepositLabel,
+  cabinDimensions,
+  isDepositActionable,
+} from "@/lib/cabin-orders";
+import type { CabinOrder } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import {
+  EmptyState,
+  ErrorState,
+  FilterTabs,
+  LoadingState,
+  Money,
+  PageHeader,
+  ResponsiveTable,
+  StatusBadge,
+  useConfirm,
+} from "@/components/admin";
 
-const badgeVariant: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  PENDING: "secondary",
-  CONFIRMED: "default",
-  SHIPPED: "default",
-  DELIVERED: "default",
-  CANCELLED: "destructive",
-};
+const ALL = "ALL";
+const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"] as const;
 
-const depositBadgeClass: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-800 border-amber-300",
-  RECEIPT_SUBMITTED: "bg-blue-100 text-blue-800 border-blue-300",
-  CONFIRMED: "bg-green-100 text-green-800 border-green-300",
-  SETTLED: "bg-emerald-100 text-emerald-800 border-emerald-300",
-  REFUNDED: "bg-sky-100 text-sky-800 border-sky-300",
-  FORFEITED: "bg-rose-100 text-rose-800 border-rose-300",
-  WAIVED: "bg-gray-100 text-gray-600 border-gray-300",
-  NOT_REQUIRED: "text-muted-foreground",
-};
-
-const depositLabel: Record<string, string> = {
-  PENDING: "بانتظار التحويل",
-  RECEIPT_SUBMITTED: "إيصال بانتظار المراجعة",
-  CONFIRMED: "محفوظ (Escrow)",
-  SETTLED: "تمت التسوية",
-  REFUNDED: "تم الرد",
-  FORFEITED: "تحويل للمصنع",
-  WAIVED: "معفى",
-  NOT_REQUIRED: "لا يوجد عربون",
-};
-
-const assignmentLabel: Record<string, string> = {
-  NOT_STARTED: "لسه ماتعرضش على مصانع",
-  OFFERING: "معروض على مصنع",
-  ASSIGNED: "مسند لمصنع",
-  ESCALATED: "كل المصانع رفضت",
-};
-
-const assignmentClass: Record<string, string> = {
-  NOT_STARTED: "text-muted-foreground",
-  OFFERING: "bg-blue-100 text-blue-800 border-blue-300",
-  ASSIGNED: "bg-green-100 text-green-800 border-green-300",
-  ESCALATED: "bg-rose-100 text-rose-800 border-rose-300",
+type ApiError = { response?: { data?: { message?: unknown }; status?: number }; message?: string };
+const reason = (e: unknown) => {
+  const err = e as ApiError;
+  return arabicErrorMessage(err.response?.data?.message ?? err.message, err.response?.status);
 };
 
 /**
  * Orders nobody took. The chain has run out, so these sit still until a human
  * assigns one by hand — the one state in this flow that cannot resolve itself.
  */
-function EscalationQueue({ orders }: { orders: any[] | null }) {
-  const escalated = (orders ?? []).filter((o) => o.assignmentState === "ESCALATED");
+function EscalationQueue({ orders }: { orders: CabinOrder[] }) {
+  const escalated = orders.filter((o) => o.assignmentState === "ESCALATED");
   if (escalated.length === 0) return null;
 
   return (
-    <Card className="border-rose-300 bg-rose-50/60 p-4 dark:bg-rose-950/20">
+    <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive-soft p-4">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-rose-900 dark:text-rose-200">
-            {escalated.length} طلب محتاج إسناد يدوي
+          <p className="font-semibold text-destructive">
+            {formatNumber(escalated.length)} طلب يحتاج إسنادًا يدويًا
           </p>
-          <p className="mt-0.5 text-sm text-rose-800/80 dark:text-rose-300/80">
-            كل المصانع المرشحة رفضت أو مردّتش. العميل دفع وبيستنى — الطلب مش هيتحرك من غير تدخل.
+          <p className="mt-0.5 text-sm text-foreground/80">
+            كل المصانع المرشحة رفضت أو لم ترد. العميل دفع وينتظر، ولن يتحرك الطلب دون تدخل.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {escalated.map((o) => (
               <Link
                 key={o.id}
                 href={`/dashboard/cabin-orders/${o.id}`}
-                className="rounded-md border border-rose-300 bg-background px-3 py-1.5 font-mono text-xs font-semibold hover:bg-muted"
-                dir="ltr"
+                className="rounded-md border border-destructive/40 bg-card px-3 py-1.5 font-mono text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {o.orderNumber}
+                <bdi dir="ltr">{o.orderNumber}</bdi>
               </Link>
             ))}
           </div>
         </div>
       </div>
-    </Card>
+    </div>
+  );
+}
+
+function DepositCell({ order }: { order: CabinOrder }) {
+  if (!order.depositStatus) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <StatusBadge
+        status={order.depositStatus}
+        label={cabinDepositLabel(order.depositStatus)}
+        tone={CABIN_DEPOSIT_TONES[order.depositStatus]}
+      />
+      {order.depositStatus !== "NOT_REQUIRED" ? (
+        <span className="text-xs text-muted-foreground">
+          عربون <Money amount={order.depositAmount} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function AssignmentBadge({ state }: { state?: string | null }) {
+  // ASSIGNED is the normal resting state, so it is not flagged on the list.
+  if (!state || state === "ASSIGNED") return null;
+  return (
+    <StatusBadge
+      status={state}
+      label={
+        <>
+          {state === "OFFERING" ? <Clock className="size-3" aria-hidden="true" /> : null}
+          {CABIN_ASSIGNMENT_LABELS[state] ?? state}
+        </>
+      }
+      tone={CABIN_ASSIGNMENT_TONES[state] ?? "neutral"}
+      dot={state !== "OFFERING"}
+    />
   );
 }
 
 export default function AdminCabinOrdersPage() {
-  const [orders, setOrders] = useState<any[] | null>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<string>(ALL);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [waiveTarget, setWaiveTarget] = useState<any | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
-  const loadOrders = useCallback(() => {
-    apiClient
-      .get("/admin/cabin/orders", { params: status ? { status } : {} })
-      .then((d: any) => setOrders(d))
-      .catch(() => setOrders([]));
-  }, [status]);
+  const { data, error, loading, refreshing, reload } = useAsync(
+    async () =>
+      ((await apiClient.get("/admin/cabin/orders", {
+        params: status !== ALL ? { status } : {},
+      })) as CabinOrder[] | null) ?? [],
+    [status],
+  );
+  const orders = data ?? [];
 
+  // A failed reload (e.g. right after confirming a deposit) keeps the previous rows; say so.
   useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
+    if (error && data) toast.error("تعذّر تحديث القائمة");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
-  const handleConfirmDeposit = async (orderId: string) => {
-    setProcessingId(orderId);
+  const handleConfirmDeposit = async (order: CabinOrder) => {
+    setProcessingId(order.id);
     try {
-      await apiClient.confirmCabinOrderDeposit(orderId);
-      toast.success("تم تأكيد العربون بنجاح");
-      loadOrders();
-    } catch (error: any) {
-      const message =
-        error.response?.data?.message || error.message || "فشل تأكيد العربون";
-      toast.error(message);
+      await apiClient.confirmCabinOrderDeposit(order.id);
+      toast.success("تم تأكيد العربون");
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر تأكيد العربون: ${reason(e)}`);
     } finally {
       setProcessingId(null);
     }
   };
 
-  const handleWaiveDeposit = async () => {
-    if (!waiveTarget) return;
-    const orderId = waiveTarget.id;
-    setWaiveTarget(null);
-    setProcessingId(orderId);
+  const handleWaiveDeposit = async (order: CabinOrder) => {
+    const { confirmed } = await confirm({
+      title: "إعفاء الطلب من العربون؟",
+      description: `سيتم إعفاء الطلب ${order.orderNumber} من عربون ${formatMoney(order.depositAmount)}. لا يمكن التراجع عن هذا الإجراء.`,
+      confirmLabel: "تأكيد الإعفاء",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    setProcessingId(order.id);
     try {
-      await apiClient.waiveCabinOrderDeposit(orderId);
+      await apiClient.waiveCabinOrderDeposit(order.id);
       toast.success("تم إعفاء العربون");
-      loadOrders();
-    } catch (error: any) {
-      const message =
-        error.response?.data?.message || error.message || "فشل إعفاء العربون";
-      toast.error(message);
+      void reload();
+    } catch (e) {
+      toast.error(`تعذّر إعفاء العربون: ${reason(e)}`);
     } finally {
       setProcessingId(null);
     }
   };
+
+  const depositActions = (o: CabinOrder) => {
+    if (!isDepositActionable(o.depositStatus)) return null;
+    const busy = processingId === o.id;
+    return (
+      <div className="flex items-center gap-2">
+        <Button size="sm" disabled={busy || refreshing} onClick={() => void handleConfirmDeposit(o)}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+          تأكيد العربون
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy || refreshing} onClick={() => void handleWaiveDeposit(o)}>
+          إعفاء
+        </Button>
+      </div>
+    );
+  };
+
+  const parties = (o: CabinOrder) => (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate font-medium text-foreground">{o.manufacturer?.companyName ?? "لم يُسند بعد"}</span>
+      <span className="truncate text-xs text-muted-foreground">العميل: {o.user?.name ?? "—"}</span>
+    </span>
+  );
+
+  const dimensions = (o: CabinOrder) => {
+    const d = cabinDimensions(o.configSnapshot);
+    return d ? (
+      <span className="whitespace-nowrap text-muted-foreground">
+        <bdi dir="ltr">{d}</bdi> مم
+      </span>
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    );
+  };
+
+  const statusCell = (o: CabinOrder) => (
+    <span className="flex flex-col items-start gap-1.5">
+      <StatusBadge status={o.status} />
+      <AssignmentBadge state={o.assignmentState} />
+    </span>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Boxes className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">طلبات الكبائن</h1>
+    <div>
+      <PageHeader
+        title="طلبات الكبائن"
+        description="متابعة طلبات الكبائن وعرابينها وإسنادها للمصانع"
+        actions={
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/cabin-orders/deposits">
+              <Wallet aria-hidden="true" />
+              عربون الكبائن
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="mb-4">
+        <FilterTabs
+          value={status}
+          onChange={setStatus}
+          ariaLabel="تصفية طلبات الكبائن حسب الحالة"
+          options={[{ value: ALL, label: "الكل" }, ...STATUSES.map((s) => ({ value: s, label: arabicLabel(s) }))]}
+        />
+      </div>
+
+      {loading && !data ? (
+        <LoadingState variant="table" />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <div aria-busy={refreshing} className={cn("transition-opacity", refreshing && "opacity-60")}>
+          <EscalationQueue orders={orders} />
+
+          <ResponsiveTable
+            data={orders}
+            getRowKey={(o) => o.id}
+            rowHref={(o) => `/dashboard/cabin-orders/${o.id}`}
+            empty={
+              <EmptyState
+                icon={<Boxes />}
+                title={status === ALL ? "لا توجد طلبات كبائن" : "لا توجد طلبات كبائن بهذه الحالة"}
+                description={
+                  status === ALL
+                    ? "ستظهر طلبات الكبائن هنا فور أن يطلب العملاء تصميمًا."
+                    : "جرّب اختيار حالة أخرى."
+                }
+                action={
+                  status !== ALL ? (
+                    <Button variant="outline" size="sm" onClick={() => setStatus(ALL)}>
+                      عرض الكل
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            renderMobileCard={(o) => (
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+                <Link
+                  href={`/dashboard/cabin-orders/${o.id}`}
+                  className="flex flex-col gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="break-all font-mono text-sm font-semibold text-foreground">
+                      <bdi dir="ltr">{o.orderNumber}</bdi>
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {o.manufacturer?.companyName ?? "لم يُسند بعد"} · العميل: {o.user?.name ?? "—"}
+                    </span>
+                  </div>
+                  {statusCell(o)}
+                  <dl className="grid grid-cols-1 gap-2 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground">المقاسات</dt>
+                      <dd>{dimensions(o)}</dd>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-muted-foreground">العربون</dt>
+                      <dd>
+                        <DepositCell order={o} />
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground">الإجمالي</dt>
+                      <dd className="font-semibold text-foreground">
+                        <Money amount={o.total} />
+                      </dd>
+                    </div>
+                  </dl>
+                </Link>
+                {isDepositActionable(o.depositStatus) ? (
+                  <div className="flex items-center justify-end border-t border-border pt-3">{depositActions(o)}</div>
+                ) : null}
+              </div>
+            )}
+            columns={[
+              {
+                key: "number",
+                header: "رقم الطلب",
+                cell: (o) => (
+                  <bdi dir="ltr" className="block max-w-[10rem] break-all font-mono text-xs">
+                    {o.orderNumber}
+                  </bdi>
+                ),
+                mobile: "title",
+              },
+              { key: "parties", header: "المصنع / العميل", cell: parties, mobile: "subtitle" },
+              { key: "dims", header: "المقاسات", cell: dimensions },
+              { key: "status", header: "الحالة", cell: statusCell, mobile: "badge" },
+              { key: "deposit", header: "العربون", cell: (o) => <DepositCell order={o} /> },
+              {
+                key: "total",
+                header: "الإجمالي",
+                cell: (o) => <Money amount={o.total} className="font-semibold" />,
+                className: "text-end",
+              },
+              {
+                key: "actions",
+                header: "إجراءات العربون",
+                // Sits above the row link overlay so the buttons stay clickable.
+                cell: (o) => <div className="relative z-10 w-fit">{depositActions(o)}</div>,
+                mobile: "hidden",
+              },
+            ]}
+          />
         </div>
-        <Link
-          href="/dashboard/cabin-orders/deposits"
-          className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
-        >
-          <Wallet className="h-4 w-4" /> طلبات العربون
-        </Link>
-      </div>
-
-      <EscalationQueue orders={orders} />
-
-      <div className="flex flex-wrap gap-2">
-        {STATUSES.map((s) => (
-          <button
-            key={s || "all"}
-            onClick={() => setStatus(s)}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              status === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            {s || "الكل"}
-          </button>
-        ))}
-      </div>
-
-      {!orders && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
-      {orders && orders.length === 0 && (
-        <Card className="p-10 text-center text-sm text-muted-foreground">لا توجد طلبات كبائن.</Card>
       )}
 
-      <div className="space-y-3">
-        {orders?.map((o) => (
-          <Link key={o.id} href={`/dashboard/cabin-orders/${o.id}`}>
-            <Card className="flex flex-wrap items-center justify-between gap-3 p-4 transition-shadow hover:shadow-md">
-              <div>
-                <p className="font-mono text-sm font-semibold">{o.orderNumber}</p>
-                <p className="text-xs text-muted-foreground">
-                  {o.manufacturer?.companyName} → {o.user?.name} ·{" "}
-                  {o.configSnapshot?.dimensions?.widthMm}×{o.configSnapshot?.dimensions?.depthMm}×
-                  {o.configSnapshot?.dimensions?.heightMm} مم
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {o.depositStatus && (
-                  <div className="flex items-center gap-2">
-                    {o.depositStatus !== "NOT_REQUIRED" && (
-                      <span className="text-xs text-muted-foreground">
-                        عربون {o.depositAmount?.toLocaleString("ar-EG")} {arabicLabel(o.currency)}
-                      </span>
-                    )}
-                    <Badge
-                      variant="outline"
-                      className={depositBadgeClass[o.depositStatus] ?? ""}
-                    >
-                      {depositLabel[o.depositStatus] ?? o.depositStatus}
-                    </Badge>
-                  </div>
-                )}
-                {(o.depositStatus === "PENDING" ||
-                  o.depositStatus === "RECEIPT_SUBMITTED") && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      disabled={processingId === o.id}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleConfirmDeposit(o.id);
-                      }}
-                    >
-                      {processingId === o.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        "تأكيد العربون"
-                      )}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={processingId === o.id}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setWaiveTarget(o);
-                      }}
-                    >
-                      إعفاء
-                    </Button>
-                  </div>
-                )}
-                <span className="text-sm font-semibold">
-                  {o.total?.toLocaleString("ar-EG")} {arabicLabel(o.currency)}
-                </span>
-                {o.assignmentState && o.assignmentState !== "ASSIGNED" && (
-                  <Badge variant="outline" className={assignmentClass[o.assignmentState] ?? ""}>
-                    {o.assignmentState === "OFFERING" && <Clock className="h-3 w-3" />}
-                    {assignmentLabel[o.assignmentState] ?? o.assignmentState}
-                  </Badge>
-                )}
-                <Badge variant={badgeVariant[o.status] ?? "secondary"}>{arabicLabel(o.status)}</Badge>
-                <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
-              </div>
-            </Card>
-          </Link>
-        ))}
-      </div>
-
-      <AlertDialog
-        open={!!waiveTarget}
-        onOpenChange={(open) => {
-          if (!open) setWaiveTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
-            <AlertDialogDescription>
-              سيتم إعفاء الطلب {waiveTarget?.orderNumber} من عربون{" "}
-              {waiveTarget?.depositAmount?.toLocaleString("ar-EG")}{" "}
-              {arabicLabel(waiveTarget?.currency)}. لا يمكن التراجع عن هذا الإجراء.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
-            <AlertDialogAction onClick={handleWaiveDeposit}>
-              تأكيد الإعفاء
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDialog}
     </div>
   );
 }

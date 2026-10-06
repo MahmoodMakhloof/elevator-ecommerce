@@ -1506,6 +1506,13 @@ model SubOrder {
   adminMargin           Decimal?       @db.Decimal(19, 4) // Admin margin
   shippingCost          Decimal        @default(0) @db.Decimal(19, 4) // Calculated shipping cost for this suborder
   shippingClass         String? @db.VarChar(20)
+  // Supplier-collected shipping fee, priced from the platform rate table when
+  // the supplier picks a shipment size. Paid to the courier at delivery on a
+  // separate SHIPPING invoice; never part of the order total or platform dues.
+  deliveryFee      Decimal?  @db.Decimal(19, 4)
+  deliveryFeeSetAt DateTime?
+  /// Set when an admin overrides the fee; the supplier can no longer re-pick.
+  deliveryFeeOverriddenAt DateTime?
   sourceSectionId       String? // Trader's section (where shipment originates)
   destinationSectionId  String? // Customer's section (where shipment goes)
   assignedAt            DateTime? // When assigned to trader
@@ -1724,7 +1731,7 @@ model Invoice {
 
   // Invoice Identification
   invoiceNumber String @unique // INV-2025-001234
-  invoiceType   String @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION
+  invoiceType   String @default("CLIENT") // CLIENT, SUPPLIER_INTERNAL, COMMISSION, SHIPPING
 
   // Relations
   orderId    String?
@@ -1766,6 +1773,7 @@ model Invoice {
   updatedAt DateTime @updatedAt
 
   @@unique([orderId, invoiceType])
+  @@unique([subOrderId, invoiceType])
   @@index([orderId])
   @@index([subOrderId])
   @@index([userId])

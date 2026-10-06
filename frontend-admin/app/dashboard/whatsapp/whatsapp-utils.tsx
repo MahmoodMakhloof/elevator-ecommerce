@@ -9,15 +9,15 @@ export const SESSION_STATUS: Record<
 > = {
   WORKING: {
     label: "متصل",
-    className: "border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300",
+    className: "border-success/30 bg-success-soft text-success",
   },
   SCAN_QR_CODE: {
     label: "في انتظار مسح الكود",
-    className: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
+    className: "border-warning/30 bg-warning-soft text-warning-text",
   },
   STARTING: {
     label: "جارٍ التشغيل",
-    className: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300",
+    className: "border-info/30 bg-info-soft text-info",
   },
   STOPPED: {
     label: "غير مربوط",
@@ -25,7 +25,7 @@ export const SESSION_STATUS: Record<
   },
   FAILED: {
     label: "فشل الاتصال",
-    className: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
+    className: "border-destructive/30 bg-destructive-soft text-destructive",
   },
   UNKNOWN: {
     label: "حالة غير معروفة",

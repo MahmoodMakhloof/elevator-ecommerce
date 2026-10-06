@@ -6,7 +6,7 @@ import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
-import { ChatWidget } from "@/components/chat/ChatWidget";
+import { LazyChatWidget } from "@/components/chat/LazyChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SiteChrome } from "@/components/layout/SiteChrome";
@@ -157,7 +157,7 @@ export default async function RootLayout({
           <Toaster position="top-right" richColors />
           {/* Floating buttons would sit on the studio's canvas and inspector. */}
           <SiteChrome>
-            <ChatWidget />
+            <LazyChatWidget />
             <WhatsAppButton />
           </SiteChrome>
         </AppProvider>

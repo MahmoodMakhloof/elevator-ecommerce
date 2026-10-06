@@ -16,8 +16,9 @@ import type { TransferChoice } from "./types";
 
 /**
  * Order summary + review (step 4). Every figure is computed by the checkout
- * page and passed in unchanged. The line list collapses on phones; the
- * electric submit shows from md up — on phones the same form submit lives in
+ * page and passed in unchanged. The total is products only — shipping is
+ * set later on a separate SHIPPING invoice paid on delivery. The line list
+ * collapses on phones; the electric submit shows from md up — on phones the same form submit lives in
  * `CheckoutMobileBar` (one electric CTA per screen).
  */
 export function CheckoutSummary({
@@ -27,7 +28,6 @@ export function CheckoutSummary({
   loyalty,
   tierName,
   estimatedLoyaltyDiscount,
-  shippingEstimate,
   checkoutTotal,
   chosenAmount,
   amounts,
@@ -39,7 +39,6 @@ export function CheckoutSummary({
   loyalty: LoyaltyProfile | null;
   tierName: ReturnType<typeof useLoyaltyTierName>;
   estimatedLoyaltyDiscount: number;
-  shippingEstimate: { cost: number; minCost?: number; maxCost?: number } | null;
   checkoutTotal: number;
   chosenAmount: TransferChoice;
   amounts: { full: number; deposit: number; balance: number };
@@ -156,21 +155,11 @@ export function CheckoutSummary({
                 </dd>
               </div>
             )}
+            {/* Deferred shipping: priced later on its own invoice, paid on delivery */}
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t.cart.shipping}
-                {shippingEstimate && (
-                  <span className="ms-1 text-caption">
-                    ({locale === "ar" ? "تقديري" : "est."})
-                  </span>
-                )}
-              </dt>
-              <dd className="text-end tabular-nums">
-                {shippingEstimate
-                  ? (shippingEstimate.minCost != null && shippingEstimate.maxCost != null ? `${formatCurrency(shippingEstimate.minCost)} – ${formatCurrency(shippingEstimate.maxCost)}` : formatCurrency(shippingEstimate.cost))
-                  : locale === "ar"
-                  ? "يُحدّد بعد اختيار المحافظة"
-                  : "After governorate"}
+              <dt className="text-muted-foreground">{t.cart.shipping}</dt>
+              <dd className="text-end text-muted-foreground">
+                {t.checkout.shippingLater}
               </dd>
             </div>
           </dl>
@@ -190,10 +179,11 @@ export function CheckoutSummary({
 
           {/* One footnote instead of stacked notices */}
           <p className="mt-3 text-caption leading-relaxed text-muted-foreground">
-            {locale === "ar"
-              ? "غير شامل الضريبة. الشحن يُحسب نهائيًا بعد تجهيز الطلب."
-              : "Excludes tax. Shipping is finalised once the order is prepared."}
+            {locale === "ar" ? "الأسعار شاملة الضريبة." : "Prices include VAT."}
             {estimatedLoyaltyDiscount > 0 && ` ${t.loyalty.finalizedAtOrderNote}`}
+          </p>
+          <p className="mt-2 text-caption leading-relaxed text-muted-foreground">
+            {t.checkout.shippingLaterNote}
           </p>
 
           {/* md+ only — phones submit from CheckoutMobileBar (same form, same guard) */}

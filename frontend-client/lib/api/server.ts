@@ -4,6 +4,17 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || 
   "http://localhost:4422/api/v1";
 
+/** A non-2xx API response; `status` tells "not found" from "API trouble". */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function fetchFromApi<T>(
   path: string, 
   init?: RequestInit,
@@ -25,7 +36,7 @@ export async function fetchFromApi<T>(
 
   const res = await fetch(`${API_BASE}${path}`, fetchOptions);
   if (!res.ok) {
-    throw new Error(`Failed to fetch ${path}: ${res.status}`);
+    throw new ApiError(`Failed to fetch ${path}: ${res.status}`, res.status);
   }
   return res.json();
 }

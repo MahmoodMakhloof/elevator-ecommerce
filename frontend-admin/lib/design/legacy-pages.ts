@@ -1,0 +1,30 @@
+/**
+ * Pages not yet migrated to the admin kit (ADMIN_DESIGN_SYSTEM.md).
+ * The hygiene test exempts them, but every entry must still be "dirty" —
+ * remove a page from this list in the same commit that migrates it.
+ * The heavy workflows at the bottom belong to sub-project 3.
+ */
+export const LEGACY_PAGES: readonly string[] = [
+  // Finance
+  // Accounts
+  // Content
+  // System
+  // Sub-project 3 — heavy workflows
+  "analytics/page.tsx",
+  "orders/[id]/page.tsx",
+  "cabin-orders/[id]/page.tsx",
+  "cabin-catalog/page.tsx",
+  "bom-patterns/new/page.tsx",
+  "bom-patterns/[id]/page.tsx",
+  "bom-patterns/[id]/edit/page.tsx",
+  "projects/[id]/page.tsx",
+  "projects/[id]/offers/page.tsx",
+  "traders/[id]/page.tsx",
+];
+
+/** Redirect-only routes — never scanned. */
+export const REDIRECT_STUBS: readonly string[] = [
+  "settings/company/page.tsx",
+  "settings/system/page.tsx",
+  "shipping-rates/page.tsx",
+];

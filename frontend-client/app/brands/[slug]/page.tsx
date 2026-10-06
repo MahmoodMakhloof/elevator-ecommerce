@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowLeft, ChevronDown, PackageSearch } from "lucide-react";
-import { fetchBrandBySlug, fetchBrandItems, fetchBrands } from "@/lib/catalog/server";
+import { fetchBrandBySlug, fetchBrandItems } from "@/lib/catalog/server";
 import { SITE_URL, brandPath, clampDescription } from "@/lib/seo/site";
 import { MIN_INDEXABLE_PRODUCTS, countryAr } from "@/lib/seo/brand";
 import type { Brand } from "@/lib/types";
@@ -33,9 +33,14 @@ import type { Brand } from "@/lib/types";
  */
 export const revalidate = 300;
 
+/**
+ * Rendered on first request, then cached (ISR), instead of all at build time:
+ * a build that fetched every page in one burst hit API rate limits, and a
+ * page that failed there shipped as a 404. On demand, a failure is a one-off
+ * 500 that the next request retries.
+ */
 export async function generateStaticParams() {
-  const brands = await fetchBrands();
-  return brands.map((b) => ({ slug: b.slug }));
+  return [];
 }
 
 const canonicalFor = (brand: Brand) => `${SITE_URL}${brandPath(brand)}`;
@@ -167,7 +172,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
 
       {items.length > 0 ? (
         <section aria-label={`منتجات ${name}`}>
-          <ProductGrid items={items} priorityCount={4} />
+          <ProductGrid items={items} priorityCount={2} />
         </section>
       ) : (
         <EmptyState

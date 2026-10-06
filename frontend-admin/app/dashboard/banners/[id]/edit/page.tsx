@@ -6,12 +6,12 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ButtonLoading } from "@/components/ui/loading";
 import {
   BANNER_SERVICES,
   BannerEyebrowFields,
@@ -21,8 +21,11 @@ import {
 } from "@/components/banners/BannerHeroFields";
 import { apiClient } from "@/lib/api/client";
 import { Banner } from "@/lib/types";
+import { apiErrorText } from "@/lib/i18n";
+import { fullImageUrl } from "@/lib/content";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Save, Upload, X, Loader2 } from "lucide-react";
+import { Save, Upload, X } from "lucide-react";
+import { ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
 
 const bannerSchema = z.object({
   title: z.string().min(2, "يجب ألا يقل العنوان عن حرفين"),
@@ -54,6 +57,7 @@ export default function EditBannerPage() {
   const id = params.id as string;
   const [banner, setBanner] = useState<Banner | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export default function EditBannerPage() {
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<BannerFormData>({
     resolver: zodResolver(bannerSchema),
   });
@@ -76,10 +80,12 @@ export default function EditBannerPage() {
     if (id) {
       loadBanner();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const loadBanner = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await apiClient.getBanner(id);
       setBanner(data);
@@ -97,23 +103,14 @@ export default function EditBannerPage() {
       // Set image preview if exists
       if (data.image) {
         const imagePath = data.image;
-        const getFullImageUrl = (path: string) => {
-          if (!path) return null;
-          if (path.startsWith("http")) return path;
-          const apiBaseUrl =
-            process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-          return apiBaseUrl.replace("/api/v1", "") + path;
-        };
-        const fullUrl = getFullImageUrl(imagePath);
+        const fullUrl = fullImageUrl(imagePath);
         if (fullUrl) {
           setImagePreview(fullUrl);
           setValue("image", imagePath);
         }
       }
     } catch (error) {
-      console.error("Error loading banner:", error);
-      toast.error("تعذر تحميل البانر");
-      router.push("/dashboard/banners");
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -141,14 +138,7 @@ export default function EditBannerPage() {
     setImageFile(null);
     // Keep existing image if available
     if (banner?.image) {
-      const getFullImageUrl = (path: string) => {
-        if (!path) return null;
-        if (path.startsWith("http")) return path;
-        const apiBaseUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-        return apiBaseUrl.replace("/api/v1", "") + path;
-      };
-      setImagePreview(getFullImageUrl(banner.image) || null);
+      setImagePreview(fullImageUrl(banner.image));
     } else {
       setImagePreview(null);
     }
@@ -168,7 +158,7 @@ export default function EditBannerPage() {
           imageUrl = uploadResult?.url || uploadResult;
         } catch (uploadError) {
           console.error("Failed to upload image:", uploadError);
-          toast.error("تعذر رفع الصورة");
+          toast.error("تعذّر رفع الصورة");
           setUploadingImage(false);
           return;
         } finally {
@@ -189,268 +179,181 @@ export default function EditBannerPage() {
         order: data.order,
         isActive: data.isActive,
       });
-      toast.success("تم تحديث البانر بنجاح");
+      toast.success("تم تحديث البانر");
       router.push("/dashboard/banners");
-    } catch (error: any) {
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        "تعذر تحديث البانر";
-      toast.error(message);
+    } catch (error) {
+      toast.error(`تعذّر تحديث البانر: ${apiErrorText(error)}`);
     } finally {
       setSaving(false);
     }
   };
 
+  const header = (
+    <PageHeader
+      title="تعديل البانر"
+      description={banner ? banner.titleAr || banner.title : "تحديث بيانات البانر"}
+      backHref="/dashboard/banners"
+      backLabel="البانرات"
+    />
+  );
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div>
+        {header}
+        <LoadingState variant="detail" />
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
-          <Link href="/dashboard/banners">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
-            تعديل البانر
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            تحديث بيانات البانر
-          </p>
-        </div>
+  if (loadError || !banner) {
+    return (
+      <div>
+        {header}
+        <ErrorState error={loadError} title="تعذّر تحميل البانر" onRetry={() => void loadBanner()} />
       </div>
+    );
+  }
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+  const busy = saving || uploadingImage || isSubmitting;
+
+  return (
+    <div>
+      {header}
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>بيانات البانر</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <BannerEyebrowFields
-                eyebrow={register("eyebrow")}
-                eyebrowAr={register("eyebrowAr")}
-              />
+          <Section title="بيانات البانر" contentClassName="space-y-4">
+            <BannerEyebrowFields
+              eyebrow={register("eyebrow")}
+              eyebrowAr={register("eyebrowAr")}
+            />
 
+            <div className="space-y-2">
+              <Label htmlFor="title">العنوان *</Label>
+              <Input id="title" {...register("title")} placeholder="عنوان البانر" />
+              {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="titleAr">العنوان (بالعربية)</Label>
+              <Input id="titleAr" dir="rtl" {...register("titleAr")} placeholder="عنوان البانر" />
+              {errors.titleAr && <p className="text-sm text-destructive">{errors.titleAr.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">الوصف</Label>
+              <Textarea id="description" {...register("description")} placeholder="وصف البانر" rows={3} />
+              {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
+              <Textarea id="descriptionAr" dir="rtl" {...register("descriptionAr")} placeholder="وصف البانر" rows={3} />
+              {errors.descriptionAr && <p className="text-sm text-destructive">{errors.descriptionAr.message}</p>}
+            </div>
+
+            <BannerServicesPicker
+              value={services}
+              onChange={(next) => setValue("services", next, { shouldDirty: true })}
+            />
+
+            <div className="space-y-2">
+              <Label htmlFor="link">رابط الوجهة</Label>
+              <Input id="link" type="url" dir="ltr" {...register("link")} placeholder="https://example.com" />
+              {errors.link && <p className="text-sm text-destructive">{errors.link.message}</p>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="title">العنوان *</Label>
-                <Input
-                  id="title"
-                  {...register("title")}
-                  placeholder="عنوان البانر"
-                />
-                {errors.title && (
-                  <p className="text-sm text-destructive">
-                    {errors.title.message}
-                  </p>
-                )}
+                <Label htmlFor="order">ترتيب العرض</Label>
+                <Input id="order" type="number" {...register("order", { valueAsNumber: true })} placeholder="0" min={0} />
+                {errors.order && <p className="text-sm text-destructive">{errors.order.message}</p>}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="titleAr">العنوان (بالعربية)</Label>
-                <Input
-                  id="titleAr"
-                  {...register("titleAr")}
-                  placeholder="عنوان البانر"
-                />
-                {errors.titleAr && (
-                  <p className="text-sm text-destructive">
-                    {errors.titleAr.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">الوصف</Label>
-                <Textarea
-                  id="description"
-                  {...register("description")}
-                  placeholder="وصف البانر"
-                  rows={3}
-                />
-                {errors.description && (
-                  <p className="text-sm text-destructive">
-                    {errors.description.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="descriptionAr">الوصف (بالعربية)</Label>
-                <Textarea
-                  id="descriptionAr"
-                  {...register("descriptionAr")}
-                  placeholder="وصف البانر"
-                  rows={3}
-                />
-                {errors.descriptionAr && (
-                  <p className="text-sm text-destructive">
-                    {errors.descriptionAr.message}
-                  </p>
-                )}
-              </div>
-
-              <BannerServicesPicker
-                value={services}
-                onChange={(next) => setValue("services", next, { shouldDirty: true })}
-              />
-
-              <div className="space-y-2">
-                <Label htmlFor="link">رابط الوجهة</Label>
-                <Input
-                  id="link"
-                  type="url"
-                  {...register("link")}
-                  placeholder="https://example.com"
-                />
-                {errors.link && (
-                  <p className="text-sm text-destructive">
-                    {errors.link.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="order">ترتيب العرض</Label>
-                  <Input
-                    id="order"
-                    type="number"
-                    {...register("order", { valueAsNumber: true })}
-                    placeholder="0"
-                    min={0}
+                <Label>الحالة</Label>
+                <div className="flex items-center gap-2 pt-2">
+                  <Checkbox
+                    id="isActive"
+                    checked={isActive}
+                    onCheckedChange={(checked) => setValue("isActive", checked === true)}
                   />
-                  {errors.order && (
-                    <p className="text-sm text-destructive">
-                      {errors.order.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label>الحالة</Label>
-                  <div className="flex items-center space-x-2 pt-2">
-                    <Checkbox
-                      id="isActive"
-                      checked={isActive}
-                      onCheckedChange={(checked) =>
-                        setValue("isActive", checked === true)
-                      }
-                    />
-                    <Label
-                      htmlFor="isActive"
-                      className="font-normal cursor-pointer"
-                    >
-                      نشط
-                    </Label>
-                  </div>
+                  <Label htmlFor="isActive" className="cursor-pointer font-normal">
+                    نشط
+                  </Label>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </Section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>صورة البانر</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="image">الصورة *</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="image"
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp"
-                    onChange={handleImageChange}
-                    className="cursor-pointer"
-                  />
-                  {imageFile && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={removeImage}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                {errors.image && (
-                  <p className="text-sm text-destructive">
-                    {errors.image.message}
-                  </p>
+          <Section title="صورة البانر" contentClassName="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="image">الصورة *</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="image"
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  onChange={handleImageChange}
+                  className="cursor-pointer"
+                />
+                {imageFile && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={removeImage}
+                    aria-label="التراجع عن الصورة الجديدة"
+                    title="التراجع عن الصورة الجديدة"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
                 )}
               </div>
+              <p className="text-xs text-muted-foreground">
+                اترك الحقل فارغًا للإبقاء على الصورة الحالية. JPG أو PNG أو WebP، بحد أقصى 5 ميجابايت
+              </p>
+              {errors.image && <p className="text-sm text-destructive">{errors.image.message}</p>}
+            </div>
 
-              {imagePreview && (
-                <div className="relative w-full h-64 rounded-lg overflow-hidden border-2 border-border">
-                  <img
-                    src={imagePreview}
-                    alt="معاينة"
-                    className="w-full h-full object-cover"
-                  />
+            {imagePreview && (
+              <div className="relative h-64 w-full overflow-hidden rounded-md border border-border">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imagePreview} alt="معاينة" className="h-full w-full object-cover" />
+              </div>
+            )}
+
+            {!imagePreview && (
+              <div className="flex h-64 w-full items-center justify-center rounded-md border-2 border-dashed border-border bg-muted/50">
+                <div className="text-center">
+                  <Upload className="mx-auto mb-2 size-10 text-muted-foreground" aria-hidden="true" />
+                  <p className="text-sm text-muted-foreground">لم يتم اختيار صورة</p>
                 </div>
-              )}
+              </div>
+            )}
 
-              {!imagePreview && (
-                <div className="flex items-center justify-center w-full h-64 rounded-lg border-2 border-dashed border-border bg-muted/50">
-                  <div className="text-center">
-                    <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">
-                      لم يتم اختيار صورة
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <input
-                type="hidden"
-                {...register("image")}
-                value={banner?.image || ""}
-              />
-            </CardContent>
-          </Card>
+            <input type="hidden" {...register("image")} value={banner?.image || ""} />
+          </Section>
         </div>
 
-        <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>معاينة البانر</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BannerHeroPreview
-              image={imagePreview}
-              eyebrow={watch("eyebrowAr") || watch("eyebrow")}
-              title={watch("titleAr") || watch("title")}
-              description={watch("descriptionAr") || watch("description")}
-              services={services}
-            />
-          </CardContent>
-        </Card>
+        <Section title="معاينة البانر" description="تقريب لشكل الشريحة في الصفحة الرئيسية للمتجر">
+          <BannerHeroPreview
+            image={imagePreview}
+            eyebrow={watch("eyebrowAr") || watch("eyebrow")}
+            title={watch("titleAr") || watch("title")}
+            description={watch("descriptionAr") || watch("description")}
+            services={services}
+          />
+        </Section>
 
-        <div className="flex items-center justify-end gap-4 mt-6">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Button type="button" variant="outline" asChild>
             <Link href="/dashboard/banners">إلغاء</Link>
           </Button>
-          <Button type="submit" disabled={saving || uploadingImage}>
-            {saving || uploadingImage ? (
-              <>
-                <Save className="h-4 w-4 me-2 animate-spin" />
-                {uploadingImage ? "جارٍ الرفع..." : "جارٍ الحفظ..."}
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4 me-2" />
-                تحديث البانر
-              </>
-            )}
+          <Button type="submit" disabled={busy}>
+            {busy ? <ButtonLoading /> : <Save aria-hidden="true" />}
+            {busy ? (uploadingImage ? "جارٍ رفع الصورة..." : "جارٍ الحفظ...") : "حفظ التغييرات"}
           </Button>
         </div>
       </form>
