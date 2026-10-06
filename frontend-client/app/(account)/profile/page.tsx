@@ -222,6 +222,7 @@ export default function ProfilePage() {
                   name="email"
                   value={formData.email}
                   disabled
+                  dir="ltr"
                   className="bg-muted/40"
                 />
                 <p className="text-caption text-muted-foreground">
