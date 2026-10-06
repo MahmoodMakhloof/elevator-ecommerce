@@ -2,50 +2,72 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ArrowUp } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
-import styles from "./auth-experience.module.css";
+import { BusinessShowcase } from "./business-showcase";
 
-export function AuthExperience({ children, mode }: { children: ReactNode; mode: "login" | "register" }) {
+/**
+ * Shared frame for the auth screens.
+ * Phones: the form alone. lg+: form + the navy brand panel side by side.
+ */
+export function AuthExperience({
+  children,
+  mode,
+  back,
+}: {
+  children: ReactNode;
+  mode: "login" | "register" | "recover";
+  /** Where the top back link goes; defaults to the home page. */
+  back?: { href: string; label: string };
+}) {
   const { locale } = useI18n();
-  const L = (ar: string, en: string) => locale === "ar" ? ar : en;
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+
+  const eyebrow =
+    mode === "login"
+      ? L("حساب مونترا", "Montra account")
+      : mode === "register"
+        ? L("انضم إلى مونترا", "Join Montra")
+        : L("استعادة الحساب", "Account recovery");
 
   return (
-    <div className={styles.experience}>
-      <section className={styles.showcase} aria-label={L("مونترا للمصاعد", "Montra elevators")}>
-        <div className={styles.topline}>
-          <span>{L("متخصصون في المصاعد", "THE ELEVATOR SPECIALISTS")}</span>
+    <div className="grid w-full bg-background lg:min-h-[calc(100dvh-6.5rem)] lg:grid-cols-2">
+      <BusinessShowcase />
+
+      <section className="flex flex-col px-4 pb-6 pt-3 sm:px-6 lg:px-12 lg:py-8 xl:px-16">
+        <div className="flex items-center justify-between gap-4">
+          <Button variant="ghost" size="lg" asChild className="-ms-3 px-3 text-muted-foreground hover:text-foreground">
+            <Link href={back?.href ?? "/"}>
+              <ArrowRight aria-hidden className="ltr:rotate-180" />
+              {back?.label ?? L("العودة للرئيسية", "Back to home")}
+            </Link>
+          </Button>
+          <span className="hidden text-caption font-semibold uppercase tracking-widest text-muted-foreground sm:inline">
+            {eyebrow}
+          </span>
         </div>
-        <div className={styles.headline}>
-          <p>{L("منصة واحدة لقطاع كامل", "ONE PLATFORM. AN ENTIRE INDUSTRY.")}</p>
-          <h2>{L("كل ما تحتاجه", "Everything you need")}<br />{L("لأعمال المصاعد.", "to keep moving.")}</h2>
+
+        <div className="mx-auto w-full max-w-md py-6 sm:py-10 lg:my-auto lg:py-12">
+          {children}
         </div>
-        <div className={styles.architecture} dir="ltr" aria-hidden="true">
-          <span className={styles.floor}>01</span>
-          <div className={styles.elevator}>
-            <div className={styles.display}><ArrowUp size={11} /><span>01</span></div>
-            <div className={styles.frame}>
-              <div className={styles.doors}><div /><div /></div>
-            </div>
-          </div>
-          <div className={styles.callPanel}><ArrowUp size={9} /><span /></div>
-          <div className={styles.ground} />
-        </div>
-        <div className={styles.caption}>
-          <p>{L("من القطعة إلى المشروع.", "From a single part to a complete project.")}</p>
-          <span>{L("تواصل مع الموردين، قارن المنتجات، وتابع طلباتك من مكان واحد.", "Connect with suppliers, compare products, and manage your orders in one place.")}</span>
-        </div>
-        <div className={styles.bottomline}><span>{L("قطع غيار المصاعد · تجهيزات · مشاريع", "PARTS · EQUIPMENT · PROJECTS")}</span><span>{L("مصر", "EGYPT")}</span></div>
-      </section>
-      <section className={styles.formPanel}>
-        <div className={styles.formNav}>
-          <Link href="/">{L("العودة إلى المتجر", "Back to marketplace")} <ArrowUpRight size={15} /></Link>
-          <span>{mode === "login" ? L("حساب مونترا", "MONTRA ACCOUNT") : L("انضم إلى مونترا", "JOIN MONTRA")}</span>
-        </div>
-        <div className={styles.formBody}>{children}</div>
-        <div className={styles.legal}>
+
+        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-4 border-t border-border pt-2 text-caption text-muted-foreground lg:mx-0 lg:max-w-none">
           <span>© {new Date().getFullYear()} Montra</span>
-          <div><Link href="/privacy">{L("الخصوصية", "Privacy")}</Link><Link href="/terms">{L("الشروط والأحكام", "Terms")}</Link></div>
+          <div className="flex gap-1">
+            <Link
+              href="/privacy"
+              className="inline-flex min-h-11 items-center rounded px-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {L("الخصوصية", "Privacy")}
+            </Link>
+            <Link
+              href="/terms"
+              className="inline-flex min-h-11 items-center rounded px-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {L("الشروط والأحكام", "Terms")}
+            </Link>
+          </div>
         </div>
       </section>
     </div>

@@ -2,7 +2,6 @@
   "app/services/book/BookServiceContent.tsx": 1,
   "app/studio/shared/[token]/SharedDesignClient.tsx": 1,
   "components/NotificationAlerts.tsx": 1,
-  "components/auth/business-showcase.tsx": 2,
   "components/brand/MontraLogo.tsx": 2,
   "components/brand/montra-glyphs.ts": 2,
   "components/chat/ChatWidget.tsx": 1,

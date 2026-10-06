@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthExperience } from "@/components/auth/auth-experience";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
@@ -120,37 +121,38 @@ export default function LoginPage() {
   return (
     <AuthExperience mode="login">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">
-          {t.auth.login.title}
-        </h1>
-        <p className="text-muted-foreground">{t.auth.login.subtitle}</p>
+        <h1 className="text-h1 text-foreground">{t.auth.login.title}</h1>
+        <p className="text-body text-muted-foreground">{t.auth.login.subtitle}</p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
         {error && (
           <motion.div
-            role="alert"
             initial={{ opacity: 0, y: reduceMotion ? 0 : -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
           >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>{error}</span>
+            <Alert variant="destructive">
+              <AlertCircle className="size-4" aria-hidden />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           </motion.div>
         )}
 
         <div className="space-y-2">
           <Label htmlFor="email">{t.auth.login.email}</Label>
-          <div className="relative">
+          <div className="relative" dir="ltr">
             <Input
               id="email"
               type="email"
+              inputMode="email"
               autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               autoFocus
               placeholder={t.auth.login.emailPlaceholder}
               aria-invalid={!!errors.email}
               aria-describedby={errors.email ? "email-error" : undefined}
-              className="pe-10"
+              className="h-12 pe-10 text-start md:text-base rtl:placeholder:text-end"
               {...register("email")}
             />
             {emailLooksValid && (
@@ -161,21 +163,18 @@ export default function LoginPage() {
             )}
           </div>
           {errors.email && (
-            <p
-              id="email-error"
-              className="text-xs font-medium text-destructive"
-            >
+            <p id="email-error" role="alert" className="text-small font-medium text-destructive">
               {t.auth.login.invalidEmail}
             </p>
           )}
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <Label htmlFor="password">{t.auth.login.password}</Label>
             <Link
               href="/forgot-password"
-              className="rounded text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-me-2 inline-flex min-h-11 items-center rounded px-2 text-small font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t.auth.login.forgotPassword}
             </Link>
@@ -185,12 +184,16 @@ export default function LoginPage() {
               id="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder={t.auth.login.passwordPlaceholder}
               aria-invalid={!!errors.password}
               aria-describedby={
-                errors.password ? "password-error" : undefined
+                [errors.password ? "password-error" : null, capsLock ? "password-capslock" : null]
+                  .filter(Boolean)
+                  .join(" ") || undefined
               }
-              className="pe-10"
+              className="h-12 pe-12 md:text-base"
               onKeyUp={trackCapsLock}
               onKeyDown={trackCapsLock}
               {...passwordField}
@@ -199,40 +202,41 @@ export default function LoginPage() {
                 passwordField.onBlur(e);
               }}
             />
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={
                 showPassword
                   ? L("إخفاء كلمة المرور", "Hide password")
                   : L("إظهار كلمة المرور", "Show password")
               }
-              className="absolute top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring end-2"
+              aria-pressed={showPassword}
+              aria-controls="password"
+              className="absolute end-0.5 top-1/2 size-11 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground active:-translate-y-1/2"
             >
-              {showPassword ? (
-                <EyeOff className="size-4" />
-              ) : (
-                <Eye className="size-4" />
-              )}
-            </button>
+              {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            </Button>
           </div>
           {capsLock && (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-warning">
-              <AlertCircle className="size-3.5" />
+            <p
+              id="password-capslock"
+              role="status"
+              className="flex items-center gap-1.5 text-small font-medium text-warning"
+            >
+              <AlertCircle className="size-4" aria-hidden />
               {L("مفتاح Caps Lock مفعّل", "Caps Lock is on")}
             </p>
           )}
           {errors.password && (
-            <p
-              id="password-error"
-              className="text-xs font-medium text-destructive"
-            >
+            <p id="password-error" role="alert" className="text-small font-medium text-destructive">
               {t.auth.login.passwordRequired}
             </p>
           )}
         </div>
 
-        <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-muted-foreground">
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-small text-muted-foreground">
           <Checkbox
             checked={rememberEmail}
             onCheckedChange={(v) => setRememberEmail(v === true)}
@@ -243,37 +247,40 @@ export default function LoginPage() {
         <Button
           type="submit"
           variant="electric"
-          size="lg"
+          size="xl"
           className="group w-full"
           disabled={isSubmitting}
           aria-busy={isSubmitting}
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="size-4 animate-spin" />
+              <Loader2 className="animate-spin" aria-hidden />
               {t.auth.login.loggingIn}
             </>
           ) : (
             <>
               {t.auth.login.loginBtn}
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+              <ArrowRight
+                aria-hidden
+                className="transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+              />
             </>
           )}
         </Button>
       </form>
 
-      <div className="mt-8 flex items-center gap-3 text-xs text-muted-foreground">
+      <div className="mt-8 flex items-center gap-3 text-caption text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
-        <ShieldCheck className="size-3.5 text-success" />
+        <ShieldCheck className="size-4 text-success" aria-hidden />
         <span>{L("اتصال آمن ومشفّر", "Secure encrypted connection")}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-4 text-center text-small text-muted-foreground">
         {t.auth.login.noAccount}{" "}
         <Link
           href={redirectParam ? `/register?redirect=${encodeURIComponent(redirectParam)}` : "/register"}
-          className="rounded font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center rounded px-1 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t.auth.login.signUp}
         </Link>

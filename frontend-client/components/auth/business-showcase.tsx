@@ -2,67 +2,57 @@
 
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { CheckCircle2, ShieldCheck, Truck } from "lucide-react";
+import { TrustRow } from "@/components/ui/trust-row";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 /**
- * The brand side of the sign-in screen.
+ * The brand side of the auth screens (desktop only — phones get the form alone).
  *
- * Signature: a hairline blueprint of a hoistway. The parts Montra supplies are
- * marked on the drawing, and the marker walks the assembly one component at a
- * time so a procurement engineer sees the coverage rather than reading a claim.
+ * Signature: a hairline blueprint of a hoistway. Each of Montra's services is
+ * pinned to the part of the shaft it lives in, and the marker walks through
+ * them one at a time so the visitor sees the whole company, not one product.
  */
 
-type Part = {
+type Service = {
   /** hotspot position in the SVG viewBox */
   x: number;
   y: number;
-  /** which side the legend reads from — keeps the callout off the drawing */
   name: string;
-  spec: string;
+  detail: string;
 };
 
-const CYCLE = 2600; // ms per component
+const CYCLE = 2600; // ms per service
 
-function useParts(): Part[] {
+function useServices(): Service[] {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   return [
     {
-      x: 130,
-      y: 40,
-      name: L("ماكينة الجر والسِيَر", "Traction machine & sheave"),
-      spec: L("جيرليس وبجير · 320–1600 كجم", "Gearless and geared · 320–1600 kg"),
-    },
-    {
-      x: 239,
-      y: 50,
-      name: L("لوحات التحكم والإنفرتر", "Controllers & inverter drives"),
-      spec: L("لوحات كاملة وكروت بديلة", "Complete panels and board-level spares"),
-    },
-    {
-      x: 130,
-      y: 152,
-      name: L("مشغّلات الأبواب والأقفال", "Door operators & locks"),
-      spec: L("فيرماتور، سيلكوم، أوتوماتيك ونصف", "Fermator, Selcom, automatic and semi"),
-    },
-    {
-      x: 187,
-      y: 118,
-      name: L("أجهزة الأمان والثقل الموازن", "Safety gears & counterweight"),
-      spec: L("قواعد أمان، جفرنر، مصدات", "Safety gear, governor, buffers"),
-    },
-    {
       x: 72,
       y: 300,
-      name: L("قضبان التوجيه والأحذية", "Guide rails & shoes"),
-      spec: L("T-profile، أحذية انزلاق وبكرات", "T-profile, sliding shoes and rollers"),
+      name: L("تركيب مصاعد جديدة", "New elevator installation"),
+      detail: L("من المعاينة للتشغيل بضمان مكتوب", "Survey to handover, with a written warranty"),
+    },
+    {
+      x: 130,
+      y: 40,
+      name: L("صيانة وعقود شهرية", "Repairs & monthly maintenance"),
+      detail: L("فني يوصلك بسرعة، أو عقد يريّحك طول السنة", "A technician on call, or a contract that covers the year"),
     },
     {
       x: 152,
       y: 212,
-      name: L("أزرار الكبينة والتشطيبات", "Car fixtures & cabin finishes"),
-      spec: L("لوحات أوامر، شاشات، ستانلس", "COP/LOP, displays, stainless panels"),
+      name: L("استوديو الكبائن", "Cabin Studio"),
+      detail: L("صمّم كابينتك وشوف السعر قبل ما تطلب", "Design your cabin and see the price before you order"),
+    },
+    {
+      x: 239,
+      y: 50,
+      name: L("قطع غيار أصلية", "Genuine spare parts"),
+      detail: L("مطابقة بالموديل ورقم القطعة، بسعر معلن", "Matched by model and part number, at a stated price"),
     },
   ];
 }
@@ -70,11 +60,11 @@ function useParts(): Part[] {
 /* ── The drawing ───────────────────────────────────────────────────────── */
 
 function HoistwayBlueprint({
-  parts,
+  services,
   active,
   reduceMotion,
 }: {
-  parts: Part[];
+  services: Service[];
   active: number;
   reduceMotion: boolean | null;
 }) {
@@ -83,9 +73,8 @@ function HoistwayBlueprint({
   return (
     <svg
       viewBox="0 0 280 430"
-      role="img"
-      aria-label="Elevator hoistway schematic"
-      className="h-full w-full text-ink-foreground"
+      aria-hidden="true"
+      className="h-full w-full text-navy-foreground"
       fill="none"
       strokeWidth="1"
       vectorEffect="non-scaling-stroke"
@@ -141,28 +130,28 @@ function HoistwayBlueprint({
       />
 
       {/* markers */}
-      {parts.map((p, i) => {
+      {services.map((s, i) => {
         const isActive = i === active;
         return (
-          <g key={p.name}>
+          <g key={s.name}>
             {isActive && !reduceMotion && (
               <motion.circle
-                cx={p.x}
-                cy={p.y}
+                cx={s.x}
+                cy={s.y}
                 r="4"
-                className="fill-electric"
+                className="fill-primary"
                 initial={{ r: 4, opacity: 0.5 }}
                 animate={{ r: 20, opacity: 0 }}
                 transition={{ duration: 1.8, repeat: Infinity }}
               />
             )}
             <circle
-              cx={p.x}
-              cy={p.y}
+              cx={s.x}
+              cy={s.y}
               r="4.5"
               className={
                 isActive
-                  ? "fill-electric stroke-electric"
+                  ? "fill-primary stroke-primary"
                   : "fill-none stroke-current opacity-30"
               }
             />
@@ -175,77 +164,75 @@ function HoistwayBlueprint({
 
 /* ── Desktop brand panel ───────────────────────────────────────────────── */
 
-export function BusinessShowcase() {
+export function BusinessShowcase({ className }: { className?: string }) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const reduceMotion = useReducedMotion();
-  const parts = useParts();
+  const services = useServices();
   const [active, setActive] = useState(0);
 
   useEffect(() => {
     if (reduceMotion) return;
-    const id = setInterval(() => setActive((i) => (i + 1) % parts.length), CYCLE);
+    const id = setInterval(() => setActive((i) => (i + 1) % services.length), CYCLE);
     return () => clearInterval(id);
-  }, [reduceMotion, parts.length]);
-
-  const assurances = [
-    L("مطابقة بالموديل ورقم القطعة", "Matched by model and part number"),
-    L("فحص قبل الشحن وتوثيق بالصور", "Inspected and photo-documented before shipping"),
-    L("فاتورة ضريبية وضمان استبدال", "Tax invoice and replacement warranty"),
-  ];
+  }, [reduceMotion, services.length]);
 
   return (
-    <div className="relative hidden overflow-hidden border-e border-border bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-center lg:gap-8 lg:px-12 lg:py-10 xl:px-14">
-      <div className="bg-engineered-grid pointer-events-none absolute inset-0" />
-      <div
-        className="pointer-events-none absolute -top-32 size-[30rem] rounded-full bg-electric/15 blur-3xl ltr:-right-32 rtl:-left-32"
-        aria-hidden
-      />
+    <section
+      aria-label={L("مونترا للمصاعد", "Montra Elevators")}
+      className={cn(
+        "relative hidden overflow-hidden bg-navy text-navy-foreground lg:flex lg:flex-col lg:justify-center lg:gap-10 lg:px-12 lg:py-12 xl:px-16",
+        className,
+      )}
+    >
+      <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
 
-      <div className="relative mx-auto w-full max-w-[36rem] space-y-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric">
-          {L("توريد قطع غيار المصاعد", "Elevator parts supply")}
+      <div className="relative mx-auto w-full max-w-xl space-y-3">
+        <p className="text-caption font-semibold uppercase tracking-widest text-navy-foreground/75">
+          {L("مونترا للمصاعد", "Montra Elevators")}
         </p>
-        <h2 className="text-[1.75rem] font-bold leading-[1.2] tracking-tight xl:text-[2.1rem]">
+        <h2 className="text-h2 font-bold text-navy-foreground">
           {L(
-            "من ماكينة الجر إلى أزرار الكبينة.",
-            "From the traction machine to the car buttons.",
+            "كل ما يحتاجه مصعدك، في مكان واحد.",
+            "Everything your elevator needs, in one place.",
           )}
         </h2>
-        <p className="text-sm leading-relaxed text-ink-foreground/70">
+        <p className="text-small text-navy-foreground/75">
           {L(
-            "منترا تجمع موردي قطع الغيار المعتمدين في مكان واحد، فتصل شركات الصيانة والمقاولين إلى القطعة الصحيحة بسعر معلن ومهلة توريد واضحة.",
-            "Montra brings vetted parts suppliers into one place, so maintenance companies and contractors reach the right component at a stated price with a clear lead time.",
+            "من تركيب المصعد الجديد للصيانة الدورية وتصميم الكابينة وقطع الغيار — حساب واحد تتابع منه كل طلباتك ومشاريعك.",
+            "From a new installation to routine maintenance, cabin design and spare parts — one account to follow every order and project.",
           )}
         </p>
       </div>
 
-      {/* Blueprint + the component the marker is on */}
-      <div className="relative mx-auto grid w-full max-w-[36rem] grid-cols-[minmax(0,200px)_1fr] items-center gap-8">
-        <div className="h-[290px] xl:h-[330px]">
+      {/* Blueprint + the service the marker is on */}
+      <div className="relative mx-auto grid w-full max-w-xl grid-cols-[minmax(0,180px)_1fr] items-center gap-8 xl:grid-cols-[minmax(0,210px)_1fr]">
+        <div className="h-72 xl:h-80">
           <HoistwayBlueprint
-            parts={parts}
+            services={services}
             active={active}
             reduceMotion={reduceMotion}
           />
         </div>
 
-        <ul className="border-s border-ink-foreground/12">
-          {parts.map((p, i) => {
+        <ul className="border-s border-navy-foreground/15">
+          {services.map((s, i) => {
             const isActive = reduceMotion || i === active;
             return (
               <li
-                key={p.name}
-                className={`relative -ms-px border-s-2 py-2 ps-4 transition-colors duration-500 ${
-                  isActive ? "border-electric" : "border-transparent"
-                }`}
+                key={s.name}
+                className={cn(
+                  "relative -ms-px border-s-2 py-2.5 ps-4 transition-colors duration-500",
+                  isActive ? "border-primary" : "border-transparent",
+                )}
               >
                 <p
-                  className={`text-sm font-semibold leading-snug transition-colors duration-500 ${
-                    isActive ? "text-ink-foreground" : "text-ink-foreground/45"
-                  }`}
+                  className={cn(
+                    "text-small font-semibold transition-colors duration-500",
+                    isActive ? "text-navy-foreground" : "text-navy-foreground/60",
+                  )}
                 >
-                  {p.name}
+                  {s.name}
                 </p>
                 <motion.div
                   className="overflow-hidden"
@@ -256,8 +243,8 @@ export function BusinessShowcase() {
                   }}
                   transition={{ duration: 0.35, ease: "easeOut" }}
                 >
-                  <span className="block pt-0.5 text-xs leading-snug text-ink-foreground/60">
-                    {p.spec}
+                  <span className="block pt-0.5 text-caption text-navy-foreground/75">
+                    {s.detail}
                   </span>
                 </motion.div>
               </li>
@@ -266,71 +253,15 @@ export function BusinessShowcase() {
         </ul>
       </div>
 
-      <ul className="relative mx-auto flex w-full max-w-[36rem] flex-wrap gap-x-6 gap-y-2 border-t border-ink-foreground/10 pt-5 text-xs text-ink-foreground/65">
-        {assurances.map((a) => (
-          <li key={a} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className="size-1.5 rounded-full bg-electric/70"
-            />
-            {a}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/* ── Mobile summary, shown under the form ──────────────────────────────── */
-
-export function BusinessSummaryMobile() {
-  const { locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const reduceMotion = useReducedMotion();
-  const parts = useParts();
-
-  return (
-    <section className="mt-10 lg:hidden">
-      <div className="rounded-lg border border-border bg-ink p-6 text-ink-foreground">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric">
-          {L("توريد قطع غيار المصاعد", "Elevator parts supply")}
-        </p>
-        <h2 className="mt-2 text-xl font-bold leading-snug tracking-tight">
-          {L(
-            "من ماكينة الجر إلى أزرار الكبينة.",
-            "From the traction machine to the car buttons.",
-          )}
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink-foreground/70">
-          {L(
-            "موردون معتمدون في مكان واحد، بسعر معلن ومهلة توريد واضحة.",
-            "Vetted suppliers in one place, at a stated price with a clear lead time.",
-          )}
-        </p>
-
-        <ul className="mt-5 space-y-2.5">
-          {parts.map((p, i) => (
-            <motion.li
-              key={p.name}
-              className="flex items-start gap-2.5"
-              initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: reduceMotion ? 0 : i * 0.06 }}
-            >
-              <span
-                aria-hidden
-                className="mt-1.5 size-1.5 shrink-0 rounded-full bg-electric"
-              />
-              <div>
-                <p className="text-sm font-semibold leading-snug">{p.name}</p>
-                <p className="text-xs leading-snug text-ink-foreground/60">
-                  {p.spec}
-                </p>
-              </div>
-            </motion.li>
-          ))}
-        </ul>
-      </div>
+      <TrustRow
+        tone="onNavy"
+        className="relative mx-auto w-full max-w-xl border-t border-navy-foreground/15 pt-5"
+        items={[
+          { icon: ShieldCheck, label: L("ضمان مكتوب", "Written warranty") },
+          { icon: Truck, label: L("توصيل لكل المحافظات", "Delivery to every governorate") },
+          { icon: CheckCircle2, label: L("قطع أصلية", "Genuine parts") },
+        ]}
+      />
     </section>
   );
 }
