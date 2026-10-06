@@ -497,8 +497,8 @@ export default function ReturnDetailsPage() {
               ) : (
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {locale === "ar"
-                    ? "لسه المبلغ مترجعش. بعد ما المورد يستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول — أو تحويل بنكي/إنستاباي لو الإدارة اختارت كده — وهيظهر هنا المبلغ وطريقة الرد ورقم العملية."
-                    : "No money has been returned yet. Once the supplier receives the item and an admin approves it, the amount is credited to your Montra wallet straight away — or sent by bank transfer / InstaPay if an admin chooses that — and the amount, method and reference will appear here."}
+                    ? "لسه المبلغ مترجعش. بعد ما نستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول — أو تحويل بنكي/إنستاباي لو الإدارة اختارت كده — وهيظهر هنا المبلغ وطريقة الرد ورقم العملية."
+                    : "No money has been returned yet. Once we receive the item and an admin approves it, the amount is credited to your Montra wallet straight away — or sent by bank transfer / InstaPay if an admin chooses that — and the amount, method and reference will appear here."}
                 </p>
               )}
               {returnRequest.refundMethod === "WALLET" && returnRequest.refundedAt && (

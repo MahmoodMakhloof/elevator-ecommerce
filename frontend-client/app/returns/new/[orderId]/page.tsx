@@ -73,8 +73,8 @@ function friendlyError(error: any, locale: string): string {
     return ar("لازم تحدد كمية الصنف البديل.", "A replacement quantity is required.");
   if (/no subOrders|not associated with any SubOrder/i.test(message))
     return ar(
-      "مش قادرين نحدد المورد المسؤول عن الصنف ده. كلّم خدمة العملاء من فضلك.",
-      "We couldn't identify the supplier for this item. Please contact support."
+      "مش قادرين نحدد مصدر القطعة دي حاليًا — تواصل معانا وهنحلها.",
+      "We can't process this item right now — contact us and we'll sort it out."
     );
   if (/Replacement item .* not found|not available/i.test(message))
     return ar("الصنف البديل اللي اخترته مش متاح دلوقتي.", "The replacement you picked is not available.");
@@ -350,8 +350,8 @@ export default function CreateReturnPage() {
                   icon={<Wallet className="size-5" />}
                   title={L("استرداد فلوسي", "Get my money back")}
                   body={L(
-                    "ترجّع الصنف وتاخد قيمته. بعد ما المورد يستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول وتقدر تستخدمه في أي طلب. لو حبيت تحويل بنكي أو إنستاباي بدل الرصيد، الإدارة تقدر تعمله ويظهر رقم التحويل في صفحة المرتجع.",
-                    "You send the item back and get its value. Once the supplier receives it and an admin approves, the amount is credited to your Montra wallet straight away and you can spend it on any order. If you'd rather have a bank or InstaPay transfer, an admin can do that instead and the transfer reference shows on the return page."
+                    "ترجّع الصنف وتاخد قيمته. بعد ما نستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول وتقدر تستخدمه في أي طلب. لو حبيت تحويل بنكي أو إنستاباي بدل الرصيد، الإدارة تقدر تعمله ويظهر رقم التحويل في صفحة المرتجع.",
+                    "You send the item back and get its value. Once we receive it and an admin approves, the amount is credited to your Montra wallet straight away and you can spend it on any order. If you'd rather have a bank or InstaPay transfer, an admin can do that instead and the transfer reference shows on the return page."
                   )}
                   testId="return-kind-refund"
                 />
@@ -361,8 +361,8 @@ export default function CreateReturnPage() {
                   icon={<Repeat className="size-5" />}
                   title={L("استبدال بصنف تاني", "Exchange for another item")}
                   body={L(
-                    "ترجّع الصنف والمورد يبعتلك البديل اللي تختاره. مفيش فلوس بترجع في الحالة دي — الطلب بيفضل زي ما هو والبديل بيتشحن لك.",
-                    "You send the item back and the supplier ships the replacement you choose. No money is returned here — the order stands and the replacement is delivered."
+                    "ترجّع الصنف ويوصلك البديل اللي تختاره. مفيش فلوس بترجع في الحالة دي — الطلب بيفضل زي ما هو والبديل بيتشحن لك.",
+                    "You send the item back and the replacement you choose is shipped to you. No money is returned here — the order stands and the replacement is delivered."
                   )}
                   testId="return-kind-exchange"
                 />
@@ -589,12 +589,12 @@ export default function CreateReturnPage() {
               <span>
                 {returnKind === "REFUND_ONLY"
                   ? L(
-                      "المورد بيراجع الطلب ويستلم المرتجع، وبعدها الإدارة بتعتمد رد المبلغ. هتلاقي المبلغ وطريقة الرد في صفحة المرتجع.",
-                      "The supplier reviews the request and receives the item, then an admin approves the refund. The amount and method appear on the return page."
+                      "بنراجع الطلب ونستلم المرتجع، وبعدها الإدارة بتعتمد رد المبلغ. هتلاقي المبلغ وطريقة الرد في صفحة المرتجع.",
+                      "We review the request and receive the item, then an admin approves the refund. The amount and method appear on the return page."
                     )
                   : L(
-                      "المورد بيراجع طلبك ويبعتلك البديل، وهيتم إعلامك بكل خطوة.",
-                      "The supplier reviews your request and ships the replacement; you'll be notified at every step."
+                      "بنراجع طلبك ونبعتلك البديل، وهيتم إعلامك بكل خطوة.",
+                      "We review your request and send you the replacement; you'll be notified at every step."
                     )}
               </span>
             </div>
