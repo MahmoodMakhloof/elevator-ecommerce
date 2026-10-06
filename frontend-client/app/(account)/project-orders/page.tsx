@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { Project } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -126,9 +126,10 @@ export default function ProjectOrdersPage() {
                           <p className="line-clamp-2 text-body font-semibold text-foreground">
                             {project.name}
                           </p>
-                          <Badge variant="success">
-                            {t.projects.status.ordered}
-                          </Badge>
+                          <StatusBadge
+                            status={project.status}
+                            label={t.projects.status.ordered}
+                          />
                         </div>
                         <p className="text-small text-muted-foreground">
                           {formatDate(project.updatedAt, locale)}

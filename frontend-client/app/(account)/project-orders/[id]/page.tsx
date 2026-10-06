@@ -23,6 +23,7 @@ import {
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
 import { formatCurrency } from "@/lib/utils";
+import { orderStatusLabel } from "@/lib/projects/project-meta";
 
 type ProjectOrderItem = {
   id: string;
@@ -149,7 +150,6 @@ export default function ProjectOrderDetailsPage() {
     loadOrder();
   }, [projectId, router, toast, t, locale, reloadKey]);
 
-
   if (loading) {
     return (
       <PageContainer>
@@ -221,7 +221,11 @@ export default function ProjectOrderDetailsPage() {
               )}
             </span>
             {!isMultiple && (
-              <StatusBadge status={order.status} className="align-middle" />
+              <StatusBadge
+                status={order.status}
+                label={orderStatusLabel(order.status, locale)}
+                className="align-middle"
+              />
             )}
           </span>
         }
@@ -287,7 +291,10 @@ export default function ProjectOrderDetailsPage() {
                   {projectOrder.orderNumber}
                 </span>
               </h2>
-              <StatusBadge status={projectOrder.status} />
+              <StatusBadge
+                status={projectOrder.status}
+                label={orderStatusLabel(projectOrder.status, locale)}
+              />
             </div>
 
             <Card>
