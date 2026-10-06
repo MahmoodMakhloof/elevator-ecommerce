@@ -2,38 +2,22 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "react-hot-toast";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
-import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
+import { PageHeader } from "@/components/ui/page-header";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, tFmt } from "@/lib/utils";
 import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
-import { productPath } from "@/lib/seo/site";
-import {
-  Trash2,
-  ShoppingBag,
-  Store,
-  Minus,
-  Plus,
-  ShieldCheck,
-  ArrowRight,
-  Lock,
-  Truck,
-  PackageCheck,
-  AlertTriangle,
-  Loader2,
-  Wand2,
-} from "lucide-react";
+import { CartLineItem } from "@/components/cart/CartLineItem";
+import { CartStockBanner } from "@/components/cart/CartStockBanner";
+import { CartSummary } from "@/components/cart/CartSummary";
+import { CartMobileBar } from "@/components/cart/CartMobileBar";
+import { Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 
 export default function CartPage() {
   const router = useRouter();
@@ -127,18 +111,20 @@ export default function CartPage() {
       ? ci.item.descriptionAr || ci.item.description
       : ci.item.description;
 
+  const checkoutDisabled = items.length === 0 || hasStockIssues || checkingStock;
+
   // Loading skeleton — prevents hydration mismatch & matches final layout
   if (!mounted) {
     return (
-      <div className="container px-4 py-10 sm:px-6 lg:px-8">
-        <div className="space-y-2">
+      <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
+        <div className="space-y-2 border-b border-border pb-5 md:pb-6">
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-4 w-32" />
         </div>
-        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
-          <div className="space-y-px overflow-hidden rounded-md border border-border">
+        <div className="mt-6 grid gap-6 md:mt-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+          <div className="space-y-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-36 w-full rounded-none" />
+              <Skeleton key={i} className="h-32 w-full rounded-md sm:h-36" />
             ))}
           </div>
           <Skeleton className="h-80 w-full rounded-md" />
@@ -150,20 +136,21 @@ export default function CartPage() {
   // Empty state
   if (items.length === 0) {
     return (
-      <div className="container px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+      <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
+        <PageHeader title={t.cart.title} />
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="mx-auto max-w-xl"
+          className="mx-auto max-w-xl py-6 md:py-10"
         >
           <EmptyState
             icon={<ShoppingBag />}
             title={t.cart.empty}
             description={
               locale === "ar"
-                ? "تصفّح قطع الغيار من موردين معتمدين وأضِف ما تحتاجه إلى سلتك."
-                : "Browse spare parts from certified suppliers and add what you need to your cart."
+                ? "تصفّح قطع غيار المصاعد الأصلية من مونترا، وضيف اللي محتاجه لسلتك."
+                : "Browse genuine elevator spare parts from Montra and add what you need to your cart."
             }
             action={
               <Button size="lg" variant="electric" className="group" asChild>
@@ -180,17 +167,15 @@ export default function CartPage() {
   }
 
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      {/* Header */}
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-            {t.cart.title}
-          </h1>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Badge variant="secondary" className="tabular-nums">
+    <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
+      <PageHeader
+        title={t.cart.title}
+        description={
+          <span className="flex items-center gap-2 text-small">
+            {/* span, not Badge: PageHeader renders the description in a <p> */}
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-secondary px-2 text-caption font-semibold tabular-nums text-secondary-foreground">
               {items.length}
-            </Badge>
+            </span>
             <span>
               {items.length === 1
                 ? locale === "ar"
@@ -204,18 +189,19 @@ export default function CartPage() {
                 </span>
               )}
             </span>
-          </div>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={clearCart}
-          className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-        >
-          <Trash2 className="h-4 w-4" />
-          {t.cart.clearCart}
-        </Button>
-      </div>
+          </span>
+        }
+        actions={
+          <Button
+            variant="ghost"
+            onClick={clearCart}
+            className="h-11 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+          >
+            <Trash2 />
+            {t.cart.clearCart}
+          </Button>
+        }
+      />
 
       {/* Repriced since added — the totals below already use the new prices */}
       <PriceChangeNotice
@@ -226,233 +212,29 @@ export default function CartPage() {
       />
 
       {/* Stock revalidation banner — the cart is stale, say so and offer the fix */}
-      {hasStockIssues && (
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          className="mb-6 rounded-lg border border-destructive/30 bg-destructive-soft p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-start gap-4">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-destructive">
-                {t.cart.stockIssueTitle}
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-destructive/90">
-                {t.cart.stockIssueDescription}
-              </p>
-            </div>
-            <div className="flex flex-col items-start gap-1">
-              <Button size="sm" variant="destructive" onClick={handleFixCart}>
-                <Wand2 className="h-4 w-4" />
-                {t.cart.fixCart}
-              </Button>
-              <span className="text-[11px] text-destructive/80">
-                {t.cart.fixCartHint}
-              </span>
-            </div>
-          </div>
-        </motion.div>
-      )}
+      {hasStockIssues && <CartStockBanner onFix={handleFixCart} />}
 
-      <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
         {/* Line items */}
         <div className="min-w-0">
-          <Card className="overflow-hidden">
-            <ul className="divide-y divide-border">
-              {items.map((cartItem, i) => {
-                const issue = stockIssues.get(cartItem.item.id);
-                return (
-                <motion.li
-                  key={cartItem.item.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.35,
-                    ease: "easeOut",
-                    delay: Math.min(i * 0.04, 0.2),
-                  }}
-                  className="group/item flex gap-4 p-4 transition-colors hover:bg-surface/50 sm:gap-5 sm:p-5"
-                >
-                  {/* Thumbnail */}
-                  <Link
-                    href={productPath(cartItem.item)}
-                    className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-surface sm:h-28 sm:w-28"
-                  >
-                    {cartItem.item.images?.[0] ? (
-                      <Image
-                        src={cartItem.item.images[0]}
-                        alt={itemName(cartItem) || ""}
-                        fill
-                        sizes="112px"
-                        className="object-cover transition-transform duration-300 group-hover/item:scale-105"
-                      />
-                    ) : (
-                      <ProductImagePlaceholder />
-                    )}
-                  </Link>
-
-                  {/* Details */}
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Link
-                          href={productPath(cartItem.item)}
-                          className="block truncate text-base font-semibold leading-snug transition-colors hover:text-primary"
-                        >
-                          {itemName(cartItem)}
-                        </Link>
-                        {itemDescription(cartItem) && (
-                          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                            {itemDescription(cartItem)}
-                          </p>
-                        )}
-                        {cartItem.selectedSupplierId && (
-                          <Badge variant="secondary" className="mt-2 max-w-full">
-                            <Store className="h-3 w-3" />
-                            <span className="truncate">
-                              {locale === "ar" ? "مورد" : "Supplier"}{" "}
-                              {cartItem.selectedSupplierId}
-                            </span>
-                          </Badge>
-                        )}
-                        {issue && (
-                          <Badge
-                            variant="destructive"
-                            className="mt-2 max-w-full"
-                          >
-                            <AlertTriangle className="h-3 w-3" />
-                            <span className="truncate">
-                              {issue.available <= 0
-                                ? t.cart.noLongerAvailable
-                                : t.cart.onlyLeft.replace(
-                                    "{count}",
-                                    String(issue.available)
-                                  )}
-                            </span>
-                          </Badge>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(cartItem.item.id)}
-                        aria-label={t.cart.removeItem}
-                        className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    {/* Footer: qty stepper + price */}
-                    <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-3">
-                      <div>
-                        <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                          {t.cart.quantity}
-                        </span>
-                        <div className="inline-flex items-center rounded-lg border border-border bg-card shadow-xs">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateQuantity(
-                                cartItem.item.id,
-                                Math.max(1, cartItem.quantity - 1)
-                              )
-                            }
-                            disabled={cartItem.quantity <= 1}
-                            aria-label={locale === "ar" ? "إنقاص" : "Decrease"}
-                            className="flex h-9 w-9 items-center justify-center rounded-s-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-40"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <input
-                            type="number"
-                            min={1}
-                            value={cartItem.quantity}
-                            onChange={(e) => {
-                              const value = Number(e.target.value);
-                              if (value >= 1 && !isNaN(value)) {
-                                updateQuantity(cartItem.item.id, value);
-                              }
-                            }}
-                            onBlur={(e) => {
-                              const value = Number(e.target.value);
-                              if (value < 1 || isNaN(value)) {
-                                updateQuantity(cartItem.item.id, 1);
-                              }
-                            }}
-                            className="h-9 w-12 border-x border-border bg-transparent text-center text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                            aria-label={t.cart.quantity}
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateQuantity(
-                                cartItem.item.id,
-                                cartItem.quantity + 1
-                              )
-                            }
-                            aria-label={locale === "ar" ? "زيادة" : "Increase"}
-                            className="flex h-9 w-9 items-center justify-center rounded-e-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        {issue && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              issue.available > 0
-                                ? updateQuantity(
-                                    cartItem.item.id,
-                                    issue.available
-                                  )
-                                : removeItem(cartItem.item.id)
-                            }
-                            className="mt-1.5 block text-xs font-medium text-destructive underline-offset-2 hover:underline"
-                          >
-                            {issue.available > 0
-                              ? t.cart.reduceToAvailable.replace(
-                                  "{count}",
-                                  String(issue.available)
-                                )
-                              : t.cart.removeItem}
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="text-end">
-                        <p className="text-lg font-bold tabular-nums text-foreground">
-                          {formatCurrency(cartItem.price * cartItem.quantity)}
-                        </p>
-                        {priceChanges[cartItem.item.id] && (
-                          <p className="mt-0.5 text-xs font-medium text-warning tabular-nums">
-                            {tFmt(t.cart.priceWas, {
-                              price: formatCurrency(
-                                priceChanges[cartItem.item.id].from
-                              ),
-                            })}
-                            {cartItem.quantity > 1 &&
-                              (locale === "ar" ? " للوحدة" : " each")}
-                          </p>
-                        )}
-                        {cartItem.quantity > 1 && (
-                          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                            {formatCurrency(cartItem.price)}{" "}
-                            {locale === "ar" ? "للوحدة" : "each"}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </motion.li>
-                );
-              })}
-            </ul>
-          </Card>
+          <ul className="space-y-3">
+            {items.map((cartItem, i) => (
+              <CartLineItem
+                key={cartItem.item.id}
+                cartItem={cartItem}
+                index={i}
+                name={itemName(cartItem)}
+                description={itemDescription(cartItem)}
+                issue={stockIssues.get(cartItem.item.id)}
+                priceChange={priceChanges[cartItem.item.id]}
+                removeItem={removeItem}
+                updateQuantity={updateQuantity}
+              />
+            ))}
+          </ul>
 
           <div className="mt-5">
-            <Button variant="outline" size="sm" asChild className="group">
+            <Button variant="outline" size="lg" asChild className="group">
               <Link href="/items">
                 <ArrowRight className="h-4 w-4 rotate-180 transition-transform group-hover:-translate-x-0.5 rtl:rotate-0 rtl:group-hover:translate-x-0.5" />
                 {t.cart.continueShopping}
@@ -462,119 +244,22 @@ export default function CartPage() {
         </div>
 
         {/* Order summary */}
-        <div className="xl:min-w-0">
-          <Card className="overflow-hidden lg:sticky lg:top-24">
-            {/* Ink summary header */}
-            <div className="bg-ink px-6 py-5 text-ink-foreground">
-              <h2 className="text-base font-semibold tracking-tight">
-                {locale === "ar" ? "ملخص الطلب" : "Order summary"}
-              </h2>
-              <p className="mt-0.5 text-sm text-ink-foreground/70">
-                {locale === "ar"
-                  ? "مراجعة قبل الدفع"
-                  : "Review before checkout"}
-              </p>
-            </div>
-
-            <CardContent className="p-6 pt-6">
-              <dl className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {formatCurrency(total)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">{t.cart.shipping}</dt>
-                  <dd className="text-muted-foreground">
-                    {locale === "ar"
-                      ? "يُحدّد عند الدفع"
-                      : "Calculated at checkout"}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
-                <span className="text-sm font-semibold">{t.cart.total}</span>
-                <span className="text-2xl font-bold tabular-nums text-foreground">
-                  {formatCurrency(total)}
-                </span>
-              </div>
-
-              {error && (
-                <div className="mt-4 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
-
-              {hasStockIssues && (
-                <div className="mt-4 flex items-start gap-2 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{t.cart.checkoutBlocked}</span>
-                </div>
-              )}
-
-              <Button
-                size="xl"
-                variant="electric"
-                className="mt-6 w-full"
-                onClick={handleCheckout}
-                disabled={items.length === 0 || hasStockIssues || checkingStock}
-              >
-                {checkingStock ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Lock className="h-4 w-4" />
-                )}
-                {checkingStock
-                  ? t.cart.checkingStock
-                  : t.cart.proceedToCheckout}
-              </Button>
-
-              {/* Trust microcopy */}
-              <ul className="mt-6 space-y-3 border-t border-border pt-6 text-xs text-muted-foreground">
-                <li className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
-                  <span>
-                    {locale === "ar"
-                      ? "موردون موثّقون ومعتمدون"
-                      : "Verified, certified suppliers"}
-                  </span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <Lock className="h-4 w-4 shrink-0 text-success" />
-                  <span>
-                    {locale === "ar"
-                      ? "عملية دفع وإتمام طلب آمنة"
-                      : "Secure checkout & order processing"}
-                  </span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <Truck className="h-4 w-4 shrink-0 text-success" />
-                  <span>
-                    {locale === "ar"
-                      ? "شحن مُتتبَّع إلى موقعك"
-                      : "Tracked delivery to your site"}
-                  </span>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          {/* Loyalty status / upsell strip (renders null for guests) */}
-          <LoyaltyCard variant="strip" className="mt-4" />
-
-          {/* Reassurance footnote */}
-          <div className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-muted-foreground">
-            <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span>
-              {locale === "ar"
-                ? "تُراجَع الأسعار النهائية ومصاريف الشحن قبل تأكيد الطلب."
-                : "Final pricing and shipping are reviewed before you confirm the order."}
-            </span>
-          </div>
-        </div>
+        <CartSummary
+          total={total}
+          error={error}
+          hasStockIssues={hasStockIssues}
+          checkingStock={checkingStock}
+          checkoutDisabled={checkoutDisabled}
+          onCheckout={handleCheckout}
+        />
       </div>
+
+      <CartMobileBar
+        total={total}
+        checkingStock={checkingStock}
+        checkoutDisabled={checkoutDisabled}
+        onCheckout={handleCheckout}
+      />
     </div>
   );
 }
