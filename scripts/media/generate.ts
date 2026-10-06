@@ -62,6 +62,12 @@ async function call(url: string, init: RequestInit): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, init)
     if (res.status !== 429 || attempt >= 3) return res
+    // An exhausted balance is also a 429, but retrying cannot help: abort the whole run.
+    const body = await res.clone().text().catch(() => '')
+    if (/insufficient_quota|credit_balance_exhausted/.test(body)) {
+      logUsage({ kind: 'abort', path: url.replace(API, ''), error: 'insufficient_quota' })
+      throw new Error('OpenAI credit balance exhausted (insufficient_quota). Add credits, then re-run with --only <remaining ids>.')
+    }
     console.warn(`  429 rate-limited, retrying in 20 s (${attempt + 1}/3)`)
     await sleep(20_000)
   }
