@@ -25,8 +25,8 @@ import {
 
 const schema = z
   .object({
-    password: z.string().min(6),
-    confirmPassword: z.string().min(6),
+    password: z.string().min(8),
+    confirmPassword: z.string().min(8),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -155,7 +155,7 @@ function ResetPasswordForm() {
             </div>
             {errors.password && (
               <p id="password-error" role="alert" className="text-small font-medium text-destructive">
-                {L("كلمة المرور قصيرة جدًا", "Password is too short")}
+                {L("كلمة المرور قصيرة جدًا (8 أحرف على الأقل)", "Password is too short (minimum 8 characters)")}
               </p>
             )}
           </div>
