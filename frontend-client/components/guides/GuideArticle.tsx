@@ -20,6 +20,7 @@ import { GuideConceptDiagram } from './GuideConceptDiagram'
 import { GuideChecklist } from './GuideChecklist'
 import { GuideLocationMap } from './GuideLocationMap'
 import { Card } from '@/components/ui/card'
+import { AR_CONTENT } from '@/lib/i18n/content-dir'
 import { Button } from '@/components/ui/button'
 import { guideHref, splitGuideTitle } from './hub-data'
 const CATEGORIES = {
@@ -48,7 +49,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
   const crumb =
     'inline-flex min-h-11 items-center rounded transition-colors hover:text-navy-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
   return (
-    <div className="pb-14 md:pb-20">
+    <div {...AR_CONTENT} className="pb-14 md:pb-20">
       <GuideJsonLd guide={guide} />
       <header className="border-b border-border bg-navy text-navy-foreground">
         <div className="container mx-auto grid max-w-6xl items-center gap-7 px-4 py-6 sm:px-6 md:grid-cols-[1fr_230px] md:py-12 lg:px-8">

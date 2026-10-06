@@ -4,6 +4,7 @@ import { ArrowLeft, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { ALL_GUIDES, guideBySlug } from '@/content/guides'
 import { GUIDE_ZONES, type GuideZone } from '@/content/guides/types'
 import { Card } from '@/components/ui/card'
+import { AR_CONTENT } from '@/lib/i18n/content-dir'
 import { Section } from '@/components/ui/section'
 import { SectionHeader } from '@/components/ui/section-header'
 import { GuideHubGrid } from '@/components/guides/GuideHubGrid'
@@ -74,6 +75,8 @@ export default function GuidesHubPage() {
 
   return (
     <GuideHubProvider>
+      {/* Hub content is Arabic-only: keep it RTL even when the UI is English. */}
+      <div {...AR_CONTENT}>
       <header className="relative isolate overflow-hidden bg-navy text-navy-foreground">
         {/* faint blueprint grid, the only decoration on the page */}
         <div aria-hidden className="blueprint-grid absolute inset-0 -z-10" />
@@ -238,6 +241,7 @@ export default function GuidesHubPage() {
           </div>
         </div>
       </Section>
+      </div>
     </GuideHubProvider>
   )
 }

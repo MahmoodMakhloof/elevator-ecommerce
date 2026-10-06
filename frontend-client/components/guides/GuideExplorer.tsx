@@ -127,7 +127,7 @@ export function GuideExplorer() {
             </button>
           ) : (
             // Phones: the same line drawing, static and light — no WebGL.
-            <div className="relative mx-auto h-[280px] w-full max-w-sm overflow-hidden rounded-lg bg-scrim">
+            <div className="relative mx-auto h-[280px] w-full max-w-sm overflow-hidden rounded-lg bg-scrim md:h-[420px] md:max-w-none lg:h-[450px]">
               <HoistwayDrawing
                 active={part.zone}
                 showCallouts={false}

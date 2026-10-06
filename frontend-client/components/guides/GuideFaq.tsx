@@ -1,9 +1,10 @@
+import { AR_CONTENT } from '@/lib/i18n/content-dir'
 import type { FaqItem } from '@/content/guides/types'
 
 export function GuideFaq({ faq }: { faq: FaqItem[] }) {
   if (!faq.length) return null
   return (
-    <section className="mt-10 first:mt-0">
+    <section {...AR_CONTENT} className="mt-10 first:mt-0">
       <h2 className="mb-4 text-h2">أسئلة شائعة</h2>
       <div className="space-y-3">
         {faq.map((f, i) => (

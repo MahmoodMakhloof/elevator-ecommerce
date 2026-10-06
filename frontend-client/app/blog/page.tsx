@@ -11,6 +11,7 @@ import { PageHero } from "@/components/ui/page-hero";
 import { Section } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { AR_CONTENT } from "@/lib/i18n/content-dir";
 
 const SITE = "https://montralift.com";
 const PAGE_SIZE = 9;
@@ -84,6 +85,7 @@ export default async function BlogHubPage({
         {/* Category filter: one swipeable row on phones, wraps from sm up */}
         {categories.length > 0 && (
           <nav
+            {...AR_CONTENT}
             aria-label={locale === "ar" ? "تصنيفات المقالات" : "Article categories"}
             className="-mx-4 mb-8 sm:mx-0"
           >
@@ -134,12 +136,12 @@ export default async function BlogHubPage({
         ) : (
           <>
             {featured && (
-              <div className="mb-6 md:mb-8">
+              <div {...AR_CONTENT} className="mb-6 md:mb-8">
                 <BlogCard post={featured} locale={locale} featured />
               </div>
             )}
 
-            <ul className="grid gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3">
+            <ul {...AR_CONTENT} className="grid gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3">
               {gridPosts.map((post) => (
                 <li key={post.id}>
                   <BlogCard post={post} locale={locale} />

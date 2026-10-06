@@ -11,6 +11,7 @@ import { BlogJsonLd } from "@/components/blog/BlogJsonLd";
 import { Section } from "@/components/ui/section";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Button } from "@/components/ui/button";
+import { AR_CONTENT } from "@/lib/i18n/content-dir";
 
 const SITE = "https://montralift.com";
 
@@ -64,16 +65,17 @@ export default async function BlogPostPage({
 
   // Related reading: same category first, newest posts otherwise. A failed
   // fetch just hides the band; it never breaks the article.
-  const sameCategory = post.category?.slug
-    ? await fetchBlogPosts({ categorySlug: post.category.slug, limit: 4 })
-    : null;
-  let related = (sameCategory?.items ?? []).filter((p) => p.id !== post.id);
-  if (related.length < 3) {
-    const latest = await fetchBlogPosts({ limit: 4 });
-    const seen = new Set([post.id, ...related.map((p) => p.id)]);
-    related = [...related, ...latest.items.filter((p) => !seen.has(p.id))];
-  }
-  related = related.slice(0, 3);
+  // Both requests run in parallel (one extra round-trip at most).
+  const [sameCategory, latest] = await Promise.all([
+    post.category?.slug
+      ? fetchBlogPosts({ categorySlug: post.category.slug, limit: 4 })
+      : Promise.resolve(null),
+    fetchBlogPosts({ limit: 4 }),
+  ]);
+  const seen = new Set([post.id]);
+  const related = [...(sameCategory?.items ?? []), ...latest.items]
+    .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+    .slice(0, 3);
 
   return (
     <>
@@ -101,7 +103,7 @@ export default async function BlogPostPage({
               </Link>
             </Button>
           </div>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 md:mt-8 md:gap-6 lg:grid-cols-3">
+          <ul {...AR_CONTENT} className="mt-6 grid gap-4 sm:grid-cols-2 md:mt-8 md:gap-6 lg:grid-cols-3">
             {related.map((p) => (
               <li key={p.id}>
                 <BlogCard post={p} locale={locale} />

@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { AR_CONTENT, EN_CONTENT } from "@/lib/i18n/content-dir";
 import type { Locale } from "@/lib/i18n";
 import type { BlogPost } from "@/lib/blog/types";
 import {
@@ -16,13 +17,14 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
   const cover = fullImageUrl(post.coverImage);
   const cat = post.category ? categoryName(post.category, locale) : null;
   const date = formatDate(post.publishedAt, locale);
+  const contentDir =
+    locale === "ar" && post.contentAr && post.contentAr.trim() !== "" ? AR_CONTENT : EN_CONTENT;
 
   return (
-    // The body is authored HTML in the post's language, so it keeps that
-    // language's direction even when the site chrome is switched to English.
+    // The body is authored HTML: label it by the language actually rendered,
+    // so Arabic stays RTL in English UI mode and an English fallback isn't marked ar.
     <article
-      lang={locale}
-      dir={locale === "ar" ? "rtl" : "ltr"}
+      {...contentDir}
       className="container px-4 pb-14 pt-4 sm:px-6 md:pb-20 md:pt-6 lg:px-8">
       <header className="mx-auto max-w-[68ch]">
         {cat && <Badge variant="default">{cat}</Badge>}
