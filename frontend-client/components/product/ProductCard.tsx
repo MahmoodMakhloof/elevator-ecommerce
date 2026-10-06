@@ -107,7 +107,12 @@ export function ProductCard({
 
           {/* Stock status */}
           <div className="absolute bottom-2 z-10 start-2 md:bottom-3 md:start-3">
-            <Badge variant={stockAvailable ? "success" : "destructive"} className="shadow-xs">
+            {/* Solid success fill: success on success-soft is only 4.19:1 in light mode;
+                white on --success is 4.63:1 (light) and dark ink on it 7.05:1 (dark). */}
+            <Badge
+              variant={stockAvailable ? "success" : "destructive"}
+              className={cn("shadow-xs", stockAvailable && "bg-success text-success-foreground")}
+            >
               {stockAvailable ? (
                 <>
                   <Check />
