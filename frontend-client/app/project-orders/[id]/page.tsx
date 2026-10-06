@@ -18,6 +18,7 @@ import {
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
 import { formatCurrency } from "@/lib/utils";
+import { orderStatusLabel } from "@/lib/projects/project-meta";
 
 type ProjectOrderItem = {
   id: string;
@@ -228,7 +229,7 @@ export default function ProjectOrderDetailsPage() {
             </span>
             {!isMultiple && (
               <Badge variant={statusVariant(order.status)} className="align-middle">
-                {order.status}
+                {orderStatusLabel(order.status, locale)}
               </Badge>
             )}
           </span>
@@ -294,7 +295,7 @@ export default function ProjectOrderDetailsPage() {
                 {projectOrder.orderNumber}
               </h2>
               <Badge variant={statusVariant(projectOrder.status)}>
-                {projectOrder.status}
+                {orderStatusLabel(projectOrder.status, locale)}
               </Badge>
             </div>
 
