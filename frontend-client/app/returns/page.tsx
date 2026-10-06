@@ -255,7 +255,7 @@ export default function ReturnsPage() {
                       </div>
 
                       <div className="space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-                        <p>
+                        <div>
                           {locale === "ar" ? "الطلب: " : "Order: "}
                           <span className="font-medium text-foreground">
                             {returnRequest.order?.orderNumber ||
@@ -266,7 +266,7 @@ export default function ReturnsPage() {
                               {locale === "ar" ? "شحن خاطئ" : "Shipping error"}
                             </Badge>
                           )}
-                        </p>
+                        </div>
                         {returnRequest.reason && (
                           <p className="line-clamp-2">{returnRequest.reason}</p>
                         )}
