@@ -300,7 +300,7 @@ export const translations = {
         unconfirmSuccess: 'تم إلغاء التأكيد. يمكنك الآن تعديل المواد.',
         confirmError: 'فشل تأكيد قائمة المواد',
         unconfirmError: 'فشل إلغاء تأكيد قائمة المواد',
-        confirmWarning: 'يرجى تأكيد قائمة المواد علشان فريق مونترا يجهّز لك عرض السعر.',
+        confirmWarning: 'أكّد قائمة المواد علشان فريق مونترا يجهّز لك عرض السعر.',
         confirmedMessage: 'تم تأكيد قائمة المواد الخاصة بك مع {count} مادة. فريق مونترا يجهّز لك الآن عرض سعر واحداً شاملاً.',
         notConfirmedTitle: 'قائمة المواد غير مؤكدة',
         notConfirmedMessage: 'يرجى تأكيد قائمة المواد قبل إنشاء العروض',
@@ -894,7 +894,7 @@ export const translations = {
       
       faq3: {
         question: 'كم يستغرق الحصول على عرض السعر؟',
-        answer: 'في المشاريع، عرض سعر مونترا بيوصلك عادةً خلال يوم أو يومين. أما في مصمم الكابينة فالتقدير فوري.',
+        answer: 'في المشاريع، عرض سعر مونترا بيبدأ يتجهّز عادةً خلال يوم أو يومين. أما في مصمم الكابينة فالتقدير فوري.',
       },
       
       faq4: {
@@ -1852,7 +1852,7 @@ export const translations = {
       
       faq3: {
         question: 'How long does it take to get a quote?',
-        answer: "For projects, Montra's quotation usually arrives within a day or two. In the cabin designer, the estimate is instant.",
+        answer: "For projects, Montra usually starts preparing your quotation within a day or two. In the cabin designer, the estimate is instant.",
       },
       
       faq4: {

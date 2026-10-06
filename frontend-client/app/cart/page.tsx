@@ -161,7 +161,7 @@ export default function CartPage() {
             title={t.cart.empty}
             description={
               locale === "ar"
-                ? "تصفّح قطع الغيار من مصادر بتعتمدها مونترا وأضِف ما تحتاجه إلى سلتك."
+                ? "تصفّح قطع الغيار من مصادر بتعتمدها مونترا وضيف اللي محتاجه لسلتك."
                 : "Browse spare parts from sources Montra approves and add what you need to your cart."
             }
             action={

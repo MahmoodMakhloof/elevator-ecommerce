@@ -379,7 +379,7 @@ export default function HowItWorksPage() {
               </div>
               <p className="leading-relaxed text-muted-foreground">
                 {L(
-                  "تصفح كتالوج شامل يضم آلاف قطع غيار المصاعد والأسانسيرات من مصادر بتعتمدها مونترا. ابحث عن القطعة المطلوبة بالاسم أو الكود، شوف سعرها النهائي، واطلب مباشرة بضغطة زر.",
+                  "تصفّح كتالوج شامل فيه آلاف قطع غيار المصاعد والأسانسيرات من مصادر بتعتمدها مونترا. دوّر على القطعة اللي محتاجها بالاسم أو الكود، شوف سعرها النهائي، واطلبها على طول بضغطة زرار.",
                   "Browse a comprehensive catalog of thousands of elevator and lift spare parts from sources Montra approves. Search for parts by name or code, see the final price, and order directly with one click."
                 )}
               </p>

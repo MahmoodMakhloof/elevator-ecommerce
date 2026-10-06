@@ -337,7 +337,7 @@ export function ItemDetailClient({
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {isAr
-                      ? "المنتج ده مش متوفر عندنا دلوقتي، لذلك لا يمكن عرض سعر أو إتمام الطلب."
+                      ? "المنتج ده مش متوفر عندنا دلوقتي، فمش هنقدر نعرض سعره ولا تقدر تطلبه."
                       : "This item isn't available from Montra right now, so it has no price and cannot be ordered."}
                   </p>
                 </div>
