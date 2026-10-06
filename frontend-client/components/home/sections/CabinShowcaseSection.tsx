@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Box, Check, Rotate3d } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CABIN_PRESETS } from "@/components/home/cabinPresets";
 import { STYLE_META } from "@/lib/cabin/style-meta";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 // three.js lives only in this chunk. It is requested only from md up, once the
@@ -62,7 +64,7 @@ const swatch = (p: (typeof CABIN_PRESETS)[number]) => ({
  * Montra Cabin Studio on the home page (spec §4.5). From md up: a live cabin
  * the visitor can turn and restyle, rendered by a lazily loaded three.js view
  * that is mounted only once the stage nears the viewport. On phones: a
- * static navy panel with the four styles as swatches and the way in — no
+ * cabin photo with the four styles as swatches and the way in — no
  * three.js request at all. Both stages sit in the same fixed-size frame, so
  * swapping one for the other never shifts the layout.
  *
@@ -75,6 +77,7 @@ export function CabinShowcaseSection() {
   const preset = CABIN_PRESETS.find((p) => p.style === style) ?? CABIN_PRESETS[0];
   const reducedMotion = usePrefersReducedMotion();
   const mdUp = useIsMdUp();
+  const poster = media("cabin-luxury", locale);
 
   // Mount the 3D view only once the stage is within 200px of the viewport.
   // The stage is display:none on phones, so it never intersects there.
@@ -151,18 +154,18 @@ export function CabinShowcaseSection() {
             {/* Stage: one frame, two contents (phone poster / md+ 3D). */}
             <div className="relative lg:col-span-7">
               <div className="relative aspect-[4/3] sm:aspect-[5/4] lg:aspect-auto lg:h-[34rem]">
-                {/* Phones: static poster, no three.js. */}
-                <div className="absolute inset-5 flex flex-col items-center justify-center gap-5 rounded-lg border border-navy-foreground/15 bg-navy-foreground/5 text-center sm:inset-10 md:hidden">
-                  <span className="flex size-16 items-center justify-center rounded-lg bg-navy-foreground/10" aria-hidden>
-                    <Box className="size-8 text-navy-foreground" />
-                  </span>
-                  <ul className="flex items-center gap-4" aria-label={L("الستايلات المتاحة", "Available styles")}>
+                {/* Phones: a cabin photo with the four styles as swatches, no three.js.
+                    md:hidden + lazy, so tablets and desktops never download it. */}
+                <div className="absolute inset-5 overflow-hidden rounded-lg border border-navy-foreground/15 sm:inset-10 md:hidden">
+                  <Image src={poster.src} alt={poster.alt} fill sizes="(min-width: 640px) 80vw, 90vw" className="object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/30 to-transparent" aria-hidden />
+                  <ul className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 p-4" aria-label={L("الستايلات المتاحة", "Available styles")}>
                     {CABIN_PRESETS.map((p) => {
                       const meta = STYLE_META[p.style];
                       return (
                         <li key={p.style} className="flex flex-col items-center gap-1.5">
-                          <span className="size-8 rounded-full ring-2 ring-navy-foreground/20" style={swatch(p)} aria-hidden />
-                          <span className="text-caption text-navy-foreground/75">{meta ? L(meta.ar, meta.en) : L(p.ar, p.en)}</span>
+                          <span className="size-8 rounded-full ring-2 ring-navy-foreground/30" style={swatch(p)} aria-hidden />
+                          <span className="text-caption text-navy-foreground">{meta ? L(meta.ar, meta.en) : L(p.ar, p.en)}</span>
                         </li>
                       );
                     })}

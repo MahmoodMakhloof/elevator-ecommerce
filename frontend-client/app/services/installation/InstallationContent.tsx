@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ServiceSteps } from "@/components/services/ServiceSteps";
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { serviceMinFee } from "@/lib/services/labels";
 import { getInstallationSteps } from "@/lib/services/installationSteps";
@@ -116,7 +117,10 @@ export function InstallationContent() {
   return (
     <>
       <PageHero
-        variant="navy"
+        variant="photo"
+        size="medium"
+        image={media("install-site", locale)}
+        imageSizes="(min-width: 768px) 100vw, 360px"
         eyebrow={L("تركيب أسانسير جديد", "New elevator installation")}
         title={L("تركيب أسانسير جديد بمعاينة هندسية أولاً", "New elevator installation, starting with an engineering survey")}
         description={L(

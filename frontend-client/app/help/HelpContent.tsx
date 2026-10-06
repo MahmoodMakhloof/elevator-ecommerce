@@ -6,6 +6,7 @@ import { PageHero } from "@/components/ui/page-hero";
 import { Section } from "@/components/ui/section";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { whatsappHref } from "@/lib/site-config";
 
@@ -129,7 +130,10 @@ export function HelpContent() {
   return (
     <>
       <PageHero
-        variant="navy"
+        variant="photo"
+        size="medium"
+        image={media("help", locale)}
+        imageSizes="(min-width: 768px) 100vw, 360px"
         title={ar ? "مركز المساعدة" : "Help center"}
         description={ar ? "إجابات سريعة، ولو محتاج حد — إحنا موجودين." : "Quick answers, and if you need someone, we are here."}
       />

@@ -411,6 +411,20 @@ h1, h2, h3, h4 {
 }
 .animate-fade-up { animation: montra-fade-up 0.5s ease both; }
 
+/* Hero still drift ("Ken Burns"): transform only, so no layout shift and no
+   repaint of the text above it. Scale stays >= 1 and the pan is smaller than
+   the overscan, so no edge ever shows. Only runs when motion is welcome. */
+@keyframes montra-ken-burns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to   { transform: scale(1.1) translate3d(-1.5%, -1%, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ken-burns {
+    animation: montra-ken-burns 20s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+}
+
 /* Skeleton shimmer */
 .skeleton {
   position: relative;

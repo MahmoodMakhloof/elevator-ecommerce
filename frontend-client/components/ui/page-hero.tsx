@@ -16,6 +16,14 @@ export interface PageHeroProps {
   actions?: React.ReactNode;
   image?: Media;
   video?: { poster: string; sources: VideoSource[] };
+  /** Photo variant: slow transform-only zoom/pan of the still (off under reduced motion). */
+  kenBurns?: boolean;
+  /** Media variants: "tall" fills most of a phone screen (home); "medium" suits inner landings. */
+  size?: "tall" | "medium";
+  /** `sizes` for the hero image; default "100vw". Narrow it on phones to keep the download light. */
+  imageSizes?: string;
+  /** Extra classes for the hero image, e.g. a phone `object-position` for a wide still. */
+  imageClassName?: string;
   children?: React.ReactNode;
   className?: string;
 }
@@ -34,7 +42,7 @@ function useCanPlayVideo() {
   return ok;
 }
 
-export function PageHero({ variant, eyebrow, title, description, actions, image, video, children, className }: PageHeroProps) {
+export function PageHero({ variant, eyebrow, title, description, actions, image, video, kenBurns, size = "tall", imageSizes = "100vw", imageClassName, children, className }: PageHeroProps) {
   const { locale } = useI18n();
   const canPlay = useCanPlayVideo();
   const [ready, setReady] = React.useState(false);
@@ -42,6 +50,7 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
   const ref = React.useRef<HTMLVideoElement>(null);
   const media = variant === "video" || variant === "photo";
   const poster = variant === "video" ? video?.poster : image?.src;
+  const minH = size === "medium" ? "min-h-[60svh] md:min-h-[480px]" : "min-h-[85svh] md:min-h-[640px]";
 
   if (variant === "compact") {
     return (
@@ -57,9 +66,11 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
   }
 
   return (
-    <header className={cn("relative isolate overflow-hidden bg-navy text-navy-foreground", media && "min-h-[85svh] md:min-h-[640px]", className)}>
+    <header className={cn("relative isolate overflow-hidden bg-navy text-navy-foreground", media && minH, className)}>
       {media && poster ? (
-        <Image src={poster} alt={variant === "photo" ? image?.alt ?? "" : ""} fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-20 object-cover" />
+        // The hero still is the LCP candidate: preloaded from <head> at high priority.
+        // Ken Burns is transform-only on a fixed `fill` box, so it never shifts layout.
+        <Image src={poster} alt={variant === "photo" ? image?.alt ?? "" : ""} fill preload fetchPriority="high" sizes={imageSizes} className={cn("-z-20 object-cover", variant === "photo" && kenBurns && "ken-burns", imageClassName)} />
       ) : null}
       {variant === "video" && video && canPlay ? (
         <video
@@ -76,7 +87,7 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
       {/* Navy gradient keeps text legible over any frame. On md+ the text sits at the inline-start
           side, so the darkest stop must start there: left in LTR (to-r), right in RTL (to-l). */}
       {media ? <div className="absolute inset-0 -z-10 bg-gradient-to-t from-navy via-navy/70 to-navy/20 md:bg-gradient-to-r md:rtl:bg-gradient-to-l md:from-navy/95 md:via-navy/60 md:to-transparent" /> : <div className="blueprint-grid absolute inset-0 -z-10" />}
-      <div className={cn("container flex px-4 sm:px-6 lg:px-8", media ? "min-h-[85svh] items-end pb-10 pt-24 md:min-h-[640px] md:items-center md:pb-16" : "py-14 md:py-24")}>
+      <div className={cn("container flex px-4 sm:px-6 lg:px-8", media ? cn(minH, "items-end pb-10 pt-24 md:items-center md:pb-16") : "py-14 md:py-24")}>
         <div className="max-w-2xl">
           {eyebrow ? <p className="mb-3 text-small font-medium text-navy-foreground/80">{eyebrow}</p> : null}
           <h1 className="text-display text-navy-foreground">{title}</h1>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentType, SVGProps } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
 import { SectionHeader } from "@/components/ui/section-header";
 import { EmergencyCallout } from "@/components/services/EmergencyCallout";
-import { ContractArt, RepairArt } from "@/components/home/illustrations/ServiceIllustrations";
 import { useI18n } from "@/lib/i18n";
+import { media, type MediaId } from "@/lib/media";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { serviceMinFee } from "@/lib/services/labels";
 import type { ServiceType } from "@/lib/services/types";
@@ -17,7 +17,8 @@ import { formatCurrency } from "@/lib/utils";
 
 interface Choice {
   type: ServiceType;
-  art: ComponentType<SVGProps<SVGSVGElement>>;
+  /** The photo that says what it is (lib/media). */
+  photo: MediaId;
   title: string;
   /** Who this is for, in a few words: the picture says the rest. */
   when: string;
@@ -29,7 +30,7 @@ interface Choice {
 }
 
 /**
- * One side of the maintenance choice: a picture that says what it is, the
+ * One side of the maintenance choice: a photo that says what it is, the
  * situation it answers, two short facts, and the starting inspection fee
  * beside the booking link. Falls back to "السعر حسب المحافظة" when the type
  * has no governorate coverage yet (`serviceMinFee` is null).
@@ -39,12 +40,12 @@ function ChoiceCard({ choice }: { choice: Choice }) {
   const config = useSiteConfig();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const minFee = serviceMinFee(config, choice.type);
-  const Art = choice.art;
+  const photo = media(choice.photo, locale);
 
   return (
     <Card className="flex h-full flex-col overflow-hidden">
-      <div className="border-b border-border bg-surface px-8 pb-1 pt-3 md:pb-2 md:pt-5" aria-hidden>
-        <Art className="mx-auto max-w-28 md:max-w-48" />
+      <div className="relative aspect-[21/9] bg-navy md:aspect-[16/9]">
+        <Image src={photo.src} alt={photo.alt} fill sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 92vw" className="object-cover" />
       </div>
 
       <div className="flex flex-1 flex-col p-5 md:p-6">
@@ -101,7 +102,7 @@ export function MaintenanceSection() {
   const choices: Choice[] = [
     {
       type: "REPAIR",
-      art: RepairArt,
+      photo: "maint-technician",
       title: L("إصلاح عطل الآن", "Fix a breakdown now"),
       when: L("واقف، بيصدر صوت أو بيرعش", "Stopped, noisy or shaking"),
       points: [
@@ -114,7 +115,7 @@ export function MaintenanceSection() {
     },
     {
       type: "MAINTENANCE_CONTRACT",
-      art: ContractArt,
+      photo: "maint-machine-room",
       title: L("عقد صيانة شهري", "Monthly maintenance contract"),
       when: L("عشان ميعطلش فجأة", "So it never stops by surprise"),
       points: [

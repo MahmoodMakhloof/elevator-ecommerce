@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType, SVGProps } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Calculator, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import {
   SiteSurveyArt,
 } from "@/components/home/illustrations/ServiceIllustrations";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { serviceMinFee } from "@/lib/services/labels";
 import { formatCurrency, toArabicDigits } from "@/lib/utils";
@@ -24,9 +26,10 @@ interface Step {
 }
 
 /**
- * New installation (spec §4.4): the journey in three steps, the calculator
- * teaser, and the booking link with the survey fee beside it. The line-art
- * panels stand in for the installation photo until FE1-8 adds it.
+ * New installation (spec §4.4): a building going up beside the promise, the
+ * journey in three steps (small line-art per step), the calculator teaser,
+ * and the booking link with the survey fee beside it. The photo is below the
+ * fold, lazy, in a fixed aspect box.
  *
  * The full wording of each step lives in `lib/services/installationSteps.ts`
  * on the installation service page; the home page shows the short form.
@@ -37,6 +40,7 @@ export function InstallationSection() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const num = (n: number) => (locale === "ar" ? toArabicDigits(n) : String(n));
   const minFee = serviceMinFee(config, "NEW_INSTALLATION");
+  const photo = media("install-site", locale);
 
   const steps: Step[] = [
     {
@@ -58,13 +62,24 @@ export function InstallationSection() {
 
   return (
     <Section aria-labelledby="installation-title">
-      <SectionHeader
-        title={<span id="installation-title">{L("مصعد جديد في ٣ خطوات", "A new elevator in 3 steps")}</span>}
-        description={L(
-          "من أول معاينة لحد أول رحلة — ورسوم المعاينة بتتخصم من التنفيذ.",
-          "From the first survey to the first ride — and the survey fee comes off the job.",
-        )}
-      />
+      <div className="grid gap-6 md:grid-cols-2 md:items-center md:gap-10">
+        <SectionHeader
+          title={<span id="installation-title">{L("مصعد جديد في ٣ خطوات", "A new elevator in 3 steps")}</span>}
+          description={L(
+            "من أول معاينة لحد أول رحلة — ورسوم المعاينة بتتخصم من التنفيذ.",
+            "From the first survey to the first ride — and the survey fee comes off the job.",
+          )}
+        />
+        <div className="relative aspect-[16/9] overflow-hidden rounded-lg bg-navy md:aspect-[3/2]">
+          <Image
+            src={photo.src}
+            alt={photo.alt}
+            fill
+            sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 92vw"
+            className="object-cover"
+          />
+        </div>
+      </div>
 
       <ol className="mt-8 grid gap-3 md:grid-cols-3 md:gap-5">
         {steps.map(({ art: Art, title, hint }, i) => (

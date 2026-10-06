@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,6 +9,7 @@ import { Section } from "@/components/ui/section";
 import { SectionHeader } from "@/components/ui/section-header";
 import { TrustRow } from "@/components/ui/trust-row";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { INTENT_TILES, PRIMARY_CTA, pick } from "@/lib/navigation/site-nav";
 import {
   ArrowRight, Boxes, Building2, CheckCircle2, Cog, Factory, FileText, MapPin,
@@ -44,6 +46,7 @@ const SERVICES: { href: string; icon: LucideIcon; ar: string; en: string }[] = [
 
 export function AboutContent() {
   const { t, locale } = useI18n();
+  const team = media("about-team", locale);
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const services = SERVICES.map((s) => ({
@@ -100,7 +103,10 @@ export function AboutContent() {
   return (
     <>
       <PageHero
-        variant="navy"
+        variant="photo"
+        size="medium"
+        image={media("about-hq", locale)}
+        imageSizes="(min-width: 768px) 100vw, 360px"
         eyebrow={t.about.badge}
         title={L("شركة مصاعد متكاملة", "A complete elevator company")}
         description={L(
@@ -120,21 +126,26 @@ export function AboutContent() {
 
       {/* STORY */}
       <Section>
-        <div className="max-w-[68ch]">
-          <SectionHeader eyebrow={t.about.story.eyebrow} title={t.about.story.title} />
-          <div className="mt-6 space-y-4 text-body leading-relaxed text-foreground">
-            <p>
-              {L(
-                "صاحب العمارة اللي محتاج مصعد جديد، أو اللي مصعده عطلان، أو اللي بيدوّر على قطعة غيار، غالبًا بيلفّ على أكتر من جهة: واحد للتركيب، وواحد للصيانة، وواحد للقطع — وكل واحد بسعر مختلف، ومحدش مسؤول عن الصورة كاملة.",
-                "A building owner who needs a new elevator, has one that broke down, or is hunting for a spare part usually ends up going between several parties: one to install, another to maintain, another for parts — each with a different price, and no one accountable for the whole picture."
-              )}
-            </p>
-            <p>
-              {L(
-                "مونترا اتعملت تحلّ ده بالظبط: جهة واحدة بتركّب المصعد من المعاينة للتسليم، وبتصونه بعقود شهرية أو تصلّح العطل لما يحصل، وبتخليك تصمّم كابينتك في استوديو الكبائن وتشوف سعرها أونلاين، وبتوفّر قطع الغيار الأصلية لكل الماركات — بسعر واضح وضمان مكتوب وشفافية كاملة.",
-                "Montra was built to fix exactly that: one company that installs your elevator from survey to handover, maintains it on a monthly contract or repairs it when it breaks, lets you design your cabin in Cabin Studio and see its price online, and supplies genuine spare parts for every brand — at a clear price, with a written warranty and full transparency."
-              )}
-            </p>
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
+          <div className="max-w-[68ch]">
+            <SectionHeader eyebrow={t.about.story.eyebrow} title={t.about.story.title} />
+            <div className="mt-6 space-y-4 text-body leading-relaxed text-foreground">
+              <p>
+                {L(
+                  "صاحب العمارة اللي محتاج مصعد جديد، أو اللي مصعده عطلان، أو اللي بيدوّر على قطعة غيار، غالبًا بيلفّ على أكتر من جهة: واحد للتركيب، وواحد للصيانة، وواحد للقطع — وكل واحد بسعر مختلف، ومحدش مسؤول عن الصورة كاملة.",
+                  "A building owner who needs a new elevator, has one that broke down, or is hunting for a spare part usually ends up going between several parties: one to install, another to maintain, another for parts — each with a different price, and no one accountable for the whole picture."
+                )}
+              </p>
+              <p>
+                {L(
+                  "مونترا اتعملت تحلّ ده بالظبط: جهة واحدة بتركّب المصعد من المعاينة للتسليم، وبتصونه بعقود شهرية أو تصلّح العطل لما يحصل، وبتخليك تصمّم كابينتك في استوديو الكبائن وتشوف سعرها أونلاين، وبتوفّر قطع الغيار الأصلية لكل الماركات — بسعر واضح وضمان مكتوب وشفافية كاملة.",
+                  "Montra was built to fix exactly that: one company that installs your elevator from survey to handover, maintains it on a monthly contract or repairs it when it breaks, lets you design your cabin in Cabin Studio and see its price online, and supplies genuine spare parts for every brand — at a clear price, with a written warranty and full transparency."
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="relative aspect-[16/9] overflow-hidden rounded-lg bg-navy">
+            <Image src={team.src} alt={team.alt} fill sizes="(min-width: 1024px) 50vw, 92vw" className="object-cover" />
           </div>
         </div>
       </Section>

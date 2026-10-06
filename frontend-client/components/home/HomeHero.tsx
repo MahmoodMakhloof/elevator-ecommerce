@@ -7,6 +7,7 @@ import { PageHero } from "@/components/ui/page-hero";
 import { TrustRow } from "@/components/ui/trust-row";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { PRIMARY_CTA, pick } from "@/lib/navigation/site-nav";
 import { whatsappHref } from "@/lib/site-config";
 import { hasPublicRating, type ReviewSummary } from "@/lib/trust/types";
@@ -17,14 +18,16 @@ const ON_NAVY_OUTLINE =
 const ON_NAVY_GHOST = "text-navy-foreground hover:bg-navy-foreground/10 hover:text-navy-foreground";
 
 /**
- * Home hero (spec §4.1) on the navy `PageHero` until the hero film lands
- * (FE1-8 switches the variant to "video"). One promise; the page's single
- * electric action — book an inspection — then WhatsApp and a way into the
- * parts catalogue; and a trust row. The rating appears only once it clears
- * the public threshold (`hasPublicRating`); nothing here is invented.
+ * Home hero (spec §4.1): the cabin still under a navy scrim with a slow
+ * Ken Burns drift (no hero film yet — see lib/media.ts). One promise; the
+ * page's single electric action — book an inspection — then WhatsApp and a
+ * way into the parts catalogue; and a trust row. The rating appears only
+ * once it clears the public threshold (`hasPublicRating`); nothing here is
+ * invented.
  *
- * The headline is text, not an image, so it is the phone LCP element and
- * paints with the first HTML.
+ * The still is preloaded at high priority. On phones it is served from the
+ * ~1080w variant (`sizes` 360px): it sits under a dense scrim, so the extra
+ * pixels of the 1536w file would cost data without being seen.
  */
 export function HomeHero({ reviewSummary }: { reviewSummary?: ReviewSummary | null }) {
   const { locale } = useI18n();
@@ -50,7 +53,12 @@ export function HomeHero({ reviewSummary }: { reviewSummary?: ReviewSummary | nu
 
   return (
     <PageHero
-      variant="navy"
+      variant="photo"
+      image={media("hero", locale)}
+      kenBurns
+      imageSizes="(min-width: 768px) 100vw, 360px"
+      // Phones see a narrow slice of the 16:9 still: frame the open doors and lobby, not a bare wall.
+      imageClassName="object-[22%_50%] md:object-center"
       eyebrow={L("مونترا للمصاعد", "Montra Elevators")}
       title={L("مصعد يليق بمبناك.", "An elevator worthy of your building.")}
       description={L(

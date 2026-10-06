@@ -21,6 +21,7 @@ import { ServiceSteps, type ServiceStep } from "@/components/services/ServiceSte
 import { EmergencyCallout } from "@/components/services/EmergencyCallout";
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
+import { media } from "@/lib/media";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { SERVICE_TYPE_META, serviceMinFee } from "@/lib/services/labels";
 import type { ServiceType } from "@/lib/services/types";
@@ -135,7 +136,10 @@ export function MaintenanceContent() {
   return (
     <>
       <PageHero
-        variant="navy"
+        variant="photo"
+        size="medium"
+        image={media("maint-technician", locale)}
+        imageSizes="(min-width: 768px) 100vw, 360px"
         eyebrow={L("الصيانة والإصلاح", "Maintenance & repair")}
         title={L("صيانة وإصلاح الأسانسيرات", "Elevator maintenance and repair")}
         description={L(
