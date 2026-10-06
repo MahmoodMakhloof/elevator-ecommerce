@@ -109,8 +109,8 @@ export function ServicesContent() {
           "Supply · installation · maintenance — everything your elevator needs, in one place"
         )}
         description={L(
-          "من قطعة غيار لأسانسير كامل بضمان، مونترا بتتولّى التوريد والتركيب وتتابع معاك من الأول للتسليم.",
-          "From a single spare part to a complete elevator under warranty — Montra handles supply and installation and follows through to handover."
+          "من قطعة غيار لأسانسير كامل بضمان، مونترا بترتّب لك التوريد والتركيب مع فريق معتمد وتتابع معاك من الأول للتسليم.",
+          "From a single spare part to a complete elevator under warranty — Montra arranges supply and installation with a vetted team and follows through to handover."
         )}
         actions={<ServiceHeroActions {...cta} />}
       />

@@ -56,8 +56,8 @@ export function WarrantyContent() {
       icon: Handshake,
       title: L("وساطة المنصّة في النزاعات", "Platform-mediated disputes"),
       description: L(
-        "في أي مشكلة في طلبك — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي اللي بتتدخل وتحلّ الموضوع. إنت بتتعامل مع مونترا بس.",
-        "If anything goes wrong with your order — delays, missing parts, quality issues — Montra steps in and resolves it. You only ever deal with Montra."
+        "في أي مشكلة في طلبك — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي اللي بتتدخل وتحلّ الموضوع نيابة عنك. إنت بتتعامل مع مونترا بس.",
+        "If anything goes wrong with your order — delays, missing parts, quality issues — Montra steps in and resolves it on your behalf. You only ever deal with Montra."
       ),
     },
   ];
@@ -102,8 +102,8 @@ export function WarrantyContent() {
       icon: Handshake,
       title: L("مونترا تتولى الباقي", "Montra handles the rest"),
       description: L(
-        "فريقنا بيراجع الطلب ويتابعه لحد ما يرجّع لك فلوسك أو يستبدل القطعة.",
-        "Our team reviews the request and follows it through until you're refunded or the part is replaced."
+        "فريقنا بيراجع الطلب ويتابعه نيابة عنك لحد ما يرجّع لك فلوسك أو يستبدل القطعة.",
+        "Our team reviews the request and follows it through on your behalf until you're refunded or the part is replaced."
       ),
     },
   ];
@@ -121,8 +121,8 @@ export function WarrantyContent() {
         eyebrow={t.guarantee.badge}
         title={t.guarantee.title}
         description={L(
-          "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ومونترا مسؤولة قدامك في أي مشكلة.",
-          "Every order placed through Montra is fully protected: 14-day returns and exchanges, an authenticity guarantee, and Montra answers to you if anything goes wrong."
+          "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة من مونترا في أي مشكلة في طلبك.",
+          "Every order placed through Montra is fully protected: 14-day returns and exchanges, an authenticity guarantee, and Montra mediates any problem with your order."
         )}
         actions={
           <TrustRow
