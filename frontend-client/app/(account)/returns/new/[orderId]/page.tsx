@@ -60,8 +60,8 @@ function friendlyError(error: any, locale: string): string {
     return ar("لازم تحدد كمية الصنف البديل.", "A replacement quantity is required.");
   if (/no subOrders|not associated with any SubOrder/i.test(message))
     return ar(
-      "مش قادرين نحدد المورد المسؤول عن الصنف ده. كلّم خدمة العملاء من فضلك.",
-      "We couldn't identify the supplier for this item. Please contact support."
+      "مش قادرين نحدد مصدر القطعة دي حاليًا — تواصل معانا وهنحلها.",
+      "We can't process this item right now — contact us and we'll sort it out."
     );
   if (/Replacement item .* not found|not available/i.test(message))
     return ar("الصنف البديل اللي اخترته مش متاح دلوقتي.", "The replacement you picked is not available.");
