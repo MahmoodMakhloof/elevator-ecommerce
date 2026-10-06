@@ -177,7 +177,7 @@ export function ProductCard({ item, priority = false }: ProductCardProps) {
                   {locale === 'ar' ? 'السعر' : 'Price'}
                 </span>
                 <span className="whitespace-nowrap text-h3 font-bold text-foreground">
-                  {formatCurrency(price)}
+                  {formatCurrency(price, locale)}
                 </span>
               </>
             )}
