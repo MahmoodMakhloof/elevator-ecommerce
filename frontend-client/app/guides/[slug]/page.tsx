@@ -19,7 +19,9 @@ export async function generateMetadata({
   if (!guide) return {}
   const url = `https://montralift.com/guides/${encodeURIComponent(guide.slug)}`
   return {
-    title: guide.metaTitleAr,
+    // metaTitleAr already ends in "| Montra"; absolute skips the root
+    // "%s | <brand>" template so the brand isn't appended twice.
+    title: { absolute: guide.metaTitleAr },
     description: guide.metaDescriptionAr,
     keywords: guide.keywords,
     alternates: { canonical: url },

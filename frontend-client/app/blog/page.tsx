@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale: Locale = 'ar';
   const t = translations[locale].blog;
   return {
-    title: `${t.hubTitle} | Montra`,
+    title: t.hubTitle,
     description: t.hubSubtitle,
     alternates: { canonical: `${SITE}/blog` },
     openGraph: {

@@ -17,7 +17,7 @@ import {
 import { guideHref, splitGuideTitle, toHubGuide } from '@/components/guides/hub-data'
 
 export const metadata: Metadata = {
-  title: 'دليل صيانة المصاعد — معرفة للعميل ومرجع للفني | Montra',
+  title: 'دليل صيانة المصاعد — معرفة للعميل ومرجع للفني',
   description:
     'افهم أعطال المصعد والتصرف الآمن عند حدوثها. أدلة للكهرباء والميكانيكا والأبواب، إرشادات للمالك، ومراجع فنية مع نموذج ثلاثي الأبعاد.',
   alternates: { canonical: 'https://montralift.com/guides' },
