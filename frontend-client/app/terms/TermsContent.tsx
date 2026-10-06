@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { PageHero } from "@/components/ui/page-hero";
+import { Section } from "@/components/ui/section";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EditorialBody, EditorialSection } from "@/components/editorial/EditorialBody";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import {
-  FileText,
+  ArrowRight,
   UserCircle2,
   Users,
   ShoppingCart,
@@ -22,27 +23,22 @@ import {
 } from "lucide-react";
 
 interface TermsSection {
+  id: string;
   icon: LucideIcon;
   title: string;
   paragraphs: string[];
   link?: { href: string; label: string };
 }
 
-const fadeUp = {
-  initial: { opacity: 0, y: 12 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true },
-  transition: { duration: 0.4, ease: "easeOut" as const },
-};
-
 export function TermsContent() {
-  const { locale, dir } = useI18n();
+  const { locale } = useI18n();
   const { contact } = useSiteConfig();
   const termsEmail = contact.supportEmail || contact.email;
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const sections: TermsSection[] = [
     {
+      id: "terms-accounts",
       icon: UserCircle2,
       title: L("١. الحسابات", "1. Accounts"),
       paragraphs: [
@@ -57,6 +53,7 @@ export function TermsContent() {
       ],
     },
     {
+      id: "terms-roles",
       icon: Users,
       title: L("٢. أدوار المستخدمين", "2. User roles"),
       paragraphs: [
@@ -67,6 +64,7 @@ export function TermsContent() {
       ],
     },
     {
+      id: "terms-ordering",
       icon: ShoppingCart,
       title: L("٣. الطلبات والدفع", "3. Ordering & payment"),
       paragraphs: [
@@ -85,6 +83,7 @@ export function TermsContent() {
       ],
     },
     {
+      id: "terms-prices",
       icon: Wallet,
       title: L("٤. الأسعار ورسوم المنصّة", "4. Prices & platform fee"),
       paragraphs: [
@@ -99,6 +98,7 @@ export function TermsContent() {
       ],
     },
     {
+      id: "terms-suppliers",
       icon: Store,
       title: L("٥. التزامات الموردين", "5. Supplier obligations"),
       paragraphs: [
@@ -113,6 +113,7 @@ export function TermsContent() {
       ],
     },
     {
+      id: "terms-returns",
       icon: RotateCcw,
       title: L("٦. سياسة الإرجاع", "6. Returns policy"),
       paragraphs: [
@@ -124,6 +125,7 @@ export function TermsContent() {
       link: { href: "/warranty", label: L("اقرأ تفاصيل ضمان مونترا", "Read the Montra Guarantee details") },
     },
     {
+      id: "terms-liability",
       icon: Scale,
       title: L("٧. حدود المسؤولية", "7. Liability limits"),
       paragraphs: [
@@ -138,6 +140,7 @@ export function TermsContent() {
       ],
     },
     {
+      id: "terms-law",
       icon: Landmark,
       title: L("٨. القانون الواجب التطبيق", "8. Governing law"),
       paragraphs: [
@@ -150,100 +153,72 @@ export function TermsContent() {
   ];
 
   return (
-    <div className="min-h-screen overflow-x-hidden pb-20" dir={dir}>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-ink pb-20 pt-20 text-ink-foreground md:pb-24 md:pt-24">
-        <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
-            <Badge variant="electric" className="bg-electric/15">
-              <FileText className="size-3.5" />
-              {L("قانوني", "Legal")}
-            </Badge>
-            <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
-              {L("شروط الاستخدام", "Terms of Use")}
-            </h1>
-            <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
-              {L(
-                "القواعد اللي بتنظّم استخدامك لمنصّة مونترا ماركت بليس — اقراها كويس قبل ما تستخدم المنصّة.",
-                "The rules governing your use of Montra Marketplace — please read them carefully before using the platform."
-              )}
-            </p>
-            <div className="flex justify-center">
-              <Badge variant="outline" className="border-ink-foreground/25 px-3 py-1.5 text-ink-foreground/80">
-                <CalendarDays className="size-3.5" />
-                {L("آخر تحديث: يونيو ٢٠٢٦", "Last updated: June 2026")}
-              </Badge>
-            </div>
-          </div>
-        </div>
-      </section>
+    <>
+      <PageHero
+        variant="compact"
+        eyebrow={L("قانوني", "Legal")}
+        title={L("شروط الاستخدام", "Terms of Use")}
+        description={L(
+          "القواعد اللي بتنظّم استخدامك لمنصّة مونترا ماركت بليس — اقراها كويس قبل ما تستخدم المنصّة.",
+          "The rules governing your use of Montra Marketplace — please read them carefully before using the platform."
+        )}
+      />
 
-      <div className="container mx-auto mt-12 px-4 md:px-6">
-        <div className="mx-auto max-w-3xl space-y-6">
+      <Section>
+        <EditorialBody
+          toc={sections.map((s) => ({ id: s.id, label: s.title }))}
+          tocLabel={L("المحتويات", "Contents")}
+        >
+          <p className="inline-flex items-center gap-1.5 text-small text-muted-foreground">
+            <CalendarDays className="size-4" aria-hidden />
+            {L("آخر تحديث: يونيو ٢٠٢٦", "Last updated: June 2026")}
+          </p>
+
           {/* Acceptance note */}
-          <motion.div {...fadeUp}>
-            <div className="flex items-start gap-3 rounded-xl bg-info-soft px-4 py-3.5 text-sm text-info">
-              <Info className="mt-0.5 size-4 shrink-0" />
-              <span className="leading-relaxed">
-                {L(
-                  "استمرارك في استخدام المنصّة يعني موافقتك الكاملة على هذه الشروط وأي تحديثات لاحقة عليها.",
-                  "Your continued use of the platform constitutes full acceptance of these terms and any subsequent updates to them."
-                )}
-              </span>
-            </div>
-          </motion.div>
+          <Alert variant="info" role="note" className="mt-6">
+            <Info className="size-4" aria-hidden />
+            <AlertDescription className="text-body">
+              {L(
+                "استمرارك في استخدام المنصّة يعني موافقتك الكاملة على هذه الشروط وأي تحديثات لاحقة عليها.",
+                "Your continued use of the platform constitutes full acceptance of these terms and any subsequent updates to them."
+              )}
+            </AlertDescription>
+          </Alert>
 
-          {/* Sections */}
-          {sections.map((section, idx) => (
-            <motion.div
-              key={idx}
-              {...fadeUp}
-              transition={{ delay: 0.02 * idx, duration: 0.4, ease: "easeOut" }}
-            >
-              <Card>
-                <CardContent className="p-6 sm:p-8">
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent">
-                      <section.icon className="size-5 text-primary" />
-                    </div>
-                    <h2 className="text-lg font-semibold tracking-tight md:text-xl">
-                      {section.title}
-                    </h2>
-                  </div>
-                  <div className="space-y-3">
-                    {section.paragraphs.map((p, i) => (
-                      <p key={i} className="text-sm leading-relaxed text-muted-foreground">
-                        {p}
-                      </p>
-                    ))}
-                  </div>
-                  {section.link && (
-                    <Link
-                      href={section.link.href}
-                      className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
-                    >
-                      {section.link.label}
-                    </Link>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
+          <div className="mt-10 space-y-10">
+            {sections.map((section) => (
+              <EditorialSection key={section.id} id={section.id} icon={section.icon} title={section.title}>
+                <div className="space-y-4">
+                  {section.paragraphs.map((p, i) => (
+                    <p key={i} className="text-body leading-relaxed text-foreground">
+                      {p}
+                    </p>
+                  ))}
+                </div>
+                {section.link && (
+                  <Link
+                    href={section.link.href}
+                    className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-body font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    {section.link.label}
+                    <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+                  </Link>
+                )}
+              </EditorialSection>
+            ))}
+          </div>
 
           {/* Contact */}
-          <motion.div {...fadeUp}>
-            <p className="pt-2 text-center text-sm text-muted-foreground">
-              {L("لأي استفسار عن هذه الشروط تواصل معنا على", "For any questions about these terms, contact us at")}{" "}
-              {termsEmail ? (
-                <a href={`mailto:${termsEmail}`} className="font-semibold text-primary hover:underline" dir="ltr">
-                  {termsEmail}
-                </a>
-              ) : null}
-            </p>
-          </motion.div>
-        </div>
-      </div>
-    </div>
+          <p className="mt-12 border-t border-border pt-8 text-body text-muted-foreground">
+            {L("لأي استفسار عن هذه الشروط تواصل معنا على", "For any questions about these terms, contact us at")}{" "}
+            {termsEmail ? (
+              <a href={`mailto:${termsEmail}`} className="break-all font-semibold text-primary hover:underline" dir="ltr">
+                {termsEmail}
+              </a>
+            ) : null}
+          </p>
+        </EditorialBody>
+      </Section>
+    </>
   );
 }

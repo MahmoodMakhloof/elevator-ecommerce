@@ -1,12 +1,11 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { PageHero } from "@/components/ui/page-hero";
+import { Section } from "@/components/ui/section";
+import { EditorialBody, EditorialSection } from "@/components/editorial/EditorialBody";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import {
-  Lock,
   Database,
   Target,
   Share2,
@@ -18,14 +17,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-const fadeUp = {
-  initial: { opacity: 0, y: 12 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true },
-  transition: { duration: 0.4, ease: "easeOut" as const },
-};
-
 interface PrivacySection {
+  id: string;
   icon: LucideIcon;
   title: string;
   paragraphs: string[];
@@ -33,13 +26,14 @@ interface PrivacySection {
 }
 
 export function PrivacyContent() {
-  const { locale, dir } = useI18n();
+  const { locale } = useI18n();
   const { contact } = useSiteConfig();
   const privacyEmail = contact.supportEmail || contact.email;
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const sections: PrivacySection[] = [
     {
+      id: "privacy-data",
       icon: Database,
       title: L("١. البيانات اللي بنجمعها", "1. Data we collect"),
       paragraphs: [
@@ -55,6 +49,7 @@ export function PrivacyContent() {
       ],
     },
     {
+      id: "privacy-use",
       icon: Target,
       title: L("٢. أغراض استخدام البيانات", "2. How we use your data"),
       paragraphs: [
@@ -71,6 +66,7 @@ export function PrivacyContent() {
       ],
     },
     {
+      id: "privacy-sharing",
       icon: Share2,
       title: L("٣. مشاركة البيانات", "3. Data sharing"),
       paragraphs: [
@@ -85,6 +81,7 @@ export function PrivacyContent() {
       ],
     },
     {
+      id: "privacy-no-sale",
       icon: Ban,
       title: L("٤. لا نبيع بياناتك", "4. We never sell your data"),
       paragraphs: [
@@ -95,6 +92,7 @@ export function PrivacyContent() {
       ],
     },
     {
+      id: "privacy-law",
       icon: Landmark,
       title: L(
         "٥. الالتزام بقانون حماية البيانات المصري",
@@ -113,109 +111,77 @@ export function PrivacyContent() {
     },
   ];
 
+  const contactTitle = L("٦. تواصل معنا", "6. Contact us");
+
   return (
-    <div className="min-h-screen overflow-x-hidden pb-20" dir={dir}>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-ink pb-20 pt-20 text-ink-foreground md:pb-24 md:pt-24">
-        <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
-            <Badge variant="electric" className="bg-electric/15">
-              <Lock className="size-3.5" />
-              {L("الخصوصية", "Privacy")}
-            </Badge>
-            <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
-              {L("سياسة الخصوصية", "Privacy Policy")}
-            </h1>
-            <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
-              {L(
-                "بياناتك ملكك. هنا بنوضّح بشفافية إيه اللي بنجمعه، بنستخدمه في إيه، ومين بيشوفه.",
-                "Your data belongs to you. Here we explain transparently what we collect, how we use it, and who sees it."
-              )}
-            </p>
-            <div className="flex justify-center">
-              <Badge variant="outline" className="border-ink-foreground/25 px-3 py-1.5 text-ink-foreground/80">
-                <CalendarDays className="size-3.5" />
-                {L("آخر تحديث: يونيو ٢٠٢٦", "Last updated: June 2026")}
-              </Badge>
-            </div>
-          </div>
-        </div>
-      </section>
+    <>
+      <PageHero
+        variant="compact"
+        eyebrow={L("الخصوصية", "Privacy")}
+        title={L("سياسة الخصوصية", "Privacy Policy")}
+        description={L(
+          "بياناتك ملكك. هنا بنوضّح بشفافية إيه اللي بنجمعه، بنستخدمه في إيه، ومين بيشوفه.",
+          "Your data belongs to you. Here we explain transparently what we collect, how we use it, and who sees it."
+        )}
+      />
 
-      <div className="container mx-auto mt-12 px-4 md:px-6">
-        <div className="mx-auto max-w-3xl space-y-6">
-          {sections.map((section, idx) => (
-            <motion.div
-              key={idx}
-              {...fadeUp}
-              transition={{ delay: 0.02 * idx, duration: 0.4, ease: "easeOut" }}
-            >
-              <Card>
-                <CardContent className="p-6 sm:p-8">
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent">
-                      <section.icon className="size-5 text-primary" />
-                    </div>
-                    <h2 className="text-lg font-semibold tracking-tight md:text-xl">
-                      {section.title}
-                    </h2>
-                  </div>
-                  <div className="space-y-3">
-                    {section.paragraphs.map((p, i) => (
-                      <p key={i} className="text-sm leading-relaxed text-muted-foreground">
-                        {p}
-                      </p>
-                    ))}
-                  </div>
-                  {section.bullets && (
-                    <ul className="mt-4 space-y-2.5">
-                      {section.bullets.map((item, i) => (
-                        <li
-                          key={i}
-                          className="flex items-start gap-2.5 rounded-lg border border-border bg-surface p-3 text-sm leading-relaxed text-muted-foreground"
-                        >
-                          <Check className="mt-0.5 size-4 shrink-0 text-success" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
+      <Section>
+        <EditorialBody
+          toc={[
+            ...sections.map((s) => ({ id: s.id, label: s.title })),
+            { id: "privacy-contact", label: contactTitle },
+          ]}
+          tocLabel={L("المحتويات", "Contents")}
+        >
+          <p className="inline-flex items-center gap-1.5 text-small text-muted-foreground">
+            <CalendarDays className="size-4" aria-hidden />
+            {L("آخر تحديث: يونيو ٢٠٢٦", "Last updated: June 2026")}
+          </p>
 
-          {/* Contact */}
-          <motion.div {...fadeUp}>
-            <Card className="border-primary/20 bg-accent">
-              <CardContent className="flex flex-col items-center gap-3 p-6 text-center sm:p-8">
-                <div className="flex size-11 items-center justify-center rounded-lg bg-card">
-                  <Mail className="size-5 text-primary" />
+          <div className="mt-8 space-y-10">
+            {sections.map((section) => (
+              <EditorialSection key={section.id} id={section.id} icon={section.icon} title={section.title}>
+                <div className="space-y-4">
+                  {section.paragraphs.map((p, i) => (
+                    <p key={i} className="text-body leading-relaxed text-foreground">
+                      {p}
+                    </p>
+                  ))}
                 </div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  {L("٦. تواصل معنا", "6. Contact us")}
-                </h2>
-                <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-                  {L(
-                    "لأي استفسار أو طلب يخص خصوصية بياناتك، راسلنا على البريد الإلكتروني:",
-                    "For any inquiry or request regarding your data privacy, email us at:"
-                  )}
-                </p>
-                {privacyEmail ? (
-                  <a
-                    href={`mailto:${privacyEmail}`}
-                    className="font-semibold text-primary hover:underline"
-                    dir="ltr"
-                  >
-                    {privacyEmail}
-                  </a>
-                ) : null}
-              </CardContent>
-            </Card>
-          </motion.div>
-        </div>
-      </div>
-    </div>
+                {section.bullets && (
+                  <ul className="mt-4 space-y-3">
+                    {section.bullets.map((item, i) => (
+                      <li key={i} className="flex items-start gap-3 text-body leading-relaxed text-foreground">
+                        <Check className="mt-1 size-4 shrink-0 text-success" aria-hidden />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </EditorialSection>
+            ))}
+
+            {/* Contact */}
+            <EditorialSection id="privacy-contact" icon={Mail} title={contactTitle}>
+              <p className="text-body leading-relaxed text-foreground">
+                {L(
+                  "لأي استفسار أو طلب يخص خصوصية بياناتك، راسلنا على البريد الإلكتروني:",
+                  "For any inquiry or request regarding your data privacy, email us at:"
+                )}
+              </p>
+              {privacyEmail ? (
+                <a
+                  href={`mailto:${privacyEmail}`}
+                  className="mt-2 inline-flex min-h-11 items-center break-all text-body font-semibold text-primary hover:underline"
+                  dir="ltr"
+                >
+                  {privacyEmail}
+                </a>
+              ) : null}
+            </EditorialSection>
+          </div>
+        </EditorialBody>
+      </Section>
+    </>
   );
 }

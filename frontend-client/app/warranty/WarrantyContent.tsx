@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { SectionHeader } from "@/components/ui/section-header";
+import { Card } from "@/components/ui/card";
+import { PageHero } from "@/components/ui/page-hero";
+import { Section } from "@/components/ui/section";
+import { TrustRow } from "@/components/ui/trust-row";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EditorialBody, EditorialSection } from "@/components/editorial/EditorialBody";
 import { useI18n } from "@/lib/i18n";
 import {
   ShieldCheck,
   RotateCcw,
   Handshake,
   BadgeCheck,
-  Check,
   X,
   AlertTriangle,
   PackageX,
@@ -22,15 +23,8 @@ import {
   ShoppingCart,
 } from "lucide-react";
 
-const fadeUp = {
-  initial: { opacity: 0, y: 12 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true },
-  transition: { duration: 0.4, ease: "easeOut" as const },
-};
-
 export function WarrantyContent() {
-  const { t, locale, dir } = useI18n();
+  const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const covered = [
@@ -114,107 +108,69 @@ export function WarrantyContent() {
     },
   ];
 
+  const toc = [
+    { id: "warranty-coverage", label: L("إيه اللي بيغطيه الضمان؟", "What does the guarantee cover?") },
+    { id: "warranty-not-covered", label: L("إيه اللي مش مشمول؟", "What is NOT covered?") },
+    { id: "warranty-claim", label: L("إزاي تفتح طلب إرجاع أو نزاع؟", "How to open a return or dispute") },
+  ];
+
   return (
-    <div className="min-h-screen overflow-x-hidden pb-20" dir={dir}>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-ink pb-20 pt-20 text-ink-foreground md:pb-24 md:pt-24">
-        <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
-            <Badge variant="electric" className="bg-electric/15">
-              <ShieldCheck className="size-3.5" />
-              {t.guarantee.badge}
-            </Badge>
-            <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
-              {t.guarantee.title}
-            </h1>
-            <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
-              {L(
-                "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة في أي نزاع — من غير ما تتعامل مع المورّد مباشرة.",
-                "Every order placed through Montra is fully protected: 14-day returns and exchanges, authenticity guarantee, and full mediation in any dispute — without ever dealing with the supplier directly."
-              )}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
-              {[
-                t.guarantee.compactReturns,
-                t.guarantee.compactAuthenticity,
-                t.guarantee.compactMediation,
-              ].map((label) => (
-                <Badge key={label} variant="success" className="px-3 py-1.5">
-                  <Check className="size-3" />
-                  {label}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+    <>
+      <PageHero
+        variant="compact"
+        eyebrow={t.guarantee.badge}
+        title={t.guarantee.title}
+        description={L(
+          "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة في أي نزاع — من غير ما تتعامل مع المورّد مباشرة.",
+          "Every order placed through Montra is fully protected: 14-day returns and exchanges, authenticity guarantee, and full mediation in any dispute — without ever dealing with the supplier directly."
+        )}
+        actions={
+          <TrustRow
+            items={[
+              { icon: RotateCcw, label: t.guarantee.compactReturns },
+              { icon: BadgeCheck, label: t.guarantee.compactAuthenticity },
+              { icon: Handshake, label: t.guarantee.compactMediation },
+            ]}
+          />
+        }
+      />
 
-      <div className="container mx-auto mt-16 space-y-20 px-4 md:px-6">
-        {/* WHAT'S COVERED */}
-        <section>
-          <motion.div {...fadeUp} className="mb-10">
-            <SectionHeader
-              align="center"
-              className="mx-auto max-w-2xl"
-              eyebrow={L("التغطية", "Coverage")}
-              title={L("إيه اللي بيغطيه الضمان؟", "What does the guarantee cover?")}
-              description={L(
-                "أربع طبقات حماية لكل طلب بيتم من خلال المنصّة.",
-                "Four layers of protection for every order placed through the platform."
-              )}
-            />
-          </motion.div>
-          <div className="grid gap-6 md:grid-cols-2">
-            {covered.map((item, idx) => (
-              <motion.div
-                key={idx}
-                {...fadeUp}
-                transition={{ delay: idx * 0.04, duration: 0.4, ease: "easeOut" }}
-              >
-                <Card className="hover-lift h-full">
-                  <CardContent className="space-y-4 p-6">
-                    <div className="flex size-11 items-center justify-center rounded-lg bg-success-soft">
-                      <item.icon className="size-5 text-success" />
+      <Section>
+        <EditorialBody toc={toc} tocLabel={L("المحتويات", "Contents")}>
+          <div className="space-y-12">
+            {/* WHAT'S COVERED */}
+            <EditorialSection id={toc[0].id} icon={ShieldCheck} title={toc[0].label}>
+              <p className="text-body leading-relaxed text-muted-foreground">
+                {L(
+                  "أربع طبقات حماية لكل طلب بيتم من خلال المنصّة.",
+                  "Four layers of protection for every order placed through the platform."
+                )}
+              </p>
+              <ul className="mt-6 space-y-6">
+                {covered.map((item) => (
+                  <li key={item.title} className="flex items-start gap-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded bg-success-soft text-success">
+                      <item.icon className="size-5" aria-hidden />
+                    </span>
+                    <div>
+                      <h3 className="text-body font-semibold text-foreground">{item.title}</h3>
+                      <p className="mt-1 text-body leading-relaxed text-muted-foreground">{item.description}</p>
                     </div>
-                    <h3 className="text-lg font-semibold tracking-tight">{item.title}</h3>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {item.description}
-                    </p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </section>
+                  </li>
+                ))}
+              </ul>
+            </EditorialSection>
 
-        {/* WHAT'S NOT COVERED */}
-        <section className="mx-auto max-w-4xl">
-          <motion.div {...fadeUp}>
-            <Card className="border-destructive/30">
-              <CardContent className="p-6 sm:p-8">
-                <div className="mb-6 flex items-start gap-4">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-destructive-soft">
-                    <AlertTriangle className="size-5 text-destructive" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
-                      {L("إيه اللي مش مشمول؟", "What is NOT covered?")}
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {t.guarantee.onPlatformOnly}
-                    </p>
-                  </div>
-                </div>
-                <ul className="space-y-3">
+            {/* WHAT'S NOT COVERED */}
+            <EditorialSection id={toc[1].id} icon={AlertTriangle} title={toc[1].label}>
+              <p className="text-body leading-relaxed text-muted-foreground">{t.guarantee.onPlatformOnly}</p>
+              <Card className="mt-6 border-destructive/30 p-5 md:p-6">
+                <ul className="space-y-4">
                   {notCovered.map((item, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-3 rounded-lg border border-border bg-surface p-4"
-                    >
-                      <X className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    <li key={idx} className="flex items-start gap-3">
+                      <X className="mt-1 size-4 shrink-0 text-destructive" aria-hidden />
                       <span
-                        className={`text-sm leading-relaxed ${
+                        className={`text-body leading-relaxed ${
                           idx === 0 ? "font-semibold text-foreground" : "text-muted-foreground"
                         }`}
                       >
@@ -223,111 +179,77 @@ export function WarrantyContent() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-6 flex items-start gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <span className="leading-relaxed">
-                    {L(
-                      "خليك دايماً جوّه المنصّة: الشراء خارج مونترا يعني لا إرجاع، لا ضمان أصالة، ولا حد يقف جنبك لو حصل نزاع.",
-                      "Always stay on-platform: buying outside Montra means no returns, no authenticity guarantee, and no one on your side if a dispute happens."
-                    )}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        </section>
+              </Card>
+              <Alert variant="warning" role="note" className="mt-4">
+                <AlertTriangle className="size-4" aria-hidden />
+                <AlertDescription className="text-body">
+                  {L(
+                    "خليك دايماً جوّه المنصّة: الشراء خارج مونترا يعني لا إرجاع، لا ضمان أصالة، ولا حد يقف جنبك لو حصل نزاع.",
+                    "Always stay on-platform: buying outside Montra means no returns, no authenticity guarantee, and no one on your side if a dispute happens."
+                  )}
+                </AlertDescription>
+              </Alert>
+            </EditorialSection>
 
-        {/* HOW TO OPEN A RETURN / DISPUTE */}
-        <section>
-          <motion.div {...fadeUp} className="mb-10">
-            <SectionHeader
-              align="center"
-              className="mx-auto max-w-2xl"
-              eyebrow={L("الخطوات", "Steps")}
-              title={L(
-                "إزاي تفتح طلب إرجاع أو نزاع؟",
-                "How to open a return or dispute"
-              )}
-              description={L(
-                "ثلاث خطوات بسيطة — ومونترا بتتولى التواصل مع المورد بالكامل.",
-                "Three simple steps — Montra handles all communication with the supplier."
-              )}
-            />
-          </motion.div>
-          <div className="grid gap-6 md:grid-cols-3">
-            {steps.map((step, idx) => (
-              <motion.div
-                key={idx}
-                {...fadeUp}
-                transition={{ delay: idx * 0.04, duration: 0.4, ease: "easeOut" }}
-              >
-                <Card className="hover-lift h-full">
-                  <CardContent className="p-6">
-                    <div className="mb-4 flex items-center justify-between">
-                      <div className="flex size-11 items-center justify-center rounded-lg bg-accent">
-                        <step.icon className="size-5 text-primary" />
-                      </div>
-                      <span className="text-2xl font-semibold tracking-tight text-muted-foreground/40">
-                        0{idx + 1}
-                      </span>
-                    </div>
-                    <h3 className="font-semibold tracking-tight">{step.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                      {step.description}
-                    </p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-          <motion.div {...fadeUp} className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <Button size="lg" variant="electric" asChild>
-              <Link href="/orders">
-                {L("روح لطلباتي", "Go to my orders")}
-                <ArrowRight className="size-5 rtl:rotate-180" />
-              </Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="/support">
-                <MessageSquare className="size-5" />
-                {L("تواصل مع الدعم", "Contact support")}
-              </Link>
-            </Button>
-          </motion.div>
-        </section>
-
-        {/* FINAL CTA */}
-        <section className="mx-auto max-w-6xl">
-          <motion.div
-            {...fadeUp}
-            className="relative overflow-hidden rounded-xl border border-primary/20 bg-accent px-6 py-14 text-center"
-          >
-            <div className="bg-dot-field absolute inset-0" />
-            <div className="relative mx-auto max-w-2xl space-y-6">
-              <div className="flex justify-center">
-                <div className="flex size-12 items-center justify-center rounded-lg border border-border bg-card">
-                  <ShieldCheck className="size-6 text-primary" />
-                </div>
-              </div>
-              <h2 className="text-2xl font-semibold leading-tight tracking-tight md:text-3xl">
-                {L("اشتري وأنت مطمّن", "Buy with confidence")}
-              </h2>
-              <p className="mx-auto max-w-xl leading-relaxed text-muted-foreground">
+            {/* HOW TO OPEN A RETURN / DISPUTE */}
+            <EditorialSection id={toc[2].id} icon={FileText} title={toc[2].label}>
+              <p className="text-body leading-relaxed text-muted-foreground">
                 {L(
-                  "كل طلب من خلال مونترا محمي بضمان كامل. ابدأ التسوق دلوقتي.",
-                  "Every order through Montra is fully protected. Start shopping now."
+                  "ثلاث خطوات بسيطة — ومونترا بتتولى التواصل مع المورد بالكامل.",
+                  "Three simple steps — Montra handles all communication with the supplier."
                 )}
               </p>
-              <Button size="lg" variant="electric" asChild>
-                <Link href="/items">
-                  <ShoppingCart className="size-5" />
-                  {L("تصفح المنتجات", "Browse products")}
-                </Link>
-              </Button>
-            </div>
-          </motion.div>
-        </section>
-      </div>
-    </div>
+              <ol className="mt-6 space-y-6">
+                {steps.map((step, idx) => (
+                  <li key={step.title} className="flex items-start gap-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-small font-semibold text-primary">
+                      {idx + 1}
+                    </span>
+                    <div>
+                      <h3 className="text-body font-semibold text-foreground">{step.title}</h3>
+                      <p className="mt-1 text-body leading-relaxed text-muted-foreground">{step.description}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Button size="touch" variant="electric" asChild>
+                  <Link href="/orders">
+                    {L("روح لطلباتي", "Go to my orders")}
+                    <ArrowRight className="size-5 rtl:rotate-180" />
+                  </Link>
+                </Button>
+                <Button size="touch" variant="outline" asChild>
+                  <Link href="/support">
+                    <MessageSquare className="size-5" />
+                    {L("تواصل مع الدعم", "Contact support")}
+                  </Link>
+                </Button>
+              </div>
+            </EditorialSection>
+          </div>
+        </EditorialBody>
+      </Section>
+
+      {/* FINAL CTA */}
+      <Section tone="surface">
+        <div className="mx-auto max-w-2xl text-center">
+          <ShieldCheck className="mx-auto size-8 text-primary" aria-hidden />
+          <h2 className="mt-4 text-h2 text-foreground">{L("اشتري وأنت مطمّن", "Buy with confidence")}</h2>
+          <p className="mt-3 text-body text-muted-foreground">
+            {L(
+              "كل طلب من خلال مونترا محمي بضمان كامل. ابدأ التسوق دلوقتي.",
+              "Every order through Montra is fully protected. Start shopping now."
+            )}
+          </p>
+          <Button size="touch" variant="default" asChild className="mt-6">
+            <Link href="/items">
+              <ShoppingCart className="size-5" />
+              {L("تصفح المنتجات", "Browse products")}
+            </Link>
+          </Button>
+        </div>
+      </Section>
+    </>
   );
 }
