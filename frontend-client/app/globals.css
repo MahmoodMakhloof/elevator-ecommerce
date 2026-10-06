@@ -231,10 +231,13 @@
 @utility text-small { font-size: 0.875rem; line-height: 1.6; }
 @utility text-caption { font-size: 0.75rem; line-height: 1.5; }
 
-/* Arabic script must never be letter-spaced. */
-:lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4,
-:lang(ar) .tracking-tight, :lang(ar) .tracking-wide, :lang(ar) .tracking-wider,
-:lang(ar) .tracking-widest, :lang(ar) .uppercase[class*="tracking-["] { letter-spacing: 0; }
+/*
+  Arabic script must never be letter-spaced. <html lang="ar"> makes every
+  element match :lang(ar), so Latin codes (font-mono or explicitly LTR:
+  reference codes, order numbers) are excluded and keep their tracking.
+*/
+:lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4 { letter-spacing: 0; }
+:lang(ar) :is(.tracking-tight, .tracking-wide, .tracking-wider, .tracking-widest, .uppercase[class*="tracking-["]):not(.font-mono, [dir="ltr"], [dir="ltr"] *) { letter-spacing: 0; }
 
 /*
   Phone bottom clearance. Below md the StickyActionBar (flag:
@@ -243,11 +246,12 @@
   the viewport, so the site footer gets matching bottom padding (in its own
   navy) and its last row stays readable when scrolled to the end.
   Chat bubble: 1.5rem offset + 3.5rem; WhatsApp sits above it at 6rem + 3.5rem;
-  both are lifted by the bar's height. +0.5rem breathing room.
+  both are lifted by the bar's height. +0.5rem breathing room, minus the
+  footer row's own 1.25rem (py-5) bottom padding.
 */
 @media (width < 48rem) {
-  body:has([data-floating-launcher="chat"]) { --floating-clearance: 5.5rem; }
-  body:has([data-floating-launcher="whatsapp"]) { --floating-clearance: 10rem; }
+  body:has([data-floating-launcher="chat"]) { --floating-clearance: 4.25rem; }
+  body:has([data-floating-launcher="whatsapp"]) { --floating-clearance: 8.75rem; }
   body:has([data-sticky-action-bar]) { --sticky-clearance: var(--sticky-bar-h, 5rem); }
   .site-footer {
     padding-bottom: calc(var(--sticky-clearance, 0px) + var(--floating-clearance, 0px));

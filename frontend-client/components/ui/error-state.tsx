@@ -49,7 +49,7 @@ const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
             {resolvedTitle}
           </h3>
           {resolvedDescription ? (
-            <p className="mx-auto max-w-md text-sm leading-relaxed text-destructive/80">
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-destructive">
               {resolvedDescription}
             </p>
           ) : null}
