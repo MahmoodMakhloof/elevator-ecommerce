@@ -60,7 +60,7 @@ export function MaintenanceContent() {
   const config = useSiteConfig();
 
   const cta = {
-    bookHref: "/services/book?type=REPAIR",
+    bookHref: "/services/book",
     bookLabel: L("احجز معاينة", "Book inspection"),
     waMessage: L(
       "السلام عليكم، عايز أستفسر عن صيانة الأسانسير.",
@@ -170,7 +170,7 @@ export function MaintenanceContent() {
           title={L("إزاي بنشتغل", "How it works")}
           description={L("من الحجز للتنفيذ في ٤ خطوات واضحة", "From booking to the work in 4 clear steps")}
         />
-        <ServiceSteps steps={steps} className="mt-8 sm:grid-cols-1 md:grid-cols-4" />
+        <ServiceSteps steps={steps} className="mt-8 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4" />
       </Section>
 
       {/* ── SERVICE TYPES + STARTS-FROM FEES ───────────────── */}

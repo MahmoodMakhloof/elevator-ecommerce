@@ -150,7 +150,7 @@ export function InstallationContent() {
           title={L("رحلة التركيب", "The installation journey")}
           description={L("من المعاينة للتسليم في ٤ خطوات واضحة", "From survey to handover in 4 clear steps")}
         />
-        <ServiceSteps steps={steps} className="mt-8 sm:grid-cols-1 md:grid-cols-4" />
+        <ServiceSteps steps={steps} className="mt-8 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4" />
       </Section>
 
       {/* ── SURVEY + STARTS-FROM FEE ───────────────────────── */}
