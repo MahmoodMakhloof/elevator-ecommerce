@@ -26,7 +26,7 @@ export function ProjectLifecycle({
   if (variant === "compact") {
     return (
       <div className={cn("space-y-2", className)}>
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between text-caption">
           <span className="text-muted-foreground">
             {cancelled ? projectCopy(locale).cancelled : labels[step]}
           </span>
@@ -45,7 +45,7 @@ export function ProjectLifecycle({
                 cancelled
                   ? "bg-destructive/25"
                   : i <= step
-                    ? "bg-electric"
+                    ? "bg-primary"
                     : "bg-muted",
               )}
             />
@@ -59,7 +59,7 @@ export function ProjectLifecycle({
     return (
       <div
         className={cn(
-          "flex items-center gap-3 rounded-md border border-destructive/30 bg-destructive-soft p-4 text-sm font-medium text-destructive",
+          "flex items-center gap-3 rounded-md border border-destructive/30 bg-destructive-soft p-4 text-small font-medium text-destructive",
           className,
         )}
       >
@@ -82,15 +82,15 @@ export function ProjectLifecycle({
                 aria-hidden
                 className={cn(
                   "absolute top-4 h-0.5 w-[calc(100%-2rem)] start-[calc(50%+1rem)]",
-                  i < step ? "bg-electric" : "bg-border",
+                  i < step ? "bg-primary" : "bg-border",
                 )}
               />
             )}
             <span
               className={cn(
-                "relative z-10 flex size-8 items-center justify-center rounded-full border-2 text-xs font-bold tabular-nums transition-colors",
-                done && "border-electric bg-electric text-white",
-                current && "border-electric bg-background text-electric ring-4 ring-electric/15",
+                "relative z-10 flex size-8 items-center justify-center rounded-full border-2 text-caption font-bold tabular-nums transition-colors",
+                done && "border-primary bg-primary text-primary-foreground",
+                current && "border-primary bg-background text-primary ring-4 ring-primary/15",
                 !done && !current && "border-border bg-background text-muted-foreground",
               )}
               aria-current={current ? "step" : undefined}
@@ -99,7 +99,7 @@ export function ProjectLifecycle({
             </span>
             <span
               className={cn(
-                "text-[11px] leading-tight sm:text-xs",
+                "text-caption leading-tight",
                 current ? "font-semibold text-foreground" : "text-muted-foreground",
               )}
             >

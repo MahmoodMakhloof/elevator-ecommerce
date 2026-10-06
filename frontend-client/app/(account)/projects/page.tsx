@@ -22,6 +22,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { GuidancePanel } from "@/components/ui/guidance-panel";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { cn } from "@/lib/utils";
 import { projectCopy, projectRef, projectStatusKey } from "@/lib/projects/project-meta";
 
@@ -91,11 +93,28 @@ export default function ProjectsPage() {
   ];
 
   const hasProjects = !loading && !error && projects.length > 0;
+  // The empty state carries its own "create first project" CTA, so the header
+  // one steps aside there — one electric action per screen.
+  const showHeaderCta = !(!loading && !error && projects.length === 0);
+  const newQuoteLabel = locale === "ar" ? "طلب عرض سعر جديد" : "Request a new quote";
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <h1 className="sr-only">{t.projects.myProjects}</h1>
+    <PageContainer>
+      <PageHeader
+        title={t.projects.myProjects}
+        description={copy.subtitle}
+        actions={
+          showHeaderCta ? (
+            <Button variant="electric" size="lg" asChild className="w-full sm:w-auto">
+              <Link href="/projects/new">
+                <Plus className="size-4" />
+                {newQuoteLabel}
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
+      <div className="space-y-6">
 
         <GuidancePanel
           storageKey="projects"
@@ -113,32 +132,32 @@ export default function ProjectsPage() {
         {/* Toolbar */}
         {hasProjects && (
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0 lg:pb-0">
+            <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0 lg:pb-0">
               {filters.map(({ key, label }) => {
                 const active = filter === key;
                 return (
-                  <button
+                  <Button
                     key={key}
                     type="button"
+                    variant={active ? "default" : "outline"}
+                    size="lg"
                     onClick={() => setFilter(key)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-card text-muted-foreground hover:border-electric/40 hover:text-foreground",
+                      "shrink-0 snap-start rounded-full px-4 font-medium",
+                      !active && "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {label}
                     <span
                       className={cn(
-                        "rounded-full px-1.5 text-xs tabular-nums",
+                        "rounded-full px-1.5 text-caption tabular-nums",
                         active ? "bg-primary-foreground/20" : "bg-muted",
                       )}
                     >
                       {count(key)}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -153,26 +172,20 @@ export default function ProjectsPage() {
                   aria-label={copy.searchPlaceholder}
                 />
               </div>
-              <Button variant="electric" asChild className="shrink-0">
-                <Link href="/projects/new">
-                  <Plus className="size-4" />
-                  {t.projects.createNew}
-                </Link>
-              </Button>
             </div>
           </div>
         )}
 
         {/* Grid */}
         {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, idx) => (
               <Card key={idx} className="overflow-hidden">
-                <div className="flex justify-between border-b border-border px-5 py-3">
+                <div className="flex justify-between border-b border-border px-4 py-3 md:px-5">
                   <Skeleton className="h-4 w-24 rounded" />
                   <Skeleton className="h-5 w-16 rounded-full" />
                 </div>
-                <div className="space-y-5 p-5">
+                <div className="space-y-5 p-4 md:p-5">
                   <Skeleton className="h-5 w-3/4 rounded" />
                   <Skeleton className="h-4 w-full rounded" />
                   <Skeleton className="h-20 w-full rounded-md" />
@@ -212,7 +225,7 @@ export default function ProjectsPage() {
             description={copy.noMatchesHint}
           />
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
             {visible.map((project, i) => (
               <motion.div
                 key={project.id}
@@ -228,12 +241,12 @@ export default function ProjectsPage() {
 
         {/* Support */}
         {!loading && !error && (
-          <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-6 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-6 text-small text-muted-foreground">
             <LifeBuoy className="size-4" />
             {copy.supportTitle}
             <Link
               href="/support"
-              className="inline-flex items-center gap-1 font-medium text-foreground hover:text-electric"
+              className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground hover:text-primary"
             >
               {t.nav.support}
               <ArrowRight className="size-3.5 rtl:rotate-180" />
@@ -241,6 +254,6 @@ export default function ProjectsPage() {
           </p>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

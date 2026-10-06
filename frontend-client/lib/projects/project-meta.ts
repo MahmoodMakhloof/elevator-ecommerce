@@ -32,6 +32,21 @@ export const projectStatusKey = {
   CANCELLED: "cancelled",
 } as const satisfies Record<Project["status"], string>;
 
+/**
+ * Customer-facing project status label. Every status keeps its existing
+ * `t.projects.status` text except QUOTED, whose key reads "تم تقديم عروض" /
+ * "Quoted" (plural supplier offers). Customers receive ONE Montra quotation,
+ * never a set of offers, so the label says the quote is ready instead.
+ */
+export function projectStatusLabel(
+  status: Project["status"],
+  labels: Record<(typeof projectStatusKey)[Project["status"]], string>,
+  locale: Locale,
+): string {
+  if (status === "QUOTED") return pick(locale, "عرض السعر جاهز", "Quote ready");
+  return labels[projectStatusKey[status]] ?? status;
+}
+
 /** Hex tones for the printed sheet, where theme tokens do not exist. */
 export const projectStatusPrintTone: Record<Project["status"], { fg: string; bg: string }> = {
   DRAFT: { fg: "#475569", bg: "#f1f5f9" },

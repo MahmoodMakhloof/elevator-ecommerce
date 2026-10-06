@@ -11,12 +11,15 @@ import type {
   BillOfMaterialItem,
 } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { BOMTable } from "@/components/projects/BOMTable";
 import { QuoteCard, type MontraQuote } from "@/components/projects/QuoteCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import {
@@ -24,16 +27,20 @@ import {
   XCircle,
   AlertCircle,
   Package,
-  Eye,
   Printer,
-  ArrowLeft,
-  Settings2,
+  ArrowRight,
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
 import { formatCurrency } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { ProjectLifecycle } from "@/components/projects/ProjectLifecycle";
+import {
+  ProjectOrdersSection,
+  type ProjectOrder,
+} from "@/components/projects/detail/ProjectOrdersSection";
+import { ProjectSpecsAside } from "@/components/projects/detail/ProjectSpecsAside";
+import { DetailSectionTitle } from "@/components/projects/detail/DetailSectionTitle";
 import {
   capacityLabel,
   cabinTypeLabel,
@@ -44,34 +51,10 @@ import {
   speedLabel,
 } from "@/lib/projects/spec-labels";
 import {
-  formatDate,
-  orderStatusLabel,
   projectCopy,
   projectRef,
-  projectStatusKey,
-  projectStatusVariant,
+  projectStatusLabel,
 } from "@/lib/projects/project-meta";
-
-type ProjectOrder = {
-  id: string;
-  orderNumber: string;
-  status: string;
-  total: number;
-  currency: string;
-  createdAt: string;
-  items?: Array<{
-    id: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-    item?: {
-      id: string;
-      name: string;
-      nameAr?: string;
-      images?: string[];
-    };
-  }>;
-};
 
 type ProjectWithRelations = Project & {
   specifications?: ProjectSpecification[];
@@ -236,48 +219,39 @@ export default function ProjectDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-12 lg:py-16">
-        <div className="space-y-10">
-          <div className="flex justify-end">
-            <Skeleton className="h-10 w-28 rounded-md" />
+      <PageContainer>
+        <div className="space-y-6 md:space-y-8">
+          <div className="space-y-3 border-b border-border pb-5">
+            <Skeleton className="h-6 w-28" />
+            <Skeleton className="h-8 w-2/3 max-w-md" />
+            <Skeleton className="h-5 w-48" />
           </div>
-          <Card className="overflow-hidden">
-            <CardContent className="space-y-6 p-6 sm:p-8">
-              <div className="flex flex-col gap-8 lg:flex-row lg:justify-between">
-                <div className="flex-1 space-y-4">
-                  <Skeleton className="h-8 w-2/3 rounded-lg" />
-                  <Skeleton className="h-4 w-full rounded" />
-                  <Skeleton className="h-4 w-4/5 rounded" />
-                  <div className="flex flex-wrap gap-6 pt-2">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <Skeleton key={i} className="h-12 w-28 rounded-lg" />
-                    ))}
-                  </div>
-                </div>
-                <Skeleton className="h-52 w-full rounded-md lg:w-96" />
-              </div>
-            </CardContent>
-          </Card>
-          <Skeleton className="h-10 w-64 rounded-lg" />
-          <Skeleton className="h-64 rounded-md" />
+          <Skeleton className="h-24 rounded-md" />
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+            <div className="space-y-6">
+              <Skeleton className="h-40 rounded-md" />
+              <Skeleton className="h-64 rounded-md" />
+            </div>
+            <Skeleton className="h-72 rounded-md" />
+          </div>
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
   if (error || !project) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-16">
+      <PageContainer>
         <ErrorState
           description={t.projectDetails.errors.loadFailed}
           onRetry={loadProject}
         />
         <div className="mt-6 flex justify-center">
-          <Button variant="outline" onClick={() => router.push("/projects")}>
+          <Button variant="outline" size="lg" onClick={() => router.push("/projects")}>
             {t.projects.myProjects}
           </Button>
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -309,7 +283,7 @@ export default function ProjectDetailsPage() {
     ].filter(Boolean) as { label: string; value: React.ReactNode }[];
 
   return (
-    <div className="min-h-screen bg-background">
+    <PageContainer>
       {/* Hidden print template — copied into the print window by printElement */}
       <div id="print-content" className="hidden">
         <PrintProjectTemplate
@@ -320,41 +294,47 @@ export default function ProjectDetailsPage() {
         />
       </div>
 
-      <div className="container mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
+      <PageHeader
+        size="detail"
+        breadcrumb={
+          <div className="space-y-2">
             <Link
               href="/projects"
-              className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ArrowLeft className="size-4 rtl:rotate-180" />
+              <ArrowRight className="size-4 ltr:rotate-180" />
               {copy.back}
             </Link>
-            <Button onClick={handlePrint} variant="outline" size="sm">
-              <Printer className="size-4" />
-              {copy.printSheet}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-caption font-semibold tracking-wider text-muted-foreground" dir="ltr">
+                {projectRef(project.id)}
+              </span>
+              <StatusBadge
+                status={project.status}
+                label={projectStatusLabel(project.status, t.projects.status, loc)}
+              />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
-            <span className="font-mono text-xs font-semibold tracking-wider text-muted-foreground" dir="ltr">
-              {projectRef(project.id)}
-            </span>
-            <Badge variant={projectStatusVariant[project.status]}>
-              {t.projects.status[projectStatusKey[project.status]]}
-            </Badge>
-          </div>
-        </div>
+        }
+        title={project.name}
+        actions={
+          <Button onClick={handlePrint} variant="outline" size="lg" className="flex-1 sm:flex-none">
+            <Printer className="size-4" />
+            {copy.printSheet}
+          </Button>
+        }
+      />
 
+      <div className="space-y-6 md:space-y-8">
         {/* Lifecycle */}
         <Card>
-          <CardContent className="p-5 sm:p-6">
-            <p className="mb-5 text-sm font-semibold text-muted-foreground">{copy.progress}</p>
+          <CardContent className="p-4 md:p-6">
+            <h2 className="mb-5 text-small font-semibold text-muted-foreground">{copy.progress}</h2>
             <ProjectLifecycle project={project} locale={loc} />
           </CardContent>
         </Card>
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
           {/* ── Main column ───────────────────────────────────── */}
           <div className="min-w-0 space-y-8">
             {/* Montra quotation — the customer's single view of pricing. Which
@@ -380,116 +360,17 @@ export default function ProjectDetailsPage() {
 
             {/* Project orders — one card per supply order */}
             {hasAcceptedOffer && projectOrders.length > 0 && (
-              <section className="space-y-4">
-                <SectionTitle
-                  icon={<Package className="size-5" />}
-                  title={
-                    projectOrders.length > 1
-                      ? t.projectDetails.projectOrder.titleMultiple
-                      : t.projectDetails.projectOrder.title
-                  }
-                />
-                {projectOrders.map((order) => (
-                  <Card key={order.id} className="overflow-hidden">
-                    <div className="flex flex-col gap-3 border-b border-border bg-surface/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="font-mono text-sm font-semibold" dir="ltr">
-                          {order.orderNumber}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {t.projectDetails.projectOrder.createdOn} {formatDate(order.createdAt, loc)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <Badge variant="info">{orderStatusLabel(order.status, loc)}</Badge>
-                        <div className="text-end">
-                          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                            {t.projectDetails.projectOrder.totalAmount}
-                          </p>
-                          <p className="text-xl font-bold tabular-nums text-primary">
-                            {formatCurrency(order.total, locale, order.currency)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {order.items && order.items.length > 0 && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="text-xs uppercase tracking-wide text-muted-foreground">
-                            <tr className="border-b border-border">
-                              <th className="px-5 py-3 text-start font-medium">
-                                {t.projectDetails.projectOrder.item}
-                              </th>
-                              <th className="px-5 py-3 text-end font-medium">
-                                {t.projectDetails.projectOrder.quantity}
-                              </th>
-                              <th className="px-5 py-3 text-end font-medium">
-                                {t.projectDetails.projectOrder.unitPrice}
-                              </th>
-                              <th className="px-5 py-3 text-end font-medium">
-                                {t.projectDetails.projectOrder.total}
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border">
-                            {order.items.map((item) => {
-                              const img = item.item?.images?.[0];
-                              return (
-                                <tr key={item.id} className="transition-colors hover:bg-accent/40">
-                                  <td className="px-5 py-3">
-                                    <div className="flex items-center gap-3">
-                                      {img ? (
-                                        <img
-                                          src={img}
-                                          alt=""
-                                          loading="lazy"
-                                          className="size-11 shrink-0 rounded-md border border-border bg-white object-contain p-0.5"
-                                        />
-                                      ) : (
-                                        <span className="flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground">
-                                          <Package className="size-4" />
-                                        </span>
-                                      )}
-                                      <span className="font-medium">
-                                        {(loc === "ar" ? item.item?.nameAr || item.item?.name : item.item?.name) ||
-                                          t.projectDetails.projectOrder.item}
-                                      </span>
-                                    </div>
-                                  </td>
-                                  <td className="px-5 py-3 text-end tabular-nums">{item.quantity}</td>
-                                  <td className="px-5 py-3 text-end tabular-nums">
-                                    {formatCurrency(item.unitPrice, locale, order.currency)}
-                                  </td>
-                                  <td className="px-5 py-3 text-end font-semibold tabular-nums">
-                                    {formatCurrency(item.totalPrice, locale, order.currency)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </Card>
-                ))}
-                <Button
-                  onClick={() => router.push(`/project-orders/${project.id}`)}
-                  className="w-full"
-                  variant="outline"
-                  size="lg"
-                >
-                  <Eye className="size-5" />
-                  {t.projectDetails.projectOrder.viewFullOrderDetails}
-                </Button>
-              </section>
+              <ProjectOrdersSection
+                orders={projectOrders}
+                onViewFullOrder={() => router.push(`/project-orders/${project.id}`)}
+              />
             )}
 
             {/* BOM */}
             <section className="space-y-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-3">
-                  <SectionTitle icon={<Package className="size-5" />} title={t.projectDetails.bom.title} />
+                  <DetailSectionTitle icon={<Package className="size-5" />} title={t.projectDetails.bom.title} />
                   {project.bomConfirmedAt ? (
                     <Badge variant="success">
                       <CheckCircle2 className="size-3.5" />
@@ -510,13 +391,15 @@ export default function ProjectDetailsPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   {!hasAcceptedOffer && project.bomConfirmedAt ? (
-                    <Button onClick={handleUnconfirmBom} disabled={confirming} variant="outline">
+                    <Button onClick={handleUnconfirmBom} disabled={confirming} variant="outline" size="lg" className="w-full sm:w-auto">
                       <XCircle className="size-4" />
                       {t.projectDetails.bom.unconfirmButton}
                     </Button>
                   ) : !hasAcceptedOffer ? (
                     <Button
                       variant="electric"
+                      size="lg"
+                      className="w-full sm:w-auto"
                       onClick={handleConfirmBom}
                       disabled={confirming || !project.bomItems || project.bomItems.length === 0}
                     >
@@ -538,9 +421,15 @@ export default function ProjectDetailsPage() {
                 project.bomItems &&
                 project.bomItems.length > 0 &&
                 !hasAcceptedOffer && (
-                  <div className="flex items-start gap-3 rounded-md border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
+                  <div className="flex items-start gap-3 rounded-md border border-warning/30 bg-warning-soft p-4 text-small text-warning">
                     <AlertCircle className="mt-0.5 size-5 shrink-0" />
-                    <span className="leading-relaxed">{t.projectDetails.bom.confirmWarning}</span>
+                    {/* Montra-centred override of t.projectDetails.bom.confirmWarning,
+                        which talks about suppliers/traders being "included". */}
+                    <span className="leading-relaxed">
+                      {loc === "ar"
+                        ? "أكّد قائمة المواد علشان فريق مونترا يبدأ يجهّزلك عرض سعر واحد شامل لمشروعك."
+                        : "Confirm your bill of materials so the Montra team can start preparing one all-inclusive quotation for your project."}
+                    </span>
                   </div>
                 )}
 
@@ -550,7 +439,7 @@ export default function ProjectDetailsPage() {
                     <CheckCircle2 className="size-5 shrink-0" />
                     {t.projectDetails.bom.confirmed}
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-success/90">
+                  <p className="mt-1.5 text-small leading-relaxed text-success/90">
                     {t.projectDetails.bom.confirmedMessage.replace("{count}", bomCount.toString())}
                   </p>
                 </div>
@@ -562,8 +451,12 @@ export default function ProjectDetailsPage() {
                     <XCircle className="size-5 shrink-0" />
                     {t.projectDetails.bomLocked.title}
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-destructive/90">
-                    {t.projectDetails.bomLocked.message}
+                  {/* Montra-centred override of t.projectDetails.bomLocked.message
+                      ("an offer was accepted … generate new offers"). */}
+                  <p className="mt-1.5 text-small leading-relaxed text-destructive/90">
+                    {loc === "ar"
+                      ? "قائمة المواد اتقفلت بعد ما قبلت عرض سعر مونترا، فمينفعش تتعدّل دلوقتي. لو محتاج أي تغيير، كلّم فريق مونترا."
+                      : "Your bill of materials is locked because you accepted Montra's quotation. If you need any change, contact the Montra team."}
                   </p>
                 </div>
               )}
@@ -571,74 +464,9 @@ export default function ProjectDetailsPage() {
           </div>
 
           {/* ── Aside ─────────────────────────────────────────── */}
-          <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-            <Card className="overflow-hidden">
-              <div className="flex items-center gap-2.5 border-b border-border bg-surface/60 px-5 py-3.5">
-                <Settings2 className="size-4 text-electric" />
-                <h2 className="text-sm font-semibold">{copy.specs}</h2>
-              </div>
-              {specs.length === 0 ? (
-                <p className="p-5 text-sm text-muted-foreground">—</p>
-              ) : (
-                specs.map((spec, i) => (
-                  <div key={spec.id} className="border-b border-border p-5 last:border-b-0">
-                    {specs.length > 1 && (
-                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-electric">
-                        {copy.elevator} {(spec.elevatorIndex ?? i) + 1}
-                      </p>
-                    )}
-                    <dl className="space-y-2.5 text-sm">
-                      {specRows(spec).map((row) => (
-                        <div key={row.label} className="flex items-baseline justify-between gap-4">
-                          <dt className="text-muted-foreground">{row.label}</dt>
-                          <dd className="text-end font-semibold">{row.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    {Array.isArray(spec.features) && spec.features.length > 0 && (
-                      <div className="mt-4">
-                        <p className="mb-2 text-xs text-muted-foreground">{copy.features}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {spec.features.map((f) => (
-                            <Badge key={f} variant="secondary">
-                              {f}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {spec.notes && (
-                      <p className="mt-4 rounded-md bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
-                        <span className="font-semibold text-foreground">{copy.notes}: </span>
-                        {spec.notes}
-                      </p>
-                    )}
-                  </div>
-                ))
-              )}
-            </Card>
-
-            <Card className="p-5">
-              <p className="font-semibold">{copy.supportTitle}</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{copy.supportBody}</p>
-              <Button variant="outline" size="sm" asChild className="mt-4 w-full">
-                <Link href="/support">{t.nav.support}</Link>
-              </Button>
-            </Card>
-          </aside>
+          <ProjectSpecsAside specs={specs} specRows={specRows} />
         </div>
       </div>
-    </div>
-  );
-}
-
-function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex size-9 items-center justify-center rounded-md bg-electric/10 text-electric">
-        {icon}
-      </span>
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-    </div>
+    </PageContainer>
   );
 }

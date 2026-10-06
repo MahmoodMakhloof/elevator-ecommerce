@@ -51,7 +51,7 @@ function ItemThumb({ src }: { src?: string }) {
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className="size-14 shrink-0 rounded-md border border-border bg-white object-contain p-1"
+      className="size-14 shrink-0 rounded-md border border-border bg-card object-contain p-1"
     />
   );
 }
@@ -224,16 +224,16 @@ export function BOMTable({
     <Card className="overflow-hidden">
       <CardContent className="p-0">
         {isMasked && (
-          <div className="flex items-start gap-3 border-b border-border bg-electric/5 p-4 text-sm text-muted-foreground">
-            <Package className="mt-0.5 size-4 shrink-0 text-electric" />
+          <div className="flex items-start gap-3 border-b border-border bg-accent/40 p-4 text-small text-muted-foreground">
+            <Package className="mt-0.5 size-4 shrink-0 text-primary" />
             <span className="leading-relaxed">
               {t.projectDetails.bomTable.maskedHint}
             </span>
           </div>
         )}
         <div className="overflow-x-auto">
-          <table className="min-w-full text-start text-sm">
-            <thead className="border-b border-border bg-surface text-xs uppercase tracking-wide text-muted-foreground">
+          <table className="min-w-full text-start text-small">
+            <thead className="border-b border-border bg-surface text-caption uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-5 py-3.5 text-start font-semibold">
                   {t.projectDetails.bomTable.item}
@@ -324,7 +324,7 @@ export function BOMTable({
                                 : null
                             )
                           }
-                          className="h-9 w-20 ms-auto text-end"
+                          className="h-11 w-20 ms-auto text-end"
                         />
                       ) : (
                         <span className="font-semibold tabular-nums">
@@ -342,7 +342,7 @@ export function BOMTable({
                             )
                           }
                         >
-                          <SelectTrigger className="h-9 w-24">
+                          <SelectTrigger className="h-11 w-24">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -365,8 +365,9 @@ export function BOMTable({
                               size="icon"
                               variant="ghost"
                               onClick={() => handleSave(item.id)}
+                              aria-label={locale === "ar" ? "حفظ" : "Save"}
                               disabled={isLoading}
-                              className="size-8 text-success"
+                              className="size-11 md:size-9 text-success"
                             >
                               <Check className="size-4" />
                             </Button>
@@ -374,8 +375,9 @@ export function BOMTable({
                               size="icon"
                               variant="ghost"
                               onClick={handleCancel}
+                              aria-label={locale === "ar" ? "إلغاء" : "Cancel"}
                               disabled={isLoading}
-                              className="size-8 text-destructive"
+                              className="size-11 md:size-9 text-destructive"
                             >
                               <X className="size-4" />
                             </Button>
@@ -386,8 +388,9 @@ export function BOMTable({
                               size="icon"
                               variant="ghost"
                               onClick={() => handleEdit(item)}
+                              aria-label={locale === "ar" ? "تعديل" : "Edit"}
                               disabled={isLoading}
-                              className="size-8"
+                              className="size-11 md:size-9"
                             >
                               <Edit2 className="size-4" />
                             </Button>
@@ -395,8 +398,9 @@ export function BOMTable({
                               size="icon"
                               variant="ghost"
                               onClick={() => handleDelete(item.id)}
+                              aria-label={locale === "ar" ? "حذف" : "Delete"}
                               disabled={isLoading}
-                              className="size-8 text-destructive"
+                              className="size-11 md:size-9 text-destructive"
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -408,7 +412,7 @@ export function BOMTable({
                 );
               })}
               {adding && (
-                <tr className="bg-electric/5">
+                <tr className="bg-accent/40">
                   <td className="px-5 py-3.5" colSpan={2}>
                     <div className="w-full max-w-md">
                       <BOMItemSelector
@@ -433,7 +437,7 @@ export function BOMTable({
                           quantity: parseInt(e.target.value) || 1,
                         }))
                       }
-                      className="h-9 w-20 ms-auto text-end"
+                      className="h-11 w-20 ms-auto text-end"
                     />
                   </td>
                   <td className="px-5 py-3.5">
@@ -443,7 +447,7 @@ export function BOMTable({
                         setAddForm((prev) => ({ ...prev, unit: value as BOMUnit }))
                       }
                     >
-                      <SelectTrigger className="h-9 w-24">
+                      <SelectTrigger className="h-11 w-24">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -461,14 +465,16 @@ export function BOMTable({
                         size="icon"
                         variant="ghost"
                         onClick={handleAdd}
+                        aria-label={locale === "ar" ? "إضافة" : "Add"}
                         disabled={loading === "add"}
-                        className="size-8 text-success"
+                        className="size-11 md:size-9 text-success"
                       >
                         <Check className="size-4" />
                       </Button>
                       <Button
                         size="icon"
                         variant="ghost"
+                        aria-label={locale === "ar" ? "إلغاء" : "Cancel"}
                         onClick={() => {
                           setAdding(false);
                           setAddForm({
@@ -478,7 +484,7 @@ export function BOMTable({
                           });
                         }}
                         disabled={loading === "add"}
-                        className="size-8 text-destructive"
+                        className="size-11 md:size-9 text-destructive"
                       >
                         <X className="size-4" />
                       </Button>
@@ -493,7 +499,7 @@ export function BOMTable({
         <div className="space-y-3 border-t border-border bg-surface/40 p-4">
           {!isConfirmed && <StepHint>{t.guidance.bom.addTip}</StepHint>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs font-medium text-muted-foreground">
+          <p className="text-caption font-medium text-muted-foreground">
             <span className="font-semibold text-foreground tabular-nums">
               {items.length}
             </span>{" "}
@@ -502,7 +508,7 @@ export function BOMTable({
           {!isConfirmed && !adding && (
             <Button
               onClick={() => setAdding(true)}
-              size="sm"
+              size="lg"
               variant="outline"
               className="w-full sm:w-auto"
             >

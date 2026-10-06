@@ -2,12 +2,11 @@
 
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { GuidancePanel } from "@/components/ui/guidance-panel";
+import { PageContainer } from "@/components/layout/PageContainer";
 import Link from "next/link";
-import { FileText, LifeBuoy, ArrowLeft } from "lucide-react";
+import { LifeBuoy, ArrowRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 
@@ -19,90 +18,81 @@ export default function NewProjectPage() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-8">
-          {/* Header */}
-          <PageHeader
-            className="mb-0"
-            breadcrumb={
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  asChild
-                  className="-ms-2 text-muted-foreground"
+    <PageContainer>
+      {/* Flow template: one focused column, the step indicator lives in
+          ProjectForm, and its primary action sits in a sticky bar on phones. */}
+      <div className="mx-auto max-w-3xl space-y-6 md:space-y-8">
+        {/* Montra-centred copy: customers never deal with suppliers — Montra
+            reviews the BOM and publishes one quote (was "let verified
+            suppliers compete to supply it"). */}
+        <PageHeader
+          breadcrumb={
+            <Link
+              href="/projects"
+              className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowRight className="size-4 ltr:rotate-180" />
+              {t.projects.myProjects}
+            </Link>
+          }
+          title={L("إنشاء مشروع تركيب", "Create installation project")}
+          description={L(
+            "اكتب مواصفات مشروعك، وفريق مونترا الهندسي هيراجع قائمة المواد ويبعتلك عرض سعر واحد شامل.",
+            "Enter your project specs — Montra's engineering team reviews the bill of materials and sends you one all-inclusive quote."
+          )}
+        />
+
+        {/* Guidance */}
+        <GuidancePanel
+          storageKey="projects"
+          title={t.guidance.projects.title}
+          steps={[
+            t.guidance.projects.step1,
+            t.guidance.projects.step2,
+            t.guidance.projects.step3,
+            t.guidance.projects.step4,
+            t.guidance.projects.step5,
+          ]}
+          learnMoreHref="/how-it-works#projects"
+        />
+
+        {/* Form */}
+        <ProjectForm />
+
+        {/* Help */}
+        <Card className="border-dashed">
+          <CardContent className="flex items-start gap-4 p-5 md:p-6">
+            <div className="shrink-0 rounded-md bg-accent p-2.5">
+              <LifeBuoy className="size-5 text-primary" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-body font-semibold text-foreground">
+                {L("تحتاج مساعدة؟", "Need help?")}
+              </h2>
+              <p className="mt-1 text-small leading-relaxed text-muted-foreground">
+                {L(
+                  "إذا لم تكن متأكداً من كيفية تحديد المواصفات أو تحتاج مساعدة، فريق الدعم لدينا هنا لمساعدتك. تواصل معنا على ",
+                  "If you're not sure how to structure your specifications or need assistance, our support team is here to help. Contact us at "
+                )}
+                <a
+                  href={`mailto:${helpEmail}`}
+                  className="break-all font-medium text-primary hover:underline"
                 >
-                  <Link href="/projects">
-                    <ArrowLeft className="size-4 rtl:rotate-180" />
-                    {t.projects.myProjects}
-                  </Link>
-                </Button>
-                <Badge variant="electric" className="uppercase tracking-wide">
-                  <FileText className="size-3.5" />
-                  {t.projects.createNew}
-                </Badge>
-              </div>
-            }
-            title={L("إنشاء مشروع تركيب", "Create installation project")}
-            description={L(
-              "املأ مواصفات مشروعك ودع الموردين المعتمدين يتنافسون على توريده.",
-              "Fill in your project specs and let verified suppliers compete to supply it."
-            )}
-          />
-
-          {/* Guidance */}
-          <GuidancePanel
-            storageKey="projects"
-            title={t.guidance.projects.title}
-            steps={[
-              t.guidance.projects.step1,
-              t.guidance.projects.step2,
-              t.guidance.projects.step3,
-              t.guidance.projects.step4,
-              t.guidance.projects.step5,
-            ]}
-            learnMoreHref="/how-it-works#projects"
-          />
-
-          {/* Form */}
-          <ProjectForm />
-
-          {/* Help */}
-          <Card className="border-dashed">
-            <CardContent className="flex items-start gap-4 p-6">
-              <div className="shrink-0 rounded-lg bg-accent p-2.5">
-                <LifeBuoy className="size-5 text-primary" />
-              </div>
-              <div>
-                <h3 className="font-semibold tracking-tight">
-                  {L("تحتاج مساعدة؟", "Need help?")}
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-                  {L(
-                    "إذا لم تكن متأكداً من كيفية تحديد المواصفات أو تحتاج مساعدة، فريق الدعم لدينا هنا لمساعدتك. تواصل معنا على ",
-                    "If you're not sure how to structure your specifications or need assistance, our support team is here to help. Contact us at "
-                  )}
-                  <a
-                    href={`mailto:${helpEmail}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {helpEmail}
-                  </a>
-                  {L(" أو اتصل على ", " or call ")}
-                  <a
-                    href={`tel:${(helpPhone ?? "").replace(/[^\d+]/g, "")}`}
-                    className="font-medium text-primary hover:underline"
-                    dir="ltr"
-                  >
-                    {helpPhone}
-                  </a>
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                  {helpEmail}
+                </a>
+                {L(" أو اتصل على ", " or call ")}
+                <a
+                  href={`tel:${(helpPhone ?? "").replace(/[^\d+]/g, "")}`}
+                  className="font-medium text-primary hover:underline"
+                  dir="ltr"
+                >
+                  {helpPhone}
+                </a>
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
-    </div>
+    </PageContainer>
   );
 }
