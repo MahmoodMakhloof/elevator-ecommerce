@@ -362,8 +362,8 @@ function ItemsContent({
             }
           />
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground tabular-nums">
-            <span>{formatCurrency(activePrice[0])}</span>
-            <span>{formatCurrency(activePrice[1])}</span>
+            <span>{formatCurrency(activePrice[0], locale)}</span>
+            <span>{formatCurrency(activePrice[1], locale)}</span>
           </div>
         </div>
       )}
@@ -641,7 +641,7 @@ function ItemsContent({
               className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <span className="tabular-nums">
-                {formatCurrency(activePrice[0])} – {formatCurrency(activePrice[1])}
+                {formatCurrency(activePrice[0], locale)} – {formatCurrency(activePrice[1], locale)}
               </span>
               <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
             </button>
@@ -817,7 +817,7 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
                     {locale === "ar" ? "السعر" : "Price"}
                   </span>
                   <p className="text-lg font-bold tracking-tight text-electric">
-                    {formatCurrency(item.finalPrice || 0)}
+                    {formatCurrency(item.finalPrice || 0, locale === "en" ? "en" : "ar")}
                   </p>
                 </>
               )}
