@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,11 +24,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useI18n } from "@/lib/i18n";
-import { INTENT_TILES, MAIN_NAV, UTILITY_LINKS, isGroupActive, isLinkActive, pick, type NavGroup } from "@/lib/navigation/site-nav";
+import { INTENT_TILES, MAIN_NAV, UTILITY_LINKS, isGroupActive, isLinkActive, pick, type IconKey, type NavGroup } from "@/lib/navigation/site-nav";
+import { MEDIA, type MediaId } from "@/lib/media";
 import { useTheme } from "@/lib/theme";
 import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { NAV_ICONS } from "./nav-icons";
+
+/** Intent tile icon → its photo (lib/media). */
+const INTENT_MEDIA: Partial<Record<IconKey, MediaId>> = {
+  parts: "intent-parts",
+  install: "intent-install",
+  maintenance: "intent-maintenance",
+  cabin: "intent-cabin",
+  project: "contractors-site",
+};
 
 interface DrawerLink {
   href: string;
@@ -52,7 +63,8 @@ interface MobileDrawerProps {
  * right in LTR, left in RTL) and is laid out with logical properties only,
  * so one markup serves both directions.
  *
- * Top to bottom (spec §3): profile → the five intent tiles → the main nav
+ * Top to bottom (spec §3): profile → the five intent tiles (photo tiles
+ * from lib/media; the odd fifth one spans the row) → the main nav
  * groups, collapsible → my account → help/about → call sales, language and
  * theme pinned at the foot. Everything comes from `lib/navigation/site-nav`.
  *
@@ -251,29 +263,41 @@ export function MobileDrawer({
                   const Icon = NAV_ICONS[tile.icon];
                   const active = isActive(tile.href);
                   const wide = INTENT_TILES.length % 2 === 1 && i === INTENT_TILES.length - 1;
+                  const photo = INTENT_MEDIA[tile.icon];
                   return (
                     <Link
                       key={tile.href}
                       href={tile.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-20 rounded-md border bg-surface p-3 transition-colors",
-                        wide ? "col-span-2 items-center gap-3" : "flex-col justify-between",
-                        active
-                          ? "border-electric/50 bg-electric/10"
-                          : "border-border hover:border-electric/30",
+                        "group relative isolate flex items-end overflow-hidden rounded-md bg-navy p-3 text-navy-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        wide ? "col-span-2 aspect-[16/6]" : "aspect-[16/10]",
+                        active && "ring-2 ring-electric ring-offset-2 ring-offset-background",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "grid h-9 w-9 shrink-0 place-items-center rounded",
-                          active ? "bg-electric text-electric-foreground" : "bg-electric/10 text-electric",
-                        )}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="text-small font-bold leading-tight text-foreground">
-                        {pick(tile.label, locale)}
+                      {photo ? (
+                        // Decorative: the tile's label already names the destination.
+                        <Image
+                          src={MEDIA[photo].src}
+                          alt=""
+                          fill
+                          sizes={wide ? "(min-width: 440px) 352px, 88vw" : "(min-width: 440px) 176px, 44vw"}
+                          className="-z-20 object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                      ) : null}
+                      <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-navy via-navy/55 to-navy/10" />
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={cn(
+                            "grid h-7 w-7 shrink-0 place-items-center rounded",
+                            active ? "bg-electric text-electric-foreground" : "bg-navy-foreground/15 text-navy-foreground",
+                          )}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden />
+                        </span>
+                        <span className="text-small font-bold leading-tight text-navy-foreground">
+                          {pick(tile.label, locale)}
+                        </span>
                       </span>
                     </Link>
                   );
