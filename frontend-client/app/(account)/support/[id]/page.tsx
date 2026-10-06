@@ -11,13 +11,14 @@ import type { SupportTicket } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { TicketStatusBadge } from "@/components/support/TicketStatusBadge";
 import { ticketCategoryLabel } from "@/components/support/ticket-categories";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { whatsappHref } from "@/lib/site-config";
 import {
   ArrowRight,
   MessageSquare,
@@ -25,7 +26,7 @@ import {
   CalendarDays,
   Paperclip,
   LifeBuoy,
-  Send,
+  MessageCircle,
   Headset,
 } from "lucide-react";
 
@@ -35,6 +36,7 @@ export default function TicketDetailPage() {
   const { user } = useAuthStore();
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const config = useSiteConfig();
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -100,6 +102,13 @@ export default function TicketDetailPage() {
   }
 
   const isClosed = ticket.status === "CLOSED" || ticket.status === "RESOLVED";
+  const wa = whatsappHref(
+    config.contact.whatsapp,
+    L(
+      `بخصوص تذكرة الدعم #${ticket.id.slice(0, 8)}: `,
+      `About support ticket #${ticket.id.slice(0, 8)}: `
+    )
+  );
   const userInitial = (user.name || user.email || "U").trim().charAt(0).toUpperCase();
   const attachments: string[] = ticket.attachments
     ? (() => {
@@ -290,32 +299,36 @@ export default function TicketDetailPage() {
             </StickyActionBar>
           </>
         ) : (
-          <>
-            {/* Inline composer at every breakpoint (no reply endpoint yet, so it
-                is not promoted into the phone sticky bar). */}
-            <Card className="mt-6">
-              <CardContent className="space-y-3 p-5 md:p-6">
-                <Textarea
-                  rows={3}
-                  aria-label={L("ردك", "Your reply")}
-                  placeholder={L("اكتب ردك هنا...", "Write a reply...")}
-                  className="min-h-[88px]"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-caption text-muted-foreground">
-                    {L(
-                      "سيتلقى فريق الدعم ردك ويتابع معك.",
-                      "Our support team will receive your reply and follow up."
+          /* No reply endpoint exists yet, so follow-ups go through WhatsApp
+             (same link builder as the home hero) instead of a dead composer. */
+          <Card className="mt-6">
+            <CardContent className="flex flex-col items-stretch gap-3 p-5 md:flex-row md:items-center md:justify-between md:p-6">
+              <p className="text-small text-muted-foreground">
+                {wa
+                  ? L(
+                      "للرد على التذكرة كلّمنا على واتساب وهنتابع معاك",
+                      "To reply on this ticket, message us on WhatsApp and we'll follow up"
+                    )
+                  : L(
+                      "للرد على التذكرة تواصل معانا من صفحة المساعدة وهنتابع معاك",
+                      "To reply on this ticket, reach us from the help page and we'll follow up"
                     )}
-                  </p>
-                  <Button variant="electric" size="lg" type="button" className="w-full shrink-0 md:w-auto">
-                    <Send className="size-4 rtl:-scale-x-100" />
-                    {L("إرسال", "Send")}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </>
+              </p>
+              <Button variant="outline" size="touch" asChild className="w-full shrink-0 md:w-auto">
+                {wa ? (
+                  <a href={wa} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle className="size-5" aria-hidden />
+                    {L("كلّمنا على واتساب", "Message us on WhatsApp")}
+                  </a>
+                ) : (
+                  <Link href="/help">
+                    <LifeBuoy className="size-5" aria-hidden />
+                    {L("صفحة المساعدة", "Help page")}
+                  </Link>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
         )}
       </div>
     </PageContainer>
