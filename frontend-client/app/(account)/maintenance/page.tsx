@@ -23,7 +23,8 @@ import type {
 } from "@/lib/maintenance/types";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,28 +37,28 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
-type Meta = { ar: string; en: string; variant: BadgeVariant };
+// Status wording only — the colour always comes from lib/status via StatusBadge.
+type Label = { ar: string; en: string };
 
-const SUB_STATUS: Record<MaintenanceSubscriptionStatus, Meta> = {
-  ACTIVE: { ar: "ساري", en: "Active", variant: "success" },
-  PAUSED: { ar: "متوقف مؤقتاً", en: "Paused", variant: "warning" },
-  EXPIRED: { ar: "منتهي", en: "Expired", variant: "secondary" },
-  CANCELLED: { ar: "ملغي", en: "Cancelled", variant: "destructive" },
+const SUB_STATUS: Record<MaintenanceSubscriptionStatus, Label> = {
+  ACTIVE: { ar: "ساري", en: "Active" },
+  PAUSED: { ar: "متوقف مؤقتاً", en: "Paused" },
+  EXPIRED: { ar: "منتهي", en: "Expired" },
+  CANCELLED: { ar: "ملغي", en: "Cancelled" },
 };
 
-const INVOICE_STATUS: Record<MaintenanceInvoiceStatus, Meta> = {
-  UNPAID: { ar: "مستحقة", en: "Due", variant: "warning" },
-  RECEIPT_SUBMITTED: { ar: "الإيصال قيد المراجعة", en: "Receipt under review", variant: "info" },
-  PAID: { ar: "مدفوعة", en: "Paid", variant: "success" },
-  VOID: { ar: "ملغاة", en: "Void", variant: "secondary" },
+const INVOICE_STATUS: Record<MaintenanceInvoiceStatus, Label> = {
+  UNPAID: { ar: "مستحقة", en: "Due" },
+  RECEIPT_SUBMITTED: { ar: "الإيصال قيد المراجعة", en: "Receipt under review" },
+  PAID: { ar: "مدفوعة", en: "Paid" },
+  VOID: { ar: "ملغاة", en: "Void" },
 };
 
-const VISIT_STATUS: Record<MaintenanceVisitStatus, Meta> = {
-  SCHEDULED: { ar: "مجدولة", en: "Scheduled", variant: "info" },
-  DONE: { ar: "تمت", en: "Done", variant: "success" },
-  MISSED: { ar: "لم تتم", en: "Missed", variant: "destructive" },
-  CANCELLED: { ar: "ملغاة", en: "Cancelled", variant: "secondary" },
+const VISIT_STATUS: Record<MaintenanceVisitStatus, Label> = {
+  SCHEDULED: { ar: "مجدولة", en: "Scheduled" },
+  DONE: { ar: "تمت", en: "Done" },
+  MISSED: { ar: "لم تتم", en: "Missed" },
+  CANCELLED: { ar: "ملغاة", en: "Cancelled" },
 };
 
 export default function MaintenancePage() {
@@ -97,11 +98,6 @@ export default function MaintenancePage() {
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {ar ? "حسابي" : "My account"}
-          </Badge>
-        }
         title={ar ? "عقود الصيانة" : "Maintenance contracts"}
         description={
           ar
@@ -111,9 +107,9 @@ export default function MaintenancePage() {
       />
 
       {!authReady || loading ? (
-        <div className="grid gap-4">
+        <div className="grid gap-6" aria-busy="true">
           {Array.from({ length: 2 }).map((_, i) => (
-            <Skeleton key={i} className="h-48 rounded-md" />
+            <Skeleton key={i} className="h-96 rounded-md" />
           ))}
         </div>
       ) : error ? (
@@ -132,7 +128,7 @@ export default function MaintenancePage() {
               : "A monthly maintenance contract starts with an inspection. Once you accept the quote and the deposit is confirmed, it shows up here."
           }
           action={
-            <Button variant="electric" asChild>
+            <Button variant="electric" size="lg" asChild>
               <Link href="/services/book?type=MAINTENANCE_CONTRACT">
                 {ar ? "احجز معاينة عقد صيانة" : "Book a contract inspection"}
               </Link>
@@ -185,25 +181,25 @@ function SubscriptionCard({
 
   return (
     <Card className="overflow-hidden">
-      <CardContent className="space-y-6 p-5">
+      <CardContent className="space-y-6 p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold tracking-tight">#{sub.referenceCode}</p>
-              <Badge variant={status.variant}>{ar ? status.ar : status.en}</Badge>
+              <h2 className="text-h3 tabular-nums text-foreground">#{sub.referenceCode}</h2>
+              <StatusBadge status={sub.status} label={ar ? status.ar : status.en} />
             </div>
-            <p className="flex items-center gap-1 text-sm text-muted-foreground">
+            <p className="flex items-center gap-1 text-small text-muted-foreground">
               <MapPin className="size-3.5 shrink-0" />
               {sub.governorate} — {sub.city}
             </p>
           </div>
           <div className="text-end">
-            <p className="text-xs text-muted-foreground">{ar ? "القيمة الشهرية" : "Monthly"}</p>
-            <p className="text-lg font-semibold tabular-nums">{formatCurrency(sub.monthlyPrice)}</p>
+            <p className="text-caption text-muted-foreground">{ar ? "القيمة الشهرية" : "Monthly"}</p>
+            <p className="text-h3 tabular-nums text-foreground">{formatCurrency(sub.monthlyPrice)}</p>
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 text-small sm:grid-cols-4">
           <Fact label={ar ? "من" : "From"} value={formatDate(sub.startDate, locale)} />
           <Fact label={ar ? "إلى" : "Until"} value={formatDate(sub.endDate, locale)} />
           <Fact label={ar ? "المدة" : "Duration"} value={ar ? `${sub.contractMonths} شهر` : `${sub.contractMonths} months`} />
@@ -224,10 +220,12 @@ function SubscriptionCard({
 
         {nextVisit && sub.status === "ACTIVE" && (
           <div className="flex items-start gap-3 rounded-md border border-border bg-surface p-4">
-            <CalendarClock className="mt-0.5 size-5 shrink-0 text-electric" />
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+              <CalendarClock className="size-5" />
+            </span>
             <div>
-              <p className="text-sm font-semibold">{ar ? "الزيارة الجاية" : "Next visit"}</p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-small font-semibold text-foreground">{ar ? "الزيارة الجاية" : "Next visit"}</p>
+              <p className="text-body text-foreground">
                 {formatDate(nextVisit.scheduledFor, locale)}
                 {nextVisit.technicianName && ` · ${nextVisit.technicianName}`}
               </p>
@@ -239,9 +237,9 @@ function SubscriptionCard({
           <InvoicePay key={inv.id} sub={sub} invoice={inv} paymentDetails={paymentDetails} onChange={onChange} />
         ))}
 
-        <Section title={ar ? "تقارير الزيارات" : "Visit reports"} count={reports.length}>
+        <Disclosure title={ar ? "تقارير الزيارات" : "Visit reports"} count={reports.length}>
           {reports.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               {ar ? "لسه مفيش زيارات اتمت." : "No completed visits yet."}
             </p>
           ) : (
@@ -251,53 +249,76 @@ function SubscriptionCard({
               ))}
             </div>
           )}
-        </Section>
+        </Disclosure>
 
-        <Section title={ar ? "جدول الزيارات" : "Visit schedule"} count={sub.visits.length}>
+        <Disclosure title={ar ? "جدول الزيارات" : "Visit schedule"} count={sub.visits.length}>
           <ul className="divide-y divide-border">
             {sub.visits.map((v) => (
-              <li key={v.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <li key={v.id} className="flex min-h-11 items-center justify-between gap-3 py-2 text-small">
                 <span>{formatDate(v.scheduledFor, locale)}</span>
-                <Badge variant={VISIT_STATUS[v.status].variant}>
-                  {ar ? VISIT_STATUS[v.status].ar : VISIT_STATUS[v.status].en}
-                </Badge>
+                <StatusBadge
+                  status={v.status}
+                  label={ar ? VISIT_STATUS[v.status].ar : VISIT_STATUS[v.status].en}
+                />
               </li>
             ))}
           </ul>
-        </Section>
+        </Disclosure>
 
-        <Section title={ar ? "الفواتير" : "Invoices"} count={sub.invoices.length}>
-          <ul className="divide-y divide-border">
-            {sub.invoices.map((inv) => (
-              <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <div>
-                  <p className="font-medium">
-                    {ar ? `شهر ${inv.periodIndex}` : `Month ${inv.periodIndex}`}
-                    <span className="ms-2 text-xs text-muted-foreground">
-                      {formatDate(inv.periodStart, locale)} – {formatDate(inv.periodEnd, locale)}
-                    </span>
-                  </p>
-                  {inv.creditApplied > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {ar ? "مخصوم من المقدم: " : "Covered by deposit: "}
-                      {formatCurrency(inv.creditApplied)}
+        <Disclosure title={ar ? "الفواتير" : "Invoices"} count={sub.invoices.length} flush>
+          <Table wrapperClassName="rounded-none border-0">
+            <THead>
+              <tr>
+                <TH className="px-3 sm:px-4">{ar ? "الفترة" : "Period"}</TH>
+                <TH className="px-3 text-end sm:px-4">{ar ? "المستحق" : "Amount due"}</TH>
+                <TH className="hidden text-end sm:table-cell">{ar ? "الحالة" : "Status"}</TH>
+              </tr>
+            </THead>
+            <TBody>
+              {sub.invoices.map((inv) => (
+                <TR key={inv.id}>
+                  <TD className="px-3 sm:px-4">
+                    <p className="font-medium text-foreground">
+                      {ar ? `شهر ${inv.periodIndex}` : `Month ${inv.periodIndex}`}
                     </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="tabular-nums">{formatCurrency(inv.amountDue)}</span>
-                  <Badge variant={INVOICE_STATUS[inv.status].variant}>
-                    {ar ? INVOICE_STATUS[inv.status].ar : INVOICE_STATUS[inv.status].en}
-                  </Badge>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Section>
+                    <p className="text-caption text-muted-foreground">
+                      <span className="whitespace-nowrap">{formatDate(inv.periodStart, locale)}</span> –{" "}
+                      <span className="whitespace-nowrap">{formatDate(inv.periodEnd, locale)}</span>
+                    </p>
+                    {inv.creditApplied > 0 && (
+                      <p className="text-caption text-muted-foreground">
+                        {ar ? "مخصوم من المقدم: " : "Covered by deposit: "}
+                        {formatCurrency(inv.creditApplied)}
+                      </p>
+                    )}
+                  </TD>
+                  <TD className="px-3 text-end sm:px-4">
+                    <p className="whitespace-nowrap font-medium tabular-nums text-foreground">
+                      {formatCurrency(inv.amountDue)}
+                    </p>
+                    {/* Phones: status folds under the amount instead of a third column. */}
+                    <StatusBadge
+                      status={inv.status}
+                      label={ar ? INVOICE_STATUS[inv.status].ar : INVOICE_STATUS[inv.status].en}
+                      className="mt-1.5 whitespace-nowrap sm:hidden"
+                    />
+                  </TD>
+                  <TD className="hidden text-end sm:table-cell">
+                    <StatusBadge
+                      status={inv.status}
+                      label={ar ? INVOICE_STATUS[inv.status].ar : INVOICE_STATUS[inv.status].en}
+                      className="whitespace-nowrap"
+                    />
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </Disclosure>
 
         {(endsSoon || sub.status === "EXPIRED") && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-4">
-            <p className="text-sm text-muted-foreground">
+          <div className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-small text-muted-foreground">
               {sub.autoRenew
                 ? ar
                   ? "استلمنا طلب التجديد، وفريقنا هيتواصل معاك لترتيب العقد الجديد."
@@ -307,12 +328,12 @@ function SubscriptionCard({
                   : "Your contract is ending soon. Renew it to keep your elevator maintained."}
             </p>
             {sub.autoRenew ? (
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
+              <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-small font-medium text-success">
                 <CheckCircle2 className="size-4" />
                 {ar ? "تم طلب التجديد" : "Renewal requested"}
               </span>
             ) : (
-              <Button variant="electric" size="sm" disabled={renewing} onClick={renew}>
+              <Button variant="default" size="touch" className="shrink-0" disabled={renewing} onClick={renew}>
                 <RefreshCw className="size-4" />
                 {ar ? "اطلب التجديد" : "Request renewal"}
               </Button>
@@ -320,10 +341,13 @@ function SubscriptionCard({
           </div>
         )}
 
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
           <ShieldCheck className="size-3.5" />
           {ar ? "من طلب الخدمة " : "From service request "}
-          <Link href={`/service-requests/${sub.serviceRequestId}`} className="underline underline-offset-2">
+          <Link
+            href={`/service-requests/${sub.serviceRequestId}`}
+            className="inline-flex min-h-11 items-center rounded px-1 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             #{sub.serviceRequest.referenceCode}
           </Link>
         </p>
@@ -369,9 +393,9 @@ function VisitReport({ visit }: { visit: MaintenanceVisit }) {
   const ar = locale === "ar";
   const photos = Array.isArray(visit.photoUrls) ? visit.photoUrls : [];
   return (
-    <div className="space-y-2 rounded-md border border-border p-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <FileText className="size-4 text-electric" />
+    <div className="space-y-2 rounded-md border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-2 text-small">
+        <FileText className="size-4 text-primary" />
         <span className="font-medium">{formatDate(visit.completedAt ?? visit.scheduledFor, locale)}</span>
         {visit.technicianName && (
           <span className="text-muted-foreground">
@@ -380,7 +404,7 @@ function VisitReport({ visit }: { visit: MaintenanceVisit }) {
           </span>
         )}
       </div>
-      {visit.report && <p className="whitespace-pre-line text-sm leading-relaxed">{visit.report}</p>}
+      {visit.report && <p className="whitespace-pre-line text-small leading-relaxed">{visit.report}</p>}
       {photos.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {photos.map((url, idx) => (
@@ -403,22 +427,33 @@ function VisitReport({ visit }: { visit: MaintenanceVisit }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-surface px-3 py-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className="font-medium">{value}</dd>
     </div>
   );
 }
 
-function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+/** Collapsible block inside a contract card. `flush` drops the body padding so a Table can run edge to edge. */
+function Disclosure({
+  title,
+  count,
+  flush,
+  children,
+}: {
+  title: string;
+  count: number;
+  flush?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <details className="group rounded-md border border-border">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-sm font-semibold">
+    <details className="group overflow-hidden rounded-md border border-border">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-small font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span>
           {title} <span className="font-normal text-muted-foreground">({count})</span>
         </span>
-        <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+        <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t border-border p-4">{children}</div>
+      <div className={flush ? "border-t border-border" : "border-t border-border p-4"}>{children}</div>
     </details>
   );
 }

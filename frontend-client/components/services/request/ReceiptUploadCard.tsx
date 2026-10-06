@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { CheckCircle2, Clock, Loader2, Receipt, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -10,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { PaymentDetailsCard } from "@/components/services/booking/PaymentDetailsCard";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
+import { RequestCardHeading } from "@/components/services/request/RequestCardHeading";
 
 // Matches the backend's /upload/receipt limit (see `uploadReceipt` in
 // lib/api/client.ts and the multer config it posts to).
@@ -110,18 +112,16 @@ export function ReceiptUploadCard({
   };
 
   return (
-    <div className="space-y-5 rounded-md border border-border bg-card p-5 shadow-sm">
-      <div className="flex items-start gap-2">
-        <Receipt className="mt-0.5 size-5 shrink-0 text-electric" />
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {ar
-              ? "حوّل المبلغ إلى حساب المنصة أدناه ثم ارفع صورة الإيصال."
-              : "Transfer the amount to the platform account below, then upload the receipt."}
-          </p>
-        </div>
-      </div>
+    <Card className="space-y-5 p-5 md:p-6">
+      <RequestCardHeading
+        icon={Receipt}
+        title={title}
+        description={
+          ar
+            ? "حوّل المبلغ إلى حساب المنصة أدناه ثم ارفع صورة الإيصال."
+            : "Transfer the amount to the platform account below, then upload the receipt."
+        }
+      />
 
       <PaymentDetailsCard details={details} amount={amount} isLoggedIn amountLabel={amountLabel} />
 
@@ -182,7 +182,7 @@ export function ReceiptUploadCard({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="touch"
               disabled={uploading || submitting}
               onClick={() => fileInputRef.current?.click()}
             >
@@ -194,7 +194,7 @@ export function ReceiptUploadCard({
                   : ar ? "رفع الإيصال" : "Upload receipt"}
             </Button>
             {receiptUrl && !uploading && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+              <span className="inline-flex items-center gap-1.5 text-caption font-medium text-success">
                 <CheckCircle2 className="size-4" />
                 {ar ? "تم الرفع" : "Uploaded"}
               </span>
@@ -211,6 +211,7 @@ export function ReceiptUploadCard({
         <Button
           type="button"
           variant="electric"
+          size="touch"
           className="w-full sm:w-auto"
           disabled={!receiptUrl || uploading || submitting}
           onClick={handleSubmit}
@@ -223,6 +224,6 @@ export function ReceiptUploadCard({
               : ar ? "إرسال الإيصال" : "Submit receipt"}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

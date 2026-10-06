@@ -30,7 +30,6 @@
   "components/home/sections/InstallationSection.tsx": 1,
   "components/home/sections/MaintenanceSection.tsx": 2,
   "components/services/booking/StepElevator.tsx": 2,
-  "components/services/request/RequestTimeline.tsx": 1,
   "components/studio/panels/AccessoriesPanel.tsx": 1,
   "components/studio/panels/DoorsPanel.tsx": 2,
   "components/studio/panels/EngineeringPanel.tsx": 5,

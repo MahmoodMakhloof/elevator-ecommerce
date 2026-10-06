@@ -8,11 +8,14 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import type { ServiceRequest } from "@/lib/services/types";
 import { STATUS_META, SERVICE_TYPE_META, formatCairoDate } from "@/lib/services/labels";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { RequestTimeline } from "@/components/services/request/RequestTimeline";
 import { ReceiptUploadCard } from "@/components/services/request/ReceiptUploadCard";
 import { VisitCard } from "@/components/services/request/VisitCard";
@@ -23,23 +26,13 @@ import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import {
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Clock3,
   Info,
   PhoneCall,
 } from "lucide-react";
-
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
-
-const TONE_VARIANT: Record<string, BadgeVariant> = {
-  neutral: "secondary",
-  warning: "warning",
-  info: "info",
-  success: "success",
-  danger: "destructive",
-};
 
 const BUILDING_TYPE_LABEL: Record<string, { ar: string; en: string }> = {
   RESIDENTIAL: { ar: "سكني", en: "Residential" },
@@ -61,9 +54,10 @@ function InfoRow({ label, value, dir }: { label: string; value?: string | null; 
   if (!value) return null;
   return (
     <div className="flex flex-col gap-0.5 py-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium text-foreground" dir={dir}>
-        {value}
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="text-small font-medium text-foreground">
+        {/* Isolate LTR runs (phones) inline so they keep the row's alignment. */}
+        <span dir={dir}>{value}</span>
       </dd>
     </div>
   );
@@ -136,8 +130,8 @@ function ServiceRequestDetailContent() {
 
   if (!authReady || loading) {
     return (
-      <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="space-y-6">
+      <PageContainer>
+        <div className="space-y-6" aria-busy="true">
           <div className="space-y-4 border-b border-border pb-6">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-9 w-64" />
@@ -147,11 +141,23 @@ function ServiceRequestDetailContent() {
           <Skeleton className="h-72 rounded-md" />
           <Skeleton className="h-40 rounded-md" />
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
-  if (!request) return null;
+  // loadRequest() redirects to the list on failure, so this is only a
+  // fallback for the moment before that navigation lands.
+  if (!request) {
+    return (
+      <PageContainer>
+        <ErrorState
+          title={ar ? "تعذّر تحميل طلب الخدمة" : "We couldn't load this service request"}
+          description={ar ? "حدث خطأ غير متوقع. حاول مرة أخرى." : "Something went wrong. Please try again."}
+          onRetry={loadRequest}
+        />
+      </PageContainer>
+    );
+  }
 
   const typeMeta = SERVICE_TYPE_META[request.type];
   const statusMeta = STATUS_META[request.status];
@@ -161,31 +167,35 @@ function ServiceRequestDetailContent() {
   const slotLabel = request.preferredSlot ? SLOT_LABEL[request.preferredSlot] : null;
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+    <PageContainer>
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: "easeOut" }}
       >
         <PageHeader
+          size="detail"
           breadcrumb={
             <Link
               href="/service-requests"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ChevronRight className="size-4 ltr:rotate-180" />
+              <ArrowRight className="size-4 ltr:rotate-180" />
               {ar ? "العودة لطلبات الخدمة" : "Back to service requests"}
             </Link>
           }
-          title={
-            <span className="flex flex-wrap items-center gap-3">
-              <span>#{request.referenceCode}</span>
-              <Badge variant={TONE_VARIANT[statusMeta.tone]} className="align-middle">
-                {ar ? statusMeta.ar : statusMeta.en}
-              </Badge>
-            </span>
-          }
+          title={<span className="tabular-nums">#{request.referenceCode}</span>}
           description={ar ? typeMeta.ar : typeMeta.en}
+          actions={
+            <>
+              <StatusBadge status={request.status} label={ar ? statusMeta.ar : statusMeta.en} />
+              {canCancel && (
+                <Button variant="outline" size="lg" disabled={cancelling} onClick={handleCancel}>
+                  {ar ? "إلغاء الطلب" : "Cancel request"}
+                </Button>
+              )}
+            </>
+          }
         />
 
         <div className="space-y-6">
@@ -198,14 +208,6 @@ function ServiceRequestDetailContent() {
                   : `Your request #${request.referenceCode} has been received`}
               </AlertDescription>
             </Alert>
-          )}
-
-          {canCancel && (
-            <div className="flex justify-end">
-              <Button variant="outline" disabled={cancelling} onClick={handleCancel}>
-                {ar ? "إلغاء الطلب" : "Cancel request"}
-              </Button>
-            </div>
           )}
 
           <RequestTimeline status={request.status} />
@@ -289,98 +291,100 @@ function ServiceRequestDetailContent() {
           )}
 
           {/* Request details — always visible, collapsed by default */}
-          <details className="group rounded-md border border-border bg-card">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 text-sm font-semibold text-foreground">
-              <span className="flex items-center gap-2">
-                <Info className="size-4 text-muted-foreground" />
-                {ar ? "بيانات الطلب" : "Request details"}
-              </span>
-              <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="space-y-6 border-t border-border px-5 py-5">
-              <div>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {ar ? "الأسانسير" : "Elevator"}
-                </h3>
-                <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                  <InfoRow
-                    label={ar ? "نوع المبنى" : "Building type"}
-                    value={buildingTypeLabel ? (ar ? buildingTypeLabel.ar : buildingTypeLabel.en) : request.buildingType}
-                  />
-                  <InfoRow label={ar ? "عدد الطوابق" : "Floors"} value={String(request.floors)} />
-                  {request.stops != null && (
-                    <InfoRow label={ar ? "عدد المحطات" : "Stops"} value={String(request.stops)} />
-                  )}
-                  {request.capacityKg != null && (
+          <Card className="overflow-hidden">
+            <details className="group">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 text-body font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:px-6">
+                <span className="flex items-center gap-2">
+                  <Info className="size-4 text-muted-foreground" />
+                  {ar ? "بيانات الطلب" : "Request details"}
+                </span>
+                <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-6 border-t border-border px-5 py-5 md:px-6">
+                <div>
+                  <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                    {ar ? "الأسانسير" : "Elevator"}
+                  </h3>
+                  <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
                     <InfoRow
-                      label={ar ? "الحمولة" : "Capacity"}
-                      value={ar ? `${request.capacityKg} كجم` : `${request.capacityKg} kg`}
+                      label={ar ? "نوع المبنى" : "Building type"}
+                      value={buildingTypeLabel ? (ar ? buildingTypeLabel.ar : buildingTypeLabel.en) : request.buildingType}
                     />
+                    <InfoRow label={ar ? "عدد الطوابق" : "Floors"} value={String(request.floors)} />
+                    {request.stops != null && (
+                      <InfoRow label={ar ? "عدد المحطات" : "Stops"} value={String(request.stops)} />
+                    )}
+                    {request.capacityKg != null && (
+                      <InfoRow
+                        label={ar ? "الحمولة" : "Capacity"}
+                        value={ar ? `${request.capacityKg} كجم` : `${request.capacityKg} kg`}
+                      />
+                    )}
+                    {request.doorType && <InfoRow label={ar ? "نوع الباب" : "Door type"} value={request.doorType} />}
+                    {request.existingBrand && (
+                      <InfoRow label={ar ? "الماركة الحالية" : "Existing brand"} value={request.existingBrand} />
+                    )}
+                  </dl>
+                  {request.problemDescription && (
+                    <p className="mt-3 whitespace-pre-line text-small text-muted-foreground">
+                      {request.problemDescription}
+                    </p>
                   )}
-                  {request.doorType && <InfoRow label={ar ? "نوع الباب" : "Door type"} value={request.doorType} />}
-                  {request.existingBrand && (
-                    <InfoRow label={ar ? "الماركة الحالية" : "Existing brand"} value={request.existingBrand} />
-                  )}
-                </dl>
-                {request.problemDescription && (
-                  <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">
-                    {request.problemDescription}
+                </div>
+
+                <div>
+                  <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                    {ar ? "العنوان" : "Address"}
+                  </h3>
+                  <p className="text-small font-medium text-foreground">
+                    {request.street}
+                    {request.landmark ? `، ${request.landmark}` : ""}
                   </p>
-                )}
-              </div>
+                  <p className="text-small text-muted-foreground">
+                    {request.city}، {request.governorate}
+                  </p>
+                  {request.mapUrl && (
+                    <a
+                      href={request.mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center text-small text-primary underline underline-offset-2"
+                    >
+                      {ar ? "عرض على الخريطة" : "View on map"}
+                    </a>
+                  )}
+                </div>
 
-              <div>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {ar ? "العنوان" : "Address"}
-                </h3>
-                <p className="text-sm font-medium text-foreground">
-                  {request.street}
-                  {request.landmark ? `، ${request.landmark}` : ""}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {request.city}، {request.governorate}
-                </p>
-                {request.mapUrl && (
-                  <a
-                    href={request.mapUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-block text-sm text-primary underline underline-offset-2"
-                  >
-                    {ar ? "عرض على الخريطة" : "View on map"}
-                  </a>
-                )}
+                <div>
+                  <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                    {ar ? "بيانات التواصل" : "Contact"}
+                  </h3>
+                  <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                    <InfoRow label={ar ? "الاسم" : "Name"} value={request.contactName} />
+                    <InfoRow label={ar ? "الهاتف" : "Phone"} value={request.contactPhone} dir="ltr" />
+                    {request.altPhone && (
+                      <InfoRow label={ar ? "هاتف بديل" : "Alt phone"} value={request.altPhone} dir="ltr" />
+                    )}
+                    {request.whatsapp && (
+                      <InfoRow label={ar ? "واتساب" : "WhatsApp"} value={request.whatsapp} dir="ltr" />
+                    )}
+                    {request.preferredDate && (
+                      <InfoRow
+                        label={ar ? "الموعد المفضل" : "Preferred date"}
+                        value={
+                          formatCairoDate(request.preferredDate, ar ? "ar" : "en", { timeStyle: undefined }) +
+                          (slotLabel ? ` — ${ar ? slotLabel.ar : slotLabel.en}` : "")
+                        }
+                      />
+                    )}
+                  </dl>
+                </div>
               </div>
-
-              <div>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {ar ? "بيانات التواصل" : "Contact"}
-                </h3>
-                <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                  <InfoRow label={ar ? "الاسم" : "Name"} value={request.contactName} />
-                  <InfoRow label={ar ? "الهاتف" : "Phone"} value={request.contactPhone} dir="ltr" />
-                  {request.altPhone && (
-                    <InfoRow label={ar ? "هاتف بديل" : "Alt phone"} value={request.altPhone} dir="ltr" />
-                  )}
-                  {request.whatsapp && (
-                    <InfoRow label={ar ? "واتساب" : "WhatsApp"} value={request.whatsapp} dir="ltr" />
-                  )}
-                  {request.preferredDate && (
-                    <InfoRow
-                      label={ar ? "الموعد المفضل" : "Preferred date"}
-                      value={
-                        formatCairoDate(request.preferredDate, ar ? "ar" : "en", { timeStyle: undefined }) +
-                        (slotLabel ? ` — ${ar ? slotLabel.ar : slotLabel.en}` : "")
-                      }
-                    />
-                  )}
-                </dl>
-              </div>
-            </div>
-          </details>
+            </details>
+          </Card>
         </div>
       </motion.div>
-    </div>
+    </PageContainer>
   );
 }
 

@@ -29,7 +29,7 @@ export function RequestTimeline({ status }: Props) {
           isCancelled ? "border-destructive/30 bg-destructive-soft" : "border-border bg-surface",
         )}
       >
-        <CardContent className="flex items-center gap-3 p-5 text-sm">
+        <CardContent className="flex items-center gap-3 p-5 text-small md:p-6">
           {isCancelled ? (
             <Ban className="size-5 shrink-0 text-destructive" />
           ) : (
@@ -59,49 +59,63 @@ export function RequestTimeline({ status }: Props) {
 
   return (
     <Card>
-      <CardContent className="p-6">
-        <div className="flex items-center overflow-x-auto">
+      <CardContent className="p-4 sm:p-6">
+        <h2 className="sr-only">{ar ? "مراحل الطلب" : "Request progress"}</h2>
+        <ol className="flex items-start">
           {JOURNEY.map((step, idx) => {
             const reached = idx <= currentIndex;
             const current = idx === currentIndex;
             return (
-              <div key={step.key} className="flex min-w-16 flex-1 items-center last:flex-none">
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <div
-                    className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                      reached && !current && "border-success bg-success-soft text-success",
-                      current && "border-primary bg-primary text-primary-foreground shadow-sm",
-                      !reached && "border-border bg-surface text-muted-foreground",
-                    )}
-                  >
-                    {reached && !current ? (
-                      <Check className="size-4" />
-                    ) : (
-                      <span className="text-xs font-bold">{idx + 1}</span>
-                    )}
-                  </div>
-                  <span
-                    className={cn(
-                      "text-[11px] font-medium leading-tight",
-                      reached ? "text-foreground" : "text-muted-foreground",
-                    )}
-                  >
-                    {ar ? step.ar : step.en}
-                  </span>
-                </div>
+              <li
+                key={step.key}
+                aria-current={current ? "step" : undefined}
+                className="relative flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
+              >
+                {/* Connector to the next step: runs from this circle's centre to the next one's. */}
                 {idx < JOURNEY.length - 1 && (
-                  <div
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      "mx-1.5 h-0.5 flex-1 rounded-full transition-colors sm:mx-2",
+                      "absolute top-4 h-0.5 w-full start-1/2 sm:top-4.5",
                       idx < currentIndex ? "bg-success" : "bg-border",
                     )}
                   />
                 )}
-              </div>
+                <div
+                  className={cn(
+                    "relative flex size-8 shrink-0 items-center justify-center rounded-full border-2 transition-colors sm:size-9",
+                    reached && !current && "border-success bg-success-soft text-success",
+                    current && "border-primary bg-primary text-primary-foreground shadow-sm",
+                    !reached && "border-border bg-surface text-muted-foreground",
+                  )}
+                >
+                  {reached && !current ? (
+                    <Check className="size-4" />
+                  ) : (
+                    <span className="text-caption font-bold">{idx + 1}</span>
+                  )}
+                </div>
+                <span
+                  className={cn(
+                    "hidden w-full px-0.5 text-caption font-medium leading-tight sm:block",
+                    reached ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {ar ? step.ar : step.en}
+                </span>
+              </li>
             );
           })}
-        </div>
+        </ol>
+        {/* Phones: six labels don't fit 390px, so name only the current step. */}
+        <p className="mt-3 text-center text-small text-muted-foreground sm:hidden">
+          {ar
+            ? `المرحلة ${currentIndex + 1} من ${JOURNEY.length} · `
+            : `Step ${currentIndex + 1} of ${JOURNEY.length} · `}
+          <span className="font-semibold text-foreground">
+            {ar ? JOURNEY[currentIndex].ar : JOURNEY[currentIndex].en}
+          </span>
+        </p>
       </CardContent>
     </Card>
   );

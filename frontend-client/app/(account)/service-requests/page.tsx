@@ -7,8 +7,9 @@ import { apiClient } from "@/lib/api/client";
 import type { ServiceRequest } from "@/lib/services/types";
 import { STATUS_META, SERVICE_TYPE_META } from "@/lib/services/labels";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListPageSkeleton } from "@/components/ui/list-page-skeleton";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,16 +19,6 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { ChevronLeft, ClipboardList, MapPin, Wrench } from "lucide-react";
-
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
-
-const TONE_VARIANT: Record<string, BadgeVariant> = {
-  neutral: "secondary",
-  warning: "warning",
-  info: "info",
-  success: "success",
-  danger: "destructive",
-};
 
 export default function ServiceRequestsPage() {
   const { locale } = useI18n();
@@ -57,7 +48,7 @@ export default function ServiceRequestsPage() {
   if (!authReady) {
     return (
       <PageContainer>
-        <RequestsSkeleton />
+        <ListPageSkeleton rows={4} />
       </PageContainer>
     );
   }
@@ -65,11 +56,6 @@ export default function ServiceRequestsPage() {
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {ar ? "حسابي" : "My account"}
-          </Badge>
-        }
         title={ar ? "طلبات الخدمة" : "Service requests"}
         description={
           ar
@@ -77,7 +63,7 @@ export default function ServiceRequestsPage() {
             : "Track the status of the installation, maintenance and repair inspections you've booked."
         }
         actions={
-          <Button variant="electric" asChild>
+          <Button variant="electric" size="lg" asChild>
             <Link href="/services">
               <Wrench className="size-4" />
               {ar ? "احجز معاينة" : "Book an inspection"}
@@ -106,7 +92,7 @@ export default function ServiceRequestsPage() {
               : "Book an inspection for a new installation, a maintenance contract or a breakdown repair."
           }
           action={
-            <Button variant="electric" asChild>
+            <Button size="lg" asChild>
               <Link href="/services">{ar ? "احجز معاينة" : "Book an inspection"}</Link>
             </Button>
           }
@@ -123,21 +109,22 @@ export default function ServiceRequestsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
               >
-                <Link href={`/service-requests/${request.id}`} className="group block">
+                <Link href={`/service-requests/${request.id}`} className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                   <Card className="hover-lift overflow-hidden">
-                    <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
                       <div className="flex min-w-0 items-center gap-4">
                         <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                           <typeMeta.icon className="size-5" />
                         </div>
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold tracking-tight">#{request.referenceCode}</p>
-                            <Badge variant={TONE_VARIANT[statusMeta.tone]}>
-                              {ar ? statusMeta.ar : statusMeta.en}
-                            </Badge>
+                            <p className="text-body font-semibold tabular-nums">#{request.referenceCode}</p>
+                            <StatusBadge
+                              status={request.status}
+                              label={ar ? statusMeta.ar : statusMeta.en}
+                            />
                           </div>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-small text-muted-foreground">
                             {ar ? typeMeta.ar : typeMeta.en}
                             <span className="mx-1.5 text-border-strong">·</span>
                             <span className="inline-flex items-center gap-1">
@@ -152,14 +139,14 @@ export default function ServiceRequestsPage() {
 
                       <div className="flex items-center justify-between gap-5 sm:justify-end">
                         <div className="text-start sm:text-end">
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          <p className="text-caption text-muted-foreground">
                             {ar ? "رسوم المعاينة" : "Inspection fee"}
                           </p>
-                          <p className="text-lg font-semibold tabular-nums text-foreground">
+                          <p className="text-h3 tabular-nums text-foreground">
                             {formatCurrency(request.inspectionFee)}
                           </p>
                         </div>
-                        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-foreground">
+                        <span aria-hidden="true" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-foreground">
                           <ChevronLeft className="size-4 ltr:rotate-180" />
                         </span>
                       </div>
@@ -175,19 +162,13 @@ export default function ServiceRequestsPage() {
   );
 }
 
+/** Row skeletons only — the PageHeader above is already rendered. */
 function RequestsSkeleton() {
   return (
-    <div className="space-y-8">
-      <div className="space-y-3 border-b border-border pb-6">
-        <Skeleton className="h-5 w-24 rounded-full" />
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-      </div>
-      <div className="grid gap-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-24 rounded-md" />
-        ))}
-      </div>
+    <div className="grid gap-4" aria-busy="true">
+      {Array.from({ length: 4 }).map((_, idx) => (
+        <Skeleton key={idx} className="h-36 rounded-md sm:h-24" />
+      ))}
     </div>
   );
 }
