@@ -114,7 +114,7 @@ export default function ReviewOrderPage() {
   const starName = (star: number) => {
     const count =
       locale === "ar"
-        ? ["١ نجمة", "٢ نجمتين", "٣ نجوم", "٤ نجوم", "٥ نجوم"][star - 1]
+        ? ["١ نجمة", "نجمتين", "٣ نجوم", "٤ نجوم", "٥ نجوم"][star - 1]
         : `${star} ${star === 1 ? "star" : "stars"}`;
     return `${count} — ${ratingLabels[star]}`;
   };
@@ -270,8 +270,11 @@ export default function ReviewOrderPage() {
                     );
                   })}
                 </div>
+                {/* Announce only the chosen rating, never hover previews. */}
+                <span className="sr-only" aria-live="polite">
+                  {rating ? starName(rating) : ""}
+                </span>
                 <p
-                  aria-live="polite"
                   className={cn(
                     "text-small font-medium transition-colors",
                     hoveredRating || rating ? "text-foreground" : "text-muted-foreground"
