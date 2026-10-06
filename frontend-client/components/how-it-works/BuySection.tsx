@@ -4,14 +4,13 @@ import Link from "next/link";
 import {
   CheckCircle2,
   CreditCard,
-  Cpu,
-  ListChecks,
   Package,
+  PackageCheck,
+  Receipt,
   Search,
   ShieldCheck,
   ShoppingCart,
   Truck,
-  Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,9 +31,9 @@ export function BuySection() {
     { icon: Search, title: L("تصفّح وأضف للسلة", "Browse & add to cart"), sub: L("ابحث في الكتالوج", "Search the catalog") },
     { icon: CreditCard, title: L("أكمل الطلب وادفع", "Checkout & pay"), sub: L("دفع آمن", "Secure payment") },
     {
-      icon: Cpu,
-      title: L("توجيه لأفضل الموردين", "Routed to best suppliers"),
-      sub: L("تلقائياً لكل قطعة", "Automatically, per item"),
+      icon: PackageCheck,
+      title: L("مونترا بتجهّز طلبك", "Montra prepares your order"),
+      sub: L("قطع أصلية بضمان مكتوب", "Genuine parts, written warranty"),
       highlight: true,
     },
     { icon: Truck, title: L("تابع كل شحنة", "Track each shipment"), sub: L("حالة مباشرة", "Live status") },
@@ -49,9 +48,9 @@ export function BuySection() {
 
   const highlights = [
     { icon: Package, title: L("قطع أصلية ومتوافقة", "Genuine & compatible"), desc: L("لكل الماركات العالمية", "For every major brand") },
-    { icon: Users, title: L("أكثر من مورد لكل قطعة", "Many suppliers per part"), desc: L("تنافس حقيقي على السعر", "Real price competition") },
-    { icon: ListChecks, title: L("قارن قبل الشراء", "Compare before you buy"), desc: L("السعر والتقييم والتوافر", "Price, rating & stock") },
-    { icon: ShieldCheck, title: L("قوائم مفحوصة", "Quality-checked listings"), desc: L("موردون معتمدون", "Vetted suppliers") },
+    { icon: Receipt, title: L("سعر نهائي واحد", "One final price"), desc: L("واضح من مونترا، من غير مفاجآت", "Clear, from Montra — no surprises") },
+    { icon: ShieldCheck, title: L("ضمان مكتوب", "Written warranty"), desc: L("على كل قطعة من مونترا", "On every part from Montra") },
+    { icon: Truck, title: L("توصيل لكل المحافظات", "Delivery nationwide"), desc: L("ومتابعة لحد الاستلام", "Tracked to your door") },
   ];
 
   return (
@@ -59,7 +58,10 @@ export function BuySection() {
       <SectionHeader
         eyebrow={t.howItWorks.option1.whenToUse}
         title={t.howItWorks.option1.title}
-        description={t.howItWorks.option1.description}
+        description={L(
+          "تصفّح كتالوج قطع الغيار زي أي متجر أونلاين، ضيف اللي محتاجه للسلة واطلب — ومونترا بتجهّز طلبك كله وتوصّله لحد عندك.",
+          "Browse the spare-parts catalog like any online store, add what you need to the cart and order — Montra prepares your whole order and delivers it to your door."
+        )}
       />
 
       <FlowDiagram steps={steps} isRTL={isRTL} className="mt-8 md:mt-10" />
@@ -84,8 +86,8 @@ export function BuySection() {
           </div>
           <p className="text-body text-muted-foreground">
             {L(
-              "تصفح كتالوج شامل يضم آلاف قطع غيار المصاعد والأسانسيرات من موردين معتمدين. ابحث عن القطعة المطلوبة بالاسم أو الكود، قارن الأسعار بين الموردين، واطلب مباشرة بضغطة زر.",
-              "Browse a comprehensive catalog of thousands of elevator and lift spare parts from certified suppliers. Search for parts by name or code, compare prices between suppliers, and order directly with one click."
+              "تصفح كتالوج شامل يضم آلاف قطع غيار المصاعد والأسانسيرات من شبكة مونترا المعتمدة. ابحث عن القطعة المطلوبة بالاسم أو الكود، شوف سعرها النهائي الواضح من مونترا، واطلب مباشرة بضغطة زر.",
+              "Browse a comprehensive catalog of thousands of elevator and lift spare parts from Montra's certified network. Search for parts by name or code, see Montra's clear final price, and order directly with one click."
             )}
           </p>
           <ul className="space-y-4">

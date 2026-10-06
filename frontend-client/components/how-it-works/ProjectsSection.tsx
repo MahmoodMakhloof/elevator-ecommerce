@@ -11,6 +11,7 @@ import {
   FileText,
   ListChecks,
   Package,
+  Receipt,
   Truck,
   Users,
 } from "lucide-react";
@@ -37,8 +38,8 @@ export function ProjectsSection() {
       sub: L("من مواصفاتك، بدون مجهود", "From your specs, no manual work"),
       highlight: true,
     },
-    { icon: Users, title: L("عروض من الموردين", "Suppliers send offers"), sub: L("أسعار تنافسية", "Competitive quotes") },
-    { icon: ListChecks, title: L("قارن واختر الأفضل", "Compare & pick"), sub: L("أفضل سعر ومدة توريد", "Best price & lead time") },
+    { icon: Receipt, title: L("مونترا بتجهّز عرض السعر", "Montra prepares your quote"), sub: L("عرض سعر نهائي واحد", "One final quote") },
+    { icon: ListChecks, title: L("راجع ووافق", "Review & accept"), sub: L("السعر ومدة التوريد قدامك", "Price and lead time up front") },
     { icon: CreditCard, title: L("أكّد وادفع", "Confirm & pay"), sub: L("مقدّم للطلبات الكبيرة", "Deposit for big orders") },
     { icon: Truck, title: L("تابع حتى التوصيل", "Track to delivery"), sub: L("بمستندات كاملة", "Full documentation") },
   ];
@@ -61,8 +62,11 @@ export function ProjectsSection() {
     <Section id="projects" className={ANCHOR_SCROLL_MARGIN}>
       <SectionHeader
         eyebrow={t.howItWorks.option2.whenToUse}
-        title={t.howItWorks.option2.title}
-        description={t.howItWorks.option2.description}
+        title={L("أنشئ مشروعك واستلم عرض سعر واحد", "Create your project, get one quote")}
+        description={L(
+          "ارفع قائمة المواد ومونترا تبعتلك عرض سعر نهائي تراجعه وتوافق عليه",
+          "Upload your BOM; Montra sends one final quote to review and accept"
+        )}
       />
 
       <FlowDiagram steps={steps} isRTL={isRTL} className="mt-8 md:mt-10" />
@@ -87,8 +91,8 @@ export function ProjectsSection() {
           </div>
           <p className="text-body text-muted-foreground">
             {L(
-              "حدد مواصفات المصعد المطلوب (الحمولة، عدد الأدوار، السرعة) ودع النظام يولد قائمة مواد كاملة (Bill of Materials) تشمل جميع القطع المطلوبة للتركيب. يستلم الموردون المشروع ويقدمون عروض أسعار تنافسية.",
-              "Specify your elevator requirements (capacity, floors, speed) and let the system generate a complete Bill of Materials including all parts needed for installation. Suppliers receive the project and submit competitive quotes."
+              "حدد مواصفات المصعد المطلوب (الحمولة، عدد الأدوار، السرعة) ودع النظام يولد قائمة مواد كاملة (Bill of Materials) تشمل جميع القطع المطلوبة للتركيب. وبعدها فريق مونترا بيراجع قائمة المواد ويبعتلك عرض سعر نهائي واحد.",
+              "Specify your elevator requirements (capacity, floors, speed) and let the system generate a complete Bill of Materials including all parts needed for installation. Montra's team then reviews your BOM and sends you one final quote."
             )}
           </p>
           <div className="space-y-3">

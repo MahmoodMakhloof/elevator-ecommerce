@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHero } from "@/components/ui/page-hero";
 import { Section } from "@/components/ui/section";
 import { useI18n } from "@/lib/i18n";
+import { PRIMARY_CTA, pick } from "@/lib/navigation/site-nav";
 import { AfterYouOrder } from "@/components/how-it-works/AfterYouOrder";
 import { BenefitsSection } from "@/components/how-it-works/BenefitsSection";
 import { BuySection } from "@/components/how-it-works/BuySection";
@@ -49,15 +50,15 @@ export function HowItWorksContent() {
       <PageHero
         variant="navy"
         eyebrow={t.howItWorks.badge}
-        title={t.howItWorks.title}
-        description={t.howItWorks.description}
+        title={L("إزاي مونترا بتخدمك", "How Montra works for you")}
+        description={L(
+          "تركيب مصعد جديد، صيانة وعقود شهرية، تصميم كابينتك، وقطع غيار أصلية — دي الطريقة اللي بنشتغل بيها معاك خطوة بخطوة، بسعر واضح وضمان مكتوب.",
+          "A new elevator, maintenance and monthly contracts, your own cabin design and genuine spare parts — here is how we work with you, step by step, at a clear price with a written warranty."
+        )}
         actions={
           <>
             <Button asChild size="touch" variant="electric">
-              <Link href="/items">
-                <ShoppingCart className="size-5" aria-hidden />
-                {t.howItWorks.startShopping}
-              </Link>
+              <Link href={PRIMARY_CTA.href}>{pick(PRIMARY_CTA.label, locale)}</Link>
             </Button>
             <Button
               asChild
@@ -65,9 +66,9 @@ export function HowItWorksContent() {
               variant="outline"
               className="border-navy-foreground/25 bg-navy-foreground/5 text-navy-foreground hover:bg-navy-foreground/10 hover:text-navy-foreground"
             >
-              <Link href="/projects/new">
-                <FileText className="size-5" aria-hidden />
-                {t.howItWorks.createProject}
+              <Link href="/items">
+                <ShoppingCart className="size-5" aria-hidden />
+                {t.howItWorks.startShopping}
               </Link>
             </Button>
           </>

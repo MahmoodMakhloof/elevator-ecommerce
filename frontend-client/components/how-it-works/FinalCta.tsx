@@ -40,7 +40,7 @@ export function FinalCta() {
           tone="onNavy"
           className="mt-8 justify-center"
           items={[
-            { icon: BadgeCheck, label: L("موردون معتمدون", "Vetted suppliers") },
+            { icon: BadgeCheck, label: L("قطع أصلية", "Genuine parts") },
             { icon: ShieldCheck, label: L("دفع آمن", "Secure payment") },
             { icon: MapPin, label: L("تغطية مصر والخليج", "Egypt & Gulf coverage") },
           ]}

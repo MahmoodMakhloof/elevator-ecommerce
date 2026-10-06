@@ -14,9 +14,24 @@ export function BenefitsSection() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const benefits = [
-    { icon: Clock, title: t.howItWorks.benefit1.title, description: t.howItWorks.benefit1.description },
-    { icon: TrendingUp, title: t.howItWorks.benefit2.title, description: t.howItWorks.benefit2.description },
-    { icon: Shield, title: t.howItWorks.benefit3.title, description: t.howItWorks.benefit3.description },
+    {
+      icon: Clock,
+      title: t.howItWorks.benefit1.title,
+      description: L("كل اللي مصعدك محتاجه في مكان واحد", "Everything your elevator needs, in one place"),
+    },
+    {
+      icon: TrendingUp,
+      title: L("سعر نهائي واضح", "One clear final price"),
+      description: L("سعر واحد من مونترا، من غير مفاجآت", "One price from Montra, no surprises"),
+    },
+    {
+      icon: Shield,
+      title: L("ضمان مكتوب", "Written warranty"),
+      description: L(
+        "قطع أصلية من شبكة موردين ومصنّعين معتمدين، ومونترا مسؤولة عن الجودة",
+        "Genuine parts from a vetted network of suppliers and manufacturers — Montra answers for quality"
+      ),
+    },
     { icon: MessageSquare, title: t.howItWorks.benefit4.title, description: t.howItWorks.benefit4.description },
   ];
 
@@ -32,7 +47,7 @@ export function BenefitsSection() {
     <Section tone="surface">
       <SectionHeader
         eyebrow={L("المزايا", "Benefits")}
-        title={t.howItWorks.whyChoose}
+        title={L("ليه مونترا؟", "Why Montra?")}
         description={L(
           "اكتشف ليه آلاف العملاء بيختارونا لكل احتياجات مصاعدهم",
           "Discover why thousands choose us for everything their elevators need"
@@ -57,8 +72,8 @@ export function BenefitsSection() {
           eyebrow={L("لماذا نحن", "Why Us")}
           title={L("جهة واحدة لكل اللي مصعدك محتاجه", "One company for everything your elevator needs")}
           description={L(
-            "تركيب وصيانة وكبائن، وقطع غيار أصلية من موردين معتمدين — لأصحاب العقارات والشركات في مصر. جودة مضمونة، أسعار واضحة، وخدمة عملاء متميزة.",
-            "Installation, maintenance and cabins, plus genuine spare parts from certified suppliers — for building owners and companies across Egypt. Guaranteed quality, clear prices and excellent customer service."
+            "تركيب وصيانة وكبائن، وقطع غيار أصلية من شبكة مونترا المعتمدة — لأصحاب العقارات والشركات في مصر. جودة مضمونة، أسعار واضحة، وخدمة عملاء متميزة.",
+            "Installation, maintenance and cabins, plus genuine spare parts from Montra's certified network — for building owners and companies across Egypt. Guaranteed quality, clear prices and excellent customer service."
           )}
         />
         <div className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">

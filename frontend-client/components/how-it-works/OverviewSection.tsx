@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, PackageCheck, UserRound, Wrench } from "lucide-react";
+import { ArrowRight, Building2, PackageCheck, ShieldCheck, UserRound, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
@@ -24,10 +24,10 @@ export function OverviewSection() {
     {
       icon: Building2,
       title: L("منصة مونترا", "Montra Marketplace"),
-      sub: L("قارن · ادفع · تابع في مكان واحد", "Compare · pay · track, one place"),
+      sub: L("اطلب · ادفع · تابع في مكان واحد", "Order · pay · track, one place"),
       highlight: true,
     },
-    { icon: BadgeCheck, title: L("موردون معتمدون", "Vetted suppliers"), sub: L("يتنافسون لتنفيذ طلبك", "Compete to fulfil your order") },
+    { icon: ShieldCheck, title: L("ضمان مكتوب", "Written warranty"), sub: L("مونترا مسؤولة عن طلبك من الأول للآخر", "Montra owns your order end to end") },
     { icon: PackageCheck, title: L("يصل إليك", "Delivered to you"), sub: L("موثّق وبضمان", "Documented, with warranty"), tone: "success" },
   ];
 
@@ -41,8 +41,8 @@ export function OverviewSection() {
       <SectionHeader
         eyebrow={L("كيف تعمل المنصة", "How Montra Works")}
         title={L(
-          "اطلب أونلاين، وإحنا نتولّى الباقي — من اختيار المورد لحد التوصيل",
-          "Order online and we handle the rest — from choosing the supplier to delivery"
+          "اطلب أونلاين، وإحنا نتولّى الباقي — من الطلب لحد التسليم",
+          "Order online and we handle the rest — from order to delivery"
         )}
         description={L(
           "مونترا شركة مصاعد متكاملة: بنركّب المصاعد ونصونها، وبنوفّر الكبائن وقطع الغيار الأصلية. ولما تطلب أونلاين — قطعة غيار، أو مشروع كامل، أو كابينة — الرحلة دايماً واضحة من أول طلبك لحد ما يوصلك.",
