@@ -22,8 +22,8 @@ export function GuideConceptDiagram({ category }: { category: GuideCategory }) {
         ]
   const icons = [ScanLine, ShieldCheck, CircleCheck]
   return (
-    <figure className="overflow-hidden rounded-2xl border border-border bg-accent/30 p-5 md:p-6">
-      <figcaption className="mb-5 font-bold">
+    <figure className="overflow-hidden rounded-md border border-border bg-accent/30 p-5 md:p-6">
+      <figcaption className="mb-5 text-h3 text-foreground">
         {electrical
           ? 'خريطة التفكير في العطل الكهربائي'
           : category === 'mechanical'
@@ -36,24 +36,24 @@ export function GuideConceptDiagram({ category }: { category: GuideCategory }) {
           return (
             <div
               key={title}
-              className="relative rounded-xl border border-border bg-card p-4 shadow-sm"
+              className="relative rounded-md border border-border bg-card p-4 shadow-sm"
             >
               <Icon className="mb-4 size-7 text-primary" />
-              <h3 className="font-bold">{title}</h3>
-              <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              <h3 className="text-body font-bold">{title}</h3>
+              <p className="mt-2 text-caption leading-6 text-muted-foreground">
                 {body}
               </p>
               {i < 2 && (
                 <ArrowLeft
                   aria-hidden
-                  className="absolute -left-3 top-6 z-10 hidden size-5 text-primary sm:block"
+                  className="absolute -end-3 top-6 z-10 hidden size-5 text-primary ltr:rotate-180 sm:block"
                 />
               )}
             </div>
           )
         })}
       </div>
-      <p className="mt-4 text-xs leading-6 text-muted-foreground">
+      <p className="mt-4 text-caption leading-6 text-muted-foreground">
         {electrical
           ? 'مخطط مفاهيمي، وليس رسم توصيل. PE وN وCOM وDC− ليست أطرافاً قابلة للتبادل.'
           : 'رسم تعليمي مبسّط؛ التفاصيل والإجراءات تختلف حسب نظام المصعد.'}

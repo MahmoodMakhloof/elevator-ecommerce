@@ -4,15 +4,15 @@ import { toArabicDigits } from '@/lib/utils'
 
 export function GuideSteps({ steps }: { steps: GuideStep[] }) {
   return (
-    <ol dir="rtl" className="space-y-6">
+    <ol className="space-y-4 md:space-y-6">
       {steps.map((step, i) => (
         <li
           key={step.key}
           id={`step-${step.key}`}
-          className="scroll-mt-24 rounded-xl border border-border bg-card p-5 shadow-sm"
+          className="scroll-mt-[calc(var(--header-h)+1.5rem)] rounded-md border border-border bg-card p-5 shadow-sm md:p-6"
         >
-          <h3 className="mb-3 flex items-center gap-3 text-lg font-bold">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-electric/10 text-base font-bold text-electric">
+          <h3 className="mb-3 flex items-center gap-3 text-h3 text-foreground">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-body font-bold text-primary">
               {toArabicDigits(i + 1)}
             </span>
             {step.titleAr ?? STEP_TITLES_AR[step.key]}
