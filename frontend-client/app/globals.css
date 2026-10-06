@@ -233,7 +233,8 @@
 
 /* Arabic script must never be letter-spaced. */
 :lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4,
-:lang(ar) .tracking-tight, :lang(ar) .tracking-wide, :lang(ar) .tracking-wider { letter-spacing: 0; }
+:lang(ar) .tracking-tight, :lang(ar) .tracking-wide, :lang(ar) .tracking-wider,
+:lang(ar) .tracking-widest, :lang(ar) .uppercase[class*="tracking-["] { letter-spacing: 0; }
 
 /*
   Phone bottom clearance. Below md the StickyActionBar (flag:
