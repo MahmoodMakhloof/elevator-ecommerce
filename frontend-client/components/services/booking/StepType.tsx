@@ -30,16 +30,16 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
 
   return (
     <div>
-      <h2 className="text-h3 font-semibold text-foreground">
+      <h2 className="text-lg font-bold text-foreground">
         {L("اختار نوع الخدمة", "Choose the service type")}
       </h2>
-      <p className="mt-1 text-small text-muted-foreground">
+      <p className="mt-1 text-sm text-muted-foreground">
         {L(
           "كل الخدمات بتبدأ بمعاينة هندسية على أرض الواقع.",
           "Every service starts with an on-site engineering survey.",
         )}
       </p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 md:gap-4">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {TYPES.map((type) => {
           const meta = SERVICE_TYPE_META[type];
           const Icon = meta.icon;
@@ -59,13 +59,13 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
                 }
               }}
               className={cn(
-                "cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                selected ? "border-primary bg-accent/40 ring-1 ring-primary" : "border-border",
+                "cursor-pointer transition-shadow hover:shadow-md",
+                selected ? "border-2 border-primary bg-accent/30" : "border border-border",
               )}
             >
               <CardContent className="flex flex-col gap-3 p-5">
                 <div className="flex items-start justify-between">
-                  <span className="flex size-11 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                  <span className="flex size-11 items-center justify-center rounded-lg bg-electric/10 text-electric">
                     <Icon className="size-5" />
                   </span>
                   {selected && (
@@ -75,14 +75,14 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
                   )}
                 </div>
                 <div>
-                  <h3 className="text-body font-semibold text-foreground">
+                  <h3 className="text-base font-bold text-foreground">
                     {locale === "ar" ? meta.ar : meta.en}
                   </h3>
-                  <p className="mt-1 text-small leading-6 text-muted-foreground">
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
                     {locale === "ar" ? meta.descAr : meta.descEn}
                   </p>
                 </div>
-                <p className="text-small font-semibold text-primary">
+                <p className="text-sm font-semibold text-electric">
                   {minFee != null
                     ? `${L("رسوم المعاينة من", "Inspection fee from")} ${formatCurrency(minFee)}`
                     : L("السعر حسب المحافظة", "Price depends on the governorate")}
@@ -93,7 +93,7 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
         })}
       </div>
       {typeInvalid && (
-        <p className="mt-3 text-small text-destructive" data-invalid="true">
+        <p className="mt-3 text-xs text-destructive" data-invalid="true">
           {L("اختار نوع الخدمة عشان تكمل", "Choose a service type to continue")}
         </p>
       )}

@@ -5,8 +5,6 @@ import Link from "next/link";
 import { Crown, Medal, Award, ChevronLeft, TrendingUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
-import { loadLoyaltyFor } from "@/lib/loyalty/load";
-import { useAuthStore } from "@/lib/store/auth.store";
 import type { LoyaltyProfile, LoyaltyTier } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { cn, formatCurrency, tFmt } from "@/lib/utils";
@@ -58,37 +56,31 @@ export function useLoyaltyTierName() {
 }
 
 /**
- * Fetches the signed-in customer's loyalty profile.
- *
- * Gated on the auth store's user: /client/loyalty/me is JWT-guarded and a
- * 401 from it would make the API client redirect to /login, so guests (and
- * the first paint, before the session check resolves) make no request and
- * get a null profile. Re-fetches when the signed-in user changes.
- * `loaded` turns true once there is an answer: the profile (or an error) for
- * a user, or the session check saying nobody is signed in.
+ * Fetches the customer's loyalty profile once.
+ * Silently resolves to null for guests (no token → no request) and on errors.
  */
 export function useLoyalty() {
-  const userId = useAuthStore((s) => s.user?.id ?? null);
-  const sessionKnown = useAuthStore((s) => s.sessionState !== "unknown");
-  const [result, setResult] = useState<{ userId: string; profile: LoyaltyProfile | null } | null>(
-    null,
-  );
+  const [profile, setProfile] = useState<LoyaltyProfile | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (!userId) return;
     let cancelled = false;
-    void loadLoyaltyFor(userId, () => apiClient.getMyLoyalty()).then((profile) => {
-      if (!cancelled) setResult({ userId, profile });
-    });
+    // The httpOnly cookie is sent automatically; backend returns 401 for guests.
+    apiClient
+      .getMyLoyalty()
+      .then((data) => {
+        if (!cancelled) setProfile(data);
+      })
+      .catch(() => {
+        /* guests / expired sessions / disabled program → render nothing */
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [userId]);
-
-  // A result only counts for the user it was fetched for (no leak across logout/login).
-  const current = userId && result?.userId === userId ? result : null;
-  const profile = current?.profile ?? null;
-  const loaded = userId ? current !== null : sessionKnown;
+  }, []);
 
   return { profile, loaded };
 }

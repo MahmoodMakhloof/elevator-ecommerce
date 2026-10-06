@@ -4,7 +4,6 @@ import { ClipboardList, Paperclip } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
 import type { ServiceRequest } from "@/lib/services/types";
-import { RequestCardHeading } from "@/components/services/request/RequestCardHeading";
 
 /**
  * The engineer's inspection findings (INSPECTED and later). Renders nothing
@@ -20,18 +19,23 @@ export function ReportCard({ request }: { request: ServiceRequest }) {
 
   return (
     <Card>
-      <CardContent className="space-y-4 p-5 md:p-6">
-        <RequestCardHeading icon={ClipboardList} title={ar ? "تقرير المعاينة" : "Inspection report"} />
+      <CardContent className="space-y-4 p-5">
+        <div className="flex items-start gap-2">
+          <ClipboardList className="mt-0.5 size-5 shrink-0 text-primary" />
+          <h2 className="text-sm font-semibold text-foreground">
+            {ar ? "تقرير المعاينة" : "Inspection report"}
+          </h2>
+        </div>
 
         {request.reportFindings && (
-          <p className="whitespace-pre-line text-body leading-relaxed text-foreground">
+          <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
             {request.reportFindings}
           </p>
         )}
 
         {hasAttachments && (
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Paperclip className="size-3.5" />
               {ar ? "مرفقات" : "Attachments"}
             </p>

@@ -49,13 +49,13 @@ const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
             {resolvedTitle}
           </h3>
           {resolvedDescription ? (
-            <p className="mx-auto max-w-md text-sm leading-relaxed text-destructive">
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-destructive/80">
               {resolvedDescription}
             </p>
           ) : null}
         </div>
         {onRetry ? (
-          <Button variant="outline" size="touch" onClick={onRetry}>
+          <Button variant="outline" size="sm" onClick={onRetry}>
             <RotateCcw className="rtl:rotate-180" />
             {resolvedRetry}
           </Button>

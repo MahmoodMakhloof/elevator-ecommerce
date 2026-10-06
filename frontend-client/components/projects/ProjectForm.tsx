@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import {
   Select,
   SelectContent,
@@ -135,59 +134,11 @@ export function ProjectForm({
     { label: L("الوقفات", "Stops"), value: form.spec.stops },
   ];
 
-  // The wizard's back / next / create buttons. Rendered twice (inline on
-  // md+, StickyActionBar on phones); only one copy is ever visible.
-  const renderNav = (size: "lg" | "touch") => (
-    <>
-      <Button
-        variant={size === "touch" ? "outline" : "ghost"}
-        size={size}
-        disabled={step === 1 || loading}
-        onClick={() => setStep((s) => (s === 1 ? 1 : ((s - 1) as Step)))}
-      >
-        {L("رجوع", "Back")}
-      </Button>
-      {step < 3 ? (
-        <Button
-          variant="electric"
-          size={size}
-          disabled={loading || !form.name}
-          onClick={() => {
-            if (step === 2 && !shaftValid()) return;
-            setStep((s) => ((s + 1) as Step));
-          }}
-        >
-          {L("التالي", "Next")}
-          <ArrowRight className="size-4 rtl:rotate-180" />
-        </Button>
-      ) : (
-        <Button
-          variant="electric"
-          size={size}
-          disabled={loading}
-          onClick={handleSubmit}
-        >
-          {loading ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              {L("جاري الإنشاء...", "Creating...")}
-            </>
-          ) : (
-            <>
-              <Check className="size-4" />
-              {L("إنشاء المشروع", "Create project")}
-            </>
-          )}
-        </Button>
-      )}
-    </>
-  );
-
   return (
     <div className="space-y-6">
       {/* Stepper */}
-      <Card className="p-4 md:p-5">
-        <div className="flex items-center gap-2 sm:gap-3" aria-hidden>
+      <div className="rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-2 sm:gap-3">
           {steps.map((s, i) => {
             const active = step === s.n;
             const done = step > s.n;
@@ -196,9 +147,9 @@ export function ProjectForm({
               <div key={s.n} className="flex flex-1 items-center gap-2 sm:gap-3">
                 <div className="flex items-center gap-2.5">
                   <div
-                    className={`flex size-10 items-center justify-center rounded-md border transition-colors ${
+                    className={`flex size-10 items-center justify-center rounded-lg border transition-all ${
                       active
-                        ? "border-transparent bg-primary text-primary-foreground shadow-sm"
+                        ? "border-transparent bg-electric text-electric-foreground shadow-electric"
                         : done
                           ? "border-success/40 bg-success-soft text-success"
                           : "border-border bg-surface text-muted-foreground"
@@ -211,11 +162,11 @@ export function ProjectForm({
                     )}
                   </div>
                   <div className="hidden sm:block">
-                    <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {L("خطوة", "Step")} {s.n}
                     </p>
                     <span
-                      className={`text-small font-medium ${
+                      className={`text-sm font-medium ${
                         active ? "text-foreground" : "text-muted-foreground"
                       }`}
                     >
@@ -234,31 +185,21 @@ export function ProjectForm({
             );
           })}
         </div>
-        {/* Phones hide the per-step labels above, so name the current step here. */}
-        <p className="mt-3 text-small text-muted-foreground sm:hidden" aria-hidden>
-          {L("خطوة", "Step")} {step} {L("من", "of")} {steps.length} ·{" "}
-          <span className="font-semibold text-foreground">
-            {steps.find((s) => s.n === step)?.label}
-          </span>
-        </p>
-        <p className="sr-only" aria-live="polite">
-          {L("خطوة", "Step")} {step} {L("من", "of")} {steps.length}: {steps.find((s) => s.n === step)?.label}
-        </p>
-      </Card>
+      </div>
 
       {/* Step 1 — Project basics */}
       {step === 1 && (
         <Card>
-          <CardContent className="space-y-5 p-5 md:p-6">
+          <CardContent className="space-y-5 p-6">
             <div className="flex items-center gap-3 border-b border-border pb-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
                 <Building2 className="size-5" />
               </div>
               <div>
-                <h2 className="text-h3 text-foreground">
+                <h3 className="text-base font-semibold tracking-tight">
                   {L("تفاصيل المشروع", "Project details")}
-                </h2>
-                <p className="text-small text-muted-foreground">
+                </h3>
+                <p className="text-sm text-muted-foreground">
                   {L(
                     "أساسيات المبنى والنطاق.",
                     "Building basics and scope."
@@ -340,16 +281,16 @@ export function ProjectForm({
       {/* Step 2 — Specifications */}
       {step === 2 && (
         <Card>
-          <CardContent className="space-y-5 p-5 md:p-6">
+          <CardContent className="space-y-5 p-6">
             <div className="flex items-center gap-3 border-b border-border pb-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
                 <SlidersHorizontal className="size-5" />
               </div>
               <div>
-                <h2 className="text-h3 text-foreground">
+                <h3 className="text-base font-semibold tracking-tight">
                   {L("المواصفات الفنية", "Technical specifications")}
-                </h2>
-                <p className="text-small text-muted-foreground">
+                </h3>
+                <p className="text-sm text-muted-foreground">
                   {L(
                     "تفاصيل المصعد التي تحدد قائمة المواد.",
                     "Elevator details that drive the bill of materials."
@@ -553,8 +494,8 @@ export function ProjectForm({
               </div>
             </div>
 
-            <details ref={shaftRef} className="rounded-md border border-border p-4">
-              <summary className="flex min-h-11 cursor-pointer items-center text-small font-medium text-foreground">
+            <details ref={shaftRef} className="rounded-lg border border-border p-4">
+              <summary className="cursor-pointer text-sm font-medium text-foreground">
                 {L("مقاسات البئر (اختياري)", "Shaft dimensions (optional)")}
               </summary>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -613,16 +554,16 @@ export function ProjectForm({
       {/* Step 3 — Review */}
       {step === 3 && (
         <Card>
-          <CardContent className="space-y-5 p-5 md:p-6">
+          <CardContent className="space-y-5 p-6">
             <div className="flex items-center gap-3 border-b border-border pb-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
                 <ClipboardCheck className="size-5" />
               </div>
               <div>
-                <h2 className="text-h3 text-foreground">
+                <h3 className="text-base font-semibold tracking-tight">
                   {L("ملخص المشروع", "Project summary")}
-                </h2>
-                <p className="text-small text-muted-foreground">
+                </h3>
+                <p className="text-sm text-muted-foreground">
                   {L(
                     "راجع البيانات قبل إنشاء المشروع.",
                     "Review the data before creating the project."
@@ -630,24 +571,24 @@ export function ProjectForm({
                 </p>
               </div>
             </div>
-            <div className="rounded-md border border-primary/20 bg-accent/40 p-4 md:p-5">
-              <p className="text-caption uppercase tracking-wide text-muted-foreground">
+            <div className="rounded-lg border border-electric/20 bg-electric/5 p-5">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {L("اسم المشروع", "Project name")}
               </p>
-              <p className="mt-1 text-h3 text-foreground">
+              <p className="mt-1 text-lg font-semibold tracking-tight">
                 {form.name || "—"}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {summary.map((s) => (
                 <div
                   key={s.label}
-                  className="rounded-md border border-border bg-surface p-4"
+                  className="rounded-lg border border-border bg-card p-4"
                 >
-                  <p className="text-caption uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {s.label}
                   </p>
-                  <p className="mt-1 text-body font-semibold">{s.value}</p>
+                  <p className="mt-1 font-semibold">{s.value}</p>
                 </div>
               ))}
             </div>
@@ -655,12 +596,48 @@ export function ProjectForm({
         </Card>
       )}
 
-      {/* Nav — inline from md up; on phones the same two buttons sit in a
-          sticky bar at thumb reach. Both copies call the same handlers. */}
-      <div className="hidden items-center justify-between border-t border-border pt-6 md:flex">
-        {renderNav("lg")}
+      {/* Nav */}
+      <div className="flex items-center justify-between border-t border-border pt-6">
+        <Button
+          variant="ghost"
+          disabled={step === 1 || loading}
+          onClick={() => setStep((s) => (s === 1 ? 1 : ((s - 1) as Step)))}
+        >
+          {L("رجوع", "Back")}
+        </Button>
+        {step < 3 ? (
+          <Button
+            variant="electric"
+            disabled={loading || !form.name}
+            onClick={() => {
+              if (step === 2 && !shaftValid()) return;
+              setStep((s) => ((s + 1) as Step));
+            }}
+          >
+            {L("التالي", "Next")}
+            <ArrowRight className="size-4 rtl:rotate-180" />
+          </Button>
+        ) : (
+          <Button
+            variant="electric"
+            size="lg"
+            disabled={loading}
+            onClick={handleSubmit}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                {L("جاري الإنشاء...", "Creating...")}
+              </>
+            ) : (
+              <>
+                <Check className="size-4" />
+                {L("إنشاء المشروع", "Create project")}
+              </>
+            )}
+          </Button>
+        )}
       </div>
-      <StickyActionBar>{renderNav("touch")}</StickyActionBar>
     </div>
   );
 }

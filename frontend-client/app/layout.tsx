@@ -1,6 +1,6 @@
 import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Inter, Tajawal } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
@@ -20,20 +20,14 @@ import {
   GOOGLE_SITE_VERIFICATION,
 } from "@/lib/analytics/config";
 
-const plexArabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex-arabic",
-  display: "swap",
-});
-// Latin face: still loaded (via @font-face, swap), but not preloaded — the
-// site is Arabic-first and the preload competed with the hero image (LCP).
-const plexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex-sans",
-  display: "swap",
-  preload: false,
+// Tajawal's own latin subset already covers digits and Latin text, so Inter
+// is a fallback that almost never renders: not worth a high-priority preload
+// competing with the stylesheet on a phone connection.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", preload: false });
+const tajawal = Tajawal({
+  subsets: ["arabic", "latin"],
+  variable: "--font-tajawal",
+  weight: ["400", "500", "700"]
 });
 
 /**
@@ -52,9 +46,9 @@ const plexSans = IBM_Plex_Sans({
  * convenience, applied before paint by the script in <head> below and kept in
  * sync by I18nProvider.
  */
-const TITLE_AR = "مونترا — تركيب وصيانة المصاعد والكبائن وقطع الغيار في مصر";
+const TITLE_AR = "مونترا ماركت بليس — قطع غيار المصاعد والكبائن والمشاريع";
 const DESCRIPTION_AR =
-  "مونترا شركة مصاعد متكاملة: تركيب مصاعد جديدة، عقود صيانة، تصميم كبائن، وقطع غيار أصلية بضمان مكتوب وتوصيل لكل المحافظات.";
+  "ارفع قائمة المواد الخاصة بك واحصل على عروض أسعار تنافسية من موردين معتمدين. الطريقة الذكية لتوريد قطع غيار المصاعد والكبائن والمشاريع في مصر.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -118,9 +112,6 @@ export default async function RootLayout({
       dir="rtl"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      // Font variables live on <html>: globals.css resolves --font-sans on :root,
-      // so declaring them on <body> left it invalid and every page fell back to system-ui.
-      className={`${plexArabic.variable} ${plexSans.variable}`}
     >
       <head>
         {/*
@@ -142,7 +133,7 @@ export default async function RootLayout({
         />
         <Analytics />
       </head>
-      <body className="font-sans">
+      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
         <AnalyticsNoScript />
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>
@@ -157,7 +148,7 @@ export default async function RootLayout({
               {children}
             </main>
             <SiteChrome>
-              <Footer showProjectsGallery={completedProjects.length > 0} reviewSummary={reviewSummary} />
+              <Footer showProjectsGallery={completedProjects.length > 0} />
             </SiteChrome>
           </div>
           <Toaster position="top-right" richColors />

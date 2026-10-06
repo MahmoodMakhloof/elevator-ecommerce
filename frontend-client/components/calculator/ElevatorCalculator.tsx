@@ -4,10 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Calculator, ChevronDown, Info, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { StickyActionBar } from "@/components/ui/sticky-action-bar";
-import { Table, TBody, TD, TH, TR } from "@/components/ui/table";
 import { cn, formatCurrency } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
@@ -41,7 +37,6 @@ import type { CalculatorPreset } from "@/content/calculator/types";
 
 const egp = (n: number) => formatCurrency(n, "ar");
 
-/** One option of a segmented choice: a pressed/unpressed `Button`, 44px tall. */
 function Chip({
   selected,
   muted,
@@ -56,42 +51,35 @@ function Chip({
   children: React.ReactNode;
 }) {
   return (
-    <Button
+    <button
       type="button"
-      variant={selected ? "default" : "outline"}
       aria-pressed={selected}
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "h-auto min-h-11 w-full flex-col items-start justify-center gap-0.5 whitespace-normal px-3 py-2 text-start text-small font-medium disabled:cursor-not-allowed disabled:opacity-40",
+        "min-h-11 rounded-lg border px-3 py-2 text-start text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        selected
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-card text-foreground hover:border-border-strong",
         muted && !selected && "text-muted-foreground",
       )}
     >
       {children}
-    </Button>
+    </button>
   );
 }
 
 function Question({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="mb-3 flex items-center gap-2 text-body font-semibold text-foreground">
-        <span className="flex size-7 items-center justify-center rounded-full bg-accent text-caption font-semibold text-accent-foreground">
+    <fieldset className="space-y-2.5">
+      <legend className="mb-2.5 flex items-center gap-2 text-sm font-semibold">
+        <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">
           {n}
         </span>
         {title}
       </legend>
       {children}
     </fieldset>
-  );
-}
-
-/** "low – high" on one line where it fits; each figure stays whole when it wraps. */
-function Range({ low, high }: { low: number; high: number }) {
-  return (
-    <>
-      <span className="whitespace-nowrap">{egp(low)}</span> – <span className="whitespace-nowrap">{egp(high)}</span>
-    </>
   );
 }
 
@@ -186,17 +174,13 @@ export function ElevatorCalculator({
   const min = minFloors(buildingType);
   const setFloorsSafe = (n: number) => setFloors(Math.min(MAX_FLOORS, Math.max(min, n)));
 
-  const priced = Boolean(estimate || maintenance);
-  const range = estimate ?? maintenance;
-  const ctaLabel = priced ? "احجز معاينة" : "اطلب عرض سعر";
-
   return (
     <section
       aria-label={isMaintenance ? "حاسبة تكلفة الصيانة الشهرية" : "حاسبة سعر الأسانسير"}
-      className="grid gap-6 lg:grid-cols-5 lg:gap-8"
+      className="grid gap-6 rounded-xl border bg-card p-4 shadow-sm sm:p-6 lg:grid-cols-5 lg:p-8"
     >
       {/* ── Questions ─────────────────────────────── */}
-      <Card className="space-y-7 p-5 md:p-6 lg:col-span-3 lg:p-8">
+      <div className="space-y-6 lg:col-span-3">
         <Question n={1} title="نوع المبنى">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {BUILDING_TYPES.map((b) => (
@@ -215,19 +199,18 @@ export function ElevatorCalculator({
         </Question>
 
         <Question n={2} title="عدد الأدوار فوق الأرضي">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3">
             <Button
               type="button"
               variant="outline"
               size="icon"
-              className="size-11"
               aria-label="أقل"
               onClick={() => setFloorsSafe(safeFloors - 1)}
               disabled={safeFloors <= min}
             >
-              <Minus />
+              <Minus className="size-4" />
             </Button>
-            <Input
+            <input
               type="number"
               inputMode="numeric"
               min={min}
@@ -236,20 +219,19 @@ export function ElevatorCalculator({
               onChange={(e) => setFloors(e.target.value === "" ? min : Number(e.target.value))}
               onBlur={() => setFloors(safeFloors)}
               aria-label="عدد الأدوار"
-              className="w-20 px-2 text-center text-h3 tabular-nums md:text-h3"
+              className="h-11 w-20 rounded-lg border bg-background text-center text-lg font-semibold tabular-nums"
             />
             <Button
               type="button"
               variant="outline"
               size="icon"
-              className="size-11"
               aria-label="أكتر"
               onClick={() => setFloorsSafe(safeFloors + 1)}
               disabled={safeFloors >= MAX_FLOORS}
             >
-              <Plus />
+              <Plus className="size-4" />
             </Button>
-            <span className="text-small text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               = {stops} وقفات (بالأرضي)
             </span>
           </div>
@@ -266,7 +248,7 @@ export function ElevatorCalculator({
                   onClick={() => setCapacity(c)}
                 >
                   <span className="block tabular-nums">{c} كجم</span>
-                  <span className="block text-caption opacity-80">{CAPACITY_PERSONS[c]} أفراد</span>
+                  <span className="block text-xs opacity-80">{CAPACITY_PERSONS[c]} أفراد</span>
                 </Chip>
               ))}
             </div>
@@ -283,28 +265,27 @@ export function ElevatorCalculator({
                 onClick={() => setTier(t)}
               >
                 <span className="block">{TIER_LABELS[t].title}</span>
-                <span className="block text-caption opacity-80">{TIER_LABELS[t].hint}</span>
+                <span className="block text-xs opacity-80">{TIER_LABELS[t].hint}</span>
               </Chip>
             ))}
           </div>
         </Question>
 
         {!isMaintenance && (
-          <div className="rounded border border-border">
-            <Button
+          <div className="rounded-lg border">
+            <button
               type="button"
-              variant="ghost"
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((o) => !o)}
-              className="h-auto min-h-11 w-full justify-between px-4 py-2 text-small"
+              className="flex min-h-11 w-full items-center justify-between px-4 py-2 text-sm font-semibold"
             >
               خيارات متقدمة
-              <ChevronDown className={cn("transition-transform", advancedOpen && "rotate-180")} />
-            </Button>
+              <ChevronDown className={cn("size-4 transition-transform", advancedOpen && "rotate-180")} />
+            </button>
             {advancedOpen && (
-              <div className="space-y-4 border-t border-border p-4">
+              <div className="space-y-4 border-t p-4">
                 <div className="space-y-2">
-                  <p className="text-small font-medium">نوع الأبواب</p>
+                  <p className="text-sm font-medium">نوع الأبواب</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Chip selected={effectiveDoor === "SEMI_AUTOMATIC"} onClick={() => setDoorType("SEMI_AUTOMATIC")}>
                       نصف أوتوماتيك
@@ -319,7 +300,7 @@ export function ElevatorCalculator({
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-small font-medium">نوع الماكينة</p>
+                  <p className="text-sm font-medium">نوع الماكينة</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Chip selected={effectiveMachine === "GEARED"} onClick={() => setMachineType("GEARED")}>
                       جير
@@ -337,102 +318,74 @@ export function ElevatorCalculator({
             )}
           </div>
         )}
-      </Card>
+      </div>
 
       {/* ── Result ────────────────────────────────── */}
       <div className="lg:col-span-2">
-        <div className="space-y-4 lg:sticky lg:top-24" aria-live="polite">
-          <Card className="space-y-4 border-transparent bg-navy p-5 text-navy-foreground shadow-md md:p-6">
-            <p className="flex items-center gap-2 text-small text-navy-foreground/75">
-              <Calculator className="size-4" aria-hidden />
-              {isMaintenance ? "تكلفة الصيانة الشهرية التقريبية" : "السعر التقريبي بالتركيب"}
-            </p>
+        <div className="sticky top-24 space-y-4 rounded-lg bg-ink p-5 text-ink-foreground" aria-live="polite">
+          <p className="flex items-center gap-2 text-sm text-ink-foreground/70">
+            <Calculator className="size-4" />
+            {isMaintenance ? "تكلفة الصيانة الشهرية التقريبية" : "السعر التقريبي بالتركيب"}
+          </p>
 
-            {estimate ? (
-              <p className="text-display tabular-nums text-navy-foreground">
-                <Range low={estimate.low} high={estimate.high} />
+          {estimate ? (
+            <>
+              <p className="text-2xl font-bold tabular-nums text-electric sm:text-3xl">
+                {egp(estimate.low)} – {egp(estimate.high)}
               </p>
-            ) : maintenance ? (
-              <>
-                <p className="text-display tabular-nums text-navy-foreground">
-                  <Range low={maintenance.low} high={maintenance.high} />
-                  <span className="text-body font-medium text-navy-foreground/75"> / شهريًا</span>
-                </p>
-                <p className="text-small text-navy-foreground/80">
-                  شريحة {MAINTENANCE_BAND_LABELS[maintenance.band]} · فئة {TIER_LABELS[tier].title}
-                </p>
-              </>
-            ) : (
-              <p className="text-body">
-                {modeEnabled
-                  ? "السعر للاختيار ده مش متاح حاليًا. جرّب فئة أو حمولة تانية، أو اطلب عرض سعر وهنرد عليك."
-                  : "بنحدّث الأسعار حاليًا. ابعت بيانات مبناك واطلب عرض سعر، وفريق مونترا هيرد عليك بالسعر."}
-              </p>
-            )}
-
-            {(estimate || maintenance) && (
-              <p className="flex gap-1.5 text-caption leading-relaxed text-navy-foreground/75">
-                <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                سعر استرشادي من جدول أسعار مونترا الحالي، من غير الأعمال المدنية. السعر النهائي في عرض مكتوب بعد
-                المعاينة.
-              </p>
-            )}
-            {buildingType === "HOSPITAL" && !isMaintenance && (
-              <p className="text-caption leading-relaxed text-navy-foreground/75">
-                مصاعد المستشفيات ونقل الأسرّة بتتصمم حسب مواصفات المبنى — المعاينة بتحدد المقاس والحمولة المناسبين.
-              </p>
-            )}
-
-            {/* Phones get this action in the sticky bar below; one electric CTA per screen. */}
-            <Button asChild variant="electric" size="lg" className="hidden w-full md:inline-flex">
-              <Link href={href} onClick={onCta}>
-                {ctaLabel}
-                <ArrowRight className="rtl:rotate-180" />
-              </Link>
-            </Button>
-          </Card>
-
-          {estimate && (
-            <div className="space-y-2">
-              <h3 className="text-small font-semibold text-foreground">تفاصيل السعر</h3>
-              <Table>
+              <table className="w-full text-sm">
                 <caption className="sr-only">تفاصيل السعر</caption>
-                <TBody>
+                <tbody>
                   {estimate.lines.map((l) => (
-                    <TR key={l.key}>
-                      <TH scope="row" className="font-normal text-muted-foreground">
+                    <tr key={l.key} className="border-b border-ink-foreground/10 last:border-0">
+                      <th scope="row" className="py-2 pe-2 text-start font-normal text-ink-foreground/80">
                         {l.labelAr}
-                      </TH>
-                      <TD className="text-end font-medium tabular-nums">{egp(l.amount)}</TD>
-                    </TR>
+                      </th>
+                      <td className="py-2 text-end tabular-nums">{egp(l.amount)}</td>
+                    </tr>
                   ))}
-                </TBody>
-              </Table>
-            </div>
+                </tbody>
+              </table>
+            </>
+          ) : maintenance ? (
+            <>
+              <p className="text-2xl font-bold tabular-nums text-electric sm:text-3xl">
+                {egp(maintenance.low)} – {egp(maintenance.high)}
+                <span className="text-base font-medium text-ink-foreground/70"> / شهريًا</span>
+              </p>
+              <p className="text-sm text-ink-foreground/80">
+                شريحة {MAINTENANCE_BAND_LABELS[maintenance.band]} · فئة {TIER_LABELS[tier].title}
+              </p>
+            </>
+          ) : (
+            <p className="text-base leading-relaxed">
+              {modeEnabled
+                ? "السعر للاختيار ده مش متاح حاليًا. جرّب فئة أو حمولة تانية، أو اطلب عرض سعر وهنرد عليك."
+                : "بنحدّث الأسعار حاليًا. ابعت بيانات مبناك واطلب عرض سعر، وفريق مونترا هيرد عليك بالسعر."}
+            </p>
           )}
-        </div>
-      </div>
 
-      <StickyActionBar>
-        <div className="flex min-w-0 items-center gap-3">
-          {range ? (
-            <div className="min-w-0 flex-1">
-              <p className="text-caption text-muted-foreground">
-                {isMaintenance ? "تقريبًا شهريًا" : "السعر التقريبي"}
-              </p>
-              <p className="text-small font-semibold leading-snug tabular-nums text-foreground">
-                <Range low={range.low} high={range.high} />
-              </p>
-            </div>
-          ) : null}
-          <Button asChild variant="electric" size="touch" className={cn(range ? "shrink-0" : "w-full")}>
+          {(estimate || maintenance) && (
+            <p className="flex gap-1.5 text-xs leading-relaxed text-ink-foreground/70">
+              <Info className="mt-0.5 size-3.5 shrink-0" />
+              سعر استرشادي من جدول أسعار مونترا الحالي، من غير الأعمال المدنية. السعر النهائي في عرض مكتوب بعد
+              المعاينة.
+            </p>
+          )}
+          {buildingType === "HOSPITAL" && !isMaintenance && (
+            <p className="text-xs leading-relaxed text-ink-foreground/70">
+              مصاعد المستشفيات ونقل الأسرّة بتتصمم حسب مواصفات المبنى — المعاينة بتحدد المقاس والحمولة المناسبين.
+            </p>
+          )}
+
+          <Button asChild variant="electric" size="lg" className="w-full">
             <Link href={href} onClick={onCta}>
-              {ctaLabel}
-              <ArrowRight className="rtl:rotate-180" />
+              {estimate || maintenance ? "احجز عرض سعر نهائي" : "اطلب عرض سعر"}
+              <ArrowRight className="size-4 rtl:rotate-180" />
             </Link>
           </Button>
         </div>
-      </StickyActionBar>
+      </div>
     </section>
   );
 }

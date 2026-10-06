@@ -3,32 +3,30 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SectionHeader } from "@/components/ui/section-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
-import { Layers, Package } from "lucide-react";
+import { ArrowRight, ChevronRight, Layers, Package } from "lucide-react";
 import type { Category } from "@/lib/types";
 import { categoryPath } from "@/lib/seo/site";
 
-/** Phones: a swipeable snap row (~2.3 tiles in view). md+: a 6-column grid. */
-const ROW =
-  "scrollbar-hide -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:grid md:grid-cols-6 md:gap-4 md:overflow-visible md:px-0";
-const TILE = "w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto";
-
 /**
- * Product category tiles for the spare-parts band.
+ * Product category tiles.
  *
  * Rendered from the server-fetched list so the tiles and their images are in
  * the first HTML. They used to be fetched here after hydration, behind a
- * fade-in starting at opacity 0: on a mid-range phone the first tile image
- * only started downloading ~6 s in, which put the homepage LCP near 8 s. The
- * client fetch remains only as a fallback for when the server could not reach
- * the API.
+ * fade-in starting at opacity 0: on a mid-range phone the first tile image —
+ * the page's LCP element — only started downloading ~6 s in, which put the
+ * homepage LCP near 8 s. The client fetch remains only as a fallback for when
+ * the server could not reach the API.
  */
-export function CategoriesRow({ initialCategories = [] }: { initialCategories?: Category[] }) {
+export function CategoriesSection({ initialCategories = [] }: { initialCategories?: Category[] }) {
   const { t, locale } = useI18n();
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [loadingCategories, setLoadingCategories] = useState(initialCategories.length === 0);
@@ -53,89 +51,115 @@ export function CategoriesRow({ initialCategories = [] }: { initialCategories?: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (loadingCategories) {
-    return (
-      <div className={ROW} aria-hidden>
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <Card key={i} className={`${TILE} overflow-hidden`}>
-            <Skeleton className="aspect-square w-full rounded-none" />
-            <div className="p-3">
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          </Card>
-        ))}
-      </div>
-    );
-  }
-
-  if (categoriesError) {
-    return (
-      <ErrorState
-        className="mx-auto max-w-md"
-        title={locale === "ar" ? "تعذر تحميل الفئات" : "Couldn't load categories"}
-        onRetry={loadCategories}
-      />
-    );
-  }
-
-  if (categories.length === 0) {
-    return (
-      <EmptyState
-        className="mx-auto max-w-md"
-        icon={<Layers />}
-        title={locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
-        description={
-          locale === "ar" ? "ستظهر فئات المنتجات هنا قريبًا." : "Product categories will appear here soon."
-        }
-      />
-    );
-  }
-
   return (
-    <ul className={ROW}>
-      {categories.slice(0, 6).map((category, index) => {
-        const name = locale === "ar" ? category.nameAr || category.name : category.name;
-        const count = category._count?.items ?? 0;
-        return (
-          <li key={category.id} className={TILE}>
-            <Link
-              href={categoryPath(category)}
-              className="group block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Card className="h-full overflow-hidden transition-[border-color,box-shadow] group-hover:border-primary/40 group-hover:shadow-md">
-                <div className="relative aspect-square overflow-hidden bg-surface">
-                  {category.image ? (
-                    <Image
-                      src={category.image}
-                      alt={name}
-                      fill
-                      // ~40% of the viewport on phones, a sixth of the container from md.
-                      sizes="(max-width: 640px) 40vw, (max-width: 768px) 28vw, 16vw"
-                      // Server-rendered with the first HTML (see above).
-                      priority={index < 2}
-                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                    />
-                  ) : (
-                    <div className="grid h-full w-full place-items-center bg-accent">
-                      <Package className="size-8 text-accent-foreground/60" aria-hidden />
-                    </div>
-                  )}
-                </div>
-                <div className="p-3">
-                  <h3 className="line-clamp-2 text-small font-semibold text-foreground transition-colors group-hover:text-primary">
-                    {name}
-                  </h3>
-                  {count > 0 ? (
-                    <p className="mt-0.5 text-caption text-muted-foreground">
-                      {count} {t.common.items}
-                    </p>
-                  ) : null}
-                </div>
+    <section className="py-16 md:py-20">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <SectionHeader
+          align="center"
+          eyebrow={t.home.categories.badge}
+          title={t.home.categories.title}
+          description={t.home.categories.description}
+          className="mx-auto mb-10 max-w-2xl"
+        />
+
+        {loadingCategories ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Card key={i} className="overflow-hidden">
+                <Skeleton className="h-44 w-full rounded-none" />
+                <CardContent className="p-5">
+                  <Skeleton className="mb-2 h-5 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </CardContent>
               </Card>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+            ))}
+          </div>
+        ) : categoriesError ? (
+          <ErrorState
+            className="mx-auto max-w-md"
+            title={locale === "ar" ? "تعذر تحميل الفئات" : "Couldn't load categories"}
+            onRetry={loadCategories}
+          />
+        ) : categories.length === 0 ? (
+          <EmptyState
+            className="mx-auto max-w-md"
+            icon={<Layers />}
+            title={locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
+            description={
+              locale === "ar"
+                ? "ستظهر فئات المنتجات هنا قريبًا."
+                : "Product categories will appear here soon."
+            }
+          />
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.slice(0, 6).map((category, index) => (
+              <div key={category.id}>
+                <Link href={categoryPath(category)} className="block h-full">
+                  <Card className="hover-lift group h-full overflow-hidden rounded-lg">
+                    <div className="relative h-44 overflow-hidden bg-surface">
+                      {category.image ? (
+                        <Image
+                          src={category.image}
+                          alt={locale === "ar" ? category.nameAr || category.name : category.name}
+                          fill
+                          // Two tiles per row from sm, three from lg; one on phones.
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          // The first row is the homepage LCP on phones.
+                          priority={index < 2}
+                          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                        />
+                      ) : (
+                        <div className="grid h-full w-full place-items-center bg-accent">
+                          <Package className="h-10 w-10 text-accent-foreground/60" />
+                        </div>
+                      )}
+                      {(category._count?.items ?? 0) > 0 && (
+                        <div className="absolute top-3 end-3">
+                          <Badge variant="secondary" className="bg-card/90 backdrop-blur-sm shadow-xs">
+                            {category._count?.items} {t.common.items}
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+
+                    <CardContent className="p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="line-clamp-1 text-base font-semibold tracking-tight transition-colors group-hover:text-primary">
+                            {locale === "ar" ? category.nameAr || category.name : category.name}
+                          </h3>
+                          {(category.description || category.descriptionAr) && (
+                            <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+                              {locale === "ar"
+                                ? category.descriptionAr || category.description
+                                : category.description}
+                            </p>
+                          )}
+                        </div>
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                          <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!loadingCategories && !categoriesError && categories.length > 0 && (
+          <div className="pt-10 text-center">
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/categories">
+                {t.common.viewAll}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              </Link>
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

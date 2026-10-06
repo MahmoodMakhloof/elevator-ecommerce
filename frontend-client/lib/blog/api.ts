@@ -22,30 +22,20 @@ async function apiGet<T>(path: string): Promise<T | null> {
   }
 }
 
-type BlogPostsParams = {
+export async function fetchBlogPosts(params: {
   categorySlug?: string;
   featured?: boolean;
   page?: number;
   limit?: number;
-};
-
-export async function fetchBlogPosts(params: BlogPostsParams = {}): Promise<BlogPostList> {
-  const data = await fetchBlogPostsOrNull(params);
-  return data ?? { items: [], total: 0, page: 1, limit: params.limit ?? 9, pages: 0 };
-}
-
-/**
- * Same request as `fetchBlogPosts`, but `null` when the API is unreachable or
- * errors, so a page can tell "no posts yet" apart from "couldn't load".
- */
-export async function fetchBlogPostsOrNull(params: BlogPostsParams = {}): Promise<BlogPostList | null> {
+} = {}): Promise<BlogPostList> {
   const q = new URLSearchParams();
   if (params.categorySlug) q.set("categorySlug", params.categorySlug);
   if (params.featured) q.set("featured", "true");
   if (params.page) q.set("page", String(params.page));
   if (params.limit) q.set("limit", String(params.limit));
   const qs = q.toString();
-  return apiGet<BlogPostList>(`/blog-posts${qs ? `?${qs}` : ""}`);
+  const data = await apiGet<BlogPostList>(`/blog-posts${qs ? `?${qs}` : ""}`);
+  return data ?? { items: [], total: 0, page: 1, limit: params.limit ?? 9, pages: 0 };
 }
 
 export async function fetchBlogPostBySlug(slug: string): Promise<BlogPost | null> {

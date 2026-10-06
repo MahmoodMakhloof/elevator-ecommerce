@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Project } from "@/lib/types";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { Badge } from "@/components/ui/badge";
 import {
   Building2,
   Layers,
@@ -18,7 +18,8 @@ import {
   formatDate,
   projectCopy,
   projectRef,
-  projectStatusLabel,
+  projectStatusKey,
+  projectStatusVariant,
 } from "@/lib/projects/project-meta";
 
 interface ProjectCardProps {
@@ -39,28 +40,26 @@ export function ProjectCard({ project }: ProjectCardProps) {
   return (
     <Link
       href={`/projects/${project.id}`}
-      className="group block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <Card className="relative flex h-full flex-col overflow-hidden transition-[border-color,box-shadow] group-hover:border-primary/40 group-hover:shadow-md">
+      <Card className="hover-lift relative flex h-full flex-col overflow-hidden transition-colors group-hover:border-electric/40">
         {/* Header band — reference + status */}
-        <div className="flex items-center justify-between gap-3 border-b border-border bg-surface/70 px-4 py-3 md:px-5">
-          <span className="font-mono text-caption font-semibold tracking-wider text-muted-foreground" dir="ltr">
+        <div className="flex items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 py-3">
+          <span className="font-mono text-xs font-semibold tracking-wider text-muted-foreground" dir="ltr">
             {projectRef(project.id)}
           </span>
-          <StatusBadge
-            status={project.status}
-            label={projectStatusLabel(project.status, t.projects.status, locale)}
-            className="shrink-0"
-          />
+          <Badge variant={projectStatusVariant[project.status]} className="shrink-0">
+            {t.projects.status[projectStatusKey[project.status]]}
+          </Badge>
         </div>
 
-        <div className="flex flex-1 flex-col gap-5 p-4 md:p-5">
+        <div className="flex flex-1 flex-col gap-5 p-5">
           {/* Title */}
           <div className="min-w-0">
-            <h3 className="line-clamp-2 text-h3 text-foreground transition-colors group-hover:text-primary">
+            <h3 className="line-clamp-1 text-lg font-bold tracking-tight transition-colors group-hover:text-electric">
               {project.name}
             </h3>
-            <p className="mt-1 line-clamp-2 min-h-10 text-small text-muted-foreground">
+            <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-relaxed text-muted-foreground">
               {project.description || t.projectDetails.noDescription}
             </p>
           </div>
@@ -69,9 +68,9 @@ export function ProjectCard({ project }: ProjectCardProps) {
           <dl className="grid grid-cols-3 divide-x divide-border rounded-md border border-border rtl:divide-x-reverse">
             {stats.map(({ icon: Icon, value, label }) => (
               <div key={label} className="flex flex-col items-center gap-1 px-2 py-3 text-center">
-                <Icon className="size-4 text-primary" />
-                <dd className="text-h3 leading-none tabular-nums">{value}</dd>
-                <dt className="line-clamp-1 text-caption text-muted-foreground">{label}</dt>
+                <Icon className="size-4 text-electric" />
+                <dd className="text-lg font-bold leading-none tabular-nums">{value}</dd>
+                <dt className="line-clamp-1 text-[11px] text-muted-foreground">{label}</dt>
               </div>
             ))}
           </dl>
@@ -80,8 +79,8 @@ export function ProjectCard({ project }: ProjectCardProps) {
           <ProjectLifecycle project={project} locale={locale} variant="compact" />
 
           {/* Footer */}
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4 text-caption text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="size-3.5" />
                 {formatDate(project.createdAt, locale)}
@@ -93,7 +92,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
                 </span>
               )}
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 text-small font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary transition-colors group-hover:text-electric">
               {t.projects.viewProject}
               <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100" />
             </span>

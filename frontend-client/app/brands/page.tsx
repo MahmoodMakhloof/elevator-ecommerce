@@ -3,13 +3,6 @@ import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
-import { BrandMark } from "@/components/catalog/BrandMark";
-import { PageHeader } from "@/components/ui/page-header";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Tags } from "lucide-react";
 import { fetchBrands } from "@/lib/catalog/server";
 import { countryAr } from "@/lib/seo/brand";
 import { SITE_URL, brandPath } from "@/lib/seo/site";
@@ -64,48 +57,31 @@ export default async function BrandsPage() {
         }}
       />
 
-      <PageHeader
-        breadcrumb={
-          <Breadcrumbs
-            items={[
-              { name: "الرئيسية", href: "/" },
-              { name: "الماركات", href: "/brands" },
-            ]}
-          />
-        }
-        title="ماركات قطع غيار المصاعد"
-        description="كل الماركات المتوفرة في مونترا، من ماكينات الجر الإيطالية والتركية إلى الأبواب ولوحات الكنترول والكونتاكتورات. اختر الماركة لتشوف كل منتجاتها وتطلب عرض سعر."
-      />
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">ماركات قطع غيار المصاعد</h1>
+        <p className="mt-3 max-w-3xl text-muted-foreground">
+          كل الماركات المتوفرة في مونترا، من ماكينات الجر الإيطالية والتركية إلى الأبواب ولوحات الكنترول
+          والكونتاكتورات. اختر الماركة لتشوف كل منتجاتها وتطلب عرض سعر.
+        </p>
+      </header>
 
       {brands.length === 0 ? (
-        <EmptyState
-          icon={<Tags />}
-          title="لا توجد ماركات متاحة حاليًا."
-          action={
-            <Button variant="outline" asChild>
-              <Link href="/items">تصفح كل المنتجات</Link>
-            </Button>
-          }
-        />
+        <p className="text-muted-foreground">لا توجد ماركات متاحة حاليًا.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {brands.map((b) => (
-            <li key={b.id} className="min-w-0">
-              <Link href={brandPath(b)} className="group block h-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Card className="flex h-full flex-col gap-3 p-4 transition-shadow group-hover:border-primary/40 group-hover:shadow-md md:p-5">
-                  <BrandMark name={b.name} logo={b.logo} />
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="line-clamp-2 text-body font-semibold text-foreground group-hover:text-primary">
-                      {b.nameAr || b.name}
-                    </span>
-                    {b.nameAr && b.nameAr !== b.name && (
-                      <span className="truncate text-caption text-muted-foreground"><bdi>{b.name}</bdi></span>
-                    )}
-                  </div>
-                  <span className="text-caption text-muted-foreground">
-                    {b.productCount} منتج{b.country ? ` · ${countryAr(b.country)}` : ""}
-                  </span>
-                </Card>
+            <li key={b.id}>
+              <Link
+                href={brandPath(b)}
+                className="flex h-full flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
+              >
+                <span className="font-semibold text-foreground">{b.nameAr || b.name}</span>
+                {b.nameAr && b.nameAr !== b.name && (
+                  <span className="text-xs text-muted-foreground" dir="ltr">{b.name}</span>
+                )}
+                <span className="mt-2 text-xs text-muted-foreground">
+                  {b.productCount} منتج{b.country ? ` · ${countryAr(b.country)}` : ""}
+                </span>
               </Link>
             </li>
           ))}

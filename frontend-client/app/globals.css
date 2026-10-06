@@ -27,24 +27,15 @@
   --popover: 0 0% 100%;
   --popover-foreground: 222 45% 10%;
 
-  /* Brand Primary — the logo blue darkened to 43% lightness (#0971D3) so it
-     clears WCAG AA both as text on --background #F7F8FC (4.59:1) and with
-     white button text (4.87:1). The logo keeps the exact brand blue through
-     --logo-wing below. */
-  --primary: 209 92% 43%;
-  --primary-hover: 211 88% 36%;    /* #0B59AD */
+  /* Brand Primary — refined indigo-blue */
+  --primary: 224 62% 40%;          /* #2D55C8 — confident, not garish */
+  --primary-hover: 224 62% 33%;    /* #2445A8 */
   --primary-foreground: 0 0% 100%;
 
-  /* Logo duotone — exact brand values, independent of the UI primary. */
-  --logo-wing: 209.5 91.7% 47.5%;  /* #0A7BE8 */
-  --logo-shaft: 216.1 86.9% 30%;   /* #0A3F8F */
-
-  /* Navy — hero bands, footer, feature panels. Navy in BOTH themes. (#0B1B33) */
-  --navy: 215 65% 12%;
-  --navy-foreground: 210 30% 96%;
-  /* Deprecated alias: "ink" used to be near-white in light mode. */
-  --ink: var(--navy);
-  --ink-foreground: var(--navy-foreground);
+  /* "Ink" feature surface — light mode stays light (soft indigo wash);
+     dark mode keeps the deep navy (see .dark override) */
+  --ink: 222 41% 96%;              /* #F2F4F9 */
+  --ink-foreground: 222 47% 13%;   /* #121C31 */
 
   /* Scrim — fixed dark wash for text over photography (theme-independent) */
   --scrim: 222 52% 14%;            /* #111C3E */
@@ -56,8 +47,8 @@
   --electric-foreground: 0 0% 100%;
 
   /* Soft Accent — chips, active nav, tonal highlights */
-  --accent: 209 90% 95%;
-  --accent-foreground: 211 88% 33%;
+  --accent: 222 66% 95%;           /* #EDF0FD */
+  --accent-foreground: 224 62% 32%; /* #1E3EA3 */
 
   /* Neutrals */
   --muted: 220 18% 94%;
@@ -86,7 +77,7 @@
   --info-soft: 205 76% 94%;
 
   /* Geometry */
-  --radius-base: 0.625rem;              /* 10px — default; inputs, buttons, chips */
+  --radius: 0.625rem;              /* 10px — default; inputs, buttons, chips */
   --radius-sm: 0.375rem;           /*  6px */
   --radius-md: 0.75rem;            /* 12px — cards, dialogs */
   --radius-lg: 1rem;               /* 16px — hero panels, feature cards */
@@ -111,15 +102,11 @@
   --card-foreground: 210 20% 92%;
   --popover: 222 28% 11%;
   --popover-foreground: 210 20% 92%;
-  --navy: 215 65% 11%;
-  --navy-foreground: 210 30% 96%;
-  --ink: var(--navy);
-  --ink-foreground: var(--navy-foreground);
-  --primary: 209 95% 64%;          /* #4FA8FF — logo dark-mode blue */
-  --primary-hover: 209 95% 72%;
+  --primary: 217 84% 62%;          /* lighter, legible on dark */
+  --primary-hover: 217 84% 70%;
   --primary-foreground: 222 48% 9%;
-  --logo-wing: 209.7 100% 65.5%;   /* #4FA8FF */
-  --logo-shaft: 212.9 75.2% 49%;   /* #1F74DB */
+  --ink: 222 34% 8%;
+  --ink-foreground: 210 20% 92%;
   --electric: 213 90% 62%;
   --electric-hover: 213 90% 70%;
   --electric-foreground: 222 48% 9%;
@@ -139,8 +126,8 @@
   --warning: 38 88% 55%;
   --warning-foreground: 222 48% 9%;
   --warning-soft: 38 55% 14%;
-  --destructive: 0 68% 63%;          /* 5.07:1 on --card, 5.42:1 on --background */
-  --destructive-foreground: 222 48% 9%; /* dark ink on the lighter red: 5.37:1 (white was 4.06:1) */
+  --destructive: 0 68% 58%;
+  --destructive-foreground: 0 0% 100%;
   --destructive-soft: 0 46% 16%;
   --info: 205 78% 58%;
   --info-foreground: 222 48% 9%;
@@ -166,14 +153,10 @@
   --color-ink-foreground: hsl(var(--ink-foreground));
   --color-scrim: hsl(var(--scrim));
   --color-scrim-foreground: hsl(var(--scrim-foreground));
-  --color-navy: hsl(var(--navy));
-  --color-navy-foreground: hsl(var(--navy-foreground));
 
   --color-primary: hsl(var(--primary));
   --color-primary-hover: hsl(var(--primary-hover));
   --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-logo-wing: hsl(var(--logo-wing));
-  --color-logo-shaft: hsl(var(--logo-shaft));
 
   --color-electric: hsl(var(--electric));
   --color-electric-hover: hsl(var(--electric-hover));
@@ -206,7 +189,7 @@
   --color-info-soft: hsl(var(--info-soft));
 
   --radius-sm: var(--radius-sm);
-  --radius: var(--radius-base);
+  --radius-DEFAULT: var(--radius);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
@@ -219,51 +202,13 @@
   --shadow-primary: var(--shadow-primary);
   --shadow-electric: var(--shadow-electric);
 
-  --font-sans: var(--font-plex-arabic), var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-tajawal), var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 }
 
-/* Type scale — fixed on phones, grows to desktop via clamp(). */
-@utility text-display { font-size: clamp(2.125rem, 1.4rem + 3.2vw, 3.5rem); line-height: 1.15; font-weight: 700; }
-@utility text-h1 { font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem); line-height: 1.2; font-weight: 700; }
-@utility text-h2 { font-size: clamp(1.375rem, 1.1rem + 1.2vw, 2rem); line-height: 1.25; font-weight: 600; }
-@utility text-h3 { font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.35; font-weight: 600; }
-@utility text-body { font-size: 1rem; line-height: 1.7; }
-@utility text-small { font-size: 0.875rem; line-height: 1.6; }
-@utility text-caption { font-size: 0.75rem; line-height: 1.5; }
-
-/*
-  Arabic script must never be letter-spaced. <html lang="ar"> makes every
-  element match :lang(ar), so Latin codes (font-mono or explicitly LTR:
-  reference codes, order numbers) are excluded and keep their tracking.
-*/
-:lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4 { letter-spacing: 0; }
-:lang(ar) :is(.tracking-tight, .tracking-wide, .tracking-wider, .tracking-widest, .uppercase[class*="tracking-["]):not(.font-mono, [dir="ltr"], [dir="ltr"] *) { letter-spacing: 0; }
-
-/*
-  Phone bottom clearance. Below md the StickyActionBar (flag:
-  [data-sticky-action-bar], height published as --sticky-bar-h) and the
-  floating launchers ([data-floating-launcher]) are fixed to the bottom of
-  the viewport, so the site footer gets matching bottom padding (in its own
-  navy) and its last row stays readable when scrolled to the end.
-  Chat bubble: 1.5rem offset + 3.5rem; WhatsApp sits above it at 6rem + 3.5rem;
-  both are lifted by the bar's height. +0.5rem breathing room, minus the
-  footer row's own 1.25rem (py-5) bottom padding.
-*/
-@media (width < 48rem) {
-  body:has([data-floating-launcher="chat"]) { --floating-clearance: 4.25rem; }
-  body:has([data-floating-launcher="whatsapp"]) { --floating-clearance: 8.75rem; }
-  body:has([data-sticky-action-bar]) { --sticky-clearance: var(--sticky-bar-h, 5rem); }
-  .site-footer {
-    padding-bottom: calc(var(--sticky-clearance, 0px) + var(--floating-clearance, 0px));
-  }
-}
-
-/* Layered so `border-<color>` utilities can override it (unlayered rules beat every layer). */
-@layer base {
-  * {
-    box-sizing: border-box;
-    border-color: hsl(var(--border));
-  }
+* {
+  box-sizing: border-box;
+  border-color: hsl(var(--border));
 }
 
 html {
@@ -328,8 +273,8 @@ h1, h2, h3, h4 {
    tuned light so it reads on dark navy surfaces) */
 .blueprint-grid {
   background-image:
-    linear-gradient(to right, hsl(var(--navy-foreground) / 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(var(--navy-foreground) / 0.06) 1px, transparent 1px);
+    linear-gradient(to right, hsl(0 0% 100% / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(0 0% 100% / 0.05) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 .bg-engineered-grid-light {
@@ -410,20 +355,6 @@ h1, h2, h3, h4 {
   100% { transform: translateX(100%); }
 }
 .animate-fade-up { animation: montra-fade-up 0.5s ease both; }
-
-/* Hero still drift ("Ken Burns"): transform only, so no layout shift and no
-   repaint of the text above it. Scale stays >= 1 and the pan is smaller than
-   the overscan, so no edge ever shows. Only runs when motion is welcome. */
-@keyframes montra-ken-burns {
-  from { transform: scale(1.02) translate3d(0, 0, 0); }
-  to   { transform: scale(1.1) translate3d(-1.5%, -1%, 0); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ken-burns {
-    animation: montra-ken-burns 20s ease-in-out infinite alternate;
-    will-change: transform;
-  }
-}
 
 /* Skeleton shimmer */
 .skeleton {

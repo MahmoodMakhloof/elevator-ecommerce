@@ -1,36 +1,43 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { Item } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
-import { StickyActionBar } from "@/components/ui/sticky-action-bar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, isUnpriced } from "@/lib/utils";
+import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { toast } from "react-hot-toast";
 import {
+  Heart,
+  ArrowLeft,
   ShoppingCart,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Truck,
+  ChevronRight,
   RotateCcw,
+  PackageX,
+  Tag,
   BadgeCheck,
   Handshake,
+  Clock,
   Receipt,
   MapPin,
 } from "lucide-react";
-import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
-import { categoryPath, productPath } from "@/lib/seo/site";
+import { ProductCard } from "@/components/product/ProductCard";
+import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
+import { brandPath, categoryPath } from "@/lib/seo/site";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { realSpecs } from "@/lib/catalog/specs";
+import { MontraRatingLine } from "@/components/trust/MontraRatingLine";
 import type { ReviewSummary } from "@/lib/trust/types";
-import { ProductGallery } from "@/components/product/detail/ProductGallery";
-import { BuyBox } from "@/components/product/detail/BuyBox";
-import { TrustBlock } from "@/components/product/detail/TrustBlock";
-import { ProductSpecs } from "@/components/product/detail/ProductSpecs";
-import { RelatedProducts } from "@/components/product/detail/RelatedProducts";
-import { QuantityStepper } from "@/components/product/detail/QuantityStepper";
-import { formatGovernoratesAr } from "@/components/product/detail/format";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -155,22 +162,12 @@ export function ItemDetailClient({
   // including its exclusion for installed parts.
   const guarantees = [
     { icon: RotateCcw, title: t.guarantee.returnsTitle, sub: t.guarantee.productReturnsSub },
-    {
-      icon: BadgeCheck,
-      title: isAr ? "قطع أصلية بضمان مونترا" : "Genuine parts, backed by Montra",
-      sub: t.guarantee.productAuthenticitySub,
-    },
-    {
-      icon: Handshake,
-      title: t.guarantee.mediationTitle,
-      sub: isAr
-        ? "مونترا بتتابع طلبك وبتحلّ أي مشكلة نيابة عنك"
-        : "Montra follows your order and resolves any issue for you",
-    },
+    { icon: BadgeCheck, title: t.guarantee.productAuthenticityTitle, sub: t.guarantee.productAuthenticitySub },
+    { icon: Handshake, title: t.guarantee.mediationTitle, sub: t.guarantee.productMediationSub },
   ];
 
   // Delivery: only facts the platform holds. No day count is promised for the
-  // courier leg; the preparation lead time is shown once, in the buy box.
+  // courier leg — the only real timing field is the supplier's lead time.
   const delivery = [
     ...(governorateCount
       ? [
@@ -183,96 +180,459 @@ export function ItemDetailClient({
           },
         ]
       : []),
+    ...(hasLeadTime
+      ? [
+          {
+            icon: Clock,
+            text: t.productDelivery.shipsIn.replace(
+              "{days}",
+              isAr ? formatDaysAr(leadTime!) : `${leadTime} business day${leadTime === 1 ? "" : "s"}`
+            ),
+          },
+        ]
+      : []),
     { icon: Receipt, text: t.productDelivery.shippingCost },
   ];
 
-  const breadcrumb = [
-    { name: t.items.title, href: "/items" },
-    ...(categoryName && item.category
-      ? [{ name: categoryName, href: categoryPath(item.category) }]
-      : []),
-    { name: itemName, href: productPath(item) },
-  ];
-
   return (
-    <div className="container mx-auto px-4 pb-12 pt-5 sm:px-6 md:pt-8 lg:px-8">
-      <div className="mb-5 lg:mb-8">
-        <Breadcrumbs items={breadcrumb} label={isAr ? "مسار التصفح" : "Breadcrumb"} />
-      </div>
+    <div
+      className={cn(
+        "container mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:pb-12",
+        unpriced ? "pb-12" : "pb-28"
+      )}
+    >
+      {/* Breadcrumb */}
+      <nav
+        aria-label={isAr ? "مسار التصفح" : "Breadcrumb"}
+        className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground lg:mb-8"
+      >
+        <Link href="/items" className="transition-colors hover:text-foreground">
+          {t.items.title}
+        </Link>
+        {categoryName && item.category && (
+          <>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
+            <Link
+              href={categoryPath(item.category)}
+              className="hidden transition-colors hover:text-foreground sm:inline"
+            >
+              {categoryName}
+            </Link>
+          </>
+        )}
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
+        <span className="line-clamp-1 text-foreground">{itemName}</span>
+      </nav>
 
-      <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-        <ProductGallery
-          key={item.id}
-          images={images}
-          activeImage={activeImage}
-          onSelect={setActiveImage}
-          itemName={itemName}
-          showActiveImage={showActiveImage}
-          activeSrc={activeSrc}
-          onActiveError={setBrokenSrc}
-          favorited={favorited}
-          onFavorite={handleFavorite}
-          isAr={isAr}
-        />
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+        {/* Gallery */}
+        <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+          <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-card">
+            {showActiveImage ? (
+              <Image
+                src={activeSrc}
+                alt={itemName}
+                fill
+                sizes="(max-width: 1024px) 100vw, 55vw"
+                className="object-contain p-6"
+                priority
+                onError={() => setBrokenSrc(activeSrc)}
+              />
+            ) : (
+              <ProductImagePlaceholder iconClassName="h-16 w-16" />
+            )}
+            <button
+              className="absolute top-4 grid h-10 w-10 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-4"
+              onClick={handleFavorite}
+              aria-label={isAr ? "إضافة للمفضلة" : "Toggle favorite"}
+              aria-pressed={favorited}
+            >
+              <Heart
+                className={cn(
+                  "h-5 w-5 transition-colors",
+                  favorited ? "fill-destructive text-destructive" : "text-muted-foreground"
+                )}
+              />
+            </button>
+          </div>
 
-        <div className="flex flex-col gap-5">
-          <BuyBox
-            item={item}
-            itemName={itemName}
-            categoryName={categoryName}
-            brandLabel={brandLabel}
-            montraRating={montraRating}
-            unpriced={unpriced}
-            inStock={inStock}
-            totalStock={totalStock}
-            hasLeadTime={hasLeadTime}
-            leadTime={leadTime}
-            quantity={quantity}
-            setQuantity={setQuantity}
-            onAddToCart={handleAddToCart}
-          />
-          <TrustBlock guarantees={guarantees} delivery={delivery} />
+          {images.length > 1 && (
+            <div className="grid grid-cols-5 gap-2">
+              {images.map((img, index) => (
+                <button
+                  key={img + index}
+                  className={cn(
+                    "relative aspect-square overflow-hidden rounded-lg border bg-card transition-all",
+                    index === activeImage
+                      ? "border-electric ring-2 ring-electric/30"
+                      : "border-border hover:border-border-strong"
+                  )}
+                  onClick={() => setActiveImage(index)}
+                  aria-label={`${itemName} ${index + 1}`}
+                >
+                  <Image
+                    src={img}
+                    alt={`${itemName} ${index + 1}`}
+                    fill
+                    sizes="(max-width: 768px) 20vw, 100px"
+                    className="object-contain p-1.5"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="flex flex-col gap-6">
+          {/* Title block */}
+          <div className="space-y-3">
+            {(brandLabel || categoryName) && (
+              <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {brandLabel &&
+                  (item.brandRef ? (
+                    <Link href={brandPath(item.brandRef)} className="text-foreground hover:text-primary hover:underline">
+                      {brandLabel}
+                    </Link>
+                  ) : (
+                    <span className="text-foreground">{brandLabel}</span>
+                  ))}
+                {brandLabel && categoryName && <span aria-hidden>·</span>}
+                {categoryName && <span>{categoryName}</span>}
+              </p>
+            )}
+            <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground md:text-3xl">
+              {itemName}
+            </h1>
+            <MontraRatingLine summary={montraRating} />
+            {!unpriced && (
+              <p className="flex items-center gap-2 text-sm">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    inStock ? "bg-success" : "bg-destructive"
+                  )}
+                  aria-hidden
+                />
+                <span className={cn("font-medium", inStock ? "text-success" : "text-destructive")}>
+                  {inStock ? t.items.inStock : t.items.outOfStock}
+                </span>
+                {inStock && totalStock > 0 && (
+                  <span className="text-muted-foreground">
+                    · {totalStock} {isAr ? "قطعة متاحة" : "available"}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+
+          {/* Buy box — price hidden entirely while no supplier lists this item */}
+          {unpriced ? (
+            <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-5">
+              <div className="flex items-start gap-3">
+                <PackageX className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">
+                    {isAr ? "غير متاح حاليًا" : "Currently unavailable"}
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {isAr
+                      ? "لا يوجد مورد يعرض هذا المنتج الآن، لذلك لا يمكن عرض سعر أو إتمام الطلب."
+                      : "No supplier is offering this item right now, so it has no price and cannot be ordered."}
+                  </p>
+                </div>
+              </div>
+              {item.category?.id && (
+                <Button variant="outline" size="lg" className="mt-4 w-full gap-2" asChild>
+                  <Link href={categoryPath(item.category)}>
+                    {isAr ? `تصفّح بدائل في ${categoryName}` : `Browse alternatives in ${categoryName}`}
+                    <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums md:text-4xl">
+                {formatCurrency(item.finalPrice || 0)}
+              </p>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Tag className="h-3.5 w-3.5 shrink-0" />
+                {isAr
+                  ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
+                  : "VAT included · one fair price for everyone"}
+              </p>
+
+              <div className="mt-5 flex items-center gap-3">
+                <QuantityStepper
+                  value={quantity}
+                  onChange={setQuantity}
+                  isAr={isAr}
+                  className="h-12"
+                />
+                <Button
+                  variant="electric"
+                  size="xl"
+                  className="flex-1 gap-2"
+                  onClick={handleAddToCart}
+                  disabled={!inStock}
+                >
+                  <ShoppingCart className="h-5 w-5" />
+                  {t.items.addToCart}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* ضمان مونترا — links to the full policy on /warranty */}
+          <section
+            aria-labelledby="montra-guarantee-title"
+            className="overflow-hidden rounded-2xl border border-border bg-card"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
+              <h2
+                id="montra-guarantee-title"
+                className="flex items-center gap-2 text-sm font-semibold text-foreground"
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-primary">
+                  <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+                </span>
+                {t.guarantee.title}
+              </h2>
+              <Link
+                href="/warranty"
+                className="shrink-0 text-xs font-medium text-primary hover:underline"
+              >
+                {t.guarantee.details}
+              </Link>
+            </div>
+            <ul className="divide-y divide-border">
+              {guarantees.map((g) => {
+                const Icon = g.icon;
+                return (
+                  <li key={g.title} className="flex items-start gap-3.5 px-4 py-3.5">
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">{g.title}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{g.sub}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
+              {t.guarantee.onPlatformOnly}
+            </p>
+          </section>
+
+          {/* Delivery — coverage, supplier lead time, how shipping is priced */}
+          <section
+            aria-labelledby="delivery-info-title"
+            className="rounded-2xl border border-border bg-card px-4 py-3.5"
+          >
+            <h2
+              id="delivery-info-title"
+              className="flex items-center gap-2 text-sm font-semibold text-foreground"
+            >
+              <Truck className="h-5 w-5 text-primary" strokeWidth={1.75} />
+              {t.productDelivery.title}
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {delivery.map((d) => {
+                const Icon = d.icon;
+                return (
+                  <li key={d.text} className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
+                    <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{d.text}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
       </div>
 
-      <ProductSpecs
-        itemDescription={itemDescription}
-        brandRef={item.brandRef}
-        brandLabel={brandLabel}
-        categoryName={categoryName}
-        specRows={specRows}
-      />
+      {/* Details — description, plus a specs table only when real specs exist */}
+      <section
+        className={cn(
+          "mt-14 grid gap-10 border-t border-border pt-10",
+          specRows.length > 0 && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14"
+        )}
+      >
+        <div>
+          <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.description}</h2>
+          {itemDescription ? (
+            <p className="whitespace-pre-line text-[15px] leading-8 text-muted-foreground">
+              {itemDescription}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {isAr ? "لا يتوفر وصف لهذا المنتج." : "No description available for this product."}
+            </p>
+          )}
+          {item.brandRef && brandLabel && (
+            <Link
+              href={brandPath(item.brandRef)}
+              className="mt-5 inline-flex text-sm font-medium text-primary hover:underline"
+            >
+              {isAr ? `كل منتجات ${brandLabel} وأسعارها ←` : `All ${brandLabel} products →`}
+            </Link>
+          )}
+        </div>
 
-      <RelatedProducts
-        category={item.category}
-        loading={loadingRelated}
-        items={relatedItems}
-      />
+        {specRows.length > 0 && (
+          <div>
+            <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.specifications}</h2>
+            <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
+              {categoryName && <SpecRow label={t.items.category} value={categoryName} />}
+              {brandLabel && (
+                <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={brandLabel} />
+              )}
+              {specRows.map((row) => (
+                <SpecRow key={row.key} label={row.label} value={row.value} />
+              ))}
+            </dl>
+          </div>
+        )}
+      </section>
+
+      {/* Related Products */}
+      {(loadingRelated || relatedItems.length > 0) && (
+        <section className="mt-14 border-t border-border pt-10">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <h2 className="text-lg font-semibold tracking-tight md:text-xl">
+              {t.items.relatedItems}
+            </h2>
+            {item.category?.id && (
+              <Button variant="ghost" size="sm" asChild className="gap-1.5">
+                <Link href={categoryPath(item.category)}>
+                  {t.common.viewAll}
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          {loadingRelated ? (
+            <div className="flex gap-5 overflow-x-auto pb-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-80 w-[260px] flex-shrink-0 rounded-lg" />
+              ))}
+            </div>
+          ) : (
+            <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-hide">
+              {relatedItems.map((relatedItem) => (
+                <div key={relatedItem.id} className="w-[260px] flex-shrink-0">
+                  <ProductCard item={relatedItem} />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Sticky mobile buy bar — only when there is something to buy */}
       {!unpriced && (
-        <StickyActionBar>
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="shrink-0">
-              <p className="text-caption text-muted-foreground">{isAr ? "الإجمالي" : "Total"}</p>
-              <p className="text-body font-bold text-foreground tabular-nums">
-                {formatCurrency((item.finalPrice || 0) * quantity, locale)}
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+          <div className="container mx-auto flex items-center gap-3 px-1">
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">{isAr ? "الإجمالي" : "Total"}</p>
+              <p className="text-lg font-bold tracking-tight text-foreground tabular-nums">
+                {formatCurrency((item.finalPrice || 0) * quantity)}
               </p>
             </div>
-            <QuantityStepper value={quantity} onChange={setQuantity} isAr={isAr} />
+            <QuantityStepper
+              value={quantity}
+              onChange={setQuantity}
+              isAr={isAr}
+              compact
+              className="h-11 shrink-0"
+            />
             <Button
               variant="electric"
-              size="touch"
-              className="min-w-0 flex-1 px-3"
+              size="lg"
+              className="flex-1 gap-2"
               onClick={handleAddToCart}
               disabled={!inStock}
             >
-              <ShoppingCart className="hidden !size-5 min-[400px]:block" />
+              <ShoppingCart className="h-5 w-5" />
               <span className="truncate">{t.items.addToCart}</span>
             </Button>
           </div>
-        </StickyActionBar>
+        </div>
       )}
+    </div>
+  );
+}
+
+/** "27 محافظة" / "محافظتين" / "5 محافظات" — Arabic counted-noun agreement. */
+function formatGovernoratesAr(n: number): string {
+  if (n === 1) return "محافظة واحدة";
+  if (n === 2) return "محافظتين";
+  if (n <= 10) return `${n} محافظات`;
+  return `${n} محافظة`;
+}
+
+/** "3 أيام عمل" / "يومين عمل" / "15 يوم عمل" — Arabic counted-noun agreement. */
+function formatDaysAr(n: number): string {
+  if (n === 1) return "يوم عمل واحد";
+  if (n === 2) return "يومين عمل";
+  if (n <= 10) return `${n} أيام عمل`;
+  return `${n} يوم عمل`;
+}
+
+function SpecRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-4 py-3 odd:bg-surface/60">
+      <dt className="capitalize text-muted-foreground">{label}</dt>
+      {/* dir=auto keeps Latin values like "1 m/s" from flipping in RTL */}
+      <dd dir="auto" className="text-end font-medium text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+function QuantityStepper({
+  value,
+  onChange,
+  isAr,
+  compact = false,
+  className,
+}: {
+  value: number;
+  onChange: (updater: (q: number) => number) => void;
+  isAr: boolean;
+  compact?: boolean;
+  className?: string;
+}) {
+  const btn = cn(
+    "grid h-full place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40",
+    compact ? "w-9" : "w-11"
+  );
+  return (
+    <div className={cn("inline-flex items-center rounded-lg border border-border bg-surface", className)}>
+      <button
+        type="button"
+        onClick={() => onChange((q) => Math.max(1, q - 1))}
+        disabled={value <= 1}
+        className={btn}
+        aria-label={isAr ? "إنقاص" : "Decrease"}
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <span
+        className={cn("text-center text-sm font-semibold tabular-nums", compact ? "w-7" : "w-10")}
+        aria-live="polite"
+      >
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange((q) => q + 1)}
+        className={btn}
+        aria-label={isAr ? "زيادة" : "Increase"}
+      >
+        <Plus className="h-4 w-4" />
+      </button>
     </div>
   );
 }

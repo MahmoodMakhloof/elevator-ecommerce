@@ -1,5 +1,3 @@
-import { Badge } from "@/components/ui/badge";
-import { AR_CONTENT, EN_CONTENT } from "@/lib/i18n/content-dir";
 import type { Locale } from "@/lib/i18n";
 import type { BlogPost } from "@/lib/blog/types";
 import {
@@ -10,34 +8,31 @@ import {
   formatDate,
 } from "@/lib/blog/localize";
 
-/** Editorial detail: title block, cover, then the body at a 68ch reading measure. */
 export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }) {
   const title = postTitle(post, locale);
   const html = postContent(post, locale);
   const cover = fullImageUrl(post.coverImage);
   const cat = post.category ? categoryName(post.category, locale) : null;
-  const date = formatDate(post.publishedAt, locale);
-  const contentDir =
-    locale === "ar" && post.contentAr && post.contentAr.trim() !== "" ? AR_CONTENT : EN_CONTENT;
+  const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
-    // The body is authored HTML: label it by the language actually rendered,
-    // so Arabic stays RTL in English UI mode and an English fallback isn't marked ar.
-    <article
-      {...contentDir}
-      className="container px-4 pb-14 pt-4 sm:px-6 md:pb-20 md:pt-6 lg:px-8">
-      <header className="mx-auto max-w-[68ch]">
-        {cat && <Badge variant="default">{cat}</Badge>}
-        <h1 className="mt-4 text-h1 text-foreground">{title}</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
-          {post.author && <span>{post.author}</span>}
-          {post.author && date && <span aria-hidden>·</span>}
-          {date && <time dateTime={post.publishedAt ?? undefined}>{date}</time>}
-        </div>
-      </header>
+    <article dir={dir} className="mx-auto max-w-3xl px-4 py-10">
+      {cat && (
+        <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          {cat}
+        </span>
+      )}
+      <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl">
+        {title}
+      </h1>
+      <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+        {post.author && <span>{post.author}</span>}
+        {post.author && post.publishedAt && <span>·</span>}
+        {post.publishedAt && <span>{formatDate(post.publishedAt, locale)}</span>}
+      </div>
 
       {cover && (
-        <div className="mx-auto mt-6 max-w-4xl overflow-hidden rounded-lg bg-muted md:mt-8">
+        <div className="mt-6 overflow-hidden rounded-xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {/* Intrinsic 16:9 reserves the box before load (no layout shift);
               h-auto keeps other aspect ratios undistorted. It is the LCP. */}
@@ -52,9 +47,10 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
         </div>
       )}
 
-      <div className="mx-auto mt-8 max-w-[68ch] md:mt-10">
-        <div className="blog-prose" dangerouslySetInnerHTML={{ __html: html }} />
-      </div>
+      <div
+        className="blog-prose mt-8"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
     </article>
   );
 }

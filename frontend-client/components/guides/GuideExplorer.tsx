@@ -1,34 +1,16 @@
 'use client'
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import type { GuideZone } from '@/content/guides/types'
 import { HoistwayDrawing } from './HoistwayDrawing'
-import { ArrowLeft, Box } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-
-// three.js (the 3D model) is only requested once `Model` renders, and `Model`
-// only renders from md up after an explicit tap, so phones never download it.
+import { ArrowLeft } from 'lucide-react'
 const Model = dynamic(() => import('./ElevatorModel'), {
   ssr: false,
-  loading: () => <div className="h-[420px] rounded-lg bg-scrim lg:h-[450px]" />,
+  loading: () => (
+    <div className="h-[360px] rounded-xl bg-scrim sm:h-[450px]" />
+  ),
 })
-
-const MD_QUERY = '(min-width: 768px)'
-function subscribeMd(cb: () => void) {
-  const mql = window.matchMedia(MD_QUERY)
-  mql.addEventListener('change', cb)
-  return () => mql.removeEventListener('change', cb)
-}
-/** true from the md breakpoint up; false on the server and on phones. */
-function useIsMdUp() {
-  return useSyncExternalStore(
-    subscribeMd,
-    () => window.matchMedia(MD_QUERY).matches,
-    () => false,
-  )
-}
 const PARTS: {
   key: string
   zone: GuideZone
@@ -89,30 +71,28 @@ const PARTS: {
 export function GuideExplorer() {
   const [selected, setSelected] = useState('traction')
   const [enabled, setEnabled] = useState(false)
-  const mdUp = useIsMdUp()
   const part = PARTS.find((p) => p.key === selected)!
   return (
-    <Card
+    <section
       id="explore-elevator"
-      className="scroll-mt-[calc(var(--header-h)+1rem)] p-5 md:p-8"
+      className="scroll-mt-28 rounded-xl border border-border bg-card p-5 md:p-8"
     >
       <div className="mb-6 max-w-2xl">
-        <h2 className="text-h2 text-foreground">اعرف مكان الجزء وافهم دوره</h2>
-        <p className="mt-2 text-body leading-7 text-muted-foreground">
-          {mdUp
-            ? 'اختر جزءاً لتقرأ وظيفته، أو شغّل النموذج ثلاثي الأبعاد وحرّكه بيدك.'
-            : 'اختر جزءاً لتعرف مكانه في المصعد وتقرأ وظيفته.'}
+        <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+          اعرف مكان الجزء وافهم دوره
+        </h2>
+        <p className="mt-2 leading-7 text-muted-foreground">
+          اختر جزءاً لتقرأ وظيفته، أو شغّل النموذج ثلاثي الأبعاد وحرّكه بيدك.
         </p>
       </div>
-      <div className="grid items-center gap-6 md:gap-7 lg:grid-cols-2">
+      <div className="grid items-center gap-7 lg:grid-cols-2">
         <div>
-          {mdUp && enabled ? (
+          {enabled ? (
             <Model selected={selected} zone={part.zone} />
-          ) : mdUp ? (
+          ) : (
             <button
-              type="button"
               onClick={() => setEnabled(true)}
-              className="group relative block h-[420px] w-full overflow-hidden rounded-lg bg-scrim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-[450px]"
+              className="group relative block h-[360px] w-full overflow-hidden rounded-xl bg-scrim sm:h-[450px]"
               aria-label="تشغيل نموذج المصعد ثلاثي الأبعاد"
             >
               <HoistwayDrawing
@@ -120,61 +100,45 @@ export function GuideExplorer() {
                 showCallouts={false}
                 className="absolute inset-0 size-full p-6"
               />
-              <span className="absolute inset-x-8 bottom-6 inline-flex min-h-11 items-center justify-center gap-2 rounded border border-scrim-foreground/25 bg-scrim/90 px-5 py-3 font-semibold text-scrim-foreground transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
-                <Box className="size-5" aria-hidden />
+              <span className="absolute bottom-6 inset-x-8 rounded-lg border border-scrim-foreground/25 bg-scrim/90 px-5 py-3 font-semibold text-scrim-foreground transition-colors group-hover:border-electric group-hover:bg-electric group-hover:text-electric-foreground">
                 استكشف النموذج ثلاثي الأبعاد
               </span>
             </button>
-          ) : (
-            // Phones: the same line drawing, static and light — no WebGL.
-            <div className="relative mx-auto h-[280px] w-full max-w-sm overflow-hidden rounded-lg bg-scrim md:h-[420px] md:max-w-none lg:h-[450px]">
-              <HoistwayDrawing
-                active={part.zone}
-                showCallouts={false}
-                className="absolute inset-0 size-full p-5"
-                title={`مقطع مبسّط لمصعد جر، الجزء المميّز: ${part.name}`}
-              />
-            </div>
           )}
-          <p className="mt-3 text-caption leading-6 text-muted-foreground">
+          <p className="mt-3 text-xs leading-6 text-muted-foreground">
             تصور مبسّط لمصعد جر، لا يوضح كل أجهزة الأمان ولا يُستخدم كمخطط
             تركيب. الترتيب يختلف في المصاعد الهيدروليكية والتصاميم الأخرى.
           </p>
         </div>
         <div>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="أجزاء المصعد">
-            {PARTS.map((p) => {
-              const on = p.key === selected
-              return (
-                <Button
-                  key={p.key}
-                  type="button"
-                  variant={on ? 'secondary' : 'outline'}
-                  aria-pressed={on}
-                  onClick={() => setSelected(p.key)}
-                  className={`h-auto min-h-11 justify-start whitespace-normal px-3 py-2.5 text-start font-medium shadow-none ${on ? 'border-primary bg-accent text-primary hover:bg-accent' : 'border-border'}`}
-                >
-                  {p.name}
-                </Button>
-              )
-            })}
+          <div className="grid grid-cols-2 gap-2" aria-label="أجزاء المصعد">
+            {PARTS.map((p) => (
+              <button
+                key={p.key}
+                aria-pressed={selected === p.key}
+                onClick={() => setSelected(p.key)}
+                className={`rounded-lg border px-3 py-3 text-start text-sm transition-colors ${p.key === selected ? 'border-primary bg-accent text-primary' : 'border-border hover:bg-muted'}`}
+              >
+                {p.name}
+              </button>
+            ))}
           </div>
           <div className="mt-6" aria-live="polite">
-            <h3 className="text-h3 text-foreground">{part.name}</h3>
-            <p className="mt-3 text-body leading-8 text-muted-foreground">{part.text}</p>
-            <p className="mt-4 rounded bg-warning-soft p-4 text-small leading-7">
+            <h3 className="text-xl font-bold">{part.name}</h3>
+            <p className="mt-3 leading-8 text-muted-foreground">{part.text}</p>
+            <p className="mt-4 rounded-lg bg-warning-soft p-4 text-sm leading-7">
               {part.note}
             </p>
             <Link
               href={`/guides/${encodeURIComponent(part.slug)}`}
-              className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-primary"
+              className="mt-5 inline-flex items-center gap-2 font-semibold text-primary"
             >
               افتح الدليل المرتبط
-              <ArrowLeft className="size-4 ltr:rotate-180" aria-hidden />
+              <ArrowLeft className="size-4" />
             </Link>
           </div>
         </div>
       </div>
-    </Card>
+    </section>
   )
 }

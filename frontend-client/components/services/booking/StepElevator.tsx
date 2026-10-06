@@ -2,14 +2,13 @@
 
 import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
-import { ChoiceChip } from "./ChoiceChip";
 import { apiClient } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
 import type {
   CreateServiceRequestInput,
   ServiceBuildingType,
@@ -25,6 +24,32 @@ const BUILDING_TYPES: Array<{ value: ServiceBuildingType; ar: string; en: string
   { value: "HOTEL", ar: "فندقي", en: "Hotel" },
   { value: "OTHER", ar: "أخرى", en: "Other" },
 ];
+
+function Chip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+        selected
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-card text-foreground hover:border-border-strong",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 type ElevatorFields = Pick<
   CreateServiceRequestInput,
@@ -137,10 +162,10 @@ export function StepElevator({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-h3 font-semibold text-foreground">
+        <h2 className="text-lg font-bold text-foreground">
           {L("تفاصيل الأسانسير", "Elevator details")}
         </h2>
-        <p className="mt-1 text-small text-muted-foreground">
+        <p className="mt-1 text-sm text-muted-foreground">
           {L(
             "أي معلومة تديها دلوقتي بتساعد المهندس يجهّز نفسه قبل الزيارة.",
             "Anything you tell us now helps the engineer prepare before the visit.",
@@ -156,17 +181,17 @@ export function StepElevator({
         </Label>
         <div className="flex flex-wrap gap-2" aria-invalid={buildingTypeInvalid}>
           {BUILDING_TYPES.map((bt) => (
-            <ChoiceChip
+            <Chip
               key={bt.value}
               selected={value.buildingType === bt.value}
               onClick={() => onChange({ buildingType: bt.value })}
             >
               {locale === "ar" ? bt.ar : bt.en}
-            </ChoiceChip>
+            </Chip>
           ))}
         </div>
         {buildingTypeInvalid && (
-          <p className="text-caption text-destructive" data-invalid="true">
+          <p className="text-xs text-destructive" data-invalid="true">
             {L("اختار نوع المبنى", "Choose the building type")}
           </p>
         )}
@@ -194,7 +219,7 @@ export function StepElevator({
             placeholder={L("مثال: ٦", "e.g. 6")}
           />
           {floorsInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("أدخل عدد الأدوار (من 1 إلى 200)", "Enter the number of floors (1 to 200)")}
             </p>
           )}
@@ -218,7 +243,7 @@ export function StepElevator({
             placeholder={L("لو مختلف عن عدد الأدوار", "If different from the floor count")}
           />
           {stopsInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("عدد المحطات لازم يكون من 2 إلى 200", "Number of stops must be between 2 and 200")}
             </p>
           )}
@@ -230,7 +255,7 @@ export function StepElevator({
         <Label>{L("الحمولة المطلوبة (كجم)", "Required capacity (kg)")}</Label>
         <div className="flex flex-wrap gap-2">
           {CAPACITY_OPTIONS.map((kg) => (
-            <ChoiceChip
+            <Chip
               key={kg}
               selected={!capacityUnknown && value.capacityKg === kg}
               onClick={() => {
@@ -239,9 +264,9 @@ export function StepElevator({
               }}
             >
               {kg}
-            </ChoiceChip>
+            </Chip>
           ))}
-          <ChoiceChip
+          <Chip
             selected={capacityUnknown}
             onClick={() => {
               onCapacityUnknownChange(true);
@@ -249,7 +274,7 @@ export function StepElevator({
             }}
           >
             {L("مش عارف", "Not sure")}
-          </ChoiceChip>
+          </Chip>
         </div>
       </div>
 
@@ -303,7 +328,7 @@ export function StepElevator({
           )}
         />
         {problemInvalid && (
-          <p className="text-caption text-destructive" data-invalid="true">
+          <p className="text-xs text-destructive" data-invalid="true">
             {L("وصف المشكلة مطلوب لطلبات إصلاح الأعطال", "A problem description is required for repair requests")}
           </p>
         )}
@@ -326,43 +351,45 @@ export function StepElevator({
           {photos.map((url) => (
             <div key={url} className="group relative size-20 overflow-hidden rounded-md border border-border">
               <img src={url} alt="" className="size-full object-cover" />
-              {/* 32px visual; ::before extends the hit area, which the tile's overflow-hidden clips to an effective 44×44 at the corner. */}
               <button
                 type="button"
                 onClick={() => removePhoto(url)}
                 aria-label={L("إزالة الصورة", "Remove photo")}
-                className="absolute end-1 top-1 flex size-8 items-center justify-center rounded-full bg-scrim/70 text-scrim-foreground transition-colors before:absolute before:-inset-2 before:content-[''] hover:bg-scrim/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute end-1 top-1 flex size-5 items-center justify-center rounded-full bg-ink/70 text-white transition-opacity"
               >
-                <X className="size-4" />
+                <X className="size-3" />
               </button>
             </div>
           ))}
           {photos.length < MAX_PHOTOS && isLoggedIn && (
-            <Button
+            <button
               type="button"
-              variant="outline"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="size-20 flex-col gap-1 rounded-md border-dashed px-0 text-muted-foreground shadow-none hover:text-foreground [&_svg]:size-5"
+              className="flex size-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border-strong text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-60"
             >
-              {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />}
-              <span className="text-caption">{L("إضافة", "Add")}</span>
-            </Button>
+              {uploading ? (
+                <Loader2 className="size-5 animate-spin" />
+              ) : (
+                <ImagePlus className="size-5" />
+              )}
+              <span className="text-[11px]">{L("إضافة", "Add")}</span>
+            </button>
           )}
         </div>
         {!isLoggedIn && (
-          <p className="text-caption text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {L(
               "تقدر تضيف الصور بعد تسجيل الدخول.",
               "You can add photos after signing in.",
             )}
           </p>
         )}
-        {uploadError && <p className="text-caption text-destructive">{uploadError}</p>}
+        {uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
       </div>
 
       <Card className="border-dashed">
-        <CardContent className="p-4 text-caption leading-relaxed text-muted-foreground">
+        <CardContent className="p-4 text-xs leading-relaxed text-muted-foreground">
           {L(
             "كل البيانات دي هتساعد المهندس بس، ومفيش حاجة إجبارية غير عدد الأدوار (ووصف المشكلة لو الخدمة إصلاح عطل).",
             "All of this only helps the engineer — nothing here is required except the floor count (and the problem description for a repair).",

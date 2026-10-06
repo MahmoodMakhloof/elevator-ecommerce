@@ -37,14 +37,14 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
 
   if (!quote) {
     return (
-      <Card className="p-5 md:p-6">
+      <Card className="p-6 sm:p-8">
         <div className="flex items-start gap-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent">
             <Clock3 className="size-5 text-primary" />
           </div>
           <div>
-            <h3 className="text-h3 text-foreground">{t.preparingTitle}</h3>
-            <p className="mt-2 max-w-2xl text-small leading-relaxed text-muted-foreground">
+            <h3 className="text-lg font-semibold tracking-tight">{t.preparingTitle}</h3>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               {t.preparingBody}
             </p>
           </div>
@@ -55,21 +55,21 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
 
   if (quote.status === "ACCEPTED") {
     return (
-      <Card className="border-success/30 bg-success-soft/40 p-5 md:p-6">
+      <Card className="border-success/30 bg-success-soft/40 p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-success-soft ring-1 ring-success/30">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-success-soft ring-1 ring-success/30">
               <CheckCircle2 className="size-6 text-success" />
             </div>
             <div>
-              <h3 className="text-h3 text-foreground">{t.acceptedTitle}</h3>
-              <p className="mt-2 max-w-xl text-small leading-relaxed text-muted-foreground">
+              <h3 className="text-lg font-semibold tracking-tight">{t.acceptedTitle}</h3>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
                 {t.acceptedBody}
               </p>
             </div>
           </div>
           {orderHref && (
-            <Button variant="electric" size="lg" asChild className="w-full sm:w-fit">
+            <Button variant="electric" size="lg" asChild className="w-fit">
               <Link href={orderHref}>
                 <Eye className="size-5" />
                 {t.viewOrderBtn}
@@ -82,26 +82,26 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
   }
 
   return (
-    <Card className="p-5 md:p-6">
-      <Badge variant="primary">{t.offeredBadge}</Badge>
-      <h3 className="mt-3 text-h3 text-foreground">{t.offeredTitle}</h3>
+    <Card className="p-6 sm:p-8">
+      <Badge variant="electric">{t.offeredBadge}</Badge>
+      <h3 className="mt-3 text-lg font-semibold tracking-tight">{t.offeredTitle}</h3>
 
-      <dl className="mt-5 grid gap-3 sm:grid-cols-2 md:gap-4">
+      <dl className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className="rounded-md border border-border bg-surface p-4">
-          <dt className="text-caption uppercase tracking-wide text-muted-foreground">
+          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
             {t.priceLabel}
           </dt>
-          <dd className="mt-1 text-h2 tabular-nums text-primary">
+          <dd className="mt-1 text-2xl font-bold tabular-nums text-primary">
             {formatPrice(quote.customerPrice)}
           </dd>
         </div>
         <div className="rounded-md border border-border bg-surface p-4">
-          <dt className="text-caption uppercase tracking-wide text-muted-foreground">
+          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
             {t.deliveryLabel}
           </dt>
-          <dd className="mt-1 text-h2 tabular-nums">
+          <dd className="mt-1 text-2xl font-bold tabular-nums">
             {quote.deliveryDays}{" "}
-            <span className="text-small font-medium text-muted-foreground">
+            <span className="text-base font-medium text-muted-foreground">
               {t.deliveryDays}
             </span>
           </dd>
@@ -110,8 +110,8 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
 
       {rejecting ? (
         <div className="mt-6 space-y-3">
-          <h4 className="text-body font-semibold">{t.rejectTitle}</h4>
-          <p className="text-small text-muted-foreground">{t.rejectPrompt}</p>
+          <h4 className="font-semibold">{t.rejectTitle}</h4>
+          <p className="text-sm text-muted-foreground">{t.rejectPrompt}</p>
           <Textarea
             rows={3}
             value={reason}
@@ -120,8 +120,6 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
           />
           <Button
             variant="destructive"
-            size="lg"
-            className="w-full sm:w-auto"
             disabled={busy || reason.trim().length < 3}
             onClick={async () => {
               setBusy(true);
@@ -136,7 +134,7 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
           </Button>
         </div>
       ) : (
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Button
             variant="electric"
             size="lg"

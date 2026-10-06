@@ -1,20 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { MessageCircle, PhoneCall, ShieldCheck, Truck } from "lucide-react";
+import { MessageCircle, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Section } from "@/components/ui/section";
-import { TrustRow } from "@/components/ui/trust-row";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
-import { PRIMARY_CTA } from "@/lib/navigation/site-nav";
 import { whatsappHref } from "@/lib/site-config";
 
 /**
- * Closing navy band (spec §4.11): one more chance to book an inspection or
- * reach us on WhatsApp. The hero owns the page's electric CTA, so this one
- * is the primary button. WhatsApp is omitted (not rendered dead) when no
- * number is configured.
+ * Slim closing band: one more chance to book a survey or reach us on
+ * WhatsApp before the visitor leaves the page. The WhatsApp button is
+ * omitted (not rendered dead) when no number is configured.
  */
 export function FinalCtaSection() {
   const { locale } = useI18n();
@@ -23,45 +19,39 @@ export function FinalCtaSection() {
   const wa = whatsappHref(config.contact.whatsapp, L("محتاج معاينة أسانسير", "I need an elevator survey"));
 
   return (
-    <Section tone="navy">
-      <div className="mx-auto max-w-xl text-center">
-        <h2 className="text-h2 text-navy-foreground">{L("محتاج معاينة؟", "Need an inspection?")}</h2>
-        <p className="mt-3 text-body text-navy-foreground/75">
-          {L(
-            "مهندس مونترا بيعاين مبناك ويقولك الحل والتكلفة قبل أي تنفيذ.",
-            "A Montra engineer inspects your building and gives you the fix and the cost before any work.",
-          )}
-        </p>
-        <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-          <Button size="touch" asChild>
-            <Link href={PRIMARY_CTA.href}>
-              <PhoneCall className="size-5" aria-hidden />
-              {L("احجز معاينة", "Book an inspection")}
-            </Link>
-          </Button>
-          {wa ? (
-            <Button
-              size="touch"
-              variant="outline"
-              asChild
-              className="border-navy-foreground/25 bg-navy-foreground/5 text-navy-foreground hover:border-navy-foreground/40 hover:bg-navy-foreground/10 hover:text-navy-foreground"
-            >
-              <a href={wa} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="size-5" aria-hidden />
-                {L("كلمنا واتساب", "Message us on WhatsApp")}
-              </a>
-            </Button>
-          ) : null}
+    <section className="border-t border-border">
+      <div className="container mx-auto px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+        <div className="relative overflow-hidden rounded-xl border border-border bg-ink px-6 py-10 text-center text-ink-foreground md:px-12 md:py-12">
+          <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-50" />
+          <div className="pointer-events-none absolute -top-20 mx-auto h-64 w-64 rounded-full bg-electric/20 blur-3xl start-0 end-0" />
+          <div className="relative z-10 mx-auto max-w-xl">
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              {L("محتاج معاينة؟", "Need a survey?")}
+            </h2>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              <Button size="xl" variant="electric" asChild>
+                <Link href="/services/book">
+                  <PhoneCall className="h-5 w-5" />
+                  {L("احجز معاينة", "Book a survey")}
+                </Link>
+              </Button>
+              {wa ? (
+                <Button
+                  size="xl"
+                  variant="outline"
+                  asChild
+                  className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:border-ink-foreground/40 hover:bg-ink-foreground/10"
+                >
+                  <a href={wa} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle className="h-5 w-5" />
+                    {L("كلمنا واتساب", "Message us on WhatsApp")}
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          </div>
         </div>
-        <TrustRow
-          tone="onNavy"
-          className="mt-8 justify-center"
-          items={[
-            { icon: ShieldCheck, label: L("ضمان مكتوب", "Written warranty") },
-            { icon: Truck, label: L("توصيل لكل المحافظات", "Delivery to every governorate") },
-          ]}
-        />
       </div>
-    </Section>
+    </section>
   );
 }

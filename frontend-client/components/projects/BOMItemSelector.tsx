@@ -151,7 +151,7 @@ export function BOMItemSelector({
                 <div className="flex flex-col gap-1 py-1">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{locale === "ar" ? item.nameAr || item.name : item.name}</span>
-                    <Badge variant="outline" className="text-caption">
+                    <Badge variant="outline" className="text-[10px]">
                       {locale === "ar" ? item.category.nameAr || item.category.name : item.category.name}
                     </Badge>
                   </div>

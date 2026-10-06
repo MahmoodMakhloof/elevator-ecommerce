@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { ArrowLeft, Package } from 'lucide-react'
 import { fetchFromApi } from '@/lib/api/server'
 import { productPath } from '@/lib/seo/site'
 
@@ -36,53 +35,44 @@ export async function RelatedParts({ keywords }: { keywords: string[] }) {
   if (!items.length) return null
 
   return (
-    <section className="mt-10 rounded-md border border-border bg-surface p-5 md:p-6">
-      <h2 className="mb-2 text-h3 text-foreground">قطع مرتبطة بموضوع الدليل</h2>
-      <p className="mb-4 text-small leading-7 text-muted-foreground">
+    <section
+      dir="rtl"
+      className="mt-10 rounded-xl border border-border bg-muted/30 p-5"
+    >
+      <h2 className="mb-4 text-xl font-bold">قطع مرتبطة بموضوع الدليل</h2>
+      <p className="mb-4 text-sm leading-7 text-muted-foreground">
         نتائج بحث من المتجر، وليست تأكيداً لحاجتك للاستبدال أو لتوافق القطعة.
         يحدد الفني المواصفة بعد التشخيص ومراجعة الطراز.
       </p>
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {items.map((it) => (
-          <li key={it.id}>
-            <Link
-              href={productPath(it)}
-              className="group flex h-full flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <div className="relative aspect-[4/3] bg-muted">
-                {it.images?.[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={it.images[0]}
-                    alt={it.nameAr ?? it.name}
-                    loading="lazy"
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-                    <Package className="size-8 opacity-40" aria-hidden />
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-1 flex-col p-3">
-                <div className="line-clamp-2 text-small font-semibold text-foreground group-hover:text-primary">
-                  {it.nameAr ?? it.name}
-                </div>
-                <div className="mt-auto pt-1 text-small font-semibold text-primary">
-                  {it.finalPrice > 0 ? `${it.finalPrice} ج.م` : '—'}
-                </div>
-              </div>
-            </Link>
-          </li>
+          <Link
+            key={it.id}
+            href={productPath(it)}
+            className="group rounded-lg border border-border bg-card p-3 transition hover:border-primary"
+          >
+            {it.images?.[0] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={it.images[0]}
+                alt={it.nameAr ?? it.name}
+                className="mb-2 h-24 w-full rounded object-cover"
+              />
+            )}
+            <div className="line-clamp-2 text-sm font-semibold">
+              {it.nameAr ?? it.name}
+            </div>
+            <div className="mt-1 text-sm text-primary">
+              {it.finalPrice > 0 ? `${it.finalPrice} ج.م` : '—'}
+            </div>
+          </Link>
         ))}
-      </ul>
+      </div>
       <Link
         href="/items"
-        className="mt-3 inline-flex min-h-11 items-center gap-2 text-small font-semibold text-primary hover:underline"
+        className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
       >
-        تصفّح كل قطع الغيار
-        <ArrowLeft className="size-4 ltr:rotate-180" aria-hidden />
+        تصفّح كل قطع الغيار ←
       </Link>
     </section>
   )

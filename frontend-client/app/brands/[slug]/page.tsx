@@ -5,15 +5,7 @@ import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { ProductGrid } from "@/components/product/ProductGrid";
-import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
-import { BrandMark } from "@/components/catalog/BrandMark";
-import { PageHeader } from "@/components/ui/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ArrowLeft, ChevronDown, PackageSearch } from "lucide-react";
+import { ProductCard } from "@/components/product/ProductCard";
 import { fetchBrandBySlug, fetchBrandItems } from "@/lib/catalog/server";
 import { SITE_URL, brandPath, clampDescription } from "@/lib/seo/site";
 import { MIN_INDEXABLE_PRODUCTS, countryAr } from "@/lib/seo/brand";
@@ -147,50 +139,45 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         />
       )}
 
-      <PageHeader
-        breadcrumb={
-          <Breadcrumbs
-            items={trail.map((t) => ({ name: t.name, href: t.url.replace(SITE_URL, "") || "/" }))}
-          />
-        }
-        title={<>{name} — المنتجات والأسعار</>}
-        description={lead}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <BrandMark name={brand.name} logo={brand.logo} className="h-10 w-10" />
-            <Badge variant="outline" className="py-1 text-small font-medium">
-              {items.length || brand.productCount} منتج
-            </Badge>
-            {brand.country && (
-              <Badge variant="secondary" className="py-1 text-small font-medium">
-                المنشأ: {countryAr(brand.country)}
-              </Badge>
-            )}
-          </div>
-        }
-      />
+      <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
+        <Link href="/" className="hover:underline">الرئيسية</Link>
+        <span className="mx-2">/</span>
+        <Link href="/brands" className="hover:underline">الماركات</Link>
+        <span className="mx-2">/</span>
+        <span className="text-foreground">{arabicName(brand)}</span>
+      </nav>
+
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+          {name} — المنتجات والأسعار
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {items.length || brand.productCount} منتج
+          {brand.country ? ` · المنشأ: ${countryAr(brand.country)}` : ""}
+        </p>
+        {lead && <p className="mt-4 max-w-3xl leading-8 text-foreground/90">{lead}</p>}
+      </header>
 
       {items.length > 0 ? (
-        <section aria-label={`منتجات ${name}`}>
-          <ProductGrid items={items} priorityCount={2} />
+        <section aria-label={`منتجات ${name}`} className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {items.map((item, i) => (
+            <ProductCard
+              key={item.id}
+              item={item}
+              priority={i < 2}
+              sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            />
+          ))}
         </section>
       ) : (
-        <EmptyState
-          icon={<PackageSearch />}
-          title="لا توجد منتجات متاحة لهذه الماركة حاليًا."
-          action={
-            <Button variant="outline" asChild>
-              <Link href="/brands">كل ماركات قطع غيار المصاعد</Link>
-            </Button>
-          }
-        />
+        <p className="text-muted-foreground">لا توجد منتجات متاحة لهذه الماركة حاليًا.</p>
       )}
 
       {(body.length > 0 || faq.length > 0) && (
-        <article className="mx-auto mt-14 max-w-3xl space-y-10 border-t border-border pt-10 text-body leading-relaxed md:mt-16 md:pt-12">
+        <article className="mx-auto mt-16 max-w-3xl space-y-10 border-t pt-12 leading-relaxed">
           {body.length > 0 && (
             <section className="space-y-4">
-              <h2 className="text-h2 text-foreground">كيف تختار من منتجات {arabicName(brand)}</h2>
+              <h2 className="text-xl font-bold md:text-2xl">كيف تختار من منتجات {arabicName(brand)}</h2>
               {body.map((p, i) => (
                 <p key={i} className="leading-8 text-foreground/90">{p}</p>
               ))}
@@ -199,25 +186,21 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
 
           {faq.length > 0 && (
             <section className="space-y-4">
-              <h2 className="text-h2 text-foreground">أسئلة شائعة عن {arabicName(brand)}</h2>
-              <Card className="divide-y divide-border">
+              <h2 className="text-xl font-bold md:text-2xl">أسئلة شائعة عن {arabicName(brand)}</h2>
+              <div className="divide-y rounded-lg border">
                 {faq.map((f) => (
-                  <details key={f.q} className="group">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 p-4 font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
-                      {f.q}
-                      <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-                    </summary>
-                    <p className="px-4 pb-4 text-foreground/90">{f.a}</p>
+                  <details key={f.q} className="group p-4">
+                    <summary className="cursor-pointer list-none font-semibold marker:hidden">{f.q}</summary>
+                    <p className="mt-2 text-foreground/90">{f.a}</p>
                   </details>
                 ))}
-              </Card>
+              </div>
             </section>
           )}
 
           <p>
-            <Link href="/brands" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline">
-              <ArrowLeft aria-hidden className="h-4 w-4 rtl:rotate-180" />
-              كل ماركات قطع غيار المصاعد
+            <Link href="/brands" className="font-medium text-primary hover:underline">
+              ← كل ماركات قطع غيار المصاعد
             </Link>
           </p>
         </article>

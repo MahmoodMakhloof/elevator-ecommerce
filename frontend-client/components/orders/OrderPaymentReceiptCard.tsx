@@ -12,12 +12,24 @@ import { apiClient } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
 import type { Order } from "@/lib/types";
 import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
-import { BankDetailsRows } from "@/components/services/booking/PaymentDetailsCard";
 
 interface Props {
   order: Order;
   /** Called after a receipt is successfully submitted so the caller can reload the order. */
   onDone: () => void;
+}
+
+/** Read-only row in the platform bank-details block. */
+function DetailRow({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-mono text-sm font-medium text-foreground" dir="ltr">
+        {value}
+      </span>
+    </div>
+  );
 }
 
 export function OrderPaymentReceiptCard({ order, onDone }: Props) {
@@ -138,15 +150,13 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
           </div>
           {order.companyAccount ? (
             <>
-              <BankDetailsRows
-                rows={[
-                  { label: ar ? "اسم البنك" : "Bank name", value: order.companyAccount.bankName, code: false },
-                  { label: ar ? "اسم الحساب" : "Account name", value: order.companyAccount.accountName, code: false },
-                  { label: ar ? "رقم الحساب" : "Account number", value: order.companyAccount.accountNumber },
-                  { label: ar ? "الآيبان (IBAN)" : "IBAN", value: order.companyAccount.iban },
-                  { label: ar ? "إنستاباي" : "InstaPay", value: order.companyAccount.instapay },
-                ]}
-              />
+              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                <DetailRow label={ar ? "اسم البنك" : "Bank name"} value={order.companyAccount.bankName} />
+                <DetailRow label={ar ? "اسم الحساب" : "Account name"} value={order.companyAccount.accountName} />
+                <DetailRow label={ar ? "رقم الحساب" : "Account number"} value={order.companyAccount.accountNumber} />
+                <DetailRow label={ar ? "الآيبان (IBAN)" : "IBAN"} value={order.companyAccount.iban} />
+                <DetailRow label={ar ? "إنستاباي" : "InstaPay"} value={order.companyAccount.instapay} />
+              </div>
               <InstapayPayBox link={order.companyAccount.instapayLink} className="mt-3" />
             </>
           ) : (

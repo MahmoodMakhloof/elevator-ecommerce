@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
-import { ItemsPageHeader } from "@/components/catalog/ItemsPageHeader";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { fetchCatalogPage } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
@@ -47,8 +46,7 @@ export default async function ItemsPage() {
         name={TITLE}
         description={DESCRIPTION}
       />
-      {/* The one <h1>: same text as before, now visible. */}
-      <ItemsPageHeader titleAr={TITLE} />
+      <h1 className="sr-only">{TITLE}</h1>
       <CatalogBrowser initialItems={items} />
     </PageContainer>
   );

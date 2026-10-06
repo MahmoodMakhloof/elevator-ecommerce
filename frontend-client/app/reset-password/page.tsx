@@ -9,14 +9,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AuthExperience } from "@/components/auth/auth-experience";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -25,8 +23,8 @@ import {
 
 const schema = z
   .object({
-    password: z.string().min(8),
-    confirmPassword: z.string().min(8),
+    password: z.string().min(6),
+    confirmPassword: z.string().min(6),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -76,132 +74,124 @@ function ResetPasswordForm() {
   };
 
   return (
-    <AuthExperience
-      mode="recover"
-      back={{ href: "/login", label: L("العودة لتسجيل الدخول", "Back to login") }}
-    >
-
-      <div className="space-y-2">
-        <h1 className="text-h1 text-foreground">
-          {L("إعادة تعيين كلمة المرور", "Reset password")}
-        </h1>
-        <p className="text-body text-muted-foreground">
-          {L(
-            "أدخل كلمة المرور الجديدة أدناه.",
-            "Enter your new password below."
-          )}
-        </p>
-      </div>
-
-      {success ? (
-        <Card role="status" className="mt-8 border-success/30 bg-success-soft p-6 text-center text-success shadow-none">
-          <CheckCircle2 className="mx-auto mb-3 size-8" aria-hidden />
-          <p className="text-h3 font-semibold">
-            {L("تم التعيين بنجاح", "Reset successful")}
-          </p>
-          <p className="mt-1 text-small">
-            {L("جارٍ توجيهك لتسجيل الدخول…", "Redirecting to login…")}
-          </p>
-        </Card>
-      ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
-          {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden />
-              <AlertDescription>
-                <p>{error}</p>
-                <Link
-                  href="/forgot-password"
-                  className="mt-1 inline-flex min-h-11 items-center rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {L("اطلب رابط جديد", "Request a new link")}
-                </Link>
-              </AlertDescription>
-            </Alert>
-          )}
-          <div className="space-y-2">
-            <Label htmlFor="password">
-              {L("كلمة المرور الجديدة", "New password")}
-            </Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                autoCapitalize="none"
-                spellCheck={false}
-                autoFocus
-                className="h-12 pe-12 md:text-base"
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? "password-error" : undefined}
-                {...register("password")}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={
-                  showPassword
-                    ? L("إخفاء كلمة المرور", "Hide password")
-                    : L("إظهار كلمة المرور", "Show password")
-                }
-                aria-pressed={showPassword}
-                aria-controls="password"
-                className="absolute end-0.5 top-1/2 size-11 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground active:-translate-y-1/2"
-              >
-                {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              </Button>
-            </div>
-            {errors.password && (
-              <p id="password-error" role="alert" className="text-small font-medium text-destructive">
-                {L("كلمة المرور قصيرة جدًا (8 أحرف على الأقل)", "Password is too short (minimum 8 characters)")}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">
-              {L("تأكيد كلمة المرور", "Confirm password")}
-            </Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="h-12 md:text-base"
-              aria-invalid={!!errors.confirmPassword}
-              aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
-              {...register("confirmPassword")}
-            />
-            {errors.confirmPassword && (
-              <p id="confirmPassword-error" role="alert" className="text-small font-medium text-destructive">
-                {errors.confirmPassword.type === "custom"
-                  ? L("كلمة المرور غير متطابقة", "Passwords do not match")
-                  : L("كلمة المرور قصيرة جدًا", "Password is too short")}
-              </p>
-            )}
-          </div>
-          <Button
-            type="submit"
-            variant="electric"
-            size="xl"
-            className="w-full"
-            disabled={isSubmitting || !token}
-            aria-busy={isSubmitting}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="animate-spin" aria-hidden />
-                {L("جارٍ الحفظ…", "Saving…")}
-              </>
-            ) : (
-              L("إعادة التعيين", "Reset password")
-            )}
+    <div className="container flex min-h-[calc(100vh-7rem)] items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-lg border border-border bg-card p-7 shadow-sm sm:p-9">
+        <div className="mb-6">
+          <Button variant="ghost" size="sm" asChild className="-ms-2">
+            <Link href="/login">
+              <ArrowLeft className="size-4 rtl:rotate-180" />
+              {L("العودة لتسجيل الدخول", "Back to login")}
+            </Link>
           </Button>
-        </form>
-      )}
-    </AuthExperience>
+        </div>
+
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight">
+            {L("إعادة تعيين كلمة المرور", "Reset password")}
+          </h1>
+          <p className="text-muted-foreground">
+            {L(
+              "أدخل كلمة المرور الجديدة أدناه.",
+              "Enter your new password below."
+            )}
+          </p>
+        </div>
+
+        {success ? (
+          <div className="mt-8 rounded-md border border-success/30 bg-success-soft px-4 py-6 text-center text-sm text-success">
+            <CheckCircle2 className="mx-auto mb-2 size-6" />
+            <p className="font-medium">
+              {L("تم التعيين بنجاح", "Reset successful")}
+            </p>
+            <p className="mt-1">
+              {L("جارٍ توجيهك لتسجيل الدخول…", "Redirecting to login…")}
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
+            {error && (
+              <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="password">
+                {L("كلمة المرور الجديدة", "New password")}
+              </Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  autoFocus
+                  className="pe-10"
+                  aria-invalid={!!errors.password}
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={
+                    showPassword
+                      ? L("إخفاء كلمة المرور", "Hide password")
+                      : L("إظهار كلمة المرور", "Show password")
+                  }
+                  className="absolute top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring end-2"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+              {errors.password && (
+                <p className="text-xs font-medium text-destructive">
+                  {L("كلمة المرور قصيرة جدًا", "Password is too short")}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword">
+                {L("تأكيد كلمة المرور", "Confirm password")}
+              </Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                aria-invalid={!!errors.confirmPassword}
+                {...register("confirmPassword")}
+              />
+              {errors.confirmPassword && (
+                <p className="text-xs font-medium text-destructive">
+                  {errors.confirmPassword.type === "custom"
+                    ? L("كلمة المرور غير متطابقة", "Passwords do not match")
+                    : L("كلمة المرور قصيرة جدًا", "Password is too short")}
+                </p>
+              )}
+            </div>
+            <Button
+              type="submit"
+              variant="electric"
+              size="lg"
+              className="w-full"
+              disabled={isSubmitting || !token}
+              aria-busy={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  {L("جارٍ الحفظ…", "Saving…")}
+                </>
+              ) : (
+                L("إعادة التعيين", "Reset password")
+              )}
+            </Button>
+          </form>
+        )}
+      </div>
+    </div>
   );
 }
 

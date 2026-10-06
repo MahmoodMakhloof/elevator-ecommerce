@@ -36,11 +36,10 @@ export function ProductGrid({ items, priorityCount = 0 }: ProductGridProps) {
   }
 
   return (
-    <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 xl:grid-cols-4">
+    <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {items.map((item, index) => (
         <motion.div
           key={item.id}
-          className="min-w-0"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{

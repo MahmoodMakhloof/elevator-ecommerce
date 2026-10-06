@@ -15,7 +15,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
-import { BankDetailsRows } from "@/components/services/booking/PaymentDetailsCard";
 
 interface Props {
   onDone: () => void;
@@ -38,6 +37,18 @@ interface CompanyAccount {
   instapay?: string;
   instapayLink?: string;
   [key: string]: unknown;
+}
+
+function DetailRow({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-mono text-sm font-medium text-foreground" dir="ltr">
+        {value}
+      </span>
+    </div>
+  );
 }
 
 export function WalletTopUpCard({ onDone }: Props) {
@@ -122,15 +133,13 @@ export function WalletTopUpCard({ onDone }: Props) {
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {tw.companyAccount}
               </p>
-              <BankDetailsRows
-                rows={[
-                  { label: t.cabinDeposit.bankName, value: companyAccount.bankName, code: false },
-                  { label: t.cabinDeposit.accountName, value: companyAccount.accountName, code: false },
-                  { label: t.cabinDeposit.accountNumber, value: companyAccount.accountNumber },
-                  { label: t.cabinDeposit.iban, value: companyAccount.iban },
-                  { label: tw.instapay, value: companyAccount.instapay },
-                ]}
-              />
+              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                <DetailRow label={t.cabinDeposit.bankName} value={companyAccount.bankName} />
+                <DetailRow label={t.cabinDeposit.accountName} value={companyAccount.accountName} />
+                <DetailRow label={t.cabinDeposit.accountNumber} value={companyAccount.accountNumber} />
+                <DetailRow label={t.cabinDeposit.iban} value={companyAccount.iban} />
+                <DetailRow label={tw.instapay} value={companyAccount.instapay} />
+              </div>
               <InstapayPayBox link={companyAccount.instapayLink} className="mt-3" />
             </div>
           )}

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { CheckCircle2, FileText, Loader2, XCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -21,7 +20,6 @@ import { useI18n } from "@/lib/i18n";
 import { cn, formatCurrency } from "@/lib/utils";
 import { formatCairoDate } from "@/lib/services/labels";
 import type { ServiceQuote } from "@/lib/services/types";
-import { RequestCardHeading } from "@/components/services/request/RequestCardHeading";
 
 interface Props {
   quote: ServiceQuote;
@@ -75,43 +73,42 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
 
   return (
     <Card>
-      <CardContent className="space-y-5 p-5 md:p-6">
-        <RequestCardHeading icon={FileText} title={ar ? "عرض السعر" : "Quote"} />
+      <CardContent className="space-y-5 p-5">
+        <div className="flex items-start gap-2">
+          <FileText className="mt-0.5 size-5 shrink-0 text-primary" />
+          <h2 className="text-sm font-semibold text-foreground">{ar ? "عرض السعر" : "Quote"}</h2>
+        </div>
 
-        {/* Lines table — on phones the unit price folds under the item so the
-            table fits 390px without sideways scrolling. */}
-        <Table>
-          <THead>
-            <tr>
-              <TH>{ar ? "البند" : "Item"}</TH>
-              <TH className="px-3 text-end">{ar ? "الكمية" : "Qty"}</TH>
-              <TH className="hidden px-3 text-end sm:table-cell">{ar ? "سعر الوحدة" : "Unit price"}</TH>
-              <TH className="text-end">{ar ? "الإجمالي" : "Total"}</TH>
-            </tr>
-          </THead>
-          <TBody>
-            {quote.lines.map((line, idx) => (
-              <TR key={idx}>
-                <TD className="text-foreground">
-                  {line.description}
-                  <span className="mt-0.5 block text-caption tabular-nums text-muted-foreground sm:hidden">
+        {/* Lines table */}
+        <div className="overflow-x-auto rounded-md border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5 text-start font-medium">{ar ? "البند" : "Item"}</th>
+                <th className="px-3 py-2.5 text-end font-medium">{ar ? "الكمية" : "Qty"}</th>
+                <th className="px-3 py-2.5 text-end font-medium">{ar ? "سعر الوحدة" : "Unit price"}</th>
+                <th className="px-4 py-2.5 text-end font-medium">{ar ? "الإجمالي" : "Total"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {quote.lines.map((line, idx) => (
+                <tr key={idx}>
+                  <td className="px-4 py-3 text-foreground">{line.description}</td>
+                  <td className="px-3 py-3 text-end tabular-nums text-muted-foreground">{line.quantity}</td>
+                  <td className="px-3 py-3 text-end tabular-nums text-muted-foreground">
                     {formatCurrency(line.unitPrice)}
-                  </span>
-                </TD>
-                <TD className="px-3 text-end tabular-nums text-muted-foreground">{line.quantity}</TD>
-                <TD className="hidden px-3 text-end tabular-nums text-muted-foreground sm:table-cell">
-                  {formatCurrency(line.unitPrice)}
-                </TD>
-                <TD className="whitespace-nowrap text-end font-medium tabular-nums text-foreground">
-                  {formatCurrency(Number(line.lineTotal))}
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+                  </td>
+                  <td className="px-4 py-3 text-end font-medium tabular-nums text-foreground">
+                    {formatCurrency(Number(line.lineTotal))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {/* Totals */}
-        <div className="space-y-1.5 text-small">
+        <div className="space-y-1.5 text-sm">
           <div className="flex justify-between text-muted-foreground">
             <span>{ar ? "الإجمالي الفرعي" : "Subtotal"}</span>
             <span className="tabular-nums text-foreground">{formatCurrency(quote.subtotal)}</span>
@@ -122,7 +119,7 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
               <span className="tabular-nums font-medium">−{formatCurrency(quote.inspectionCredit)}</span>
             </div>
           )}
-          <div className="flex items-center justify-between border-t border-border pt-2 text-body font-semibold">
+          <div className="flex items-center justify-between border-t border-border pt-2 text-base font-semibold">
             <span>{ar ? "الإجمالي" : "Total"}</span>
             <span className="tabular-nums text-primary">{formatCurrency(quote.total)}</span>
           </div>
@@ -137,21 +134,21 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
         </div>
 
         {/* Validity */}
-        <p className={cn("text-caption", isExpired ? "font-medium text-destructive" : "text-muted-foreground")}>
+        <p className={cn("text-xs", isExpired ? "font-medium text-destructive" : "text-muted-foreground")}>
           {ar ? "صالح حتى " : "Valid until "}
           {formatCairoDate(quote.validUntil, ar ? "ar" : "en")}
         </p>
 
         {/* Notes */}
         {quote.notes && (
-          <p className="whitespace-pre-line rounded-md bg-surface p-3 text-small text-muted-foreground">
+          <p className="whitespace-pre-line rounded-md bg-surface p-3 text-sm text-muted-foreground">
             {quote.notes}
           </p>
         )}
 
         {/* Maintenance contract terms */}
         {(quote.contractMonths || quote.visitsPerMonth) && (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-accent/40 p-3 text-small text-foreground">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-accent/40 p-3 text-sm text-foreground">
             {quote.contractMonths && (
               <span>
                 {ar ? `مدة العقد: ${quote.contractMonths} شهر` : `Contract term: ${quote.contractMonths} months`}
@@ -182,14 +179,14 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
         )}
 
         {interactive && (
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Button type="button" variant="electric" size="touch" disabled={isExpired || accepting} onClick={handleAccept}>
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" variant="electric" disabled={isExpired || accepting} onClick={handleAccept}>
               {accepting ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
               {ar ? "موافقة على العرض" : "Accept quote"}
             </Button>
             <Dialog open={declineOpen} onOpenChange={setDeclineOpen}>
               <DialogTrigger asChild>
-                <Button type="button" variant="outline" size="touch">
+                <Button type="button" variant="outline">
                   <XCircle className="size-4" />
                   {ar ? "رفض" : "Decline"}
                 </Button>
@@ -217,13 +214,12 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="touch"
                     onClick={() => setDeclineOpen(false)}
                     disabled={declining}
                   >
                     {ar ? "تراجع" : "Cancel"}
                   </Button>
-                  <Button type="button" variant="destructive" size="touch" onClick={handleDecline} disabled={declining}>
+                  <Button type="button" variant="destructive" onClick={handleDecline} disabled={declining}>
                     {declining && <Loader2 className="size-4 animate-spin" />}
                     {ar ? "تأكيد الرفض" : "Confirm decline"}
                   </Button>

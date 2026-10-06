@@ -85,16 +85,13 @@ export function ChatWidget() {
   // tables (the project BOM) put their row action buttons at the inline end,
   // which is exactly where a bottom-end bubble would sit in both RTL and LTR.
   // z-30 keeps it under the header, dialogs, toasts and the mobile purchase bar.
-  // On phones it lifts by --sticky-bar-h (published by StickyActionBar) so the
-  // bar never covers it; from md up the bar is hidden and bottom-6 applies.
   if (!open) {
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="افتح المساعد"
-        data-floating-launcher="chat"
-        className="group fixed bottom-[calc(var(--sticky-bar-h,0px)+1.5rem)] start-6 z-30 md:bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="group fixed bottom-6 start-6 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <span className="absolute -end-0.5 -top-0.5 flex h-3 w-3">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-electric/70" />
@@ -106,7 +103,7 @@ export function ChatWidget() {
   }
 
   return (
-    <div dir="rtl" className="fixed bottom-[calc(var(--sticky-bar-h,0px)+1.5rem)] start-6 z-30 md:bottom-6 flex h-[min(32rem,calc(100dvh-7rem-var(--sticky-bar-h,0px)))] md:h-[min(32rem,calc(100dvh-7rem))] w-[min(20rem,calc(100vw-3rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
+    <div dir="rtl" className="fixed bottom-6 start-6 z-30 flex h-[min(32rem,calc(100dvh-7rem))] w-[min(20rem,calc(100vw-3rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
       <div className="flex items-center justify-between border-b border-border p-3">
         <span className="font-semibold">مساعد قطع الغيار</span>
         <button

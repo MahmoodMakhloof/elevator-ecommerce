@@ -9,36 +9,28 @@ export interface PageHeaderProps
   title: React.ReactNode;
   /** Already-translated supporting description. */
   description?: React.ReactNode;
-  /**
-   * Optional status line (badges, chips) rendered under the title. Keep badges
-   * here, not in `title`, so the h1's accessible name is only the title text.
-   */
-  meta?: React.ReactNode;
   /** Optional breadcrumb node, rendered above the title. */
   breadcrumb?: React.ReactNode;
   /** Optional actions (e.g. Buttons), end-aligned on wide screens. */
   actions?: React.ReactNode;
-  /** "page" = h1 type scale (default); "detail" = h2 for detail pages. */
-  size?: "page" | "detail";
 }
 
 const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
-  ({ title, description, meta, breadcrumb, actions, size = "page", className, ...props }, ref) => {
+  ({ title, description, breadcrumb, actions, className, ...props }, ref) => {
     return (
       <div
         ref={ref}
-        className={cn("mb-6 border-b border-border pb-5 md:mb-8 md:pb-6", className)}
+        className={cn("mb-8 border-b border-border pb-6", className)}
         {...props}
       >
         {breadcrumb ? <div className="mb-3">{breadcrumb}</div> : null}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-2">
-            <h1 className={size === "detail" ? "text-h2 text-foreground" : "text-h1 text-foreground"}>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
               {title}
             </h1>
-            {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
             {description ? (
-              <p className="text-body text-muted-foreground max-w-2xl">
+              <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
                 {description}
               </p>
             ) : null}

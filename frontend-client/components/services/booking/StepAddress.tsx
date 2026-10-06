@@ -1,7 +1,6 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +12,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
-import { ChoiceChip } from "./ChoiceChip";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { whatsappHref } from "@/lib/site-config";
+import { cn } from "@/lib/utils";
 import type {
   CreateServiceRequestInput,
   ServiceCoverageRow,
@@ -36,6 +35,32 @@ function todayIso() {
   const d = new Date();
   const tz = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - tz).toISOString().slice(0, 10);
+}
+
+function Chip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+        selected
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-card text-foreground hover:border-border-strong",
+      )}
+    >
+      {children}
+    </button>
+  );
 }
 
 type AddressFields = Pick<
@@ -114,10 +139,10 @@ export function StepAddress({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-h3 font-semibold text-foreground">
+        <h2 className="text-lg font-bold text-foreground">
           {L("العنوان وبيانات التواصل", "Address and contact details")}
         </h2>
-        <p className="mt-1 text-small text-muted-foreground">
+        <p className="mt-1 text-sm text-muted-foreground">
           {L(
             "عشان المهندس يوصل بسهولة ونقدر نأكد معاك الميعاد.",
             "So the engineer can find you easily and we can confirm the visit with you.",
@@ -156,32 +181,27 @@ export function StepAddress({
             </SelectContent>
           </Select>
           {governorateInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("اختار المحافظة", "Choose the governorate")}
             </p>
           )}
           {coverageError && (
-            <p className="text-caption text-destructive">
+            <p className="text-xs text-destructive">
               {coverageError}{" "}
-              <Button
-                type="button"
-                variant="link"
-                onClick={onRetryCoverage}
-                className="h-auto min-h-11 px-1 text-caption font-medium text-destructive underline"
-              >
+              <button type="button" onClick={onRetryCoverage} className="font-medium underline">
                 {L("حاول تاني", "Try again")}
-              </Button>
+              </button>
             </p>
           )}
           {noCoverage && (
-            <p className="text-caption text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {L(
                 "مفيش محافظات متاحة للخدمة دي حالياً.",
                 "No governorates are available for this service right now.",
               )}
             </p>
           )}
-          <p className="text-caption text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {L("محافظتك مش موجودة؟ ", "Can't find your governorate? ")}
             {contactHref ? (
               <a
@@ -211,7 +231,7 @@ export function StepAddress({
             placeholder={L("مثال: مدينة نصر", "e.g. Nasr City")}
           />
           {cityInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("المدينة مطلوبة", "City is required")}
             </p>
           )}
@@ -232,12 +252,12 @@ export function StepAddress({
           placeholder={L("رقم العقار، اسم الشارع، الدور...", "Building number, street name, floor...")}
         />
         {streetInvalid && (
-          <p className="text-caption text-destructive" data-invalid="true">
+          <p className="text-xs text-destructive" data-invalid="true">
             {L("العنوان لازم يكون ٣ حروف على الأقل", "The address must be at least 3 characters")}
           </p>
         )}
         {streetRequiredInvalid && (
-          <p className="text-caption text-destructive" data-invalid="true">
+          <p className="text-xs text-destructive" data-invalid="true">
             {L("العنوان مطلوب", "Address is required")}
           </p>
         )}
@@ -266,7 +286,7 @@ export function StepAddress({
             placeholder="https://maps.google.com/..."
           />
           {mapUrlInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("الرابط لازم يبدأ بـ http:// أو https://", "The link must start with http:// or https://")}
             </p>
           )}
@@ -289,7 +309,7 @@ export function StepAddress({
             placeholder={L("الاسم بالكامل", "Full name")}
           />
           {contactNameInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("الاسم لازم يكون حرفين على الأقل", "Name must be at least 2 characters")}
             </p>
           )}
@@ -314,12 +334,12 @@ export function StepAddress({
             placeholder="01xxxxxxxxx"
           />
           {phoneInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
             </p>
           )}
           {phoneRequiredInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم الموبايل مطلوب", "Mobile number is required")}
             </p>
           )}
@@ -338,7 +358,7 @@ export function StepAddress({
             placeholder="01xxxxxxxxx"
           />
           {altPhoneInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
             </p>
           )}
@@ -346,7 +366,7 @@ export function StepAddress({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="whatsapp">{L("رقم الواتساب (اختياري)", "WhatsApp number (optional)")}</Label>
-            <label className="flex min-h-11 items-center gap-2 text-caption text-muted-foreground">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Checkbox
                 checked={sameAsContact}
                 onCheckedChange={(checked) =>
@@ -366,7 +386,7 @@ export function StepAddress({
             placeholder="01xxxxxxxxx"
           />
           {whatsappInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("رقم موبايل غير صحيح", "Not a valid phone number")}
             </p>
           )}
@@ -388,7 +408,7 @@ export function StepAddress({
             aria-invalid={preferredDateInvalid}
           />
           {preferredDateInvalid && (
-            <p className="text-caption text-destructive" data-invalid="true">
+            <p className="text-xs text-destructive" data-invalid="true">
               {L("الميعاد لازم يكون النهاردة أو بعده", "The date must be today or later")}
             </p>
           )}
@@ -397,7 +417,7 @@ export function StepAddress({
           <Label>{L("الفترة المفضّلة (اختياري)", "Preferred time (optional)")}</Label>
           <div className="flex flex-wrap gap-2">
             {SLOTS.map((s) => (
-              <ChoiceChip
+              <Chip
                 key={s.value}
                 selected={value.preferredSlot === s.value}
                 onClick={() =>
@@ -407,7 +427,7 @@ export function StepAddress({
                 }
               >
                 {locale === "ar" ? s.ar : s.en}
-              </ChoiceChip>
+              </Chip>
             ))}
           </div>
         </div>

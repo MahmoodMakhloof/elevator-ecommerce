@@ -1,129 +1,184 @@
-# Montra Design System — "Architectural Blue" (2026-10-05)
+# Montra Marketplace — Design System (v2)
 
-Contract for every page in `frontend-client`. Spec: `docs/superpowers/specs/2026-10-05-client-redesign-design.md`.
-Rule of thumb: **tokens, not values; primitives, not hand-built divs; templates, not bespoke layouts.**
+> **Read this fully before editing any page.** Every redesigned page MUST follow this
+> contract so the storefront feels like one cohesive, billion-dollar product. When in
+> doubt, choose restraint.
+>
+> **This is the page-author summary of the v2 system.** The full, authoritative
+> token tables (light + dark), primitive APIs, composition patterns, motion, and RTL
+> rules live in `../MONTRA_REDESIGN_CONTRACT.md` (repo root). Read that file for exact
+> values; this file is the day-to-day cheat sheet. Where the two ever disagree, the
+> root contract wins.
 
-## 1. Brand & audience
-- Montra is a **full elevator company**: new-elevator installation, maintenance (one-off repair + monthly contract),
-  Cabin Studio, and spare parts. It is no longer "a parts marketplace" — never lead a page with the parts story only.
-- Owner brief: **easy, confident, premium, professional**. Calm, engineered, generous whitespace, one clear action per screen.
-- Most clients are on **phones** (Egypt/Gulf, mid-range Android, 4G). Design at 390px first, then scale up.
-- Arabic is primary (RTL). Naming: قطع الغيار · مصعد (headings) · عقد صيانة vs طلب خدمة · مشاريعي vs مشاريع نفذناها.
+Montra is a **B2B marketplace for elevator spare parts** (Gulf / Egypt). The audience is
+procurement engineers, contractors, and maintenance companies. The experience must read
+**trustworthy, engineered, premium, and calm** — not flashy. The v2 direction is
+**"Elevated Premium Industrial"**: a refined indigo-blue primary, a reserved **electric**
+accent for primary CTAs / focus / price tags, deep navy **ink** hero surfaces, and full
+**light + dark mode** (marketplace defaults light, class-based via `html.dark`).
 
-## 2. Color tokens (`app/globals.css`, HSL channels, light + `.dark`)
-Use only Tailwind token classes (`bg-primary`, `text-muted-foreground`, `border-border` ...). Never hex, `rgb()`, or palette classes (`bg-blue-500`, `text-white`).
+---
 
-| Token | Use |
-|---|---|
-| `background` / `foreground` | page canvas / body text |
-| `surface`, `surface-raised` | recessed section bands (`Section tone="surface"`), table heads |
-| `card` / `card-foreground`, `popover` | raised cards, menus, dialogs |
-| `primary` / `primary-hover` / `primary-foreground` | logo blue `#0A7BE8` (dark: `#4FA8FF`): links, default buttons, active states |
-| `logo-wing` / `logo-shaft` | the logo duotone at exact brand values (`#0A7BE8`/`#0A3F8F`, dark `#4FA8FF`/`#1F74DB`). **Only** `MontraLogo` uses them; UI `primary` is the logo blue darkened to `#0974D7` so white text passes AA |
-| `navy` / `navy-foreground` | hero bands, footer, feature panels. **Navy in both themes.** Children on navy use `text-navy-foreground`, never `text-foreground` |
-| `ink` / `ink-foreground` | **deprecated alias of navy.** Do not use in new code; migrate to `navy` when touching a file |
-| `electric` / `electric-hover` / `electric-foreground` | **Reserved:** ONE primary CTA per screen (`Button variant="electric"`) + focus ring. Not for decoration |
-| `scrim` / `scrim-foreground` | fixed dark wash for text over photography |
-| `accent` / `accent-foreground` | soft tonal chips, active nav |
-| `muted`, `muted-foreground`, `secondary` | neutral fills, secondary text |
-| `border`, `border-strong`, `input`, `ring` | hairlines (always `border-border`), input borders, focus ring |
-| `success`, `warning`, `destructive`, `info` (+ `-soft`, `-foreground`) | status only; get them through `StatusBadge`, not by hand |
+## 1. Design language: "Elevated Premium Industrial"
 
-Shadows: `shadow-xs|sm|md|lg`, `shadow-primary`, `shadow-electric`. Banned: `shadow-xl`, `shadow-2xl`.
-
-## 3. Typography
-- Fonts via `next/font` in `app/layout.tsx`: **IBM Plex Sans Arabic** (400/500/600/700) + **IBM Plex Sans** (Latin), exposed as `--font-sans`. Don't load other fonts.
-- Type-scale utilities (fixed on phones, `clamp()` up to desktop). **Use only these; `text-[Npx]` is banned.**
-
-| Class | Size (mobile → desktop) | Use |
+| Principle | Do | Don't |
 |---|---|---|
-| `text-display` | 34 → 56px | home/landing hero only |
-| `text-h1` | 28 → 44px | the one page title (`PageHeader`/`PageHero` set it) |
-| `text-h2` | 22 → 32px | section titles (`SectionHeader`) |
-| `text-h3` | 18 → 22px | card/panel titles |
-| `text-body` | 16px | paragraphs (min input text is also 16px) |
-| `text-small` | 14px | secondary text, table cells |
-| `text-caption` | 12px | meta, legal |
+| **Restraint** | One accent (refined indigo-blue) on neutral canvas | ❌ Multi-color gradients (blue→purple→pink→orange), rainbow sections |
+| **Structure** | Strong grid, generous whitespace, consistent rhythm | ❌ Cramped, inconsistent spacing |
+| **Depth via tone & hairlines** | `border` hairlines + `shadow-sm/md`, flat surfaces | ❌ `shadow-2xl`, heavy glass/`backdrop-blur` everywhere |
+| **Editorial type** | Clear scale, tight tracking on headings | ❌ Everything bold, no hierarchy |
+| **Purposeful motion** | Quiet fade/lift on scroll-in & hover | ❌ `hover:-translate-y-2` bounces, springy scale-110 |
+| **Sharp geometry** | `rounded-lg`/`rounded-xl` (10–18px) | ❌ `rounded-2xl`/`rounded-3xl` blobs everywhere |
 
-- **Never letter-space Arabic.** `:lang(ar)` already resets tracking on headings and `tracking-*`; don't fight it.
-- Weights: 400/500/600/700 only (`font-semibold` is real now).
+The litmus test: *would this look at home on Stripe, Linear, or a premium industrial OEM
+site?* If it looks like a generic AI-generated SaaS template, redo it.
 
-## 4. Geometry, depth, spacing
-- Radius: `rounded` = 10px (buttons, inputs, chips; `--radius-base`) · `rounded-md` 12px (cards, dialogs) · `rounded-lg` 16px (hero/media panels) · `rounded-xl` 20px max · `rounded-full` for pills/avatars. **`rounded-2xl|3xl` banned.**
-- Depth: hairline `border border-border`; cards rest at `shadow-sm`, hover `shadow-md`. Blur only on the sticky header.
-- Spacing: `Section` = `py-14 md:py-24`; cards `p-5 md:p-6`; container gutters `px-4 sm:px-6 lg:px-8`.
-- Dark mode is class-based (`.dark`, `dark:` variant follows the class). Every page must work light + dark with tokens alone.
+---
 
-## 5. Primitives (`components/ui/*`) — use these, don't hand-build
-| Primitive | Usage |
+## 2. Color tokens — ALWAYS use these utilities (never hardcode hex / `slate-*` / `blue-600`)
+
+Defined in `app/globals.css`. Tailwind utilities resolve automatically and support opacity
+modifiers (e.g. `bg-primary/10`, `text-foreground/70`):
+
+| Utility | Use for |
 |---|---|
-| `Button` | `variant`: `default` (primary) · `electric` (the one CTA) · `secondary` · `outline` · `ghost` · `link` · `destructive` · `success`. `size`: `sm` · `default` · `lg` · `xl` · `touch` (h-11, text-base: **use on mobile-primary actions**) · `icon`. `asChild` wraps `Link`. Never a raw `<button>` |
-| `Card` (+`CardHeader/Title/Description/Content/Footer`) | any boxed content. No hand-built `rounded border bg-card` divs |
-| `Badge` | generic pill: `default primary secondary outline success warning destructive info electric` |
-| `StatusBadge` | `<StatusBadge status={order.status} label={t(..)} />`. Colour comes from `statusTone()` in `lib/status.ts` (`success\|warning\|info\|destructive`; unknown → `info`). **Never write a local status→colour map**; add new statuses to `lib/status.ts` |
-| `PageHero` | page-top hero. `variant="video"` (home; `video={{poster, sources}}`, poster is the LCP image, video mounts after idle, off for reduced-motion/saveData) · `"photo"` (`image={{src,alt}}`) · `"navy"` · `"compact"` (no media, surface band). Props: `eyebrow title description actions children` |
-| `PageHeader` | title block for catalog/account/flow pages. `size="page"` (h1) or `"detail"` (h2-size, for detail pages). Props: `title description breadcrumb actions` |
-| `Section` | the one section wrapper: `tone="default"\|"surface"\|"navy"`, includes container + rhythm. One `Section` per page band |
-| `SectionHeader` | in-section heading: `eyebrow eyebrowVariant title description align="start"\|"center"` |
-| `MediaCard` | photo tile link: `href image={{src,alt}} title description meta sizes`. Intent tiles, categories, guides, gallery |
-| `TrustRow` | icon + label proof row: `items={[{icon,label}]} tone="default"\|"onNavy"` (ضمان مكتوب · توصيل لكل المحافظات ...) |
-| `StickyActionBar` | mobile-only (hidden `md+`) fixed bottom bar with safe-area padding and a spacer; children share width. Primary action of service/product/flow pages |
-| `BottomSheet` | `open onOpenChange title footer closeLabel` — filters, sorts, selects on mobile (not inline dropdowns) |
-| `Table`, `THead`, `TBody`, `TR`, `TH`, `TD` | the only table. Wrap in an `overflow-x-auto` container; on phones prefer cards for primary lists |
-| `CardGridSkeleton` | `count media className` — `loading.tsx` for any card grid |
-| `EmptyState` | `icon title description action` — every list needs one |
-| `ErrorState` | `title description onRetry retryLabel` — every fetch needs one |
-| `Stat` | KPI tile: `value label delta deltaPositive icon` |
+| `bg-background` / `text-foreground` | Page canvas / primary text |
+| `bg-surface` / `bg-surface-raised` | Recessed section bands; one step above surface |
+| `bg-card` / `text-card-foreground` | Raised cards, panels, modals |
+| `bg-popover` / `text-popover-foreground` | Dropdowns, menus, popovers |
+| `bg-ink` / `text-ink-foreground` | Deep navy hero / feature panels (authority depth) |
+| `bg-primary` / `text-primary` / `text-primary-foreground` | Brand actions, key accents |
+| `hover:bg-primary-hover` | Primary button hover |
+| `bg-electric` / `text-electric` / `text-electric-foreground` | **Reserved** primary CTAs, focus rings, price tags, "new" badges |
+| `bg-accent` / `text-accent-foreground` | Soft brand-tint chips, active nav, highlights |
+| `bg-muted` / `text-muted-foreground` | Secondary text, quiet fills, placeholders |
+| `bg-secondary` / `text-secondary-foreground` | Secondary buttons / neutral chips |
+| `border-border` / `border-border-strong` | Hairlines / emphasized lines |
+| `border-input` | Input borders |
+| `ring-ring` | Focus rings (matches `--electric`) |
+| `text-success` `bg-success` `bg-success-soft` | In-stock, paid, approved, completed |
+| `text-warning` `bg-warning` `bg-warning-soft` | Pending, processing, attention |
+| `text-destructive` `bg-destructive` `bg-destructive-soft` | Errors, cancelled, out-of-stock, returns |
+| `text-info` `bg-info` `bg-info-soft` | Neutral informational states |
 
-Also available: `Input`, `Select`, `Textarea`, `Checkbox`, `Dialog`, `Tabs`, `Alert`, `Skeleton`, `DropdownMenu`. Keep existing public APIs; don't fork primitives per page.
+New shadows: `shadow-primary` (brand-tinted lift) and `shadow-electric` (CTA glow). Radii:
+`rounded` (10px default), `rounded-md` (12px cards/dialogs), `rounded-lg` (16px hero/feature),
+`rounded-xl` (20px large media), `rounded-full`.
 
-## 6. Page templates — every page is one of six
-| Template | Pages | Structure |
-|---|---|---|
-| Service landing | services hub, installation, maintenance, studio landing | photo `PageHero` → benefits → steps → starts-from price → FAQ → `StickyActionBar` (mobile) |
-| Catalog | items, categories, brands, prices | `PageHeader` → filter bar (`BottomSheet` on mobile) → product grid (2 cols mobile) |
-| Detail | product, guide, blog post, gallery item | media → content → related; product: sticky add-to-cart bar on mobile |
-| Flow | cart, checkout, services/book, projects/new, returns/new, `/design-cabin/review` | focused layout, step indicator, single column, sticky primary action |
-| Account | all logged-in pages | inside `AccountShell` (see §8) |
-| Editorial | about, how-it-works, help, warranty, terms, privacy | photo/navy hero, 68ch measure, desktop TOC |
+**Status color mapping (use consistently across orders/returns/payments):**
+- `success` → paid, delivered, completed, approved, in-stock
+- `warning` → pending, processing, awaiting, shipped/in-transit
+- `info` → submitted, info-only
+- `destructive` → cancelled, failed, rejected, out-of-stock
 
-## 7. Mobile rules (390px first)
-- Tap targets ≥ 44px (`Button size="touch"`/`lg`+); inputs ≥ 16px text (no iOS zoom).
-- Primary action on service/product/flow pages lives in `StickyActionBar`.
-- Filters/sorts/selects open in `BottomSheet`.
-- **No horizontal page scroll.** Only snap carousels scroll sideways. Max 1 video per page.
-- LCP < 2.5s, CLS < 0.1: the hero poster/first image gets `priority`; reserve image aspect ratios; use skeletons, not spinners.
-- Known: floating WhatsApp/chat buttons can overlap `StickyActionBar` (Wave 1 follow-up).
+**Dark mode** is automatic via tokens (class strategy: `html.dark`, localStorage key
+`montra-theme`, default light). A no-flash inline script in `app/layout.tsx` applies the
+class before paint; `AppProvider` syncs the class from the theme store; the header exposes a
+sun/moon toggle via `useTheme()` from `@/lib/theme`. **Never write `dark:` color overrides**
+for the tokens above — they already flip themselves. Use `dark:` only for rare structural
+tweaks (e.g. image overlay opacity).
 
-## 8. Navigation & IA
-- **Never hardcode nav links in pages.** Single sources: `lib/navigation/site-nav.ts` (`MAIN_NAV`, `PRIMARY_CTA`, `INTENT_TILES`, `UTILITY_LINKS`, `FOOTER_COLUMNS`, `FOOTER_TAGLINE`; bilingual `L = {ar,en}` + `pick(l, locale)`) and `lib/navigation/account-nav.ts` (`ACCOUNT_NAV`, `activeAccountItem`, `shouldShowAccountShell`).
-- Header: 6 intent groups (قطع الغيار · تركيب مصعد · الصيانة · استوديو الكبائن · للشركات والمقاولين · المعرفة) + the single electric CTA "احجز معاينة" → `/services/book`. Cross-links to other pages use these constants.
-- Account: `app/(account)/layout.tsx` wraps account routes in `components/account/AccountShell.tsx` (sidebar on desktop; back arrow + tab strip on mobile). URLs unchanged. Pages inside the shell render only their content: no own sidebar, no outer `container` padding games. Print/invoice pages stay outside the group. Routes that render **bare** (no shell, focused flows/print): `/projects/new`, `/returns/new/*`, `/support/new`, `*/invoice`, `*/print`.
-- To add an account page: add it to `ACCOUNT_NAV` (or as a `tabs` entry); don't edit the shell.
+---
 
-## 9. Media
-- All image/video paths live in **`lib/media.ts`** and nowhere else (swap stock for real photos = one file). *(Added by the media-pipeline plan; until it lands, import existing `public/images/*` paths from one place and don't scatter new literals.)*
-- Always `next/image` with explicit `sizes`; AVIF stays off (see `next.config.ts`). **No text baked into images.**
-- Photo direction: warm late-afternoon light vs cool navy shadows; Egyptian/Gulf architecture; brushed steel and glass; technicians in navy uniform; no faces to camera.
+## 3. Geometry, elevation, spacing
 
-## 10. i18n / RTL
-- Direction comes from the root `<html dir>`; **no `dir="rtl"` / `dir: 'rtl'` literals** in pages or components (lint-enforced).
-- Use logical utilities: `ms-* me-* ps-* pe-* start-* end-* text-start`, not `ml/mr/left/right`. Mirror directional icons (chevrons, arrows) under RTL.
-- Do **not** add keys to `lib/i18n/translations.ts`; use inline `locale === 'ar' ? ... : ...` or per-feature string files. Arabic copy: Egyptian professional, never machine-literal.
-- Numbers/prices: keep existing formatters; wrap LTR runs (phones, SKUs) with `dir` only via the root rules, not literals.
+- **Radius:** cards/inputs/buttons `rounded-lg` (default 10px) or `rounded-xl` (18px) for hero panels. Pills/avatars `rounded-full`. Avoid `rounded-2xl`+ except large media.
+- **Shadows:** `shadow-xs` (chips), `shadow-sm` (resting cards), `shadow-md` (raised/hover), `shadow-lg` (popovers/modals/hover-lift). **Never `shadow-2xl`.**
+- **Borders:** default every card/input to a `1px solid border-border`. Hairlines do the structural work, not shadows.
+- **Section padding:** `py-16 md:py-20` for content sections; `py-20 md:py-28` for hero. Horizontal: wrap in `.container` + `px-4 sm:px-6 lg:px-8`.
+- **Card padding:** `p-5` (compact) to `p-6` (standard). Be consistent within a page.
 
-## 11. Drift guard (`lib/design-lint`)
-- `rules.ts` flags: hex, `rgb()/hsl()` literals, palette classes (`bg-blue-500`, `text-white`/`black`), `rounded-2xl|3xl|4xl`, `shadow-xl|2xl`, `dir="rtl"`, `text-[Npx]`.
-- `guard.test.ts` (runs in `npm test`) scans `app/` + `components/` and compares per-file counts to `lib/design-lint/baseline.json`. It is a **ratchet**: a file may never exceed its baseline; new files have baseline 0.
-- Allowlisted: `components/cabin/*`, `lib/cabin/*` (3D materials), `components/studio/SpecSheet*`, `components/projects/PrintProjectTemplate*`, `app/studio/print/*`, `app/layout.tsx`.
-- **After cleaning a file's violations, lower the baseline:** `UPDATE_DESIGN_BASELINE=1 npx vitest run lib/design-lint/guard.test.ts` (can only lower or drop entries, never raise), then commit `baseline.json`.
-- A failing guard means you added a violation: use a token/primitive instead; don't raise the baseline.
+---
 
-## 12. Definition of done (per page)
-1. Built from a template (§6) and primitives (§5); no raw `<button>`, hand-built cards/tables, local status maps.
-2. Tokens only; typography only from §3; radius/shadow within §4; the guard passes and the file's baseline is lowered if it had violations.
-3. Verified at 390px, 768px, 1440px; light + dark; ar (RTL) + en; no horizontal scroll.
-4. Loading (`CardGridSkeleton`/skeleton), empty (`EmptyState`) and error (`ErrorState`) states present.
-5. Nav links come from `lib/navigation/*`; media paths from `lib/media.ts`.
-6. Text on `bg-navy` uses `text-navy-foreground`; one electric CTA at most.
-7. No behaviour/API/store changes; `tsc`, vitest, lint green.
+## 4. Component patterns
+
+### Primitives (use them, don't reinvent — keep all public props backward-compatible)
+- `Button` (`@/components/ui/button`): variants `default | electric | secondary | outline | ghost | link | destructive | success`; sizes `sm | default | lg | xl | icon`. Use **`electric`** for the page's primary CTA, `default` for standard brand actions, `outline` for secondary, `ghost` for tertiary/icon.
+- `Card` (`@/components/ui/card`): raised `bg-card` surface, hairline border, `shadow-sm`. Add `className="hover-lift"` for interactive cards; media cards `rounded-lg overflow-hidden`; hero panels `rounded-lg bg-ink text-ink-foreground`. `CardHeader/Title/Description/Content/Footer` available.
+- `Badge` (`@/components/ui/badge`): variants `default | primary | secondary | outline | success | warning | destructive | info | electric`. Use for statuses & tags.
+- `Input`, `Select`, `Textarea`, `Checkbox`, `RadioGroup`, `Tabs`, `Dialog`, `Skeleton` — all token-based; restyle usages to match but keep APIs.
+
+### Helper primitives (compose pages from these)
+- `SectionHeader` (`@/components/ui/section-header`): `{ eyebrow?, eyebrowVariant?, title, description?, align?, className? }` — eyebrow badge → h2 → muted p. Pass already-translated strings.
+- `Stat` (`@/components/ui/stat`): `{ value, label, delta?, deltaPositive?, icon?, className? }` — compact metric for dashboards / trust bands.
+- `EmptyState` (`@/components/ui/empty-state`): `{ icon?, title, description?, action?, className? }`.
+- `ErrorState` (`@/components/ui/error-state`): `{ title?, description?, onRetry?, className? }`.
+- `PageHeader` (`@/components/ui/page-header`): `{ title, description?, breadcrumb?, actions?, className? }` — top of functional pages.
+
+### Section header pattern (reuse on every list/section)
+```tsx
+<div className="mb-10 max-w-2xl">
+  <Badge variant="outline" className="mb-3">{eyebrow}</Badge>
+  <h2 className="text-2xl md:text-3xl font-semibold tracking-tight">{title}</h2>
+  <p className="mt-2 text-muted-foreground leading-relaxed">{description}</p>
+</div>
+```
+(Center it only on the homepage; keep left-aligned/`text-start` on functional pages.)
+
+### Product card
+Keep the existing `ProductCard` component API. It is being aligned to this system — do not
+fork it. Reuse `ProductGrid` for any product listing.
+
+### Empty / loading / error states
+Every data view needs all three:
+- **Loading:** token skeletons (`<Skeleton>` or `.skeleton`) matching final layout — no spinners-as-primary.
+- **Empty:** centered icon in a `bg-accent` circle + heading + muted subtext + primary CTA.
+- **Error:** quiet `bg-destructive-soft` panel with retry.
+
+---
+
+## 5. Internationalization & RTL — NON-NEGOTIABLE
+
+The app is **Arabic-first (default `ar`, RTL)** + English. Preserve this everywhere.
+
+- Get translations + locale: `const { t, locale, dir } = useI18n()` from `@/lib/i18n`.
+- **Never hardcode user-facing strings.** Reuse existing keys via `t.section.key`.
+  **Do NOT edit `lib/i18n/translations.ts`** (shared file — concurrent edits corrupt it).
+  For a genuinely new label, use an inline ternary in your own file:
+  `{ locale === 'ar' ? '…' : '…' }`. Never add keys to `translations.ts`.
+- **Direction-aware spacing:** use logical utilities or `ltr:`/`rtl:` pairs:
+  - margins/padding: `ms-*`/`me-*` (margin-inline-start/end) and `ps-*`/`pe-*` preferred; or `ltr:mr-2 rtl:ml-2`.
+  - never use bare `ml-`/`mr-`/`left-`/`right-` for layout that must flip. Use `start-*`/`end-*` or `ltr:`/`rtl:` pairs.
+  - icons that imply direction (arrows/chevrons) must flip: `rtl:rotate-180` or swap the icon.
+- Numbers/currency: use `formatCurrency` from `@/lib/utils`.
+- Test mentally in BOTH directions before finishing.
+
+---
+
+## 6. Motion (framer-motion is available)
+
+- Entrance: `initial={{ opacity: 0, y: 12 }}` → `whileInView={{ opacity: 1, y: 0 }}`, `viewport={{ once: true }}`, `transition={{ duration: 0.4, ease: "easeOut" }}`. Stagger lists by `delay: i * 0.04` (cap the delay).
+- Hover: prefer the `.hover-lift` utility or subtle `shadow`/`border` change. Avoid scale > 1.03 and large transl(`-translate-y-2`).
+- Respect `prefers-reduced-motion` (global CSS already neutralizes animations).
+- Keep it subtle — motion should feel like quality, not decoration.
+
+---
+
+## 7. Brand
+
+- Wordmark: **Montra** (and "Montra Marketplace" where a full name fits, e.g. footer/print).
+- Tagline meaning (keep): *"the smart way to source elevator parts."*
+- Use the shared brand strings/components from the header/footer — don't invent new logos per page.
+
+---
+
+## 8. Hard scope rules
+
+- **UI/UX only.** Do NOT change API calls, data shapes, `lib/api/*`, stores, route names, or business logic. Keep all existing props, data fetching, handlers, and form submission behavior.
+- Keep all existing functionality working (cart, favorites, auth, forms, toasts).
+- Keep imports valid; the app uses Next 16 App Router + `"use client"` where needed.
+- If a page imports a component you also touched, keep the API stable.
+- Don't add new npm dependencies.
+
+---
+
+## 9. Definition of done (per page)
+
+- [ ] No rainbow/multi-hue gradients; single accent + neutrals via tokens
+- [ ] No hardcoded `slate-*`/`blue-*`/hex for themeable color — tokens only
+- [ ] Hairline borders + `shadow-sm/md`; no `shadow-2xl`; radius ≤ `rounded-xl`
+- [ ] Loading + empty + error states present where data is fetched
+- [ ] Fully RTL-correct and bilingual (`t.*`, logical spacing, flipped icons)
+- [ ] Subtle, purposeful motion only
+- [ ] Responsive: mobile, tablet, desktop
+- [ ] No functional/behavior/API changes; builds clean

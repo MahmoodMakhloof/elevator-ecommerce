@@ -27,7 +27,7 @@ export function GuideLocationMap({
         viewBox="0 0 320 380"
         role="img"
         aria-label={`مقطع توضيحي لمصعد جر، الجزء المميّز: ${ZONE_LABELS_AR[zone]}`}
-        className="w-full rounded-lg border border-border bg-card"
+        className="w-full rounded-2xl border border-border bg-card"
       >
         {/* shaft enclosure */}
         <rect
@@ -235,7 +235,7 @@ export function GuideLocationMap({
           strokeWidth="2"
         />
       </svg>
-      <figcaption className="mt-2 text-center text-caption leading-6 text-muted-foreground">
+      <figcaption className="mt-2 text-center text-xs leading-6 text-muted-foreground">
         موضع الجزء: {ZONE_LABELS_AR[zone]} — مقطع تعليمي مبسّط، لا يُستخدم
         للتركيب.
       </figcaption>

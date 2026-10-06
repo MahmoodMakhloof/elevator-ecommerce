@@ -13,20 +13,9 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { CardGridSkeleton } from "@/components/ui/card-grid-skeleton";
 import type { Category } from "@/lib/types";
 import { ArrowRight, ChevronRight, Package, FolderOpen } from "lucide-react";
 import { categoryPath } from "@/lib/seo/site";
-import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
-
-/** "3 أقسام فرعية" / "قسمين فرعيين" — Arabic count agreement. */
-function subcategoryLabel(n: number, locale: string): string {
-  if (locale !== "ar") return `${n} ${n === 1 ? "subcategory" : "subcategories"}`;
-  if (n === 1) return "قسم فرعي واحد";
-  if (n === 2) return "قسمين فرعيين";
-  if (n <= 10) return `${n} أقسام فرعية`;
-  return `${n} قسم فرعي`;
-}
 
 /**
  * Interactive categories grid. Categories are resolved server-side and passed
@@ -66,13 +55,9 @@ export function CategoriesClient({
     <PageContainer>
       <PageHeader
         breadcrumb={
-          <Breadcrumbs
-            label={locale === "ar" ? "مسار التصفح" : "Breadcrumb"}
-            items={[
-              { name: locale === "ar" ? "الرئيسية" : "Home", href: "/" },
-              { name: t.nav.categories, href: "/categories" },
-            ]}
-          />
+          <Badge variant="outline" className="uppercase tracking-wide">
+            {locale === "ar" ? "كتالوج المنتجات" : "Catalog"}
+          </Badge>
         }
         title={t.nav.categories}
         description={
@@ -92,7 +77,18 @@ export function CategoriesClient({
 
       {/* Loading */}
       {loading ? (
-        <CardGridSkeleton count={6} className="md:grid-cols-2 lg:grid-cols-3" />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i} className="overflow-hidden p-0">
+              <div className="skeleton aspect-[16/10] w-full rounded-none" />
+              <div className="space-y-3 p-5">
+                <div className="skeleton h-5 w-2/3 rounded" />
+                <div className="skeleton h-4 w-full rounded" />
+                <div className="skeleton h-4 w-1/2 rounded" />
+              </div>
+            </Card>
+          ))}
+        </div>
       ) : error ? (
         /* Error */
         <ErrorState
@@ -119,104 +115,90 @@ export function CategoriesClient({
           }
         />
       ) : (
-        /* Grid — photo-first tiles, two per row on phones */
-        <div className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-3">
-          {categories.map((category, index) => {
-            const count = category._count?.items;
-            const subCount = category.children?.length ?? 0;
-            return (
-              <motion.div
-                key={category.id}
-                className="min-w-0"
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.4, ease: "easeOut" }}
-                viewport={{ once: true }}
-              >
-                <Card className="group flex h-full flex-col overflow-hidden p-0 transition-shadow hover:shadow-md">
-                  {/* Photo (or a calm blueprint panel when the category has none) */}
-                  <Link
-                    href={categoryPath(category)}
-                    className="relative block aspect-[4/3] w-full overflow-hidden bg-navy text-navy-foreground"
-                    aria-label={name(category)}
-                    tabIndex={-1}
-                  >
-                    {category.image ? (
+        /* Grid */
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category, index) => (
+            <motion.div
+              key={category.id}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.4, ease: "easeOut" }}
+              viewport={{ once: true }}
+            >
+              <Card className="hover-lift group flex h-full flex-col overflow-hidden p-0">
+                {/* Imagery / icon panel */}
+                <Link
+                  href={categoryPath(category)}
+                  className="relative block aspect-[16/10] w-full overflow-hidden bg-scrim text-scrim-foreground"
+                  aria-label={name(category)}
+                >
+                  {category.image ? (
+                    <>
                       <Image
                         src={category.image}
                         alt={name(category)}
                         fill
                         priority={index < 3}
-                        sizes="(min-width: 1024px) 33vw, 50vw"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                       />
-                    ) : (
-                      <div className="blueprint-grid absolute inset-0 grid place-items-center">
-                        <span className="grid h-12 w-12 place-items-center rounded-md bg-navy-foreground/10 text-navy-foreground md:h-14 md:w-14">
-                          <Package className="h-6 w-6 md:h-7 md:w-7" aria-hidden />
-                        </span>
-                      </div>
-                    )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/25 to-transparent" />
+                    </>
+                  ) : (
+                    <div className="blueprint-grid absolute inset-0 grid place-items-center">
+                      <span className="grid h-14 w-14 place-items-center rounded-xl bg-scrim-foreground/10 text-scrim-foreground backdrop-blur-sm">
+                        <Package className="h-7 w-7" />
+                      </span>
+                    </div>
+                  )}
 
-                    {typeof count === "number" && count > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="absolute top-2 bg-card/90 text-foreground shadow-xs end-2 md:top-3 md:end-3"
-                      >
-                        {count} {t.common.items}
-                      </Badge>
-                    )}
-                  </Link>
-
-                  {/* Body */}
-                  <div className="flex flex-1 flex-col p-3 md:p-5">
-                    <h2 className="text-body font-semibold leading-snug text-foreground md:text-h3">
-                      <Link
-                        href={categoryPath(category)}
-                        className="line-clamp-2 outline-none transition-colors hover:text-primary focus-visible:underline"
-                      >
-                        {name(category)}
-                      </Link>
-                    </h2>
-
-                    {subCount > 0 && (
-                      <p className="mt-1 text-caption text-muted-foreground md:hidden">
-                        {subcategoryLabel(subCount, locale)}
-                      </p>
-                    )}
-
-                    {description(category) && (
-                      <p className="mt-2 hidden flex-1 text-small leading-relaxed text-muted-foreground line-clamp-2 md:block">
-                        {description(category)}
-                      </p>
-                    )}
-
-                    {category.children && category.children.length > 0 && (
-                      <div className="mt-4 hidden flex-wrap gap-2 md:flex">
-                        {category.children.slice(0, 6).map((child) => (
-                          <Link
-                            key={child.id}
-                            href={categoryPath(child)}
-                            className="rounded-full border border-border bg-surface px-3 py-1 text-caption font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                          >
-                            {name(child)}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-
-                    <Link
-                      href={categoryPath(category)}
-                      className="mt-auto hidden items-center gap-1.5 pt-5 text-small font-semibold text-primary md:inline-flex"
+                  {typeof category._count?.items === "number" && (
+                    <Badge
+                      variant="secondary"
+                      className="absolute top-3 bg-card/90 shadow-xs backdrop-blur-md end-3"
                     >
-                      {locale === "ar" ? "عرض المنتجات" : "View items"}
-                      <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
-                    </Link>
-                  </div>
-                </Card>
-              </motion.div>
-            );
-          })}
+                      {category._count.items} {t.common.items}
+                    </Badge>
+                  )}
+
+                  <h2 className="absolute bottom-3 text-lg font-semibold tracking-tight text-scrim-foreground start-4 end-4 line-clamp-1">
+                    {name(category)}
+                  </h2>
+                </Link>
+
+                {/* Body */}
+                <div className="flex flex-1 flex-col p-5">
+                  {description(category) && (
+                    <p className="line-clamp-2 flex-1 text-sm leading-relaxed text-muted-foreground">
+                      {description(category)}
+                    </p>
+                  )}
+
+                  {category.children && category.children.length > 0 && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {category.children.slice(0, 6).map((child) => (
+                        <Link
+                          key={child.id}
+                          href={categoryPath(child)}
+                          className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                        >
+                          {name(child)}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+
+                  <Link
+                    href={categoryPath(category)}
+                    className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
+                  >
+                    {locale === "ar" ? "عرض المنتجات" : "View items"}
+                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                  </Link>
+                </div>
+              </Card>
+            </motion.div>
+          ))}
         </div>
       )}
     </PageContainer>

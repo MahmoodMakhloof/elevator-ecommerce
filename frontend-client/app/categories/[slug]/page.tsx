@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Breadcrumbs } from "@/components/catalog/Breadcrumbs";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
 import { CategoryGuide } from "@/components/catalog/CategoryGuide";
 import { CategoryMarketSnapshot } from "@/components/catalog/CategoryMarketSnapshot";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { PageHeader } from "@/components/ui/page-header";
 import { categoryContentBySlug } from "@/content/categories";
 import { withYear } from "@/content/categories/types";
 import {
@@ -106,7 +105,7 @@ export default async function CategoryPage({
     content?.leadAr ||
     category.descriptionAr ||
     category.description ||
-    `${name} للمصاعد والأسانسير بأسعار محدّثة وضمان مونترا.`;
+    `${name} للمصاعد والأسانسير بأسعار محدّثة من موردين معتمدين.`;
 
   const [{ items, total }, allCategories] = await Promise.all([
     fetchCatalogPage({ categoryId: category.id, limit: SNAPSHOT_LIMIT }),
@@ -127,15 +126,22 @@ export default async function CategoryPage({
       <CatalogJsonLd items={gridItems} url={canonical} name={name} description={lead} />
       <BreadcrumbJsonLd trail={trail} />
 
-      <PageHeader
-        breadcrumb={
-          <Breadcrumbs
-            items={trail.map((t) => ({ name: t.name, href: t.url.replace(SITE_URL, "") || "/" }))}
-          />
-        }
-        title={content?.h1Ar ?? name}
-        description={lead}
-      />
+      <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
+        {trail.slice(0, -1).map((t) => (
+          <span key={t.url}>
+            <Link href={t.url.replace(SITE_URL, "") || "/"} className="hover:underline">
+              {t.name}
+            </Link>
+            <span className="mx-2">/</span>
+          </span>
+        ))}
+        <span className="text-foreground">{name}</span>
+      </nav>
+
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{content?.h1Ar ?? name}</h1>
+        <p className="mt-3 max-w-3xl text-muted-foreground">{lead}</p>
+      </header>
 
       {items.length > 0 && (
         <div className="mb-10">
@@ -146,7 +152,7 @@ export default async function CategoryPage({
       <CatalogBrowser lockedCategoryId={category.id} initialItems={gridItems} />
 
       {content && (
-        <div className="mt-16 border-t border-border pt-12">
+        <div className="mt-16 border-t pt-12">
           <CategoryGuide content={content} url={canonical} siblingNames={siblingNames} />
         </div>
       )}

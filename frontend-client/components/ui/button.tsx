@@ -29,11 +29,10 @@ const buttonVariants = cva(
           "bg-success text-success-foreground shadow-sm hover:bg-success/90 active:translate-y-px",
       },
       size: {
-        sm: "h-9 rounded px-3 text-sm",
+        sm: "h-9 rounded-md px-3 text-[13px]",
         default: "h-10 px-4 py-2",
         lg: "h-11 px-5",
         xl: "h-12 px-7 text-base",
-        touch: "h-11 px-5 text-base",
         icon: "h-10 w-10",
       },
     },
