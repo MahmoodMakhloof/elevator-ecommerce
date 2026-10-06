@@ -126,7 +126,7 @@ export default function PublicInvoicePage() {
 
   if (loading) {
     return (
-      <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
         <div className="mx-auto max-w-4xl space-y-6">
           <Skeleton className="h-4 w-32" />
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
@@ -155,7 +155,7 @@ export default function PublicInvoicePage() {
             onRetry={fetchInvoice}
           />
           <div className="mt-4 flex justify-center">
-            <Button variant="ghost" asChild>
+            <Button variant="ghost" size="lg" asChild>
               <Link href="/orders">
                 <ArrowLeft className="size-4 rtl:rotate-180" />
                 {isAr ? "العودة للطلبات" : "Back to orders"}
@@ -173,13 +173,13 @@ export default function PublicInvoicePage() {
   const backHref = invoice?.orderId ? `/orders/${invoice.orderId}` : "/orders";
 
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
       <div className="mx-auto max-w-4xl">
         {/* Header — hidden when printing; the document carries its own letterhead */}
         <div className="print:hidden">
           <Link
             href={backHref}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-1.5 text-small text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {invoice?.orderId
@@ -191,10 +191,10 @@ export default function PublicInvoicePage() {
               : "Back to orders"}
           </Link>
 
-          <div className="mt-4 flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mt-2 flex flex-col gap-5 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between md:pb-6">
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+                <h1 className="text-h2 text-foreground">
                   {isAr ? "فاتورة" : "Invoice"}{" "}
                   <span dir="ltr" className="tabular-nums">
                     {invoiceNumber}
@@ -206,7 +206,7 @@ export default function PublicInvoicePage() {
                   </Badge>
                 )}
               </div>
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-small text-muted-foreground">
                 {issuedAt && (
                   <div className="flex gap-1.5">
                     <dt>{isAr ? "تاريخ الإصدار" : "Issued"}</dt>
@@ -232,12 +232,12 @@ export default function PublicInvoicePage() {
               </dl>
             </div>
 
-            <div className="flex shrink-0 gap-2">
-              <Button onClick={handlePrint} variant="outline">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <Button onClick={handlePrint} variant="outline" size="lg">
                 <Printer className="size-4" />
                 {t.common.print}
               </Button>
-              <Button onClick={handleDownload} variant="electric" disabled={downloading}>
+              <Button onClick={handleDownload} variant="electric" size="lg" disabled={downloading}>
                 <Download className="size-4" />
                 {downloading
                   ? isAr
@@ -265,7 +265,7 @@ export default function PublicInvoicePage() {
             }}
             title={isAr ? "الفاتورة" : "Invoice"}
             style={{ height: frameHeight }}
-            className="block w-full border-0 bg-[#E6E9F0]"
+            className="block w-full border-0 bg-surface"
             // No allow-scripts: the invoice document is static HTML, so any
             // script that slipped into it must not run. allow-same-origin +
             // allow-modals keep the parent's contentWindow.print() working.
@@ -273,13 +273,13 @@ export default function PublicInvoicePage() {
           />
         </div>
 
-        <div className="mt-5 flex flex-col items-center justify-between gap-3 text-sm text-muted-foreground sm:flex-row print:hidden">
+        <div className="mt-5 flex flex-col items-center justify-between gap-3 text-center text-small text-muted-foreground sm:flex-row sm:text-start print:hidden">
           <p>
             {isAr
               ? "عندك استفسار عن الفاتورة؟ فريق الدعم هيساعدك."
               : "Questions about this invoice? Our support team can help."}
           </p>
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="lg" asChild>
             <Link href="/support">
               <Headphones className="size-4" />
               {isAr ? "تواصل مع الدعم" : "Contact support"}

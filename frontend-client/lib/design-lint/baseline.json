@@ -1,6 +1,4 @@
 {
-  "app/checkout/complete/page.tsx": 1,
-  "app/invoice/[id]/page.tsx": 1,
   "app/services/book/BookServiceContent.tsx": 1,
   "app/studio/shared/[token]/SharedDesignClient.tsx": 1,
   "components/NotificationAlerts.tsx": 1,

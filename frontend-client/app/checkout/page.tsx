@@ -2,42 +2,26 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
+import { PageHeader } from "@/components/ui/page-header";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, tFmt } from "@/lib/utils";
 import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
 import {
-  LoyaltyCard,
   useLoyalty,
   useLoyaltyTierName,
 } from "@/components/loyalty/LoyaltyCard";
+import { CheckoutSteps } from "@/components/checkout/CheckoutSteps";
+import { ContactSection } from "@/components/checkout/ContactSection";
+import { AddressSection } from "@/components/checkout/AddressSection";
+import { PaymentSection } from "@/components/checkout/PaymentSection";
+import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
+import { CheckoutMobileBar } from "@/components/checkout/CheckoutMobileBar";
 import { toast } from "react-hot-toast";
-import {
-  Landmark,
-  ShieldCheck,
-  Lock,
-  Loader2,
-  Check,
-  X,
-  BookmarkPlus,
-} from "lucide-react";
-import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
+import { Lock } from "lucide-react";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type { PaymentOptions } from "@/lib/types";
@@ -256,7 +240,6 @@ export default function CheckoutPage() {
         )
       : 0;
 
-  const ar = locale === "ar";
   const checkoutTotal = Math.max(0, subtotal - estimatedLoyaltyDiscount + (shippingEstimate?.cost || 0));
   const amounts = transferAmounts(checkoutTotal, paymentOptions?.depositPercent ?? 0);
   const depositPercentLabel = Math.round((paymentOptions?.depositPercent ?? 0) * 100);
@@ -265,12 +248,17 @@ export default function CheckoutPage() {
   // Loading skeleton while hydrating / checking auth / empty cart
   if (!mounted || !user || items.length === 0) {
     return (
-      <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div className="space-y-2 border-b border-border pb-6">
+      <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
+        <div className="space-y-2 border-b border-border pb-5 md:pb-6">
           <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-4 w-72" />
+          <Skeleton className="h-4 w-72 max-w-full" />
         </div>
-        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
+        <div className="mt-6 grid grid-cols-4 gap-2 md:mt-8">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-11 w-full" />
+          ))}
+        </div>
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-6">
             <Skeleton className="h-[640px] w-full rounded-md" />
           </div>
@@ -414,516 +402,116 @@ export default function CheckoutPage() {
     }
   };
 
-  // Numbered section header — one quiet marker per step, no icon stack.
-  const sectionHeader = (step: number, title: string, description?: string) => (
-    <div className="mb-5 flex items-start gap-3">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground tabular-nums">
-        {step}
-      </span>
-      <div className="min-w-0">
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-    </div>
+  // Governorate picker → destination section (unchanged from the inline handler).
+  const handleGovernorateChange = (value: string) => {
+    const selectedSection = sections.find(
+      (s) => s.id === value
+    );
+    setFormData((prev) => ({
+      ...prev,
+      destinationSectionId: value,
+      governorate: selectedSection?.name || prev.governorate,
+    }));
+  };
+
+  // "Save" in the save-address row (unchanged from the inline handler).
+  const handleSaveAddressClick = async () => {
+    if (await saveCurrentAddress()) {
+      setShowSaveAddress(false);
+      setAddressLabel("");
+    }
+  };
+
+  // Display-only progress for the step indicator; never gates submission.
+  const contactDone = Boolean(
+    formData.fullName.trim() && formData.phone.trim() && formData.email.trim()
+  );
+  const addressDone = Boolean(
+    formData.street.trim() && formData.city.trim() && formData.destinationSectionId
   );
 
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-            {t.cart.checkout}
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {locale === "ar"
-              ? "ثلاث خطوات: بيانات التواصل، العنوان، وطريقة الدفع."
-              : "Three steps: contact, address, and payment."}
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Lock className="h-3.5 w-3.5 text-success" />
-          {locale === "ar" ? "دفع آمن ومحمي" : "Secure checkout"}
-        </span>
-      </div>
+    <div className="container px-4 py-6 sm:px-6 md:py-10 lg:px-8">
+      <PageHeader
+        title={t.cart.checkout}
+        description={
+          locale === "ar"
+            ? "ثلاث خطوات: بيانات التواصل، العنوان، وطريقة الدفع."
+            : "Three steps: contact, address, and payment."
+        }
+        actions={
+          <span className="inline-flex items-center gap-1.5 text-small font-medium text-muted-foreground">
+            <Lock className="h-4 w-4 text-success" />
+            {locale === "ar" ? "دفع آمن ومحمي" : "Secure checkout"}
+          </span>
+        }
+      />
+
+      <CheckoutSteps contactDone={contactDone} addressDone={addressDone} />
 
       <PriceChangeNotice
         items={items}
         priceChanges={priceChanges}
-        className="mt-6"
+        className="mb-6"
       />
 
-      <form onSubmit={handleSubmit} className="mt-8">
-        <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8 xl:grid-cols-[1fr_380px]">
-          {/* Left column — one surface, three steps */}
+      <form onSubmit={handleSubmit}>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Form column — one surface, three steps */}
           <Card className="min-w-0">
             <CardContent className="divide-y divide-border p-0">
-              {/* 1. Contact */}
-              <section className="p-6">
-                {sectionHeader(
-                  1,
-                  locale === "ar" ? "بيانات التواصل" : "Contact details"
-                )}
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="fullName">
-                      {locale === "ar" ? "الاسم الكامل" : "Full name"}
-                    </Label>
-                    <Input
-                      id="fullName"
-                      name="fullName"
-                      value={formData.fullName}
-                      onChange={handleChange}
-                      required
-                      placeholder={locale === "ar" ? "محمد أحمد" : "John Doe"}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="phone">
-                      {locale === "ar" ? "رقم الهاتف" : "Phone"}
-                    </Label>
-                    <Input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      required
-                      placeholder="01xxxxxxxxx"
-                    />
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2">
-                    <Label htmlFor="email">
-                      {locale === "ar" ? "البريد الإلكتروني" : "Email"}
-                    </Label>
-                    <Input
-                      id="email"
-                      name="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      required
-                      placeholder="name@company.com"
-                    />
-                  </div>
-                </div>
-              </section>
+              <ContactSection formData={formData} onChange={handleChange} />
 
-              {/* 2. Shipping */}
-              <section className="p-6">
-                {sectionHeader(
-                  2,
-                  locale === "ar" ? "عنوان التوصيل" : "Delivery address"
-                )}
+              <AddressSection
+                formData={formData}
+                onChange={handleChange}
+                sections={sections}
+                onGovernorateChange={handleGovernorateChange}
+                savedAddresses={savedAddresses}
+                onApplySavedAddress={applySavedAddress}
+                onDeleteSavedAddress={deleteSavedAddress}
+                showSaveAddress={showSaveAddress}
+                onShowSaveAddress={setShowSaveAddress}
+                addressLabel={addressLabel}
+                onAddressLabelChange={setAddressLabel}
+                savingAddress={savingAddress}
+                onSaveAddress={handleSaveAddressClick}
+              />
 
-                {savedAddresses.length > 0 && (
-                  <div className="mb-5">
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">
-                      {locale === "ar" ? "عناوينك المحفوظة" : "Your saved addresses"}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {savedAddresses.map((address) => {
-                        const active =
-                          formData.street === address.street &&
-                          formData.city === address.city;
-                        return (
-                          <div
-                            key={address.id}
-                            className={`flex items-center rounded-lg border text-sm transition-colors ${
-                              active
-                                ? "border-primary bg-accent/40"
-                                : "border-border hover:border-primary/50"
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => applySavedAddress(address)}
-                              className="flex items-center gap-2 py-2 ps-3 pe-1 text-start"
-                            >
-                              {active && <Check className="h-3.5 w-3.5 text-primary" />}
-                              <span className="font-medium">{address.label}</span>
-                              <span className="max-w-[12rem] truncate text-muted-foreground">
-                                {address.street}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={locale === "ar" ? "حذف العنوان" : "Delete address"}
-                              onClick={() => deleteSavedAddress(address.id)}
-                              className="px-2 py-2 text-muted-foreground transition-colors hover:text-destructive"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid gap-4 md:grid-cols-6">
-                  <div className="space-y-1.5 md:col-span-6">
-                    <Label htmlFor="street">
-                      {locale === "ar" ? "الشارع / العنوان" : "Street address"}
-                    </Label>
-                    <Input
-                      id="street"
-                      name="street"
-                      value={formData.street}
-                      onChange={handleChange}
-                      required
-                      placeholder={
-                        locale === "ar"
-                          ? "اسم الشارع، رقم المبنى"
-                          : "Street name, building no."
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2">
-                    <Label htmlFor="destinationSectionId">
-                      {locale === "ar" ? "المحافظة" : "Governorate"}
-                    </Label>
-                    <Select
-                      value={formData.destinationSectionId}
-                      onValueChange={(value) => {
-                        const selectedSection = sections.find(
-                          (s) => s.id === value
-                        );
-                        setFormData((prev) => ({
-                          ...prev,
-                          destinationSectionId: value,
-                          governorate: selectedSection?.name || prev.governorate,
-                        }));
-                      }}
-                      required
-                    >
-                      <SelectTrigger id="destinationSectionId">
-                        <SelectValue
-                          placeholder={
-                            locale === "ar" ? "اختر المحافظة" : "Select governorate"
-                          }
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sections.map((section) => (
-                          <SelectItem key={section.id} value={section.id}>
-                            {locale === "ar"
-                              ? section.nameAr || section.name
-                              : section.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2">
-                    <Label htmlFor="city">
-                      {locale === "ar" ? "المدينة" : "City"}
-                    </Label>
-                    <Input
-                      id="city"
-                      name="city"
-                      value={formData.city}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2">
-                    <Label htmlFor="postalCode">
-                      {locale === "ar" ? "الرمز البريدي" : "Postal code"}
-                      <span className="ms-1 font-normal text-muted-foreground">
-                        {locale === "ar" ? "(اختياري)" : "(optional)"}
-                      </span>
-                    </Label>
-                    <Input
-                      id="postalCode"
-                      name="postalCode"
-                      value={formData.postalCode}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
-
-                {/* Save for next time — tucked away until asked for */}
-                <div className="mt-4">
-                  {showSaveAddress ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Input
-                        className="h-9 max-w-xs"
-                        aria-label={locale === "ar" ? "اسم العنوان" : "Address label"}
-                        placeholder={
-                          locale === "ar"
-                            ? "اسم العنوان (المخزن، الموقع...)"
-                            : "Label (warehouse, site...)"
-                        }
-                        value={addressLabel}
-                        onChange={(e) => setAddressLabel(e.target.value)}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={savingAddress}
-                        onClick={async () => {
-                          if (await saveCurrentAddress()) {
-                            setShowSaveAddress(false);
-                            setAddressLabel("");
-                          }
-                        }}
-                      >
-                        {locale === "ar" ? "حفظ" : "Save"}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setShowSaveAddress(false)}
-                      >
-                        {locale === "ar" ? "إلغاء" : "Cancel"}
-                      </Button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setShowSaveAddress(true)}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                    >
-                      <BookmarkPlus className="h-4 w-4" />
-                      {locale === "ar"
-                        ? "احفظ العنوان ده للطلبات الجاية"
-                        : "Save this address for next time"}
-                    </button>
-                  )}
-                </div>
-              </section>
-
-              {/* 3. Payment — transfer to the platform, full or deposit */}
-              <section className="p-6">
-                {sectionHeader(
-                  3,
-                  ar ? "طريقة الدفع" : "Payment method",
-                  ar
-                    ? "تحويل بنكي أو إنستاباي على حساب المنصة. الطلب بيتأكد بعد ما الإدارة تراجع إيصال التحويل."
-                    : "Bank transfer or InstaPay to the platform account. Your order is confirmed once an admin verifies the receipt."
-                )}
-                <div className="space-y-2">
-                  {(
-                    [
-                      {
-                        key: "FULL" as const,
-                        label: ar ? "تحويل كامل قيمة الطلب" : "Transfer the full order value",
-                        amount: amounts.full,
-                        hint: ar
-                          ? "الطلب بيتسجّل مدفوع بالكامل أول ما الإدارة تأكد الإيصال، ومش هتدفع حاجة عند الاستلام."
-                          : "The order is marked paid in full once an admin verifies the receipt; nothing to pay on delivery.",
-                      },
-                      ...(depositEnabled
-                        ? [
-                            {
-                              key: "DEPOSIT" as const,
-                              label: ar
-                                ? `عربون ${depositPercentLabel}% والباقي عند الاستلام`
-                                : `${depositPercentLabel}% deposit, balance on delivery`,
-                              amount: amounts.deposit,
-                              hint: ar
-                                ? `هتحوّل ${formatCurrency(amounts.deposit)} دلوقتي، والباقي ${formatCurrency(amounts.balance)} بتدفعه كاش للمندوب عند الاستلام.`
-                                : `Transfer ${formatCurrency(amounts.deposit)} now and pay the remaining ${formatCurrency(amounts.balance)} in cash on delivery.`,
-                            },
-                          ]
-                        : []),
-                    ]
-                  ).map((option) => {
-                    const selected = chosenAmount === option.key;
-                    return (
-                      <button
-                        key={option.key}
-                        type="button"
-                        onClick={() => setBankTransferAmount(option.key)}
-                        aria-pressed={selected}
-                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-                          selected
-                            ? "border-primary bg-accent/40 ring-1 ring-primary"
-                            : "border-border bg-card hover:border-primary/50"
-                        }`}
-                      >
-                        <Landmark
-                          className={`mt-0.5 h-5 w-5 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold">{option.label}</span>
-                            <span className="font-semibold tabular-nums">{formatCurrency(option.amount)}</span>
-                          </div>
-                          <p className="mt-0.5 text-sm text-muted-foreground">{option.hint}</p>
-                        </div>
-                        {selected && <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" />}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {ar
-                    ? "بعد تأكيد الطلب هتلاقي بيانات حساب المنصة وزرار الدفع بإنستاباي ورفع الإيصال في صفحة الطلب."
-                    : "After you place the order, the platform account, the InstaPay button and the receipt upload are on the order page."}
-                </p>
-              </section>
+              {/* Payment — transfer to the platform, full or deposit */}
+              <PaymentSection
+                amounts={amounts}
+                depositEnabled={depositEnabled}
+                depositPercentLabel={depositPercentLabel}
+                chosenAmount={chosenAmount}
+                onChoose={setBankTransferAmount}
+              />
             </CardContent>
           </Card>
 
-          {/* Right column — sticky summary */}
-          <div className="min-w-0 space-y-4 lg:sticky lg:top-24">
-            <Card className="overflow-hidden">
-              <CardContent className="p-6">
-                <div className="flex items-baseline justify-between">
-                  <h2 className="text-base font-semibold tracking-tight">
-                    {locale === "ar" ? "ملخص الطلب" : "Order summary"}
-                  </h2>
-                  <span className="text-sm text-muted-foreground tabular-nums">
-                    {items.length}{" "}
-                    {items.length === 1
-                      ? locale === "ar"
-                        ? "منتج"
-                        : "item"
-                      : t.cart.itemsInCart}
-                  </span>
-                </div>
-
-                {/* Items */}
-                <ul className="mt-5 max-h-64 space-y-3 overflow-auto pe-1">
-                  {items.map((ci) => (
-                    <li key={ci.item.id} className="flex items-center gap-3">
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
-                        {ci.item.images?.[0] ? (
-                          <Image
-                            src={ci.item.images[0]}
-                            alt={itemName(ci) || ""}
-                            fill
-                            sizes="48px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <ProductImagePlaceholder iconClassName="h-5 w-5" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {itemName(ci)}
-                        </p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {formatCurrency(ci.price || ci.item.finalPrice || 0)} ×{" "}
-                          {ci.quantity}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">
-                        {formatCurrency(
-                          (ci.price || ci.item.finalPrice || 0) * ci.quantity
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Totals */}
-                <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
-                    <dd className="tabular-nums">{formatCurrency(subtotal)}</dd>
-                  </div>
-                  {estimatedLoyaltyDiscount > 0 && loyalty && (
-                    <div className="flex items-center justify-between">
-                      <dt
-                        className="text-success"
-                        title={t.loyalty.finalizedAtOrderNote}
-                      >
-                        {tFmt(t.loyalty.estimatedDiscount, {
-                          tier: tierName(loyalty.tier),
-                          percent: loyalty.discountPercent,
-                        })}
-                      </dt>
-                      <dd className="tabular-nums text-success">
-                        −{formatCurrency(estimatedLoyaltyDiscount)}
-                      </dd>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">
-                      {t.cart.shipping}
-                      {shippingEstimate && (
-                        <span className="ms-1 text-xs">
-                          ({locale === "ar" ? "تقديري" : "est."})
-                        </span>
-                      )}
-                    </dt>
-                    <dd className="tabular-nums">
-                      {shippingEstimate
-                        ? (shippingEstimate.minCost != null && shippingEstimate.maxCost != null ? `${formatCurrency(shippingEstimate.minCost)} – ${formatCurrency(shippingEstimate.maxCost)}` : formatCurrency(shippingEstimate.cost))
-                        : locale === "ar"
-                        ? "يُحدّد بعد اختيار المحافظة"
-                        : "After governorate"}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
-                  <span className="font-semibold">{t.cart.total}</span>
-                  <span className="text-2xl font-bold tabular-nums text-foreground">
-                    {formatCurrency(checkoutTotal)}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-baseline justify-between text-sm">
-                  <span className="text-muted-foreground">{ar ? "هتحوّل دلوقتي" : "Transfer now"}</span>
-                  <span className="font-semibold tabular-nums text-foreground">
-                    {formatCurrency(chosenAmount === "DEPOSIT" ? amounts.deposit : amounts.full)}
-                  </span>
-                </div>
-
-                {/* One footnote instead of stacked notices */}
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {locale === "ar"
-                    ? "غير شامل الضريبة. الشحن يُحسب نهائيًا بعد تجهيز الطلب."
-                    : "Excludes tax. Shipping is finalised once the order is prepared."}
-                  {estimatedLoyaltyDiscount > 0 && ` ${t.loyalty.finalizedAtOrderNote}`}
-                </p>
-
-                <Button
-                  type="submit"
-                  size="xl"
-                  variant="electric"
-                  className="mt-5 w-full"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {locale === "ar" ? "جارٍ المعالجة…" : "Processing…"}
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-4 w-4" />
-                      {locale === "ar" ? "تأكيد الطلب" : "Place order"}
-                    </>
-                  )}
-                </Button>
-
-                <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5 text-success" />
-                  {locale === "ar"
-                    ? "موردون معتمدون · بياناتك محمية"
-                    : "Verified suppliers · Your data is protected"}
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Montra Guarantee — slim row, links to the full terms */}
-            <MontraGuarantee variant="compact" />
-
-            {/* Loyalty upsell — BRONZE customers: "buy more, unlock 1%" */}
-            {loyalty?.enabled && loyalty.tier === "BRONZE" && (
-              <LoyaltyCard variant="strip" profile={loyalty} />
-            )}
-          </div>
+          {/* Summary / review — sticky on lg */}
+          <CheckoutSummary
+            items={items}
+            itemName={itemName}
+            subtotal={subtotal}
+            loyalty={loyalty}
+            tierName={tierName}
+            estimatedLoyaltyDiscount={estimatedLoyaltyDiscount}
+            shippingEstimate={shippingEstimate}
+            checkoutTotal={checkoutTotal}
+            chosenAmount={chosenAmount}
+            amounts={amounts}
+            loading={loading}
+          />
         </div>
+
+        {/* Phones: same form submit, same `loading` guard */}
+        <CheckoutMobileBar
+          total={checkoutTotal}
+          transferNow={chosenAmount === "DEPOSIT" ? amounts.deposit : amounts.full}
+          isDeposit={chosenAmount === "DEPOSIT"}
+          loading={loading}
+        />
       </form>
     </div>
   );

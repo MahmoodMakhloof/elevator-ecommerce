@@ -53,7 +53,7 @@ function CheckoutCompleteContent() {
   // Loading state while reading params
   if (!result) {
     return (
-      <div className="container px-4 py-16 sm:px-6 lg:px-8">
+      <div className="container px-4 py-10 sm:px-6 md:py-16 lg:px-8">
         <div className="mx-auto max-w-lg">
           <Skeleton className="mx-auto h-20 w-20 rounded-full" />
           <Skeleton className="mx-auto mt-6 h-9 w-64" />
@@ -69,8 +69,8 @@ function CheckoutCompleteContent() {
       icon: UserCheck,
       text:
         locale === "ar"
-          ? "نقوم بتعيين الطلب لأفضل مورد معتمد."
-          : "We assign your order to the best certified supplier.",
+          ? "فريق مونترا بيراجع طلبك ويبدأ تجهيزه."
+          : "The Montra team reviews your order and starts preparing it.",
     },
     {
       icon: Truck,
@@ -89,7 +89,7 @@ function CheckoutCompleteContent() {
   ];
 
   return (
-    <div className="container px-4 py-16 sm:px-6 lg:px-8">
+    <div className="container px-4 py-10 sm:px-6 md:py-16 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -98,11 +98,9 @@ function CheckoutCompleteContent() {
       >
         {result.success ? (
           <>
-            {/* Premium ink confirmation panel */}
-            <div className="overflow-hidden rounded-lg bg-ink text-ink-foreground shadow-md">
-              <div className="relative flex flex-col items-center px-6 py-10 text-center">
-                {/* soft radial accent */}
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--electric)/0.18),transparent_60%)]" />
+            {/* Navy confirmation panel */}
+            <div className="overflow-hidden rounded-lg bg-navy text-navy-foreground shadow-md">
+              <div className="relative flex flex-col items-center px-5 py-10 text-center md:px-6">
                 <motion.div
                   initial={{ scale: 0.85, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
@@ -114,22 +112,22 @@ function CheckoutCompleteContent() {
                 <Badge variant="success" className="relative mt-5">
                   {locale === "ar" ? "تم التأكيد" : "Confirmed"}
                 </Badge>
-                <h1 className="relative mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="relative mt-4 text-h1 text-navy-foreground">
                   {locale === "ar" ? "تم الدفع بنجاح" : "Payment successful"}
                 </h1>
-                <p className="relative mt-2 max-w-sm leading-relaxed text-ink-foreground/75">
+                <p className="relative mt-2 max-w-sm text-body leading-relaxed text-navy-foreground/75">
                   {locale === "ar"
                     ? "شكرًا لتعاملك معنا. تم تأكيد دفعتك ونعمل الآن على تجهيز طلبك."
                     : "Thank you. Your payment is confirmed and we're preparing your order."}
                 </p>
 
                 {result.paymentId && (
-                  <div className="relative mt-6 inline-flex items-center gap-2 rounded-full border border-ink-foreground/15 bg-ink-foreground/5 px-4 py-2 text-sm">
-                    <Hash className="h-3.5 w-3.5 text-ink-foreground/60" />
-                    <span className="text-ink-foreground/70">
+                  <div className="relative mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-navy-foreground/15 bg-navy-foreground/5 px-4 py-2 text-small">
+                    <Hash className="h-3.5 w-3.5 text-navy-foreground/75" />
+                    <span className="text-navy-foreground/75">
                       {locale === "ar" ? "رقم العملية" : "Payment ID"}
                     </span>
-                    <span className="font-semibold tabular-nums">
+                    <span dir="ltr" className="break-all font-semibold tabular-nums">
                       {result.paymentId}
                     </span>
                   </div>
@@ -139,8 +137,8 @@ function CheckoutCompleteContent() {
 
             {/* Next steps */}
             <Card className="mt-6 text-start">
-              <CardContent className="p-6 pt-6">
-                <h2 className="text-sm font-semibold tracking-tight">
+              <CardContent className="p-5 md:p-6">
+                <h2 className="text-h3 font-semibold text-foreground">
                   {locale === "ar" ? "الخطوات التالية" : "What happens next"}
                 </h2>
                 <ol className="mt-5 space-y-5">
@@ -153,11 +151,11 @@ function CheckoutCompleteContent() {
                         )}
                         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground [&_svg]:size-4">
                           <Icon />
-                          <span className="absolute -end-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground tabular-nums">
+                          <span className="absolute -end-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-caption font-bold text-primary-foreground tabular-nums">
                             {i + 1}
                           </span>
                         </span>
-                        <span className="pt-2.5 text-sm leading-relaxed text-muted-foreground">
+                        <span className="pt-2.5 text-small leading-relaxed text-muted-foreground">
                           {s.text}
                         </span>
                       </li>
@@ -169,7 +167,7 @@ function CheckoutCompleteContent() {
 
             {/* Loyalty motivator — this order counts toward the next tier */}
             {loyalty?.enabled && (
-              <div className="mt-6 flex items-center justify-center gap-2.5 rounded-lg bg-success-soft px-4 py-3 text-sm font-semibold text-success">
+              <div className="mt-6 flex items-center justify-center gap-2.5 rounded-md bg-success-soft px-4 py-3 text-small font-semibold text-success">
                 <TrendingUp className="h-4 w-4 shrink-0 rtl:-scale-x-100" />
                 {t.loyalty.completeMotivator}
               </div>
@@ -196,27 +194,27 @@ function CheckoutCompleteContent() {
         ) : (
           <>
             {/* Failure panel */}
-            <div className="overflow-hidden rounded-lg border border-border bg-card text-center shadow-sm">
-              <div className="flex flex-col items-center px-6 py-10">
+            <Card className="overflow-hidden text-center">
+              <div className="flex flex-col items-center px-5 py-10 md:px-6">
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-destructive-soft ring-8 ring-destructive/5">
                   <XCircle className="h-10 w-10 text-destructive" />
                 </div>
                 <Badge variant="destructive" className="mt-5">
                   {locale === "ar" ? "غير مكتمل" : "Not completed"}
                 </Badge>
-                <h1 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="mt-4 text-h1 text-foreground">
                   {locale === "ar"
                     ? "تعذّر تأكيد الدفع"
                     : "Payment not confirmed"}
                 </h1>
-                <p className="mt-2 max-w-sm leading-relaxed text-muted-foreground">
+                <p className="mt-2 max-w-sm text-body leading-relaxed text-muted-foreground">
                   {result.message ||
                     (locale === "ar"
                       ? "لم نتمكن من تأكيد دفعتك. لم يتم خصم أي مبلغ — يمكنك المحاولة مرة أخرى."
                       : "We couldn't confirm your payment. Nothing was charged — you can try again.")}
                 </p>
               </div>
-            </div>
+            </Card>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Button size="lg" variant="electric" asChild>
@@ -231,12 +229,12 @@ function CheckoutCompleteContent() {
               </Button>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-small text-muted-foreground">
               <Headphones className="h-4 w-4" />
               <span>{locale === "ar" ? "تحتاج مساعدة؟" : "Need help?"}</span>
               <Link
                 href="/support"
-                className="font-semibold text-primary hover:underline"
+                className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"
               >
                 {t.nav.support}
               </Link>
@@ -252,7 +250,7 @@ export default function CheckoutCompletePage() {
   return (
     <Suspense
       fallback={
-        <div className="container px-4 py-16 sm:px-6 lg:px-8">
+        <div className="container px-4 py-10 sm:px-6 md:py-16 lg:px-8">
           <div className="mx-auto max-w-lg">
             <Skeleton className="mx-auto h-20 w-20 rounded-full" />
             <Skeleton className="mx-auto mt-6 h-9 w-64" />
