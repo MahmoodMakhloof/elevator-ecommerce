@@ -14,7 +14,7 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { WalletTopUpCard } from "@/components/wallet/WalletTopUpCard";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { formatCreditAmount, formatCurrency, formatDate, cn } from "@/lib/utils";
 
 interface WalletData {
   balance: number;
@@ -239,8 +239,9 @@ export default function WalletPage() {
                           )}
                           dir="ltr"
                         >
-                          {isCredit ? "+" : ""}
-                          {formatCurrency(tx.amount)}
+                          {isCredit
+                            ? formatCreditAmount(tx.amount, locale)
+                            : formatCurrency(tx.amount, locale)}
                         </p>
                         <p className="text-xs text-muted-foreground" dir="ltr">
                           {formatCurrency(tx.balanceAfter)}

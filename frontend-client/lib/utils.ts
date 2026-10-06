@@ -63,6 +63,26 @@ export function formatCurrency(
   }).format(toNumber(amount));
 }
 
+/**
+ * A credit shown with its plus sign: "؜+٥٠٠ ج.م." in Arabic, "+EGP 500" in
+ * English. The sign comes from Intl inside the formatted string (with the
+ * Arabic letter mark it needs), so it stays next to the number in both RTL
+ * and LTR instead of landing on the far side of "ج.م.".
+ */
+export function formatCreditAmount(
+  amount: number | string | null | undefined,
+  locale: AppLocale = activeLocale,
+  currency = "EGP"
+) {
+  return new Intl.NumberFormat(INTL_LOCALE[locale] ?? INTL_LOCALE.ar, {
+    style: "currency",
+    currency: currency || "EGP",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+    signDisplay: "always",
+  }).format(Math.abs(toNumber(amount)));
+}
+
 /** Replace {placeholders} in a translation template: tFmt("Hi {name}", { name: "Ali" }) */
 export function tFmt(
   template: string,
