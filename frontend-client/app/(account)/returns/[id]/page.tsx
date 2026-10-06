@@ -232,8 +232,11 @@ export default function ReturnDetailsPage() {
             </Link>
           }
           title={
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+            <span className="flex items-center gap-3">
+              <span
+                aria-hidden
+                className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground"
+              >
                 {isExchange ? (
                   <Repeat className="size-5" />
                 ) : (
@@ -244,11 +247,11 @@ export default function ReturnDetailsPage() {
                 {locale === "ar" ? "مرتجع" : "Return"}{" "}
                 <span className="tabular-nums">#{returnRequest.returnNumber}</span>
               </span>
-              <StatusBadge
-                status={displayStatus}
-                label={statusLabel(displayStatus, locale)}
-                className="align-middle"
-              />
+            </span>
+          }
+          meta={
+            <>
+              <StatusBadge status={displayStatus} label={statusLabel(displayStatus, locale)} />
               {isSplit && (
                 <Badge variant="secondary">
                   <Boxes className="size-3" />
@@ -256,7 +259,7 @@ export default function ReturnDetailsPage() {
                   {locale === "ar" ? "طلب فرعي" : "sub-requests"}
                 </Badge>
               )}
-            </span>
+            </>
           }
           description={
             <span className="text-small">

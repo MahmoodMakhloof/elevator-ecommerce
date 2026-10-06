@@ -279,20 +279,14 @@ export default function OrderDetailsPage() {
             </Link>
           }
           title={
-            <span className="flex flex-wrap items-center gap-3">
-              <span>
-                {isAr ? "طلب" : "Order"}{" "}
-                <span dir="ltr" className="tabular-nums">
-                  #{orderRef}
-                </span>
+            <>
+              {isAr ? "طلب" : "Order"}{" "}
+              <span dir="ltr" className="tabular-nums">
+                #{orderRef}
               </span>
-              <StatusBadge
-                status={order.status}
-                label={orderStatusLabel(order.status)}
-                className="align-middle"
-              />
-            </span>
+            </>
           }
+          meta={<StatusBadge status={order.status} label={orderStatusLabel(order.status)} />}
           description={
             <span className="flex flex-wrap gap-x-5 gap-y-1 text-small">
               <span>

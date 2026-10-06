@@ -9,6 +9,11 @@ export interface PageHeaderProps
   title: React.ReactNode;
   /** Already-translated supporting description. */
   description?: React.ReactNode;
+  /**
+   * Optional status line (badges, chips) rendered under the title. Keep badges
+   * here, not in `title`, so the h1's accessible name is only the title text.
+   */
+  meta?: React.ReactNode;
   /** Optional breadcrumb node, rendered above the title. */
   breadcrumb?: React.ReactNode;
   /** Optional actions (e.g. Buttons), end-aligned on wide screens. */
@@ -18,7 +23,7 @@ export interface PageHeaderProps
 }
 
 const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
-  ({ title, description, breadcrumb, actions, size = "page", className, ...props }, ref) => {
+  ({ title, description, meta, breadcrumb, actions, size = "page", className, ...props }, ref) => {
     return (
       <div
         ref={ref}
@@ -31,6 +36,7 @@ const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
             <h1 className={size === "detail" ? "text-h2 text-foreground" : "text-h1 text-foreground"}>
               {title}
             </h1>
+            {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
             {description ? (
               <p className="text-body text-muted-foreground max-w-2xl">
                 {description}

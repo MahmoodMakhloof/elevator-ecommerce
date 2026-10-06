@@ -210,24 +210,18 @@ export default function ProjectOrderDetailsPage() {
           </Link>
         }
         title={
-          <span className="flex flex-wrap items-center gap-3">
-            <span>
-              {isMultiple ? (
-                `${t.projectDetails.projectOrder?.titleMultiple || "Project Orders"} (${orders.length})`
-              ) : (
-                <span dir="ltr" className="tabular-nums">
-                  {order.orderNumber}
-                </span>
-              )}
+          isMultiple ? (
+            `${t.projectDetails.projectOrder?.titleMultiple || "Project Orders"} (${orders.length})`
+          ) : (
+            <span dir="ltr" className="tabular-nums">
+              {order.orderNumber}
             </span>
-            {!isMultiple && (
-              <StatusBadge
-                status={order.status}
-                label={orderStatusLabel(order.status, locale)}
-                className="align-middle"
-              />
-            )}
-          </span>
+          )
+        }
+        meta={
+          !isMultiple ? (
+            <StatusBadge status={order.status} label={orderStatusLabel(order.status, locale)} />
+          ) : undefined
         }
         description={
           <span className="inline-flex items-center gap-1.5 text-small">
