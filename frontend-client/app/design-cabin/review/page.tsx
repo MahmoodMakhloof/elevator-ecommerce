@@ -175,6 +175,20 @@ function ReviewCabin() {
     </>
   );
 
+  // Phone sticky bar only: the same states as `submitLabel`, shorter words.
+  const stickyLabel = submitting ? (
+    submitLabel
+  ) : (
+    <>
+      <CheckCircle2 className="size-4" />
+      {blocked
+        ? L("عدّل التصميم", "Fix design")
+        : user
+          ? L("أكّد الطلب", "Place the order")
+          : L("سجّل دخولك", "Log in")}
+    </>
+  );
+
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
       <PageHeader
@@ -346,19 +360,24 @@ function ReviewCabin() {
 
       {summary && quote && (
         <StickyActionBar>
-          <div className="flex min-w-0 flex-col justify-center">
-            <span className="truncate text-caption text-muted-foreground">{L("سعرك", "Your price")}</span>
-            <span className="truncate text-h3 font-bold tabular-nums text-foreground">
+          {/* The price never truncates: no min-w-0, so the column keeps its
+              content width (min-width:auto) against the bar's flex-1. */}
+          <div className="flex shrink-0 flex-col justify-center">
+            <span className="whitespace-nowrap text-caption text-muted-foreground">{L("سعرك", "Your price")}</span>
+            <span className="whitespace-nowrap text-h3 font-bold tabular-nums text-foreground">
               {formatCurrency(quote.total, locale, quote.currency)}
             </span>
           </div>
+          {/* Same handler and guard as the md+ button; shorter labels so the
+              price keeps its room, and the label may wrap rather than clip. */}
           <Button
             size="touch"
             variant="electric"
+            className="h-auto min-h-11 whitespace-normal py-2 text-center leading-tight"
             disabled={submitting || blocked}
             onClick={handleSubmit}
           >
-            {submitLabel}
+            {stickyLabel}
           </Button>
         </StickyActionBar>
       )}

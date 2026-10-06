@@ -326,7 +326,7 @@ export function StepElevator({
           {photos.map((url) => (
             <div key={url} className="group relative size-20 overflow-hidden rounded-md border border-border">
               <img src={url} alt="" className="size-full object-cover" />
-              {/* 32px visual, 48px hit area via the ::before extension. */}
+              {/* 32px visual; ::before extends the hit area, which the tile's overflow-hidden clips to an effective 44×44 at the corner. */}
               <button
                 type="button"
                 onClick={() => removePhoto(url)}

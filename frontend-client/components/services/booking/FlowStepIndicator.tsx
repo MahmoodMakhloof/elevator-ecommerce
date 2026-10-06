@@ -60,7 +60,7 @@ export function FlowStepIndicator({
                 </span>
                 <span
                   className={cn(
-                    "hidden truncate text-small md:inline",
+                    "sr-only text-small leading-snug md:not-sr-only",
                     state === "upcoming" ? "text-muted-foreground" : "font-medium text-foreground",
                   )}
                 >
