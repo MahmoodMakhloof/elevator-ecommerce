@@ -17,3 +17,6 @@ catalog-data/raw/
 
 # macOS Finder metadata
 .DS_Store
+
+# Generated media candidates (owner picks before anything is committed)
+frontend-client/public/media/_candidates/
