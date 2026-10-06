@@ -9,8 +9,8 @@ const block = (sel: string) => {
 }
 
 describe('design tokens', () => {
-  it('primary is the logo blue darkened for AA (hsl 209 92% 44%, white text 4.69:1)', () => {
-    expect(block(':root')).toMatch(/--primary:\s*209 92% 44%;/)
+  it('primary is the logo blue darkened for AA (hsl 209 92% 43%: 4.59:1 on background, white text 4.87:1)', () => {
+    expect(block(':root')).toMatch(/--primary:\s*209 92% 43%;/)
     expect(block(':root')).toMatch(/--primary-hover:\s*211 88% 36%;/)
   })
   it('logo keeps the exact brand duotone in both themes', () => {

@@ -21,7 +21,7 @@ export function BottomSheet({ open, onOpenChange, title, children, footer, close
         >
           <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-border-strong md:hidden" aria-hidden />
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <DialogPrimitive.Title className="text-h3">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="min-w-0 text-h3">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close className="inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:bg-muted" aria-label={closeLabel}><X className="h-5 w-5" /></DialogPrimitive.Close>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>

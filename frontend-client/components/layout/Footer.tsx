@@ -190,9 +190,13 @@ export function Footer({ showProjectsGallery = false, reviewSummary }: FooterPro
       <div className="border-t border-navy-foreground/10">
         <div className="container mx-auto flex flex-col items-center justify-between gap-2 px-4 py-5 text-caption text-navy-foreground/60 sm:flex-row sm:px-6 lg:px-8">
           <p>
-            © {new Date().getFullYear()} Montra Marketplace. {t.footer.allRightsReserved}
+            © {new Date().getFullYear()} {ar ? "مونترا" : "Montra"}. {t.footer.allRightsReserved}
           </p>
-          <p className="font-medium">{t.brand.shortTagline}</p>
+          <p className="font-medium">
+            {ar
+              ? "شركة مصاعد متكاملة: تركيب وصيانة وقطع غيار"
+              : "A complete elevator company: installation, maintenance and spare parts"}
+          </p>
         </div>
       </div>
     </footer>

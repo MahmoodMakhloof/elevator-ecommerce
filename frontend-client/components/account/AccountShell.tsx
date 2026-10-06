@@ -26,6 +26,7 @@ import {
   type AccountIconKey,
 } from "@/lib/navigation/account-nav";
 import { pick } from "@/lib/navigation/site-nav";
+import { InsideAccountShell } from "@/components/layout/PageContainer";
 
 export const ACCOUNT_ICONS: Record<AccountIconKey, LucideIcon> = {
   overview: LayoutDashboard,
@@ -46,13 +47,16 @@ export const ACCOUNT_ICONS: Record<AccountIconKey, LucideIcon> = {
  * new ticket, invoice/print) get the page bare — the shell never redirects;
  * each page keeps its own auth gate.
  *
- * Pages still wrap themselves in a padded `.container`; inside the shell that
- * padding is neutralised so the content column isn't double-inset.
+ * The shell owns the padded container. It tells `PageContainer` (via the
+ * `InsideAccountShell` context) when the chrome is on, so pages don't add a
+ * second container and the content column isn't double-inset.
  *
  * `children` always sits at the same position in the tree; only the chrome
  * (sidebar, back link, tabs) and the wrappers' classes toggle. Auth resolves
  * after hydration, so returning bare `children` first and a wrapped tree later
  * would unmount and remount the whole page (lost state, refetch, layout jump).
+ * For the same reason the context provider is always rendered; only its value
+ * follows `show`.
  * While the shell is off the wrappers are `display: contents`, so the page
  * lays out exactly as if it were rendered bare.
  */
@@ -97,7 +101,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
             </ul>
           </nav>
         ) : null}
-        <div className={show ? "min-w-0 [&_.container]:px-0 [&_.container]:py-0" : "contents"}>
+        <div className={show ? "min-w-0" : "contents"}>
           {show && !isOverview ? (
             <Link
               href="/account"
@@ -130,7 +134,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           ) : null}
-          {children}
+          <InsideAccountShell.Provider value={show}>{children}</InsideAccountShell.Provider>
         </div>
       </div>
     </div>

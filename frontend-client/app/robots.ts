@@ -18,7 +18,13 @@ export default function robots(): MetadataRoute.Robots {
         '/invoice',
         '/favorites',
         '/rewards',
-        '/projects',
+        // Not a bare '/projects': robots rules are prefix matches, so that would
+        // also block the public '/projects-gallery'. '$' anchors the end of the
+        // URL (RFC 9309, Google, Bing), and '/projects/' covers the account
+        // detail pages. A crawler that ignores '$' only loses the block on the
+        // bare list page (itself behind login) — never the gallery.
+        '/projects$',
+        '/projects/',
         '/project-orders',
         '/cabin-orders',
         '/login',

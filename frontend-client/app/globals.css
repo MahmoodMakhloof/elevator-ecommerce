@@ -27,10 +27,11 @@
   --popover: 0 0% 100%;
   --popover-foreground: 222 45% 10%;
 
-  /* Brand Primary — the logo blue darkened 3 points of lightness (#0974D7)
-     so white button text clears WCAG AA (4.69:1). The logo keeps the exact
-     brand blue through --logo-wing below. */
-  --primary: 209 92% 44%;
+  /* Brand Primary — the logo blue darkened to 43% lightness (#0971D3) so it
+     clears WCAG AA both as text on --background #F7F8FC (4.59:1) and with
+     white button text (4.87:1). The logo keeps the exact brand blue through
+     --logo-wing below. */
+  --primary: 209 92% 43%;
   --primary-hover: 211 88% 36%;    /* #0B59AD */
   --primary-foreground: 0 0% 100%;
 
