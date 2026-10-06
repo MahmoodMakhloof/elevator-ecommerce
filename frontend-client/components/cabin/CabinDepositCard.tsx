@@ -227,8 +227,8 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
             <>
               <BankDetailsRows
                 rows={[
-                  { label: t.cabinDeposit.bankName, value: paymentDetails.bankName },
-                  { label: t.cabinDeposit.accountName, value: paymentDetails.accountName },
+                  { label: t.cabinDeposit.bankName, value: paymentDetails.bankName, code: false },
+                  { label: t.cabinDeposit.accountName, value: paymentDetails.accountName, code: false },
                   { label: t.cabinDeposit.accountNumber, value: paymentDetails.accountNumber },
                   { label: t.cabinDeposit.iban, value: paymentDetails.iban },
                   { label: t.cabinDeposit.instapay, value: paymentDetails.instapay },
