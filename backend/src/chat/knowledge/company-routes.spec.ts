@@ -31,6 +31,22 @@ const FACTS: CompanyFacts = {
   shippingRanges: { SMALL: [100, 200], MEDIUM: [500, 1000], LARGE: [1500, 3000], VERY_LARGE: [3500, 5000] },
 };
 
+const PAGE_FILES = ['page.tsx', 'page.ts', 'page.jsx', 'page.js'];
+
+/**
+ * Whether a URL path has a page. Next.js route groups such as `(account)`
+ * are folders that don't appear in the URL, so /orders may live at
+ * app/(account)/orders/page.tsx.
+ */
+function pageExists(dir: string, segments: string[]): boolean {
+  if (!fs.existsSync(dir)) return false;
+  if (segments.length === 0 && PAGE_FILES.some((f) => fs.existsSync(path.join(dir, f)))) return true;
+  if (segments.length > 0 && pageExists(path.join(dir, segments[0]), segments.slice(1))) return true;
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .some((d) => d.isDirectory() && /^\(.+\)$/.test(d.name) && pageExists(path.join(dir, d.name), segments));
+}
+
 /** "https://montralift.com/services/book)." → "/services/book". */
 function linkedRoutes(text: string): string[] {
   const out = new Set<string>();
@@ -53,9 +69,13 @@ describe('routes the bot links', () => {
   });
 
   it.each(routes.map((r) => [r]))('%s exists under frontend-client/app', (route) => {
-    const dir = path.join(APP_DIR, ...route.split('/').filter(Boolean));
-    const page = ['page.tsx', 'page.ts', 'page.jsx', 'page.js'].some((f) => fs.existsSync(path.join(dir, f)));
+    const page = pageExists(APP_DIR, route.split('/').filter(Boolean));
     expect({ route, page }).toEqual({ route, page: true });
+  });
+
+  it('finds pages inside Next.js route groups like app/(account)/', () => {
+    expect(pageExists(APP_DIR, ['orders'])).toBe(true);
+    expect(pageExists(APP_DIR, ['no-such-page-anywhere'])).toBe(false);
   });
 
   it('never links the retired cabin designer', () => {
