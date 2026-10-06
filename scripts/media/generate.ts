@@ -5,6 +5,9 @@
  *   npx tsx scripts/media/generate.ts [--only id,id] [--n 2]   generate still candidates
  *   npx tsx scripts/media/generate.ts --video                  generate the hero video + encodes
  *   npx tsx scripts/media/generate.ts --pick id=n,id=n         convert chosen candidates to webp
+ *   npx tsx scripts/media/generate.ts --placeholder id=other-n  stand-in from another shot's candidate
+ *
+ * --pick and --placeholder only convert local files and need no API key.
  *
  * Needs OPENAI_API_KEY in the environment (load it only into this command's env;
  * never commit it). Optional: MEDIA_IMAGE_MODEL (default gpt-image-1),
@@ -221,11 +224,37 @@ async function pick(spec: string) {
   }
 }
 
+/**
+ * `--placeholder target=source-n,...` fills a shot that has no candidate of its own with an
+ * unpicked candidate of another shot (same style), centre-cropped to the TARGET shot's aspect.
+ * Same encode as --pick. Record every placeholder in public/media/CREDITS.md.
+ */
+async function placeholder(spec: string) {
+  const sharp = createRequire(path.join(ROOT, 'frontend-client/package.json'))('sharp') as typeof import('sharp')
+  for (const pair of spec.split(',').filter(Boolean)) {
+    const [id, source] = pair.split('=')
+    const shot = SHOTS.find((s) => s.id === id)
+    if (!shot || !source) throw new Error(`Bad placeholder "${pair}" (expected id=source-n)`)
+    const src = path.join(CANDIDATES, `${source}.png`)
+    if (!existsSync(src)) throw new Error(`Missing candidate ${src}`)
+    const { width = 0, height = 0 } = await sharp(src).metadata()
+    const [aw, ah] = shot.aspect.split(':').map(Number)
+    const w = Math.min(width, Math.round((height * aw) / ah))
+    const h = Math.min(height, Math.round((width * ah) / aw))
+    const cropped = await sharp(src).resize({ width: w, height: h, fit: 'cover', position: 'centre' }).toBuffer()
+    const out = path.join(PUBLIC_MEDIA, `${id}.webp`)
+    await sharp(cropped).resize({ width: 2400, withoutEnlargement: true }).webp({ quality: 82 }).toFile(out)
+    console.log(`  ✓ ${path.relative(ROOT, out)} ← ${source} (${w}x${h}, ${shot.aspect})`)
+  }
+}
+
 // ---------------------------------------------------------------- main
 
 async function main() {
   const pickSpec = arg('pick')
   if (pickSpec) return pick(pickSpec)
+  const placeholderSpec = arg('placeholder')
+  if (placeholderSpec) return placeholder(placeholderSpec)
   if (process.argv.includes('--encode-only')) return encodeHero()
   if (process.argv.includes('--video')) return generateVideo()
   const only = arg('only')
