@@ -38,8 +38,8 @@ export function WarrantyContent() {
       icon: BadgeCheck,
       title: L("ضمان الأصالة", "Authenticity guarantee"),
       description: L(
-        "كل القطع المعروضة على المنصّة بتيجي من موردين معتمدين تم فحصهم والتحقق منهم. لو وصلتك قطعة غير أصلية أو مختلفة عن الوصف، بنرجّع لك فلوسك بالكامل.",
-        "Every part listed on the platform comes from certified suppliers who have been vetted and verified. If you receive a non-genuine part or one different from its description, you get a full refund."
+        "مونترا بتختار وتعتمد مصدر كل قطعة بتبيعها. لو وصلتك قطعة غير أصلية أو مختلفة عن الوصف، بنرجّع لك فلوسك بالكامل.",
+        "Montra selects and approves the source of every part it sells. If you receive a non-genuine part or one different from its description, you get a full refund."
       ),
     },
     {
@@ -62,16 +62,16 @@ export function WarrantyContent() {
       icon: Handshake,
       title: L("وساطة المنصّة في النزاعات", "Platform-mediated disputes"),
       description: L(
-        "في أي خلاف مع المورد — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي اللي بتتدخل وتحلّ الموضوع نيابة عنك. مش محتاج تتعامل مع المورّد مباشرة أبداً.",
-        "In any disagreement with a supplier — delays, missing parts, quality issues — Montra steps in and resolves it on your behalf. You never have to deal with the supplier directly."
+        "في أي مشكلة في طلبك — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي اللي بتتدخل وتحلّ الموضوع نيابة عنك. إنت بتتعامل مع مونترا بس.",
+        "If anything goes wrong with your order — delays, missing parts, quality issues — Montra steps in and resolves it on your behalf. You only ever deal with Montra."
       ),
     },
   ];
 
   const notCovered = [
     L(
-      "أي صفقة بتتم خارج المنصّة — لو اشتريت من المورد مباشرة (تليفون، واتساب، زيارة) بتفقد كل الحماية والضمانات نهائياً.",
-      "Any deal made off-platform — if you buy directly from the supplier (phone, WhatsApp, in person) you lose all protection and guarantees entirely."
+      "أي صفقة بتتم بره مونترا — لو اشتريت من أي طرف تاني مباشرة (تليفون، واتساب، زيارة) بتفقد كل الحماية والضمانات نهائياً.",
+      "Any deal made outside Montra — if you buy directly from anyone else (phone, WhatsApp, in person) you lose all protection and guarantees entirely."
     ),
     L(
       "التلف الناتج عن سوء التركيب أو الاستخدام الخاطئ بعد الاستلام.",
@@ -108,8 +108,8 @@ export function WarrantyContent() {
       icon: Handshake,
       title: L("مونترا تتولى الباقي", "Montra handles the rest"),
       description: L(
-        "فريقنا بيراجع الطلب، يتواصل مع المورد نيابة عنك، ويرجّع لك فلوسك أو يستبدل القطعة.",
-        "Our team reviews the request, deals with the supplier on your behalf, and refunds you or replaces the part."
+        "فريقنا بيراجع الطلب ويتابعه نيابة عنك لحد ما يرجّع لك فلوسك أو يستبدل القطعة.",
+        "Our team reviews the request and follows it through on your behalf until you're refunded or the part is replaced."
       ),
     },
   ];
@@ -130,8 +130,8 @@ export function WarrantyContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة في أي نزاع — من غير ما تتعامل مع المورّد مباشرة.",
-                "Every order placed through Montra is fully protected: 14-day returns and exchanges, authenticity guarantee, and full mediation in any dispute — without ever dealing with the supplier directly."
+                "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة من مونترا في أي مشكلة في طلبك.",
+                "Every order placed through Montra is fully protected: 14-day returns and exchanges, an authenticity guarantee, and Montra mediates any problem with your order."
               )}
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
@@ -249,8 +249,8 @@ export function WarrantyContent() {
                 "How to open a return or dispute"
               )}
               description={L(
-                "ثلاث خطوات بسيطة — ومونترا بتتولى التواصل مع المورد بالكامل.",
-                "Three simple steps — Montra handles all communication with the supplier."
+                "ثلاث خطوات بسيطة — ومونترا بتتولّى الباقي بالكامل.",
+                "Three simple steps — Montra handles everything else."
               )}
             />
           </motion.div>

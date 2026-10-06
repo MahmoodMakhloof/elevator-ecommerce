@@ -60,7 +60,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
     {
       icon: Cog,
       title: L("قيد التجهيز", "Processing"),
-      sub: L("المورد يجهّز طلبك", "Supplier prepares your items"),
+      sub: L("بنجهّز طلبك", "We prepare your order"),
     },
     {
       icon: Truck,
@@ -84,8 +84,8 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
           eyebrow={L("بعد ما تطلب", "After You Order")}
           title={L("الدفع والتتبّع حتى التوصيل", "Payment & tracking, all the way to your door")}
           description={L(
-            "بمجرد تأكيد طلبك، تدفع بأمان وتتابع كل خطوة حتى الاستلام — وإذا احتجت إرجاعاً أو استبدالاً نتولّى الأمر مع المورد.",
-            "Once your order is placed you pay securely and follow every step to delivery — and if you need a return or exchange, we handle it with the supplier."
+            "بمجرد تأكيد طلبك، تدفع بأمان وتتابع كل خطوة حتى الاستلام — وإذا احتجت إرجاعاً أو استبدالاً إحنا بنتابعه لحد ما يتحل.",
+            "Once your order is placed you pay securely and follow every step to delivery — and if you need a return or exchange, we follow it through until it's resolved."
           )}
         />
       </motion.div>
@@ -150,8 +150,8 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
               </h4>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 {L(
-                  "في حالة وجود مشكلة بالقطعة، تقدر تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، ونتابعها مع المورد نيابة عنك.",
-                  "If something's wrong with a part, request a return or exchange from your orders within the return window — we follow it up with the supplier on your behalf."
+                  "في حالة وجود مشكلة بالقطعة، تقدر تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، وإحنا بنتابعها نيابة عنك لحد ما تتحل.",
+                  "If something's wrong with a part, request a return or exchange from your orders within the return window — we follow it through on your behalf until it's resolved."
                 )}
               </p>
             </div>

@@ -46,8 +46,8 @@ export default function NewProjectPage() {
             }
             title={L("إنشاء مشروع تركيب", "Create installation project")}
             description={L(
-              "املأ مواصفات مشروعك ودع الموردين المعتمدين يتنافسون على توريده.",
-              "Fill in your project specs and let verified suppliers compete to supply it."
+              "املأ مواصفات مشروعك وفريق مونترا يجهّز لك عرض سعر واحد شامل لتوريده.",
+              "Fill in your project specs and the Montra team prepares one all-inclusive quotation to supply it."
             )}
           />
 

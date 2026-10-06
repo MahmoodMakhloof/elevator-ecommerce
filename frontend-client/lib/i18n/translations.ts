@@ -77,9 +77,9 @@ export const translations = {
     home: {
       hero: {
         badge: 'الطريقة الذكية',
-        title: 'أنشئ مشروع واحصل على عروض أسعار',
+        title: 'أنشئ مشروع واحصل على عرض سعر',
         titleHighlight: 'بالطريقة الذكية',
-        description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! الموردين يقدموا عروضهم، وأنت تختار الأفضل. توفر وقت ومجهود وتحصل على أفضل الأسعار',
+        description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! وفريق مونترا يجهّز لك عرض سعر واحد شامل. توفر وقت ومجهود وتحصل على أفضل الأسعار',
         createProjectBtn: 'أنشئ مشروع',
         browseItemsBtn: 'تصفح المنتجات',
       },
@@ -237,7 +237,7 @@ export const translations = {
       status: {
         draft: 'مسودة',
         pending: 'قيد المراجعة',
-        quoted: 'تم تقديم عروض',
+        quoted: 'تم تقديم عرض السعر',
         accepted: 'تم القبول',
         ordered: 'تم الطلب',
         inProgress: 'قيد التنفيذ',
@@ -300,7 +300,7 @@ export const translations = {
         unconfirmSuccess: 'تم إلغاء التأكيد. يمكنك الآن تعديل المواد.',
         confirmError: 'فشل تأكيد قائمة المواد',
         unconfirmError: 'فشل إلغاء تأكيد قائمة المواد',
-        confirmWarning: 'يرجى تأكيد قائمة المواد قبل إنشاء العروض. سيتم تضمين الموردين الذين لديهم جميع المواد المطلوبة فقط.',
+        confirmWarning: 'يرجى تأكيد قائمة المواد علشان فريق مونترا يجهّز لك عرض السعر.',
         confirmedMessage: 'تم تأكيد قائمة المواد الخاصة بك مع {count} مادة. فريق مونترا يجهّز لك الآن عرض سعر واحداً شاملاً.',
         notConfirmedTitle: 'قائمة المواد غير مؤكدة',
         notConfirmedMessage: 'يرجى تأكيد قائمة المواد قبل إنشاء العروض',
@@ -435,7 +435,7 @@ export const translations = {
 
       bomLocked: {
         title: 'قائمة المواد مقفلة',
-        message: 'قائمة المواد مقفلة لأنه تم قبول عرض. لا يمكنك تعديل قائمة المواد أو إنشاء عروض جديدة.',
+        message: 'قائمة المواد مقفلة لأنك وافقت على عرض السعر. لا يمكنك تعديل قائمة المواد أو طلب عرض سعر جديد.',
       },
 
       quote: {
@@ -514,7 +514,7 @@ export const translations = {
       // Price revalidation (the cart snapshots prices at add time)
       priceChangedTitle: 'تغيّر سعر بعض المنتجات في سلتك',
       priceChangedDescription:
-        'تم تحديث السعر من المورّد بعد إضافة المنتج. السلة دلوقتي بتعرض السعر الحالي اللي هيتحسب عليه الطلب.',
+        'تم تحديث سعر المنتج بعد ما أضفته. السلة دلوقتي بتعرض السعر الحالي اللي هيتحسب عليه الطلب.',
       priceChangedDismiss: 'تمام، فهمت',
       priceChangedCheckout: 'تغيّرت الأسعار قبل التأكيد — راجع الإجمالي الجديد ثم أكّد الطلب مرة أخرى',
       priceWas: 'كان {price}',
@@ -752,25 +752,25 @@ export const translations = {
       onPlatformOnly: 'الضمان ساري على الطلبات اللي بتتم من خلال المنصّة بس.',
       returnsTitle: 'إرجاع واستبدال خلال ١٤ يوم',
       returnsDescription: 'لو القطعة وصلت معيوبة أو مش مطابقة للوصف، تقدر ترجعها أو تستبدلها خلال ١٤ يوم من الاستلام.',
-      authenticityTitle: 'ضمان الأصالة من موردين معتمدين',
-      authenticityDescription: 'كل القطع بتيجي من موردين تم فحصهم واعتمادهم — جودة موثّقة ومضمونة.',
+      authenticityTitle: 'ضمان الأصالة من مونترا',
+      authenticityDescription: 'مونترا بتختار وتعتمد مصدر كل قطعة — جودة موثّقة ومضمونة.',
       mediationTitle: 'مونترا وسيطك في أي نزاع',
-      mediationDescription: 'مونترا وسيطك في أي نزاع — من غير ما تتعامل مع المورّد مباشرة.',
+      mediationDescription: 'مونترا وسيطك في أي مشكلة في طلبك — إنت بتتعامل مع مونترا بس.',
       learnMore: 'اعرف تفاصيل ضمان مونترا',
       compactReturns: 'إرجاع خلال ١٤ يوم',
       compactAuthenticity: 'ضمان الأصالة',
       compactMediation: 'وساطة في النزاعات',
       // Product-page trust block — only what /warranty already commits to.
       productReturnsSub: 'لو معيوبة أو مش مطابقة للوصف، أو مقاسها مش مناسب وهي لسه بغلافها. القطع اللي اتركّبت مستثناة إلا لو فيها عيب مصنعي.',
-      productAuthenticityTitle: 'أصلية من موردين معتمدين',
+      productAuthenticityTitle: 'أصلية ومعتمدة من مونترا',
       productAuthenticitySub: 'لو وصلتك قطعة غير أصلية أو مختلفة عن الوصف، فلوسك بترجع لك كاملة.',
-      productMediationSub: 'مش هتتعامل مع المورّد مباشرة — مونترا بتحلّ أي مشكلة نيابة عنك.',
+      productMediationSub: 'إنت بتتعامل مع مونترا بس — ومونترا بتحلّ أي مشكلة نيابة عنك.',
       details: 'تفاصيل الضمان',
     },
     productDelivery: {
       title: 'التوصيل والشحن',
       coverage: 'بنوصّل لـ {count}',
-      shipsIn: 'المورد بيجهّز الطلب خلال {days}',
+      shipsIn: 'الطلب بيتجهّز خلال {days}',
       shippingCost: 'مصاريف الشحن بتتحدد لما الطلب يتشحن، حسب حجم الشحنة والمسافة لمحافظتك. هيوصلك إشعار بالمبلغ وفاتورة شحن منفصلة تدفعها للمندوب عند الاستلام.',
     },
 
@@ -823,7 +823,7 @@ export const translations = {
       // Option 1: Regular Shopping
       option1: {
         title: 'تصفح واطلب مباشرة',
-        description: 'تقدر تتصفح كتالوج المنتجات زي أي متجر إلكتروني عادي، تضيف اللي محتاجه في السلة، وتطلب حتى لو من أكتر من مورد في طلب واحد',
+        description: 'تقدر تتصفح كتالوج المنتجات زي أي متجر إلكتروني عادي، تضيف اللي محتاجه في السلة، وتطلب كل اللي محتاجه في طلب واحد',
         step1: 'تصفح المنتجات المتاحة',
         step2: 'أضف للسلة',
         step3: 'أكمل الطلب',
@@ -833,8 +833,8 @@ export const translations = {
       
       // Option 2: Project-Based (BOM)
       option2: {
-        title: 'أنشئ مشروع واحصل على عروض أسعار',
-        description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! الموردين يقدموا عروضهم، وأنت تختار الأفضل. توفر وقت ومجهود وتحصل على أفضل الأسعار',
+        title: 'أنشئ مشروع واحصل على عرض سعر',
+        description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! وفريق مونترا يجهّز لك عرض سعر واحد شامل. توفر وقت ومجهود وتحصل على أفضل الأسعار',
         step1: 'أدخل مواصفات المشروع',
         step2: 'نولد قائمة المواد (BOM) تلقائياً',
         step3: 'استلم عروض من موردين متعددين',
@@ -861,17 +861,17 @@ export const translations = {
       
       benefit1: {
         title: 'وفر وقتك',
-        description: 'اطلب من موردين متعددين في مكان واحد',
+        description: 'كل اللي مصعدك محتاجه في مكان واحد',
       },
       
       benefit2: {
         title: 'أفضل الأسعار',
-        description: 'قارن العروض واختر الأنسب لك',
+        description: 'سعر واحد واضح من مونترا',
       },
       
       benefit3: {
-        title: 'موردين معتمدين',
-        description: 'جميع الموردين تم فحصهم واعتمادهم',
+        title: 'مصادر معتمدة',
+        description: 'مونترا بتفحص وتعتمد مصدر كل قطعة',
       },
       
       benefit4: {
@@ -884,7 +884,7 @@ export const translations = {
       
       faq1: {
         question: 'ما الفرق بين الطرق الثلاثة؟',
-        answer: 'التسوق العادي للطلبات السريعة، المشاريع المخصصة للتركيبات الكاملة مع عروض أسعار، ومصمم الكابينة للتصميمات المخصصة بالكامل.',
+        answer: 'التسوق العادي للطلبات السريعة، المشاريع المخصصة للتركيبات الكاملة مع عرض سعر من مونترا، ومصمم الكابينة للتصميمات المخصصة بالكامل.',
       },
       
       faq2: {
@@ -893,18 +893,18 @@ export const translations = {
       },
       
       faq3: {
-        question: 'كم يستغرق الحصول على عروض الأسعار؟',
-        answer: 'في المشاريع، تبدأ عروض الموردين في الوصول عادةً خلال يوم أو يومين وتقدر تقارنها أول بأول. أما في مصمم الكابينة فالتقدير فوري.',
+        question: 'كم يستغرق الحصول على عرض السعر؟',
+        answer: 'في المشاريع، عرض سعر مونترا بيوصلك عادةً خلال يوم أو يومين. أما في مصمم الكابينة فالتقدير فوري.',
       },
       
       faq4: {
         question: 'هل يمكنني تعديل تصميم الكابينة بعد الطلب؟',
-        answer: 'يمكنك تعديل التصميم قبل تأكيد الطلب. بعد التأكيد، يمكنك التواصل مع المورد لمناقشة أي تعديلات.',
+        answer: 'يمكنك تعديل التصميم قبل تأكيد الطلب. بعد التأكيد، تواصل مع مونترا لمناقشة أي تعديلات.',
       },
       
       faq5: {
-        question: 'هل جميع الموردين معتمدون؟',
-        answer: 'نعم، جميع الموردين على منصتنا تم فحصهم واعتمادهم. نتحقق من تراخيصهم ومعايير الجودة وسجلهم.',
+        question: 'هل كل القطع من مصادر معتمدة؟',
+        answer: 'نعم، مونترا بتعتمد مصدر كل قطعة بعد ما تتحقق من التراخيص ومعايير الجودة والسجل.',
       },
       
       faq6: {
@@ -919,7 +919,7 @@ export const translations = {
 
       faq8: {
         question: 'وماذا لو وصلتني قطعة بها مشكلة؟',
-        answer: 'تقدر تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، ونتابع الأمر مع المورد نيابةً عنك.',
+        answer: 'تقدر تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، ونتابع الأمر نيابةً عنك لحد ما يتحل.',
       },
 
       readyTitle: 'هل أنت مستعد للبدء؟',
@@ -1101,9 +1101,9 @@ export const translations = {
     // Project orders list
     projectOrders: {
       title: 'طلبات المشاريع',
-      description: 'طلبات المواد الناتجة عن عروض المشاريع المقبولة.',
+      description: 'طلبات المواد الناتجة عن عروض أسعار مونترا اللي وافقت عليها.',
       empty: 'لا توجد طلبات مشاريع بعد',
-      emptyDescription: 'أنشئ مشروعًا واقبل أحد العروض لإنشاء أول طلب مشروع.',
+      emptyDescription: 'أنشئ مشروعًا ووافق على عرض سعر مونترا لإنشاء أول طلب مشروع.',
       goToProjects: 'مشاريعي',
       loadFailed: 'تعذّر تحميل طلبات المشاريع',
       errorDescription: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
@@ -1222,9 +1222,9 @@ export const translations = {
     home: {
       hero: {
         badge: 'The Smart Way',
-        title: 'Create Project and Get Quotes',
+        title: 'Create Project and Get a Quote',
         titleHighlight: 'The Smart Way',
-        description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! Suppliers submit their offers, and you choose the best. Save time and effort while getting the best prices',
+        description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! The Montra team prepares one all-inclusive quotation. Save time and effort while getting the best prices',
         createProjectBtn: 'Create Project',
         browseItemsBtn: 'Browse Products',
       },
@@ -1264,7 +1264,7 @@ export const translations = {
           description: 'No more calling multiple suppliers. Get all quotes in one place.',
         },
         verified: {
-          title: 'Verified Suppliers',
+          title: 'Verified Sources',
           description: 'All traders are pre-vetted and certified for quality assurance.',
         },
         bestPrices: {
@@ -1473,7 +1473,7 @@ export const translations = {
       // Price revalidation (the cart snapshots prices at add time)
       priceChangedTitle: 'Some prices in your cart have changed',
       priceChangedDescription:
-        'The supplier updated the price after you added the item. Your cart now shows the current price your order will be charged at.',
+        'The price was updated after you added the item. Your cart now shows the current price your order will be charged at.',
       priceChangedDismiss: 'Got it',
       priceChangedCheckout: 'Prices changed before confirming — review the new total, then place the order again',
       priceWas: 'was {price}',
@@ -1711,24 +1711,24 @@ export const translations = {
       onPlatformOnly: 'The guarantee applies only to orders placed through the platform.',
       returnsTitle: 'Returns & exchanges within 14 days',
       returnsDescription: 'If a part arrives defective or not as described, return or exchange it within 14 days of delivery.',
-      authenticityTitle: 'Authenticity guaranteed by verified suppliers',
-      authenticityDescription: 'Every part comes from vetted, certified suppliers — documented, guaranteed quality.',
+      authenticityTitle: 'Authenticity guaranteed by Montra',
+      authenticityDescription: 'Montra selects and approves the source of every part — documented, guaranteed quality.',
       mediationTitle: 'Montra mediates any dispute',
-      mediationDescription: 'Montra handles any dispute for you — you never deal with the supplier directly.',
+      mediationDescription: 'Montra mediates any problem with your order — you only ever deal with Montra.',
       learnMore: 'Learn more about the Montra Guarantee',
       compactReturns: '14-day returns',
       compactAuthenticity: 'Authenticity guarantee',
       compactMediation: 'Dispute mediation',
       productReturnsSub: 'If defective or not as described, or the wrong size while still in its packaging. Installed parts are excluded unless there is a manufacturing defect.',
-      productAuthenticityTitle: 'Genuine, from verified suppliers',
+      productAuthenticityTitle: 'Genuine, approved by Montra',
       productAuthenticitySub: 'If you receive a non-genuine part or one different from its description, you get a full refund.',
-      productMediationSub: 'You never deal with the supplier directly — Montra resolves any issue for you.',
+      productMediationSub: 'You only ever deal with Montra — and Montra resolves any issue for you.',
       details: 'Guarantee details',
     },
     productDelivery: {
       title: 'Delivery & shipping',
       coverage: 'We deliver to {count}',
-      shipsIn: 'The supplier prepares the order within {days}',
+      shipsIn: 'Your order is prepared within {days}',
       shippingCost: "Shipping is priced when your order ships, by shipment size and distance to your governorate. You'll get a notification and a separate shipping invoice, paid to the courier on delivery.",
     },
 
@@ -1781,7 +1781,7 @@ export const translations = {
       // Option 1: Regular Shopping
       option1: {
         title: 'Browse and Order Directly',
-        description: 'You can browse the product catalog like any regular online store, add what you need to cart, and order even from multiple suppliers in one order',
+        description: 'You can browse the product catalog like any regular online store, add what you need to cart, and order everything you need in one order',
         step1: 'Browse available products',
         step2: 'Add to cart',
         step3: 'Complete order',
@@ -1791,8 +1791,8 @@ export const translations = {
       
       // Option 2: Project-Based (BOM)
       option2: {
-        title: 'Create Project and Get Quotes',
-        description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! Suppliers submit their offers, and you choose the best. Save time and effort while getting the best prices',
+        title: 'Create Project and Get a Quote',
+        description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! The Montra team prepares one all-inclusive quotation. Save time and effort while getting the best prices',
         step1: 'Enter project specifications',
         step2: 'We generate BOM automatically',
         step3: 'Receive quotes from multiple suppliers',
@@ -1819,17 +1819,17 @@ export const translations = {
       
       benefit1: {
         title: 'Save Your Time',
-        description: 'Order from multiple suppliers in one place',
+        description: 'Everything your elevator needs, in one place',
       },
       
       benefit2: {
         title: 'Best Prices',
-        description: 'Compare offers and choose what suits you',
+        description: 'One clear price from Montra',
       },
       
       benefit3: {
-        title: 'Verified Suppliers',
-        description: 'All suppliers are vetted and certified',
+        title: 'Verified Sources',
+        description: 'Montra vets and approves the source of every part',
       },
       
       benefit4: {
@@ -1842,7 +1842,7 @@ export const translations = {
       
       faq1: {
         question: 'What is the difference between the three methods?',
-        answer: 'Regular shopping for quick orders, custom projects for complete installations with quotes, and cabin designer for fully customized designs.',
+        answer: 'Regular shopping for quick orders, custom projects for complete installations with a Montra quotation, and cabin designer for fully customized designs.',
       },
       
       faq2: {
@@ -1851,18 +1851,18 @@ export const translations = {
       },
       
       faq3: {
-        question: 'How long does it take to receive quotes?',
-        answer: 'For projects, supplier offers usually start arriving within a day or two and you can compare them as they come in. In the cabin designer, the estimate is instant.',
+        question: 'How long does it take to get a quote?',
+        answer: "For projects, Montra's quotation usually arrives within a day or two. In the cabin designer, the estimate is instant.",
       },
       
       faq4: {
         question: 'Can I modify the cabin design after ordering?',
-        answer: 'You can modify the design before confirming the order. After confirmation, you can contact the supplier to discuss any modifications.',
+        answer: 'You can modify the design before confirming the order. After confirmation, contact Montra to discuss any modifications.',
       },
       
       faq5: {
-        question: 'Are all suppliers verified?',
-        answer: 'Yes, all suppliers on our platform are vetted and certified. We verify their licenses, quality standards, and track record.',
+        question: 'Are all parts from verified sources?',
+        answer: 'Yes. Montra approves the source of every part after checking licences, quality standards and track record.',
       },
       
       faq6: {
@@ -1877,7 +1877,7 @@ export const translations = {
 
       faq8: {
         question: 'What if a part arrives with a problem?',
-        answer: 'You can request a return or exchange from your orders page within the return window, and we follow it up with the supplier on your behalf.',
+        answer: "You can request a return or exchange from your orders page within the return window, and we follow it through on your behalf until it's resolved.",
       },
 
       readyTitle: 'Ready to Get Started?',
@@ -1995,7 +1995,7 @@ export const translations = {
         unconfirmSuccess: 'BOM unconfirmed. You can now edit items.',
         confirmError: 'Failed to confirm BOM',
         unconfirmError: 'Failed to unconfirm BOM',
-        confirmWarning: 'Please confirm the BOM before generating offers. Only traders with ALL items available will be included.',
+        confirmWarning: 'Please confirm the BOM so the Montra team can prepare your quotation.',
         confirmedMessage: 'Your BOM is confirmed with {count} items. Montra is now preparing one all-inclusive quotation for you.',
         notConfirmedTitle: 'BOM Not Confirmed',
         notConfirmedMessage: 'Please confirm the BOM before generating offers',
@@ -2130,7 +2130,7 @@ export const translations = {
 
       bomLocked: {
         title: 'BOM Locked',
-        message: 'The Bill of Materials is locked because an offer has been accepted. You cannot modify the BOM or generate new offers.',
+        message: 'The Bill of Materials is locked because you accepted the quotation. You cannot modify the BOM or request a new quotation.',
       },
 
       quote: {
@@ -2246,9 +2246,9 @@ export const translations = {
     // Project orders list
     projectOrders: {
       title: 'Project orders',
-      description: 'Material orders created from accepted project offers.',
+      description: 'Material orders created from the Montra quotes you accepted.',
       empty: 'No project orders yet',
-      emptyDescription: 'Create a project and accept an offer to place your first project order.',
+      emptyDescription: "Create a project and accept Montra's quote to place your first project order.",
       goToProjects: 'My projects',
       loadFailed: "We couldn't load your project orders",
       errorDescription: 'Something went wrong. Please try again.',

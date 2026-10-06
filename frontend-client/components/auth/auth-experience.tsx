@@ -33,7 +33,7 @@ export function AuthExperience({ children, mode }: { children: ReactNode; mode: 
         </div>
         <div className={styles.caption}>
           <p>{L("من القطعة إلى المشروع.", "From a single part to a complete project.")}</p>
-          <span>{L("تواصل مع الموردين، قارن المنتجات، وتابع طلباتك من مكان واحد.", "Connect with suppliers, compare products, and manage your orders in one place.")}</span>
+          <span>{L("اطلب من مونترا، قارن المنتجات، وتابع طلباتك من مكان واحد.", "Order from Montra, compare products, and manage your orders in one place.")}</span>
         </div>
         <div className={styles.bottomline}><span>{L("قطع غيار المصاعد · تجهيزات · مشاريع", "PARTS · EQUIPMENT · PROJECTS")}</span><span>{L("مصر", "EGYPT")}</span></div>
       </section>

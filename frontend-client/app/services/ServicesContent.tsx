@@ -21,8 +21,8 @@ const PILLARS: Pillar[] = [
     icon: Package,
     titleAr: "توريد قطع الغيار",
     titleEn: "Spare parts supply",
-    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من موردين معتمدين وبأسعار واضحة.",
-    descEn: "Genuine and compatible parts for every brand, from verified suppliers at clear prices.",
+    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من مصادر بتعتمدها مونترا وبأسعار واضحة.",
+    descEn: "Genuine and compatible parts for every brand, from sources Montra approves, at clear prices.",
     href: "/items",
   },
   {
@@ -76,8 +76,8 @@ export function ServicesContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من قطعة غيار لأسانسير كامل بضمان، مونترا بتوصلك بأفضل الموردين والمهندسين وتتابع معاك من الأول للتسليم.",
-                "From a single spare part to a complete elevator under warranty — Montra connects you with the right suppliers and engineers and follows through to handover."
+                "من قطعة غيار لأسانسير كامل بضمان، مونترا بترتّب لك التوريد والتركيب مع فريق معتمد وتتابع معاك من الأول للتسليم.",
+                "From a single spare part to a complete elevator under warranty — Montra arranges supply and installation with a vetted team and follows through to handover."
               )}
             </p>
           </div>

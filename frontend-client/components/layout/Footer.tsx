@@ -93,7 +93,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
             </p>
             <Badge variant="success" className="gap-1.5 px-3 py-1.5">
               <ShieldCheck className="h-3.5 w-3.5" />
-              {locale === "ar" ? "موردون معتمدون ومضمونون" : "Verified & trusted suppliers"}
+              {locale === "ar" ? "مصادر معتمدة ومضمونة من مونترا" : "Verified & trusted sources, by Montra"}
             </Badge>
           </div>
 

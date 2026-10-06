@@ -84,13 +84,13 @@ export default function HowItWorksPage() {
     {
       icon: Building2,
       title: L("منصة مونترا", "Montra Marketplace"),
-      sub: L("قارن · ادفع · تابع في مكان واحد", "Compare · pay · track, one place"),
+      sub: L("اطلب · ادفع · تابع في مكان واحد", "Order · pay · track, one place"),
       highlight: true,
     },
     {
       icon: BadgeCheck,
-      title: L("موردون معتمدون", "Vetted suppliers"),
-      sub: L("يتنافسون لتنفيذ طلبك", "Compete to fulfil your order"),
+      title: L("شبكة مونترا المعتمدة", "Montra's vetted network"),
+      sub: L("مونترا بتختار مين ينفّذ طلبك", "Montra picks who fulfils your order"),
     },
     {
       icon: PackageCheck,
@@ -114,7 +114,7 @@ export default function HowItWorksPage() {
     },
     {
       icon: Cpu,
-      title: L("توجيه لأفضل الموردين", "Routed to best suppliers"),
+      title: L("مونترا بتختار أفضل مصدر", "Montra picks the best source"),
       sub: L("تلقائياً لكل قطعة", "Automatically, per item"),
       highlight: true,
     },
@@ -131,7 +131,7 @@ export default function HowItWorksPage() {
     },
   ];
 
-  // Path 2 — project / BOM with competitive supplier offers.
+  // Path 2 — project / BOM priced as one Montra quotation.
   const projectSteps: FlowStep[] = [
     {
       icon: FileText,
@@ -146,13 +146,13 @@ export default function HowItWorksPage() {
     },
     {
       icon: Users,
-      title: L("عروض من الموردين", "Suppliers send offers"),
-      sub: L("أسعار تنافسية", "Competitive quotes"),
+      title: L("عرض سعر من مونترا", "Montra's quotation"),
+      sub: L("سعر واحد شامل", "One all-inclusive price"),
     },
     {
       icon: ListChecks,
-      title: L("قارن واختر الأفضل", "Compare & pick"),
-      sub: L("أفضل سعر ومدة توريد", "Best price & lead time"),
+      title: L("راجع واقبل العرض", "Review & accept"),
+      sub: L("أو ارفضه مع ذكر السبب", "Or decline with a reason"),
     },
     {
       icon: CreditCard,
@@ -322,12 +322,12 @@ export default function HowItWorksPage() {
           <ExplainerHeader
             eyebrow={L("كيف تعمل المنصة", "How Montra Works")}
             title={L(
-              "نربطك بأفضل الموردين — أنت تقارن وتدفع وتتابع، ونحن نتولّى الباقي",
-              "We connect you to the best suppliers — you compare, pay and track; we handle the rest"
+              "مونترا بتوفّر لك اللي محتاجه — أنت تطلب وتدفع وتتابع، ونحن نتولّى الباقي",
+              "Montra sources what you need — you order, pay and track; we handle the rest"
             )}
             description={L(
-              "مونترا سوق إلكتروني يجمع موردي قطع غيار وكبائن المصاعد في مكان واحد. مهما كانت طريقتك في الطلب، الرحلة دايماً واضحة من أول طلبك لحد ما يوصلك.",
-              "Montra is a marketplace that brings elevator parts and cabin suppliers into one place. Whichever way you order, the journey is always the same clear path — from your request to your door."
+              "مونترا بتوفّر قطع غيار وكبائن المصاعد في مكان واحد، وهي الطرف الوحيد اللي بتتعامل معاه. مهما كانت طريقتك في الطلب، الرحلة دايماً واضحة من أول طلبك لحد ما يوصلك.",
+              "Montra brings elevator parts and cabins into one place, and is the only party you deal with. Whichever way you order, the journey is always the same clear path — from your request to your door."
             )}
           />
           <motion.div
@@ -379,8 +379,8 @@ export default function HowItWorksPage() {
               </div>
               <p className="leading-relaxed text-muted-foreground">
                 {L(
-                  "تصفح كتالوج شامل يضم آلاف قطع غيار المصاعد والأسانسيرات من موردين معتمدين. ابحث عن القطعة المطلوبة بالاسم أو الكود، قارن الأسعار بين الموردين، واطلب مباشرة بضغطة زر.",
-                  "Browse a comprehensive catalog of thousands of elevator and lift spare parts from certified suppliers. Search for parts by name or code, compare prices between suppliers, and order directly with one click."
+                  "تصفح كتالوج شامل يضم آلاف قطع غيار المصاعد والأسانسيرات من مصادر بتعتمدها مونترا. ابحث عن القطعة المطلوبة بالاسم أو الكود، شوف سعرها النهائي، واطلب مباشرة بضغطة زر.",
+                  "Browse a comprehensive catalog of thousands of elevator and lift spare parts from sources Montra approves. Search for parts by name or code, see the final price, and order directly with one click."
                 )}
               </p>
               <div className="grid gap-4 pt-2">
@@ -418,8 +418,8 @@ export default function HowItWorksPage() {
                 },
                 {
                   icon: Users,
-                  title: L("أكثر من مورد لكل قطعة", "Many suppliers per part"),
-                  desc: L("تنافس حقيقي على السعر", "Real price competition"),
+                  title: L("أكثر من مصدر لكل قطعة", "Several sources per part"),
+                  desc: L("مونترا بتختار الأنسب سعرًا وتوافرًا", "Montra picks the best price and stock"),
                 },
                 {
                   icon: ListChecks,
@@ -429,7 +429,7 @@ export default function HowItWorksPage() {
                 {
                   icon: ShieldCheck,
                   title: L("قوائم مفحوصة", "Quality-checked listings"),
-                  desc: L("موردون معتمدون", "Vetted suppliers"),
+                  desc: L("مصادر معتمدة من مونترا", "Sources approved by Montra"),
                 },
               ].map((item, idx) => (
                 <Card key={idx} className="hover-lift h-full">
@@ -539,8 +539,8 @@ export default function HowItWorksPage() {
               </div>
               <p className="leading-relaxed text-muted-foreground">
                 {L(
-                  "حدد مواصفات المصعد المطلوب (الحمولة، عدد الأدوار، السرعة) ودع النظام يولد قائمة مواد كاملة (Bill of Materials) تشمل جميع القطع المطلوبة للتركيب. يستلم الموردون المشروع ويقدمون عروض أسعار تنافسية.",
-                  "Specify your elevator requirements (capacity, floors, speed) and let the system generate a complete Bill of Materials including all parts needed for installation. Suppliers receive the project and submit competitive quotes."
+                  "حدد مواصفات المصعد المطلوب (الحمولة، عدد الأدوار، السرعة) ودع النظام يولد قائمة مواد كاملة (Bill of Materials) تشمل جميع القطع المطلوبة للتركيب. وفريق مونترا يجهّز لك عرض سعر واحد شامل.",
+                  "Specify your elevator requirements (capacity, floors, speed) and let the system generate a complete Bill of Materials including all parts needed for installation. The Montra team then prepares one all-inclusive quotation."
                 )}
               </p>
               <div className="space-y-3 pt-2">
@@ -889,8 +889,8 @@ export default function HowItWorksPage() {
               "Complete Platform for Elevator Spare Parts Supply"
             )}
             description={L(
-              "نربط بين العملاء والموردين المعتمدين لتوفير أفضل خدمة في مجال صيانة وتركيب المصاعد والأسانسيرات في مصر. جودة مضمونة، أسعار تنافسية، وخدمة عملاء متميزة.",
-              "We connect customers with certified suppliers to provide the best service in elevator maintenance and installation in Egypt. Guaranteed quality, competitive prices, and excellent customer service."
+              "مونترا بتوفّر لك القطع والخدمة من شبكة معتمدة، لأفضل خدمة في مجال صيانة وتركيب المصاعد والأسانسيرات في مصر. جودة مضمونة، أسعار تنافسية، وخدمة عملاء متميزة.",
+              "Montra brings you parts and service from a vetted network, for the best elevator maintenance and installation service in Egypt. Guaranteed quality, competitive prices, and excellent customer service."
             )}
           />
           <div className="grid gap-6 md:grid-cols-2">
@@ -1042,7 +1042,7 @@ export default function HowItWorksPage() {
               </div>
               <div className="flex flex-wrap justify-center gap-8 pt-6 text-muted-foreground">
                 {[
-                  { icon: BadgeCheck, text: L("موردون معتمدون", "Vetted suppliers") },
+                  { icon: BadgeCheck, text: L("مصادر معتمدة", "Vetted sources") },
                   { icon: ShieldCheck, text: L("دفع آمن", "Secure payment") },
                   { icon: MapPin, text: L("تغطية مصر والخليج", "Egypt & Gulf coverage") },
                 ].map((item, idx) => (
