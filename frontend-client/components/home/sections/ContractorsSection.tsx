@@ -30,8 +30,8 @@ export function ContractorsSection() {
             eyebrow={L("للشركات والمقاولين", "For companies and contractors")}
             title={<span id="contractors-title">{L("عندك مشروع؟ ابعت قائمة المواد", "Got a project? Send us your BOM")}</span>}
             description={L(
-              "بدل ما تلف على الموردين، مونترا بتجمّع لك كل البنود في عرض سعر واحد وتتابع التوريد.",
-              "Instead of chasing suppliers, Montra gathers every line into one quote and follows the supply through.",
+              "بدل ما تلف على أكتر من مكان، مونترا بتجمّع لك كل البنود في عرض سعر واحد وتتابع التوريد.",
+              "Instead of chasing several vendors, Montra bundles every line into one quote and follows the delivery.",
             )}
           />
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">

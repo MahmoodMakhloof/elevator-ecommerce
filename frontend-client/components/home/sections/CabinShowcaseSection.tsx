@@ -198,7 +198,7 @@ export function CabinShowcaseSection() {
                             aria-pressed={active}
                             onClick={() => setStyle(p.style)}
                             className={cn(
-                              "h-10 shrink-0 rounded-full px-4 text-small",
+                              "h-11 shrink-0 rounded-full px-4 text-small",
                               active
                                 ? "bg-navy-foreground text-navy hover:bg-navy-foreground hover:text-navy"
                                 : "text-navy-foreground/75 hover:bg-navy-foreground/10 hover:text-navy-foreground",

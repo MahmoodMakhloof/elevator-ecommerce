@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,8 +34,25 @@ export function PromoStrip({ banners }: { banners: HeroBanner[] }) {
   const { locale, dir } = useI18n();
   const track = useRef<HTMLUListElement>(null);
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  // Arrows only when the cards really overflow the track (measured, not guessed
+  // from the count). They overlay the track, so showing them never shifts layout.
+  const [overflows, setOverflows] = useState(false);
+
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => setOverflows(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [banners.length]);
 
   if (banners.length === 0) return null;
+
+  // With no linked card there is nothing focusable inside, so the scroller
+  // itself takes focus and scrolls with the arrow keys.
+  const hasLinks = banners.some((b) => Boolean(b.link));
 
   const pick = (en?: string | null, ar?: string | null) => (locale === "ar" && ar ? ar : en) || undefined;
 
@@ -52,10 +69,11 @@ export function PromoStrip({ banners }: { banners: HeroBanner[] }) {
   return (
     <section aria-label={L("العروض", "Offers")} className="border-y border-border bg-surface py-5 md:py-6">
       <div className="container px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
+        <div className="relative">
           <ul
             ref={track}
-            className="scrollbar-hide -mx-4 flex min-w-0 flex-1 snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 sm:mx-0 sm:scroll-px-0 sm:px-0"
+            {...(hasLinks ? {} : { tabIndex: 0, "aria-label": L("العروض، اسحب أو استخدم الأسهم", "Offers, swipe or use the arrow keys") })}
+            className="scrollbar-hide -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mx-0 sm:scroll-px-0 sm:px-0 sm:focus-visible:ring-offset-2 sm:focus-visible:ring-offset-surface"
           >
             {banners.map((banner) => {
               const title = pick(banner.title, banner.titleAr) ?? "";
@@ -113,15 +131,27 @@ export function PromoStrip({ banners }: { banners: HeroBanner[] }) {
               );
             })}
           </ul>
-          {banners.length > 1 ? (
-            <div className={cn("hidden shrink-0 flex-col gap-2 md:flex", banners.length <= 3 && "lg:hidden")}>
-              <Button variant="outline" size="icon" className="size-11" onClick={() => page(-1)} aria-label={L("العرض السابق", "Previous offer")}>
+          {overflows ? (
+            <>
+              <Button
+                variant="outline"
+                size="icon"
+                className="absolute -start-4 top-1/2 z-10 hidden size-11 -translate-y-1/2 rounded-full shadow-md md:inline-flex lg:-start-5"
+                onClick={() => page(-1)}
+                aria-label={L("العرض السابق", "Previous offer")}
+              >
                 <ChevronRight className="size-5 ltr:rotate-180" aria-hidden />
               </Button>
-              <Button variant="outline" size="icon" className="size-11" onClick={() => page(1)} aria-label={L("العرض التالي", "Next offer")}>
+              <Button
+                variant="outline"
+                size="icon"
+                className="absolute -end-4 top-1/2 z-10 hidden size-11 -translate-y-1/2 rounded-full shadow-md md:inline-flex lg:-end-5"
+                onClick={() => page(1)}
+                aria-label={L("العرض التالي", "Next offer")}
+              >
                 <ChevronLeft className="size-5 ltr:rotate-180" aria-hidden />
               </Button>
-            </div>
+            </>
           ) : null}
         </div>
       </div>
