@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CheckCircle2, Clock, Loader2, Receipt, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,6 +53,10 @@ export function ReceiptUploadCard({
   const ar = locale === "ar";
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Per-card ids: /maintenance renders one card per unpaid invoice.
+  const fieldId = useId();
+  const referenceId = `${fieldId}-reference`;
+  const fileId = `${fieldId}-file`;
   const [receiptUrl, setReceiptUrl] = useState("");
   const [reference, setReference] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -155,11 +159,11 @@ export function ReceiptUploadCard({
 
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="receipt-reference">
+          <Label htmlFor={referenceId}>
             {ar ? "رقم مرجع التحويل (اختياري)" : "Transfer reference (optional)"}
           </Label>
           <Input
-            id="receipt-reference"
+            id={referenceId}
             value={reference}
             dir="ltr"
             placeholder={ar ? "مثال: 1234567890" : "e.g. 1234567890"}
@@ -169,9 +173,9 @@ export function ReceiptUploadCard({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="receipt-file">{ar ? "صورة الإيصال" : "Receipt photo"}</Label>
+          <Label htmlFor={fileId}>{ar ? "صورة الإيصال" : "Receipt photo"}</Label>
           <input
-            id="receipt-file"
+            id={fileId}
             ref={fileInputRef}
             type="file"
             accept="image/*"
