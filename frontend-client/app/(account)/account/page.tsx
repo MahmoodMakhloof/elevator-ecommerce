@@ -56,8 +56,8 @@ async function fetchAccountSummary(): Promise<AccountSummary | null> {
     apiClient.getMyMaintenanceContracts(),
     apiClient.getWallet(),
     apiClient.getMyLoyalty(),
-    // No customer "list project orders" endpoint: ORDERED projects are the
-    // project orders (same source as the /project-orders page).
+    // Feeds the open-projects count on the projects menu row only (ORDERED
+    // projects are not counted as active orders — no delivery status).
     apiClient.getProjects(),
   ]);
   if (results.every((r) => r.status === "rejected")) return null;
@@ -78,7 +78,7 @@ async function fetchAccountSummary(): Promise<AccountSummary | null> {
   });
 }
 
-/** In-progress count shown on each mobile menu row (rows without data show none). */
+/** Count shown on each mobile menu row (rows without data show none). */
 const rowCounts = (s: AccountSummary): Record<string, number> => ({
   orders: s.activeOrders,
   projects: s.openProjects,
@@ -263,7 +263,13 @@ export default function AccountOverviewPage() {
                       <Badge variant="secondary" className="tabular-nums">
                         {count}
                         <span className="sr-only">
-                          {isAr ? " جاري" : " in progress"}
+                          {item.id === "projects"
+                            ? isAr
+                              ? " مفتوحة"
+                              : " open"
+                            : isAr
+                              ? " جاري"
+                              : " in progress"}
                         </span>
                       </Badge>
                     ) : balance ? (

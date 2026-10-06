@@ -35,10 +35,9 @@ function nextVisit(contracts: { status?: string; visits?: Visit[] | null }[], no
  * the page. `loyalty` mirrors `LoyaltyProfile`, whose `tier` is the
  * `LoyaltyTier` string union ("BRONZE" | "SILVER" | "GOLD").
  *
- * There is no customer "list project orders" endpoint: every ORDERED project
- * has exactly one project order (see the /project-orders page), so ORDERED
- * projects count towards `activeOrders`. The list carries no delivery status,
- * so a delivered project order still counts until its project leaves ORDERED.
+ * ORDERED projects are deliberately NOT counted in `activeOrders`: the project
+ * list carries no project-order delivery status, so a delivered project order
+ * would read as "active" forever. Projects only feed `openProjects`.
  */
 export function summarizeAccount(input: {
   orders?: { status?: string }[]; serviceRequests?: { status?: string }[]
@@ -49,9 +48,7 @@ export function summarizeAccount(input: {
 }): AccountSummary {
   const projects = input.projects ?? []
   return {
-    activeOrders:
-      (input.orders ?? []).filter((o) => !DONE_ORDER.has(up(o.status))).length +
-      projects.filter((p) => up(p.status) === 'ORDERED').length,
+    activeOrders: (input.orders ?? []).filter((o) => !DONE_ORDER.has(up(o.status))).length,
     openServiceRequests: (input.serviceRequests ?? []).filter((r) => !DONE_SERVICE.has(up(r.status))).length,
     activeContracts: (input.contracts ?? []).filter((c) => up(c.status) === 'ACTIVE').length,
     walletBalance: typeof input.wallet?.balance === 'number' ? input.wallet.balance : null,

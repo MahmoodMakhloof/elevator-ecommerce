@@ -32,8 +32,8 @@ describe('summarizeAccount', () => {
       { status: 'DRAFT' }, { status: 'PENDING_QUOTES' }, { status: 'QUOTED' },
       { status: 'ORDERED' }, { status: 'ORDERED' }, { status: 'CANCELLED' },
     ]
-    it('counts ordered projects as active orders (each ORDERED project is one project order)', () => {
-      expect(summarizeAccount({ orders: [{ status: 'PENDING' }], projects }).activeOrders).toBe(3)
+    it('does not count ORDERED projects as active orders (no delivery status to tell when they finish)', () => {
+      expect(summarizeAccount({ orders: [{ status: 'PENDING' }], projects }).activeOrders).toBe(1)
     })
     it('counts projects still being quoted as open projects', () => {
       expect(summarizeAccount({ projects }).openProjects).toBe(3)
@@ -55,6 +55,17 @@ describe('summarizeAccount', () => {
       expect(summarizeAccount({
         now: NOW,
         contracts: [{ status: 'ACTIVE', visits: [visit('2026-10-06T00:00:00.000Z')] }],
+      }).nextMaintenanceVisit).toBe('2026-10-06T00:00:00.000Z')
+    })
+    it('ignores a visit dated the day before now, even when now is late in the UTC day', () => {
+      const lateNow = new Date('2026-10-06T23:59:00Z')
+      expect(summarizeAccount({
+        now: lateNow,
+        contracts: [{ status: 'ACTIVE', visits: [visit('2026-10-05T00:00:00.000Z')] }],
+      }).nextMaintenanceVisit).toBeNull()
+      expect(summarizeAccount({
+        now: lateNow,
+        contracts: [{ status: 'ACTIVE', visits: [visit('2026-10-05T00:00:00.000Z'), visit('2026-10-06T00:00:00.000Z')] }],
       }).nextMaintenanceVisit).toBe('2026-10-06T00:00:00.000Z')
     })
     it('ignores past, non-scheduled, inactive-contract and malformed visits', () => {
