@@ -22,7 +22,6 @@ import { productPath } from "@/lib/seo/site";
 import {
   Trash2,
   ShoppingBag,
-  Store,
   Minus,
   Plus,
   ShieldCheck,
@@ -162,8 +161,8 @@ export default function CartPage() {
             title={t.cart.empty}
             description={
               locale === "ar"
-                ? "تصفّح قطع الغيار من موردين معتمدين وأضِف ما تحتاجه إلى سلتك."
-                : "Browse spare parts from certified suppliers and add what you need to your cart."
+                ? "تصفّح قطع الغيار من مصادر بتعتمدها مونترا وأضِف ما تحتاجه إلى سلتك."
+                : "Browse spare parts from sources Montra approves and add what you need to your cart."
             }
             action={
               <Button size="lg" variant="electric" className="group" asChild>
@@ -307,15 +306,6 @@ export default function CartPage() {
                           <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                             {itemDescription(cartItem)}
                           </p>
-                        )}
-                        {cartItem.selectedSupplierId && (
-                          <Badge variant="secondary" className="mt-2 max-w-full">
-                            <Store className="h-3 w-3" />
-                            <span className="truncate">
-                              {locale === "ar" ? "مورد" : "Supplier"}{" "}
-                              {cartItem.selectedSupplierId}
-                            </span>
-                          </Badge>
                         )}
                         {issue && (
                           <Badge
@@ -535,8 +525,8 @@ export default function CartPage() {
                   <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
                   <span>
                     {locale === "ar"
-                      ? "موردون موثّقون ومعتمدون"
-                      : "Verified, certified suppliers"}
+                      ? "مصادر موثّقة ومعتمدة من مونترا"
+                      : "Verified sources approved by Montra"}
                   </span>
                 </li>
                 <li className="flex items-center gap-2.5">

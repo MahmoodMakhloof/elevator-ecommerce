@@ -862,8 +862,8 @@ export default function CheckoutPage() {
                 <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                   <ShieldCheck className="h-3.5 w-3.5 text-success" />
                   {locale === "ar"
-                    ? "موردون معتمدون · بياناتك محمية"
-                    : "Verified suppliers · Your data is protected"}
+                    ? "مصادر معتمدة من مونترا · بياناتك محمية"
+                    : "Sources approved by Montra · Your data is protected"}
                 </p>
               </CardContent>
             </Card>
