@@ -291,8 +291,9 @@ export default function TicketDetailPage() {
           </>
         ) : (
           <>
-            {/* md+: inline composer card */}
-            <Card className="mt-6 hidden md:block">
+            {/* Inline composer at every breakpoint (no reply endpoint yet, so it
+                is not promoted into the phone sticky bar). */}
+            <Card className="mt-6">
               <CardContent className="space-y-3 p-5 md:p-6">
                 <Textarea
                   rows={3}
@@ -307,33 +308,13 @@ export default function TicketDetailPage() {
                       "Our support team will receive your reply and follow up."
                     )}
                   </p>
-                  <Button variant="electric" size="lg" type="button" className="shrink-0">
+                  <Button variant="electric" size="lg" type="button" className="w-full shrink-0 md:w-auto">
                     <Send className="size-4 rtl:-scale-x-100" />
                     {L("إرسال", "Send")}
                   </Button>
                 </div>
               </CardContent>
             </Card>
-            {/* Phones: the composer stays in thumb reach */}
-            <StickyActionBar>
-              <div className="flex items-end gap-2">
-                <Textarea
-                  rows={1}
-                  aria-label={L("ردك", "Your reply")}
-                  placeholder={L("اكتب ردك هنا...", "Write a reply...")}
-                  className="min-h-11 flex-1 resize-none py-2.5"
-                />
-                <Button
-                  variant="electric"
-                  size="icon"
-                  type="button"
-                  className="size-11 shrink-0"
-                  aria-label={L("إرسال", "Send")}
-                >
-                  <Send className="size-4 rtl:-scale-x-100" />
-                </Button>
-              </div>
-            </StickyActionBar>
           </>
         )}
       </div>
