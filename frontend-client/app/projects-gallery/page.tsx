@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import { Building2, MapPin, ShieldCheck } from "lucide-react";
+import { PageHero } from "@/components/ui/page-hero";
+import { Section } from "@/components/ui/section";
+import { TrustRow } from "@/components/ui/trust-row";
 import { ProjectCard } from "@/components/projects-gallery/ProjectCard";
+import { ProjectCtaPanel } from "@/components/projects-gallery/ProjectActions";
 import { SITE_URL, ORG_NAME_AR } from "@/lib/seo/site";
 import { fetchCompletedProjects } from "@/lib/trust/server";
 import { projectTitle } from "@/lib/trust/types";
@@ -31,13 +36,22 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** Arabic count phrase: [one, two, 3–10, 11+]. */
+function countAr(n: number, [one, two, few, many]: [string, string, string, string]): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return `${n} ${n <= 10 ? few : many}`;
+}
+
 /** Public gallery of published completed projects. 404 while empty. */
 export default async function ProjectsGalleryPage() {
   const projects = await fetchCompletedProjects();
   if (projects.length === 0) notFound();
 
+  const governorates = new Set(projects.map((p) => p.governorate)).size;
+
   return (
-    <div className="min-h-screen pb-16" dir="rtl">
+    <div className="min-h-screen">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -66,24 +80,35 @@ export default async function ProjectsGalleryPage() {
           { name: "مشاريع نفذناها", url: URL },
         ]}
       />
-      <section className="relative overflow-hidden bg-ink py-14 text-ink-foreground md:py-20">
-        <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 text-center md:px-6">
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">مشاريع نفذناها</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-ink-foreground/80 md:text-base">
-            {DESCRIPTION}
-          </p>
-        </div>
-      </section>
-      <div className="container mx-auto px-4 pt-10 sm:px-6 lg:px-8">
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => (
+      <PageHero
+        variant="navy"
+        eyebrow="معرض أعمال مونترا"
+        title="مشاريع نفذناها"
+        description={DESCRIPTION}
+      >
+        <TrustRow
+          tone="onNavy"
+          items={[
+            { icon: Building2, label: countAr(projects.length, ["مشروع واحد منفّذ", "مشروعين منفّذين", "مشاريع منفّذة", "مشروع منفّذ"]) },
+            { icon: MapPin, label: "في " + countAr(governorates, ["محافظة واحدة", "محافظتين", "محافظات", "محافظة"]) },
+            { icon: ShieldCheck, label: "تركيب وتسليم بفريق مونترا" },
+          ]}
+        />
+      </PageHero>
+      <Section>
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          {projects.map((p, i) => (
             <li key={p.id}>
-              <ProjectCard project={p} />
+              <ProjectCard project={p} priority={i === 0} />
             </li>
           ))}
         </ul>
-      </div>
+      </Section>
+      <Section tone="surface" className="border-t border-border">
+        <div className="mx-auto max-w-xl">
+          <ProjectCtaPanel />
+        </div>
+      </Section>
     </div>
   );
 }
