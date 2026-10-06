@@ -7,7 +7,9 @@ in `lib/media.ts`, and update or remove its line here.
 
 ## AI-generated (owner-approved picks)
 
-Generated with OpenAI gpt-image-2 from `scripts/media/brief.ts` and converted with
+Generated with OpenAI gpt-image-2 (`MEDIA_IMAGE_MODEL=gpt-image-2`, now the script's
+default) from `scripts/media/brief.ts`. Candidates live in `scripts/media/_candidates/`
+(git-ignored, outside `public/`). Converted with
 `npx tsx scripts/media/generate.ts --pick ...` (2026-10-06):
 
 hero=1, intent-parts=2, intent-install=2, intent-maintenance=2, intent-cabin=1,

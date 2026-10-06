@@ -18,5 +18,9 @@ catalog-data/raw/
 # macOS Finder metadata
 .DS_Store
 
-# Generated media candidates (owner picks before anything is committed)
-frontend-client/public/media/_candidates/
+# Generated media candidates (owner picks before anything is committed).
+# Kept outside public/ so unpicked candidates are never served.
+scripts/media/_candidates/
+
+# Local secrets for tooling (e.g. the OpenAI key for scripts/media)
+.superpowers/secrets/

@@ -26,11 +26,14 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-plex-arabic",
   display: "swap",
 });
+// Latin face: still loaded (via @font-face, swap), but not preloaded — the
+// site is Arabic-first and the preload competed with the hero image (LCP).
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-plex-sans",
   display: "swap",
+  preload: false,
 });
 
 /**

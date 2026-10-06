@@ -2,19 +2,25 @@
  * Media generation pipeline for the customer-site redesign (Wave 0, Task 11).
  *
  * Run from the repo root:
- *   npx tsx scripts/media/generate.ts [--only id,id] [--n 2]   generate still candidates
+ *   npx tsx scripts/media/generate.ts --only id,id [--n 2]     generate candidates for these shots
+ *   npx tsx scripts/media/generate.ts --all [--n 2]            generate candidates for EVERY shot (paid)
  *   npx tsx scripts/media/generate.ts --video                  generate the hero video + encodes
  *   npx tsx scripts/media/generate.ts --pick id=n,id=n         convert chosen candidates to webp
  *   npx tsx scripts/media/generate.ts --placeholder id=other-n  stand-in from another shot's candidate
  *
  * --pick and --placeholder only convert local files and need no API key.
+ * Paid runs must be explicit: with no mode flag the script refuses to run, and a
+ * flag given without its value (`--only`, `--pick`, `--placeholder`, `--n`) is an
+ * error, never a silent fall-through to a full run.
  *
  * Needs OPENAI_API_KEY in the environment (load it only into this command's env;
- * never commit it). Optional: MEDIA_IMAGE_MODEL (default gpt-image-1),
+ * never commit it). Optional: MEDIA_IMAGE_MODEL (default gpt-image-2, the model
+ * the current photo set was made with),
  * MEDIA_IMAGE_QUALITY (default high), MEDIA_VIDEO_MODEL (default sora-2),
  * MEDIA_VIDEO_SIZE (default 1280x720).
  *
- * Candidates land in frontend-client/public/media/_candidates/ (git-ignored),
+ * Candidates land in scripts/media/_candidates/ (git-ignored, outside public/ so
+ * unpicked candidates are never served; build contact sheets from there),
  * together with usage.jsonl — one line per API call (model, size, quality, n,
  * usage) so the cost of every run can be audited.
  */
@@ -26,7 +32,7 @@ import { SHOTS, STYLE, VIDEO_PROMPT, type Aspect } from './brief'
 
 const ROOT = process.cwd()
 const PUBLIC_MEDIA = path.join(ROOT, 'frontend-client/public/media')
-const CANDIDATES = path.join(PUBLIC_MEDIA, '_candidates')
+const CANDIDATES = path.join(ROOT, 'scripts/media/_candidates')
 const USAGE_LOG = path.join(CANDIDATES, 'usage.jsonl')
 const API = 'https://api.openai.com/v1'
 
@@ -37,11 +43,20 @@ const SIZE: Record<Aspect, string> = {
   '1:1': '1024x1024',
 }
 
+/** Value of `--name value`: undefined when the flag is absent; throws when it has no value. */
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`)
   if (i === -1) return undefined
   const v = process.argv[i + 1]
-  return v && !v.startsWith('--') ? v : ''
+  if (!v || v.startsWith('--') || !v.trim()) throw new Error(`--${name} needs a value`)
+  return v.trim()
+}
+
+function positiveInt(name: string, fallback: number): number {
+  const raw = arg(name)
+  if (raw === undefined) return fallback
+  if (!/^[1-9]\d*$/.test(raw)) throw new Error(`--${name} must be a positive integer (got "${raw}")`)
+  return Number(raw)
 }
 
 function apiKey(): string {
@@ -85,7 +100,7 @@ async function failText(res: Response): Promise<string> {
 
 async function generateStills(only: string[] | null, n: number) {
   const key = apiKey()
-  const model = process.env.MEDIA_IMAGE_MODEL ?? 'gpt-image-1'
+  const model = process.env.MEDIA_IMAGE_MODEL ?? 'gpt-image-2'
   const quality = process.env.MEDIA_IMAGE_QUALITY ?? 'high'
   const shots = only ? SHOTS.filter((s) => only.includes(s.id)) : SHOTS
   const unknown = only?.filter((id) => !SHOTS.some((s) => s.id === id)) ?? []
@@ -252,14 +267,21 @@ async function placeholder(spec: string) {
 
 async function main() {
   const pickSpec = arg('pick')
-  if (pickSpec) return pick(pickSpec)
+  if (pickSpec !== undefined) return pick(pickSpec)
   const placeholderSpec = arg('placeholder')
-  if (placeholderSpec) return placeholder(placeholderSpec)
+  if (placeholderSpec !== undefined) return placeholder(placeholderSpec)
   if (process.argv.includes('--encode-only')) return encodeHero()
   if (process.argv.includes('--video')) return generateVideo()
   const only = arg('only')
-  const n = Number(arg('n') ?? 2)
-  await generateStills(only ? only.split(',').map((s) => s.trim()) : null, n)
+  const all = process.argv.includes('--all')
+  const n = positiveInt('n', 2)
+  if (only !== undefined && all) throw new Error('Use either --only id,id or --all, not both')
+  if (only === undefined && !all) {
+    throw new Error('Refusing to generate: pass --only id,id (or --all for every shot), or --pick / --placeholder / --video / --encode-only')
+  }
+  const ids = only?.split(',').map((s) => s.trim()).filter(Boolean)
+  if (ids && ids.length === 0) throw new Error('--only needs at least one shot id')
+  await generateStills(ids ?? null, n)
 }
 
 main().catch((err) => {

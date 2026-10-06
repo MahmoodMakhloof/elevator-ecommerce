@@ -86,12 +86,23 @@ export function PageHero({ variant, eyebrow, title, description, actions, image,
       ) : null}
       {/* Navy gradient keeps text legible over any frame. On md+ the text sits at the inline-start
           side, so the darkest stop must start there: left in LTR (to-r), right in RTL (to-l). */}
-      {media ? <div className="absolute inset-0 -z-10 bg-gradient-to-t from-navy via-navy/70 to-navy/20 md:bg-gradient-to-r md:rtl:bg-gradient-to-l md:from-navy/95 md:via-navy/60 md:to-transparent" /> : <div className="blueprint-grid absolute inset-0 -z-10" />}
+      {/* Measured (canvas model of photo + scrim, every text pixel): all hero text >= 4.5:1. The
+          medium hero puts its copy higher up the frame on phones, so its phone scrim is denser. */}
+      {media ? (
+        <div
+          className={cn(
+            "absolute inset-0 -z-10 bg-gradient-to-t from-navy md:bg-gradient-to-r md:rtl:bg-gradient-to-l md:from-navy/95 md:via-navy/70 md:to-transparent",
+            size === "medium" ? "via-navy/85 to-navy/50" : "via-navy/70 to-navy/20",
+          )}
+        />
+      ) : (
+        <div className="blueprint-grid absolute inset-0 -z-10" />
+      )}
       <div className={cn("container flex px-4 sm:px-6 lg:px-8", media ? cn(minH, "items-end pb-10 pt-24 md:items-center md:pb-16") : "py-14 md:py-24")}>
         <div className="max-w-2xl">
-          {eyebrow ? <p className="mb-3 text-small font-medium text-navy-foreground/80">{eyebrow}</p> : null}
+          {eyebrow ? <p className={cn("mb-3 text-small font-medium", media ? "text-navy-foreground/90" : "text-navy-foreground/80")}>{eyebrow}</p> : null}
           <h1 className="text-display text-navy-foreground">{title}</h1>
-          {description ? <p className="mt-4 text-body text-navy-foreground/80 md:text-lg">{description}</p> : null}
+          {description ? <p className={cn("mt-4 text-body md:text-lg", media ? "text-navy-foreground/90" : "text-navy-foreground/80")}>{description}</p> : null}
           {actions ? <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">{actions}</div> : null}
           {children ? <div className="mt-7">{children}</div> : null}
         </div>

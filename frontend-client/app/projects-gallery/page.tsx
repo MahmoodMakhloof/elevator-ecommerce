@@ -10,7 +10,7 @@ import { ProjectCard } from "@/components/projects-gallery/ProjectCard";
 import { ProjectCtaPanel } from "@/components/projects-gallery/ProjectActions";
 import { SITE_URL, ORG_NAME_AR } from "@/lib/seo/site";
 import { fetchCompletedProjects } from "@/lib/trust/server";
-import { MEDIA } from "@/lib/media";
+import { media } from "@/lib/media";
 import { projectTitle } from "@/lib/trust/types";
 
 export const revalidate = 300;
@@ -84,7 +84,7 @@ export default async function ProjectsGalleryPage() {
       <PageHero
         variant="photo"
         size="medium"
-        image={{ src: MEDIA["install-lobby"].src, alt: MEDIA["install-lobby"].alt.ar }}
+        image={media("install-lobby", "ar")}
         imageSizes="(min-width: 768px) 100vw, 360px"
         eyebrow="معرض أعمال مونترا"
         title="مشاريع نفذناها"

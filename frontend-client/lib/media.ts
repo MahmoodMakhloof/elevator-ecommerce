@@ -124,8 +124,8 @@ export const MEDIA: Record<MediaId, MediaEntry> = {
   "cabin-panoramic": {
     src: "/media/cabin-panoramic.webp",
     alt: {
-      ar: "كابينة مصعد دهبي بحائط زجاج بانوراما مطل على المدينة والبحر",
-      en: "Gold elevator cabin with a panoramic glass wall overlooking the city and the sea",
+      ar: "ست واقفة ضهرها للكاميرا جوه كابينة مصعد دهبي بحائط زجاج بانوراما مطل على المدينة والبحر",
+      en: "A woman, seen from behind, in a gold elevator cabin with a panoramic glass wall overlooking the city and the sea",
     },
   },
   // TEMPORARY placeholder (Unsplash) — see CREDITS.md.
