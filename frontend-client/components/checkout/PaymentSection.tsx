@@ -48,8 +48,8 @@ export function PaymentSection({
               label: ar ? "تحويل كامل قيمة الطلب" : "Transfer the full order value",
               amount: amounts.full,
               hint: ar
-                ? "الطلب بيتسجّل مدفوع بالكامل أول ما الإدارة تأكد الإيصال، ومش هتدفع حاجة عند الاستلام."
-                : "The order is marked paid in full once an admin verifies the receipt; nothing to pay on delivery.",
+                ? "الطلب بيتسجّل مدفوع بالكامل أول ما الإدارة تأكد الإيصال. مش هتدفع حاجة للمنتجات عند الاستلام — الشحن بس بيتدفع للمندوب."
+                : "The order is marked paid in full once an admin verifies the receipt. Nothing more to pay for the products on delivery — only the shipping fee is paid to the courier.",
             },
             ...(depositEnabled
               ? [
