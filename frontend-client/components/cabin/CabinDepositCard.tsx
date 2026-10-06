@@ -270,7 +270,7 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="lg"
                 disabled={uploading || submitting}
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -333,6 +333,7 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
           <Button
             type="button"
             variant="electric"
+            size="touch"
             className="w-full sm:w-auto"
             disabled={!canSubmit}
             onClick={handleSubmit}

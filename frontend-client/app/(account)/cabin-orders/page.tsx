@@ -5,9 +5,9 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { CabinOrder } from "@/lib/cabin/types";
-import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
+import { cabinStatusLabel } from "@/lib/cabin/status";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,7 +17,7 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
-import { Boxes, ChevronLeft, Package } from "lucide-react";
+import { Boxes, ChevronLeft } from "lucide-react";
 
 export default function CabinOrdersPage() {
   const { t, locale } = useI18n();
@@ -57,21 +57,8 @@ export default function CabinOrdersPage() {
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {t.common.myAccount}
-          </Badge>
-        }
         title={t.cabinOrders.title}
         description={t.cabinOrders.description}
-        actions={
-          <Button variant="outline" asChild>
-            <Link href="/orders">
-              <Package className="size-4" />
-              {t.orders.myOrders}
-            </Link>
-          </Button>
-        }
       />
 
       {loading ? (
@@ -102,9 +89,12 @@ export default function CabinOrdersPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
             >
-              <Link href={`/cabin-orders/${order.id}`} className="group block">
+              <Link
+                href={`/cabin-orders/${order.id}`}
+                className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <Card className="hover-lift overflow-hidden">
-                  <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5">
                     {/* Identity + meta */}
                     <div className="flex min-w-0 items-center gap-4">
                       <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
@@ -112,26 +102,27 @@ export default function CabinOrdersPage() {
                       </div>
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-mono font-semibold tracking-tight" dir="ltr">
+                          <p className="font-mono text-body font-semibold tracking-tight" dir="ltr">
                             {order.orderNumber}
                           </p>
-                          <Badge variant={cabinStatusVariant(order.status)}>
-                            {cabinStatusLabel(order.status, locale)}
-                          </Badge>
+                          <StatusBadge
+                            status={order.status}
+                            label={cabinStatusLabel(order.status, locale)}
+                          />
                         </div>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-small text-muted-foreground">
                           {formatDate(order.createdAt, locale)}
                         </p>
                       </div>
                     </div>
 
                     {/* Total + action */}
-                    <div className="flex items-center justify-between gap-5 sm:justify-end">
+                    <div className="flex items-center justify-between gap-5 border-t border-border pt-3 sm:justify-end sm:border-0 sm:pt-0">
                       <div className="text-start sm:text-end">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                        <p className="text-caption uppercase tracking-wide text-muted-foreground">
                           {t.orders.orderTotal}
                         </p>
-                        <p className="text-lg font-semibold tabular-nums text-foreground" dir="ltr">
+                        <p className="text-h3 tabular-nums text-foreground" dir="ltr">
                           {formatCurrency(order.total, locale, order.currency)}
                         </p>
                       </div>

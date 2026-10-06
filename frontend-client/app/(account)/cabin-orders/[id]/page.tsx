@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Boxes, Package } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Boxes, Package } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { useI18n } from "@/lib/i18n";
@@ -18,7 +19,7 @@ import {
   type CabinSummaryRow,
 } from "@/components/cabin/CabinDesignSummary";
 import { CabinDepositCard } from "@/components/cabin/CabinDepositCard";
-import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
+import { cabinStatusLabel } from "@/lib/cabin/status";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
 import { formatCurrency } from "@/lib/utils";
@@ -62,75 +63,84 @@ export default function CabinOrderPage() {
       }
     : null;
 
-  const st = order
-    ? {
-        label: cabinStatusLabel(order.status, locale),
-        variant: cabinStatusVariant(order.status),
-      }
-    : null;
-
   return (
-    <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-          <Boxes className="size-6 text-primary" />
-          {L("طلب كابينة", "Cabin order")}
-        </h1>
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/orders">
-            <ArrowLeft className="size-4 rtl:rotate-180" />
-            {L("طلباتي", "My orders")}
+    <PageContainer>
+      <PageHeader
+        size="detail"
+        className="mb-6"
+        breadcrumb={
+          <Link
+            href="/cabin-orders"
+            className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowRight className="size-4 ltr:rotate-180" />
+            {L("العودة لطلبات الكبائن", "Back to cabin orders")}
           </Link>
-        </Button>
-      </div>
+        }
+        title={
+          <span className="flex items-center gap-2">
+            <Boxes className="size-6 shrink-0 text-primary" />
+            {L("طلب كابينة", "Cabin order")}
+          </span>
+        }
+      />
 
       {error && (
         <ErrorState description={error} onRetry={loadOrder} />
       )}
 
-      {!order && !error && <Skeleton className="h-80 w-full rounded-xl" />}
+      {!order && !error && (
+        <div className="space-y-6">
+          <Skeleton className="h-24 w-full rounded-md" />
+          <Skeleton className="h-80 w-full rounded-md" />
+        </div>
+      )}
 
       {order && summary && (
         <div className="space-y-6">
           <Card>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-              <div>
-                <p className="text-xs text-muted-foreground">{L("رقم الطلب", "Order number")}</p>
-                <p className="font-mono text-sm font-semibold text-foreground" dir="ltr">{order.orderNumber}</p>
+            <CardContent className="grid grid-cols-2 items-center gap-4 p-4 sm:flex sm:flex-wrap sm:justify-between sm:p-5">
+              <div className="min-w-0">
+                <p className="text-caption text-muted-foreground">{L("رقم الطلب", "Order number")}</p>
+                <p className="truncate font-mono text-small font-semibold text-foreground" dir="ltr">{order.orderNumber}</p>
               </div>
-              <div>
-                <p className="text-xs text-muted-foreground">{L("الإجمالي", "Total")}</p>
-                <p className="text-sm font-semibold text-foreground" dir="ltr">
+              <div className="min-w-0">
+                <p className="text-caption text-muted-foreground">{L("الإجمالي", "Total")}</p>
+                <p className="text-body font-semibold tabular-nums text-foreground" dir="ltr">
                   {formatCurrency(order.total, locale, order.currency)}
                 </p>
               </div>
-              {st && <Badge variant={st.variant}>{st.label}</Badge>}
+              <StatusBadge
+                status={order.status}
+                label={cabinStatusLabel(order.status, locale)}
+                className="col-span-2 justify-self-start"
+              />
             </CardContent>
           </Card>
 
           <CabinDepositCard order={order} onUpdated={setOrder} />
 
           <Card>
-            <CardContent className="p-5">
-              <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+            <CardContent className="p-4 sm:p-5">
+              <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
                 <Package className="size-4 text-primary" />
                 {L("تفاصيل التصميم", "Design details")}
-              </div>
+              </h2>
               <CabinDesignSummary data={summary} />
             </CardContent>
           </Card>
 
           {order.notes && (
             <Card>
-              <CardContent className="p-5">
-                <p className="text-xs text-muted-foreground">{L("ملاحظات", "Notes")}</p>
-                <p className="mt-1 text-sm text-foreground">{order.notes}</p>
+              <CardContent className="p-4 sm:p-5">
+                <p className="text-caption text-muted-foreground">{L("ملاحظات", "Notes")}</p>
+                <p className="mt-1 text-small text-foreground">{order.notes}</p>
               </CardContent>
             </Card>
           )}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

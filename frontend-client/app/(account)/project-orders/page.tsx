@@ -70,15 +70,10 @@ export default function ProjectOrdersPage() {
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {t.common.myAccount}
-          </Badge>
-        }
         title={t.projectOrders.title}
         description={t.projectOrders.description}
         actions={
-          <Button variant="outline" asChild>
+          <Button variant="outline" size="lg" asChild className="w-full sm:w-auto">
             <Link href="/projects">
               <FileText className="size-4" />
               {t.projectOrders.goToProjects}
@@ -115,9 +110,12 @@ export default function ProjectOrdersPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
             >
-              <Link href={`/project-orders/${project.id}`} className="group block">
+              <Link
+                href={`/project-orders/${project.id}`}
+                className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <Card className="hover-lift overflow-hidden">
-                  <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5">
                     {/* Identity + meta */}
                     <div className="flex min-w-0 items-center gap-4">
                       <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
@@ -125,14 +123,14 @@ export default function ProjectOrdersPage() {
                       </div>
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate font-semibold tracking-tight">
+                          <p className="line-clamp-2 text-body font-semibold text-foreground">
                             {project.name}
                           </p>
                           <Badge variant="success">
                             {t.projects.status.ordered}
                           </Badge>
                         </div>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-small text-muted-foreground">
                           {formatDate(project.updatedAt, locale)}
                           <span className="mx-1.5 text-border-strong">·</span>
                           {elevatorCountLabel(project.elevatorsCount, locale)}
@@ -141,8 +139,8 @@ export default function ProjectOrdersPage() {
                     </div>
 
                     {/* Action */}
-                    <div className="flex items-center justify-between gap-5 sm:justify-end">
-                      <span className="text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                    <div className="flex items-center justify-between gap-5 border-t border-border pt-3 sm:justify-end sm:border-0 sm:pt-0">
+                      <span className="text-small font-medium text-muted-foreground transition-colors group-hover:text-foreground">
                         {t.projectOrders.viewOrder}
                       </span>
                       <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-foreground">
