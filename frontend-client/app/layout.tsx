@@ -115,6 +115,9 @@ export default async function RootLayout({
       dir="rtl"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
+      // Font variables live on <html>: globals.css resolves --font-sans on :root,
+      // so declaring them on <body> left it invalid and every page fell back to system-ui.
+      className={`${plexArabic.variable} ${plexSans.variable}`}
     >
       <head>
         {/*
@@ -136,7 +139,7 @@ export default async function RootLayout({
         />
         <Analytics />
       </head>
-      <body className={`${plexArabic.variable} ${plexSans.variable} font-sans`}>
+      <body className="font-sans">
         <AnalyticsNoScript />
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>
