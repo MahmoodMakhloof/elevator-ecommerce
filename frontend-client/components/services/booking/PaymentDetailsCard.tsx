@@ -4,17 +4,37 @@ import { Landmark } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import { InstapayPayBox } from "@/components/payments/InstapayPayBox";
 
-/** One read-only label/value row in a bank-details block. Renders nothing when the value is empty. */
-export function DetailRow({ label, value }: { label: string; value?: string | null }) {
+/**
+ * One read-only label/value row in a bank-details block. Renders nothing when
+ * the value is empty. Long values (a 29-character IBAN) wrap inside the row
+ * at any character instead of running past the card on a phone; wrapping is
+ * visual only, so copying still yields the unbroken value. `mono` is for
+ * codes and numbers; names (bank, account holder) read better without it.
+ */
+export function DetailRow({
+  label,
+  value,
+  mono = true,
+}: {
+  label: string;
+  value?: string | null;
+  mono?: boolean;
+}) {
   if (!value) return null;
   return (
     <div className="flex items-start justify-between gap-3 py-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-mono text-sm font-medium text-foreground" dir="ltr">
+      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          "min-w-0 text-sm font-medium text-foreground",
+          mono ? "break-all font-mono" : "break-words"
+        )}
+        dir="ltr"
+      >
         {value}
       </span>
     </div>
@@ -31,12 +51,12 @@ export function DetailRow({ label, value }: { label: string; value?: string | nu
 export function BankDetailsRows({
   rows,
 }: {
-  rows: Array<{ label: string; value?: string | null }>;
+  rows: Array<{ label: string; value?: string | null; mono?: boolean }>;
 }) {
   return (
     <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
       {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} />
+        <DetailRow key={row.label} label={row.label} value={row.value} mono={row.mono} />
       ))}
     </div>
   );
@@ -93,8 +113,8 @@ export function PaymentDetailsCard({ details, amount, isLoggedIn, amountLabel }:
             <>
               <BankDetailsRows
                 rows={[
-                  { label: L("اسم البنك", "Bank name"), value: details.bankName },
-                  { label: L("اسم الحساب", "Account name"), value: details.accountName },
+                  { label: L("اسم البنك", "Bank name"), value: details.bankName, mono: false },
+                  { label: L("اسم الحساب", "Account name"), value: details.accountName, mono: false },
                   { label: L("رقم الحساب", "Account number"), value: details.accountNumber },
                   { label: L("الآيبان", "IBAN"), value: details.iban },
                   { label: L("إنستاباي", "InstaPay"), value: details.instapay },
