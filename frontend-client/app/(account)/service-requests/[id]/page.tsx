@@ -188,7 +188,7 @@ function ServiceRequestDetailContent() {
           description={ar ? typeMeta.ar : typeMeta.en}
           actions={
             <>
-              <StatusBadge status={request.status} label={ar ? statusMeta.ar : statusMeta.en} />
+              <StatusBadge status={request.status} domain="service-request" label={ar ? statusMeta.ar : statusMeta.en} />
               {canCancel && (
                 <Button variant="outline" size="lg" disabled={cancelling} onClick={handleCancel}>
                   {ar ? "إلغاء الطلب" : "Cancel request"}
@@ -302,7 +302,7 @@ function ServiceRequestDetailContent() {
               </summary>
               <div className="space-y-6 border-t border-border px-5 py-5 md:px-6">
                 <div>
-                  <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                  <h3 className="mb-1 text-caption font-semibold text-muted-foreground">
                     {ar ? "الأسانسير" : "Elevator"}
                   </h3>
                   <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
@@ -333,7 +333,7 @@ function ServiceRequestDetailContent() {
                 </div>
 
                 <div>
-                  <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                  <h3 className="mb-1 text-caption font-semibold text-muted-foreground">
                     {ar ? "العنوان" : "Address"}
                   </h3>
                   <p className="text-small font-medium text-foreground">
@@ -356,7 +356,7 @@ function ServiceRequestDetailContent() {
                 </div>
 
                 <div>
-                  <h3 className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                  <h3 className="mb-1 text-caption font-semibold text-muted-foreground">
                     {ar ? "بيانات التواصل" : "Contact"}
                   </h3>
                   <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">

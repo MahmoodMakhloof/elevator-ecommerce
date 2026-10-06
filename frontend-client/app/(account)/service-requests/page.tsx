@@ -121,6 +121,7 @@ export default function ServiceRequestsPage() {
                             <p className="text-body font-semibold tabular-nums">#{request.referenceCode}</p>
                             <StatusBadge
                               status={request.status}
+                              domain="service-request"
                               label={ar ? statusMeta.ar : statusMeta.en}
                             />
                           </div>

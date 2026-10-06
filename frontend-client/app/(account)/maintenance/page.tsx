@@ -186,7 +186,7 @@ function SubscriptionCard({
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-h3 tabular-nums text-foreground">#{sub.referenceCode}</h2>
-              <StatusBadge status={sub.status} label={ar ? status.ar : status.en} />
+              <StatusBadge status={sub.status} domain="maintenance-subscription" label={ar ? status.ar : status.en} />
             </div>
             <p className="flex items-center gap-1 text-small text-muted-foreground">
               <MapPin className="size-3.5 shrink-0" />
@@ -258,6 +258,7 @@ function SubscriptionCard({
                 <span>{formatDate(v.scheduledFor, locale)}</span>
                 <StatusBadge
                   status={v.status}
+                  domain="maintenance-visit"
                   label={ar ? VISIT_STATUS[v.status].ar : VISIT_STATUS[v.status].en}
                 />
               </li>
@@ -271,7 +272,7 @@ function SubscriptionCard({
               <tr>
                 <TH className="px-3 sm:px-4">{ar ? "الفترة" : "Period"}</TH>
                 <TH className="px-3 text-end sm:px-4">{ar ? "المستحق" : "Amount due"}</TH>
-                <TH className="hidden text-end sm:table-cell">{ar ? "الحالة" : "Status"}</TH>
+                <TH className="hidden px-3 text-end sm:table-cell sm:px-4">{ar ? "الحالة" : "Status"}</TH>
               </tr>
             </THead>
             <TBody>
@@ -299,13 +300,15 @@ function SubscriptionCard({
                     {/* Phones: status folds under the amount instead of a third column. */}
                     <StatusBadge
                       status={inv.status}
+                      domain="maintenance-invoice"
                       label={ar ? INVOICE_STATUS[inv.status].ar : INVOICE_STATUS[inv.status].en}
                       className="mt-1.5 whitespace-nowrap sm:hidden"
                     />
                   </TD>
-                  <TD className="hidden text-end sm:table-cell">
+                  <TD className="hidden px-3 text-end sm:table-cell sm:px-4">
                     <StatusBadge
                       status={inv.status}
+                      domain="maintenance-invoice"
                       label={ar ? INVOICE_STATUS[inv.status].ar : INVOICE_STATUS[inv.status].en}
                       className="whitespace-nowrap"
                     />

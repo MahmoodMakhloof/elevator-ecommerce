@@ -32,18 +32,19 @@ export const SERVICE_TYPE_META: Record<ServiceType, {
   },
 };
 
-export const STATUS_META: Record<ServiceRequestStatus, { ar: string; en: string; tone: "neutral" | "warning" | "info" | "success" | "danger" }> = {
-  PENDING_PAYMENT: { ar: "في انتظار دفع المعاينة", en: "Awaiting inspection payment", tone: "warning" },
-  RECEIPT_SUBMITTED: { ar: "جاري مراجعة الإيصال", en: "Receipt under review", tone: "info" },
-  PAID: { ar: "تم الدفع — جاري تحديد الميعاد", en: "Paid — scheduling", tone: "info" },
-  SCHEDULED: { ar: "تم تحديد ميعاد المعاينة", en: "Visit scheduled", tone: "info" },
-  INSPECTED: { ar: "تمت المعاينة — جاري تجهيز العرض", en: "Inspected — preparing quote", tone: "info" },
-  QUOTED: { ar: "عرض السعر جاهز", en: "Quote ready", tone: "warning" },
-  ACCEPTED: { ar: "في انتظار المقدم", en: "Awaiting deposit", tone: "warning" },
-  DECLINED: { ar: "تم رفض العرض", en: "Quote declined", tone: "neutral" },
-  IN_PROGRESS: { ar: "جاري التنفيذ", en: "In progress", tone: "info" },
-  COMPLETED: { ar: "تم التنفيذ", en: "Completed", tone: "success" },
-  CANCELLED: { ar: "ملغي", en: "Cancelled", tone: "danger" },
+// Wording only — the colour comes from lib/status (`statusTone(status, "service-request")`).
+export const STATUS_META: Record<ServiceRequestStatus, { ar: string; en: string }> = {
+  PENDING_PAYMENT: { ar: "في انتظار دفع المعاينة", en: "Awaiting inspection payment" },
+  RECEIPT_SUBMITTED: { ar: "جاري مراجعة الإيصال", en: "Receipt under review" },
+  PAID: { ar: "تم الدفع — جاري تحديد الميعاد", en: "Paid — scheduling" },
+  SCHEDULED: { ar: "تم تحديد ميعاد المعاينة", en: "Visit scheduled" },
+  INSPECTED: { ar: "تمت المعاينة — جاري تجهيز العرض", en: "Inspected — preparing quote" },
+  QUOTED: { ar: "عرض السعر جاهز", en: "Quote ready" },
+  ACCEPTED: { ar: "في انتظار المقدم", en: "Awaiting deposit" },
+  DECLINED: { ar: "تم رفض العرض", en: "Quote declined" },
+  IN_PROGRESS: { ar: "جاري التنفيذ", en: "In progress" },
+  COMPLETED: { ar: "تم التنفيذ", en: "Completed" },
+  CANCELLED: { ar: "ملغي", en: "Cancelled" },
 };
 
 const AFTER = (...s: ServiceRequestStatus[]) => s;
