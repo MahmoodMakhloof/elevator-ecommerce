@@ -34,7 +34,6 @@
   "components/layout/WhatsAppButton.tsx": 3,
   "components/payments/InstapayPayBox.tsx": 1,
   "components/product/ItemDetailClient.tsx": 8,
-  "components/product/ProductCard.tsx": 3,
   "components/projects/BOMItemSelector.tsx": 1,
   "components/projects/BOMTable.tsx": 1,
   "components/projects/ProjectCard.tsx": 1,
