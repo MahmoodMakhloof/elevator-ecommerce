@@ -7,13 +7,12 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import type { Favorite, Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardGridSkeleton } from "@/components/ui/card-grid-skeleton";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { Heart, Lock } from "lucide-react";
 
@@ -65,7 +64,7 @@ export default function FavoritesPage() {
               : "Sign in to save items and re-order them quickly."
           }
           action={
-            <Button variant="electric" asChild>
+            <Button variant="electric" size="touch" asChild>
               <Link href="/login?redirect=/favorites">{t.nav.login}</Link>
             </Button>
           }
@@ -77,12 +76,6 @@ export default function FavoritesPage() {
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline">
-            <Heart className="size-3.5" />
-            {isAr ? "حسابي" : "My account"}
-          </Badge>
-        }
         title={isAr ? "العناصر المحفوظة" : "Saved items"}
         description={
           loading
@@ -97,11 +90,7 @@ export default function FavoritesPage() {
 
       {/* Content states */}
       {loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-[420px] rounded-md" />
-          ))}
-        </div>
+        <CardGridSkeleton count={8} className="mt-6 lg:grid-cols-3 xl:grid-cols-4" />
       ) : error ? (
         <ErrorState
           title={isAr ? "تعذر تحميل المفضلة" : "We couldn't load your favorites"}
@@ -122,7 +111,7 @@ export default function FavoritesPage() {
               : "Browse our catalog and save the parts that matter for quick access later."
           }
           action={
-            <Button variant="electric" asChild>
+            <Button variant="electric" size="touch" asChild>
               <Link href="/items">{t.nav.items}</Link>
             </Button>
           }

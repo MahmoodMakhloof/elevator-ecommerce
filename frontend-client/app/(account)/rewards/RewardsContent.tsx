@@ -5,6 +5,10 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionHeader } from "@/components/ui/section-header";
+import { PageContainer } from "@/components/layout/PageContainer";
 import {
   LoyaltyCard,
   useLoyalty,
@@ -44,28 +48,17 @@ export function RewardsContent() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      {/* Hero */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-lg bg-ink px-6 py-14 text-center text-ink-foreground md:py-20"
-      >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--electric)/0.16),transparent_60%)]" />
-        <div className="relative mx-auto max-w-2xl">
-          <Badge variant="electric" className="mb-4">
-            <Sparkles className="h-3 w-3" />
+    <PageContainer>
+      <PageHeader
+        breadcrumb={
+          <Badge variant="electric">
+            <Sparkles aria-hidden />
             {t.loyalty.heroBadge}
           </Badge>
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-            {t.loyalty.heroTitle}
-          </h1>
-          <p className="mt-4 leading-relaxed text-ink-foreground/75">
-            {t.loyalty.heroDescription}
-          </p>
-        </div>
-      </motion.section>
+        }
+        title={t.loyalty.heroTitle}
+        description={t.loyalty.heroDescription}
+      />
 
       {/* Logged-in: current status card */}
       {profile?.enabled && (
@@ -73,27 +66,21 @@ export function RewardsContent() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut", delay: 0.05 }}
-          className="mx-auto mt-8 max-w-3xl"
+          className="max-w-3xl"
         >
           <LoyaltyCard profile={profile} hideLink />
         </motion.div>
       )}
 
       {/* Tiers */}
-      <section className="mt-14 md:mt-16">
-        <div className="mx-auto mb-10 max-w-2xl text-center">
-          <Badge variant="outline" className="mb-3">
-            {t.loyalty.heroBadge}
-          </Badge>
-          <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            {t.loyalty.tiersTitle}
-          </h2>
-          <p className="mt-2 leading-relaxed text-muted-foreground">
-            {t.loyalty.tiersDescription}
-          </p>
-        </div>
+      <section className="mt-10 md:mt-12">
+        <SectionHeader
+          className="mb-6 md:mb-8"
+          title={t.loyalty.tiersTitle}
+          description={t.loyalty.tiersDescription}
+        />
 
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-5 pt-3 md:grid-cols-3">
           {tiers.map((cfg, i) => {
             const style = LOYALTY_TIER_STYLE[cfg.tier];
             const Icon = style.icon;
@@ -118,10 +105,10 @@ export function RewardsContent() {
                       : undefined
                   }
                 >
-                  <CardContent className="flex h-full flex-col p-6">
+                  <CardContent className="flex h-full flex-col p-5 md:p-6">
                     {isCurrent && (
                       <span
-                        className="absolute -top-3 start-5 rounded-full px-3 py-0.5 text-xs font-bold shadow-sm"
+                        className="absolute -top-3 start-5 rounded-full px-3 py-0.5 text-caption font-bold shadow-sm"
                         style={{
                           backgroundColor: style.color,
                           color: style.contrast,
@@ -142,12 +129,12 @@ export function RewardsContent() {
                       </span>
                       <div>
                         <p
-                          className="text-lg font-bold tracking-tight"
+                          className="text-h3 font-bold"
                           style={{ color: style.color }}
                         >
                           {tierName(cfg.tier)}
                         </p>
-                        <p className="text-sm font-semibold text-success tabular-nums">
+                        <p className="text-small font-semibold text-success tabular-nums">
                           {cfg.discountPercent > 0
                             ? `${t.loyalty.automaticDiscount} ${cfg.discountPercent}${pctSign}`
                             : "—"}
@@ -155,7 +142,7 @@ export function RewardsContent() {
                       </div>
                     </div>
 
-                    <p className="mt-4 rounded-lg bg-surface px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-4 rounded bg-surface px-3 py-2 text-caption leading-relaxed text-muted-foreground">
                       {cfg.tier === "BRONZE"
                         ? t.loyalty.bronzeThreshold
                         : tFmt(t.loyalty.tierThreshold, {
@@ -164,7 +151,7 @@ export function RewardsContent() {
                           })}
                     </p>
 
-                    <ul className="mt-4 space-y-2.5 text-sm">
+                    <ul className="mt-4 space-y-2.5 text-small">
                       {tierPerks[cfg.tier].map((perk) => (
                         <li key={perk} className="flex items-start gap-2">
                           <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
@@ -182,33 +169,33 @@ export function RewardsContent() {
         </div>
 
         {/* No-coupons note */}
-        <div className="mx-auto mt-8 flex max-w-3xl items-start gap-2.5 rounded-lg bg-info-soft px-4 py-3 text-sm leading-relaxed text-info">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{t.loyalty.autoApplyNote}</span>
-        </div>
+        <Alert variant="info" role="note" className="mt-8 max-w-3xl">
+          <Info className="h-4 w-4" aria-hidden />
+          <p className="text-small leading-relaxed">{t.loyalty.autoApplyNote}</p>
+        </Alert>
       </section>
 
       {/* CTA + warranty footer */}
-      <section className="mx-auto mt-14 max-w-3xl border-t border-border pt-10 text-center">
+      <section className="mt-10 border-t border-border pt-8 text-center md:mt-12 md:pt-10">
         {!profile?.enabled && (
-          <Button size="lg" variant="electric" asChild className="group mb-6">
+          <Button size="touch" variant="electric" asChild className="group mb-6 w-full sm:w-auto">
             <Link href="/items">
               {t.common.getStarted}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
             </Link>
           </Button>
         )}
-        <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-small text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-success" />
           <span>{t.loyalty.guaranteeFooter}</span>
           <Link
             href="/warranty"
-            className="font-semibold text-primary hover:underline"
+            className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"
           >
             {t.footer.warranty}
           </Link>
         </p>
       </section>
-    </div>
+    </PageContainer>
   );
 }

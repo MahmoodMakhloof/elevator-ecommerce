@@ -121,26 +121,26 @@ export default function ProfilePage() {
 
   return (
     <PageContainer>
-      <div className="space-y-8">
+      <div className="space-y-6 md:space-y-8">
         {/* Identity header — avatar, name, contact + account meta */}
         <Card className="overflow-hidden">
-          <div className="h-24 bg-engineered-grid bg-accent" />
-          <CardContent className="p-6">
+          <div className="h-20 bg-engineered-grid bg-accent md:h-24" />
+          <CardContent className="p-5 md:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="-mt-16 flex size-24 shrink-0 items-center justify-center rounded-full border-4 border-card bg-primary text-3xl font-semibold text-primary-foreground shadow-md">
+              <div className="-mt-14 flex size-20 shrink-0 items-center justify-center rounded-full border-4 border-card bg-primary text-h2 font-semibold text-primary-foreground shadow-md md:-mt-16 md:size-24">
                 {initials || <UserIcon className="size-9" />}
               </div>
-              <div className="flex-1">
-                <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+              <div className="min-w-0 flex-1">
+                <h1 className="text-h2 break-words text-foreground">
                   {user.name || (isAr ? "مستخدم" : "User")}
                 </h1>
-                <div className="mt-1.5 flex flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-4">
-                  <span className="flex items-center gap-1.5">
-                    <Mail className="size-3.5 shrink-0" />
-                    {user.email}
+                <div className="mt-1.5 flex flex-col gap-1.5 text-small text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Mail className="size-3.5 shrink-0" aria-hidden />
+                    <span className="truncate" dir="ltr">{user.email}</span>
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <CalendarDays className="size-3.5 shrink-0" />
+                    <CalendarDays className="size-3.5 shrink-0" aria-hidden />
                     {isAr ? "عضو منذ" : "Member since"} {memberSince}
                   </span>
                 </div>
@@ -167,17 +167,17 @@ export default function ProfilePage() {
         {/* Personal information — the only editable section */}
         <Card>
           <CardHeader className="border-b border-border">
-            <CardTitle className="flex items-center gap-2">
-              <UserIcon className="size-4 text-muted-foreground" />
+            <CardTitle className="flex items-center gap-2 text-h3">
+              <UserIcon className="size-4 text-muted-foreground" aria-hidden />
               {t.profile.personalInfo}
             </CardTitle>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               {isAr
                 ? "حدّث بياناتك الأساسية وتفاصيل التواصل."
                 : "Update your basic identity and contact details."}
             </p>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="p-5 pt-6 md:p-6">
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -190,6 +190,7 @@ export default function ProfilePage() {
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
+                    autoComplete="name"
                     placeholder={isAr ? "اسمك الكامل" : "Your full name"}
                   />
                 </div>
@@ -204,6 +205,8 @@ export default function ProfilePage() {
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
+                    inputMode="tel"
+                    autoComplete="tel"
                     placeholder={isAr ? "رقم هاتفك" : "Your phone number"}
                   />
                 </div>
@@ -221,7 +224,7 @@ export default function ProfilePage() {
                   disabled
                   className="bg-muted/40"
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {isAr
                     ? "لا يمكن تغيير البريد الإلكتروني."
                     : "Email address can't be changed."}
@@ -229,7 +232,7 @@ export default function ProfilePage() {
               </div>
 
               <div className="flex justify-end border-t border-border pt-5">
-                <Button type="submit" variant="electric" disabled={loading}>
+                <Button type="submit" size="touch" disabled={loading} className="w-full sm:w-auto">
                   {loading ? t.profile.updating : t.common.save}
                 </Button>
               </div>
@@ -289,25 +292,25 @@ function WalletSummaryCard() {
           : "border-primary/30 bg-primary/5"
       )}
     >
-      <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+      <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
         <div className="flex items-center gap-3">
           <div
             className={cn(
               "flex size-12 shrink-0 items-center justify-center rounded-full",
               wallet.isInDebt
-                ? "bg-destructive/10 text-destructive"
-                : "bg-primary/10 text-primary"
+                ? "bg-destructive-soft text-destructive"
+                : "bg-accent text-accent-foreground"
             )}
           >
-            <Wallet className="size-6" />
+            <Wallet className="size-6" aria-hidden />
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-small font-medium text-muted-foreground">
               {tw.balance}
             </p>
             <p
               className={cn(
-                "text-2xl font-bold tabular-nums sm:text-3xl",
+                "text-h2 font-bold tabular-nums",
                 wallet.isInDebt ? "text-destructive" : "text-foreground"
               )}
               dir="ltr"
@@ -315,14 +318,14 @@ function WalletSummaryCard() {
               {formatCurrency(wallet.balance)}
             </p>
             {wallet.isInDebt && (
-              <p className="mt-1 text-sm font-medium text-destructive">{tw.inDebt}</p>
+              <p className="mt-1 text-small font-medium text-destructive">{tw.inDebt}</p>
             )}
           </div>
         </div>
-        <Button variant="outline" asChild className="shrink-0">
+        <Button variant="outline" size="touch" asChild className="w-full shrink-0 sm:w-auto">
           <a href="/wallet" className="flex items-center gap-1.5">
             {tw.history}
-            <ArrowRight className="size-4 rtl:rotate-180" />
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
           </a>
         </Button>
       </CardContent>
@@ -332,7 +335,7 @@ function WalletSummaryCard() {
 
 function ProfileSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 md:space-y-8">
       <Skeleton className="h-48 rounded-md" />
       <Skeleton className="h-32 rounded-md" />
       <Skeleton className="h-24 rounded-md" />
