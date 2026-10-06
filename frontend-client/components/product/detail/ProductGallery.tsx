@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * Main product image + thumbnail strip. State lives in ItemDetailClient; this
- * only renders it. A broken main image swaps to the token placeholder.
+ * only renders it. Any image that fails to load (main or thumbnail) is
+ * remembered in `brokenSrcs` and swaps to the token placeholder. The parent
+ * remounts this component per item (key), which clears the set.
  */
 export function ProductGallery({
   images,
@@ -33,10 +36,15 @@ export function ProductGallery({
   onFavorite: () => void;
   isAr: boolean;
 }) {
+  const [brokenSrcs, setBrokenSrcs] = useState<Set<string>>(() => new Set());
+  const markBroken = (src: string) =>
+    setBrokenSrcs((prev) => (prev.has(src) ? prev : new Set(prev).add(src)));
+  const mainOk = showActiveImage && activeSrc != null && !brokenSrcs.has(activeSrc);
+
   return (
     <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
       <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-card">
-        {showActiveImage && activeSrc ? (
+        {mainOk && activeSrc ? (
           <Image
             src={activeSrc}
             alt={itemName}
@@ -44,7 +52,10 @@ export function ProductGallery({
             sizes="(max-width: 1024px) 100vw, 55vw"
             className="object-contain p-6"
             priority
-            onError={() => onActiveError(activeSrc)}
+            onError={() => {
+              markBroken(activeSrc);
+              onActiveError(activeSrc);
+            }}
           />
         ) : (
           <ProductImagePlaceholder iconClassName="h-16 w-16" />
@@ -84,13 +95,18 @@ export function ProductGallery({
               aria-label={`${itemName} ${index + 1}`}
               aria-current={index === activeImage ? "true" : undefined}
             >
-              <Image
-                src={img}
-                alt={`${itemName} ${index + 1}`}
-                fill
-                sizes="(max-width: 768px) 20vw, 100px"
-                className="object-contain p-1.5"
-              />
+              {brokenSrcs.has(img) ? (
+                <ProductImagePlaceholder iconClassName="h-5 w-5" />
+              ) : (
+                <Image
+                  src={img}
+                  alt={`${itemName} ${index + 1}`}
+                  fill
+                  sizes="(max-width: 768px) 20vw, 100px"
+                  className="object-contain p-1.5"
+                  onError={() => markBroken(img)}
+                />
+              )}
             </Button>
           ))}
         </div>

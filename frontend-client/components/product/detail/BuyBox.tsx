@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   BadgeCheck,
   Clock,
-  MapPin,
   PackageX,
   RotateCcw,
   ShieldCheck,
@@ -23,7 +22,7 @@ import { useI18n } from "@/lib/i18n";
 import { brandPath, categoryPath } from "@/lib/seo/site";
 import { formatCurrency } from "@/lib/utils";
 import { QuantityStepper } from "./QuantityStepper";
-import { formatDaysAr, formatGovernoratesAr } from "./format";
+import { formatDaysAr } from "./format";
 
 /**
  * Title block + buy box. All values are derived in ItemDetailClient; this
@@ -41,7 +40,6 @@ export function BuyBox({
   totalStock,
   hasLeadTime,
   leadTime,
-  governorateCount,
   quantity,
   setQuantity,
   onAddToCart,
@@ -56,7 +54,6 @@ export function BuyBox({
   totalStock: number;
   hasLeadTime: boolean;
   leadTime?: number;
-  governorateCount: number | null;
   quantity: number;
   setQuantity: (updater: (q: number) => number) => void;
   onAddToCart: () => void;
@@ -68,17 +65,6 @@ export function BuyBox({
     { icon: ShieldCheck, label: t.guarantee.title },
     { icon: RotateCcw, label: t.guarantee.compactReturns },
     { icon: BadgeCheck, label: t.guarantee.compactAuthenticity },
-    ...(governorateCount
-      ? [
-          {
-            icon: MapPin,
-            label: t.productDelivery.coverage.replace(
-              "{count}",
-              isAr ? formatGovernoratesAr(governorateCount) : `${governorateCount} governorates`
-            ),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -117,8 +103,8 @@ export function BuyBox({
               </p>
               <p className="mt-1 text-small leading-relaxed text-muted-foreground">
                 {isAr
-                  ? "لا يوجد مورد يعرض هذا المنتج الآن، لذلك لا يمكن عرض سعر أو إتمام الطلب."
-                  : "No supplier is offering this item right now, so it has no price and cannot be ordered."}
+                  ? "المنتج ده مش متاح عند مونترا دلوقتي، فمفيش سعر ولا ينفع يتطلب."
+                  : "Montra doesn't have this item available right now, so it has no price and can't be ordered."}
               </p>
             </div>
           </div>
@@ -160,8 +146,8 @@ export function BuyBox({
               <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                 <Clock className="h-4 w-4 shrink-0" aria-hidden />
                 {isAr
-                  ? `يتجهّز خلال ${formatDaysAr(leadTime!)}`
-                  : `Ready in ${leadTime} business day${leadTime === 1 ? "" : "s"}`}
+                  ? `بيتجهّز خلال ${formatDaysAr(leadTime!)}`
+                  : `Ready within ${leadTime} business day${leadTime === 1 ? "" : "s"}`}
               </span>
             )}
           </div>

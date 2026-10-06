@@ -15,7 +15,6 @@ import {
   RotateCcw,
   BadgeCheck,
   Handshake,
-  Clock,
   Receipt,
   MapPin,
 } from "lucide-react";
@@ -31,7 +30,7 @@ import { TrustBlock } from "@/components/product/detail/TrustBlock";
 import { ProductSpecs } from "@/components/product/detail/ProductSpecs";
 import { RelatedProducts } from "@/components/product/detail/RelatedProducts";
 import { QuantityStepper } from "@/components/product/detail/QuantityStepper";
-import { formatDaysAr, formatGovernoratesAr } from "@/components/product/detail/format";
+import { formatGovernoratesAr } from "@/components/product/detail/format";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -156,12 +155,22 @@ export function ItemDetailClient({
   // including its exclusion for installed parts.
   const guarantees = [
     { icon: RotateCcw, title: t.guarantee.returnsTitle, sub: t.guarantee.productReturnsSub },
-    { icon: BadgeCheck, title: t.guarantee.productAuthenticityTitle, sub: t.guarantee.productAuthenticitySub },
-    { icon: Handshake, title: t.guarantee.mediationTitle, sub: t.guarantee.productMediationSub },
+    {
+      icon: BadgeCheck,
+      title: isAr ? "قطع أصلية بضمان مونترا" : "Genuine parts, backed by Montra",
+      sub: t.guarantee.productAuthenticitySub,
+    },
+    {
+      icon: Handshake,
+      title: t.guarantee.mediationTitle,
+      sub: isAr
+        ? "مونترا بتتابع طلبك وبتحلّ أي مشكلة نيابة عنك"
+        : "Montra follows your order and resolves any issue for you",
+    },
   ];
 
   // Delivery: only facts the platform holds. No day count is promised for the
-  // courier leg — the only real timing field is the supplier's lead time.
+  // courier leg; the preparation lead time is shown once, in the buy box.
   const delivery = [
     ...(governorateCount
       ? [
@@ -170,17 +179,6 @@ export function ItemDetailClient({
             text: t.productDelivery.coverage.replace(
               "{count}",
               isAr ? formatGovernoratesAr(governorateCount) : `${governorateCount} governorates`
-            ),
-          },
-        ]
-      : []),
-    ...(hasLeadTime
-      ? [
-          {
-            icon: Clock,
-            text: t.productDelivery.shipsIn.replace(
-              "{days}",
-              isAr ? formatDaysAr(leadTime!) : `${leadTime} business day${leadTime === 1 ? "" : "s"}`
             ),
           },
         ]
@@ -204,6 +202,7 @@ export function ItemDetailClient({
 
       <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
         <ProductGallery
+          key={item.id}
           images={images}
           activeImage={activeImage}
           onSelect={setActiveImage}
@@ -228,7 +227,6 @@ export function ItemDetailClient({
             totalStock={totalStock}
             hasLeadTime={hasLeadTime}
             leadTime={leadTime}
-            governorateCount={governorateCount}
             quantity={quantity}
             setQuantity={setQuantity}
             onAddToCart={handleAddToCart}
