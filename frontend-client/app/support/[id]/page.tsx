@@ -5,14 +5,15 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
+import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { whatsappHref } from "@/lib/site-config";
 import { useI18n } from "@/lib/i18n";
 import type { SupportTicket, SupportStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   ArrowLeft,
@@ -24,9 +25,8 @@ import {
   CalendarDays,
   Paperclip,
   LifeBuoy,
-  Send,
+  MessageCircle,
   Headset,
-  User as UserIcon,
 } from "lucide-react";
 
 const statusConfig: Record<
@@ -42,21 +42,21 @@ const statusConfig: Record<
 export default function TicketDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const { user } = useAuthStore();
+  // Waits for the session check before deciding (a direct load used to see
+  // no user yet and bounce signed-in customers to /login).
+  const { ready, user } = useRequireAuth();
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const config = useSiteConfig();
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) {
-      router.push("/login?redirect=/support");
-      return;
-    }
+    if (!ready) return;
     if (params.id) {
       fetchTicket(params.id as string);
     }
-  }, [user, params.id, router]);
+  }, [ready, params.id]);
 
   const fetchTicket = async (id: string) => {
     try {
@@ -70,7 +70,7 @@ export default function TicketDetailPage() {
     }
   };
 
-  if (!user) return null;
+  if (!ready || !user) return null;
 
   if (loading) {
     return (
@@ -109,6 +109,13 @@ export default function TicketDetailPage() {
   const cfg = statusConfig[ticket.status];
   const StatusIcon = cfg.icon;
   const isClosed = ticket.status === "CLOSED" || ticket.status === "RESOLVED";
+  const wa = whatsappHref(
+    config.contact.whatsapp,
+    L(
+      `بخصوص تذكرة الدعم #${ticket.id.slice(0, 8)}: `,
+      `About support ticket #${ticket.id.slice(0, 8)}: `
+    )
+  );
   const userInitial = (user.name || user.email || "U").trim().charAt(0).toUpperCase();
   const attachments: string[] = ticket.attachments
     ? (() => {
@@ -281,32 +288,33 @@ export default function TicketDetailPage() {
                   </Button>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground sm:flex">
-                      <UserIcon className="size-4" />
-                    </div>
-                    <Textarea
-                      rows={3}
-                      placeholder={L(
-                        "اكتب ردك هنا...",
-                        "Write a reply..."
-                      )}
-                      className="min-h-[88px] flex-1"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 ps-0 sm:ps-12">
-                    <p className="text-xs text-muted-foreground">
-                      {L(
-                        "سيتلقى فريق الدعم ردك ويتابع معك.",
-                        "Our support team will receive your reply and follow up."
-                      )}
-                    </p>
-                    <Button variant="electric" type="button" className="shrink-0">
-                      <Send className="size-4 rtl:-scale-x-100" />
-                      {L("إرسال", "Send")}
-                    </Button>
-                  </div>
+                /* No reply endpoint exists yet, so follow-ups go through
+                   WhatsApp instead of a composer that sent nothing. */
+                <div className="flex flex-col items-center gap-3 py-6 text-center sm:flex-row sm:justify-between sm:py-2 sm:text-start">
+                  <p className="text-sm text-muted-foreground">
+                    {wa
+                      ? L(
+                          "للرد على التذكرة كلّمنا على واتساب وهنتابع معاك",
+                          "To reply on this ticket, message us on WhatsApp and we'll follow up"
+                        )
+                      : L(
+                          "للمتابعة على التذكرة افتح تذكرة جديدة وهنتابع معاك",
+                          "To follow up on this ticket, open a new ticket and we'll pick it up"
+                        )}
+                  </p>
+                  <Button variant="electric" asChild className="shrink-0">
+                    {wa ? (
+                      <a href={wa} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle className="size-4" />
+                        {L("كلّمنا على واتساب", "Message us on WhatsApp")}
+                      </a>
+                    ) : (
+                      <Link href="/support/new">
+                        <MessageSquare className="size-4" />
+                        {L("تذكرة جديدة", "New ticket")}
+                      </Link>
+                    )}
+                  </Button>
                 </div>
               )}
             </CardContent>

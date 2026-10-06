@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import type { SupportTicket, SupportStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -38,8 +37,9 @@ const statusConfig: Record<
 };
 
 export default function SupportPage() {
-  const router = useRouter();
-  const { user } = useAuthStore();
+  // Waits for the session check before deciding (a direct load used to see
+  // no user yet and bounce signed-in customers to /login).
+  const { ready } = useRequireAuth();
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -60,14 +60,11 @@ export default function SupportPage() {
   };
 
   useEffect(() => {
-    if (!user) {
-      router.push("/login?redirect=/support");
-      return;
-    }
+    if (!ready) return;
     fetchTickets();
-  }, [user, router]);
+  }, [ready]);
 
-  if (!user) return null;
+  if (!ready) return null;
 
   const openCount = tickets.filter(
     (tk) => tk.status === "OPEN" || tk.status === "PENDING"
