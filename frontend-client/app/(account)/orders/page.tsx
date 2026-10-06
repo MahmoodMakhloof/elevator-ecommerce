@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import type { Order } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,6 @@ import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import {
-  PackageX,
   Package,
   ShoppingBag,
   ChevronLeft,
@@ -27,33 +26,7 @@ import {
   Wallet,
   Truck,
   Receipt,
-  Boxes,
-  FileText,
 } from "lucide-react";
-
-type StatusVariant = NonNullable<BadgeProps["variant"]>;
-
-const statusVariant = (status: string): StatusVariant => {
-  switch (status?.toUpperCase()) {
-    case "DELIVERED":
-    case "COMPLETED":
-    case "PAID":
-      return "success";
-    case "PENDING":
-    case "PROCESSING":
-    case "CONFIRMED":
-    case "SHIPPED":
-    case "ASSIGNED":
-      return "warning";
-    case "CANCELLED":
-    case "REJECTED":
-    case "FAILED":
-    case "DELIVERY_FAILED":
-      return "destructive";
-    default:
-      return "info";
-  }
-};
 
 const statusLabel = (status: string, locale: string) => {
   const ar: Record<string, string> = {
@@ -177,45 +150,19 @@ export default function OrdersPage() {
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {t.common.myAccount}
-          </Badge>
-        }
         title={t.orders.title}
         description={
           locale === "ar"
             ? "تابع حالة طلباتك ومدفوعاتك وعمليات التسليم في مكان واحد."
             : "Track the status of your orders, payments and deliveries in one place."
         }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" asChild>
-              <Link href="/cabin-orders">
-                <Boxes className="size-4" />
-                {t.cabinOrders.title}
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/project-orders">
-                <FileText className="size-4" />
-                {t.projectOrders.title}
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/returns">
-                <PackageX className="size-4" />
-                {locale === "ar" ? "مرتجعاتي" : "My returns"}
-              </Link>
-            </Button>
-          </div>
-        }
       />
 
       {/* Headline metrics */}
       {ready && (
-        <div className="mb-8 grid gap-4 sm:grid-cols-3">
+        <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           <Stat
+            className="col-span-2 sm:col-span-1"
             label={locale === "ar" ? "إجمالي الإنفاق" : "Total spend"}
             value={formatCurrency(metrics.totalSpend)}
             icon={<Wallet />}
@@ -252,18 +199,24 @@ export default function OrdersPage() {
           </div>
 
           {tabs.length > 1 && (
-            <div className="-mx-1 flex flex-wrap items-center gap-2 overflow-x-auto px-1 pb-1">
+            <div
+              role="group"
+              aria-label={locale === "ar" ? "تصفية حسب الحالة" : "Filter by status"}
+              className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap"
+            >
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.key;
                 return (
-                  <button
+                  <Button
                     key={tab.key}
+                    type="button"
+                    size="lg"
+                    variant={isActive ? "default" : "outline"}
+                    aria-pressed={isActive}
                     onClick={() => setActiveTab(tab.key)}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                      isActive
-                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                        : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                      "shrink-0 rounded-full px-4",
+                      !isActive && "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <span>
@@ -275,7 +228,7 @@ export default function OrdersPage() {
                     </span>
                     <span
                       className={cn(
-                        "rounded-full px-1.5 text-xs tabular-nums",
+                        "rounded-full px-1.5 text-caption tabular-nums",
                         isActive
                           ? "bg-primary-foreground/20 text-primary-foreground"
                           : "bg-muted text-muted-foreground"
@@ -283,7 +236,7 @@ export default function OrdersPage() {
                     >
                       {tab.count}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -293,7 +246,7 @@ export default function OrdersPage() {
 
       {/* Content states */}
       {loading ? (
-        <OrdersSkeleton />
+        <OrdersSkeleton withHeader={false} />
       ) : error ? (
         <ErrorState
           title={locale === "ar" ? "تعذر تحميل الطلبات" : "We couldn't load your orders"}
@@ -361,24 +314,28 @@ export default function OrdersPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease: "easeOut", delay: Math.min(idx * 0.04, 0.2) }}
               >
-                <Link href={`/orders/${order.id}`} className="group block">
+                <Link
+                  href={`/orders/${order.id}`}
+                  className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
                   <Card className="hover-lift overflow-hidden">
-                    <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5">
                       {/* Identity + meta */}
-                      <div className="flex min-w-0 items-center gap-4">
-                        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                           <Package className="size-5" />
                         </div>
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold tracking-tight">
+                            <p dir="ltr" className="font-semibold tabular-nums tracking-tight">
                               #{orderRef(order)}
                             </p>
-                            <Badge variant={statusVariant(order.status)}>
-                              {statusLabel(order.status, locale)}
-                            </Badge>
+                            <StatusBadge
+                              status={order.status}
+                              label={statusLabel(order.status, locale)}
+                            />
                           </div>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-small text-muted-foreground">
                             {formatDate(order.createdAt, locale)}
                             <span className="mx-1.5 text-border-strong">·</span>
                             {items.length}{" "}
@@ -388,16 +345,16 @@ export default function OrdersPage() {
                       </div>
 
                       {/* Total + action */}
-                      <div className="flex items-center justify-between gap-5 sm:justify-end">
+                      <div className="flex items-center justify-between gap-5 border-t border-border pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
                         <div className="text-start sm:text-end">
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          <p className="text-caption uppercase tracking-wide text-muted-foreground">
                             {t.orders.orderTotal}
                           </p>
-                          <p className="text-lg font-semibold tabular-nums text-foreground">
+                          <p className="text-h3 tabular-nums text-foreground">
                             {formatCurrency(order.total)}
                           </p>
                         </div>
-                        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-foreground">
+                        <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-foreground">
                           <ChevronLeft className="size-4 ltr:rotate-180" />
                         </span>
                       </div>
@@ -413,17 +370,19 @@ export default function OrdersPage() {
   );
 }
 
-function OrdersSkeleton() {
+function OrdersSkeleton({ withHeader = true }: { withHeader?: boolean }) {
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-border pb-6">
-        <Skeleton className="h-5 w-24 rounded-full" />
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      {withHeader && (
+        <div className="space-y-3 border-b border-border pb-6">
+          <Skeleton className="h-5 w-24 rounded-full" />
+          <Skeleton className="h-9 w-56 max-w-full" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         {Array.from({ length: 3 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-24 rounded-md" />
+          <Skeleton key={idx} className={cn("h-24 rounded-md", idx === 0 && "col-span-2 sm:col-span-1")} />
         ))}
       </div>
       <Skeleton className="h-11 w-full max-w-md rounded-md" />

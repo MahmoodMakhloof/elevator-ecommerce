@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
@@ -11,15 +11,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { Star, ChevronRight, PackageX } from "lucide-react";
+import { Star, ArrowRight, PackageX } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export default function ReviewOrderPage() {
   const params = useParams();
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t, locale, dir } = useI18n();
   const orderId = params.id as string;
 
   const [order, setOrder] = useState<any>(null);
@@ -28,6 +30,8 @@ export default function ReviewOrderPage() {
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [comment, setComment] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const starRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     loadOrder();
@@ -36,6 +40,7 @@ export default function ReviewOrderPage() {
   const loadOrder = async () => {
     try {
       setLoading(true);
+      setLoadFailed(false);
       const data = await apiClient.getOrder(orderId);
 
       if (data.status !== "DELIVERED") {
@@ -51,6 +56,7 @@ export default function ReviewOrderPage() {
       setOrder(data);
     } catch (error: any) {
       console.error("Error loading order:", error);
+      setLoadFailed(true);
       toast.error(
         error.response?.data?.message ||
           (locale === "ar" ? "فشل تحميل الطلب" : "Failed to load order")
@@ -104,157 +110,226 @@ export default function ReviewOrderPage() {
     5: locale === "ar" ? "ممتاز" : "Excellent",
   };
 
+  // Accessible names for the star radios: "٣ نجوم — مقبول" / "3 stars — Fair".
+  const starName = (star: number) => {
+    const count =
+      locale === "ar"
+        ? ["١ نجمة", "٢ نجمتين", "٣ نجوم", "٤ نجوم", "٥ نجوم"][star - 1]
+        : `${star} ${star === 1 ? "star" : "stars"}`;
+    return `${count} — ${ratingLabels[star]}`;
+  };
+
+  // Radio-group keyboard model: arrows move the selection (and focus),
+  // following the reading direction; Home/End jump to 1/5 stars.
+  const handleStarKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, star: number) => {
+    const forward = dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+    const backward = dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+    let next: number | null = null;
+    if (e.key === forward || e.key === "ArrowUp") next = Math.min(5, star + 1);
+    else if (e.key === backward || e.key === "ArrowDown") next = Math.max(1, star - 1);
+    else if (e.key === "Home") next = 1;
+    else if (e.key === "End") next = 5;
+    if (next === null) return;
+    e.preventDefault();
+    setRating(next);
+    starRefs.current[next - 1]?.focus();
+  };
+
   if (loading) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="space-y-6">
+      <PageContainer>
+        <div className="mx-auto max-w-2xl space-y-6">
           <div className="space-y-3 border-b border-border pb-6">
             <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-9 w-52" />
+            <Skeleton className="h-9 w-52 max-w-full" />
             <Skeleton className="h-4 w-40" />
           </div>
           <Skeleton className="h-80 rounded-md" />
         </div>
-      </div>
+      </PageContainer>
+    );
+  }
+
+  if (!order && loadFailed) {
+    return (
+      <PageContainer>
+        <div className="mx-auto max-w-2xl">
+          <ErrorState
+            title={locale === "ar" ? "تعذّر تحميل الطلب" : "We couldn't load this order"}
+            description={
+              locale === "ar"
+                ? "حصلت مشكلة وإحنا بنجيب الطلب. حاول تاني."
+                : "Something went wrong while loading the order. Please try again."
+            }
+            onRetry={loadOrder}
+          />
+        </div>
+      </PageContainer>
     );
   }
 
   if (!order) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8">
-        <EmptyState
-          icon={<PackageX />}
-          title={locale === "ar" ? "الطلب غير موجود" : "Order not found"}
-          description={
-            locale === "ar"
-              ? "تعذّر العثور على هذا الطلب أو أنه لم يعد متاحاً."
-              : "We couldn't find this order or it is no longer available."
-          }
-          action={
-            <Button variant="outline" asChild>
-              <Link href="/orders">
-                {locale === "ar" ? "العودة للطلبات" : "Back to orders"}
-              </Link>
-            </Button>
-          }
-        />
-      </div>
+      <PageContainer>
+        <div className="mx-auto max-w-2xl">
+          <EmptyState
+            icon={<PackageX />}
+            title={locale === "ar" ? "الطلب غير موجود" : "Order not found"}
+            description={
+              locale === "ar"
+                ? "تعذّر العثور على هذا الطلب أو أنه لم يعد متاحاً."
+                : "We couldn't find this order or it is no longer available."
+            }
+            action={
+              <Button variant="outline" size="lg" asChild>
+                <Link href="/orders">
+                  {locale === "ar" ? "العودة للطلبات" : "Back to orders"}
+                </Link>
+              </Button>
+            }
+          />
+        </div>
+      </PageContainer>
     );
   }
 
   const orderRef = order.orderNumber || `#${String(order.id).slice(-6).toUpperCase()}`;
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      <PageHeader
-        breadcrumb={
-          <Link
-            href={`/orders/${orderId}`}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ChevronRight className="size-4 ltr:rotate-180" />
-            {locale === "ar" ? "العودة للطلب" : "Back to order"}
-          </Link>
-        }
-        title={t.reviews.montraTitle}
-        description={
-          <>
-            {t.orders.orderNumber}:{" "}
-            <span className="font-medium text-foreground">{orderRef}</span>
-          </>
-        }
-      />
+    <PageContainer>
+      <div className="mx-auto max-w-2xl">
+        <PageHeader
+          size="detail"
+          breadcrumb={
+            <Link
+              href={`/orders/${orderId}`}
+              className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowRight className="size-4 ltr:rotate-180" />
+              {locale === "ar" ? "العودة للطلب" : "Back to order"}
+            </Link>
+          }
+          title={t.reviews.montraTitle}
+          description={
+            <>
+              {t.orders.orderNumber}:{" "}
+              <span dir="ltr" className="font-medium text-foreground">{orderRef}</span>
+            </>
+          }
+        />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{locale === "ar" ? "تقييمك يهمنا" : "Your feedback matters"}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Rating */}
-            <div className="space-y-3 rounded-md border border-border bg-surface/40 p-5 text-center">
-              <Label className="block">
-                {locale === "ar" ? "كيف تقيّم تجربتك؟" : "How would you rate your experience?"}
-              </Label>
-              <div className="flex items-center justify-center gap-2">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    onMouseEnter={() => setHoveredRating(star)}
-                    onMouseLeave={() => setHoveredRating(0)}
-                    className="rounded-md p-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                    aria-label={`${star} ${locale === "ar" ? "نجوم" : "stars"}`}
-                  >
-                    <Star
-                      className={cn(
-                        "size-10 transition-colors",
-                        star <= (hoveredRating || rating)
-                          ? "fill-warning text-warning"
-                          : "text-border-strong"
-                      )}
-                    />
-                  </button>
-                ))}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-h3">{locale === "ar" ? "تقييمك يهمنا" : "Your feedback matters"}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Rating */}
+              <div className="space-y-3 rounded-md border border-border bg-surface/40 p-4 text-center sm:p-5">
+                <Label id="rating-label" className="block">
+                  {locale === "ar" ? "كيف تقيّم تجربتك؟" : "How would you rate your experience?"}
+                </Label>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="rating-label"
+                  aria-required="true"
+                  className="flex items-center justify-center gap-1 sm:gap-2"
+                  onMouseLeave={() => setHoveredRating(0)}
+                >
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const checked = rating === star;
+                    // Roving tabindex: the chosen star (or the first one) is the tab stop.
+                    const tabStop = rating === 0 ? star === 1 : checked;
+                    return (
+                      <Button
+                        key={star}
+                        ref={(el) => {
+                          starRefs.current[star - 1] = el;
+                        }}
+                        type="button"
+                        variant="ghost"
+                        role="radio"
+                        aria-checked={checked}
+                        aria-label={starName(star)}
+                        tabIndex={tabStop ? 0 : -1}
+                        onClick={() => setRating(star)}
+                        onKeyDown={(e) => handleStarKeyDown(e, star)}
+                        onMouseEnter={() => setHoveredRating(star)}
+                        className="size-12 rounded-md p-1 hover:bg-transparent [&_svg]:size-10"
+                      >
+                        <Star
+                          aria-hidden
+                          className={cn(
+                            "transition-colors",
+                            star <= (hoveredRating || rating)
+                              ? "fill-warning text-warning"
+                              : "text-border-strong"
+                          )}
+                        />
+                      </Button>
+                    );
+                  })}
+                </div>
+                <p
+                  aria-live="polite"
+                  className={cn(
+                    "text-small font-medium transition-colors",
+                    hoveredRating || rating ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  {ratingLabels[hoveredRating || rating] ||
+                    (locale === "ar" ? "اختر تقييماً" : "Tap a star to rate")}
+                </p>
               </div>
-              <p
-                className={cn(
-                  "text-sm font-medium transition-colors",
-                  hoveredRating || rating ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {ratingLabels[hoveredRating || rating] ||
-                  (locale === "ar" ? "اختر تقييماً" : "Tap a star to rate")}
-              </p>
-            </div>
+              {/* Comment */}
+              <div className="space-y-2">
+                <Label htmlFor="comment">
+                  {locale === "ar" ? "التعليق (اختياري)" : "Comment (optional)"}
+                </Label>
+                <Textarea
+                  id="comment"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder={
+                    locale === "ar"
+                      ? "شارك تجربتك مع Montra..."
+                      : "Share your experience with Montra..."
+                  }
+                  rows={4}
+                />
+              </div>
 
-            {/* Comment */}
-            <div className="space-y-2">
-              <Label htmlFor="comment">
-                {locale === "ar" ? "التعليق (اختياري)" : "Comment (optional)"}
-              </Label>
-              <Textarea
-                id="comment"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder={
-                  locale === "ar"
-                    ? "شارك تجربتك مع Montra..."
-                    : "Share your experience with Montra..."
-                }
-                rows={4}
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button
-                type="submit"
-                variant="electric"
-                disabled={submitting || rating === 0}
-                className="flex-1"
-              >
-                {submitting
-                  ? locale === "ar"
-                    ? "جاري الإرسال..."
-                    : "Submitting..."
-                  : locale === "ar"
-                    ? "إرسال التقييم"
-                    : "Submit review"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push(`/orders/${orderId}`)}
-                disabled={submitting}
-              >
-                {t.common.cancel}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+              {/* Actions */}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button
+                  type="submit"
+                  variant="electric"
+                  size="lg"
+                  disabled={submitting || rating === 0}
+                  className="flex-1"
+                >
+                  {submitting
+                    ? locale === "ar"
+                      ? "جاري الإرسال..."
+                      : "Submitting..."
+                    : locale === "ar"
+                      ? "إرسال التقييم"
+                      : "Submit review"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => router.push(`/orders/${orderId}`)}
+                  disabled={submitting}
+                >
+                  {t.common.cancel}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </PageContainer>
   );
 }
