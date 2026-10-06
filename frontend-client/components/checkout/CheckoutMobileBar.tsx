@@ -29,12 +29,16 @@ export function CheckoutMobileBar({
   return (
     <StickyActionBar>
       <div className="flex min-w-0 flex-col justify-center">
-        <span className="truncate text-caption text-muted-foreground">
+        {/* Products-only total: the disclosure travels with the button, since
+            the phone bar can submit before the summary's shipping note is seen. */}
+        <span className="line-clamp-2 text-caption leading-snug text-muted-foreground">
           {isDeposit
             ? ar
-              ? `عربون من ${formatCurrency(total)}`
-              : `Deposit of ${formatCurrency(total)}`
-            : t.cart.total}
+              ? "عربون · الشحن لاحقًا"
+              : "Deposit · shipping later"
+            : ar
+              ? `${t.cart.total} · الشحن لاحقًا`
+              : `${t.cart.total} · shipping later`}
         </span>
         <span className="truncate text-h3 font-bold tabular-nums text-foreground">
           {formatCurrency(isDeposit ? transferNow : total)}
