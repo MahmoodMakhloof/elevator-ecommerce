@@ -6,7 +6,10 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { ErrorState } from "@/components/ui/error-state";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -14,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import {
+  ArrowRight,
   ChevronRight,
   Package,
   CheckCircle2,
@@ -29,28 +33,8 @@ import {
   Wallet,
 } from "lucide-react";
 
-type StatusVariant = NonNullable<BadgeProps["variant"]>;
-
-const statusMeta = (status: string) => {
-  switch (status?.toUpperCase()) {
-    case "APPROVED":
-    case "COMPLETED":
-    case "PARTIALLY_APPROVED":
-    case "PARTIALLY_COMPLETED":
-      return { variant: "success" as StatusVariant, icon: CheckCircle2 };
-    case "UNDER_REVIEW":
-    case "PROCESSING":
-      return { variant: "warning" as StatusVariant, icon: Clock };
-    case "REQUESTED":
-      return { variant: "info" as StatusVariant, icon: Clock };
-    case "REJECTED":
-    case "CANCELLED":
-    case "PARTIALLY_REJECTED":
-      return { variant: "destructive" as StatusVariant, icon: XCircle };
-    default:
-      return { variant: "info" as StatusVariant, icon: Package };
-  }
-};
+// Status colours come from lib/status (via StatusBadge); this page keeps only
+// its own wording for each status.
 
 /** How the customer actually received the money back (set by admin on completion). */
 const refundMethodLabel = (method: string | null | undefined, locale: string) => {
@@ -107,20 +91,22 @@ export default function ReturnDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
 
+  const loadReturn = async () => {
+    setLoading(true);
+    try {
+      const data = await apiClient.getReturn(params.id);
+      setReturnRequest(data);
+    } catch (error) {
+      console.error("Error loading return:", error);
+      router.push("/returns");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadReturn = async () => {
-      setLoading(true);
-      try {
-        const data = await apiClient.getReturn(params.id);
-        setReturnRequest(data);
-      } catch (error) {
-        console.error("Error loading return:", error);
-        router.push("/returns");
-      } finally {
-        setLoading(false);
-      }
-    };
     loadReturn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id, router]);
 
   if (loading) {
@@ -143,11 +129,25 @@ export default function ReturnDetailsPage() {
     );
   }
 
-  if (!returnRequest) return null;
+  // A failed load still redirects to /returns (loadReturn, unchanged); this is
+  // what shows while that navigation happens, with a retry in case it doesn't.
+  if (!returnRequest) {
+    return (
+      <PageContainer>
+        <ErrorState
+          title={locale === "ar" ? "تعذّر تحميل المرتجع" : "We couldn't load this return"}
+          description={
+            locale === "ar"
+              ? "حصلت مشكلة وإحنا بنجيب تفاصيل المرتجع. حاول تاني."
+              : "Something went wrong while loading the return details. Please try again."
+          }
+          onRetry={loadReturn}
+        />
+      </PageContainer>
+    );
+  }
 
   const displayStatus = returnRequest.aggregateStatus || returnRequest.status;
-  const meta = statusMeta(displayStatus);
-  const StatusIcon = meta.icon;
   const isSplit = returnRequest.splitCount && returnRequest.splitCount > 1;
   const isExchange = returnRequest.returnType === "EXCHANGE";
   const isRejected = ["REJECTED", "CANCELLED", "PARTIALLY_REJECTED"].includes(
@@ -219,83 +219,93 @@ export default function ReturnDetailsPage() {
         transition={{ duration: 0.35, ease: "easeOut" }}
         className="space-y-6"
       >
-        {/* Header */}
-        <div className="space-y-4">
-          <Link
-            href="/returns"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ChevronRight className="size-4 ltr:rotate-180" />
-            {locale === "ar" ? "العودة للمرتجعات" : "Back to returns"}
-          </Link>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+        <PageHeader
+          size="detail"
+          className="mb-0 md:mb-0"
+          breadcrumb={
+            <Link
+              href="/returns"
+              className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowRight className="size-4 ltr:rotate-180" />
+              {locale === "ar" ? "العودة للمرتجعات" : "Back to returns"}
+            </Link>
+          }
+          title={
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
                 {isExchange ? (
                   <Repeat className="size-5" />
                 ) : (
                   <RotateCcw className="size-5" />
                 )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                  {locale === "ar" ? "مرتجع" : "Return"} #{returnRequest.returnNumber}
-                </h1>
-                <Badge variant={meta.variant}>
-                  <StatusIcon className="size-3" />
-                  {statusLabel(displayStatus, locale)}
+              </span>
+              <span>
+                {locale === "ar" ? "مرتجع" : "Return"}{" "}
+                <span className="tabular-nums">#{returnRequest.returnNumber}</span>
+              </span>
+              <StatusBadge
+                status={displayStatus}
+                label={statusLabel(displayStatus, locale)}
+                className="align-middle"
+              />
+              {isSplit && (
+                <Badge variant="secondary">
+                  <Boxes className="size-3" />
+                  {returnRequest.splitCount}{" "}
+                  {locale === "ar" ? "طلب فرعي" : "sub-requests"}
                 </Badge>
-                {isSplit && (
-                  <Badge variant="secondary" className="text-xs">
-                    <Boxes className="size-3" />
-                    {returnRequest.splitCount}{" "}
-                    {locale === "ar" ? "طلب فرعي" : "sub-requests"}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/*
-          Withdrawing the request. Only offered while nobody has acted on it —
-          the server refuses once the supplier is processing it, since work has
-          already been done by then.
-        */}
-        {["REQUESTED", "UNDER_REVIEW"].includes(upperStatus) && (
-          <div className="flex justify-end">
-            <Button
-              variant="outline"
-              disabled={cancelling}
-              onClick={async () => {
-                const ok = window.confirm(
-                  locale === "ar"
-                    ? "هتلغي طلب المرتجع ده؟ مش هتقدر ترجع فيه، هتحتاج تفتح طلب جديد."
-                    : "Withdraw this return request? You would have to open a new one.",
-                );
-                if (!ok) return;
-                try {
-                  setCancelling(true);
-                  await apiClient.cancelReturn(String(params.id));
-                  toast.success(
-                    locale === "ar" ? "تم إلغاء طلب المرتجع" : "Return request withdrawn",
+              )}
+            </span>
+          }
+          description={
+            <span className="text-small">
+              {locale === "ar" ? "تاريخ الطلب" : "Requested"}{" "}
+              <span className="text-foreground">{formatDate(returnRequest.requestedAt, locale)}</span>
+            </span>
+          }
+          actions={
+            /*
+              Withdrawing the request. Only offered while nobody has acted on it —
+              the server refuses once the supplier is processing it, since work has
+              already been done by then.
+            */
+            ["REQUESTED", "UNDER_REVIEW"].includes(upperStatus) ? (
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto"
+                disabled={cancelling}
+                onClick={async () => {
+                  const ok = window.confirm(
+                    locale === "ar"
+                      ? "هتلغي طلب المرتجع ده؟ مش هتقدر ترجع فيه، هتحتاج تفتح طلب جديد."
+                      : "Withdraw this return request? You would have to open a new one.",
                   );
-                  const data = await apiClient.getReturn(String(params.id));
-                  setReturnRequest(data);
-                } catch (error: any) {
-                  toast.error(
-                    error?.response?.data?.message ||
-                      (locale === "ar" ? "تعذر إلغاء الطلب" : "Could not withdraw the request"),
-                  );
-                } finally {
-                  setCancelling(false);
-                }
-              }}
-            >
-              {locale === "ar" ? "إلغاء طلب المرتجع" : "Withdraw request"}
-            </Button>
-          </div>
-        )}
+                  if (!ok) return;
+                  try {
+                    setCancelling(true);
+                    await apiClient.cancelReturn(String(params.id));
+                    toast.success(
+                      locale === "ar" ? "تم إلغاء طلب المرتجع" : "Return request withdrawn",
+                    );
+                    const data = await apiClient.getReturn(String(params.id));
+                    setReturnRequest(data);
+                  } catch (error: any) {
+                    toast.error(
+                      error?.response?.data?.message ||
+                        (locale === "ar" ? "تعذر إلغاء الطلب" : "Could not withdraw the request"),
+                    );
+                  } finally {
+                    setCancelling(false);
+                  }
+                }}
+              >
+                {locale === "ar" ? "إلغاء طلب المرتجع" : "Withdraw request"}
+              </Button>
+            ) : undefined
+          }
+        />
 
         {/* State timeline */}
         <Card>
@@ -375,13 +385,13 @@ export default function ReturnDetailsPage() {
                     <div className="pb-6 sm:pb-0 sm:pt-3 sm:text-center">
                       <p
                         className={cn(
-                          "text-sm font-semibold",
+                          "text-small font-semibold",
                           step.done ? "text-foreground" : "text-muted-foreground"
                         )}
                       >
                         {step.label}
                       </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
+                      <p className="mt-0.5 text-caption text-muted-foreground">
                         {step.date
                           ? formatDate(step.date, locale)
                           : locale === "ar"
@@ -405,7 +415,7 @@ export default function ReturnDetailsPage() {
           <CardContent>
             <dl className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
               <div className="flex items-center justify-between gap-3 bg-card p-4">
-                <dt className="text-sm text-muted-foreground">
+                <dt className="text-small text-muted-foreground">
                   {locale === "ar" ? "رقم الطلب" : "Order number"}
                 </dt>
                 <dd>
@@ -419,10 +429,10 @@ export default function ReturnDetailsPage() {
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 bg-card p-4">
-                <dt className="text-sm text-muted-foreground">
+                <dt className="text-small text-muted-foreground">
                   {locale === "ar" ? "نوع المرتجع" : "Return type"}
                 </dt>
-                <dd className="inline-flex items-center gap-1.5 text-sm font-medium">
+                <dd className="inline-flex items-center gap-1.5 text-small font-medium">
                   {isExchange ? (
                     <Repeat className="size-3.5 text-muted-foreground" />
                   ) : (
@@ -439,7 +449,7 @@ export default function ReturnDetailsPage() {
               </div>
             </dl>
             {returnRequest.isShippingError && (
-              <div className="mt-4 flex items-center gap-2 rounded-md bg-destructive-soft px-4 py-3 text-sm text-destructive">
+              <div className="mt-4 flex items-center gap-2 rounded-md bg-destructive-soft px-4 py-3 text-small text-destructive">
                 <Truck className="size-4 shrink-0" />
                 {locale === "ar"
                   ? "تم الإبلاغ عن خطأ في الشحن لهذا الطلب."
@@ -460,55 +470,54 @@ export default function ReturnDetailsPage() {
               {returnRequest.refundedAt ? (
                 <dl className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
                   <div className="flex items-center justify-between gap-3 bg-card p-4">
-                    <dt className="text-sm text-muted-foreground">
+                    <dt className="text-small text-muted-foreground">
                       {locale === "ar" ? "المبلغ المسترد" : "Amount refunded"}
                     </dt>
-                    <dd className="font-semibold tabular-nums text-success">
+                    <dd className="text-h3 font-semibold tabular-nums text-success">
                       {formatCurrency(returnRequest.refundAmount ?? 0, locale)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-3 bg-card p-4">
-                    <dt className="text-sm text-muted-foreground">
+                    <dt className="text-small text-muted-foreground">
                       {locale === "ar" ? "طريقة الرد" : "Refund method"}
                     </dt>
-                    <dd className="text-sm font-medium">
+                    <dd className="text-small font-medium">
                       {refundMethodLabel(returnRequest.refundMethod, locale)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-3 bg-card p-4">
-                    <dt className="text-sm text-muted-foreground">
+                    <dt className="text-small text-muted-foreground">
                       {locale === "ar" ? "تاريخ الرد" : "Refunded on"}
                     </dt>
-                    <dd className="text-sm font-medium">
+                    <dd className="text-small font-medium">
                       {formatDate(returnRequest.refundedAt, locale)}
                     </dd>
                   </div>
                   {returnRequest.refundReference && (
                     <div className="flex items-center justify-between gap-3 bg-card p-4">
-                      <dt className="text-sm text-muted-foreground">
+                      <dt className="text-small text-muted-foreground">
                         {locale === "ar" ? "رقم العملية" : "Reference"}
                       </dt>
-                      <dd className="truncate text-sm font-medium tabular-nums">
+                      <dd className="truncate text-small font-medium tabular-nums">
                         {returnRequest.refundReference}
                       </dd>
                     </div>
                   )}
                 </dl>
               ) : (
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className="text-small leading-relaxed text-muted-foreground">
                   {locale === "ar"
-                    ? "لسه المبلغ مترجعش. بعد ما المورد يستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول — أو تحويل بنكي/إنستاباي لو الإدارة اختارت كده — وهيظهر هنا المبلغ وطريقة الرد ورقم العملية."
-                    : "No money has been returned yet. Once the supplier receives the item and an admin approves it, the amount is credited to your Montra wallet straight away — or sent by bank transfer / InstaPay if an admin chooses that — and the amount, method and reference will appear here."}
+                    ? "لسه المبلغ مترجعش. أول ما مونترا تستلم المرتجع وتعتمده، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول — أو تحويل بنكي/إنستاباي لو اتفقنا على كده — وهيظهر هنا المبلغ وطريقة الرد ورقم العملية."
+                    : "No money has been returned yet. Once Montra receives the item and approves the return, the amount is credited to your Montra wallet straight away — or sent by bank transfer / InstaPay if we agree on that — and the amount, method and reference will appear here."}
                 </p>
               )}
               {returnRequest.refundMethod === "WALLET" && returnRequest.refundedAt && (
-                <Link
-                  href="/wallet"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-                >
-                  {locale === "ar" ? "افتح محفظتي" : "Open my wallet"}
-                  <ChevronRight className="size-4 rtl:rotate-180" />
-                </Link>
+                <Button variant="outline" size="lg" asChild className="w-full sm:w-auto">
+                  <Link href="/wallet">
+                    {locale === "ar" ? "افتح محفظتي" : "Open my wallet"}
+                    <ChevronRight className="size-4 rtl:rotate-180" />
+                  </Link>
+                </Button>
               )}
             </CardContent>
           </Card>
@@ -522,7 +531,7 @@ export default function ReturnDetailsPage() {
               <CardTitle>{locale === "ar" ? "سبب المرتجع" : "Reason"}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm leading-relaxed text-muted-foreground">
+              <p className="text-small leading-relaxed text-muted-foreground">
                 {returnRequest.reason ||
                   (locale === "ar" ? "لم يتم تقديم سبب." : "No reason provided.")}
               </p>
@@ -536,7 +545,7 @@ export default function ReturnDetailsPage() {
                 <CardTitle>{locale === "ar" ? "ملاحظات" : "Notes"}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className="text-small leading-relaxed text-muted-foreground">
                   {returnRequest.notes}
                 </p>
               </CardContent>
@@ -554,52 +563,56 @@ export default function ReturnDetailsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {returnRequest.splitReturns.map((split: any, index: number) => {
-                const splitMeta = statusMeta(split.status);
-                const SplitIcon = splitMeta.icon;
-                return (
-                  <div
-                    key={split.id}
-                    className="space-y-3 rounded-md border border-border bg-surface/50 p-4"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-medium">
+              {returnRequest.splitReturns.map((split: any, index: number) => (
+                <Card key={split.id} className="bg-surface shadow-none">
+                  <CardContent className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-body font-semibold text-foreground">
                           {locale === "ar" ? "طلب فرعي" : "Sub-request"} #{index + 1}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-caption text-muted-foreground">
                           {locale === "ar" ? "رقم المرتجع: " : "Return number: "}
-                          {split.returnNumber}
+                          <span className="tabular-nums">{split.returnNumber}</span>
                         </p>
                       </div>
-                      <Badge variant={splitMeta.variant}>
-                        <SplitIcon className="size-3" />
-                        {statusLabel(split.status, locale)}
-                      </Badge>
+                      <StatusBadge
+                        status={split.status}
+                        label={statusLabel(split.status, locale)}
+                        className="shrink-0"
+                      />
                     </div>
                     <div className="space-y-1.5 border-t border-border pt-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <p className="text-caption font-semibold text-muted-foreground">
                         {locale === "ar" ? "المنتجات" : "Products"}
                       </p>
-                      {split.returnItems?.map((item: any) => (
-                        <p key={item.id} className="text-sm text-muted-foreground">
-                          •{" "}
-                          {item.orderItem?.item?.name ||
-                            item.orderItem?.item?.nameAr ||
-                            (locale === "ar" ? "منتج" : "Item")}{" "}
-                          × {item.quantity}
-                        </p>
-                      ))}
+                      <ul className="space-y-1">
+                        {split.returnItems?.map((item: any) => (
+                          <li
+                            key={item.id}
+                            className="flex items-start justify-between gap-3 text-small text-foreground"
+                          >
+                            <span className="min-w-0">
+                              {item.orderItem?.item?.name ||
+                                item.orderItem?.item?.nameAr ||
+                                (locale === "ar" ? "منتج" : "Item")}
+                            </span>
+                            <span className="shrink-0 tabular-nums text-muted-foreground">
+                              × {item.quantity}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                     {split.notes && (
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {locale === "ar" ? "ملاحظات: " : "Notes: "}
                         {split.notes}
                       </p>
                     )}
-                  </div>
-                );
-              })}
+                  </CardContent>
+                </Card>
+              ))}
             </CardContent>
           </Card>
         )}
@@ -628,19 +641,19 @@ export default function ReturnDetailsPage() {
                         item.orderItem?.item?.nameAr ||
                         (locale === "ar" ? "منتج" : "Item")}
                     </p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-small text-muted-foreground">
                       {locale === "ar" ? "الكمية: " : "Quantity: "}
                       <span className="font-medium text-foreground tabular-nums">
                         {item.quantity}
                       </span>
                     </p>
                     {item.reason && (
-                      <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
+                      <p className="mt-1 text-caption text-muted-foreground">{item.reason}</p>
                     )}
                     {item.exchangeItem && (
                       <div className="mt-2 inline-flex items-center gap-2 rounded-md bg-accent/60 px-3 py-1.5">
                         <Repeat className="size-3.5 text-accent-foreground" />
-                        <span className="text-xs font-medium text-accent-foreground">
+                        <span className="text-caption font-medium text-accent-foreground">
                           {locale === "ar" ? "بديل:" : "Replacement:"}{" "}
                           {item.exchangeItem.name || item.exchangeItem.nameAr} ×{" "}
                           {item.exchangeQuantity}
@@ -650,13 +663,13 @@ export default function ReturnDetailsPage() {
                   </div>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="text-sm font-semibold tabular-nums">
+                  <p className="text-small font-semibold tabular-nums">
                     {formatCurrency(
                       Number(item.orderItem?.price || 0) * Number(item.quantity || 0),
                       locale
                     )}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {locale === "ar" ? "قيمة السطر" : "Line value"}
                   </p>
                 </div>

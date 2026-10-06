@@ -4,47 +4,34 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
+import { PageHeader } from "@/components/ui/page-header";
+import { ErrorState } from "@/components/ui/error-state";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { KindOption } from "@/components/returns/KindOption";
+import { ReturnItemCard } from "@/components/returns/ReturnItemCard";
+import { ReturnFlowSteps } from "@/components/returns/ReturnFlowSteps";
+import { ReturnStepCard } from "@/components/returns/ReturnStepCard";
+import { ReturnSummaryCard } from "@/components/returns/ReturnSummaryCard";
+import type { LineState, ReturnKind } from "@/components/returns/types";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import {
-  ChevronRight,
+  ArrowRight,
   Loader2,
   AlertCircle,
   Package,
   RotateCcw,
   Info,
-  CheckCircle2,
   ShieldCheck,
   Repeat,
   Wallet,
-  Search,
-  X,
 } from "lucide-react";
-
-type ReturnKind = "REFUND_ONLY" | "EXCHANGE";
-
-type LineState = {
-  quantity: number;
-  /** Which replacement the customer picked for an exchange. Empty until chosen. */
-  replacementMode?: "same" | "other";
-  exchangeItemId?: string;
-  exchangeItemName?: string;
-};
-
-type CatalogItem = {
-  id: string;
-  name?: string | null;
-  nameAr?: string | null;
-};
 
 /**
  * Turns a backend rejection into plain Egyptian Arabic. The API answers in
@@ -95,30 +82,31 @@ export default function CreateReturnPage() {
   const [returnKind, setReturnKind] = useState<ReturnKind | "">("");
   const [selectedItems, setSelectedItems] = useState<Record<string, LineState>>({});
 
+  const loadOrder = async () => {
+    setLoading(true);
+    try {
+      const orderData = await apiClient.getOrder(params.orderId);
+      setOrder(orderData);
+
+      const orderItems = orderData.items || orderData.orderItems || [];
+      setItems(orderItems);
+
+      // Initialize selected items
+      const initial: Record<string, LineState> = {};
+      orderItems.forEach((item: any) => {
+        initial[item.id] = { quantity: item.quantity };
+      });
+      setSelectedItems(initial);
+    } catch (error) {
+      console.error("Error loading order:", error);
+      toast.error(L("فشل تحميل الطلب", "Failed to load order"));
+      router.push("/orders");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadOrder = async () => {
-      setLoading(true);
-      try {
-        const orderData = await apiClient.getOrder(params.orderId);
-        setOrder(orderData);
-
-        const orderItems = orderData.items || orderData.orderItems || [];
-        setItems(orderItems);
-
-        // Initialize selected items
-        const initial: Record<string, LineState> = {};
-        orderItems.forEach((item: any) => {
-          initial[item.id] = { quantity: item.quantity };
-        });
-        setSelectedItems(initial);
-      } catch (error) {
-        console.error("Error loading order:", error);
-        toast.error(L("فشل تحميل الطلب", "Failed to load order"));
-        router.push("/orders");
-      } finally {
-        setLoading(false);
-      }
-    };
     loadOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.orderId, router]);
@@ -239,368 +227,261 @@ export default function CreateReturnPage() {
   if (loading) {
     return (
       <PageContainer>
-        <div className="space-y-6">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-9 w-64" />
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-            <div className="space-y-6">
-              <Skeleton className="h-40 rounded-md" />
-              <Skeleton className="h-96 rounded-md" />
-              <Skeleton className="h-48 rounded-md" />
-            </div>
-            <Skeleton className="h-64 rounded-md" />
+        <div className="mx-auto max-w-3xl space-y-6" aria-busy="true">
+          <div className="space-y-3 border-b border-border pb-6">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-9 w-64 max-w-full" />
+            <Skeleton className="h-4 w-80 max-w-full" />
           </div>
+          <Skeleton className="h-10 rounded-md" />
+          <Skeleton className="h-48 rounded-md" />
+          <Skeleton className="h-72 rounded-md" />
+          <Skeleton className="h-40 rounded-md" />
         </div>
       </PageContainer>
     );
   }
 
-  if (!order) return null;
+  // A failed load still redirects to /orders (loadOrder, unchanged); this is
+  // what shows while that navigation happens, with a retry in case it doesn't.
+  if (!order) {
+    return (
+      <PageContainer>
+        <div className="mx-auto max-w-3xl">
+          <ErrorState
+            title={L("تعذّر تحميل الطلب", "We couldn't load this order")}
+            description={L(
+              "حصلت مشكلة وإحنا بنجيب بيانات الطلب. حاول تاني.",
+              "Something went wrong while loading the order. Please try again."
+            )}
+            onRetry={loadOrder}
+          />
+        </div>
+      </PageContainer>
+    );
+  }
+
+  const backLink = (
+    <Link
+      href={`/orders/${order.id}`}
+      className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ArrowRight className="size-4 ltr:rotate-180" />
+      {L("العودة للطلب", "Back to order")}
+    </Link>
+  );
 
   // Check if order is delivered
   if (order.status !== "DELIVERED") {
     return (
       <PageContainer>
-        <Link
-          href={`/orders/${order.id}`}
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronRight className="size-4 ltr:rotate-180" />
-          {L("العودة للطلب", "Back to order")}
-        </Link>
-        <Card className="border-destructive/40 bg-destructive-soft">
-          <CardContent className="flex items-start gap-3 p-6">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <AlertCircle className="size-5" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-foreground">
-                {L("لا يمكن طلب إرجاع", "Returns not available")}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {locale === "ar"
-                  ? `الإرجاع والاستبدال متاحين فقط بعد تسليم الطلب. حالة الطلب الحالية: ${order.status}`
-                  : `Returns and exchanges are only available after delivery. Current status: ${order.status}`}
-              </p>
-              <Button variant="outline" className="mt-4" asChild>
-                <Link href={`/orders/${order.id}`}>{L("العودة للطلب", "Back to order")}</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="mx-auto max-w-3xl space-y-4">
+          {backLink}
+          <Card className="border-destructive/40 bg-destructive-soft">
+            <CardContent className="flex items-start gap-3 p-5 sm:p-6">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                <AlertCircle className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-body font-semibold text-foreground">
+                  {L("لا يمكن طلب إرجاع", "Returns not available")}
+                </h3>
+                <p className="mt-1 text-small text-muted-foreground">
+                  {locale === "ar"
+                    ? `الإرجاع والاستبدال متاحين فقط بعد تسليم الطلب. حالة الطلب الحالية: ${order.status}`
+                    : `Returns and exchanges are only available after delivery. Current status: ${order.status}`}
+                </p>
+                <Button variant="outline" size="lg" className="mt-4" asChild>
+                  <Link href={`/orders/${order.id}`}>{L("العودة للطلب", "Back to order")}</Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </PageContainer>
     );
   }
 
   const isExchange = returnKind === "EXCHANGE";
 
+  const expectedRefund = selectedEntries.reduce((sum, [orderItemId, line]) => {
+    const oi = items.find((i: any) => i.id === orderItemId);
+    return sum + Number(oi?.price || 0) * (line.quantity || 0);
+  }, 0);
+
+  // Display-only progress for the one-page form (no change to what is submitted).
+  const flowSteps = [
+    { key: "kind", label: L("نوع الطلب", "Request type"), done: !!returnKind },
+    {
+      key: "items",
+      label: L("الأصناف", "Items"),
+      done: !!returnKind && selectedCount > 0 && !missingReplacement,
+    },
+    { key: "reason", label: L("السبب", "Reason"), done: !!reason.trim() },
+    { key: "review", label: L("المراجعة", "Review"), done: false },
+  ];
+
+  const submitContent = submitting ? (
+    <>
+      <Loader2 className="size-4 animate-spin" />
+      {L("جاري الإرسال...", "Submitting...")}
+    </>
+  ) : (
+    <>
+      {returnKind === "EXCHANGE" ? <Repeat className="size-4" /> : <RotateCcw className="size-4" />}
+      {returnKind === "EXCHANGE"
+        ? L("إرسال طلب الاستبدال", "Submit exchange request")
+        : L("إرسال طلب الاسترداد", "Submit refund request")}
+    </>
+  );
+
   return (
     <PageContainer>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="space-y-3">
-          <Link
-            href={`/orders/${order.id}`}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      {/* Flow template: one focused column, progress on top, and the submit
+          action in a sticky bar on phones (inline from md up). */}
+      <div className="mx-auto max-w-3xl space-y-6">
+        <PageHeader
+          className="mb-0 md:mb-0"
+          breadcrumb={backLink}
+          title={L("طلب إرجاع جديد", "New return request")}
+          description={L(
+            "اختار تسترد فلوسك ولا تستبدل الصنف، وحدد الأصناف والسبب.",
+            "Choose your money back or a replacement, then pick the items and tell us why."
+          )}
+        />
+
+        <ReturnFlowSteps steps={flowSteps} locale={locale} />
+
+        {/* Step 1 — What do you want? */}
+        <ReturnStepCard
+          n={1}
+          title={L("عايز إيه بالظبط؟", "What would you like?")}
+          description={L(
+            "اختار واحد من الاتنين — تقدر تغيّر اختيارك قبل الإرسال.",
+            "Pick one — you can change it before you submit."
+          )}
+        >
+          <div
+            role="radiogroup"
+            aria-label={L("نوع الطلب", "Request type")}
+            className="grid gap-3 sm:grid-cols-2"
           >
-            <ChevronRight className="size-4 ltr:rotate-180" />
-            {L("العودة للطلب", "Back to order")}
-          </Link>
-          <div className="flex items-start gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-              <RotateCcw className="size-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                {L("طلب إرجاع جديد", "New return request")}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {L(
-                  "اختار تسترد فلوسك ولا تستبدل الصنف، وحدد الأصناف والسبب.",
-                  "Choose your money back or a replacement, then pick the items and tell us why."
-                )}
-              </p>
-            </div>
+            <KindOption
+              selected={returnKind === "REFUND_ONLY"}
+              onSelect={() => setReturnKind("REFUND_ONLY")}
+              icon={<Wallet />}
+              title={L("استرداد فلوسي", "Get my money back")}
+              body={L(
+                "ترجّع الصنف وتاخد قيمته. أول ما مونترا تستلم المرتجع وتعتمده، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول وتقدر تستخدمه في أي طلب. لو حبيت تحويل بنكي أو إنستاباي بدل الرصيد، فريقنا يقدر يعمله ويظهر رقم التحويل في صفحة المرتجع.",
+                "You send the item back and get its value. Once Montra receives and approves it, the amount is credited to your Montra wallet straight away and you can spend it on any order. If you'd rather have a bank or InstaPay transfer, our team can do that instead and the transfer reference shows on the return page."
+              )}
+              testId="return-kind-refund"
+            />
+            <KindOption
+              selected={returnKind === "EXCHANGE"}
+              onSelect={() => setReturnKind("EXCHANGE")}
+              icon={<Repeat />}
+              title={L("استبدال بصنف تاني", "Exchange for another item")}
+              body={L(
+                "ترجّع الصنف ومونترا تبعتلك البديل اللي تختاره. مفيش فلوس بترجع في الحالة دي — الطلب بيفضل زي ما هو والبديل بيتشحن لك.",
+                "You send the item back and Montra ships the replacement you choose. No money is returned here — the order stands and the replacement is delivered."
+              )}
+              testId="return-kind-exchange"
+            />
           </div>
-        </div>
+        </ReturnStepCard>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
-          {/* Left: kind + items + reason */}
-          <div className="space-y-6">
-            {/* Step 1 — What do you want? */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
-                    1
-                  </span>
-                  <CardTitle>{L("عايز إيه بالظبط؟", "What would you like?")}</CardTitle>
-                </div>
-                <p className="ps-8 text-sm text-muted-foreground">
-                  {L(
-                    "اختار واحد من الاتنين — تقدر تغيّر اختيارك قبل الإرسال.",
-                    "Pick one — you can change it before you submit."
-                  )}
-                </p>
-              </CardHeader>
-              <CardContent className="grid gap-3 sm:grid-cols-2">
-                <KindOption
-                  selected={returnKind === "REFUND_ONLY"}
-                  onSelect={() => setReturnKind("REFUND_ONLY")}
-                  icon={<Wallet className="size-5" />}
-                  title={L("استرداد فلوسي", "Get my money back")}
-                  body={L(
-                    "ترجّع الصنف وتاخد قيمته. بعد ما المورد يستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول وتقدر تستخدمه في أي طلب. لو حبيت تحويل بنكي أو إنستاباي بدل الرصيد، الإدارة تقدر تعمله ويظهر رقم التحويل في صفحة المرتجع.",
-                    "You send the item back and get its value. Once the supplier receives it and an admin approves, the amount is credited to your Montra wallet straight away and you can spend it on any order. If you'd rather have a bank or InstaPay transfer, an admin can do that instead and the transfer reference shows on the return page."
-                  )}
-                  testId="return-kind-refund"
-                />
-                <KindOption
-                  selected={returnKind === "EXCHANGE"}
-                  onSelect={() => setReturnKind("EXCHANGE")}
-                  icon={<Repeat className="size-5" />}
-                  title={L("استبدال بصنف تاني", "Exchange for another item")}
-                  body={L(
-                    "ترجّع الصنف والمورد يبعتلك البديل اللي تختاره. مفيش فلوس بترجع في الحالة دي — الطلب بيفضل زي ما هو والبديل بيتشحن لك.",
-                    "You send the item back and the supplier ships the replacement you choose. No money is returned here — the order stands and the replacement is delivered."
-                  )}
-                  testId="return-kind-exchange"
-                />
-              </CardContent>
-            </Card>
-
-            {/* Step 2 — Items */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
-                    2
-                  </span>
-                  <CardTitle className="flex items-center gap-2">
-                    <Package className="size-5 text-muted-foreground" />
-                    {isExchange
-                      ? L("اختار الأصناف اللي عايز تستبدلها", "Select the items to exchange")
-                      : L("اختار الأصناف اللي عايز ترجّعها", "Select the items to return")}
-                  </CardTitle>
-                </div>
-                <p className="ps-8 text-sm text-muted-foreground">
-                  {isExchange
-                    ? L(
-                        "لكل صنف، حدد هتاخد نفس الصنف جديد ولا صنف تاني من الكتالوج.",
-                        "For each item, say whether you want the same product again or a different one from the catalogue."
-                      )
-                    : L(
-                        "المبلغ اللي هيترد هو قيمة الأصناف اللي هتختارها في الطلب.",
-                        "The refund equals the value of the items you pick, as charged on the order."
-                      )}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {items.map((item) => {
-                  const line = selectedItems[item.id];
-                  const isSelected = !!line;
-                  const sameItemId = item?.item?.id || item?.itemId;
-                  return (
-                    <div
-                      key={item.id}
-                      className={cn(
-                        "rounded-md border p-4 transition-colors",
-                        isSelected
-                          ? "border-primary/50 bg-accent/40 ring-1 ring-primary/20"
-                          : "border-border bg-card hover:border-border-strong hover:bg-surface/50"
-                      )}
-                    >
-                      <div className="flex items-start gap-4">
-                        <Checkbox
-                          id={`select-${item.id}`}
-                          checked={isSelected}
-                          onCheckedChange={(checked) => handleItemToggle(item.id, checked as boolean)}
-                          className="mt-1"
-                        />
-                        <div className="flex-1">
-                          <label
-                            htmlFor={`select-${item.id}`}
-                            className="flex cursor-pointer items-start justify-between gap-3"
-                          >
-                            <div className="flex min-w-0 items-start gap-3">
-                              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface text-muted-foreground">
-                                <Package className="size-4" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-medium">
-                                  {item.item?.name || item.item?.nameAr || L("منتج", "Item")}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {L("الكمية المشتراة: ", "Purchased qty: ")}
-                                  <span className="font-medium text-foreground tabular-nums">
-                                    {item.quantity}
-                                  </span>
-                                </p>
-                              </div>
-                            </div>
-                            <p className="shrink-0 font-semibold tabular-nums">
-                              {formatCurrency(item.price * item.quantity, locale)}
-                            </p>
-                          </label>
-
-                          {isSelected && (
-                            <div className="mt-3 space-y-4">
-                              <div className="max-w-[200px] space-y-1">
-                                <Label htmlFor={`qty-${item.id}`} className="text-xs">
-                                  {isExchange
-                                    ? L("الكمية المراد استبدالها", "Quantity to exchange")
-                                    : L("الكمية المراد إرجاعها", "Quantity to return")}
-                                </Label>
-                                <Input
-                                  id={`qty-${item.id}`}
-                                  type="number"
-                                  min={1}
-                                  max={item.quantity}
-                                  value={line?.quantity || 1}
-                                  onChange={(e) =>
-                                    handleQuantityChange(item.id, parseInt(e.target.value) || 1)
-                                  }
-                                />
-                                {returnKind === "REFUND_ONLY" && (
-                                  <p className="text-xs text-muted-foreground">
-                                    {L("قيمة الاسترداد: ", "Refund value: ")}
-                                    <span className="font-medium text-foreground tabular-nums">
-                                      {formatCurrency(item.price * (line?.quantity || 1), locale)}
-                                    </span>
-                                  </p>
-                                )}
-                              </div>
-
-                              {isExchange && (
-                                <ReplacementPicker
-                                  line={line}
-                                  sameItemId={sameItemId}
-                                  sameItemLabel={
-                                    item.item?.name || item.item?.nameAr || L("نفس الصنف", "the same item")
-                                  }
-                                  locale={locale}
-                                  onChange={(patch) => setReplacement(item.id, patch)}
-                                />
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-
-            {/* Step 3 — Reason */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
-                    3
-                  </span>
-                  <CardTitle>
-                    {isExchange ? L("سبب الاستبدال", "Reason for the exchange") : L("سبب الإرجاع", "Reason for the return")}
-                  </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Label htmlFor="reason">
-                  {L("السبب", "Reason")} <span className="text-destructive">*</span>
-                </Label>
-                <Textarea
-                  id="reason"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder={L(
-                    "اكتب السبب (مثلاً: الصنف وصل تالف، أو مش مطابق للمواصفات)...",
-                    "Describe the reason (e.g. arrived damaged, or doesn't match the spec)..."
-                  )}
-                  rows={4}
-                />
-              </CardContent>
-            </Card>
+        {/* Step 2 — Items */}
+        <ReturnStepCard
+          n={2}
+          title={
+            <span className="flex items-center gap-2">
+              <Package className="size-5 text-muted-foreground" />
+              {isExchange
+                ? L("اختار الأصناف اللي عايز تستبدلها", "Select the items to exchange")
+                : L("اختار الأصناف اللي عايز ترجّعها", "Select the items to return")}
+            </span>
+          }
+          description={
+            isExchange
+              ? L(
+                  "لكل صنف، حدد هتاخد نفس الصنف جديد ولا صنف تاني من الكتالوج.",
+                  "For each item, say whether you want the same product again or a different one from the catalogue."
+                )
+              : L(
+                  "المبلغ اللي هيترد هو قيمة الأصناف اللي هتختارها في الطلب.",
+                  "The refund equals the value of the items you pick, as charged on the order."
+                )
+          }
+        >
+          <div className="space-y-3">
+            {items.map((item) => (
+              <ReturnItemCard
+                key={item.id}
+                item={item}
+                line={selectedItems[item.id]}
+                returnKind={returnKind}
+                locale={locale}
+                onToggle={(checked) => handleItemToggle(item.id, checked)}
+                onQuantityChange={(quantity) => handleQuantityChange(item.id, quantity)}
+                onReplacementChange={(patch) => setReplacement(item.id, patch)}
+              />
+            ))}
           </div>
+        </ReturnStepCard>
 
-          {/* Right: sticky order summary + submit */}
-          <div className="space-y-4 lg:sticky lg:top-24">
-            <Card>
-              <CardHeader>
-                <CardTitle>{L("ملخص الطلب", "Order summary")}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">{t.orders.orderNumber}</span>
-                  <span className="font-medium">
-                    {order.orderNumber || `#${String(order.id).slice(-6).toUpperCase()}`}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">{t.orders.orderDate}</span>
-                  <span className="font-medium">{formatDate(order.createdAt, locale)}</span>
-                </div>
-                <div className="flex justify-between gap-3 border-t border-border pt-3">
-                  <span className="text-muted-foreground">{t.orders.orderTotal}</span>
-                  <span className="font-semibold tabular-nums">
-                    {formatCurrency(order.total, locale)}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">{L("نوع الطلب", "Request type")}</span>
-                  <span className="font-medium">
-                    {returnKind === "REFUND_ONLY"
-                      ? L("استرداد فلوسي", "Refund")
-                      : returnKind === "EXCHANGE"
-                        ? L("استبدال", "Exchange")
-                        : L("لم يُحدد بعد", "Not chosen yet")}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-md bg-accent/50 px-3 py-2.5">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-accent-foreground">
-                    <CheckCircle2 className="size-4" />
-                    {L("أصناف مختارة", "Items selected")}
-                  </span>
-                  <span className="font-semibold text-accent-foreground tabular-nums">
-                    {selectedCount}
-                  </span>
-                </div>
-                {returnKind === "REFUND_ONLY" && selectedCount > 0 && (
-                  <div className="flex items-center justify-between gap-3 rounded-md border border-success/25 bg-success-soft px-3 py-2.5">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-success">
-                      <Wallet className="size-4" />
-                      {L("المبلغ المتوقع رده", "Expected refund")}
-                    </span>
-                    <span className="font-semibold text-success tabular-nums">
-                      {formatCurrency(
-                        selectedEntries.reduce((sum, [orderItemId, line]) => {
-                          const oi = items.find((i: any) => i.id === orderItemId);
-                          return sum + Number(oi?.price || 0) * (line.quantity || 0);
-                        }, 0),
-                        locale
-                      )}
-                    </span>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+        {/* Step 3 — Reason */}
+        <ReturnStepCard
+          n={3}
+          title={isExchange ? L("سبب الاستبدال", "Reason for the exchange") : L("سبب الإرجاع", "Reason for the return")}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="reason">
+              {L("السبب", "Reason")} <span className="text-destructive">*</span>
+            </Label>
+            <Textarea
+              id="reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={L(
+                "اكتب السبب (مثلاً: الصنف وصل تالف، أو مش مطابق للمواصفات)...",
+                "Describe the reason (e.g. arrived damaged, or doesn't match the spec)..."
+              )}
+              rows={4}
+            />
+          </div>
+        </ReturnStepCard>
 
-            <div className="flex items-start gap-2.5 rounded-md border border-info/20 bg-info-soft px-4 py-3 text-xs leading-relaxed text-info">
+        {/* Step 4 — Review & submit */}
+        <ReturnStepCard n={4} title={L("راجع وابعت", "Review and send")}>
+          <div className="space-y-4">
+            <ReturnSummaryCard
+              order={order}
+              returnKind={returnKind}
+              selectedCount={selectedCount}
+              expectedRefund={expectedRefund}
+            />
+
+            <div className="flex items-start gap-2.5 rounded-md border border-info/20 bg-info-soft px-4 py-3 text-small leading-relaxed text-info">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span>
                 {returnKind === "REFUND_ONLY"
                   ? L(
-                      "المورد بيراجع الطلب ويستلم المرتجع، وبعدها الإدارة بتعتمد رد المبلغ. هتلاقي المبلغ وطريقة الرد في صفحة المرتجع.",
-                      "The supplier reviews the request and receives the item, then an admin approves the refund. The amount and method appear on the return page."
+                      "فريق مونترا بيراجع الطلب ويستلم المرتجع، وبعدها بنعتمد رد المبلغ. هتلاقي المبلغ وطريقة الرد في صفحة المرتجع.",
+                      "Montra reviews the request and receives the item, then approves the refund. The amount and method appear on the return page."
                     )
                   : L(
-                      "المورد بيراجع طلبك ويبعتلك البديل، وهيتم إعلامك بكل خطوة.",
-                      "The supplier reviews your request and ships the replacement; you'll be notified at every step."
+                      "فريق مونترا بيراجع طلبك ويبعتلك البديل، وهنبلغك بكل خطوة.",
+                      "Montra reviews your request and ships the replacement; you'll be notified at every step."
                     )}
               </span>
             </div>
 
             {missingReplacement && (
-              <div className="flex items-start gap-2.5 rounded-md border border-warning/25 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning">
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-md border border-warning/25 bg-warning-soft px-4 py-3 text-small leading-relaxed text-warning"
+              >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>
                   {L(
@@ -611,234 +492,42 @@ export default function CreateReturnPage() {
               </div>
             )}
 
-            <Button
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              className="w-full"
-              size="lg"
-              variant="electric"
-              data-testid="submit-return"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  {L("جاري الإرسال...", "Submitting...")}
-                </>
-              ) : (
-                <>
-                  {returnKind === "EXCHANGE" ? <Repeat className="size-4" /> : <RotateCcw className="size-4" />}
-                  {returnKind === "EXCHANGE"
-                    ? L("إرسال طلب الاستبدال", "Submit exchange request")
-                    : L("إرسال طلب الاسترداد", "Submit refund request")}
-                </>
-              )}
-            </Button>
-            <Button variant="outline" asChild className="w-full">
-              <Link href={`/orders/${order.id}`}>{t.common.cancel}</Link>
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" size="lg" asChild className="sm:w-auto">
+                <Link href={`/orders/${order.id}`}>{t.common.cancel}</Link>
+              </Button>
+              {/* Inline submit from md up; phones use the sticky bar below. */}
+              <Button
+                onClick={handleSubmit}
+                disabled={!canSubmit}
+                size="lg"
+                variant="electric"
+                className="hidden md:inline-flex"
+                data-testid="submit-return"
+              >
+                {submitContent}
+              </Button>
+            </div>
 
-            <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <p className="flex items-center justify-center gap-1.5 text-caption text-muted-foreground">
               <ShieldCheck className="size-3.5" />
               {L("طلب آمن وموثّق", "Secure, tracked request")}
             </p>
           </div>
-        </div>
+        </ReturnStepCard>
       </div>
+
+      <StickyActionBar>
+        <Button
+          onClick={handleSubmit}
+          disabled={!canSubmit}
+          size="touch"
+          variant="electric"
+          data-testid="submit-return-mobile"
+        >
+          {submitContent}
+        </Button>
+      </StickyActionBar>
     </PageContainer>
-  );
-}
-
-/** Big, obvious card radio for the refund-vs-exchange decision. */
-function KindOption({
-  selected,
-  onSelect,
-  icon,
-  title,
-  body,
-  testId,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-  testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      data-testid={testId}
-      className={cn(
-        "flex h-full flex-col gap-2 rounded-md border p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        selected
-          ? "border-primary bg-accent/50 ring-1 ring-primary/25"
-          : "border-border bg-card hover:border-border-strong hover:bg-surface/50"
-      )}
-    >
-      <span className="flex items-center gap-2.5">
-        <span
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-md",
-            selected ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground"
-          )}
-        >
-          {icon}
-        </span>
-        <span className="font-semibold">{title}</span>
-        {selected && <CheckCircle2 className="size-4 text-primary ms-auto" />}
-      </span>
-      <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
-    </button>
-  );
-}
-
-/**
- * Exchange lines must name the replacement the supplier will ship. Nothing is
- * preselected on purpose: the customer decides between the same product again
- * or a different one, and submission stays blocked until they do.
- */
-function ReplacementPicker({
-  line,
-  sameItemId,
-  sameItemLabel,
-  locale,
-  onChange,
-}: {
-  line: LineState;
-  sameItemId?: string;
-  sameItemLabel: string;
-  locale: string;
-  onChange: (patch: Partial<LineState>) => void;
-}) {
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const [search, setSearch] = useState("");
-  const [results, setResults] = useState<CatalogItem[]>([]);
-  const [searching, setSearching] = useState(false);
-
-  useEffect(() => {
-    if (line.replacementMode !== "other") return;
-    const term = search.trim();
-    if (term.length < 2) {
-      setResults([]);
-      return;
-    }
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const response: any = await apiClient.getItems({ search: term, limit: 8 });
-        const list: CatalogItem[] = Array.isArray(response)
-          ? response
-          : Array.isArray(response?.items)
-            ? response.items
-            : Array.isArray(response?.data)
-              ? response.data
-              : [];
-        if (!cancelled) setResults(list);
-      } catch {
-        if (!cancelled) setResults([]);
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [search, line.replacementMode]);
-
-  const itemName = (item: CatalogItem) =>
-    (locale === "ar" ? item.nameAr || item.name : item.name || item.nameAr) || L("منتج", "Item");
-
-  return (
-    <div className="space-y-2 rounded-md border border-border bg-card p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {L("الصنف البديل", "Replacement item")} <span className="text-destructive">*</span>
-      </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => onChange({ replacementMode: "same", exchangeItemId: sameItemId, exchangeItemName: sameItemLabel })}
-          disabled={!sameItemId}
-          className={cn(
-            "rounded-md border px-3 py-2 text-start text-xs transition-colors disabled:opacity-50",
-            line.replacementMode === "same"
-              ? "border-primary bg-accent/50 font-medium"
-              : "border-border hover:border-border-strong hover:bg-surface/50"
-          )}
-        >
-          {L("نفس الصنف (وحدة جديدة)", "Same item (a new unit)")}
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange({ replacementMode: "other", exchangeItemId: undefined, exchangeItemName: undefined })}
-          className={cn(
-            "rounded-md border px-3 py-2 text-start text-xs transition-colors",
-            line.replacementMode === "other"
-              ? "border-primary bg-accent/50 font-medium"
-              : "border-border hover:border-border-strong hover:bg-surface/50"
-          )}
-        >
-          {L("صنف تاني من الكتالوج", "A different item from the catalogue")}
-        </button>
-      </div>
-
-      {line.replacementMode === "other" && (
-        <div className="space-y-2">
-          {line.exchangeItemId ? (
-            <div className="flex items-center justify-between gap-2 rounded-md bg-accent/60 px-3 py-2">
-              <span className="truncate text-xs font-medium text-accent-foreground">
-                {line.exchangeItemName}
-              </span>
-              <button
-                type="button"
-                aria-label={L("إلغاء اختيار البديل", "Clear replacement")}
-                onClick={() => onChange({ exchangeItemId: undefined, exchangeItemName: undefined })}
-                className="shrink-0 rounded p-0.5 text-accent-foreground/70 transition-colors hover:text-accent-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="relative">
-                <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={L("دوّر على الصنف البديل...", "Search for the replacement...")}
-                  className="h-9 ps-8"
-                />
-              </div>
-              {searching && (
-                <p className="text-xs text-muted-foreground">{L("جاري البحث...", "Searching...")}</p>
-              )}
-              {!searching && search.trim().length >= 2 && results.length === 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {L("مفيش نتائج مطابقة.", "No matching items.")}
-                </p>
-              )}
-              <div className="max-h-44 space-y-1 overflow-y-auto">
-                {results.map((result) => (
-                  <button
-                    key={result.id}
-                    type="button"
-                    onClick={() =>
-                      onChange({ exchangeItemId: result.id, exchangeItemName: itemName(result) })
-                    }
-                    className="block w-full truncate rounded-md border border-transparent px-3 py-2 text-start text-xs transition-colors hover:border-border hover:bg-surface/60"
-                  >
-                    {itemName(result)}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
   );
 }

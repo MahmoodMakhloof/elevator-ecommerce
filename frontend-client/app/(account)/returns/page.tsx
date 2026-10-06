@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiClient } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { CardGridSkeleton } from "@/components/ui/card-grid-skeleton";
+import { ListPageSkeleton } from "@/components/ui/list-page-skeleton";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,29 +27,8 @@ import {
   Wallet,
 } from "lucide-react";
 
-type StatusVariant = NonNullable<BadgeProps["variant"]>;
-
-const statusVariant = (status: string): StatusVariant => {
-  switch (status?.toUpperCase()) {
-    case "APPROVED":
-    case "COMPLETED":
-    case "PARTIALLY_APPROVED":
-    case "PARTIALLY_COMPLETED":
-      return "success";
-    case "UNDER_REVIEW":
-    case "PROCESSING":
-      return "warning";
-    case "REQUESTED":
-      return "info";
-    case "REJECTED":
-    case "CANCELLED":
-    case "PARTIALLY_REJECTED":
-      return "destructive";
-    default:
-      return "info";
-  }
-};
-
+// Status colours come from lib/status (via StatusBadge); this page keeps only
+// its own wording for each status.
 const statusLabel = (status: string, locale: string) => {
   const ar: Record<string, string> = {
     REQUESTED: "مطلوب",
@@ -124,7 +105,7 @@ export default function ReturnsPage() {
   if (!mounted) {
     return (
       <PageContainer>
-        <ReturnsSkeleton />
+        <ListPageSkeleton />
       </PageContainer>
     );
   }
@@ -133,7 +114,7 @@ export default function ReturnsPage() {
     // Redirect to login is in flight — show the skeleton instead of a blank page.
     return (
       <PageContainer>
-        <ReturnsSkeleton />
+        <ListPageSkeleton />
       </PageContainer>
     );
   }
@@ -164,7 +145,11 @@ export default function ReturnsPage() {
 
       {/* Content states */}
       {loading ? (
-        <ReturnsSkeleton headerless />
+        <CardGridSkeleton
+          count={3}
+          media={false}
+          className="grid-cols-1 md:grid-cols-1 lg:grid-cols-1"
+        />
       ) : error ? (
         <ErrorState
           onRetry={loadReturns}
@@ -211,9 +196,8 @@ export default function ReturnsPage() {
                   className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   <Card className="hover-lift overflow-hidden">
-                    {/* status accent rail */}
-                    <CardContent className="space-y-4 p-5">
-                      <div className="flex items-start justify-between gap-4">
+                    <CardContent className="space-y-4 p-4 sm:p-5">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
                           <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
                             {isExchange ? (
@@ -224,19 +208,19 @@ export default function ReturnsPage() {
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-semibold tracking-tight">
-                                {locale === "ar" ? "مرتجع" : "Return"} #
-                                {returnRequest.returnNumber}
+                              <p className="text-body font-semibold text-foreground">
+                                {locale === "ar" ? "مرتجع" : "Return"}{" "}
+                                <span className="tabular-nums">#{returnRequest.returnNumber}</span>
                               </p>
                               {isSplit && (
-                                <Badge variant="secondary" className="text-xs">
+                                <Badge variant="secondary">
                                   <Layers className="size-3" />
                                   {returnRequest.splitCount}{" "}
                                   {locale === "ar" ? "طلب فرعي" : "sub-requests"}
                                 </Badge>
                               )}
                             </div>
-                            <p className="mt-0.5 text-sm text-muted-foreground">
+                            <p className="mt-0.5 text-small text-muted-foreground">
                               {formatDate(returnRequest.requestedAt, locale)}
                               <span className="mx-1.5 text-border-strong">·</span>
                               {isExchange
@@ -249,30 +233,34 @@ export default function ReturnsPage() {
                             </p>
                           </div>
                         </div>
-                        <Badge variant={statusVariant(displayStatus)}>
-                          {statusLabel(displayStatus, locale)}
-                        </Badge>
+                        <StatusBadge
+                          status={displayStatus}
+                          label={statusLabel(displayStatus, locale)}
+                          className="shrink-0"
+                        />
                       </div>
 
-                      <div className="space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-                        <p>
-                          {locale === "ar" ? "الطلب: " : "Order: "}
-                          <span className="font-medium text-foreground">
-                            {returnRequest.order?.orderNumber ||
-                              `#${String(returnRequest.orderId).slice(-6).toUpperCase()}`}
+                      <div className="space-y-3 border-t border-border pt-4 text-small text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span>
+                            {locale === "ar" ? "الطلب: " : "Order: "}
+                            <span className="font-medium tabular-nums text-foreground">
+                              {returnRequest.order?.orderNumber ||
+                                `#${String(returnRequest.orderId).slice(-6).toUpperCase()}`}
+                            </span>
                           </span>
                           {returnRequest.isShippingError && (
-                            <Badge variant="destructive" className="ms-2 text-xs">
+                            <Badge variant="destructive">
                               {locale === "ar" ? "شحن خاطئ" : "Shipping error"}
                             </Badge>
                           )}
-                        </p>
+                        </div>
                         {returnRequest.reason && (
                           <p className="line-clamp-2">{returnRequest.reason}</p>
                         )}
                         {!isExchange && returnRequest.refundedAt && (
-                          <p className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-xs font-medium text-success">
-                            <Wallet className="size-3.5" />
+                          <p className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-3 py-1.5 font-medium text-success">
+                            <Wallet className="size-4" />
                             {locale === "ar" ? "تم رد " : "Refunded "}
                             <span className="tabular-nums">
                               {formatCurrency(returnRequest.refundAmount ?? 0, locale)}
@@ -280,31 +268,37 @@ export default function ReturnsPage() {
                           </p>
                         )}
                         {isSplit && returnRequest.splitReturns && (
-                          <div className="space-y-1.5 rounded-md bg-surface/60 p-3">
-                            <p className="text-xs font-medium text-foreground">
-                              {locale === "ar"
-                                ? "حالة الطلبات الفرعية:"
-                                : "Sub-request statuses:"}
-                            </p>
-                            {returnRequest.splitReturns.map((split: any, index: number) => (
-                              <div
-                                key={split.id}
-                                className="flex items-center justify-between gap-2 text-xs"
-                              >
-                                <span>
-                                  {locale === "ar" ? "طلب فرعي" : "Sub-request"} #{index + 1} (
-                                  {split.returnNumber})
-                                </span>
-                                <Badge variant={statusVariant(split.status)} className="text-[11px]">
-                                  {statusLabel(split.status, locale)}
-                                </Badge>
-                              </div>
-                            ))}
-                          </div>
+                          <Card className="bg-surface shadow-none">
+                            <CardContent className="space-y-2 p-3">
+                              <p className="text-caption font-semibold text-foreground">
+                                {locale === "ar"
+                                  ? "حالة الطلبات الفرعية:"
+                                  : "Sub-request statuses:"}
+                              </p>
+                              <ul className="divide-y divide-border">
+                                {returnRequest.splitReturns.map((split: any, index: number) => (
+                                  <li
+                                    key={split.id}
+                                    className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                                  >
+                                    <span className="min-w-0">
+                                      {locale === "ar" ? "طلب فرعي" : "Sub-request"} #{index + 1}{" "}
+                                      <span className="tabular-nums">({split.returnNumber})</span>
+                                    </span>
+                                    <StatusBadge
+                                      status={split.status}
+                                      label={statusLabel(split.status, locale)}
+                                      className="shrink-0"
+                                    />
+                                  </li>
+                                ))}
+                              </ul>
+                            </CardContent>
+                          </Card>
                         )}
-                        <span className="inline-flex items-center gap-1 pt-1 font-medium text-primary transition-colors group-hover:text-primary-hover">
+                        <span className="inline-flex min-h-6 items-center gap-1 font-medium text-primary transition-colors group-hover:text-primary-hover">
                           {locale === "ar" ? "عرض التفاصيل" : "View details"}
-                          <ChevronLeft className="size-4 transition-transform rtl:rotate-180 group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5" />
+                          <ChevronLeft className="size-4 transition-transform ltr:rotate-180 group-hover:-translate-x-0.5 ltr:group-hover:translate-x-0.5" />
                         </span>
                       </div>
                     </CardContent>
@@ -316,39 +310,5 @@ export default function ReturnsPage() {
         </div>
       )}
     </PageContainer>
-  );
-}
-
-function ReturnsSkeleton({ headerless }: { headerless?: boolean }) {
-  return (
-    <div className="space-y-8">
-      {!headerless && (
-        <div className="space-y-3 border-b border-border pb-6">
-          <Skeleton className="h-5 w-24 rounded-full" />
-          <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-      )}
-      <div className="grid gap-4">
-        {Array.from({ length: 3 }).map((_, idx) => (
-          <Card key={idx} className="p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-11 rounded-md" />
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3 w-40" />
-                </div>
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full" />
-            </div>
-            <div className="mt-4 space-y-2 border-t border-border pt-4">
-              <Skeleton className="h-3 w-48" />
-              <Skeleton className="h-3 w-64 max-w-full" />
-            </div>
-          </Card>
-        ))}
-      </div>
-    </div>
   );
 }
