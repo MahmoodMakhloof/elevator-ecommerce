@@ -106,7 +106,7 @@ export default async function CategoryPage({
     content?.leadAr ||
     category.descriptionAr ||
     category.description ||
-    `${name} للمصاعد والأسانسير بأسعار محدّثة من موردين معتمدين.`;
+    `${name} للمصاعد والأسانسير بأسعار محدّثة وضمان مونترا.`;
 
   const [{ items, total }, allCategories] = await Promise.all([
     fetchCatalogPage({ categoryId: category.id, limit: SNAPSHOT_LIMIT }),

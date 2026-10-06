@@ -48,8 +48,8 @@ const INTENTS: Intent[] = [
     icon: Package,
     titleAr: "توريد قطع الغيار",
     titleEn: "Spare parts supply",
-    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من موردين معتمدين وبأسعار واضحة.",
-    descEn: "Genuine and compatible parts for every brand, from verified suppliers at clear prices.",
+    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من مصادر بتعتمدها مونترا وبأسعار واضحة.",
+    descEn: "Genuine and compatible parts for every brand, from sources Montra approves, at clear prices.",
     ctaAr: "تصفّح القطع",
     ctaEn: "Browse parts",
     href: "/items",
@@ -109,8 +109,8 @@ export function ServicesContent() {
           "Supply · installation · maintenance — everything your elevator needs, in one place"
         )}
         description={L(
-          "من قطعة غيار لأسانسير كامل بضمان، مونترا بتوصلك بأفضل الموردين والمهندسين وتتابع معاك من الأول للتسليم.",
-          "From a single spare part to a complete elevator under warranty — Montra connects you with the right suppliers and engineers and follows through to handover."
+          "من قطعة غيار لأسانسير كامل بضمان، مونترا بتتولّى التوريد والتركيب وتتابع معاك من الأول للتسليم.",
+          "From a single spare part to a complete elevator under warranty — Montra handles supply and installation and follows through to handover."
         )}
         actions={<ServiceHeroActions {...cta} />}
       />
