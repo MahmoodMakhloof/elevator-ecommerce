@@ -142,7 +142,7 @@ export default function WalletPage() {
                   {wallet.isInDebt && (
                     <Badge
                       variant="destructive"
-                      className="self-start whitespace-normal text-small sm:self-auto dark:text-destructive-foreground dark:ring-1 dark:ring-destructive"
+                      className="self-start whitespace-normal text-small sm:self-auto dark:ring-1 dark:ring-destructive"
                     >
                       <AlertTriangle aria-hidden />
                       {tw.inDebt}

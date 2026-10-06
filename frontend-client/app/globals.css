@@ -139,8 +139,8 @@
   --warning: 38 88% 55%;
   --warning-foreground: 222 48% 9%;
   --warning-soft: 38 55% 14%;
-  --destructive: 0 68% 58%;
-  --destructive-foreground: 0 0% 100%;
+  --destructive: 0 68% 63%;          /* 5.07:1 on --card, 5.42:1 on --background */
+  --destructive-foreground: 222 48% 9%; /* dark ink on the lighter red: 5.37:1 (white was 4.06:1) */
   --destructive-soft: 0 46% 16%;
   --info: 205 78% 58%;
   --info-foreground: 222 48% 9%;
