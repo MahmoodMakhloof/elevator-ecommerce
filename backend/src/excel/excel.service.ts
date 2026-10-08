@@ -103,12 +103,36 @@ export function readWorkbookSafely(buffer: Buffer): XLSX.WorkSheet | undefined {
   return sheet;
 }
 
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || String(value).trim() === '';
+}
+
 export interface ListingRow {
   item_id: string;
   item_name: string;
   supplier_price: number;
   stock: number;
+  /** Set when the price cell was left empty: the row is skipped, not an error. */
+  price_blank?: true;
 }
+
+/** One catalog item in the "all products" sheet; price/stock empty when not listed yet. */
+export interface CatalogSheetRow {
+  item_id: string;
+  item_name: string;
+  supplier_price: number | null;
+  stock: number | null;
+}
+
+const CATALOG_SHEET_HEADERS = ['كود الصنف (متغيرهوش)', 'اسم الصنف', 'السعر التجاري', 'المخزون'];
+
+const CATALOG_SHEET_HELP = [
+  ['إزاي تملا الشيت'],
+  ['1. اكتب سعرك (السعر اللي هتاخده) في عمود «السعر التجاري» والكمية في عمود «المخزون».'],
+  ['2. سيب السعر فاضي لأي صنف مش بتبيعه — هيتجاهل ومش هيتحسب غلط.'],
+  ['3. متغيرش عمود «كود الصنف» ومتمسحهوش، وماتغيرش ترتيب الأعمدة.'],
+  ['4. ارفع الملف من «استورد Excel»، هتشوف معاينة لكل صف وتقدر تعدل أو تشيل أي صف قبل الاعتماد.'],
+];
 
 @Injectable()
 export class ExcelService {
@@ -145,6 +169,32 @@ export class ExcelService {
   }
 
   /**
+   * The whole catalog as one sheet in the same column order the importer
+   * reads (id, name, price, stock), so a supplier can price everything at
+   * once. A help sheet goes second: the importer only reads the first.
+   */
+  exportCatalogSheet(rows: CatalogSheetRow[]): Buffer {
+    const data = [
+      CATALOG_SHEET_HEADERS,
+      // null leaves the cell truly empty (no blank text cell for the supplier to fight with).
+      ...rows.map((row) => [row.item_id, row.item_name, row.supplier_price, row.stock]),
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    worksheet['!cols'] = [{ wch: 38 }, { wch: 50 }, { wch: 16 }, { wch: 12 }];
+    worksheet['!autofilter'] = { ref: `A1:D${data.length}` };
+
+    const help = XLSX.utils.aoa_to_sheet(CATALOG_SHEET_HELP);
+    help['!cols'] = [{ wch: 100 }];
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'المنتجات');
+    XLSX.utils.book_append_sheet(workbook, help, 'طريقة الاستخدام');
+    workbook.Workbook = { Views: [{ RTL: true }] };
+
+    return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+  }
+
+  /**
    * Parse Excel file and extract listing data
    */
   parseListingsFromExcel(buffer: Buffer): ListingRow[] {
@@ -163,17 +213,23 @@ export class ExcelService {
 
       // Transform only. Rows with a bad price or stock are kept so the import
       // can report them per row (with a stable code) instead of silently
-      // dropping them. A blank stock cell means 0.
+      // dropping them. A blank stock cell means 0; a blank price cell marks the
+      // row as not priced (the "all products" sheet leaves most of them empty).
       const listings: ListingRow[] = rawData
         .filter((row) => row.item_id !== undefined && String(row.item_id).trim() !== '')
         .map((row) => {
           const rawStock = row.stock;
-          const blankStock = rawStock === undefined || rawStock === null || String(rawStock).trim() === '';
+          const blankStock = isBlank(rawStock);
+          const blankPrice = isBlank(row.supplier_price);
           return {
             item_id: String(row.item_id).trim(),
             item_name: String(row.item_name ?? '').trim(),
-            supplier_price: parseFloat(row.supplier_price),
+            // "1,250" is how most suppliers type prices; parseFloat would read 1.
+            supplier_price: blankPrice
+              ? NaN
+              : parseFloat(String(row.supplier_price).replace(/,/g, '')),
             stock: blankStock ? 0 : Number(rawStock),
+            ...(blankPrice ? { price_blank: true as const } : {}),
           };
         });
 

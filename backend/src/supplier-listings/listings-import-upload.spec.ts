@@ -2,6 +2,7 @@ import { BadRequestException } from "@nestjs/common";
 import {
   LISTINGS_IMPORT_MAX_BYTES,
   listingsImportFileFilter,
+  parseImportOptions,
 } from "./supplier-listings.controller";
 
 /** The Excel import accepts one spreadsheet of at most 5 MB. */
@@ -33,5 +34,34 @@ describe("supplier listings import upload guard", () => {
 
   it("caps the upload at 5 MB", () => {
     expect(LISTINGS_IMPORT_MAX_BYTES).toBe(5 * 1024 * 1024);
+  });
+});
+
+/** The preview's edits arrive as JSON strings in multipart fields. */
+describe("parseImportOptions", () => {
+  it("returns no options when the fields are absent", () => {
+    expect(parseImportOptions({})).toEqual({});
+  });
+
+  it("parses unticked rows and per-row edits", () => {
+    expect(
+      parseImportOptions({
+        exclude: "[2,5]",
+        overrides: JSON.stringify({ 3: { supplierPrice: 99.5 }, 4: { stock: 0 } }),
+      })
+    ).toEqual({ exclude: [2, 5], overrides: { 3: { supplierPrice: 99.5 }, 4: { stock: 0 } } });
+  });
+
+  it.each([
+    [{ exclude: "not json" }],
+    [{ exclude: "[0]" }],
+    [{ exclude: '["1"]' }],
+    [{ exclude: "{}" }],
+    [{ overrides: "[]" }],
+    [{ overrides: '{"x":{"stock":1}}' }],
+    [{ overrides: '{"1":{"supplierPrice":"12"}}' }],
+    [{ overrides: '{"1":null}' }],
+  ])("rejects malformed edits %j with a 400", (body) => {
+    expect(() => parseImportOptions(body)).toThrow(BadRequestException);
   });
 });

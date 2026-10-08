@@ -22,7 +22,10 @@ import {
   ApiConsumes,
 } from "@nestjs/swagger";
 import { Response } from "express";
-import { SupplierListingsService } from "./supplier-listings.service";
+import {
+  ImportOptions,
+  SupplierListingsService,
+} from "./supplier-listings.service";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
@@ -55,6 +58,68 @@ export function listingsImportFileFilter(
     return;
   }
   cb(new BadRequestException("Only .xlsx, .xls or .csv files are accepted"), false);
+}
+
+/**
+ * Reads the preview's edits from the multipart fields `exclude` (JSON array
+ * of row numbers) and `overrides` (JSON object: row number ->
+ * { supplierPrice?, stock? }). Anything malformed is a 400, never ignored —
+ * silently dropping an untick would write a row the supplier removed.
+ */
+export function parseImportOptions(body: {
+  exclude?: unknown;
+  overrides?: unknown;
+}): ImportOptions {
+  const parse = (field: string, raw: unknown): unknown => {
+    if (raw === undefined || raw === null || raw === "") return undefined;
+    if (typeof raw !== "string") {
+      throw new BadRequestException(`${field} must be a JSON string`);
+    }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new BadRequestException(`${field} is not valid JSON`);
+    }
+  };
+  const isRow = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
+  const isNum = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+
+  const options: ImportOptions = {};
+
+  const exclude = parse("exclude", body?.exclude);
+  if (exclude !== undefined) {
+    if (!Array.isArray(exclude) || !exclude.every(isRow)) {
+      throw new BadRequestException("exclude must be an array of row numbers");
+    }
+    options.exclude = exclude as number[];
+  }
+
+  const overrides = parse("overrides", body?.overrides);
+  if (overrides !== undefined) {
+    if (typeof overrides !== "object" || Array.isArray(overrides) || overrides === null) {
+      throw new BadRequestException("overrides must be an object keyed by row number");
+    }
+    options.overrides = {};
+    for (const [key, value] of Object.entries(overrides)) {
+      const row = Number(key);
+      const edit = value as { supplierPrice?: unknown; stock?: unknown } | null;
+      if (
+        !isRow(row) ||
+        typeof edit !== "object" ||
+        edit === null ||
+        (edit.supplierPrice !== undefined && !isNum(edit.supplierPrice)) ||
+        (edit.stock !== undefined && !isNum(edit.stock))
+      ) {
+        throw new BadRequestException(`overrides[${key}] is not a valid row edit`);
+      }
+      options.overrides[row] = {
+        ...(edit.supplierPrice !== undefined ? { supplierPrice: edit.supplierPrice as number } : {}),
+        ...(edit.stock !== undefined ? { stock: edit.stock as number } : {}),
+      };
+    }
+  }
+
+  return options;
 }
 
 @ApiTags("Supplier Listings")
@@ -134,11 +199,30 @@ export class SupplierListingsController {
     res.send(buffer);
   }
 
+  @Get("export/catalog")
+  @Roles("TRADER")
+  // Builds a sheet of the whole catalog; cheap enough, but not a polling target.
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiOperation({
+    summary:
+      "Download every catalog item as an Excel sheet (id, Arabic name, price, stock) to price in bulk",
+  })
+  async exportCatalog(@CurrentUser("id") userId: string, @Res() res: Response) {
+    const buffer = await this.listingsService.exportCatalogToExcel(userId);
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader("Content-Disposition", "attachment; filename=catalog.xlsx");
+    res.send(buffer);
+  }
+
   @Post("upload/excel")
   @Roles("TRADER")
-  // Parsing a workbook is the heaviest thing a supplier can trigger; 10/min
-  // covers preview + commit retries (the e2e suite uploads 6 times from one IP).
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  // Parsing a workbook is the heaviest thing a supplier can trigger; 20/min
+  // covers the first preview, re-checks after editing rows, and the commit.
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @UseInterceptors(
     FileInterceptor("file", {
       limits: { fileSize: LISTINGS_IMPORT_MAX_BYTES, files: 1 },
@@ -148,20 +232,22 @@ export class SupplierListingsController {
   @ApiConsumes("multipart/form-data")
   @ApiOperation({
     summary:
-      "Upload Excel file to bulk update listings (dryRun=true returns a preview without writing)",
+      "Upload Excel file to bulk update listings (dryRun=true returns a preview without writing). Optional multipart fields `exclude` and `overrides` carry the preview's edits.",
   })
   async uploadExcel(
     @CurrentUser("id") userId: string,
     @UploadedFile() file: Express.Multer.File,
+    @Body() body: { exclude?: unknown; overrides?: unknown },
     @Query("dryRun") dryRun?: string
   ) {
     if (!file) {
       throw new BadRequestException("No file uploaded");
     }
+    const options = parseImportOptions(body);
 
     if (dryRun === "true") {
-      return this.listingsService.importFromExcel(userId, file.buffer, true);
+      return this.listingsService.importFromExcel(userId, file.buffer, true, options);
     }
-    return this.listingsService.importFromExcel(userId, file.buffer);
+    return this.listingsService.importFromExcel(userId, file.buffer, false, options);
   }
 }

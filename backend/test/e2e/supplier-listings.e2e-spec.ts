@@ -403,6 +403,126 @@ describe('Supplier Listings (e2e)', () => {
     });
   });
 
+  describe('all-products sheet', () => {
+    const download = (actor: TestActor) =>
+      http()
+        .get(`${P}/supplier/listings/export/catalog`)
+        .set(auth(actor))
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+
+    it('GET export/catalog: every active item, Arabic names, only own prices pre-filled, hidden items left out', async () => {
+      const prisma = getPrisma(app);
+      const arabic = await createItem(prisma, { categoryId, nameAr: 'كالون باب' });
+      const hidden = await createItem(prisma, { categoryId, isActive: false });
+
+      const res = await download(traderA).expect(200);
+      expect(res.headers['content-type']).toContain('spreadsheetml');
+      const wb = XLSX.read(res.body as Buffer, { type: 'buffer' });
+      const rows = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      expect(rows[0]).toEqual(['كود الصنف (متغيرهوش)', 'اسم الصنف', 'السعر التجاري', 'المخزون']);
+      const byId = new Map(rows.slice(1).map((r) => [r[0], r]));
+
+      // A's own listing, as it stands now (earlier tests edit it)
+      const own = await prisma.supplierListing.findUniqueOrThrow({ where: { id: listingA1Id } });
+      expect(byId.get(item1Id)?.slice(2)).toEqual([Number(own.supplierPrice), own.stock]);
+      expect(byId.get(item2Id)?.slice(2).filter((v) => v !== undefined && v !== '')).toEqual([]); // B's price never leaks to A
+      expect(byId.get(arabic.id)?.[1]).toBe('كالون باب');
+      expect(byId.has(hidden.id)).toBe(false);
+    });
+
+    it('403 for a customer', async () => {
+      await http().get(`${P}/supplier/listings/export/catalog`).set(auth(customer)).expect(403);
+    });
+
+    it('uploading it back: blank prices skipped, untouched rows ignored, preview edits applied', async () => {
+      const prisma = getPrisma(app);
+      const trader = await createActor(app, 'TRADER');
+      const [a, b, c, d] = await Promise.all(
+        [1, 2, 3, 4].map(() => createItem(prisma, { categoryId })),
+      );
+      const kept = await createListing(prisma, {
+        itemId: d.id,
+        supplierId: trader.traderProfileId!,
+        supplierPrice: 80,
+        stock: 4,
+      });
+
+      const sheetRows = [
+        ['كود الصنف (متغيرهوش)', 'اسم الصنف', 'السعر التجاري', 'المخزون'],
+        [a.id, 'A', 100, 5], // row 1: new
+        [b.id, 'B', '', ''], // row 2: not sold — skipped
+        [c.id, 'C', 0, 1], // row 3: invalid in the file, fixed in the preview
+        [d.id, 'D', 80, 4], // row 4: same as the listing — unchanged
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetRows), 'المنتجات');
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+
+      const preview = await http()
+        .post(`${P}/supplier/listings/upload/excel?dryRun=true`)
+        .set(auth(trader))
+        .attach('file', buf, 'catalog.xlsx')
+        .expect(201);
+      expect(preview.body.rows.map((r: any) => [r.row, r.errorCode ?? r.change])).toEqual([
+        [1, 'NEW'],
+        [3, 'PRICE_NOT_POSITIVE'],
+      ]);
+      expect(preview.body.summary).toMatchObject({ skipped: 1, unchanged: 1, errors: 1 });
+
+      // The supplier unticks row 1 and fixes row 3's price in the preview.
+      const res = await http()
+        .post(`${P}/supplier/listings/upload/excel`)
+        .set(auth(trader))
+        .field('exclude', JSON.stringify([1]))
+        .field('overrides', JSON.stringify({ 3: { supplierPrice: 45, stock: 2 } }))
+        .attach('file', buf, 'catalog.xlsx')
+        .expect(201);
+      expect(res.body).toMatchObject({
+        created: 1,
+        updated: 0,
+        excluded: 1,
+        skipped: 1,
+        unchanged: 1,
+        errors: [],
+      });
+
+      const mine = await prisma.supplierListing.findMany({
+        where: { supplierId: trader.traderProfileId! },
+      });
+      expect(mine.map((l) => [l.itemId, Number(l.supplierPrice), l.stock]).sort()).toEqual(
+        [
+          [c.id, 45, 2],
+          [d.id, 80, 4],
+        ].sort(),
+      );
+      expect(await prisma.listingPriceHistory.count({ where: { listingId: kept.id } })).toBe(0);
+    });
+
+    it('400 for malformed preview edits — nothing is written', async () => {
+      const prisma = getPrisma(app);
+      const item = await createItem(prisma, { categoryId });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.aoa_to_sheet([['id', 'name', 'price', 'stock'], [item.id, 'X', 10, 1]]),
+        'S',
+      );
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+      await http()
+        .post(`${P}/supplier/listings/upload/excel`)
+        .set(auth(traderA))
+        .field('exclude', 'oops')
+        .attach('file', buf, 'x.xlsx')
+        .expect(400);
+      expect(await prisma.supplierListing.count({ where: { itemId: item.id } })).toBe(0);
+    });
+  });
+
   // ---------------- PENDING_REVIEW hold, stock race, price > 0 ----------------
 
   describe('hold / race / price guards', () => {
