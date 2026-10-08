@@ -427,8 +427,10 @@ describe('Supplier Listings (e2e)', () => {
       expect(rows[0]).toEqual(['كود الصنف (متغيرهوش)', 'اسم الصنف', 'السعر التجاري', 'المخزون']);
       const byId = new Map(rows.slice(1).map((r) => [r[0], r]));
 
-      expect(byId.get(item1Id)?.slice(2)).toEqual([500, 20]); // A's own listing
-      expect(byId.get(item2Id)?.length).toBe(2); // B's price never leaks to A
+      // A's own listing, as it stands now (earlier tests edit it)
+      const own = await prisma.supplierListing.findUniqueOrThrow({ where: { id: listingA1Id } });
+      expect(byId.get(item1Id)?.slice(2)).toEqual([Number(own.supplierPrice), own.stock]);
+      expect(byId.get(item2Id)?.slice(2).filter((v) => v !== undefined && v !== '')).toEqual([]); // B's price never leaks to A
       expect(byId.get(arabic.id)?.[1]).toBe('كالون باب');
       expect(byId.has(hidden.id)).toBe(false);
     });

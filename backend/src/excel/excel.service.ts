@@ -176,7 +176,8 @@ export class ExcelService {
   exportCatalogSheet(rows: CatalogSheetRow[]): Buffer {
     const data = [
       CATALOG_SHEET_HEADERS,
-      ...rows.map((row) => [row.item_id, row.item_name, row.supplier_price ?? '', row.stock ?? '']),
+      // null leaves the cell truly empty (no blank text cell for the supplier to fight with).
+      ...rows.map((row) => [row.item_id, row.item_name, row.supplier_price, row.stock]),
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     worksheet['!cols'] = [{ wch: 38 }, { wch: 50 }, { wch: 16 }, { wch: 12 }];
