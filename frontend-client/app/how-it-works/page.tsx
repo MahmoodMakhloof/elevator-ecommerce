@@ -147,7 +147,7 @@ export default function HowItWorksPage() {
     {
       icon: Users,
       title: L("عرض سعر من مونترا", "Montra's quotation"),
-      sub: L("سعر واحد شامل", "One all-inclusive price"),
+      sub: L("سعر واحد للمشروع", "One price for your project"),
     },
     {
       icon: ListChecks,
@@ -539,8 +539,8 @@ export default function HowItWorksPage() {
               </div>
               <p className="leading-relaxed text-muted-foreground">
                 {L(
-                  "حدد مواصفات المصعد المطلوب (الحمولة، عدد الأدوار، السرعة) ودع النظام يولد قائمة مواد كاملة (Bill of Materials) تشمل جميع القطع المطلوبة للتركيب. وفريق مونترا يجهّز لك عرض سعر واحد شامل.",
-                  "Specify your elevator requirements (capacity, floors, speed) and let the system generate a complete Bill of Materials including all parts needed for installation. The Montra team then prepares one all-inclusive quotation."
+                  "حدد مواصفات المصعد المطلوب (الحمولة، عدد الأدوار، السرعة) ودع النظام يولد قائمة مواد كاملة (Bill of Materials) تشمل جميع القطع المطلوبة للتركيب. وفريق مونترا يجهّز لك عرض سعر واحد للمشروع كله.",
+                  "Specify your elevator requirements (capacity, floors, speed) and let the system generate a complete Bill of Materials including all parts needed for installation. The Montra team then prepares one quotation for the whole project."
                 )}
               </p>
               <div className="space-y-3 pt-2">
