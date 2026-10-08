@@ -1,54 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
+import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Box, Check, Rotate3d } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CABIN_PRESETS } from "@/components/home/cabinPresets";
-import { STYLE_META } from "@/lib/cabin/style-meta";
+import { CABIN_SHOTS } from "@/lib/home/cabin-shots";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// three.js lives only in this chunk; it is requested once the stage nears the viewport.
-const HomeCabinShowcase = dynamic(() => import("../HomeCabinShowcase"), {
-  ssr: false,
-  loading: () => <StageSkeleton />,
-});
-
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-const subscribeReducedMotion = (onChange: () => void) => {
-  const query = window.matchMedia(REDUCED_MOTION);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () => window.matchMedia(REDUCED_MOTION).matches,
-    // Server render never animates anything; the client value takes over on hydration.
-    () => true,
-  );
-}
-
-function StageSkeleton() {
-  return (
-    <div className="flex h-full w-full items-center justify-center" aria-hidden>
-      <Box className="size-10 animate-pulse text-muted-foreground/40" />
-    </div>
-  );
-}
-
-const hex = (value: number) => `#${value.toString(16).padStart(6, "0")}`;
-
 /**
- * Montra Cabin Studio on the home page, kept to one idea: a live cabin in a
- * dark showroom panel that the visitor can turn and restyle, a one-line
- * promise, and a way in. The cabin is one of the studio's reference designs
- * per style chip, rendered by a lazily loaded three.js view that is only
- * requested once the stage nears the viewport, so the home page's initial JS
- * never carries three.js or the studio itself.
+ * Montra Cabin Studio on the home page, kept to one idea: a finished cabin in
+ * a dark showroom panel, a one-line promise, and a way in. Style chips swap
+ * the photo with a short crossfade.
+ *
+ * The live three.js cabin that used to sit here was replaced with photos on
+ * 2026-10-08 at the owner's request. The photos are listed in
+ * `lib/home/cabin-shots.ts`; the home page no longer loads three.js at all.
  *
  * The panel stays dark in both themes (it is a showroom, not a surface), so
  * it uses fixed navy values rather than the theme tokens.
@@ -59,32 +27,11 @@ const hex = (value: number) => `#${value.toString(16).padStart(6, "0")}`;
 export function CabinShowcaseSection() {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const [style, setStyle] = useState(CABIN_PRESETS[0].style);
-  const preset =
-    CABIN_PRESETS.find((p) => p.style === style) ?? CABIN_PRESETS[0];
-  const reducedMotion = usePrefersReducedMotion();
-
-  // Mount the 3D view only once the stage is within 200px of the viewport.
-  const stage = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = stage.current;
-    if (!el || near) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [near]);
+  const lang = locale === "ar" ? "ar" : "en";
+  const [activeId, setActiveId] = useState(CABIN_SHOTS[0].id);
 
   const points = [
-    L("خامات حقيقية تشوفها 3D", "Real materials, in 3D"),
+    L("خامات حقيقية تشوفها قبل ما تطلب", "Real finishes you see before you order"),
     L("السعر بيتحدّث مع كل اختيار", "The price updates as you choose"),
     L("رسومات PDF وDXF للمهندس", "PDF and DXF drawings for your engineer"),
   ];
@@ -97,7 +44,7 @@ export function CabinShowcaseSection() {
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#0B1226] text-white shadow-xl">
-          {/* Showroom light: a soft pool behind the cabin, a faint drawing grid. */}
+          {/* Showroom light: a soft pool behind the stage, a faint drawing grid. */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_70%_at_70%_45%,rgba(26,143,255,0.28),transparent_70%)] rtl:bg-[radial-gradient(60%_70%_at_30%_45%,rgba(26,143,255,0.28),transparent_70%)]"
@@ -118,10 +65,7 @@ export function CabinShowcaseSection() {
                   id="cabin-studio-title"
                   className="mt-2 text-balance text-3xl font-bold leading-tight tracking-tight md:text-[2.5rem]"
                 >
-                  {L(
-                    "صمّم كابينة أسانسيرك بنفسك",
-                    "Design your elevator cabin yourself",
-                  )}
+                  {L("صمّم كابينة أسانسيرك بنفسك", "Design your elevator cabin yourself")}
                 </h2>
                 <p className="mt-3 max-w-md text-base leading-relaxed text-white/70">
                   {L(
@@ -133,10 +77,7 @@ export function CabinShowcaseSection() {
 
               <ul className="hidden flex-col gap-2.5 lg:flex">
                 {points.map((point) => (
-                  <li
-                    key={point}
-                    className="flex items-center gap-2.5 text-sm text-white/85"
-                  >
+                  <li key={point} className="flex items-center gap-2.5 text-sm text-white/85">
                     <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#1A8FFF]/20 text-[#6FB6FF]">
                       <Check className="size-3.5" aria-hidden />
                     </span>
@@ -150,72 +91,58 @@ export function CabinShowcaseSection() {
               </div>
             </div>
 
-            {/* Stage */}
-            <div className="relative lg:col-span-7">
-              <div className="relative aspect-[4/5] sm:aspect-[5/4] lg:aspect-auto lg:h-[34rem]">
-                <span className="absolute end-4 top-4 z-10 hidden items-center gap-1.5 text-xs text-white/55 sm:inline-flex">
-                  <Rotate3d className="size-3.5" aria-hidden />
-                  {L("اسحب للفّ الكابينة", "Drag to turn the cabin")}
-                </span>
-
-                <div
-                  ref={stage}
-                  className="absolute inset-x-0 bottom-20 top-6 mx-auto max-w-md"
-                >
-                  {near ? (
-                    <HomeCabinShowcase
-                      preset={preset}
-                      autoRotate={!reducedMotion}
+            {/* Stage: the photos, stacked; only the active one is visible */}
+            <div className="relative p-6 pt-6 sm:p-10 sm:pt-8 lg:col-span-7 lg:p-12">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/10 bg-[#101a36] shadow-2xl lg:aspect-auto lg:h-[26rem]">
+                {CABIN_SHOTS.map((shot, index) => {
+                  const active = shot.id === activeId;
+                  return (
+                    <Image
+                      key={shot.id}
+                      src={shot.src}
+                      alt={active ? shot.alt[lang] : ""}
+                      fill
+                      sizes="(min-width: 1024px) 60vw, 100vw"
+                      priority={false}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      aria-hidden={!active}
+                      className={cn(
+                        "object-cover transition-opacity duration-500 ease-out",
+                        active ? "opacity-100" : "opacity-0",
+                      )}
                     />
-                  ) : (
-                    <StageSkeleton />
-                  )}
-                </div>
+                  );
+                })}
+              </div>
 
-                {/* Style chips: each one loads that style's reference design. */}
-                <div className="absolute inset-x-4 bottom-4 z-10 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 rtl:sm:translate-x-1/2">
-                  <div
-                    className="flex gap-1 overflow-x-auto rounded-full [scrollbar-width:none] border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md"
-                    role="group"
-                    aria-label={L("جرّب ستايل", "Try a style")}
-                  >
-                    {CABIN_PRESETS.map((p) => {
-                      const active = p.style === preset.style;
-                      const meta = STYLE_META[p.style];
-                      return (
-                        <button
-                          key={p.style}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setStyle(p.style)}
-                          className={cn(
-                            "flex min-h-10 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6FB6FF] sm:px-4 sm:text-sm",
-                            active
-                              ? "bg-white text-[#0B1226]"
-                              : "text-white/70 hover:text-white",
-                          )}
-                        >
-                          {/* The design's wall and floor finish (3D material colours, not UI tokens). */}
-                          <span
-                            className="hidden size-3.5 shrink-0 rounded-full ring-1 ring-black/20 sm:block"
-                            style={{
-                              background: `linear-gradient(135deg, ${hex(p.wall.color)} 0 50%, ${hex(p.floor.color)} 50% 100%)`,
-                            }}
-                            aria-hidden
-                          />
-                          <span className="truncate">
-                            {meta ? L(meta.ar, meta.en) : L(p.ar, p.en)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              {/* Style chips: each one shows that style's cabin. */}
+              <div
+                className="mt-4 flex gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md [scrollbar-width:none] sm:mx-auto sm:w-fit"
+                role="group"
+                aria-label={L("جرّب ستايل", "Try a style")}
+              >
+                {CABIN_SHOTS.map((shot) => {
+                  const active = shot.id === activeId;
+                  return (
+                    <button
+                      key={shot.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setActiveId(shot.id)}
+                      className={cn(
+                        "flex min-h-10 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6FB6FF] sm:px-5 sm:text-sm",
+                        active ? "bg-white text-[#0B1226]" : "text-white/70 hover:text-white",
+                      )}
+                    >
+                      {shot.label[lang]}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Phone actions sit under the stage. */}
-            <div className="flex flex-col gap-3 p-6 pt-2 sm:flex-row sm:px-10 sm:pb-10 lg:hidden">
+            <div className="flex flex-col gap-3 p-6 pt-0 sm:flex-row sm:px-10 sm:pb-10 lg:hidden">
               <StudioActions L={L} />
             </div>
           </div>
@@ -228,11 +155,7 @@ export function CabinShowcaseSection() {
 function StudioActions({ L }: { L: (ar: string, en: string) => string }) {
   return (
     <>
-      <Button
-        size="lg"
-        asChild
-        className="bg-white text-[#0B1226] hover:bg-white/90"
-      >
+      <Button size="lg" asChild className="bg-white text-[#0B1226] hover:bg-white/90">
         <Link href="/studio">
           {L("ابدأ التصميم", "Start designing")}
           <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
@@ -244,9 +167,7 @@ function StudioActions({ L }: { L: (ar: string, en: string) => string }) {
         asChild
         className="text-white hover:bg-white/10 hover:text-white"
       >
-        <Link href="/studio?tool=references">
-          {L("تصميمات جاهزة", "Ready designs")}
-        </Link>
+        <Link href="/studio?tool=references">{L("تصميمات جاهزة", "Ready designs")}</Link>
       </Button>
     </>
   );

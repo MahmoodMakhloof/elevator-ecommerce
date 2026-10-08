@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
-import type { HeroBanner } from "@/components/home/HomeHero";
 import { fetchFromApi } from "@/lib/api/server";
 import { fetchCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
@@ -11,9 +10,12 @@ import { MontraReviewsSection } from "@/components/trust/MontraReviewsSection";
 /**
  * The homepage was force-dynamic and read the locale cookie, so it was
  * rebuilt from its API calls on every single visit and crawl and could not
- * be cached anywhere. Banners and featured items do not change by the
+ * be cached anywhere. Featured items do not change by the
  * second; five minutes of ISR is ample and turns the busiest page in the
  * site into a CDN hit.
+ *
+ * Admin banners are no longer fetched here: the hero became a static block on
+ * 2026-10-08 (see components/home/HomeHero.tsx).
  */
 export const revalidate = 300;
 
@@ -51,20 +53,14 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse] = await Promise.all([
-    safeFetch<{ data?: HeroBanner[] } | HeroBanner[]>("/banners?activeOnly=true", []),
-    safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
-      "/client/items?limit=8&featured=true",
-      { items: [], total: 0, page: 1, limit: 8 },
-    ),
-  ]);
+  const featuredItemsResponse = await safeFetch<{
+    items: Item[];
+    total: number;
+    page: number;
+    limit: number;
+  }>("/client/items?limit=8&featured=true", { items: [], total: 0, page: 1, limit: 8 });
 
-  return {
-    banners: Array.isArray(bannersResponse)
-      ? bannersResponse
-      : bannersResponse.data ?? [],
-    featuredItems: featuredItemsResponse.items ?? [],
-  };
+  return { featuredItems: featuredItemsResponse.items ?? [] };
 }
 
 export default async function HomePage() {
@@ -76,7 +72,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      <HomeContent banners={data.banners} featuredItems={data.featuredItems} categories={categories} />
+      <HomeContent featuredItems={data.featuredItems} categories={categories} />
       <MontraReviewsSection summary={reviewSummary} />
     </div>
   );
