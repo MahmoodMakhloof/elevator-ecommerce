@@ -26,4 +26,23 @@ describe('ClientItemsController.findAll — page size is bounded', () => {
     await controller.findAll(undefined, undefined, 'abc', 'xyz');
     expect(lastCall()).toMatchObject({ page: 1, limit: 20 });
   });
+
+  it('defaults to the recommended order; only "newest" opts out', async () => {
+    await controller.findAll();
+    expect(lastCall()).toMatchObject({ sort: 'recommended', inStock: false });
+
+    await controller.findAll(undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'newest');
+    expect(lastCall().sort).toBe('newest');
+
+    await controller.findAll(undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'price');
+    expect(lastCall().sort).toBe('recommended');
+  });
+
+  it('inStock is only honoured as the literal "true"', async () => {
+    await controller.findAll(undefined, undefined, undefined, undefined, undefined, undefined, 'true');
+    expect(lastCall().inStock).toBe(true);
+
+    await controller.findAll(undefined, undefined, undefined, undefined, undefined, undefined, '1');
+    expect(lastCall().inStock).toBe(false);
+  });
 });

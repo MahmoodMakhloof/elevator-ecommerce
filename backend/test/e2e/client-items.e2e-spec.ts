@@ -242,6 +242,52 @@ describe('Client Items (e2e, public)', () => {
       expect(all.sort()).toEqual([itemBId, itemCId, itemEId].sort());
     });
 
+    it('200: default order puts purchasable items first, the unpriced bulk last', async () => {
+      const res = await http().get(`${P}/client/items`).query({ limit: 50 }).expect(200);
+      const ids: string[] = res.body.items.map((i: any) => i.id);
+      // A (2 in-stock listings) and E (1 in-stock listing) can be bought now;
+      // B is quotable (listed, no stock); C has nothing; D's only supplier is dead.
+      expect(ids.slice(0, 2)).toEqual([itemAId, itemEId]);
+      expect(ids.indexOf(itemBId)).toBeLessThan(ids.indexOf(itemCId));
+      expect(ids.indexOf(itemBId)).toBeLessThan(ids.indexOf(itemDId));
+      // Stock badges agree with the order: nothing unavailable precedes something available.
+      const avail = res.body.items.map((i: any) => i.stockAvailability.isAvailable);
+      expect(avail.lastIndexOf(true)).toBeLessThan(avail.indexOf(false));
+    });
+
+    it('200: sort=newest restores plain createdAt order', async () => {
+      const res = await http().get(`${P}/client/items`).query({ limit: 50, sort: 'newest' }).expect(200);
+      const ids: string[] = res.body.items.map((i: any) => i.id);
+      // D was created last in the fixtures, A first.
+      expect(ids.indexOf(itemDId)).toBeLessThan(ids.indexOf(itemAId));
+    });
+
+    it('200: inStock=true lists exactly the purchasable items, wherever they sit in the catalogue', async () => {
+      const res = await http().get(`${P}/client/items`).query({ inStock: 'true', limit: 50 }).expect(200);
+      const ids: string[] = res.body.items.map((i: any) => i.id);
+      expect(ids.sort()).toEqual([itemAId, itemEId].sort());
+      expect(res.body.total).toBe(2);
+      // Listed, but out of stock / only dead suppliers / unlisted: all excluded.
+      for (const id of [itemBId, itemCId, itemDId]) expect(ids).not.toContain(id);
+      expect(res.body.items.every((i: any) => i.stockAvailability.isAvailable)).toBe(true);
+    });
+
+    it('200: inStock=true composes with the category filter and with search', async () => {
+      const byCat = await http()
+        .get(`${P}/client/items`)
+        .query({ inStock: 'true', categoryId: catYId })
+        .expect(200);
+      expect(byCat.body.items.map((i: any) => i.id)).toEqual([itemEId]);
+      expect(byCat.body.total).toBe(1);
+
+      const bySearch = await http()
+        .get(`${P}/client/items`)
+        .query({ inStock: 'true', search: 'Buffer' })
+        .expect(200);
+      expect(bySearch.body.items).toHaveLength(0);
+      expect(bySearch.body.total).toBe(0);
+    });
+
     it('200: featured=true orders by listing count (most-listed item first)', async () => {
       const res = await http().get(`${P}/client/items`).query({ featured: 'true' }).expect(200);
       expect(res.body.items[0].id).toBe(itemAId); // 3 listings, the maximum

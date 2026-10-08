@@ -4,6 +4,7 @@ import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { DecimalLike, toDecimal } from '../common/money.util';
 import { CartLineAvailability } from './dto/check-availability.dto';
 import { CatalogSearchService } from './catalog-search.service';
+import { CatalogRankingService } from './catalog-ranking.service';
 
 export interface ClientItemDto {
   id: string;
@@ -40,6 +41,7 @@ export class ClientItemsService {
     private prisma: PrismaService,
     private pricingEngine: PricingEngineService,
     private catalogSearch: CatalogSearchService,
+    private ranking: CatalogRankingService,
   ) {}
 
   /**
@@ -71,6 +73,13 @@ export class ClientItemsService {
     page: number;
     limit: number;
     featured?: boolean;
+    /** Only items with purchasable stock right now (what the stock badge calls "in stock"). */
+    inStock?: boolean;
+    /**
+     * 'recommended' (default): purchasable and selling products first — see
+     * CatalogRankingService. 'newest': plain createdAt order.
+     */
+    sort?: 'recommended' | 'newest';
   }): Promise<{
     items: ClientItemDto[];
     total: number;
@@ -101,7 +110,31 @@ export class ClientItemsService {
     // happen in CatalogSearchService, not in SQL. The DB still applies every
     // other filter; the page is then cut from the ranked ids.
     const hit = filters.search ? await this.catalogSearch.search(filters.search) : null;
-    if (hit) return this.findSearchPage(where, hit.ids, hit.didYouMean, filters);
+
+    // "In stock" is decided exactly as the pricing engine decides the stock
+    // badge (ACTIVE listings of active, verified suppliers, net of
+    // reservations) — which SQL cannot express through Prisma, so the ids come
+    // from the ranking snapshot. It used to be a client-side tick over the
+    // page already loaded, which on the live catalogue (3 purchasable items
+    // out of ~1,200, none on the first page) always came back empty.
+    const purchasable = filters.inStock ? (await this.ranking.rank()).inStockIds : null;
+    const empty = { items: [], total: 0, page: filters.page, limit: filters.limit };
+    if (purchasable) {
+      if (purchasable.size === 0) return hit?.didYouMean ? { ...empty, didYouMean: hit.didYouMean } : empty;
+      if (!hit) where.id = { in: [...purchasable] };
+    }
+
+    if (hit) {
+      const ids = purchasable ? hit.ids.filter((id) => purchasable.has(id)) : hit.ids;
+      return this.findSearchPage(where, ids, hit.didYouMean, filters);
+    }
+
+    // The default order is the merchandising one: what can be bought now and
+    // what sells leads, the unpriced bulk of the scraped catalogue trails.
+    // Brand pages (listed by name, as a range) and the home page's featured
+    // strip keep their own orders.
+    const useRanking = filters.sort !== 'newest' && !filters.brand && !filters.featured;
+    if (useRanking) return this.findRankedPage(where, filters);
 
     // For featured items, we'll get items that have supplier listings (popular items)
     // A brand page reads as a range (6 hp, 7.5 hp, 9 hp …), so it is listed
@@ -147,26 +180,36 @@ export class ClientItemsService {
   }
 
   /**
-   * Every active item's public URL keys for the sitemap. No pricing (the
-   * sitemap needs none), so it stays one cheap query however large the
-   * catalogue grows — the paginated list above is capped at 50 per page.
+   * One page of the items matching `where`, in recommended order. Reads the
+   * matching ids (cheap: id only) and sorts them by the ranking snapshot; an
+   * id the snapshot has not seen yet — a product created seconds ago — is
+   * appended rather than dropped, so nothing is ever hidden by the cache.
    */
-  private async findSearchPage(
-    where: any,
-    rankedIds: string[],
-    didYouMean: string | undefined,
+  private async findRankedPage(where: any, filters: { page: number; limit: number }) {
+    const [ranking, allowed] = await Promise.all([
+      this.ranking.rank(),
+      this.prisma.item.findMany({ where, select: { id: true } }),
+    ]);
+    const unranked = ranking.orderedIds.length;
+    const ordered = allowed
+      .map((r) => r.id)
+      .sort(
+        (a, b) =>
+          (ranking.position.get(a) ?? unranked) - (ranking.position.get(b) ?? unranked),
+      );
+    return this.findPageOfIds(ordered, {}, filters);
+  }
+
+  /**
+   * The page cut from an already-filtered, already-ordered id list, loaded and
+   * priced in that order.
+   */
+  private async findPageOfIds(
+    ordered: string[],
+    extra: { didYouMean?: string },
     filters: { page: number; limit: number },
   ) {
-    const extra = didYouMean ? { didYouMean } : {};
     const empty = { items: [], total: 0, page: filters.page, limit: filters.limit, ...extra };
-    if (!rankedIds.length) return empty;
-
-    const allowed = await this.prisma.item.findMany({
-      where: { ...where, id: { in: rankedIds } },
-      select: { id: true },
-    });
-    const allowedIds = new Set(allowed.map((r) => r.id));
-    const ordered = rankedIds.filter((id) => allowedIds.has(id));
     const start = (filters.page - 1) * filters.limit;
     const pageIds = ordered.slice(start, start + filters.limit);
     if (!pageIds.length) return { ...empty, total: ordered.length };
@@ -185,6 +228,31 @@ export class ClientItemsService {
     return { items, total: ordered.length, page: filters.page, limit: filters.limit, ...extra };
   }
 
+  /** The search hits that pass `where`, paged in search-rank order. */
+  private async findSearchPage(
+    where: any,
+    rankedIds: string[],
+    didYouMean: string | undefined,
+    filters: { page: number; limit: number },
+  ) {
+    const extra = didYouMean ? { didYouMean } : {};
+    const empty = { items: [], total: 0, page: filters.page, limit: filters.limit, ...extra };
+    if (!rankedIds.length) return empty;
+
+    const allowed = await this.prisma.item.findMany({
+      where: { ...where, id: { in: rankedIds } },
+      select: { id: true },
+    });
+    const allowedIds = new Set(allowed.map((r) => r.id));
+    const ordered = rankedIds.filter((id) => allowedIds.has(id));
+    return this.findPageOfIds(ordered, extra, filters);
+  }
+
+  /**
+   * Every active item's public URL keys for the sitemap. No pricing (the
+   * sitemap needs none), so it stays one cheap query however large the
+   * catalogue grows — the paginated list above is capped at 50 per page.
+   */
   async findAllForSitemap(): Promise<{ id: string; slug: string | null; updatedAt: Date }[]> {
     return this.prisma.item.findMany({
       where: { isActive: true },

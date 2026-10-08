@@ -178,6 +178,11 @@ class ApiClient {
     limit?: number;
     search?: string;
     categoryId?: string;
+    /** Only products with purchasable stock. Decided server-side over the
+     *  whole catalogue — a client-side tick only ever saw the loaded page. */
+    inStock?: boolean;
+    /** Omit for the recommended (buyable + selling first) order. */
+    sort?: "recommended" | "newest";
   }) {
     const response = await this.client.get("/client/items", { params });
     return response.data;

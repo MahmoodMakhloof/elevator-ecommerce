@@ -37,6 +37,8 @@ export class ClientItemsController {
     @Query('limit') limit?: string,
     @Query('featured') featured?: string,
     @Query('brand') brand?: string,
+    @Query('inStock') inStock?: string,
+    @Query('sort') sort?: string,
   ) {
     // Every listed item runs a pricing-engine query, so the page size is
     // capped — an unbounded (or NaN) limit let one anonymous request price
@@ -48,6 +50,8 @@ export class ClientItemsController {
       page: clampInt(page, 1, 1, 10_000),
       limit: clampInt(limit, 20, 1, 50),
       featured: featured === 'true',
+      inStock: inStock === 'true',
+      sort: sort === 'newest' ? 'newest' : 'recommended',
     });
   }
 

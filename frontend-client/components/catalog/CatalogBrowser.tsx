@@ -39,14 +39,17 @@ import {
 interface Filters {
   search: string;
   categoryId: string;
-  sort: "latest" | "price-asc" | "price-desc";
+  sort: "recommended" | "newest" | "price-asc" | "price-desc";
 }
 
 const DEFAULT_FILTERS: Filters = {
   search: "",
   categoryId: "",
-  sort: "latest",
+  sort: "recommended",
 };
+
+// The price sorts rearrange the loaded page; the server only knows these two.
+const serverSort = (sort: Filters["sort"]) => (sort === "newest" ? "newest" : "recommended");
 
 type ViewMode = "grid" | "list";
 
@@ -127,8 +130,12 @@ function ItemsContent({
         apiClient.getItems({
           page: 1,
           limit: PAGE_SIZE,
+          sort: serverSort(filters.sort),
           ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
           ...(filters.search ? { search: filters.search } : {}),
+          // Server-side: the purchasable items may sit anywhere in the
+          // catalogue, not on the page already loaded.
+          ...(inStockOnly ? { inStock: true } : {}),
         }),
         apiClient.getCategories(),
       ]);
@@ -155,8 +162,10 @@ function ItemsContent({
       const res = await apiClient.getItems({
         page: nextPage,
         limit: PAGE_SIZE,
+        sort: serverSort(filters.sort),
         ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
         ...(filters.search ? { search: filters.search } : {}),
+        ...(inStockOnly ? { inStock: true } : {}),
       });
       setItems((prev) => [...prev, ...(res.items || [])]);
       setTotal(res.total ?? total);
@@ -174,7 +183,7 @@ function ItemsContent({
     const handle = setTimeout(loadData, filters.search ? 300 : 0);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.categoryId, filters.search]);
+  }, [filters.categoryId, filters.search, serverSort(filters.sort), inStockOnly]);
 
   // Derive the available price bounds + brand list from the loaded catalogue.
   const priceBounds = useMemo<[number, number]>(() => {
@@ -196,10 +205,7 @@ function ItemsContent({
         // the category test here would drop the subcategory items the server
         // correctly returned for a parent category.
 
-        // Presentation refinements
-        if (inStockOnly && !item.stockAvailability?.isAvailable) {
-          return false;
-        }
+        // Presentation refinements (stock is applied by the API, see loadData)
         if (selectedBrand && item.brand !== selectedBrand) {
           return false;
         }
@@ -221,7 +227,7 @@ function ItemsContent({
         }
         return 0;
       });
-  }, [items, filters.sort, inStockOnly, selectedBrand, priceRange]);
+  }, [items, filters.sort, selectedBrand, priceRange]);
 
   const activePrice = priceRange ?? priceBounds;
   const priceDirty =
@@ -536,7 +542,8 @@ function ItemsContent({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="latest">{t.items.sortOptions.newest}</SelectItem>
+            <SelectItem value="recommended">{t.items.sortOptions.recommended}</SelectItem>
+            <SelectItem value="newest">{t.items.sortOptions.newest}</SelectItem>
             <SelectItem value="price-asc">{t.items.sortOptions.priceAsc}</SelectItem>
             <SelectItem value="price-desc">{t.items.sortOptions.priceDesc}</SelectItem>
           </SelectContent>

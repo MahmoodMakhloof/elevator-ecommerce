@@ -18,7 +18,14 @@ describe('ClientItemsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let pricingEngine: { getItemPrice: jest.Mock };
   let catalogSearch: { search: jest.Mock };
+  let ranking: { rank: jest.Mock };
   let service: ClientItemsService;
+
+  const rankingOf = (orderedIds: string[], inStockIds: string[] = []) => ({
+    orderedIds,
+    position: new Map(orderedIds.map((id, i) => [id, i])),
+    inStockIds: new Set(inStockIds),
+  });
 
   beforeEach(() => {
     prisma = createMockPrisma(['item', 'category']);
@@ -26,7 +33,13 @@ describe('ClientItemsService', () => {
     prisma.category.findMany.mockResolvedValue([]);
     pricingEngine = { getItemPrice: jest.fn() };
     catalogSearch = { search: jest.fn() };
-    service = new ClientItemsService(prisma as any, pricingEngine as any, catalogSearch as any);
+    ranking = { rank: jest.fn().mockResolvedValue(rankingOf([])) };
+    service = new ClientItemsService(
+      prisma as any,
+      pricingEngine as any,
+      catalogSearch as any,
+      ranking as any,
+    );
   });
 
   describe('findAll', () => {
@@ -34,7 +47,7 @@ describe('ClientItemsService', () => {
       prisma.item.findMany.mockResolvedValue([]);
       prisma.item.count.mockResolvedValue(0);
 
-      const res = await service.findAll({ categoryId: 'c1', page: 3, limit: 5 });
+      const res = await service.findAll({ categoryId: 'c1', page: 3, limit: 5, sort: 'newest' });
 
       expect(prisma.item.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -155,11 +168,129 @@ describe('ClientItemsService', () => {
         prisma.item.findMany.mockResolvedValue([]);
         prisma.item.count.mockResolvedValue(0);
 
-        await service.findAll({ search: '!!', page: 1, limit: 20 });
+        await service.findAll({ search: '!!', page: 1, limit: 20, sort: 'newest' });
 
         expect(prisma.item.findMany).toHaveBeenCalledWith(
           expect.objectContaining({ where: { isActive: true }, skip: 0, take: 20 }),
         );
+      });
+    });
+
+    describe('recommended order (the default)', () => {
+      beforeEach(() => {
+        pricingEngine.getItemPrice.mockResolvedValue({
+          finalPrice: 10,
+          stockAvailability: { totalStock: 1, lowestLeadTime: 1 },
+        });
+      });
+
+      it('pages the filtered ids in ranking order, not by createdAt', async () => {
+        ranking.rank.mockResolvedValue(rankingOf(['sold', 'stocked', 'quotable', 'bare']));
+        // The DB returns the category's ids unordered; 'sold' is in another category.
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'bare' }, { id: 'quotable' }, { id: 'stocked' }])
+          .mockResolvedValueOnce([dbItem('quotable'), dbItem('stocked')]);
+
+        const res = await service.findAll({ categoryId: 'c1', page: 1, limit: 2 });
+
+        expect(prisma.item.findMany).toHaveBeenNthCalledWith(1, {
+          where: { isActive: true, categoryId: { in: ['c1'] } },
+          select: { id: true },
+        });
+        expect(res.items.map((i) => i.id)).toEqual(['stocked', 'quotable']);
+        expect(res.total).toBe(3);
+        expect(prisma.item.count).not.toHaveBeenCalled();
+      });
+
+      it('an item the ranking snapshot has not seen yet is still listed, after the ranked ones', async () => {
+        ranking.rank.mockResolvedValue(rankingOf(['old']));
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'brand-new' }, { id: 'old' }])
+          .mockResolvedValueOnce([dbItem('brand-new'), dbItem('old')]);
+
+        const res = await service.findAll({ page: 1, limit: 20 });
+
+        expect(res.items.map((i) => i.id)).toEqual(['old', 'brand-new']);
+      });
+
+      it('sort=newest keeps the createdAt order and never consults the ranking', async () => {
+        prisma.item.findMany.mockResolvedValue([]);
+        prisma.item.count.mockResolvedValue(0);
+
+        await service.findAll({ page: 1, limit: 20, sort: 'newest' });
+
+        expect(ranking.rank).not.toHaveBeenCalled();
+        expect(prisma.item.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ orderBy: { createdAt: 'desc' } }),
+        );
+      });
+    });
+
+    describe('inStock=true', () => {
+      beforeEach(() => {
+        pricingEngine.getItemPrice.mockResolvedValue({
+          finalPrice: 10,
+          stockAvailability: { totalStock: 1, lowestLeadTime: 1 },
+        });
+      });
+
+      it('restricts the recommended listing to purchasable items across the whole catalogue', async () => {
+        ranking.rank.mockResolvedValue(
+          rankingOf(['stocked-a', 'quotable', 'stocked-b', 'bare'], ['stocked-a', 'stocked-b']),
+        );
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'stocked-b' }, { id: 'stocked-a' }])
+          .mockResolvedValueOnce([dbItem('stocked-a'), dbItem('stocked-b')]);
+
+        const res = await service.findAll({ page: 1, limit: 20, inStock: true });
+
+        expect(prisma.item.findMany).toHaveBeenNthCalledWith(1, {
+          where: { isActive: true, id: { in: ['stocked-a', 'stocked-b'] } },
+          select: { id: true },
+        });
+        expect(res.items.map((i) => i.id)).toEqual(['stocked-a', 'stocked-b']);
+        expect(res.total).toBe(2);
+      });
+
+      it('returns an empty page without a DB round-trip when nothing is purchasable', async () => {
+        ranking.rank.mockResolvedValue(rankingOf(['quotable', 'bare'], []));
+
+        const res = await service.findAll({ page: 1, limit: 20, inStock: true });
+
+        expect(res).toEqual({ items: [], total: 0, page: 1, limit: 20 });
+        expect(prisma.item.findMany).not.toHaveBeenCalled();
+      });
+
+      it('composes with sort=newest', async () => {
+        ranking.rank.mockResolvedValue(rankingOf(['a', 'b'], ['b']));
+        prisma.item.findMany.mockResolvedValue([]);
+        prisma.item.count.mockResolvedValue(0);
+
+        await service.findAll({ page: 1, limit: 20, inStock: true, sort: 'newest' });
+
+        expect(prisma.item.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { isActive: true, id: { in: ['b'] } },
+            orderBy: { createdAt: 'desc' },
+          }),
+        );
+      });
+
+      it('composes with search: the ranked hits are cut down to purchasable ones', async () => {
+        ranking.rank.mockResolvedValue(rankingOf(['x', 'y', 'z'], ['y']));
+        catalogSearch.search.mockResolvedValue({ ids: ['x', 'y', 'z'] });
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'y' }])
+          .mockResolvedValueOnce([dbItem('y')]);
+
+        const res = await service.findAll({ search: 'كالون', page: 1, limit: 20, inStock: true });
+
+        expect(prisma.item.findMany).toHaveBeenNthCalledWith(1, {
+          where: { isActive: true, id: { in: ['y'] } },
+          select: { id: true },
+        });
+        expect(res.items.map((i) => i.id)).toEqual(['y']);
+        expect(res.total).toBe(1);
       });
     });
 

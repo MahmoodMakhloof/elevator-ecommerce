@@ -190,6 +190,7 @@ export const translations = {
       allCategories: 'جميع الفئات',
       sortBy: 'ترتيب حسب',
       sortOptions: {
+        recommended: 'الأنسب لك',
         newest: 'الأحدث',
         priceAsc: 'السعر: من الأقل للأعلى',
         priceDesc: 'السعر: من الأعلى للأقل',
@@ -1335,6 +1336,7 @@ export const translations = {
       allCategories: 'All Categories',
       sortBy: 'Sort by',
       sortOptions: {
+        recommended: 'Recommended',
         newest: 'Newest',
         priceAsc: 'Price: Low to High',
         priceDesc: 'Price: High to Low',
