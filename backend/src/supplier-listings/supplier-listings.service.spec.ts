@@ -162,6 +162,28 @@ describe('SupplierListingsService', () => {
   });
 
   describe('importFromExcel', () => {
+    /**
+     * The import batches its reads: one item lookup, the supplier's own
+     * listings (where.supplierId is the caller) and other suppliers' active
+     * listings (where.supplierId is { not }).
+     */
+    const mockCatalog = ({
+      items,
+      own = [],
+      market = [],
+    }: {
+      items: string[];
+      own?: Array<{ id: string; itemId: string; supplierPrice: number; stock?: number }>;
+      market?: Array<{ itemId: string; supplierPrice: number }>;
+    }) => {
+      prisma.item.findMany.mockResolvedValue(items.map((id) => ({ id })));
+      prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
+        typeof args?.where?.supplierId === 'string' ? own : market,
+      );
+    };
+
+    const EMPTY_COUNTS = { unchanged: 0, skipped: 0, excluded: 0 };
+
     beforeEach(() => {
       prisma.user.findUnique.mockResolvedValue(TRADER_USER);
     });
@@ -172,14 +194,10 @@ describe('SupplierListingsService', () => {
         { item_id: 'i-new', item_name: 'New', supplier_price: 30, stock: 3 },
         { item_id: 'i-missing', item_name: 'Ghost', supplier_price: 1, stock: 1 },
       ]);
-      prisma.item.findUnique
-        .mockResolvedValueOnce({ id: 'i-upd' })
-        .mockResolvedValueOnce({ id: 'i-new' })
-        .mockResolvedValueOnce(null);
-      prisma.supplierListing.findUnique
-        .mockResolvedValueOnce({ id: 'l-upd' }) // existing listing for i-upd
-        .mockResolvedValueOnce(null); // none for i-new
-      prisma.supplierListing.findUniqueOrThrow.mockResolvedValue({});
+      mockCatalog({
+        items: ['i-upd', 'i-new'],
+        own: [{ id: 'l-upd', itemId: 'i-upd', supplierPrice: 70, stock: 2 }],
+      });
       prisma.supplierListing.create.mockResolvedValue({});
 
       const res = await service.importFromExcel('u1', Buffer.from(''));
@@ -188,15 +206,18 @@ describe('SupplierListingsService', () => {
         created: 1,
         updated: 1,
         flagged: 0,
+        ...EMPTY_COUNTS,
         errors: [expect.stringContaining('i-missing')],
         rowErrors: [
           expect.objectContaining({ row: 3, itemId: 'i-missing', itemName: 'Ghost', code: 'ITEM_NOT_FOUND' }),
         ],
       });
       expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith({
-        where: { id: 'l-upd' },
+        where: { id: 'l-upd', stock: 2 },
         data: { supplierPrice: 70, stock: 7 },
       });
+      // stock-only change: no price-history row for it
+      expect(prisma.listingPriceHistory.create).toHaveBeenCalledTimes(1);
       expect(prisma.supplierListing.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           itemId: 'i-new',
@@ -220,33 +241,34 @@ describe('SupplierListingsService', () => {
         { item_id: 'i-a', item_name: 'A', supplier_price: 10, stock: 1 },
         { item_id: 'i-missing', item_name: 'Ghost', supplier_price: 1, stock: 1 },
       ]);
-      prisma.item.findUnique
-        .mockResolvedValueOnce({ id: 'i-a' })
-        .mockResolvedValueOnce(null);
-      prisma.supplierListing.findUnique.mockResolvedValueOnce({
-        id: 'l-a',
-        supplierPrice: 100,
+      mockCatalog({
+        items: ['i-a'],
+        own: [{ id: 'l-a', itemId: 'i-a', supplierPrice: 100, stock: 4 }],
+        market: [
+          { itemId: 'i-a', supplierPrice: 9000 },
+          { itemId: 'i-a', supplierPrice: 11000 },
+        ],
       });
-      prisma.supplierListing.findMany.mockResolvedValue([
-        { supplierPrice: 9000 },
-        { supplierPrice: 11000 },
-      ]);
 
       const res = await service.importFromExcel('u1', Buffer.from(''), true);
 
       expect(res.dryRun).toBe(true);
       expect(res.rows[0]).toMatchObject({
+        row: 1,
         item_id: 'i-a',
+        change: 'UPDATE',
         current_price: 100,
+        current_stock: 4,
         verdict: 'REVIEW',
         basis: 'MARKET_MEDIAN',
       });
       expect(res.rows[1]).toMatchObject({
+        row: 2,
         item_id: 'i-missing',
         error: expect.stringContaining('not found'),
         errorCode: 'ITEM_NOT_FOUND',
       });
-      expect(res.summary).toEqual({ ok: 0, warn: 0, review: 1, errors: 1 });
+      expect(res.summary).toEqual({ ok: 0, warn: 0, review: 1, errors: 1, ...EMPTY_COUNTS });
 
       expect(prisma.supplierListing.create).not.toHaveBeenCalled();
       expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
@@ -264,9 +286,7 @@ describe('SupplierListingsService', () => {
         { item_id: 'i-ok', item_name: 'Ok again', supplier_price: 12, stock: 2 },
       ];
       excel.parseListingsFromExcel.mockReturnValue(rows);
-      prisma.item.findUnique.mockResolvedValue({ id: 'i-ok' });
-      prisma.supplierListing.findUnique.mockResolvedValue(null);
-      prisma.supplierListing.findMany.mockResolvedValue([]);
+      mockCatalog({ items: ['i-ok'] });
       prisma.supplierListing.create.mockResolvedValue({ id: 'l-ok' });
 
       const preview = await service.importFromExcel('u1', Buffer.from(''), true);
@@ -292,18 +312,67 @@ describe('SupplierListingsService', () => {
       expect(res.errors).toHaveLength(5);
     });
 
+    it('skips rows with an empty price and rows identical to the current listing', async () => {
+      excel.parseListingsFromExcel.mockReturnValue([
+        { item_id: 'i-blank', item_name: 'Not sold', supplier_price: NaN, stock: 0, price_blank: true },
+        { item_id: 'i-same', item_name: 'Same', supplier_price: 50, stock: 5 },
+        { item_id: 'i-new', item_name: 'New', supplier_price: 20, stock: 2 },
+      ]);
+      mockCatalog({
+        items: ['i-same', 'i-new'],
+        own: [{ id: 'l-same', itemId: 'i-same', supplierPrice: 50, stock: 5 }],
+      });
+      prisma.supplierListing.create.mockResolvedValue({ id: 'l-new' });
+
+      const preview = await service.importFromExcel('u1', Buffer.from(''), true);
+      expect(preview.rows.map((r) => [r.row, r.item_id, r.change])).toEqual([[3, 'i-new', 'NEW']]);
+      expect(preview.summary).toMatchObject({ ok: 1, errors: 0, skipped: 1, unchanged: 1 });
+      expect(preview.total).toBe(3);
+
+      const res = await service.importFromExcel('u1', Buffer.from(''));
+      expect(res).toMatchObject({ created: 1, updated: 0, skipped: 1, unchanged: 1, errors: [] });
+      expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('applies the preview edits: unticked rows are left out, edited rows use the new values', async () => {
+      excel.parseListingsFromExcel.mockReturnValue([
+        { item_id: 'i-a', item_name: 'A', supplier_price: 10, stock: 1 },
+        { item_id: 'i-b', item_name: 'B', supplier_price: 0, stock: 1 },
+        { item_id: 'i-c', item_name: 'C', supplier_price: NaN, stock: 0, price_blank: true },
+      ]);
+      mockCatalog({ items: ['i-a', 'i-b', 'i-c'] });
+      prisma.supplierListing.create.mockResolvedValue({ id: 'l' });
+
+      const res = await service.importFromExcel('u1', Buffer.from(''), false, {
+        exclude: [1],
+        overrides: { 2: { supplierPrice: 40 }, 3: { supplierPrice: 15, stock: 6 } },
+      });
+
+      expect(res).toMatchObject({ created: 2, excluded: 1, skipped: 0, errors: [] });
+      const created = prisma.supplierListing.create.mock.calls.map((c) => c[0].data);
+      expect(created.map((d) => [d.itemId, d.supplierPrice, d.stock])).toEqual([
+        ['i-b', 40, 1],
+        ['i-c', 15, 6],
+      ]);
+    });
+
     it('commit holds deviant rows as PENDING_REVIEW, records EXCEL audit rows and one aggregate notification pair', async () => {
       excel.parseListingsFromExcel.mockReturnValue([
         { item_id: 'i-dev', item_name: 'Deviant', supplier_price: 500, stock: 2 },
       ]);
-      prisma.item.findUnique.mockResolvedValue({ id: 'i-dev', name: 'Deviant' });
-      prisma.supplierListing.findUnique.mockResolvedValue(null);
-      prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 100 }]);
+      mockCatalog({ items: ['i-dev'], market: [{ itemId: 'i-dev', supplierPrice: 100 }] });
       prisma.supplierListing.create.mockResolvedValue({ id: 'l-dev' });
 
       const res = await service.importFromExcel('u1', Buffer.from(''));
 
-      expect(res).toEqual({ created: 1, updated: 0, flagged: 1, errors: [], rowErrors: [] });
+      expect(res).toEqual({
+        created: 1,
+        updated: 0,
+        flagged: 1,
+        ...EMPTY_COUNTS,
+        errors: [],
+        rowErrors: [],
+      });
       expect(prisma.supplierListing.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ status: 'PENDING_REVIEW', supplierPrice: 500 }),
       });
@@ -326,21 +395,50 @@ describe('SupplierListingsService', () => {
       excel.parseListingsFromExcel.mockReturnValue([
         { item_id: 'i-upd', item_name: 'Upd', supplier_price: 500, stock: 7 },
       ]);
-      prisma.item.findUnique.mockResolvedValue({ id: 'i-upd', name: 'Upd' });
-      prisma.supplierListing.findUnique.mockResolvedValue({ id: 'l-upd', supplierPrice: 100 });
-      prisma.supplierListing.findMany.mockResolvedValue([{ supplierPrice: 100 }]);
-      prisma.supplierListing.findUniqueOrThrow.mockResolvedValue({});
+      mockCatalog({
+        items: ['i-upd'],
+        own: [{ id: 'l-upd', itemId: 'i-upd', supplierPrice: 100, stock: 7 }],
+        market: [{ itemId: 'i-upd', supplierPrice: 100 }],
+      });
 
       const res = await service.importFromExcel('u1', Buffer.from(''));
 
       expect(res.flagged).toBe(1);
       expect(prisma.supplierListing.updateMany).toHaveBeenCalledWith({
-        where: { id: 'l-upd' },
+        where: { id: 'l-upd', stock: 7 },
         data: { supplierPrice: 500, stock: 7, status: 'PENDING_REVIEW' },
       });
       expect(prisma.listingPriceHistory.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ source: 'EXCEL', oldPrice: 100, newPrice: 500 }),
       });
+    });
+  });
+
+  describe('exportCatalogToExcel', () => {
+    it('lists every active item (plus hidden ones the supplier lists) with Arabic names, own price/stock pre-filled', async () => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+      (excel as any).exportCatalogSheet = jest.fn().mockReturnValue(Buffer.from('xlsx'));
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'i1', name: 'Motor', nameAr: 'موتور', supplierListings: [{ supplierPrice: 500, stock: 3 }] },
+        { id: 'i2', name: 'Rope', nameAr: null, supplierListings: [] },
+      ]);
+
+      await service.exportCatalogToExcel('u1');
+
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { OR: [{ isActive: true }, { supplierListings: { some: { supplierId: 'tp1' } } }] },
+        }),
+      );
+      expect((excel as any).exportCatalogSheet).toHaveBeenCalledWith([
+        { item_id: 'i1', item_name: 'موتور', supplier_price: 500, stock: 3 },
+        { item_id: 'i2', item_name: 'Rope', supplier_price: null, stock: null },
+      ]);
+    });
+
+    it('forbids non-traders', async () => {
+      prisma.user.findUnique.mockResolvedValue(CUSTOMER_USER);
+      await expect(service.exportCatalogToExcel('u2')).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 

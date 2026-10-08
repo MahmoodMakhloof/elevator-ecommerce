@@ -46,11 +46,15 @@ export interface ImportRowError {
 }
 
 export interface ImportPreviewRow {
+  /** 1-based data-row number in the file; the key for edits and unticks. */
+  row: number;
   item_id: string;
   item_name: string;
   supplier_price: number;
   stock: number;
+  change?: "NEW" | "UPDATE";
   current_price?: number | null;
+  current_stock?: number | null;
   verdict?: PriceGuardVerdict;
   deviationPct?: number | null;
   referencePrice?: number | null;
@@ -64,7 +68,46 @@ export interface ImportPreview {
   dryRun: true;
   total: number;
   rows: ImportPreviewRow[];
-  summary: { ok: number; warn: number; review: number; errors: number };
+  summary: {
+    ok: number;
+    warn: number;
+    review: number;
+    errors: number;
+    /** Rows identical to the current listing (left out of `rows`). */
+    unchanged: number;
+    /** Rows with an empty price — items the supplier doesn't sell. */
+    skipped: number;
+    excluded: number;
+  };
+}
+
+/** What the supplier changed in the preview, applied on top of the file. */
+export interface ImportEdits {
+  /** Row numbers to leave out. */
+  exclude?: number[];
+  /** Edited price/stock per row number. */
+  overrides?: Record<number, { supplierPrice?: number; stock?: number }>;
+}
+
+export interface ImportResult {
+  created: number;
+  updated: number;
+  flagged: number;
+  unchanged: number;
+  skipped: number;
+  excluded: number;
+  errors: string[];
+  rowErrors?: ImportRowError[];
+}
+
+function importForm(file: File, edits?: ImportEdits): FormData {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (edits?.exclude?.length) formData.append("exclude", JSON.stringify(edits.exclude));
+  if (edits?.overrides && Object.keys(edits.overrides).length > 0) {
+    formData.append("overrides", JSON.stringify(edits.overrides));
+  }
+  return formData;
 }
 
 export interface ListingPriceHistoryEntry {
@@ -475,34 +518,32 @@ class ApiClient {
     return response.data;
   }
 
-  async importListingsFromExcel(file: File) {
-    const formData = new FormData();
-    formData.append("file", file);
+  // Every catalog item in one sheet (id, Arabic name, price, stock) to price in bulk
+  async exportCatalogToExcel(): Promise<Blob> {
+    const response = await this.client.get("/supplier/listings/export/catalog", {
+      responseType: "blob",
+    });
+    return response.data;
+  }
+
+  async importListingsFromExcel(file: File, edits?: ImportEdits) {
     const response = await this.client.post(
       "/supplier/listings/upload/excel",
-      formData,
+      importForm(file, edits),
       {
         headers: {
           "Content-Type": "multipart/form-data",
         },
       }
     );
-    return response.data as {
-      created: number;
-      updated: number;
-      flagged: number;
-      errors: string[];
-      rowErrors?: ImportRowError[];
-    };
+    return response.data as ImportResult;
   }
 
   // Dry run: preview the price-guard verdicts for an Excel file without writing
-  async previewListingsImport(file: File) {
-    const formData = new FormData();
-    formData.append("file", file);
+  async previewListingsImport(file: File, edits?: ImportEdits) {
     const response = await this.client.post(
       "/supplier/listings/upload/excel?dryRun=true",
-      formData,
+      importForm(file, edits),
       {
         headers: {
           "Content-Type": "multipart/form-data",

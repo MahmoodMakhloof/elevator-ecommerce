@@ -10,7 +10,7 @@ import { SubOrderStatus, OrderStatus } from "@prisma/client";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { BulkUpdateListingDto } from "./dto/bulk-update-listing.dto";
-import { ExcelService, ListingRow } from "../excel/excel.service";
+import { CatalogSheetRow, ExcelService, ListingRow } from "../excel/excel.service";
 import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
@@ -40,13 +40,23 @@ export interface ImportResults {
   created: number;
   updated: number;
   flagged: number;
+  /** Rows identical to the current listing — nothing to write. */
+  unchanged: number;
+  /** Rows with an empty price cell (items the supplier does not sell). */
+  skipped: number;
+  /** Rows the supplier unticked in the preview. */
+  excluded: number;
   /** Human-readable (English) messages, one per failed row. */
   errors: string[];
   rowErrors: ImportRowError[];
 }
 
 export type ImportPreviewRow = ListingRow & {
+  /** 1-based data-row number; the key for preview edits and unticks. */
+  row: number;
+  change?: "NEW" | "UPDATE";
   current_price?: DecimalLike | null;
+  current_stock?: number | null;
   verdict?: string;
   deviationPct?: number | null;
   referencePrice?: number | null;
@@ -59,7 +69,39 @@ export interface ImportPreview {
   dryRun: true;
   total: number;
   rows: ImportPreviewRow[];
-  summary: { ok: number; warn: number; review: number; errors: number };
+  summary: {
+    ok: number;
+    warn: number;
+    review: number;
+    errors: number;
+    unchanged: number;
+    skipped: number;
+    excluded: number;
+  };
+}
+
+/** Changes the supplier made in the preview, applied on top of the file. */
+export interface ImportOptions {
+  /** Row numbers to leave out. */
+  exclude?: number[];
+  /** Edited price/stock per row number. */
+  overrides?: Record<number, { supplierPrice?: number; stock?: number }>;
+}
+
+interface PlannedRow {
+  row: number;
+  data: ListingRow;
+  invalid?: { code: ImportRowErrorCode; message: string };
+  existing?: { id: string; supplierPrice: DecimalLike; stock: number };
+}
+
+interface ImportPlan {
+  total: number;
+  rows: PlannedRow[];
+  marketPrices: Map<string, DecimalLike[]>;
+  skipped: number;
+  unchanged: number;
+  excluded: number;
 }
 
 @Injectable()
@@ -486,85 +528,114 @@ export class SupplierListingsService {
     return this.excelService.exportListingsToExcel(rows);
   }
 
-  async importFromExcel(
-    userId: string,
-    fileBuffer: Buffer,
-    dryRun: true
-  ): Promise<ImportPreview>;
-  async importFromExcel(
-    userId: string,
-    fileBuffer: Buffer,
-    dryRun?: false
-  ): Promise<ImportResults>;
-  async importFromExcel(
-    userId: string,
-    fileBuffer: Buffer,
-    dryRun = false
-  ): Promise<ImportPreview | ImportResults> {
+  /**
+   * Every catalog item the supplier can price, in importer column order, so a
+   * new supplier can price the whole catalog in one sheet. Items they already
+   * list come pre-filled; hidden items appear only if they already list them.
+   */
+  async exportCatalogToExcel(userId: string): Promise<Buffer> {
+    const supplierId = await this.requireSupplierId(userId, "Only suppliers can export the catalog");
+
+    const items = await this.prisma.item.findMany({
+      where: {
+        OR: [{ isActive: true }, { supplierListings: { some: { supplierId } } }],
+      },
+      select: {
+        id: true,
+        name: true,
+        nameAr: true,
+        supplierListings: {
+          where: { supplierId },
+          select: { supplierPrice: true, stock: true },
+        },
+      },
+      orderBy: [{ category: { name: "asc" } }, { name: "asc" }],
+    });
+
+    const rows: CatalogSheetRow[] = items.map((item) => {
+      const listing = item.supplierListings[0];
+      return {
+        item_id: item.id,
+        item_name: item.nameAr?.trim() || item.name,
+        supplier_price: listing ? toDecimal(listing.supplierPrice).toNumber() : null,
+        stock: listing ? listing.stock : null,
+      };
+    });
+
+    return this.excelService.exportCatalogSheet(rows);
+  }
+
+  private async requireSupplierId(userId: string, message: string): Promise<string> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { traderProfile: true },
     });
-
     if (!user || user.role !== "TRADER" || !user.traderProfile) {
-      throw new ForbiddenException("Only suppliers can import listings");
+      throw new ForbiddenException(message);
     }
+    return user.traderProfile.id;
+  }
 
-    const supplierId = user.traderProfile.id;
+  async importFromExcel(
+    userId: string,
+    fileBuffer: Buffer,
+    dryRun: true,
+    options?: ImportOptions
+  ): Promise<ImportPreview>;
+  async importFromExcel(
+    userId: string,
+    fileBuffer: Buffer,
+    dryRun?: false,
+    options?: ImportOptions
+  ): Promise<ImportResults>;
+  async importFromExcel(
+    userId: string,
+    fileBuffer: Buffer,
+    dryRun = false,
+    options: ImportOptions = {}
+  ): Promise<ImportPreview | ImportResults> {
+    const supplierId = await this.requireSupplierId(userId, "Only suppliers can import listings");
 
-    // Parse Excel file
-    const rows = this.excelService.parseListingsFromExcel(fileBuffer);
+    const parsed = this.excelService.parseListingsFromExcel(fileBuffer);
+    const plan = await this.planImport(parsed, supplierId, options);
 
     if (dryRun) {
-      return this.previewImport(rows, supplierId);
+      return this.previewImport(plan);
     }
 
     const results: ImportResults = {
       created: 0,
       updated: 0,
       flagged: 0,
+      unchanged: plan.unchanged,
+      skipped: plan.skipped,
+      excluded: plan.excluded,
       errors: [],
       rowErrors: [],
     };
-    const fail = (index: number, row: ListingRow, code: ImportRowErrorCode, message: string) => {
+    const fail = (entry: PlannedRow, code: ImportRowErrorCode, message: string) => {
       results.errors.push(message);
-      results.rowErrors.push({ row: index + 1, itemId: row.item_id, itemName: row.item_name, code, message });
+      results.rowErrors.push({
+        row: entry.row,
+        itemId: entry.data.item_id,
+        itemName: entry.data.item_name,
+        code,
+        message,
+      });
     };
-    const seen = new Set<string>();
 
-    // Process each row
-    for (const [index, row] of rows.entries()) {
+    for (const entry of plan.rows) {
+      const { data: row } = entry;
       try {
-        const invalid = this.validateImportRow(row, seen);
-        if (invalid) {
-          fail(index, row, invalid.code, invalid.message);
+        if (entry.invalid) {
+          fail(entry, entry.invalid.code, entry.invalid.message);
           continue;
         }
 
-        // Verify item exists
-        const item = await this.prisma.item.findUnique({
-          where: { id: row.item_id },
-        });
-
-        if (!item) {
-          fail(index, row, "ITEM_NOT_FOUND", `Item not found: ${row.item_id} (${row.item_name})`);
-          continue;
-        }
-
-        // Upsert listing
-        const existing = await this.prisma.supplierListing.findUnique({
-          where: {
-            itemId_supplierId: {
-              itemId: row.item_id,
-              supplierId,
-            },
-          },
-        });
-
-        const guard = await this.priceGuard.evaluateForItem(
-          row.item_id,
-          supplierId,
+        const existing = entry.existing;
+        const guard = this.priceGuard.evaluate(
           row.supplier_price,
+          plan.marketPrices.get(row.item_id) ?? [],
           existing?.supplierPrice
         );
         if (guard.verdict === "REVIEW") results.flagged++;
@@ -587,8 +658,7 @@ export class SupplierListingsService {
           if (written.count === 0) {
             if (guard.verdict === "REVIEW") results.flagged--;
             fail(
-              index,
-              row,
+              entry,
               "STOCK_CHANGED",
               `Stock for ${row.item_name} changed while importing — row skipped, re-export and try again`
             );
@@ -611,18 +681,22 @@ export class SupplierListingsService {
           results.created++;
         }
 
-        await this.recordPriceHistory({
-          listingId,
-          itemId: row.item_id,
-          supplierId,
-          changedById: userId,
-          source: "EXCEL",
-          oldPrice: existing?.supplierPrice ?? null,
-          newPrice: row.supplier_price,
-          guard,
-        });
+        // A price history row only when the price moved (a stock-only edit
+        // is not a price change).
+        if (!existing || !toDecimal(row.supplier_price).equals(existing.supplierPrice)) {
+          await this.recordPriceHistory({
+            listingId,
+            itemId: row.item_id,
+            supplierId,
+            changedById: userId,
+            source: "EXCEL",
+            oldPrice: existing?.supplierPrice ?? null,
+            newPrice: row.supplier_price,
+            guard,
+          });
+        }
       } catch (error) {
-        fail(index, row, "PROCESSING_FAILED", `Error processing ${row.item_name}: ${error.message}`);
+        fail(entry, "PROCESSING_FAILED", `Error processing ${row.item_name}: ${error.message}`);
       }
     }
 
@@ -646,6 +720,111 @@ export class SupplierListingsService {
     }
 
     return results;
+  }
+
+  /**
+   * Turns parsed sheet rows into the rows an import acts on. Row numbers are
+   * the 1-based position among the file's data rows and stay stable whatever
+   * is dropped, so the preview's edits/untick list and the commit agree.
+   * Dropped (counted, never errors): unticked rows, rows with no price, and
+   * rows identical to the current listing. All reads are batched — a full
+   * catalog sheet is ~1,300 rows.
+   */
+  private async planImport(
+    parsed: ListingRow[],
+    supplierId: string,
+    options: ImportOptions
+  ): Promise<ImportPlan> {
+    const excluded = new Set(options.exclude ?? []);
+    const overrides = options.overrides ?? {};
+
+    let excludedCount = 0;
+    let skipped = 0;
+    const candidates: PlannedRow[] = [];
+    for (const [index, original] of parsed.entries()) {
+      const row = index + 1;
+      if (excluded.has(row)) {
+        excludedCount++;
+        continue;
+      }
+      const edit = overrides[row];
+      const data: ListingRow = { ...original };
+      if (edit?.supplierPrice !== undefined) {
+        data.supplier_price = edit.supplierPrice;
+        delete data.price_blank;
+      }
+      if (edit?.stock !== undefined) data.stock = edit.stock;
+      if (data.price_blank) {
+        skipped++;
+        continue;
+      }
+      candidates.push({ row, data });
+    }
+
+    const itemIds = [...new Set(candidates.map((c) => c.data.item_id))];
+    const [items, ownListings, marketListings] = itemIds.length
+      ? await Promise.all([
+          this.prisma.item.findMany({ where: { id: { in: itemIds } }, select: { id: true } }),
+          this.prisma.supplierListing.findMany({
+            where: { supplierId, itemId: { in: itemIds } },
+            select: { id: true, itemId: true, supplierPrice: true, stock: true },
+          }),
+          this.prisma.supplierListing.findMany({
+            where: { itemId: { in: itemIds }, status: "ACTIVE", supplierId: { not: supplierId } },
+            select: { itemId: true, supplierPrice: true },
+          }),
+        ])
+      : [[], [], []];
+
+    const knownItems = new Set(items.map((i) => i.id));
+    const existingByItem = new Map(ownListings.map((l) => [l.itemId, l]));
+    const marketPrices = new Map<string, DecimalLike[]>();
+    for (const l of marketListings) {
+      const list = marketPrices.get(l.itemId) ?? [];
+      list.push(l.supplierPrice);
+      marketPrices.set(l.itemId, list);
+    }
+
+    const seen = new Set<string>();
+    const rows: PlannedRow[] = [];
+    let unchanged = 0;
+    for (const entry of candidates) {
+      const { data } = entry;
+      const invalid = this.validateImportRow(data, seen);
+      if (invalid) {
+        rows.push({ ...entry, invalid });
+        continue;
+      }
+      if (!knownItems.has(data.item_id)) {
+        rows.push({
+          ...entry,
+          invalid: {
+            code: "ITEM_NOT_FOUND",
+            message: `Item not found: ${data.item_id} (${data.item_name})`,
+          },
+        });
+        continue;
+      }
+      const existing = existingByItem.get(data.item_id);
+      if (
+        existing &&
+        existing.stock === data.stock &&
+        toDecimal(existing.supplierPrice).equals(toDecimal(data.supplier_price))
+      ) {
+        unchanged++;
+        continue;
+      }
+      rows.push({ ...entry, existing });
+    }
+
+    return {
+      total: parsed.length,
+      rows,
+      marketPrices,
+      skipped,
+      unchanged,
+      excluded: excludedCount,
+    };
   }
 
   /**
@@ -678,52 +857,43 @@ export class SupplierListingsService {
     return null;
   }
 
-  private async previewImport(
-    rows: ListingRow[],
-    supplierId: string
-  ): Promise<ImportPreview> {
+  private previewImport(plan: ImportPlan): ImportPreview {
     const previewRows: ImportPreviewRow[] = [];
-    const summary = { ok: 0, warn: 0, review: 0, errors: 0 };
-    const seen = new Set<string>();
+    const summary = {
+      ok: 0,
+      warn: 0,
+      review: 0,
+      errors: 0,
+      unchanged: plan.unchanged,
+      skipped: plan.skipped,
+      excluded: plan.excluded,
+    };
 
-    for (const row of rows) {
-      const invalid = this.validateImportRow(row, seen);
-      if (invalid) {
-        previewRows.push({ ...row, error: invalid.message, errorCode: invalid.code });
-        summary.errors++;
-        continue;
-      }
-
-      const item = await this.prisma.item.findUnique({
-        where: { id: row.item_id },
-      });
-
-      if (!item) {
+    for (const entry of plan.rows) {
+      const { data: row, existing } = entry;
+      if (entry.invalid) {
         previewRows.push({
           ...row,
-          error: `Item not found: ${row.item_id}`,
-          errorCode: "ITEM_NOT_FOUND",
+          row: entry.row,
+          error: entry.invalid.message,
+          errorCode: entry.invalid.code,
         });
         summary.errors++;
         continue;
       }
 
-      const existing = await this.prisma.supplierListing.findUnique({
-        where: {
-          itemId_supplierId: { itemId: row.item_id, supplierId },
-        },
-      });
-
-      const guard = await this.priceGuard.evaluateForItem(
-        row.item_id,
-        supplierId,
+      const guard = this.priceGuard.evaluate(
         row.supplier_price,
+        plan.marketPrices.get(row.item_id) ?? [],
         existing?.supplierPrice
       );
 
       previewRows.push({
         ...row,
+        row: entry.row,
+        change: existing ? "UPDATE" : "NEW",
         current_price: existing?.supplierPrice ?? null,
+        current_stock: existing?.stock ?? null,
         verdict: guard.verdict,
         deviationPct: guard.deviationPct,
         referencePrice: guard.referencePrice,
@@ -735,6 +905,6 @@ export class SupplierListingsService {
       else summary.review++;
     }
 
-    return { dryRun: true as const, total: rows.length, rows: previewRows, summary };
+    return { dryRun: true as const, total: plan.total, rows: previewRows, summary };
   }
 }

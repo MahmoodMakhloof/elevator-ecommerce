@@ -9,6 +9,7 @@ import {
   Clock,
   Download,
   Eye,
+  FileSpreadsheet,
   Package,
   PackagePlus,
   Pause,
@@ -22,6 +23,7 @@ import {
 
 import { RoleGate } from "@/components/RoleGate";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
+import { ImportPreviewDialog } from "@/components/listings/import-preview-dialog";
 import { ItemThumb } from "@/components/listings/item-thumb";
 import {
   EmptyState,
@@ -39,14 +41,6 @@ import {
 } from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ButtonLoading } from "@/components/ui/loading";
 import {
   Select,
@@ -55,7 +49,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { apiClient, type ImportPreview, type ImportPreviewRow } from "@/lib/api/client";
+import { apiClient, type ImportEdits, type ImportPreview } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import {
   LOW_STOCK_THRESHOLD,
@@ -115,8 +109,12 @@ function ListingsContent() {
 
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [exporting, setExporting] = React.useState(false);
+  const [exportingCatalog, setExportingCatalog] = React.useState(false);
   const [previewing, setPreviewing] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
+  const [rechecking, setRechecking] = React.useState(false);
+  /** Bumped per chosen file so the preview's edits start clean. */
+  const [previewKey, setPreviewKey] = React.useState(0);
   const [preview, setPreview] = React.useState<ImportPreview | null>(null);
   const [previewFile, setPreviewFile] = React.useState<File | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -258,23 +256,39 @@ function ListingsContent() {
     }
   };
 
+  const download = (blob: Blob, name: string) => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name}-${new Date().toISOString().split("T")[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  };
+
   const handleExport = async () => {
     setExporting(true);
     try {
-      const blob = await apiClient.exportListingsToExcel();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `listings-${new Date().toISOString().split("T")[0]}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+      download(await apiClient.exportListingsToExcel(), "listings");
       toast.success(t.listings.exportDone);
     } catch (error) {
       toast.error(getErrorMessage(error, t, t.listings.exportFailed));
     } finally {
       setExporting(false);
+    }
+  };
+
+  // Every catalog item in one sheet, so a new supplier can price it all at once.
+  const handleExportCatalog = async () => {
+    setExportingCatalog(true);
+    try {
+      download(await apiClient.exportCatalogToExcel(), "all-items");
+      toast.success(t.listings.exportCatalogDone, { duration: 6000 });
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.exportCatalogFailed));
+    } finally {
+      setExportingCatalog(false);
     }
   };
 
@@ -286,6 +300,7 @@ function ListingsContent() {
     setPreviewing(true);
     try {
       const result = await apiClient.previewListingsImport(file);
+      setPreviewKey((k) => k + 1);
       setPreview(result);
       setPreviewFile(file);
     } catch (error) {
@@ -297,12 +312,25 @@ function ListingsContent() {
     }
   };
 
-  // Step 2: the supplier confirmed the preview.
-  const handleConfirmImport = async () => {
+  // The supplier edited rows in the preview: dry-run again with the edits.
+  const handleRecheck = async (edits: ImportEdits) => {
+    if (!previewFile) return;
+    setRechecking(true);
+    try {
+      setPreview(await apiClient.previewListingsImport(previewFile, edits));
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.importRecheckFailed));
+    } finally {
+      setRechecking(false);
+    }
+  };
+
+  // Step 2: the supplier confirmed the preview, with their unticks and edits.
+  const handleConfirmImport = async (edits: ImportEdits) => {
     if (!previewFile) return;
     setApplying(true);
     try {
-      const result = await apiClient.importListingsFromExcel(previewFile);
+      const result = await apiClient.importListingsFromExcel(previewFile, edits);
       let message = interpolate(t.listings.importResult, {
         created: formatNumber(result.created, locale),
         updated: formatNumber(result.updated, locale),
@@ -331,7 +359,7 @@ function ListingsContent() {
   };
 
   const closePreview = () => {
-    if (applying) return;
+    if (applying || rechecking) return;
     setPreview(null);
     setPreviewFile(null);
   };
@@ -516,6 +544,15 @@ function ListingsContent() {
       >
         {previewing ? <ButtonLoading /> : <Upload aria-hidden="true" />}
         {previewing ? t.listings.importing : t.listings.importExcel}
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={handleExportCatalog}
+        disabled={exportingCatalog}
+        title={t.listings.exportCatalogHint}
+      >
+        {exportingCatalog ? <ButtonLoading /> : <FileSpreadsheet aria-hidden="true" />}
+        {exportingCatalog ? t.listings.exportingCatalog : t.listings.exportCatalog}
       </Button>
       <Button
         variant="secondary"
@@ -721,143 +758,14 @@ function ListingsContent() {
       ) : null}
 
       <ImportPreviewDialog
+        key={previewKey}
         preview={preview}
         applying={applying}
-        onConfirm={handleConfirmImport}
+        rechecking={rechecking}
+        onRecheck={handleRecheck}
+        onApply={handleConfirmImport}
         onClose={closePreview}
       />
     </div>
-  );
-}
-
-function ImportPreviewDialog({
-  preview,
-  applying,
-  onConfirm,
-  onClose,
-}: {
-  preview: ImportPreview | null;
-  applying: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  const { t, locale } = useI18n();
-  const summary = preview?.summary ?? { ok: 0, warn: 0, review: 0, errors: 0 };
-  const validRows = summary.ok + summary.warn + summary.review;
-
-  const verdictBadge = (row: ImportPreviewRow) => {
-    if (row.error || row.errorCode) return <Badge variant="danger">{t.listings.importVerdictError}</Badge>;
-    if (row.verdict === "REVIEW") return <Badge variant="info">{t.listings.importVerdictReview}</Badge>;
-    if (row.verdict === "WARN") return <Badge variant="warning">{t.listings.importVerdictWarn}</Badge>;
-    return <Badge variant="success">{t.listings.importVerdictOk}</Badge>;
-  };
-
-  const deviation = (row: ImportPreviewRow) => {
-    const pct = row.deviationPct;
-    if (pct === null || pct === undefined || !Number.isFinite(pct)) {
-      return <span className="text-muted-foreground">{t.common.notAvailable}</span>;
-    }
-    return (
-      <bdi className="numeric">
-        {formatNumber(pct / 100, locale, { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 0 })}
-      </bdi>
-    );
-  };
-
-  type Row = ImportPreviewRow & { rowKey: string };
-  const rows: Row[] = (preview?.rows ?? []).map((row, i) => ({ ...row, rowKey: `${i}-${row.item_id}` }));
-
-  const columns: ResponsiveColumn<Row>[] = [
-    {
-      key: "item",
-      header: t.listings.importColItem,
-      mobile: "title",
-      cell: (row) => (
-        <span className="flex flex-col gap-0.5">
-          <bdi className="font-medium">{row.item_name}</bdi>
-          {row.error || row.errorCode ? (
-            <bdi dir="auto" className="whitespace-normal text-xs text-destructive">
-              {(row.errorCode && t.listings.importErrors[row.errorCode]) || row.error}
-            </bdi>
-          ) : null}
-        </span>
-      ),
-    },
-    {
-      key: "current",
-      header: t.listings.importColCurrent,
-      className: "text-end",
-      cell: (row) =>
-        row.current_price === null || row.current_price === undefined ? (
-          <span className="text-muted-foreground">{t.common.notAvailable}</span>
-        ) : (
-          <Money amount={row.current_price} />
-        ),
-    },
-    {
-      key: "new",
-      header: t.listings.importColNew,
-      className: "text-end",
-      cell: (row) => <Money amount={row.supplier_price} className="font-semibold" />,
-    },
-    { key: "deviation", header: t.listings.importColDeviation, className: "text-end", cell: deviation },
-    { key: "verdict", header: t.listings.importColVerdict, mobile: "badge", cell: verdictBadge },
-  ];
-
-  return (
-    <Dialog open={preview !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t.listings.importPreviewTitle}</DialogTitle>
-          <DialogDescription>{t.listings.importPreviewSubtitle}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="success">
-            {t.listings.importVerdictOk}: {formatNumber(summary.ok, locale)}
-          </Badge>
-          <Badge variant="warning">
-            {t.listings.importVerdictWarn}: {formatNumber(summary.warn, locale)}
-          </Badge>
-          <Badge variant="info">
-            {t.listings.importVerdictReview}: {formatNumber(summary.review, locale)}
-          </Badge>
-          {summary.errors > 0 ? (
-            <Badge variant="danger">
-              {t.listings.importVerdictError}: {formatNumber(summary.errors, locale)}
-            </Badge>
-          ) : null}
-        </div>
-
-        {summary.review > 0 ? (
-          <div className="flex items-start gap-2 rounded border border-info/30 bg-info-soft px-3 py-2.5 text-sm text-info">
-            <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{interpolate(t.listings.importSummaryFlagged, { n: formatNumber(summary.review, locale) })}</span>
-          </div>
-        ) : null}
-
-        <div className="max-h-[50dvh] overflow-y-auto">
-          <ResponsiveTable
-            data={rows}
-            columns={columns}
-            getRowKey={(row) => row.rowKey}
-          />
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={applying}>
-            {t.listings.importPreviewCancel}
-          </Button>
-          <Button onClick={onConfirm} disabled={applying || validRows === 0}>
-            {applying ? <ButtonLoading /> : null}
-            {validRows === 0
-              ? t.listings.importNothingToApply
-              : applying
-                ? t.listings.importApplying
-                : t.listings.importPreviewConfirm}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

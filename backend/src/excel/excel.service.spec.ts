@@ -27,6 +27,37 @@ describe('ExcelService', () => {
     ]);
   });
 
+  it('the all-products sheet round-trips: unpriced rows come back marked blank, priced rows intact', () => {
+    const buf = service.exportCatalogSheet([
+      { item_id: 'a1', item_name: 'موتور باب', supplier_price: 120, stock: 3 },
+      { item_id: 'a2', item_name: 'حبل', supplier_price: null, stock: null },
+    ]);
+    const wb = XLSX.read(buf, { type: 'buffer' });
+    expect(wb.SheetNames[0]).toBe('المنتجات');
+    expect(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })[0]).toEqual([
+      'كود الصنف (متغيرهوش)',
+      'اسم الصنف',
+      'السعر التجاري',
+      'المخزون',
+    ]);
+
+    const rows = service.parseListingsFromExcel(buf);
+    expect(rows[0]).toEqual({ item_id: 'a1', item_name: 'موتور باب', supplier_price: 120, stock: 3 });
+    expect(rows[1]).toMatchObject({ item_id: 'a2', stock: 0, price_blank: true });
+    expect(rows[1].supplier_price).toBeNaN();
+  });
+
+  it('reads "1,250" typed as text as 1250', () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.aoa_to_sheet([['id', 'name', 'price', 'stock'], ['a1', 'x', '1,250', '2']]),
+      'S',
+    );
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    expect(service.parseListingsFromExcel(buf)[0].supplier_price).toBe(1250);
+  });
+
   it('rejects files over 5MB before parsing', () => {
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     expect(() => service.parseListingsFromExcel(big)).toThrow(BadRequestException);
