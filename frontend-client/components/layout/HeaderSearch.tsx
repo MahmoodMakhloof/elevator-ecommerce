@@ -16,6 +16,8 @@ interface HeaderSearchProps {
   autoFocus?: boolean;
   /** Lets the "/" shortcut find the desktop box without a ref chain. */
   id?: string;
+  /** Phone header: shorter placeholder and a slimmer box. */
+  compact?: boolean;
 }
 
 /**
@@ -27,7 +29,10 @@ interface HeaderSearchProps {
  * the RTL layout.
  */
 export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
-  function HeaderSearch({ className, onSubmitted, autoFocus, id = "header-search" }, ref) {
+  function HeaderSearch(
+    { className, onSubmitted, autoFocus, id = "header-search", compact = false },
+    ref,
+  ) {
     const router = useRouter();
     const { locale, t } = useI18n();
     const { query, setQuery } = useHeroSearchStore();
@@ -35,9 +40,13 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
     const { parents, load } = useNavCategories({ eager: true });
     const ar = locale === "ar";
 
-    const placeholder = ar
-      ? "ابحث باسم القطعة أو الموديل أو الماركة..."
-      : "Search by part, model or brand...";
+    const placeholder = compact
+      ? ar
+        ? "ابحث عن قطعة..."
+        : "Search parts..."
+      : ar
+        ? "ابحث باسم القطعة أو الموديل أو الماركة..."
+        : "Search by part, model or brand...";
     const allLabel = ar ? "كل الفئات" : "All categories";
     const scopeLabel = ar ? "نطاق البحث" : "Search scope";
 
@@ -57,7 +66,8 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
         role="search"
         onSubmit={submit}
         className={cn(
-          "group flex h-11 w-full items-stretch overflow-hidden rounded-lg border border-border-strong bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-electric focus-within:ring-2 focus-within:ring-ring/30",
+          "group flex w-full items-stretch overflow-hidden rounded-lg border border-border-strong bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-electric focus-within:ring-2 focus-within:ring-ring/30",
+          compact ? "h-10" : "h-11",
           className,
         )}
       >
@@ -94,13 +104,16 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
           aria-keyshortcuts="/"
           autoComplete="off"
           enterKeyHint="search"
-          className="min-w-0 flex-1 bg-transparent px-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
 
         <button
           type="submit"
           aria-label={t.common.search}
-          className="flex shrink-0 items-center gap-2 bg-electric px-4 text-sm font-semibold text-electric-foreground transition-colors hover:bg-electric-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-foreground/60"
+          className={cn(
+            "flex shrink-0 items-center gap-2 bg-electric text-sm font-semibold text-electric-foreground transition-colors hover:bg-electric-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-foreground/60",
+            compact ? "px-3" : "px-4",
+          )}
         >
           <Search className="h-[18px] w-[18px]" />
           <span className="hidden lg:inline">{t.common.search}</span>

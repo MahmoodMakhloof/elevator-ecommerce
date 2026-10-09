@@ -11,6 +11,7 @@ import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
 import { productPath } from "@/lib/seo/site";
+import { trimmedSrc } from "@/lib/media/trimmed";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { toast } from "react-hot-toast";
@@ -80,7 +81,7 @@ export function ProductCard({
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
           {showImage ? (
             <Image
-              src={image}
+              src={trimmedSrc(image)}
               alt={itemName}
               fill
               priority={priority}

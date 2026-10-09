@@ -33,6 +33,7 @@ import {
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { brandPath, categoryPath } from "@/lib/seo/site";
+import { trimmedSrc } from "@/lib/media/trimmed";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { realSpecs } from "@/lib/catalog/specs";
@@ -232,7 +233,7 @@ export function ItemDetailClient({
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-card">
             {showActiveImage ? (
               <Image
-                src={activeSrc}
+                src={trimmedSrc(activeSrc)}
                 alt={itemName}
                 fill
                 sizes="(max-width: 1024px) 100vw, 55vw"
@@ -273,7 +274,7 @@ export function ItemDetailClient({
                   aria-label={`${itemName} ${index + 1}`}
                 >
                   <Image
-                    src={img}
+                    src={trimmedSrc(img)}
                     alt={`${itemName} ${index + 1}`}
                     fill
                     sizes="(max-width: 768px) 20vw, 100px"

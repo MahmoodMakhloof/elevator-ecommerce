@@ -8,7 +8,6 @@ import {
   Menu,
   Heart,
   LogOut,
-  Search,
   Phone,
   FileText,
   LifeBuoy,
@@ -20,7 +19,6 @@ import {
   Wrench,
   UserRound,
   Truck,
-  X,
   Calculator,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,9 +51,9 @@ import { UtilityBar } from "./UtilityBar";
  *
  * The main bar and the navigation row are one sticky block; its height is
  * published as `--header-h` in globals.css for anything else that sticks
- * under it. On phones the bar is the mark + "Montra" at the inline start, then
- * search, cart, account and the menu at the inline end; the search opens as
- * a sheet under the bar.
+ * under it. On phones the bar is the mark at the inline start, then
+ * a search box filling the middle, then cart, account and the menu at the
+ * inline end.
  */
 export function Header() {
   const pathname = usePathname();
@@ -66,13 +64,11 @@ export function Header() {
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const mounted = useMounted();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
-  const closeSearch = useCallback(() => setSearchOpen(false), []);
   const ar = locale === "ar";
 
   const servicesLinks = [
@@ -116,14 +112,13 @@ export function Header() {
     { href: "/support", label: t.nav.support, icon: LifeBuoy },
   ];
 
-  // Navigating closes the drawer and the search sheet. Adjusting state
+  // Navigating closes the drawer. Adjusting state
   // while rendering (the "previous prop" pattern) avoids a flash of the
   // old overlay on the new page that an effect would leave.
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
     setLastPath(pathname);
     setMobileOpen(false);
-    setSearchOpen(false);
   }
 
   // Elevate the bar only once content scrolls under it.
@@ -134,34 +129,19 @@ export function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // "/" focuses the search box; on phones it opens the search sheet.
+  // "/" focuses whichever search box is showing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable='true']")) return;
       e.preventDefault();
-      if (window.matchMedia("(min-width: 1024px)").matches) {
-        desktopSearchRef.current?.focus();
-      } else {
-        setSearchOpen(true);
-      }
+      const wide = window.matchMedia("(min-width: 768px)").matches;
+      (wide ? desktopSearchRef : mobileSearchRef).current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  // Escape closes the mobile search sheet and hands focus back.
-  useEffect(() => {
-    if (!searchOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setSearchOpen(false);
-      searchButtonRef.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [searchOpen]);
 
   const itemCount = mounted
     ? items.reduce((count, cartItem) => count + cartItem.quantity, 0)
@@ -293,40 +273,34 @@ export function Header() {
       >
         {/* main bar */}
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Phones: the mark + "Montra" at the inline start (as in the
-              Cabin Studio bar), actions and the menu at the inline end.
-              Tablets and up show the lockup and the inline search box. */}
+          {/* Phones: the mark at the inline start (as in the Cabin Studio
+              bar), the search box filling the middle, then the actions and
+              the menu. Tablets and up show the full lockup. */}
           <div className="flex h-14 items-center gap-2 md:gap-4 lg:h-16 lg:gap-6">
             <Link
               href="/"
               aria-label="Montra"
               className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <span className="flex items-center gap-2 md:hidden">
-                <MontraMark className="h-6" />
-                <span className="text-base font-bold tracking-tight text-foreground">Montra</span>
-              </span>
+              <MontraMark className="h-6 md:hidden" />
               <MontraLogo size="sm" className="hidden md:inline-flex lg:hidden" />
               <MontraLogo size="md" className="hidden lg:inline-flex" />
             </Link>
 
+            {/* Phones: the search box takes all the room between the mark
+                and the icons. */}
+            <HeaderSearch
+              ref={mobileSearchRef}
+              id="header-search-mobile"
+              compact
+              className="min-w-0 flex-1 md:hidden"
+            />
             <HeaderSearch
               ref={desktopSearchRef}
               className="mx-auto hidden max-w-2xl flex-1 md:flex"
             />
 
-            <div className="ms-auto flex items-center gap-0.5 sm:gap-1 lg:ms-0">
-              <button
-                type="button"
-                ref={searchButtonRef}
-                aria-label={t.common.search}
-                aria-expanded={searchOpen}
-                onClick={() => setSearchOpen((v) => !v)}
-                className={cn(iconBtn, "md:hidden", searchOpen && "bg-muted text-foreground")}
-              >
-                {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-              </button>
-
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1 md:ms-auto lg:ms-0">
               <Link
                 href="/favorites"
                 aria-label={t.nav.favorites}
@@ -440,19 +414,6 @@ export function Header() {
           </nav>
         </div>
 
-        {/* phone search sheet (tablets and up have the box inline) */}
-        {searchOpen && (
-          <>
-            <div
-              aria-hidden
-              onClick={closeSearch}
-              className="fixed inset-x-0 bottom-0 top-[var(--header-h)] z-40 bg-foreground/30 md:hidden"
-            />
-            <div className="absolute inset-x-0 top-full z-50 border-b border-border bg-background p-3 shadow-lg md:hidden">
-              <HeaderSearch id="header-search-mobile" autoFocus onSubmitted={closeSearch} />
-            </div>
-          </>
-        )}
       </header>
 
       {mounted && (

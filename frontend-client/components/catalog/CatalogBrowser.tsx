@@ -24,6 +24,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { productPath } from "@/lib/seo/site";
+import { trimmedSrc } from "@/lib/media/trimmed";
 import {
   Search,
   X,
@@ -772,7 +773,7 @@ function ListItemThumb({ src, alt }: { src: string | null; alt: string }) {
   }
   return (
     <img
-      src={src}
+      src={trimmedSrc(src)}
       alt={alt}
       onError={() => setError(true)}
       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"

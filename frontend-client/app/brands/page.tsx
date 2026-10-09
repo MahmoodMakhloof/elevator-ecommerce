@@ -3,7 +3,9 @@ import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { bundledBrandLogo } from "@/lib/brands/logos";
 import { fetchBrands } from "@/lib/catalog/server";
+import { absoluteUploadUrl, publicApiBase } from "@/lib/home/home-data";
 import { countryAr } from "@/lib/seo/brand";
 import { SITE_URL, brandPath } from "@/lib/seo/site";
 
@@ -27,6 +29,10 @@ export const metadata: Metadata = {
 
 export default async function BrandsPage() {
   const brands = (await fetchBrands()).sort((a, b) => b.productCount - a.productCount);
+  const apiBase = publicApiBase({
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    API_URL: process.env.API_URL,
+  });
 
   return (
     <PageContainer>
@@ -75,7 +81,8 @@ export default async function BrandsPage() {
                 href={brandPath(b)}
                 className="flex h-full flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
               >
-                <span className="font-semibold text-foreground">{b.nameAr || b.name}</span>
+                <BrandLogo name={b.name} src={absoluteUploadUrl(b.logo, apiBase) ?? bundledBrandLogo(b.slug)} />
+                <span className="mt-3 font-semibold text-foreground">{b.nameAr || b.name}</span>
                 {b.nameAr && b.nameAr !== b.name && (
                   <span className="text-xs text-muted-foreground" dir="ltr">{b.name}</span>
                 )}
@@ -88,5 +95,29 @@ export default async function BrandsPage() {
         </ul>
       )}
     </PageContainer>
+  );
+}
+
+/**
+ * A fixed-height logo well so every card lines up. Logos are plain <img>:
+ * they are small, already sized, and come from either the API host or this
+ * site. A brand with no logo gets its initials instead of an empty box.
+ */
+function BrandLogo({ name, src }: { name: string; src: string | null }) {
+  return (
+    <span className="flex h-16 items-center justify-center rounded-lg bg-white px-3 ring-1 ring-border/60">
+      {src ? (
+        <img src={src} alt={name} loading="lazy" className="max-h-12 w-auto max-w-full object-contain" />
+      ) : (
+        <span aria-hidden className="text-xl font-bold tracking-wide text-muted-foreground/70" dir="ltr">
+          {name
+            .split(/[\s-]+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]!.toUpperCase())
+            .join("")}
+        </span>
+      )}
+    </span>
   );
 }

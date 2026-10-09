@@ -1,5 +1,6 @@
 import type { CompletedProject } from "@/lib/trust/types";
 import type { Brand } from "@/lib/types";
+import { bundledBrandLogo } from "@/lib/brands/logos";
 
 /**
  * Pure selection helpers for the home page's data-driven sections. Each one
@@ -73,7 +74,7 @@ export function topBrands(brands: Brand[], limit = 12, apiBase?: string): Brand[
     .filter((b) => (b.productCount ?? 0) > 0)
     .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0))
     .slice(0, limit)
-    .map((b) => ({ ...b, logo: absoluteUploadUrl(b.logo, apiBase) }));
+    .map((b) => ({ ...b, logo: absoluteUploadUrl(b.logo, apiBase) ?? bundledBrandLogo(b.slug) }));
 }
 
 /**
