@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { OPEN_CHAT_EVENT } from "@/lib/chat/open";
 
 const ChatWidget = dynamic(() => import("./ChatWidget").then((m) => m.ChatWidget), {
   ssr: false,
@@ -24,12 +25,20 @@ export function LazyChatWidget() {
       cancelIdleCallback?: (id: number) => void;
     };
     const show = () => setReady(true);
+    // A page button asking to open the assistant must not wait for idle.
+    window.addEventListener(OPEN_CHAT_EVENT, show);
     if (w.requestIdleCallback) {
       const id = w.requestIdleCallback(show, { timeout: 4000 });
-      return () => w.cancelIdleCallback?.(id);
+      return () => {
+        w.cancelIdleCallback?.(id);
+        window.removeEventListener(OPEN_CHAT_EVENT, show);
+      };
     }
     const id = window.setTimeout(show, 2500);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener(OPEN_CHAT_EVENT, show);
+    };
   }, []);
 
   return ready ? <ChatWidget /> : null;

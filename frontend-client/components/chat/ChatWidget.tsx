@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { MessageCircle, X } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { PartCard } from "./PartCard";
@@ -9,6 +9,7 @@ import type { ChatTurn, ChatPart, ChatAction } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
 import { EMPTY_CHAT_MEMORY, nextMemory, sendableTurns, sendStart, type ChatMemory } from "@/lib/chat/memory";
 import { downscaleImage } from "@/lib/chat/image";
+import { OPEN_CHAT_EVENT, takePendingOpen } from "@/lib/chat/open";
 
 interface DisplayMessage extends ChatTurn {
   parts?: ChatPart[];
@@ -28,6 +29,15 @@ export function ChatWidget() {
   const addItem = useCartStore((s) => s.addItem);
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // "اسأل مساعد مونترا" buttons elsewhere on the page open the panel through
+  // a window event; a click before this widget mounted is picked up here.
+  useEffect(() => {
+    if (takePendingOpen()) setOpen(true);
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
+  }, []);
 
   const applyAction = async (action: ChatAction) => {
     const item = (await apiClient.getItem(action.itemId)) as Item;
