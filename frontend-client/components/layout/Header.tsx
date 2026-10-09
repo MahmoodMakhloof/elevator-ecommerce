@@ -53,7 +53,7 @@ import { UtilityBar } from "./UtilityBar";
  *
  * The main bar and the navigation row are one sticky block; its height is
  * published as `--header-h` in globals.css for anything else that sticks
- * under it. On phones the bar is the mark alone at the inline start, then
+ * under it. On phones the bar is the mark + "Montra" at the inline start, then
  * search, cart, account and the menu at the inline end; the search opens as
  * a sheet under the bar.
  */
@@ -293,16 +293,19 @@ export function Header() {
       >
         {/* main bar */}
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Phones: the mark alone at the inline start (as in the Cabin
-              Studio bar), actions and the menu at the inline end. Tablets
-              and up add the wordmark and the inline search box. */}
+          {/* Phones: the mark + "Montra" at the inline start (as in the
+              Cabin Studio bar), actions and the menu at the inline end.
+              Tablets and up show the lockup and the inline search box. */}
           <div className="flex h-14 items-center gap-2 md:gap-4 lg:h-16 lg:gap-6">
             <Link
               href="/"
               aria-label="Montra"
               className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <MontraMark className="h-6 md:hidden" />
+              <span className="flex items-center gap-2 md:hidden">
+                <MontraMark className="h-6" />
+                <span className="text-base font-bold tracking-tight text-foreground">Montra</span>
+              </span>
               <MontraLogo size="sm" className="hidden md:inline-flex lg:hidden" />
               <MontraLogo size="md" className="hidden lg:inline-flex" />
             </Link>

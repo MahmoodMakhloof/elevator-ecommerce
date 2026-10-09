@@ -189,7 +189,10 @@ export function MobileDrawer({
               where the menu button was. */}
           <div className="shrink-0 border-b border-border">
             <div className="container mx-auto flex h-14 items-center justify-between px-4 sm:px-6">
-              <MontraMark className="h-6" />
+              <span className="flex items-center gap-2">
+                <MontraMark className="h-6" />
+                <span className="text-base font-bold tracking-tight text-foreground">Montra</span>
+              </span>
               <button
                 ref={closeRef}
                 type="button"
