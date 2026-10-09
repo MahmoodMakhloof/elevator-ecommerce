@@ -7,9 +7,12 @@ import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSe
 import { MaintenanceSection } from "@/components/home/sections/MaintenanceSection";
 import { FeaturedProductsSection } from "@/components/home/sections/FeaturedProductsSection";
 import { FinalCtaSection } from "@/components/home/sections/FinalCtaSection";
+import type { HeroBanner } from "@/lib/home/hero-banner";
 import type { Category, Item } from "@/lib/types";
 
 interface HomeContentProps {
+  /** The first active admin banner, or null for the built-in hero copy. */
+  banner?: HeroBanner | null;
   featuredItems: Item[];
   categories?: Category[];
 }
@@ -21,12 +24,12 @@ interface HomeContentProps {
  *
  * "Trusted suppliers" was removed along with the `/traders` fetch: customers
  * never see supplier identity (see memory/customers-never-see-suppliers.md).
- * Admin banners stopped feeding the hero on 2026-10-08 (see HomeHero).
+ * One admin banner (no slider) feeds the hero; see HomeHero.
  */
-export function HomeContent({ featuredItems, categories = [] }: HomeContentProps) {
+export function HomeContent({ banner = null, featuredItems, categories = [] }: HomeContentProps) {
   return (
     <div className="bg-background">
-      <HomeHero />
+      <HomeHero banner={banner} />
       <CategoriesSection initialCategories={categories} />
       <InstallationSection />
       <CabinShowcaseSection />
