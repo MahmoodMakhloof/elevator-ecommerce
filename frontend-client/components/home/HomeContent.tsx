@@ -1,41 +1,62 @@
 "use client";
 
 import { HomeHero } from "@/components/home/HomeHero";
+import { TrustStrip } from "@/components/home/sections/TrustStrip";
 import { CategoriesSection } from "@/components/home/sections/CategoriesSection";
+import { PriceToolsSection } from "@/components/home/sections/PriceToolsSection";
+import { FeaturedProductsSection } from "@/components/home/sections/FeaturedProductsSection";
 import { InstallationSection } from "@/components/home/sections/InstallationSection";
 import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSection";
 import { MaintenanceSection } from "@/components/home/sections/MaintenanceSection";
-import { FeaturedProductsSection } from "@/components/home/sections/FeaturedProductsSection";
-import { FinalCtaSection } from "@/components/home/sections/FinalCtaSection";
+import { CompletedProjectsSection } from "@/components/home/sections/CompletedProjectsSection";
+import { BrandsStatsSection } from "@/components/home/sections/BrandsStatsSection";
 import type { HeroBanner } from "@/lib/home/hero-banner";
-import type { Category, Item } from "@/lib/types";
+import type { HomeStats } from "@/lib/home/home-data";
+import type { CompletedProject } from "@/lib/trust/types";
+import type { Brand, Category, Item } from "@/lib/types";
 
 interface HomeContentProps {
   /** The first active admin banner, or null for the built-in hero copy. */
   banner?: HeroBanner | null;
   featuredItems: Item[];
   categories?: Category[];
+  stats: HomeStats;
+  /** Already reduced to the top brands by product count. */
+  brands?: Brand[];
+  /** Already reduced to showcase-worthy projects (≥ 3 with a cover) or empty. */
+  projects?: CompletedProject[];
 }
 
 /**
- * Home page composer: one platform, three pillars. Order mirrors the
- * customer journey — arrive, browse categories, install, design a cabin,
- * maintain, browse featured parts, then a final nudge to book.
+ * Home page composer, in the order of the customer journey: arrive (hero +
+ * trust), browse categories, get a price, browse featured parts, install,
+ * design a cabin, maintain, then proof (our work, brands and numbers). The
+ * reviews and the closing help band are rendered by app/page.tsx after this.
  *
  * "Trusted suppliers" was removed along with the `/traders` fetch: customers
  * never see supplier identity (see memory/customers-never-see-suppliers.md).
  * One admin banner (no slider) feeds the hero; see HomeHero.
  */
-export function HomeContent({ banner = null, featuredItems, categories = [] }: HomeContentProps) {
+export function HomeContent({
+  banner = null,
+  featuredItems,
+  categories = [],
+  stats,
+  brands = [],
+  projects = [],
+}: HomeContentProps) {
   return (
     <div className="bg-background">
       <HomeHero banner={banner} />
+      <TrustStrip />
       <CategoriesSection initialCategories={categories} />
+      <PriceToolsSection />
+      <FeaturedProductsSection featuredItems={featuredItems} />
       <InstallationSection />
       <CabinShowcaseSection />
       <MaintenanceSection />
-      <FeaturedProductsSection featuredItems={featuredItems} />
-      <FinalCtaSection />
+      <CompletedProjectsSection projects={projects} />
+      <BrandsStatsSection stats={stats} brands={brands} />
     </div>
   );
 }
