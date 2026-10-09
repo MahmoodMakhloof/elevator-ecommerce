@@ -21,12 +21,13 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const num = (n: number) => (locale === "ar" ? toArabicDigits(n) : n.toLocaleString("en-EG"));
 
+  // "+" only where the count keeps growing; categories and governorates are exact.
   const numbers = [
-    { value: stats.products, label: L("منتج في الكتالوج", "Products in the catalogue") },
-    { value: stats.categories, label: L("تصنيف", "Categories") },
-    { value: stats.brands, label: L("ماركة عالمية", "Global brands") },
-    { value: stats.governorates, label: L("محافظة بنوصّلها", "Governorates we deliver to") },
-  ].filter((n): n is { value: number; label: string } => typeof n.value === "number");
+    { value: stats.products, label: L("منتج في الكتالوج", "Products in the catalogue"), plus: true },
+    { value: stats.categories, label: L("تصنيف رئيسي", "Main categories"), plus: false },
+    { value: stats.brands, label: L("ماركة عالمية", "Global brands"), plus: true },
+    { value: stats.governorates, label: L("محافظة بنوصّلها", "Governorates we deliver to"), plus: false },
+  ].filter((n): n is { value: number; label: string; plus: boolean } => typeof n.value === "number");
 
   const showBrands = brands.length >= 4;
   if (numbers.length === 0 && !showBrands) return null;
@@ -47,7 +48,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
               >
                 <dd className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                   {num(n.value)}
-                  <span className="text-electric">+</span>
+                  {n.plus && <span className="text-electric">+</span>}
                 </dd>
                 <dt className="mt-1 text-xs text-muted-foreground sm:text-sm">{n.label}</dt>
               </div>

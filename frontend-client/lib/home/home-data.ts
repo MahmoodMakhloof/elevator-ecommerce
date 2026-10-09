@@ -37,12 +37,34 @@ export function buildHomeStats(input: {
   };
 }
 
-/** The brands with the most products, logo or not; brands with no products are dropped. */
-export function topBrands(brands: Brand[], limit = 12): Brand[] {
+/**
+ * Brand logos come back from `/brands/public` as paths relative to the API
+ * host (`/uploads/...`), unlike product and category images, which are
+ * absolute. `apiBase` is the API URL (".../api/v1"); its origin is prefixed.
+ * Absolute URLs and empty values pass through unchanged.
+ */
+export function absoluteUploadUrl(src: string | null | undefined, apiBase: string | undefined): string | null {
+  const value = (src ?? "").trim();
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value)) return value;
+  if (!apiBase) return null;
+  try {
+    return new URL(value, new URL(apiBase).origin).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The brands with the most products, logo or not; brands with no products
+ * are dropped and logo paths are made absolute (see `absoluteUploadUrl`).
+ */
+export function topBrands(brands: Brand[], limit = 12, apiBase?: string): Brand[] {
   return brands
     .filter((b) => (b.productCount ?? 0) > 0)
     .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0))
-    .slice(0, limit);
+    .slice(0, limit)
+    .map((b) => ({ ...b, logo: absoluteUploadUrl(b.logo, apiBase) }));
 }
 
 /**

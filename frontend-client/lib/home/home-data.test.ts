@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHomeStats, showcaseProjects, topBrands } from "./home-data";
+import { absoluteUploadUrl, buildHomeStats, showcaseProjects, topBrands } from "./home-data";
 
 describe("buildHomeStats", () => {
   it("omits failed numbers instead of showing zero", () => {
@@ -31,6 +31,28 @@ describe("topBrands", () => {
     });
     const out = topBrands([b("a", 5), b("b", 0), b("c", 50, "/l.png"), b("d", 20, null)] as never, 2);
     expect(out.map((x) => x.name)).toEqual(["c", "d"]);
+    expect(out.map((x) => x.logo)).toEqual([null, null]);
+  });
+
+  it("makes relative logo paths absolute against the API origin", () => {
+    const b = { id: "x", name: "x", slug: "x", productCount: 3, logo: "/uploads/brands/x.png" };
+    const [out] = topBrands([b] as never, 12, "https://api.montralift.com/api/v1");
+    expect(out.logo).toBe("https://api.montralift.com/uploads/brands/x.png");
+  });
+});
+
+describe("absoluteUploadUrl", () => {
+  it("passes absolute URLs through and drops empty values", () => {
+    expect(absoluteUploadUrl("https://cdn.x/a.png", "https://api.montralift.com/api/v1")).toBe("https://cdn.x/a.png");
+    expect(absoluteUploadUrl("", "https://api.montralift.com/api/v1")).toBeNull();
+    expect(absoluteUploadUrl(null, "https://api.montralift.com/api/v1")).toBeNull();
+  });
+  it("prefixes the API origin, not the full API path", () => {
+    expect(absoluteUploadUrl("/uploads/a.png", "http://localhost:4422/api/v1")).toBe("http://localhost:4422/uploads/a.png");
+  });
+  it("returns null when it cannot resolve", () => {
+    expect(absoluteUploadUrl("/uploads/a.png", undefined)).toBeNull();
+    expect(absoluteUploadUrl("/uploads/a.png", "not a url")).toBeNull();
   });
 });
 

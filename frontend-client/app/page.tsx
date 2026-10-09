@@ -72,7 +72,7 @@ async function getData() {
     featuredItems: featuredItemsResponse.items ?? [],
     categories,
     stats: buildHomeStats({ itemsTotal: itemsTotalResponse.total, categories, brands: allBrands }),
-    brands: topBrands(allBrands),
+    brands: topBrands(allBrands, 12, process.env.API_URL || process.env.NEXT_PUBLIC_API_URL),
     projects: showcaseProjects(allProjects),
   };
 }
