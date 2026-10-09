@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { Badge } from "@/components/ui/badge";
 import { TikTokIcon, XIcon } from "@/components/brand/SocialIcons";
@@ -17,11 +19,14 @@ import {
   Instagram,
   Youtube,
   ShieldCheck,
+  ChevronDown,
 } from "lucide-react";
 
 export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: boolean }) {
   const { t, locale } = useI18n();
   const config = useSiteConfig();
+  // Phones: one link group open at a time, all closed to start.
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const marketplaceLinks = [
     { label: t.nav.items, href: "/items" },
@@ -78,111 +83,87 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     (locale === "ar" ? contact.address : contact.addressEn || contact.address) ?? "";
   const mapsHref = externalHref(contact.mapsUrl);
 
+  const groups = [
+    { id: "marketplace", title: t.footer.marketplace, links: marketplaceLinks },
+    { id: "services", title: locale === "ar" ? "خدماتنا" : "Our services", links: servicesLinks },
+    { id: "company", title: t.footer.company, links: companyLinks },
+    { id: "trust", title: t.footer.trust, links: trustLinks },
+  ];
+
   return (
-    <footer className="relative mt-20 overflow-hidden border-t border-border bg-surface">
+    <footer className="relative mt-12 overflow-hidden border-t border-border bg-surface md:mt-20">
       {/* subtle top accent hairline */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/40 to-transparent" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+        <div className="grid gap-6 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-8 lg:py-16">
           {/* brand */}
-          <div className="space-y-4 lg:col-span-2">
-            <MontraLogo size="lg" />
+          <div className="space-y-3 sm:col-span-2 lg:col-span-2 lg:space-y-4">
+            <MontraLogo size="md" />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               {t.footer.description}
             </p>
-            <Badge variant="success" className="gap-1.5 px-3 py-1.5">
+            <Badge variant="success" className="hidden gap-1.5 px-3 py-1.5 lg:inline-flex">
               <ShieldCheck className="h-3.5 w-3.5" />
               {locale === "ar" ? "مصادر معتمدة ومضمونة من مونترا" : "Sources verified & trusted by Montra"}
             </Badge>
           </div>
 
-          {/* marketplace links */}
-          <div className="lg:col-span-2">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
-              {t.footer.marketplace}
-            </p>
-            <ul className="space-y-3 text-sm">
-              {marketplaceLinks.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
+          {/* Link groups: collapsible rows on phones and tablets, open
+              columns on desktop. The links stay in the DOM either way. */}
+          <div className="divide-y divide-border border-y border-border sm:col-span-2 lg:contents">
+            {groups.map((group) => {
+              const open = openGroup === group.id;
+              return (
+                <div key={group.id} className="lg:col-span-2 lg:border-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenGroup(open ? null : group.id)}
+                    aria-expanded={open}
+                    aria-controls={`footer-${group.id}`}
+                    className="flex w-full items-center justify-between py-3.5 text-sm font-semibold text-foreground lg:hidden"
                   >
-                    <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* services links */}
-          <div className="lg:col-span-2">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
-              {locale === "ar" ? "خدماتنا" : "Our services"}
-            </p>
-            <ul className="space-y-3 text-sm">
-              {servicesLinks.map((link) => (
-                <li key={link.href + link.label}>
-                  <Link
-                    href={link.href}
-                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
+                    {group.title}
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 text-muted-foreground transition-transform duration-200",
+                        open && "rotate-180",
+                      )}
+                    />
+                  </button>
+                  <p className="mb-4 hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
+                    {group.title}
+                  </p>
+                  <ul
+                    id={`footer-${group.id}`}
+                    className={cn(
+                      "grid grid-cols-2 gap-x-4 pb-3 text-sm lg:block lg:space-y-3 lg:pb-0",
+                      !open && "hidden",
+                    )}
                   >
-                    <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* company links */}
-          <div className="lg:col-span-2">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
-              {t.footer.company}
-            </p>
-            <ul className="space-y-3 text-sm">
-              {companyLinks.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
-                  >
-                    <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* trust & policies */}
-          <div className="lg:col-span-2">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-foreground/80">
-              {t.footer.trust}
-            </p>
-            <ul className="space-y-3 text-sm">
-              {trustLinks.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
-                  >
-                    <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    {group.links.map((link) => (
+                      <li key={link.href + link.label}>
+                        <Link
+                          href={link.href}
+                          className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
+                        >
+                          <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
 
           {/* contact */}
-          <div className="space-y-4 lg:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
+          <div className="space-y-3 sm:col-span-2 lg:col-span-2 lg:space-y-4">
+            <p className="hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
               {t.footer.contactInfo}
             </p>
-            <ul className="space-y-3 text-sm text-muted-foreground">
+            <ul className="space-y-2.5 text-sm text-muted-foreground lg:space-y-3">
               {phones.map((phone) => (
                 <li key={phone}>
                   <a
@@ -258,7 +239,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       </div>
 
       <div className="border-t border-border bg-background/40">
-        <div className="container mx-auto flex flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <p>
             © {new Date().getFullYear()} Montra Marketplace. {t.footer.allRightsReserved}
           </p>
