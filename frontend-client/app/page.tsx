@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
+import { HelpSection } from "@/components/home/sections/HelpSection";
 import { fetchFromApi } from "@/lib/api/server";
 import { pickHeroBanner } from "@/lib/home/hero-banner";
-import { fetchCategories } from "@/lib/catalog/server";
+import { absoluteUploadUrl, buildHomeStats, publicApiBase, showcaseProjects, topBrands } from "@/lib/home/home-data";
+import { fetchBrands, fetchCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
-import { fetchReviewSummary } from "@/lib/trust/server";
+import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { MontraReviewsSection } from "@/components/trust/MontraReviewsSection";
 
 /**
@@ -35,7 +37,6 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
-
 /**
  * Fetch a homepage section, degrading to a fallback if the API fails.
  * The homepage is composed of independent widgets — one failing endpoint
@@ -51,32 +52,53 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse] = await Promise.all([
-    safeFetch<unknown>("/banners?activeOnly=true", []),
-    safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
-      "/client/items?limit=8&featured=true",
-      { items: [], total: 0, page: 1, limit: 8 },
-    ),
-  ]);
+  const [bannersResponse, featuredItemsResponse, itemsTotalResponse, categories, allBrands, allProjects] =
+    await Promise.all([
+      safeFetch<unknown>("/banners?activeOnly=true", []),
+      safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
+        "/client/items?limit=8&featured=true",
+        { items: [], total: 0, page: 1, limit: 8 },
+      ),
+      // One row is enough: only `total` is read, for the numbers row.
+      safeFetch<{ total?: number }>("/client/items?limit=1", {}),
+      fetchCategories().catch(() => []),
+      fetchBrands(),
+      fetchCompletedProjects(),
+    ]);
+
+  const apiBase = publicApiBase({
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    API_URL: process.env.API_URL,
+  });
+  const banner = pickHeroBanner(bannersResponse);
 
   return {
-    // One banner, no slider: the first active one feeds the hero.
-    banner: pickHeroBanner(bannersResponse),
+    // One banner, no slider: the first active one feeds the hero. Its image
+    // may be stored as a relative upload path; the browser needs it absolute.
+    banner: banner ? { ...banner, image: absoluteUploadUrl(banner.image, apiBase) } : null,
     featuredItems: featuredItemsResponse.items ?? [],
+    categories,
+    stats: buildHomeStats({ itemsTotal: itemsTotalResponse.total, categories, brands: allBrands }),
+    brands: topBrands(allBrands, 12, apiBase),
+    projects: showcaseProjects(allProjects),
   };
 }
 
 export default async function HomePage() {
-  const [data, reviewSummary, categories] = await Promise.all([
-    getData(),
-    fetchReviewSummary(),
-    fetchCategories().catch(() => []),
-  ]);
+  const [data, reviewSummary] = await Promise.all([getData(), fetchReviewSummary()]);
 
   return (
     <div>
-      <HomeContent banner={data.banner} featuredItems={data.featuredItems} categories={categories} />
+      <HomeContent
+        banner={data.banner}
+        featuredItems={data.featuredItems}
+        categories={data.categories}
+        stats={data.stats}
+        brands={data.brands}
+        projects={data.projects}
+      />
       <MontraReviewsSection summary={reviewSummary} />
+      <HelpSection />
     </div>
   );
 }

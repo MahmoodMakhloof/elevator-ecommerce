@@ -39,13 +39,21 @@ export function pickHeroBanner(response: unknown): HeroBanner | null {
       ? ((response as { data: unknown[] }).data)
       : [];
 
+  const safeLink = (link: unknown): string | null => {
+    const value = text(link);
+    if (!value) return null;
+    // Admin-entered; only an internal path or an https URL may become a link.
+    return value.startsWith("/") || /^https:\/\//i.test(value) ? value : null;
+  };
+
   const candidates = list
     .filter((b): b is HeroBanner => !!b && typeof b === "object" && typeof (b as HeroBanner).id === "string")
     .filter((b) => b.isActive !== false)
     .filter((b) => text(b.title) || text(b.titleAr))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  return candidates[0] ?? null;
+  const first = candidates[0];
+  return first ? { ...first, link: safeLink(first.link) } : null;
 }
 
 export interface HeroBannerCopy {

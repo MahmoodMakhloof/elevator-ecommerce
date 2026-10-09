@@ -40,7 +40,7 @@ export function CabinShowcaseSection() {
     <section
       id="cabin-studio"
       aria-labelledby="cabin-studio-title"
-      className="py-16 md:py-24"
+      className="py-12 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#0B1226] text-white shadow-xl">

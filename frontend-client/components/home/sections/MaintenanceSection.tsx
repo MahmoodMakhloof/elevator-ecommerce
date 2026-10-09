@@ -142,7 +142,7 @@ export function MaintenanceSection() {
   return (
     <section
       aria-labelledby="maintenance-title"
-      className="border-y border-border bg-surface py-16 md:py-24"
+      className="border-y border-border bg-surface py-12 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">

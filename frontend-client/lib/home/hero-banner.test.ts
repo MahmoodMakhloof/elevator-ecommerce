@@ -38,6 +38,14 @@ describe("pickHeroBanner", () => {
     expect(pickHeroBanner(list)?.id).toBe("first");
   });
 
+  it("keeps only internal paths or https links", () => {
+    expect(pickHeroBanner([banner({ link: "/services/installation" })])?.link).toBe("/services/installation");
+    expect(pickHeroBanner([banner({ link: "https://montralift.com/studio" })])?.link).toBe("https://montralift.com/studio");
+    expect(pickHeroBanner([banner({ link: "javascript:alert(1)" })])?.link).toBeNull();
+    expect(pickHeroBanner([banner({ link: "http://example.com" })])?.link).toBeNull();
+    expect(pickHeroBanner([banner({ link: "  " })])?.link).toBeNull();
+  });
+
   it("skips a banner that has no title in either language", () => {
     expect(pickHeroBanner([banner({ title: "", titleAr: "  " })])).toBeNull();
   });
