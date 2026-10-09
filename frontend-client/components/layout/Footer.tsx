@@ -107,7 +107,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
                   >
                     <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
                     {link.label}
@@ -127,7 +127,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={link.href + link.label}>
                   <Link
                     href={link.href}
-                    className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
                   >
                     <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
                     {link.label}
@@ -147,7 +147,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
                   >
                     <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
                     {link.label}
@@ -167,7 +167,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="group inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+                    className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
                   >
                     <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
                     {link.label}

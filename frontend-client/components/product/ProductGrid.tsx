@@ -15,7 +15,11 @@ interface ProductGridProps {
    * so below-the-fold grids (e.g. home sections) never compete with the LCP.
    */
   priorityCount?: number;
-  /** "dense": two cards per row on phones (and only the first six), for the home page. */
+  /**
+   * Phones always get two cards per row (one tall card per row made the
+   * catalogue ~26,000 px long on a phone). "dense": four per row from lg and
+   * only the first six on phones, for the home page.
+   */
   columns?: "default" | "dense";
 }
 
@@ -42,7 +46,7 @@ export function ProductGrid({ items, priorityCount = 0, columns = "default" }: P
       className={
         columns === "dense"
           ? "mt-6 grid grid-cols-2 gap-3 max-sm:[&>*:nth-child(n+7)]:hidden sm:grid-cols-3 sm:gap-5 lg:grid-cols-4"
-          : "mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          : "mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 2xl:grid-cols-4"
       }
     >
       {items.map((item, index) => (

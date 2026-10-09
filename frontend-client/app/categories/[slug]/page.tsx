@@ -129,7 +129,7 @@ export default async function CategoryPage({
       <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
         {trail.slice(0, -1).map((t) => (
           <span key={t.url}>
-            <Link href={t.url.replace(SITE_URL, "") || "/"} className="hover:underline">
+            <Link href={t.url.replace(SITE_URL, "") || "/"} className="inline-block py-1 hover:underline">
               {t.name}
             </Link>
             <span className="mx-2">/</span>
@@ -143,13 +143,19 @@ export default async function CategoryPage({
         <p className="mt-3 max-w-3xl text-muted-foreground">{lead}</p>
       </header>
 
-      {items.length > 0 && (
-        <div className="mb-10">
-          <CategoryMarketSnapshot items={items} total={total} name={name} />
+      {/* Phones: products first, the price snapshot after them (it is a long
+          table that pushed the catalogue a full screen down). Desktops keep
+          the snapshot above the products. */}
+      <div className="flex flex-col">
+        {items.length > 0 && (
+          <div className="order-2 mt-10 md:order-1 md:mb-10 md:mt-0">
+            <CategoryMarketSnapshot items={items} total={total} name={name} />
+          </div>
+        )}
+        <div className="order-1 md:order-2">
+          <CatalogBrowser lockedCategoryId={category.id} initialItems={gridItems} />
         </div>
-      )}
-
-      <CatalogBrowser lockedCategoryId={category.id} initialItems={gridItems} />
+      </div>
 
       {content && (
         <div className="mt-16 border-t pt-12">

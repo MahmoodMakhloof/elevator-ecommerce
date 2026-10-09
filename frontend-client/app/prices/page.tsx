@@ -125,15 +125,15 @@ export default async function PricesPage() {
                   const s = summarizeCategoryMarket(rowItems);
                   return (
                     <tr key={category.id} className="border-b last:border-0">
-                      <th scope="row" className="py-2 pe-3 text-start font-medium">
-                        <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="hover:underline">
+                      <th scope="row" className="py-2.5 pe-3 text-start font-medium">
+                        <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="inline-block py-1 hover:underline">
                           {nameOf(category)}
                         </Link>
                       </th>
-                      <td className="py-2 pe-3 tabular-nums">{s.total}</td>
-                      <td className="py-2 tabular-nums">
+                      <td className="py-2.5 pe-3 tabular-nums">{s.total}</td>
+                      <td className="py-2.5 tabular-nums">
                         {s.minPrice == null ? (
-                          <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="text-primary hover:underline">
+                          <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="inline-block py-1 text-primary hover:underline">
                             اطلب السعر
                           </Link>
                         ) : s.minPrice === s.maxPrice ? (

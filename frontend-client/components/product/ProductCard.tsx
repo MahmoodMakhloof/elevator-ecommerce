@@ -145,9 +145,9 @@ export function ProductCard({
       </Link>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3 sm:p-5">
         {item.category && (
-          <Badge variant="outline" className="w-fit text-[11px] font-medium text-muted-foreground">
+          <Badge variant="outline" className="w-fit text-xs font-medium text-muted-foreground">
             {categoryName}
           </Badge>
         )}
@@ -175,7 +175,7 @@ export function ProductCard({
               </span>
             ) : (
               <>
-                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {locale === 'ar' ? 'السعر' : 'Price'}
                 </span>
                 <span className="text-xl font-bold tracking-tight text-electric">

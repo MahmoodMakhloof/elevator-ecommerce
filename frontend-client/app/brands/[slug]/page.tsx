@@ -140,9 +140,9 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
       )}
 
       <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
-        <Link href="/" className="hover:underline">الرئيسية</Link>
+        <Link href="/" className="inline-block py-1 hover:underline">الرئيسية</Link>
         <span className="mx-2">/</span>
-        <Link href="/brands" className="hover:underline">الماركات</Link>
+        <Link href="/brands" className="inline-block py-1 hover:underline">الماركات</Link>
         <span className="mx-2">/</span>
         <span className="text-foreground">{arabicName(brand)}</span>
       </nav>

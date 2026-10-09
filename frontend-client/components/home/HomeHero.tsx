@@ -177,7 +177,7 @@ export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
                     <span className="text-sm font-bold leading-tight sm:text-base">
                       {service.title[lang]}
                     </span>
-                    <span className="line-clamp-2 text-[11px] leading-snug text-ink-foreground/65 sm:text-xs">
+                    <span className="line-clamp-2 text-xs leading-snug text-ink-foreground/65">
                       {service.hint[lang]}
                     </span>
                   </Link>
