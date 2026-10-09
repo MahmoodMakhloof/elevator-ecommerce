@@ -26,7 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MontraLogo } from "@/components/brand/MontraLogo";
+import { MontraMark } from "@/components/brand/MontraLogo";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 import type { User } from "@/lib/types";
@@ -53,7 +53,7 @@ interface MobileDrawerProps {
 
 /**
  * Phone and tablet navigation: a full-screen sheet that slides in from the
- * side the menu button sits on (the inline start) and opens with the same
+ * side the menu button sits on (the inline end) and opens with the same
  * bar as the site header, so it reads as part of the page rather than a
  * floating panel. Laid out with logical properties only, so one markup
  * serves both directions.
@@ -178,28 +178,27 @@ export function MobileDrawer({
           aria-modal="true"
           aria-label={L("القائمة", "Menu")}
           dir={isRtl ? "rtl" : "ltr"}
-          // Slides in from the side the menu button sits on (inline start).
-          initial={{ x: isRtl ? "100%" : "-100%" }}
+          // Slides in from the side the menu button sits on (inline end).
+          initial={{ x: isRtl ? "-100%" : "100%" }}
           animate={{ x: 0 }}
-          exit={{ x: isRtl ? "100%" : "-100%" }}
+          exit={{ x: isRtl ? "-100%" : "100%" }}
           transition={{ type: "tween", duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
           className="fixed inset-0 z-[60] flex flex-col bg-background lg:hidden"
         >
-          {/* Same bar as the site header: close where the menu button was,
-              the logo centred. */}
+          {/* Same bar as the site header: the mark at the inline start, close
+              where the menu button was. */}
           <div className="shrink-0 border-b border-border">
-            <div className="container mx-auto grid h-14 grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6">
+            <div className="container mx-auto flex h-14 items-center justify-between px-4 sm:px-6">
+              <MontraMark className="h-6" />
               <button
                 ref={closeRef}
                 type="button"
                 onClick={onClose}
                 aria-label={t.common.close}
-                className="-ms-2 grid h-10 w-10 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="-me-2 grid h-10 w-10 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-5 w-5" />
               </button>
-              <MontraLogo size="sm" />
-              <span aria-hidden />
             </div>
           </div>
 

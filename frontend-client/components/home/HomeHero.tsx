@@ -2,8 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, Zap } from "lucide-react";
+import { ArrowLeft, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MontraMarkMono } from "@/components/brand/MontraLogo";
@@ -11,7 +10,6 @@ import { CoreServiceArt } from "@/components/home/illustrations/CoreServiceArt";
 import { CORE_SERVICES } from "@/lib/home/core-services";
 import { heroBannerCopy, type HeroBanner } from "@/lib/home/hero-banner";
 import { useI18n } from "@/lib/i18n";
-import { useHeroSearchStore } from "@/lib/store/heroSearch.store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,8 +18,8 @@ import { cn } from "@/lib/utils";
  * Background: the first active admin banner's photo under the dark scrim
  * (chosen server-side in app/page.tsx), or the ink surface when there is
  * none. Copy: the banner's eyebrow, title and description, or the built-in
- * ones. Then a compact search (shared with the header box through the
- * hero-search store) and the four core services as illustrated tiles.
+ * ones. Then the four core services as illustrated tiles. Search lives in
+ * the header only (removed from the hero on 2026-10-09).
  *
  * There is no slider: the owner removed the carousel on 2026-10-08 and the
  * single-banner form came back on 2026-10-09. The trust row and popular
@@ -43,16 +41,8 @@ const canOptimize = (src: string) => !!API_ORIGIN && src.startsWith(`${API_ORIGI
 
 export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
   const { t, locale } = useI18n();
-  const router = useRouter();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const lang = locale === "ar" ? "ar" : "en";
-  const { query, setQuery } = useHeroSearchStore();
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
-    router.push(q ? `/items?search=${encodeURIComponent(q)}` : "/items");
-  };
 
   const copy = banner
     ? heroBannerCopy(banner, locale)
@@ -134,35 +124,8 @@ export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
             </Button>
           )}
 
-          {/* search — shares its query with the header box */}
-          <form
-            onSubmit={handleSearch}
-            role="search"
-            className="relative mt-5 flex h-11 w-full max-w-xl items-stretch overflow-hidden rounded-lg bg-card shadow-lg ring-1 ring-ink-foreground/10 transition-shadow focus-within:ring-2 focus-within:ring-electric sm:mt-7 sm:h-12"
-          >
-            <Search className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground start-4" />
-            <input
-              type="search"
-              id="home-hero-search"
-              name="home-hero-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.items.searchPlaceholder}
-              aria-label={t.items.searchPlaceholder}
-              enterKeyHint="search"
-              className="min-w-0 flex-1 bg-transparent text-start text-[15px] text-foreground outline-none placeholder:text-muted-foreground ps-12 pe-3 [&::-webkit-search-cancel-button]:hidden"
-            />
-            <button
-              type="submit"
-              className="m-1.5 flex shrink-0 items-center gap-2 rounded-md bg-electric px-4 text-sm font-semibold text-electric-foreground transition-colors hover:bg-electric-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-foreground/60 sm:px-6"
-            >
-              <Search className="h-[18px] w-[18px] sm:hidden" />
-              <span className="max-sm:sr-only">{t.common.search}</span>
-            </button>
-          </form>
-
           {/* core services */}
-          <div className="mt-7 w-full sm:mt-10">
+          <div className="mt-6 w-full sm:mt-10">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-foreground/60 sm:text-sm">
               {L("خدماتنا الأساسية", "Our core services")}
             </p>

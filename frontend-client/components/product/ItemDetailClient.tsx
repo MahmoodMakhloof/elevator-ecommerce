@@ -236,7 +236,7 @@ export function ItemDetailClient({
                 alt={itemName}
                 fill
                 sizes="(max-width: 1024px) 100vw, 55vw"
-                className="object-contain p-6"
+                className="object-cover"
                 priority
                 onError={() => setBrokenSrc(activeSrc)}
               />
@@ -277,7 +277,7 @@ export function ItemDetailClient({
                     alt={`${itemName} ${index + 1}`}
                     fill
                     sizes="(max-width: 768px) 20vw, 100px"
-                    className="object-contain p-1.5"
+                    className="object-cover"
                   />
                 </button>
               ))}
