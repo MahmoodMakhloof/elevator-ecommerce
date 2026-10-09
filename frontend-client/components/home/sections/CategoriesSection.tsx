@@ -52,7 +52,7 @@ export function CategoriesSection({ initialCategories = [] }: { initialCategorie
   }, []);
 
   return (
-    <section className="py-16 md:py-20">
+    <section className="py-12 md:py-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader
           align="center"
@@ -63,11 +63,11 @@ export function CategoriesSection({ initialCategories = [] }: { initialCategorie
         />
 
         {loadingCategories ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <Card key={i} className="overflow-hidden">
-                <Skeleton className="h-44 w-full rounded-none" />
-                <CardContent className="p-5">
+                <Skeleton className="h-32 w-full rounded-none sm:h-44" />
+                <CardContent className="p-3 sm:p-5">
                   <Skeleton className="mb-2 h-5 w-3/4" />
                   <Skeleton className="h-4 w-1/2" />
                 </CardContent>
@@ -92,19 +92,19 @@ export function CategoriesSection({ initialCategories = [] }: { initialCategorie
             }
           />
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.slice(0, 6).map((category, index) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+            {categories.slice(0, 8).map((category, index) => (
               <div key={category.id}>
                 <Link href={categoryPath(category)} className="block h-full">
                   <Card className="hover-lift group h-full overflow-hidden rounded-lg">
-                    <div className="relative h-44 overflow-hidden bg-surface">
+                    <div className="relative h-32 overflow-hidden bg-surface sm:h-44">
                       {category.image ? (
                         <Image
                           src={category.image}
                           alt={locale === "ar" ? category.nameAr || category.name : category.name}
                           fill
-                          // Two tiles per row from sm, three from lg; one on phones.
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          // Two tiles per row on phones, three from sm, four from lg.
+                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                           // The first row is the homepage LCP on phones.
                           priority={index < 2}
                           className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
@@ -123,21 +123,21 @@ export function CategoriesSection({ initialCategories = [] }: { initialCategorie
                       )}
                     </div>
 
-                    <CardContent className="p-5">
+                    <CardContent className="p-3 sm:p-5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <h3 className="line-clamp-1 text-base font-semibold tracking-tight transition-colors group-hover:text-primary">
+                          <h3 className="line-clamp-1 text-sm font-semibold sm:text-base tracking-tight transition-colors group-hover:text-primary">
                             {locale === "ar" ? category.nameAr || category.name : category.name}
                           </h3>
                           {(category.description || category.descriptionAr) && (
-                            <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+                            <p className="mt-1 line-clamp-1 text-sm text-muted-foreground max-sm:hidden">
                               {locale === "ar"
                                 ? category.descriptionAr || category.description
                                 : category.description}
                             </p>
                           )}
                         </div>
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent max-sm:hidden text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                           <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                         </span>
                       </div>

@@ -18,7 +18,7 @@ export function FeaturedProductsSection({ featuredItems }: { featuredItems: Item
   if (featuredItems.length === 0) return null;
 
   return (
-    <section className="py-16 md:py-20">
+    <section className="py-12 md:py-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader
           align="center"
@@ -28,7 +28,7 @@ export function FeaturedProductsSection({ featuredItems }: { featuredItems: Item
           description={t.home.featured.description}
           className="mx-auto mb-4 max-w-2xl"
         />
-        <ProductGrid items={featuredItems.slice(0, 8)} />
+        <ProductGrid items={featuredItems.slice(0, 8)} columns="dense" />
         <div className="pt-10 text-center">
           <Button size="lg" variant="outline" asChild>
             <Link href="/items">
