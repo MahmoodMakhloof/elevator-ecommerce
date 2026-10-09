@@ -227,9 +227,11 @@ export function ItemDetailClient({
         <span className="hidden min-w-0 truncate text-foreground sm:block">{itemName}</span>
       </nav>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+      {/* grid-cols-1 (minmax(0,1fr)) on phones: an auto column would grow to
+          its widest child and push the page past the screen edge. */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
         {/* Gallery */}
-        <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-24 lg:self-start">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-card">
             {showActiveImage ? (
               <Image
@@ -287,7 +289,7 @@ export function ItemDetailClient({
         </div>
 
         {/* Info */}
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {/* Title block */}
           <div className="space-y-3">
             {(brandLabel || categoryName) && (
@@ -346,7 +348,12 @@ export function ItemDetailClient({
                 </div>
               </div>
               {item.category?.id && (
-                <Button variant="outline" size="lg" className="mt-4 w-full gap-2" asChild>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="mt-4 h-auto min-h-11 w-full gap-2 whitespace-normal py-2.5 text-center"
+                  asChild
+                >
                   <Link href={categoryPath(item.category)}>
                     {isAr ? `تصفّح بدائل في ${categoryName}` : `Browse alternatives in ${categoryName}`}
                     <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
@@ -371,17 +378,17 @@ export function ItemDetailClient({
                   value={quantity}
                   onChange={setQuantity}
                   isAr={isAr}
-                  className="h-12"
+                  className="h-12 shrink-0"
                 />
                 <Button
                   variant="electric"
                   size="xl"
-                  className="flex-1 gap-2"
+                  className="min-w-0 flex-1 gap-2 px-4"
                   onClick={handleAddToCart}
                   disabled={!inStock}
                 >
-                  <ShoppingCart className="h-5 w-5" />
-                  {t.items.addToCart}
+                  <ShoppingCart className="h-5 w-5 shrink-0" />
+                  <span className="truncate">{t.items.addToCart}</span>
                 </Button>
               </div>
             </div>
@@ -458,7 +465,7 @@ export function ItemDetailClient({
       {/* Details — description, plus a specs table only when real specs exist */}
       <section
         className={cn(
-          "mt-14 grid gap-10 border-t border-border pt-10",
+          "mt-14 grid grid-cols-1 gap-10 border-t border-border pt-10",
           specRows.length > 0 && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14"
         )}
       >
@@ -554,7 +561,7 @@ export function ItemDetailClient({
             <Button
               variant="electric"
               size="lg"
-              className="flex-1 gap-2"
+              className="min-w-0 flex-1 gap-2"
               onClick={handleAddToCart}
               disabled={!inStock}
             >

@@ -168,7 +168,7 @@ export function MaintenanceSection() {
           </Button>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {services.map((service) => (
             <ServiceCard key={service.type} service={service} />
           ))}

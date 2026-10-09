@@ -45,7 +45,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
     <div dir="rtl" className="pb-20">
       <GuideJsonLd guide={guide} />
       <header className="border-b border-border bg-ink">
-        <div className="container mx-auto grid max-w-6xl items-center gap-7 px-5 py-8 md:grid-cols-[1fr_230px] md:py-12 lg:px-8">
+        <div className="container mx-auto grid grid-cols-1 max-w-6xl items-center gap-7 px-5 py-8 md:grid-cols-[1fr_230px] md:py-12 lg:px-8">
           <div>
             <nav
               aria-label="مسار التنقل"
@@ -107,7 +107,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
         </div>
       </header>
       <div className="container mx-auto max-w-6xl px-5 pt-8 lg:px-8">
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_290px]">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_290px]">
           <article className="min-w-0 space-y-8">
             <section
               id="for-owner"
@@ -137,7 +137,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
             {guide.symptoms.length > 0 && (
               <section>
                 <h2 className="mb-4 text-xl font-bold">ما الذي قد تلاحظه؟</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {guide.symptoms.map((s) => (
                     <div
                       key={s}

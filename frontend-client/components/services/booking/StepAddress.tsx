@@ -151,7 +151,7 @@ export function StepAddress({
       </div>
 
       {/* Address */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="sectionId">
             {L("المحافظة", "Governorate")}
@@ -263,7 +263,7 @@ export function StepAddress({
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="landmark">{L("علامة مميزة (اختياري)", "Landmark (optional)")}</Label>
           <Input
@@ -294,7 +294,7 @@ export function StepAddress({
       </div>
 
       {/* Contact */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="contactName">
             {L("اسم المسؤول عن التواصل", "Contact name")}
@@ -346,7 +346,7 @@ export function StepAddress({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="altPhone">{L("رقم بديل (اختياري)", "Alternate number (optional)")}</Label>
           <Input
@@ -394,7 +394,7 @@ export function StepAddress({
       </div>
 
       {/* Preferred visit time */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="preferredDate">
             {L("الميعاد المفضّل (اختياري)", "Preferred date (optional)")}

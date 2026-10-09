@@ -107,7 +107,7 @@ export default function ProjectOrdersPage() {
           }
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {orderedProjects.map((project, idx) => (
             <motion.div
               key={project.id}

@@ -698,7 +698,7 @@ function ItemsContent({
         {/* Results */}
         <div className="min-w-0 flex-1">
           {loading ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 9 }).map((_, idx) => (
                 <div
                   key={idx}
@@ -867,7 +867,7 @@ export function CatalogBrowser({
             <Skeleton className="h-16 w-full rounded-lg" />
             <div className="flex flex-col gap-8 lg:flex-row">
               <Skeleton className="hidden h-96 w-64 shrink-0 rounded-lg lg:block" />
-              <div className="grid flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              <div className="grid grid-cols-1 flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Skeleton key={i} className="h-80 rounded-lg" />
                 ))}

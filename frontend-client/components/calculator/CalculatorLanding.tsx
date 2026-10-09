@@ -92,7 +92,7 @@ export function CalculatorLanding({
         <CategoryGuide content={content} url={url} siblingNames={siblingNames} />
         <nav aria-label="حسابات تانية" className="mx-auto mt-10 max-w-3xl">
           <h2 className="mb-3 text-base font-bold">احسب حالات تانية</h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {others.map((o) => (
               <li key={o.href}>
                 <Link href={o.href} className="block rounded-lg border p-3 text-primary hover:bg-muted/50">

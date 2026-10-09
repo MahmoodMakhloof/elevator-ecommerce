@@ -77,7 +77,7 @@ export function CategoriesClient({
 
       {/* Loading */}
       {loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Card key={i} className="overflow-hidden p-0">
               <div className="skeleton aspect-[16/10] w-full rounded-none" />
@@ -116,7 +116,7 @@ export function CategoriesClient({
         />
       ) : (
         /* Grid */
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((category, index) => (
             <motion.div
               key={category.id}

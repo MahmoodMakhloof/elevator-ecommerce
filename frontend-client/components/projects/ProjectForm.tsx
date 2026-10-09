@@ -230,7 +230,7 @@ export function ProjectForm({
                 )}
               />
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label>{L("المباني", "Buildings")}</Label>
                 <Input
@@ -298,7 +298,7 @@ export function ProjectForm({
                 </p>
               </div>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label>{L("الحمولة (كجم)", "Capacity (kg)")}</Label>
                 <Input
@@ -344,7 +344,7 @@ export function ProjectForm({
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label>{L("نوع الباب", "Door type")}</Label>
                 <Select
@@ -419,7 +419,7 @@ export function ProjectForm({
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label>{L("نوع الماكينة", "Machine type")}</Label>
                 <Select
@@ -498,7 +498,7 @@ export function ProjectForm({
               <summary className="cursor-pointer text-sm font-medium text-foreground">
                 {L("مقاسات البئر (اختياري)", "Shaft dimensions (optional)")}
               </summary>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {([
                   ["doorWidthCm", L("عرض الباب (سم)", "Door width (cm)"), 80, 1, 50, 300],
                   ["floorHeightM", L("ارتفاع الدور (م)", "Floor height (m)"), 3, "any", 2, 10],
@@ -579,7 +579,7 @@ export function ProjectForm({
                 {form.name || "—"}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {summary.map((s) => (
                 <div
                   key={s.label}

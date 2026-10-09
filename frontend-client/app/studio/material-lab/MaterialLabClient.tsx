@@ -51,7 +51,7 @@ export default function MaterialLabClient() {
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Material lab</p>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{option.name}</h1>
       </header>
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <figure className="space-y-2">
           <div className="aspect-square overflow-hidden rounded-lg border border-border" style={style} />
           <figcaption className="text-xs text-muted-foreground">Swatch</figcaption>

@@ -85,7 +85,7 @@ export function GuideExplorer() {
           اختر جزءاً لتقرأ وظيفته، أو شغّل النموذج ثلاثي الأبعاد وحرّكه بيدك.
         </p>
       </div>
-      <div className="grid items-center gap-7 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-2">
         <div>
           {enabled ? (
             <Model selected={selected} zone={part.zone} />

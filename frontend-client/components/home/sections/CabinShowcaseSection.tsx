@@ -44,7 +44,7 @@ export function CabinShowcaseSection() {
             className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_70%_50%,rgba(26,143,255,0.22),transparent_70%)] rtl:bg-[radial-gradient(60%_60%_at_30%_50%,rgba(26,143,255,0.22),transparent_70%)]"
           />
 
-          <div className="grid items-center gap-5 p-5 sm:p-8 lg:grid-cols-12 lg:gap-10 lg:p-12">
+          <div className="grid grid-cols-1 items-center gap-5 p-5 sm:p-8 lg:grid-cols-12 lg:gap-10 lg:p-12">
             {/* Copy */}
             <div className="lg:col-span-5">
               <p className="text-sm font-semibold text-[#6FB6FF]">

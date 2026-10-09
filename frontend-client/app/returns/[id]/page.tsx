@@ -133,7 +133,7 @@ export default function ReturnDetailsPage() {
             <Skeleton className="h-6 w-24 rounded-full" />
           </div>
           <Skeleton className="h-28 rounded-md" />
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <Skeleton className="h-44 rounded-md" />
             <Skeleton className="h-44 rounded-md" />
           </div>
@@ -403,7 +403,7 @@ export default function ReturnDetailsPage() {
             <CardTitle>{locale === "ar" ? "معلومات الطلب" : "Order details"}</CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
               <div className="flex items-center justify-between gap-3 bg-card p-4">
                 <dt className="text-sm text-muted-foreground">
                   {locale === "ar" ? "رقم الطلب" : "Order number"}
@@ -458,7 +458,7 @@ export default function ReturnDetailsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {returnRequest.refundedAt ? (
-                <dl className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
                   <div className="flex items-center justify-between gap-3 bg-card p-4">
                     <dt className="text-sm text-muted-foreground">
                       {locale === "ar" ? "المبلغ المسترد" : "Amount refunded"}
@@ -515,7 +515,7 @@ export default function ReturnDetailsPage() {
         )}
 
         {/* Reason & Notes */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row items-center gap-2 space-y-0">
               <FileText className="size-5 text-muted-foreground" />

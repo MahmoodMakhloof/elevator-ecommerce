@@ -94,7 +94,7 @@ export default function CabinOrdersPage() {
           }
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {orders.map((order, idx) => (
             <motion.div
               key={order.id}

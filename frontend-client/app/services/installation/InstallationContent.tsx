@@ -107,7 +107,7 @@ export function InstallationContent() {
         </section>
 
         {/* ── INCLUDES + FEE ─────────────────────────────── */}
-        <section className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-5">
+        <section className="mx-auto grid grid-cols-1 max-w-6xl gap-6 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardContent className="p-6 md:p-8">
               <h2 className="text-lg font-bold text-foreground">{L("المعاينة بتشمل", "The survey covers")}</h2>

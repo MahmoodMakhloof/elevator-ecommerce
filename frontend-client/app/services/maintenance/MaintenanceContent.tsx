@@ -64,7 +64,7 @@ export function MaintenanceContent() {
       <div className="container relative z-10 mx-auto -mt-10 space-y-16 px-4 sm:px-6 lg:px-8">
         {/* ── SERVICE TYPES ──────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <ServiceTypeCard type="REPAIR" />
             <ServiceTypeCard type="MAINTENANCE_CONTRACT" />
             <ServiceTypeCard type="MODERNIZATION" />

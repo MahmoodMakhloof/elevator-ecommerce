@@ -100,7 +100,7 @@ export function CategoryGuide({
       </section>
 
       {(guides.length > 0 || siblings.length > 0) && (
-        <nav aria-label="روابط ذات صلة" className="grid gap-6 sm:grid-cols-2">
+        <nav aria-label="روابط ذات صلة" className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {guides.length > 0 && (
             <div>
               <h2 className="mb-2 text-base font-bold">أدلة الأعطال والصيانة</h2>

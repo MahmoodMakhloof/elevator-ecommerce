@@ -354,7 +354,7 @@ export default function ProjectDetailsPage() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* ── Main column ───────────────────────────────────── */}
           <div className="min-w-0 space-y-8">
             {/* Montra quotation — the customer's single view of pricing. Which

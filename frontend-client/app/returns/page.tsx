@@ -191,7 +191,7 @@ export default function ReturnsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {returns.map((returnRequest, idx) => {
             const displayStatus =
               returnRequest.aggregateStatus || returnRequest.status;
@@ -329,7 +329,7 @@ function ReturnsSkeleton({ headerless }: { headerless?: boolean }) {
           <Skeleton className="h-4 w-80 max-w-full" />
         </div>
       )}
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {Array.from({ length: 3 }).map((_, idx) => (
           <Card key={idx} className="p-5">
             <div className="flex items-start justify-between gap-4">

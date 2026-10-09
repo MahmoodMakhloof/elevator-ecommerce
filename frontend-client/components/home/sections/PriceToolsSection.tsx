@@ -65,7 +65,7 @@ export function PriceToolsSection() {
           className="mx-auto mb-8 max-w-2xl md:mb-10"
         />
 
-        <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
           {tools.map((tool) => {
             const Art = tool.art;
             return (

@@ -86,7 +86,7 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
       <Badge variant="electric">{t.offeredBadge}</Badge>
       <h3 className="mt-3 text-lg font-semibold tracking-tight">{t.offeredTitle}</h3>
 
-      <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+      <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-md border border-border bg-surface p-4">
           <dt className="text-xs uppercase tracking-wide text-muted-foreground">
             {t.priceLabel}

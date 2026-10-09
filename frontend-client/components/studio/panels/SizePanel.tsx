@@ -70,7 +70,7 @@ function SimpleSize() {
             sizeChange(() => applySizePreset(profile.sizePresets[i])),
           )
         }
-        className="grid gap-2">
+        className="grid grid-cols-1 gap-2">
         {profile.sizePresets.map((p, i) => {
           const on = matches(p, dimensions);
           return (

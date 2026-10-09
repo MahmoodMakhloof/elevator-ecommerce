@@ -268,7 +268,7 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
                   </p>
                 </div>
               </header>
-              <ul className="grid md:grid-cols-2">
+              <ul className="grid grid-cols-1 md:grid-cols-2">
                 {list.map((g, i) => (
                   <li
                     key={g.slug}

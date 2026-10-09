@@ -214,7 +214,7 @@ export default function OrdersPage() {
 
       {/* Headline metrics */}
       {ready && (
-        <div className="mb-8 grid gap-4 sm:grid-cols-3">
+        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat
             label={locale === "ar" ? "إجمالي الإنفاق" : "Total spend"}
             value={formatCurrency(metrics.totalSpend)}
@@ -351,7 +351,7 @@ export default function OrdersPage() {
           }
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {filteredOrders.map((order, idx) => {
             const items = getItems(order);
             return (
@@ -421,13 +421,13 @@ function OrdersSkeleton() {
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, idx) => (
           <Skeleton key={idx} className="h-24 rounded-md" />
         ))}
       </div>
       <Skeleton className="h-11 w-full max-w-md rounded-md" />
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {Array.from({ length: 4 }).map((_, idx) => (
           <Skeleton key={idx} className="h-24 rounded-md" />
         ))}

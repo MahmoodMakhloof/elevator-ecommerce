@@ -30,7 +30,7 @@ export function GuideConceptDiagram({ category }: { category: GuideCategory }) {
             ? 'افهم المنظومة قبل فحص الجزء'
             : 'من الملاحظة إلى المتابعة'}
       </figcaption>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {blocks.map(([title, body], i) => {
           const Icon = icons[i]
           return (

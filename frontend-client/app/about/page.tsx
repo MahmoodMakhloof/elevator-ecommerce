@@ -66,7 +66,7 @@ export default function AboutPage() {
       </section>
 
       {/* BUYERS / SUPPLIERS two-up */}
-      <section className="container mx-auto grid gap-6 px-4 py-16 md:grid-cols-2 md:px-6 md:py-20">
+      <section className="container mx-auto grid grid-cols-1 gap-6 px-4 py-16 md:grid-cols-2 md:px-6 md:py-20">
         {[
           { icon: Users, title: t.about.buyers.title, points: [t.about.buyers.point1, t.about.buyers.point2, t.about.buyers.point3] },
           { icon: Factory, title: t.about.suppliers.title, points: [t.about.suppliers.point1, t.about.suppliers.point2, t.about.suppliers.point3] },
@@ -99,7 +99,7 @@ export default function AboutPage() {
           <motion.div {...fadeUp} className="mb-10">
             <SectionHeader align="center" eyebrow={t.about.values.eyebrow} title={t.about.values.title} />
           </motion.div>
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {values.map((v) => {
               const Icon = v.icon;
               return (

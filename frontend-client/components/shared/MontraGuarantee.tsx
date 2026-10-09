@@ -101,7 +101,7 @@ export function MontraGuarantee({ variant = "full", className }: MontraGuarantee
         </div>
 
         {/* Pillars */}
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {items.map((item) => {
             const Icon = item.icon;
             return (

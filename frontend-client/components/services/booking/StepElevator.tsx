@@ -198,7 +198,7 @@ export function StepElevator({
       </div>
 
       {/* Floors / stops */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="floors">
             {L("عدد الأدوار", "Number of floors")}
@@ -280,7 +280,7 @@ export function StepElevator({
 
       {/* Existing brand / door type — replacement/repair/maintenance only */}
       {isReplacement && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="existingBrand">
               {L("ماركة الأسانسير الحالي (اختياري)", "Current elevator brand (optional)")}

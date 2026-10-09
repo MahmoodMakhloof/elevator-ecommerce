@@ -102,7 +102,7 @@ export default function SupportPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: "easeOut" }}
-            className="mb-8 grid gap-4 sm:grid-cols-3"
+            className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3"
           >
             <Stat
               label={L("إجمالي التذاكر", "Total tickets")}
@@ -124,7 +124,7 @@ export default function SupportPage() {
 
         {/* Content */}
         {loading ? (
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {[1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-28 rounded-md" />
             ))}
@@ -156,7 +156,7 @@ export default function SupportPage() {
             }
           />
         ) : (
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {tickets.map((ticket, i) => {
               const cfg = statusConfig[ticket.status];
               const StatusIcon = cfg.icon;

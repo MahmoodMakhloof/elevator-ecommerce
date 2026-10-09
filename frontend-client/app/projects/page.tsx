@@ -165,7 +165,7 @@ export default function ProjectsPage() {
 
         {/* Grid */}
         {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, idx) => (
               <Card key={idx} className="overflow-hidden">
                 <div className="flex justify-between border-b border-border px-5 py-3">
@@ -212,7 +212,7 @@ export default function ProjectsPage() {
             description={copy.noMatchesHint}
           />
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((project, i) => (
               <motion.div
                 key={project.id}

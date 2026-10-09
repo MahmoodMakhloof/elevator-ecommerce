@@ -96,7 +96,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/40 to-transparent" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-6 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-8 lg:py-16">
+        <div className="grid grid-cols-1 gap-6 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-8 lg:py-16">
           {/* brand */}
           <div className="space-y-3 sm:col-span-2 lg:col-span-2 lg:space-y-4">
             <MontraLogo size="md" />

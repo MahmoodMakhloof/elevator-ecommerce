@@ -9,7 +9,7 @@ export function ListPageSkeleton({ rows = 3 }: { rows?: number }) {
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {Array.from({ length: rows }).map((_, idx) => (
           <Skeleton key={idx} className="h-24 rounded-md" />
         ))}

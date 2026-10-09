@@ -58,7 +58,7 @@ function PlanThumb({ design }: { design: CabinDesign }) {
 
 function GridSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: 3 }, (_, i) => (
         <Skeleton key={i} className="h-80 rounded-lg" />
       ))}
@@ -243,7 +243,7 @@ export default function DesignsClient() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {designs.map((design, idx) => {
             const type = ELEVATOR_TYPES.find((x) => x.id === (design.elevatorType ?? "PASSENGER")) ?? ELEVATOR_TYPES[0];
             const TypeIcon = type.icon;

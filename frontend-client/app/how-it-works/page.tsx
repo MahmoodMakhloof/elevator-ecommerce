@@ -364,7 +364,7 @@ export default function HowItWorksPage() {
 
         {/* --- SEO 1: Shopping detail --- */}
         <section>
-          <motion.div {...fadeUp} className="grid items-start gap-10 md:grid-cols-2">
+          <motion.div {...fadeUp} className="grid grid-cols-1 items-start gap-10 md:grid-cols-2">
             <div className="space-y-6">
               <div className="space-y-3">
                 <Badge variant="outline">
@@ -383,7 +383,7 @@ export default function HowItWorksPage() {
                   "Browse a comprehensive catalog of thousands of elevator and lift spare parts from sources Montra approves. Search for parts by name or code, see the final price, and order directly with one click."
                 )}
               </p>
-              <div className="grid gap-4 pt-2">
+              <div className="grid grid-cols-1 gap-4 pt-2">
                 {[
                   {
                     title: L("محركات الجر والرفع", "Traction & Hoisting Motors"),
@@ -485,7 +485,7 @@ export default function HowItWorksPage() {
 
         {/* --- SEO 2: Auto BOM detail --- */}
         <section>
-          <motion.div {...fadeUp} className="grid items-center gap-10 md:grid-cols-2">
+          <motion.div {...fadeUp} className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
             <Card className={isRTL ? "md:order-2" : "md:order-1"}>
               <CardContent className="space-y-4 p-6 sm:p-8">
                 <div className="flex items-center gap-3">
@@ -547,7 +547,7 @@ export default function HowItWorksPage() {
                 <h4 className="font-semibold">
                   {L("أنواع المشاريع المدعومة:", "Supported Project Types:")}
                 </h4>
-                <div className="grid gap-3">
+                <div className="grid grid-cols-1 gap-3">
                   {[
                     { icon: Users, text: L("أسانسير ركاب (Passenger Elevator)", "Passenger Elevator") },
                     { icon: Package, text: L("مصعد بضائع (Freight Lift)", "Freight Lift") },
@@ -583,7 +583,7 @@ export default function HowItWorksPage() {
             <FlowDiagram steps={cabinSteps} isRTL={isRTL} />
           </motion.div>
 
-          <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
             <motion.div {...fadeUp} className="space-y-6">
               <h3 className="text-xl font-semibold leading-tight tracking-tight md:text-2xl">
                 {L(
@@ -770,7 +770,7 @@ export default function HowItWorksPage() {
               "Interactive design tool that lets you choose all elevator cabin components - from wall materials and flooring to lighting and control buttons. Get instant cost estimates and detailed material lists."
             )}
           />
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {[
               {
                 icon: Settings,
@@ -855,7 +855,7 @@ export default function HowItWorksPage() {
               "Discover why thousands choose us for spare parts sourcing"
             )}
           />
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
             {benefits.map((benefit, index) => (
               <motion.div
                 key={index}
@@ -893,7 +893,7 @@ export default function HowItWorksPage() {
               "Montra brings you parts and service from a vetted network, for the best elevator maintenance and installation service in Egypt. Guaranteed quality, competitive prices, and excellent customer service."
             )}
           />
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <motion.div {...fadeUp}>
               <Card className="h-full">
                 <CardContent className="space-y-4 p-6 sm:p-8">
@@ -968,7 +968,7 @@ export default function HowItWorksPage() {
             title={t.howItWorks.faqTitle}
             description={t.howItWorks.faqDescription}
           />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {[
               t.howItWorks.faq1,
               t.howItWorks.faq2,

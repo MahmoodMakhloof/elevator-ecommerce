@@ -242,7 +242,7 @@ export default function CreateReturnPage() {
         <div className="space-y-6">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-9 w-64" />
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
             <div className="space-y-6">
               <Skeleton className="h-40 rounded-md" />
               <Skeleton className="h-96 rounded-md" />
@@ -324,7 +324,7 @@ export default function CreateReturnPage() {
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
           {/* Left: kind + items + reason */}
           <div className="space-y-6">
             {/* Step 1 — What do you want? */}
@@ -343,7 +343,7 @@ export default function CreateReturnPage() {
                   )}
                 </p>
               </CardHeader>
-              <CardContent className="grid gap-3 sm:grid-cols-2">
+              <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <KindOption
                   selected={returnKind === "REFUND_ONLY"}
                   onSelect={() => setReturnKind("REFUND_ONLY")}
@@ -758,7 +758,7 @@ function ReplacementPicker({
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {L("الصنف البديل", "Replacement item")} <span className="text-destructive">*</span>
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           type="button"
           onClick={() => onChange({ replacementMode: "same", exchangeItemId: sameItemId, exchangeItemName: sameItemLabel })}

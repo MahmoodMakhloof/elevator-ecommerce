@@ -112,7 +112,7 @@ export default function ServiceRequestsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {requests.map((request, idx) => {
             const typeMeta = SERVICE_TYPE_META[request.type];
             const statusMeta = STATUS_META[request.status];
@@ -183,7 +183,7 @@ function RequestsSkeleton() {
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {Array.from({ length: 4 }).map((_, idx) => (
           <Skeleton key={idx} className="h-24 rounded-md" />
         ))}

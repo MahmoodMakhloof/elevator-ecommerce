@@ -165,7 +165,7 @@ export function WarrantyContent() {
               )}
             />
           </motion.div>
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {covered.map((item, idx) => (
               <motion.div
                 key={idx}
@@ -254,7 +254,7 @@ export function WarrantyContent() {
               )}
             />
           </motion.div>
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {steps.map((step, idx) => (
               <motion.div
                 key={idx}

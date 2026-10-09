@@ -116,7 +116,7 @@ export default function OrderDetailsPage() {
             <Skeleton className="h-4 w-40" />
           </div>
           <Skeleton className="h-28 rounded-md" />
-          <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
             <div className="space-y-6">
               <Skeleton className="h-72 rounded-md" />
               <Skeleton className="h-72 rounded-md" />
@@ -480,7 +480,7 @@ export default function OrderDetailsPage() {
           {/* Bank-transfer receipt: where to send the money and how to upload proof */}
           <OrderPaymentReceiptCard order={order} onDone={loadOrder} />
 
-          <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
             {/* min-w-0 so the 1fr track can shrink on narrow screens */}
             <div className="min-w-0 space-y-6">
               {/* Items */}

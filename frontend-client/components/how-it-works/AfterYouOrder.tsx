@@ -92,7 +92,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
 
       {/* Payment methods */}
       <motion.div {...fadeUp} className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {payments.map((p, i) => (
             <Card key={i} className="hover-lift h-full">
               <CardContent className="flex items-start gap-4 p-5">

@@ -87,7 +87,7 @@ export function ServicesContent() {
       <div className="container relative z-10 mx-auto -mt-12 space-y-16 px-4 sm:px-6 lg:px-8">
         {/* ── THREE PILLARS ──────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {PILLARS.map((pillar) => {
               const Icon = pillar.icon;
               return (

@@ -33,7 +33,7 @@ export function VisitCard({ request }: { request: ServiceRequest }) {
         </div>
 
         {(request.engineerName || request.engineerPhone) && (
-          <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2">
             {request.engineerName && (
               <div className="flex items-center gap-2 text-sm">
                 <User className="size-4 shrink-0 text-muted-foreground" />

@@ -71,7 +71,7 @@ export function GuidancePanel({
 
       {mounted && open && (
         <div className="border-t border-info/20 px-4 pb-4 pt-3">
-          <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {steps.map((step, i) => (
               <li key={i} className="flex items-start gap-2.5 text-sm text-foreground/85">
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-info/15 text-[11px] font-bold text-info">

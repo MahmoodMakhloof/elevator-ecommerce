@@ -93,7 +93,7 @@ export function RewardsContent() {
           </p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {tiers.map((cfg, i) => {
             const style = LOYALTY_TIER_STYLE[cfg.tier];
             const Icon = style.icon;

@@ -75,7 +75,7 @@ export default async function CompletedProjectPage({ params }: { params: Promise
           <ProjectFacts project={p} />
         </div>
         <p className="mt-6 whitespace-pre-line text-base leading-8 text-foreground">{p.description}</p>
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+        <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {p.images.map((src, i) => (
             <li key={src + i} className="overflow-hidden rounded-2xl border border-border bg-muted">
               <a href={src} target="_blank" rel="noopener noreferrer">

@@ -67,7 +67,7 @@ export function CabinDesignSummary({ data }: { data: CabinSummaryData }) {
   };
 
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-lg border border-border p-2">
           <p className="mb-1 text-center text-[11px] font-medium text-muted-foreground">

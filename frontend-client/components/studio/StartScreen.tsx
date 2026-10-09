@@ -168,7 +168,7 @@ function TypeCards({ onPick }: { onPick: (type: ElevatorType) => void }) {
   const profiles = useCabinDesignStore((s) => s.profiles) ?? FALLBACK_PROFILES;
 
   return (
-    <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:mt-8 lg:grid-cols-4">
+    <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:mt-8 lg:grid-cols-4">
       {ELEVATOR_TYPES.map(({ id, icon: Icon, label }) => {
         const profile = profiles.find((p) => p.code === id);
         const d = profile?.defaults;

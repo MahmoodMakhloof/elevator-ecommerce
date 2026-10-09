@@ -112,7 +112,7 @@ export default async function BlogHubPage({
             </div>
           )}
 
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {gridPosts.map((post) => (
               <BlogCard key={post.id} post={post} locale={locale} />
             ))}

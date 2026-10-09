@@ -230,7 +230,7 @@ export default function CheckoutPage() {
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-4 w-72" />
         </div>
-        <div className="mt-8 grid gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
           <div className="space-y-6">
             <Skeleton className="h-[640px] w-full rounded-md" />
           </div>
@@ -415,7 +415,7 @@ export default function CheckoutPage() {
       />
 
       <form onSubmit={handleSubmit} className="mt-8">
-        <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8 xl:grid-cols-[1fr_380px]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8 xl:grid-cols-[1fr_380px]">
           {/* Left column — one surface, three steps */}
           <Card className="min-w-0">
             <CardContent className="divide-y divide-border p-0">
@@ -425,7 +425,7 @@ export default function CheckoutPage() {
                   1,
                   locale === "ar" ? "بيانات التواصل" : "Contact details"
                 )}
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="fullName">
                       {locale === "ar" ? "الاسم الكامل" : "Full name"}
@@ -522,7 +522,7 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
-                <div className="grid gap-4 md:grid-cols-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-6">
                   <div className="space-y-1.5 md:col-span-6">
                     <Label htmlFor="street">
                       {locale === "ar" ? "الشارع / العنوان" : "Street address"}

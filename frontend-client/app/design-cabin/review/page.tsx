@@ -397,7 +397,7 @@ function DesignFacts({
       <CardContent className="p-5">
         <p className="text-xs font-medium text-muted-foreground">{L("اسم التصميم", "Design name")}</p>
         <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-foreground">{name}</h2>
-        <dl className="mt-4 grid gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map((f) => (
             <div key={f.label}>
               <dt className="text-xs text-muted-foreground">{f.label}</dt>

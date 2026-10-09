@@ -302,7 +302,7 @@ function ServiceRequestDetailContent() {
                 <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {ar ? "الأسانسير" : "Elevator"}
                 </h3>
-                <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                   <InfoRow
                     label={ar ? "نوع المبنى" : "Building type"}
                     value={buildingTypeLabel ? (ar ? buildingTypeLabel.ar : buildingTypeLabel.en) : request.buildingType}
@@ -356,7 +356,7 @@ function ServiceRequestDetailContent() {
                 <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {ar ? "بيانات التواصل" : "Contact"}
                 </h3>
-                <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                   <InfoRow label={ar ? "الاسم" : "Name"} value={request.contactName} />
                   <InfoRow label={ar ? "الهاتف" : "Phone"} value={request.contactPhone} dir="ltr" />
                   {request.altPhone && (

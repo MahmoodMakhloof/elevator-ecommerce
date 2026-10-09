@@ -85,7 +85,7 @@ export default function GuidesHubPage() {
                 'radial-gradient(ellipse at 30% 50%, black 30%, transparent 75%)',
             }}
           />
-          <div className="container relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-8 lg:py-20">
+          <div className="container relative mx-auto grid grid-cols-1 max-w-7xl items-center gap-12 px-5 py-12 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-8 lg:py-20">
             <div>
               <nav
                 aria-label="مسار التنقل"
@@ -169,7 +169,7 @@ export default function GuidesHubPage() {
             <p className="mt-2 max-w-2xl leading-7 text-muted-foreground">
               ثلاثة أدلة بالترتيب، كل واحد يمهّد للي بعده.
             </p>
-            <div className="mt-6 grid gap-5 md:grid-cols-2">
+            <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
               {PATHS.map((path) => {
                 const Icon = path.icon
                 return (
