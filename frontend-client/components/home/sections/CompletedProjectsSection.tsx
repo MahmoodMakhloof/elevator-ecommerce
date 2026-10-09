@@ -21,7 +21,7 @@ export function CompletedProjectsSection({ projects }: { projects: CompletedProj
   if (projects.length === 0) return null;
 
   return (
-    <section aria-labelledby="our-work-title" className="py-12 md:py-20">
+    <section className="py-12 md:py-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader
           align="center"
@@ -31,9 +31,6 @@ export function CompletedProjectsSection({ projects }: { projects: CompletedProj
           description={L("أسانسيرات شغّالة فعلاً في مصر، مش صور كتالوج.", "Elevators running in Egypt today, not catalogue shots.")}
           className="mx-auto mb-8 max-w-2xl md:mb-10"
         />
-        <h2 id="our-work-title" className="sr-only">
-          {L("مشاريع نفّذناها", "Projects we delivered")}
-        </h2>
 
         <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 scrollbar-hide sm:mx-0 sm:px-0 lg:grid lg:grid-cols-3 lg:overflow-visible">
           {projects.map((project) => (

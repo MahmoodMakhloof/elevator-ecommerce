@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absoluteUploadUrl, buildHomeStats, showcaseProjects, topBrands } from "./home-data";
+import { absoluteUploadUrl, buildHomeStats, publicApiBase, showcaseProjects, topBrands } from "./home-data";
 
 describe("buildHomeStats", () => {
   it("omits failed numbers instead of showing zero", () => {
@@ -38,6 +38,16 @@ describe("topBrands", () => {
     const b = { id: "x", name: "x", slug: "x", productCount: 3, logo: "/uploads/brands/x.png" };
     const [out] = topBrands([b] as never, 12, "https://api.montralift.com/api/v1");
     expect(out.logo).toBe("https://api.montralift.com/uploads/brands/x.png");
+  });
+});
+
+describe("publicApiBase", () => {
+  it("prefers the public URL over the internal Docker one", () => {
+    expect(publicApiBase({ NEXT_PUBLIC_API_URL: "https://api.montralift.com/api/v1", API_URL: "http://backend:4422/api/v1" })).toBe(
+      "https://api.montralift.com/api/v1",
+    );
+    expect(publicApiBase({ API_URL: "http://localhost:4422/api/v1" })).toBe("http://localhost:4422/api/v1");
+    expect(publicApiBase({})).toBeUndefined();
   });
 });
 

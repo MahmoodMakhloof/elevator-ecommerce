@@ -27,6 +27,20 @@ import { cn } from "@/lib/utils";
  * single-banner form came back on 2026-10-09. The trust row and popular
  * searches live in `TrustStrip` directly under the hero.
  */
+/**
+ * Only images on the API host go through the optimiser (the only remote
+ * host in next.config.ts remotePatterns). Anything else is served as-is
+ * rather than failing with a 400 from /_next/image.
+ */
+const API_ORIGIN = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_API_URL ?? "").origin;
+  } catch {
+    return null;
+  }
+})();
+const canOptimize = (src: string) => !!API_ORIGIN && src.startsWith(`${API_ORIGIN}/uploads/`);
+
 export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -64,7 +78,15 @@ export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
     >
       {image ? (
         <div className="absolute inset-0">
-          <Image src={image} alt="" fill priority sizes="100vw" className="object-cover" />
+          <Image
+            src={image}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            unoptimized={!canOptimize(image)}
+            className="object-cover"
+          />
           <div className="absolute inset-0 bg-scrim/70" />
           <div className="absolute inset-0 bg-gradient-to-t from-scrim/90 via-scrim/30 to-scrim/50" />
         </div>

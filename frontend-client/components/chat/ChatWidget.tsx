@@ -34,7 +34,10 @@ export function ChatWidget() {
   // a window event; a click before this widget mounted is picked up here.
   useEffect(() => {
     if (takePendingOpen()) setOpen(true);
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      takePendingOpen(); // clear the flag so a later remount does not reopen on its own
+      setOpen(true);
+    };
     window.addEventListener(OPEN_CHAT_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
   }, []);

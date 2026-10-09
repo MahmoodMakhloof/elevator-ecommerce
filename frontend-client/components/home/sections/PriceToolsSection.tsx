@@ -50,7 +50,6 @@ export function PriceToolsSection() {
 
   return (
     <section
-      aria-labelledby="price-tools-title"
       className="border-y border-border bg-surface py-12 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -65,9 +64,6 @@ export function PriceToolsSection() {
           )}
           className="mx-auto mb-8 max-w-2xl md:mb-10"
         />
-        <h2 id="price-tools-title" className="sr-only">
-          {L("اعرف سعر أسانسيرك", "Know your elevator price")}
-        </h2>
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-6">
           {tools.map((tool) => {

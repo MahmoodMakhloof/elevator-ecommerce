@@ -38,6 +38,15 @@ export function buildHomeStats(input: {
 }
 
 /**
+ * The API base the *browser* can reach. Inside Docker the server-side
+ * `API_URL` is the internal `http://backend:4422/...`, which must never end
+ * up in HTML, so the public URL wins whenever it is set.
+ */
+export function publicApiBase(env: { NEXT_PUBLIC_API_URL?: string; API_URL?: string }): string | undefined {
+  return env.NEXT_PUBLIC_API_URL?.trim() || env.API_URL?.trim() || undefined;
+}
+
+/**
  * Brand logos come back from `/brands/public` as paths relative to the API
  * host (`/uploads/...`), unlike product and category images, which are
  * absolute. `apiBase` is the API URL (".../api/v1"); its origin is prefixed.

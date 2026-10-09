@@ -3,7 +3,7 @@ import { HomeContent } from "@/components/home/HomeContent";
 import { HelpSection } from "@/components/home/sections/HelpSection";
 import { fetchFromApi } from "@/lib/api/server";
 import { pickHeroBanner } from "@/lib/home/hero-banner";
-import { buildHomeStats, showcaseProjects, topBrands } from "@/lib/home/home-data";
+import { absoluteUploadUrl, buildHomeStats, publicApiBase, showcaseProjects, topBrands } from "@/lib/home/home-data";
 import { fetchBrands, fetchCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
@@ -66,13 +66,20 @@ async function getData() {
       fetchCompletedProjects(),
     ]);
 
+  const apiBase = publicApiBase({
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    API_URL: process.env.API_URL,
+  });
+  const banner = pickHeroBanner(bannersResponse);
+
   return {
-    // One banner, no slider: the first active one feeds the hero.
-    banner: pickHeroBanner(bannersResponse),
+    // One banner, no slider: the first active one feeds the hero. Its image
+    // may be stored as a relative upload path; the browser needs it absolute.
+    banner: banner ? { ...banner, image: absoluteUploadUrl(banner.image, apiBase) } : null,
     featuredItems: featuredItemsResponse.items ?? [],
     categories,
     stats: buildHomeStats({ itemsTotal: itemsTotalResponse.total, categories, brands: allBrands }),
-    brands: topBrands(allBrands, 12, process.env.API_URL || process.env.NEXT_PUBLIC_API_URL),
+    brands: topBrands(allBrands, 12, apiBase),
     projects: showcaseProjects(allProjects),
   };
 }
