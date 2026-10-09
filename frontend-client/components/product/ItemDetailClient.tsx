@@ -204,9 +204,9 @@ export function ItemDetailClient({
       {/* Breadcrumb */}
       <nav
         aria-label={isAr ? "مسار التصفح" : "Breadcrumb"}
-        className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground lg:mb-8"
+        className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground lg:mb-8"
       >
-        <Link href="/items" className="transition-colors hover:text-foreground">
+        <Link href="/items" className="shrink-0 transition-colors hover:text-foreground">
           {t.items.title}
         </Link>
         {categoryName && item.category && (
@@ -214,14 +214,16 @@ export function ItemDetailClient({
             <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
             <Link
               href={categoryPath(item.category)}
-              className="hidden transition-colors hover:text-foreground sm:inline"
+              className="max-w-[45%] shrink-0 truncate font-medium text-foreground/80 transition-colors hover:text-foreground sm:max-w-none"
             >
               {categoryName}
             </Link>
           </>
         )}
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
-        <span className="line-clamp-1 text-foreground">{itemName}</span>
+        {/* Phones show the trail up to the category; the product name is the
+            <h1> right below, so repeating it here only crowds the row. */}
+        <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 rtl:rotate-180 sm:block" />
+        <span className="hidden min-w-0 truncate text-foreground sm:block">{itemName}</span>
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">

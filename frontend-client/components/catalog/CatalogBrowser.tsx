@@ -233,9 +233,14 @@ function ItemsContent({
   const priceDirty =
     priceRange != null &&
     (priceRange[0] !== priceBounds[0] || priceRange[1] !== priceBounds[1]);
+  // On a category page the page's own category is the scope, not a filter
+  // the visitor chose: no chip, no badge, and "clear" keeps it.
+  const categoryFiltered = Boolean(
+    filters.categoryId && filters.categoryId !== lockedCategoryId,
+  );
   const hasActiveFilters = Boolean(
     filters.search ||
-      filters.categoryId ||
+      categoryFiltered ||
       inStockOnly ||
       selectedBrand ||
       priceDirty
@@ -252,7 +257,11 @@ function ItemsContent({
   }, [categories, filters.categoryId]);
 
   const resetAll = () => {
-    setFilters(DEFAULT_FILTERS);
+    setFilters(
+      lockedCategoryId
+        ? { ...DEFAULT_FILTERS, categoryId: lockedCategoryId }
+        : DEFAULT_FILTERS,
+    );
     setInStockOnly(false);
     setSelectedBrand("");
     setPriceRange(null);
@@ -453,13 +462,14 @@ function ItemsContent({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        {/* On a category page the page itself owns the <h1>; a second one here
-            would compete with the category keyword. */}
+        {/* On a category page the page itself owns the <h1> and already names
+            what is listed, so a second "Products" heading only takes room:
+            keep it for screen readers, show just the count. */}
         {lockedCategoryId ? (
-          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">{t.items.title}</h2>
+          <h2 className="sr-only">{t.items.title}</h2>
         ) : (
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{t.items.title}</h1>
         )}
@@ -491,9 +501,11 @@ function ItemsContent({
       </div>
 
       {/* Top toolbar: search + sort + view toggle */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center">
+      {/* Phones: search on one row, filters + sort side by side under it, no
+          card around them. Desktop: one carded row. */}
+      <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center lg:gap-3 lg:rounded-lg lg:border lg:border-border lg:bg-card lg:p-4 lg:shadow-sm">
         {/* Search */}
-        <div className="relative flex-1">
+        <div className="relative col-span-2 flex-1">
           <Search className="absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground start-3" />
           <Input
             placeholder={t.items.searchPlaceholder}
@@ -518,14 +530,14 @@ function ItemsContent({
         {/* Mobile filter trigger */}
         <Button
           variant="outline"
-          className="gap-2 lg:hidden"
+          className="h-11 gap-2 lg:hidden"
           onClick={() => setMobileFiltersOpen((v) => !v)}
         >
           <Filter className="h-4 w-4" />
           {t.items.filters}
           {hasActiveFilters && (
             <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
-              {[filters.categoryId, inStockOnly, selectedBrand, priceDirty].filter(Boolean).length}
+              {[categoryFiltered, inStockOnly, selectedBrand, priceDirty].filter(Boolean).length}
             </span>
           )}
         </Button>
@@ -550,7 +562,7 @@ function ItemsContent({
         </Select>
 
         {/* View toggle */}
-        <div className="hidden items-center gap-1 rounded-md border border-border bg-surface p-1 sm:flex">
+        <div className="hidden items-center gap-1 rounded-md border border-border bg-surface p-1 lg:flex">
           <button
             type="button"
             onClick={() => setView("grid")}
@@ -604,7 +616,7 @@ function ItemsContent({
             </button>
           )}
 
-          {filters.categoryId && activeCategory && (
+          {categoryFiltered && activeCategory && (
             <button
               type="button"
               onClick={() => setFilters((prev) => ({ ...prev, categoryId: "" }))}

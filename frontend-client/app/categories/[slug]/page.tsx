@@ -126,21 +126,24 @@ export default async function CategoryPage({
       <CatalogJsonLd items={gridItems} url={canonical} name={name} description={lead} />
       <BreadcrumbJsonLd trail={trail} />
 
-      <nav aria-label="مسار التصفح" className="mb-4 text-sm text-muted-foreground">
+      <nav aria-label="مسار التصفح" className="mb-2 text-xs text-muted-foreground md:mb-4 md:text-sm">
         {trail.slice(0, -1).map((t) => (
           <span key={t.url}>
             <Link href={t.url.replace(SITE_URL, "") || "/"} className="inline-block py-1 hover:underline">
               {t.name}
             </Link>
-            <span className="mx-2">/</span>
+            <span className="mx-1.5 md:mx-2">/</span>
           </span>
         ))}
         <span className="text-foreground">{name}</span>
       </nav>
 
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{content?.h1Ar ?? name}</h1>
-        <p className="mt-3 max-w-3xl text-muted-foreground">{lead}</p>
+      {/* Compact on phones: the products should start on the first screen. */}
+      <header className="mb-4 md:mb-8">
+        <h1 className="text-2xl font-bold tracking-tight md:text-4xl">{content?.h1Ar ?? name}</h1>
+        <p className="mt-1.5 line-clamp-2 max-w-3xl text-sm text-muted-foreground md:mt-3 md:line-clamp-none md:text-base">
+          {lead}
+        </p>
       </header>
 
       {/* Phones: products first, the price snapshot after them (it is a long

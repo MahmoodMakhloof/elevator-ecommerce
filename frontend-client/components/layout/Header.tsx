@@ -53,8 +53,8 @@ import { UtilityBar } from "./UtilityBar";
  *
  * The main bar and the navigation row are one sticky block; its height is
  * published as `--header-h` in globals.css for anything else that sticks
- * under it. On phones the bar is logo + menu + search + cart + account, and
- * the search opens as a sheet under the bar.
+ * under it. On phones the bar is menu + search · centred logo · cart +
+ * account, and the search opens as a sheet under the bar.
  */
 export function Header() {
   const pathname = usePathname();
@@ -292,34 +292,22 @@ export function Header() {
       >
         {/* main bar */}
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center gap-2 md:gap-4 lg:h-16 lg:gap-6">
-            <button
-              type="button"
-              ref={menuButtonRef}
-              aria-label={ar ? "القائمة" : "Menu"}
-              aria-expanded={mobileOpen}
-              aria-haspopup="dialog"
-              onClick={() => setMobileOpen(true)}
-              className={cn(iconBtn, "-ms-2 lg:hidden")}
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+          {/* Phones: menu + search · logo centred · cart + account.
+              Tablets and up: one flex row with the search box inline. */}
+          <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 md:flex md:gap-4 lg:h-16 lg:gap-6">
+            <div className="flex items-center gap-0.5 md:contents">
+              <button
+                type="button"
+                ref={menuButtonRef}
+                aria-label={ar ? "القائمة" : "Menu"}
+                aria-expanded={mobileOpen}
+                aria-haspopup="dialog"
+                onClick={() => setMobileOpen(true)}
+                className={cn(iconBtn, "-ms-2 lg:hidden")}
+              >
+                <Menu className="h-5 w-5" />
+              </button>
 
-            <Link
-              href="/"
-              aria-label="Montra"
-              className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              <MontraLogo size="sm" className="lg:hidden" />
-              <MontraLogo size="md" className="hidden lg:inline-flex" />
-            </Link>
-
-            <HeaderSearch
-              ref={desktopSearchRef}
-              className="mx-auto hidden max-w-2xl flex-1 md:flex"
-            />
-
-            <div className="ms-auto flex items-center gap-0.5 sm:gap-1 lg:ms-0">
               <button
                 type="button"
                 ref={searchButtonRef}
@@ -330,7 +318,23 @@ export function Header() {
               >
                 {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
               </button>
+            </div>
 
+            <Link
+              href="/"
+              aria-label="Montra"
+              className="shrink-0 justify-self-center rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <MontraLogo size="sm" className="lg:hidden" />
+              <MontraLogo size="md" className="hidden lg:inline-flex" />
+            </Link>
+
+            <HeaderSearch
+              ref={desktopSearchRef}
+              className="mx-auto hidden max-w-2xl flex-1 md:flex"
+            />
+
+            <div className="flex items-center justify-self-end gap-0.5 sm:gap-1 md:ms-auto lg:ms-0">
               <Link
                 href="/favorites"
                 aria-label={t.nav.favorites}

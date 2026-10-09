@@ -11,7 +11,7 @@ import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
 import { productPath } from "@/lib/seo/site";
-import { formatCurrency, truncate, cn, isUnpriced } from "@/lib/utils";
+import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
@@ -71,7 +71,6 @@ export function ProductCard({
 
   // Get localized item name and description
   const itemName = locale === 'ar' ? (item.nameAr || item.name) : item.name;
-  const itemDescription = locale === 'ar' ? (item.descriptionAr || item.description) : item.description;
   const categoryName = locale === 'ar' ? (item.category.nameAr || item.category.name) : item.category.name;
 
   return (
@@ -152,17 +151,12 @@ export function ProductCard({
           </Badge>
         )}
 
-        <div className="flex-1 space-y-1.5">
+        <div className="flex-1">
           <Link href={productPath(item)}>
             <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
               {itemName}
             </h3>
           </Link>
-          {itemDescription && (
-            <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-              {truncate(itemDescription, 80)}
-            </p>
-          )}
         </div>
 
         {/* Price + Add */}
