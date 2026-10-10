@@ -131,8 +131,8 @@ The older reports in this folder (`00`–`12`, `PRE-PRODUCTION-AUDIT-2026-09-19.
 2. **Auto-confirming deliveries after 48 h** (follow-up #5): this can mark cash-on-delivery orders paid without the cash being confirmed.
 3. **Exchange returns:** stock, price difference, and lines without a replacement (follow-up #6).
 4. **Legacy manual-assign endpoint:** remove it, or restrict it (follow-up #7).
-6. **Guest cart:** should a guest's cart be kept across page loads and login? Today it is cleared (see Browser tests).
 5. Optional: **bind receipt confirmation to the receipt the admin reviewed** (follow-up #10).
+6. **Guest cart:** should a guest's cart be kept across page loads and login? Today it is cleared (see Browser tests).
 
 ## Verification results
 
