@@ -1,5 +1,5 @@
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
-import { WhatsAppInboundService, WA_INBOUND_MAX_CHARS } from './whatsapp-inbound.service';
+import { INBOUND_MAX_ATTEMPTS, WhatsAppInboundService, WA_INBOUND_MAX_CHARS } from './whatsapp-inbound.service';
 import { readWhatsAppEnv } from './whatsapp.env';
 import { FakeWhatsAppProvider } from './testing/fake-provider';
 import { WA_TEXT } from './texts';
@@ -16,7 +16,9 @@ describe('WhatsAppInboundService', () => {
   let bot: { reply: jest.Mock };
   let outbox: { enqueue: jest.Mock };
   let inbox: { handoff: jest.Mock; notifyAdmin: jest.Mock };
+  let events: ReturnType<typeof fakeInboundEvents>;
   let service: WhatsAppInboundService;
+  const cronLock = { withLock: jest.fn((_n: string, _t: number, fn: () => Promise<unknown>) => fn()) };
   const env = { ...readWhatsAppEnv({}), enabled: true };
 
   const conversation = (over: Record<string, unknown> = {}) => ({
@@ -52,6 +54,7 @@ describe('WhatsAppInboundService', () => {
       bot as any,
       outbox as any,
       inbox as any,
+      cronLock as any,
       e,
     );
 
@@ -71,6 +74,8 @@ describe('WhatsAppInboundService', () => {
     prisma.whatsAppConversation.findUnique.mockResolvedValue(conversation());
     prisma.whatsAppConversation.upsert.mockResolvedValue(conversation());
     prisma.whatsAppConversation.update.mockImplementation(async ({ data }: any) => ({ ...conversation(), ...data }));
+    events = fakeInboundEvents();
+    (prisma as any).whatsAppInboundEvent = events.delegate;
     service = build();
   });
 
@@ -302,6 +307,8 @@ describe('WhatsAppInboundService', () => {
   });
 
   describe('webhook dispatch', () => {
+    const message = (over: Record<string, unknown> = {}) => ({ event: 'message', session: 'default', payload: payload(over) });
+
     it('updates the session status on session.status', async () => {
       await service.handleWebhook({ event: 'session.status', session: 'default', payload: { status: 'WORKING' } });
       expect(session.markStatus).toHaveBeenCalledWith('WORKING');
@@ -312,26 +319,177 @@ describe('WhatsAppInboundService', () => {
       expect(session.markStatus).not.toHaveBeenCalled();
     });
 
-    it('processes messages of the same chat one after another', async () => {
-      const order: string[] = [];
-      bot.reply.mockImplementation(async () => {
-        order.push('start');
-        await new Promise((r) => setTimeout(r, 5));
-        order.push('end');
-        return 'replied';
+    it('stores the event (a minimal payload, keyed by the WhatsApp id) before resolving', async () => {
+      await service.handleWebhook(message({ _data: { Info: { PushName: 'أحمد' }, mediaBase64: 'x'.repeat(1000) } }));
+      expect(events.rows).toHaveLength(1);
+      expect(events.rows[0]).toMatchObject({
+        providerMessageId: 'false_201111111111@c.us_AAA',
+        chatId: CHAT,
+        status: 'RECEIVED',
+        payload: { id: 'false_201111111111@c.us_AAA', from: CHAT, body: 'عايز موتور', _data: { pushName: 'أحمد' } },
       });
-      await service.handleWebhook({ event: 'message', session: 'default', payload: payload({ id: 'a' }) });
-      await service.handleWebhook({ event: 'message', session: 'default', payload: payload({ id: 'b' }) });
+      expect(JSON.stringify(events.rows[0].payload)).not.toContain('mediaBase64');
       await service.drain();
-      expect(order).toEqual(['start', 'end', 'start', 'end']);
+      expect(events.rows[0]).toMatchObject({ status: 'DONE', outcome: 'bot', attempts: 1 });
     });
 
-    it('never rejects, even when processing blows up', async () => {
-      prisma.whatsAppConversation.upsert.mockRejectedValue(new Error('db down'));
-      await expect(
-        service.handleWebhook({ event: 'message', session: 'default', payload: payload() }),
-      ).resolves.toBeUndefined();
+    it('does not store our own messages or non-personal chats', async () => {
+      await service.handleWebhook(message({ fromMe: true }));
+      await service.handleWebhook(message({ from: '120363000@g.us' }));
+      expect(events.rows).toHaveLength(0);
+    });
+
+    it('a redelivery resolves without storing or processing it again', async () => {
+      await service.handleWebhook(message());
+      await service.drain();
+      await service.handleWebhook(message());
+      await service.drain();
+      expect(events.rows).toHaveLength(1);
+      expect(bot.reply).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects (so the webhook answers 5xx) when the event cannot be stored', async () => {
+      events.delegate.create.mockRejectedValueOnce(new Error('db down'));
+      await expect(service.handleWebhook(message())).rejects.toThrow('db down');
+      await service.drain();
+      expect(prisma.whatsAppConversation.upsert).not.toHaveBeenCalled();
+    });
+
+    it('processes messages of the same chat one after another, in arrival order', async () => {
+      const order: string[] = [];
+      prisma.whatsAppMessage.create.mockImplementation(async ({ data }: any) => {
+        order.push(data.body);
+        return { id: data.body };
+      });
+      bot.reply.mockImplementation(async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        return 'replied';
+      });
+      await service.handleWebhook(message({ id: 'a', body: 'one' }));
+      await service.handleWebhook(message({ id: 'b', body: 'two' }));
+      await service.handleWebhook(message({ id: 'c', body: 'three' }));
+      await service.drain();
+      expect(order).toEqual(['one', 'two', 'three']);
+    });
+
+    it('a processing failure never rejects the webhook; the event stays for a retry', async () => {
+      prisma.whatsAppConversation.upsert.mockRejectedValue(new Error('db blip'));
+      await expect(service.handleWebhook(message())).resolves.toBeUndefined();
       await expect(service.drain()).resolves.toBeUndefined();
+      expect(events.rows[0]).toMatchObject({ status: 'RECEIVED', attempts: 1, lastError: 'db blip' });
+
+      // Not before its backoff, even when the chat's next message arrives…
+      prisma.whatsAppConversation.upsert.mockResolvedValue(conversation());
+      await service.recoverPending(new Date());
+      await service.drain();
+      expect(events.rows[0]).toMatchObject({ status: 'RECEIVED', attempts: 1 });
+      // …then a sweep after retryAfter finishes it.
+      await service.recoverPending(new Date(Date.now() + 31_000));
+      await service.drain();
+      expect(events.rows[0]).toMatchObject({ status: 'DONE', attempts: 2, lastError: null });
+    });
+
+    it(`parks an event as FAILED after ${INBOUND_MAX_ATTEMPTS} attempts and lets the chat move on`, async () => {
+      prisma.whatsAppConversation.upsert.mockImplementation(async ({ create }: any) => {
+        if (create && (await events.isPoison())) throw new Error('poison');
+        return conversation();
+      });
+      await service.handleWebhook(message({ id: 'poison', body: 'poison' }));
+      await service.handleWebhook(message({ id: 'next', body: 'next' }));
+      await service.drain();
+      expect(events.rows.map((r) => r.status)).toEqual(['RECEIVED', 'RECEIVED']);
+      for (let i = 0; i < INBOUND_MAX_ATTEMPTS; i++) {
+        await service.recoverPending(new Date(Date.now() + 3_600_000));
+        await service.drain();
+      }
+      expect(events.rows[0]).toMatchObject({ status: 'FAILED', attempts: INBOUND_MAX_ATTEMPTS });
+      expect(events.rows[1]).toMatchObject({ status: 'DONE' });
+    });
+
+    it('re-queues a PROCESSING claim once it is stale (its worker died) and finishes it', async () => {
+      await events.rawCreate({ data: { providerMessageId: 'orphan', chatId: CHAT, payload: payload({ id: 'orphan' }) } });
+      Object.assign(events.rows[0], { status: 'PROCESSING', attempts: 1, lockedAt: new Date(NOW.getTime() - 60_000) });
+
+      await service.recoverPending(NOW);
+      await service.drain();
+      expect(events.rows[0].status).toBe('PROCESSING'); // not stale yet: its worker may still be busy
+
+      await service.recoverPending(new Date(NOW.getTime() + 11 * 60_000));
+      await service.drain();
+      expect(events.rows[0]).toMatchObject({ status: 'DONE', attempts: 2 });
     });
   });
 });
+
+/** In-memory stand-in for prisma.whatsAppInboundEvent: just the queries the service makes. */
+function fakeInboundEvents() {
+  const rows: any[] = [];
+  let nextId = 1;
+  const matches = (row: any, where: any = {}): boolean =>
+    Object.entries(where).every(([k, v]: [string, any]) => {
+      if (k === 'OR') return v.some((w: any) => matches(row, w));
+      if (v && typeof v === 'object' && !(v instanceof Date)) {
+        if ('in' in v) return v.in.includes(row[k]);
+        if ('lt' in v) return row[k] !== null && row[k] < v.lt;
+        if ('lte' in v) return row[k] !== null && row[k] <= v.lte;
+        if ('gte' in v) return row[k] >= v.gte;
+      }
+      return row[k] === v;
+    });
+  const apply = (row: any, data: any) => {
+    for (const [k, v] of Object.entries(data) as [string, any][]) {
+      row[k] = v && typeof v === 'object' && 'increment' in v ? row[k] + v.increment : v;
+    }
+  };
+  const rawCreate = async ({ data }: any) => {
+    if (rows.some((r) => r.providerMessageId === data.providerMessageId)) {
+      throw Object.assign(new Error('Unique constraint'), { code: 'P2002' });
+    }
+    const row = {
+      id: nextId++,
+      status: 'RECEIVED',
+      attempts: 0,
+      lastError: null,
+      outcome: null,
+      lockedAt: null,
+      retryAfter: null,
+      processedAt: null,
+      ...data,
+    };
+    rows.push(row);
+    return { ...row };
+  };
+  const delegate = {
+    create: jest.fn(rawCreate),
+    findFirst: jest.fn(async ({ where }: any) => {
+      const r = rows.filter((x) => matches(x, where)).sort((a, b) => a.id - b.id)[0];
+      return r ? { ...r } : null;
+    }),
+    findMany: jest.fn(async ({ where }: any) => {
+      const seen = new Set<string>();
+      return rows
+        .filter((x) => matches(x, where))
+        .filter((x) => (seen.has(x.chatId) ? false : (seen.add(x.chatId), true)))
+        .map((x) => ({ chatId: x.chatId }));
+    }),
+    updateMany: jest.fn(async ({ where, data }: any) => {
+      const hit = rows.filter((x) => matches(x, where));
+      hit.forEach((x) => apply(x, data));
+      return { count: hit.length };
+    }),
+    update: jest.fn(async ({ where, data }: any) => {
+      const r = rows.find((x) => x.id === where.id);
+      apply(r, data);
+      return { ...r };
+    }),
+    deleteMany: jest.fn(async ({ where }: any) => {
+      const keep = rows.filter((x) => !matches(x, where));
+      const count = rows.length - keep.length;
+      rows.splice(0, rows.length, ...keep);
+      return { count };
+    }),
+  };
+  /** True while the event being processed is the one with body 'poison'. */
+  const isPoison = async () => rows.find((r) => r.status === 'PROCESSING')?.payload?.body === 'poison';
+  return { rows, delegate, rawCreate, isPoison };
+}

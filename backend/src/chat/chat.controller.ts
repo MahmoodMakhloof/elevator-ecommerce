@@ -9,7 +9,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ChatService } from './chat.service';
-import { ChatMessageDto } from './dto/chat-message.dto';
+import { CHAT_MAX_TURNS, CHAT_TURN_MAX_CHARS, ChatMessageDto } from './dto/chat-message.dto';
 import { ChatAnalyticsService } from './analytics/chat-analytics.service';
 import { detectImageMime } from './upload/image-magic';
 import { MAX_INCOMING_SUMMARY_CHARS, sanitizeRecentProducts } from './memory/memory-block';
@@ -101,26 +101,47 @@ export class ChatController {
       }
     }
 
+    // Multipart fields arrive unvalidated (no DTO), so enforce the ChatTurnDto
+    // contract by hand: same caps as the JSON endpoint, all checked before any
+    // DB or LLM work. A repeated field arrives as an array and is rejected.
+    if (text !== undefined && (typeof text !== 'string' || text.length > CHAT_TURN_MAX_CHARS)) {
+      throw new BadRequestException(`text must be a string of at most ${CHAT_TURN_MAX_CHARS} characters`);
+    }
+    if (conversationId !== undefined && typeof conversationId !== 'string') {
+      throw new BadRequestException('conversationId must be a string');
+    }
+
     let priorTurns: { role: 'user' | 'model'; text: string }[] = [];
     if (history) {
+      let parsed: unknown;
       try {
-        const parsed = JSON.parse(history);
-        if (Array.isArray(parsed)) priorTurns = parsed;
+        parsed = JSON.parse(history);
       } catch {
         throw new BadRequestException('history must be valid JSON');
       }
-      // Same contract as ChatMessageDto: user/model turns with bounded text.
+      if (!Array.isArray(parsed)) {
+        throw new BadRequestException('history must be a JSON array of turns');
+      }
+      // history + the new image turn must fit ChatMessageDto.messages.
       // Model turns are safe to accept: ChatService replaces the history with
       // the stored record for signed-in users, as it does for the JSON endpoint.
-      if (priorTurns.length > 50) {
-        throw new BadRequestException('history must contain at most 50 turns');
+      if (parsed.length > CHAT_MAX_TURNS - 1) {
+        throw new BadRequestException(`history must contain at most ${CHAT_MAX_TURNS - 1} turns`);
       }
-      for (const turn of priorTurns) {
-        if (!turn || (turn.role !== 'user' && turn.role !== 'model') || typeof turn.text !== 'string' || turn.text.length > 2000) {
-          throw new BadRequestException('history turns must be { role: "user" | "model", text: string (max 2000 chars) }');
+      for (const turn of parsed) {
+        if (
+          !turn ||
+          typeof turn !== 'object' ||
+          (turn.role !== 'user' && turn.role !== 'model') ||
+          typeof turn.text !== 'string' ||
+          turn.text.length > CHAT_TURN_MAX_CHARS
+        ) {
+          throw new BadRequestException(
+            `history turns must be { role: "user" | "model", text: string (max ${CHAT_TURN_MAX_CHARS} chars) }`,
+          );
         }
       }
-      priorTurns = priorTurns.map((t) => ({ role: t.role, text: t.text }));
+      priorTurns = parsed.map((t: { role: 'user' | 'model'; text: string }) => ({ role: t.role, text: t.text }));
     }
 
     const messages = [

@@ -2,6 +2,7 @@ import { Test } from "@nestjs/testing";
 import { HealthController } from "./health.controller";
 import { HealthModule } from "./health.module";
 import { MailModule } from "../common/mail/mail.module";
+import { RedisHealthRegistry, RedisLinkStatus } from "../common/redis-link";
 
 /**
  * An unconfigured mailer must be visible to ops, not only to whoever reads
@@ -66,5 +67,32 @@ describe("HealthController readiness", () => {
     const controller = moduleRef.get(HealthController);
     expect(controller.readinessDetails().checks.email).toBeDefined();
     await moduleRef.close();
+  });
+
+  describe("redis", () => {
+    const status = (state: RedisLinkStatus["state"]): RedisLinkStatus => ({
+      state,
+      available: state === "ready",
+      since: new Date(0).toISOString(),
+      lastError: state === "down" ? "connect ECONNREFUSED" : null,
+    });
+    const withRedis = (states: Record<string, RedisLinkStatus["state"]>) => {
+      const registry = new RedisHealthRegistry();
+      for (const [name, state] of Object.entries(states)) registry.register(name, { redisStatus: status(state) });
+      return new HealthController({ isConfigured: true } as any, registry);
+    };
+
+    it("is ok while every Redis dependency is connected (or deliberately disabled)", () => {
+      expect(withRedis({ throttler: "ready", "cron-lock": "disabled" }).readiness()).toEqual({ status: "ok" });
+    });
+
+    it("degrades publicly, and names the dependency for admins, while Redis is down", () => {
+      const c = withRedis({ throttler: "down", "cron-lock": "ready" });
+      expect(c.readiness()).toEqual({ status: "degraded" });
+      const details = c.readinessDetails();
+      expect(details.checks.redis.ok).toBe(false);
+      expect(details.checks.redis.detail).toContain("throttler");
+      expect(details.checks.redis.links.throttler.state).toBe("down");
+    });
   });
 });

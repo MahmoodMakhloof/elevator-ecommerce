@@ -124,6 +124,9 @@ services:
       # The backend reads REDIS_URL only (ioredis). The password segment is
       # added only when REDIS_PASSWORD is set, so it must be URL-safe.
       REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      # One backend container here. Set true if you scale out: cron jobs are
+      # then skipped (not run unguarded) while Redis is unreachable.
+      MULTI_INSTANCE: ${MULTI_INSTANCE:-false}
       JWT_SECRET: ${JWT_SECRET}
       # Required: OpenAiLlmService throws at construction if unset, which takes
       # the whole backend down (not just the chat module).

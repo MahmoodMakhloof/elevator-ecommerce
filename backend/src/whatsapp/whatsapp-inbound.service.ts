@@ -1,5 +1,8 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { CronLockService } from '../common/cron-lock.service';
 import { WhatsAppProvider } from './providers/whatsapp.provider';
 import { WhatsAppSessionService } from './whatsapp-session.service';
 import { WhatsAppConfigService } from './whatsapp-config.service';
@@ -40,11 +43,49 @@ function truncateText(s: string, max: number): string {
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
+/** A failing inbound event is tried this many times, then parked as FAILED. */
+export const INBOUND_MAX_ATTEMPTS = 5;
+/** A PROCESSING claim older than this is assumed dead (crash/restart) and re-run. */
+export const INBOUND_STALE_MS = 10 * 60_000;
+/** Wait before retry n (1-based): 30s, 1m, 2m, 4m — about 7.5 minutes before giving up. */
+export function inboundRetryDelayMs(attempts: number): number {
+  return 30_000 * 2 ** Math.max(0, attempts - 1);
+}
+const RECOVERY_EVERY_MS = 60_000;
+const RECOVERY_LOCK_TTL_MS = 5 * 60_000;
+const RECOVERY_CHATS_PER_SWEEP = 100;
+const DONE_RETENTION_MS = 7 * 24 * 3_600_000;
+const FAILED_RETENTION_MS = 30 * 24 * 3_600_000;
+/** Raw body kept on the event: enough for WA_INBOUND_MAX_CHARS after trimming. */
+const STORED_BODY_MAX_CHARS = 4 * WA_INBOUND_MAX_CHARS;
+
 function messageId(p: any): string | null {
   const id = p?.id;
   if (typeof id === 'string' && id) return id;
   if (id && typeof id._serialized === 'string') return id._serialized;
   return null;
+}
+
+/** Unique key for an inbound event; fits the VARCHAR(191) column. */
+function providerKey(p: any): string {
+  const id = messageId(p);
+  if (id && id.length <= 191) return id;
+  // No (or an oversized) id: hash it, or the payload, so a redelivery still dedupes.
+  return `sha256:${createHash('sha256').update(id ?? JSON.stringify(p)).digest('hex')}`;
+}
+
+/** The subset of a WAHA message payload processMessage reads; nothing else is persisted. */
+function storedPayload(p: any): Record<string, unknown> {
+  const pushName = pushNameOf(p);
+  return {
+    id: messageId(p),
+    from: p.from,
+    fromMe: !!p.fromMe,
+    body: typeof p.body === 'string' ? truncateText(p.body, STORED_BODY_MAX_CHARS) : '',
+    hasMedia: !!p.hasMedia,
+    ...(typeof p.timestamp === 'number' ? { timestamp: p.timestamp } : {}),
+    _data: pushName ? { pushName } : {},
+  };
 }
 
 function pushNameOf(p: any): string | null {
@@ -57,12 +98,20 @@ function pushNameOf(p: any): string | null {
  * Routes each inbound WhatsApp message. Order matters:
  * (1) link / opt-out commands, (2) HUMAN mode → alert admin and stay silent,
  * (3) handoff keywords → HUMAN + ack, (4) the AI bot.
+ *
+ * Delivery is durable: handleWebhook stores a WhatsAppInboundEvent before the
+ * webhook answers 200 (and throws if it cannot, so WAHA retries). Events are
+ * then processed per chat in arrival order; a failing event is retried with
+ * backoff up to INBOUND_MAX_ATTEMPTS times and holds later messages of its
+ * chat behind it until then. recoverPending (every minute, and on boot) picks up events a
+ * crash or restart left RECEIVED or stuck PROCESSING.
  */
 @Injectable()
-export class WhatsAppInboundService {
+export class WhatsAppInboundService implements OnApplicationBootstrap {
   private readonly logger = new Logger(WhatsAppInboundService.name);
-  /** Per-chat serial queue: two quick messages never race each other. */
+  /** Per-chat serial queue: two quick messages never race each other in this process. */
   private readonly chains = new Map<string, Promise<void>>();
+  private recovering = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -73,37 +122,159 @@ export class WhatsAppInboundService {
     private readonly bot: WhatsAppBotService,
     private readonly outbox: WhatsAppOutboxService,
     private readonly inbox: WhatsAppInboxService,
+    private readonly cronLock: CronLockService,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
   ) {}
 
-  /** Accepts a verified webhook body; schedules work and resolves at once. */
+  /**
+   * Accepts a verified webhook body. A message is durably stored before this
+   * resolves (processing then runs in the background); if it cannot be stored
+   * this rejects, and the webhook answers 5xx so WAHA redelivers it.
+   * A redelivery of an already stored message resolves without new work.
+   */
   async handleWebhook(body: any): Promise<void> {
+    if (!this.env.enabled || !body || typeof body !== 'object') return;
+    if (body.session && body.session !== this.env.session) return;
+
+    if (body.event === 'session.status') {
+      this.session.markStatus(body.payload?.status);
+      return;
+    }
+    if (body.event !== 'message' || !body.payload || typeof body.payload !== 'object') return;
+
+    const payload = body.payload;
+    // Cheap filters first: nothing processMessage would ignore by chat is stored.
+    if (payload.fromMe || typeof payload.from !== 'string' || !isSupportedChat(payload.from)) return;
+    const chatId: string = payload.from;
+
     try {
-      if (!this.env.enabled || !body || typeof body !== 'object') return;
-      if (body.session && body.session !== this.env.session) return;
-
-      if (body.event === 'session.status') {
-        this.session.markStatus(body.payload?.status);
-        return;
-      }
-      if (body.event !== 'message' || !body.payload) return;
-
-      const payload = body.payload;
-      const key = typeof payload.from === 'string' ? payload.from : '_';
-      const prev = this.chains.get(key) ?? Promise.resolve();
-      const next = prev
-        .then(() => this.processMessage(payload))
-        .then(
-          () => undefined,
-          (err) => this.logger.error(`WhatsApp inbound failed: ${(err as Error).message}`),
-        );
-      this.chains.set(key, next);
-      next.then(() => {
-        if (this.chains.get(key) === next) this.chains.delete(key);
+      await this.prisma.whatsAppInboundEvent.create({
+        data: { providerMessageId: providerKey(payload), chatId, payload: storedPayload(payload) as any },
       });
     } catch (err) {
-      this.logger.error(`WhatsApp webhook dispatch failed: ${(err as Error).message}`);
+      if (isUniqueViolation(err)) return; // already accepted earlier
+      throw err;
     }
+    void this.schedule(chatId);
+  }
+
+  /** Queues a drain of the chat's pending events behind any already running in this process. */
+  private schedule(chatId: string, now?: Date): Promise<void> {
+    const prev = this.chains.get(chatId) ?? Promise.resolve();
+    const next = prev
+      .then(() => this.drainChat(chatId, now ?? new Date()))
+      .then(
+        () => undefined,
+        (err) => this.logger.error(`WhatsApp inbound drain failed: ${(err as Error).message}`),
+      );
+    this.chains.set(chatId, next);
+    void next.then(() => {
+      if (this.chains.get(chatId) === next) this.chains.delete(chatId);
+    });
+    return next;
+  }
+
+  /**
+   * Processes the chat's pending events oldest first. Stops at an event that
+   * another worker holds (PROCESSING) or that is waiting out its retry delay
+   * (compared against `now`), so a later message never overtakes an earlier one.
+   */
+  async drainChat(chatId: string, now: Date = new Date()): Promise<void> {
+    for (;;) {
+      const evt = await this.prisma.whatsAppInboundEvent.findFirst({
+        where: { chatId, status: { in: ['RECEIVED', 'PROCESSING'] } },
+        orderBy: { id: 'asc' },
+      });
+      if (!evt || evt.status === 'PROCESSING') return;
+      if (evt.retryAfter && evt.retryAfter > now) return;
+
+      const claimed = await this.prisma.whatsAppInboundEvent.updateMany({
+        where: { id: evt.id, status: 'RECEIVED' },
+        data: { status: 'PROCESSING', attempts: { increment: 1 }, lockedAt: new Date() },
+      });
+      if (claimed.count === 0) continue; // raced with another worker; re-read
+      const attempts = evt.attempts + 1;
+
+      try {
+        const outcome = await this.processMessage(evt.payload as any);
+        await this.prisma.whatsAppInboundEvent.update({
+          where: { id: evt.id },
+          data: { status: 'DONE', outcome, lastError: null, lockedAt: null, retryAfter: null, processedAt: new Date() },
+        });
+      } catch (err) {
+        const lastError = (err as Error)?.message?.slice(0, 1000) || 'processing failed';
+        const failed = attempts >= INBOUND_MAX_ATTEMPTS;
+        await this.prisma.whatsAppInboundEvent.update({
+          where: { id: evt.id },
+          data: {
+            status: failed ? 'FAILED' : 'RECEIVED',
+            lastError,
+            lockedAt: null,
+            ...(failed ? { processedAt: new Date() } : { retryAfter: new Date(Date.now() + inboundRetryDelayMs(attempts)) }),
+          },
+        });
+        if (failed) {
+          this.logger.error(`WhatsApp inbound event ${evt.id} failed ${attempts} times, giving up: ${lastError}`);
+          continue;
+        }
+        this.logger.warn(`WhatsApp inbound event ${evt.id} failed (attempt ${attempts}/${INBOUND_MAX_ATTEMPTS}): ${lastError}`);
+        return; // retried by a sweep once retryAfter passes
+      }
+    }
+  }
+
+  /**
+   * Recovery sweep: re-queues PROCESSING claims older than INBOUND_STALE_MS
+   * (their worker died), drains every chat with RECEIVED events, and prunes
+   * old finished rows. Safe to run anywhere; claims are atomic.
+   */
+  async recoverPending(now: Date = new Date()): Promise<void> {
+    const stale = { status: 'PROCESSING' as const, lockedAt: { lt: new Date(now.getTime() - INBOUND_STALE_MS) } };
+    await this.prisma.whatsAppInboundEvent.updateMany({
+      where: { ...stale, attempts: { gte: INBOUND_MAX_ATTEMPTS } },
+      data: { status: 'FAILED', lastError: 'processing never completed (worker restarted or hung)', lockedAt: null, processedAt: now },
+    });
+    const requeued = await this.prisma.whatsAppInboundEvent.updateMany({
+      where: { ...stale, attempts: { lt: INBOUND_MAX_ATTEMPTS } },
+      data: { status: 'RECEIVED', lockedAt: null },
+    });
+    if (requeued.count) this.logger.warn(`Re-queued ${requeued.count} stale WhatsApp inbound event(s)`);
+
+    const pending = await this.prisma.whatsAppInboundEvent.findMany({
+      where: { status: 'RECEIVED', OR: [{ retryAfter: null }, { retryAfter: { lte: now } }] },
+      distinct: ['chatId'],
+      select: { chatId: true },
+      orderBy: { id: 'asc' },
+      take: RECOVERY_CHATS_PER_SWEEP,
+    });
+    await Promise.all(pending.map((p) => this.schedule(p.chatId, now)));
+
+    await this.prisma.whatsAppInboundEvent.deleteMany({
+      where: {
+        OR: [
+          { status: 'DONE', processedAt: { lt: new Date(now.getTime() - DONE_RETENTION_MS) } },
+          { status: 'FAILED', processedAt: { lt: new Date(now.getTime() - FAILED_RETENTION_MS) } },
+        ],
+      },
+    });
+  }
+
+  @Interval(RECOVERY_EVERY_MS)
+  async onRecoveryInterval(): Promise<void> {
+    if (!this.env.enabled || this.recovering) return;
+    this.recovering = true;
+    try {
+      await this.cronLock.withLock('whatsapp-inbound-recovery', RECOVERY_LOCK_TTL_MS, () => this.recoverPending());
+    } catch (err) {
+      this.logger.error(`WhatsApp inbound recovery failed: ${(err as Error).message}`);
+    } finally {
+      this.recovering = false;
+    }
+  }
+
+  /** Finish whatever the previous process acknowledged but did not get to. */
+  onApplicationBootstrap(): void {
+    void this.onRecoveryInterval();
   }
 
   /** Waits for all scheduled inbound work (tests, shutdown). */

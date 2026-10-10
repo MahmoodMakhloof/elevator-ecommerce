@@ -2,6 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsArray, IsIn, IsOptional, IsString, ValidateNested, ArrayMinSize, ArrayMaxSize, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
+/** One text contract for every chat turn, JSON (/chat/message) or multipart (/chat/image). */
+export const CHAT_TURN_MAX_CHARS = 2000;
+export const CHAT_MAX_TURNS = 50;
+
 export class ChatTurnDto {
   // 'user' is the technician; 'model' is a replayed assistant reply, sent back
   // by the client so the bot keeps full conversation memory across turns.
@@ -11,7 +15,7 @@ export class ChatTurnDto {
 
   @ApiProperty({ example: 'المصعد بيعمل صوت عالي وقت الوقوف' })
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(CHAT_TURN_MAX_CHARS)
   text: string;
 }
 
@@ -37,7 +41,7 @@ export class ChatMessageDto {
   @ApiProperty({ type: [ChatTurnDto], description: 'تاريخ المحادثة بما فيه آخر رسالة من العميل' })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(50)
+  @ArrayMaxSize(CHAT_MAX_TURNS)
   @ValidateNested({ each: true })
   @Type(() => ChatTurnDto)
   messages: ChatTurnDto[];

@@ -90,6 +90,54 @@ describe('ChatController.sendImage', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  describe('same text contract as JSON turns (ChatTurnDto)', () => {
+    const send = (text?: unknown, history?: unknown, conversationId?: unknown) =>
+      controller.sendImage(undefined, file(PNG, 'image/png'), text as any, history as any, conversationId as any);
+
+    it('rejects a caption over 2000 characters before calling the service', async () => {
+      await expect(send('ا'.repeat(2001))).rejects.toBeInstanceOf(BadRequestException);
+      expect(chatService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('accepts a caption of exactly 2000 characters', async () => {
+      await send('ا'.repeat(2000));
+      expect(chatService.sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a caption that is not a single string (repeated multipart field)', async () => {
+      await expect(send(['a', 'b'])).rejects.toBeInstanceOf(BadRequestException);
+      expect(chatService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it.each([['{}'], ['"turns"'], ['null'], ['42'], ['{"role":"user","text":"a"}']])(
+      'rejects history that is valid JSON but not an array: %s',
+      async (history) => {
+        await expect(send('x', history)).rejects.toBeInstanceOf(BadRequestException);
+        expect(chatService.sendMessage).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects a history that is not a string field', async () => {
+      await expect(send('x', ['[]', '[]'])).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rejects a history turn whose text is over 2000 characters', async () => {
+      const history = JSON.stringify([{ role: 'user', text: 'ا'.repeat(2001) }]);
+      await expect(send('x', history)).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('caps history + the new turn at 50 messages, like ChatMessageDto.messages', async () => {
+      const turns = (n: number) => JSON.stringify(Array.from({ length: n }, () => ({ role: 'user', text: 'a' })));
+      await expect(send('x', turns(50))).rejects.toBeInstanceOf(BadRequestException);
+      await send('x', turns(49));
+      expect(chatService.sendMessage.mock.calls[0][0].messages).toHaveLength(50);
+    });
+
+    it('rejects a non-string conversationId', async () => {
+      await expect(send('x', undefined, ['a', 'b'])).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
   it('rejects recentProducts that are not JSON', async () => {
     await expect(
       controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, undefined, '{nope'),
