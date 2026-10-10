@@ -9,8 +9,8 @@ import type { CalculatorPageContent } from "./types";
 export const calculatorPage: CalculatorPageContent = {
   slug: "elevator-price-calculator",
   breadcrumbAr: "حاسبة سعر الأسانسير",
-  h1Ar: "حاسبة سعر الأسانسير في مصر",
-  metaTitleAr: "حاسبة سعر الأسانسير في مصر {year} — سعر تقريبي فوري | مونترا",
+  h1Ar: "حاسبة سعر وتكلفة تركيب الأسانسير في مصر",
+  metaTitleAr: "تكلفة تركيب أسانسير في مصر {year} — احسب السعر فورًا | مونترا",
   metaDescriptionAr:
     "احسب سعر الأسانسير الكامل وتكلفة التركيب في مصر خلال دقيقة: اختار نوع المبنى وعدد الأدوار والحمولة والفئة، وشوف مدى السعر وتفاصيله من غير رقم تليفون.",
   leadAr:

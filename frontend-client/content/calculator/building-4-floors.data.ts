@@ -3,8 +3,8 @@ import type { CalculatorPageContent } from "./types";
 export const building4Floors: CalculatorPageContent = {
   slug: "4-floors-building",
   breadcrumbAr: "سعر أسانسير عمارة 4 أدوار",
-  h1Ar: "سعر أسانسير عمارة 4 أدوار في مصر",
-  metaTitleAr: "سعر أسانسير عمارة 4 أدوار {year} — احسبه فورًا | مونترا",
+  h1Ar: "سعر وتكلفة تركيب أسانسير عمارة 4 أدوار في مصر",
+  metaTitleAr: "سعر وتكلفة تركيب أسانسير عمارة 4 أدوار {year} | مونترا",
   metaDescriptionAr:
     "كام تكلفة أسانسير عمارة أرضي وأربع أدوار؟ احسب مدى السعر بالتركيب حسب الحمولة والفئة ونوع الأبواب، واعرف إيه اللي بيرفع أو بيقلل التكلفة.",
   leadAr:

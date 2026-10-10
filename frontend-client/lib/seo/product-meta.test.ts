@@ -68,6 +68,24 @@ describe("productDescription", () => {
     expect(d).not.toContain("عند الاستلام");
   });
 
+  it("leads a written description with the live price and stock", () => {
+    const seoDescription = "انفرتر ياباني بديل مناسب لانفرتر ماكينة الاسانسير المعطل، مع مراجعة تيار الموتور قبل الطلب.";
+    const priced = productDescription({ ...machine, finalPrice: 48500, seoDescription });
+    expect(priced).toMatch(/^السعر [\d,]+ ج\.م — متوفر\. انفرتر/);
+    expect(priced.length).toBeLessThanOrEqual(156);
+
+    const outOfStock = productDescription({
+      ...machine,
+      finalPrice: 48500,
+      seoDescription,
+      stockAvailability: { isAvailable: false, totalStock: 0 },
+    });
+    expect(outOfStock).toMatch(/^السعر [\d,]+ ج\.م\. انفرتر/);
+
+    const unpriced = productDescription({ ...machine, seoDescription, finalPrice: 0 });
+    expect(unpriced).toBe(seoDescription);
+  });
+
   it("stays within the search snippet length", () => {
     const d = productDescription({ ...machine, nameAr: "كونتاكتور ".repeat(20) });
     expect(d.length).toBeLessThanOrEqual(156);

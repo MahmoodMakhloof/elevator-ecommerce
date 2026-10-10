@@ -14,3 +14,15 @@ export function trimmedSrc(src: string): string {
   const match = UPLOAD_PATH.exec(src.trim());
   return match ? `/trimmed${match[1]}` : src;
 }
+
+/**
+ * Absolute URL for an upload as published to crawlers (JSON-LD, Open Graph).
+ * The API host answers every request with `X-Robots-Tag: noindex`, which
+ * also bars its /uploads files from Google Images and from product rich
+ * results; the same file served through this site's /trimmed route carries
+ * no such header and loses the white border too.
+ */
+export function publicImageUrl(src: string, siteUrl: string): string {
+  const trimmed = trimmedSrc(src);
+  return trimmed.startsWith("/") ? `${siteUrl}${trimmed}` : trimmed;
+}

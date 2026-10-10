@@ -58,7 +58,15 @@ export function productTitle(item: ProductMetaInput): string {
 
 export function productDescription(item: ProductMetaInput): string {
   const written = item.seoDescription?.trim();
-  if (written) return clampDescription(written, 160);
+  // A written description wins, but the live price and stock lead it: every
+  // product got hand-written copy in the 2026-10 catalogue rewrite, and that
+  // copy (rightly) names no price, so priced products lost "السعر … — متوفر"
+  // from their search snippet.
+  if (written) {
+    if (!isPriced(item)) return clampDescription(written, 160);
+    const lead = `السعر ${formatEgp(item.finalPrice!)}${inStock(item) ? " — متوفر" : ""}.`;
+    return clampDescription(`${lead} ${written}`, 160);
+  }
   const name = displayName(item);
   const category = item.category ? item.category.nameAr || item.category.name : null;
 

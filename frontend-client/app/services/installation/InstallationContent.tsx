@@ -47,7 +47,12 @@ const FAQ = [
   },
 ];
 
-export function InstallationContent() {
+export function InstallationContent({
+  costLinks,
+}: {
+  /** The price pages ("سعر أسانسير عمارة 6 أدوار"…), built on the server. */
+  costLinks: { href: string; label: string }[];
+}) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const config = useSiteConfig();
@@ -147,6 +152,34 @@ export function InstallationContent() {
               </Link>
             </CardContent>
           </Card>
+        </section>
+
+        {/* ── Cost by building size: links to the price pages ── */}
+        <section className="mx-auto max-w-6xl" aria-labelledby="install-cost-title">
+          <h2 id="install-cost-title" className="text-xl font-bold text-foreground md:text-2xl">
+            {L("تكلفة تركيب الأسانسير حسب عدد الأدوار", "Installation cost by number of floors")}
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {L(
+              "اختار حالة المبنى وشوف مدى سعر التوريد والتركيب محسوب من أسعارنا الحالية.",
+              "Pick your building and see the supply-and-install price range from our current rates.",
+            )}
+          </p>
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {[
+              { href: "/elevator-price-calculator", label: L("حاسبة تكلفة التركيب", "Installation cost calculator") },
+              ...costLinks,
+            ].map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  className="flex h-full items-center rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-electric/50 hover:text-electric"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* ── FAQ ────────────────────────────────────────── */}

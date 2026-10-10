@@ -4,7 +4,8 @@ import type { Item } from "@/lib/types";
 import { fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
-import { productCanonical } from "@/lib/seo/site";
+import { SITE_URL, productCanonical } from "@/lib/seo/site";
+import { publicImageUrl } from "@/lib/media/trimmed";
 import { productDescription, productTitle } from "@/lib/seo/product-meta";
 import { fetchReviewSummary } from "@/lib/trust/server";
 
@@ -66,7 +67,7 @@ export async function generateMetadata({
       title,
       description,
       url: canonical,
-      ...(images.length ? { images: [{ url: images[0] }] } : {}),
+      ...(images.length ? { images: [{ url: publicImageUrl(images[0], SITE_URL) }] } : {}),
     },
     twitter: {
       card: "summary_large_image",

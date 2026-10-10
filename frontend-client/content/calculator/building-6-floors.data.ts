@@ -3,8 +3,8 @@ import type { CalculatorPageContent } from "./types";
 export const building6Floors: CalculatorPageContent = {
   slug: "6-floors-building",
   breadcrumbAr: "سعر أسانسير عمارة 6 أدوار",
-  h1Ar: "سعر أسانسير عمارة 6 أدوار في مصر",
-  metaTitleAr: "سعر أسانسير عمارة 6 أدوار {year} — مدى سعر محدّث | مونترا",
+  h1Ar: "سعر وتكلفة تركيب أسانسير عمارة 6 أدوار في مصر",
+  metaTitleAr: "تكلفة تركيب أسانسير عمارة 6 أدوار {year} — السعر | مونترا",
   metaDescriptionAr:
     "احسب تكلفة أسانسير لعمارة أرضي وست أدوار بالتركيب: سبع وقفات، حمولة ستة أو ثمانية أفراد، وفئة اقتصادي أو متوسط أو فاخر، مع تفصيل كل بند.",
   leadAr:

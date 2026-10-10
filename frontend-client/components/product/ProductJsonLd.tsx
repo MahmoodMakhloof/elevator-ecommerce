@@ -3,6 +3,7 @@ import { SITE_URL, ORG_NAME_AR, brandPath, clampDescription, productCanonical, c
 import { isUnpriced } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 import { realSpecs } from "@/lib/catalog/specs";
+import { publicImageUrl } from "@/lib/media/trimmed";
 
 /**
  * The return policy published on /warranty: returns and exchanges within 14
@@ -34,7 +35,9 @@ export function ProductJsonLd({ item }: { item: Item }) {
     300,
   );
   const url = productCanonical(item);
-  const images = Array.isArray(item.images) ? item.images.filter(Boolean) : [];
+  const images = (Array.isArray(item.images) ? item.images.filter(Boolean) : []).map((src) =>
+    publicImageUrl(src, SITE_URL),
+  );
   const categoryName = item.category?.nameAr || item.category?.name;
   const priced = !isUnpriced(item);
   const inStock = item.stockAvailability?.isAvailable;
