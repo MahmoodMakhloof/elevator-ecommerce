@@ -75,6 +75,11 @@ export function SiteJsonLd({
               "@type": "PostalAddress",
               addressCountry: "EG",
               streetAddress: config.contact.address,
+              // Google flags a PostalAddress without a locality. Read it off
+              // the admin's free-text address rather than assuming one.
+              ...(addressLocality(config.contact.address)
+                ? { addressLocality: addressLocality(config.contact.address) }
+                : {}),
             },
           }
         : {}),
@@ -113,4 +118,15 @@ export function SiteJsonLd({
   ];
 
   return <JsonLd data={graph} />;
+}
+
+/** The governorate named in a free-text Egyptian address, if any. */
+const LOCALITIES: [RegExp, string][] = [
+  [/القاهرة|cairo/i, "القاهرة"],
+  [/الجيزة|giza/i, "الجيزة"],
+  [/الإسكندرية|الاسكندرية|alexandria/i, "الإسكندرية"],
+];
+
+function addressLocality(address: string): string | null {
+  return LOCALITIES.find(([re]) => re.test(address))?.[1] ?? null;
 }
