@@ -1928,6 +1928,23 @@ class ApiClient {
     return response.data;
   }
 
+  // Money left by cancelled service requests / maintenance contracts
+  async getFinancialDispositions(status?: string) {
+    const q = status && status !== "open" ? `?status=${status}` : "";
+    return (await this.client.get(`/admin/financial-dispositions${q}`)).data;
+  }
+
+  async decideFinancialDisposition(
+    id: string,
+    body: { decision: "REFUND_DUE" | "RETAINED" | "NO_FUNDS_RECEIVED"; refundAmount?: number; note: string },
+  ) {
+    return (await this.client.patch(`/admin/financial-dispositions/${id}/decide`, body)).data;
+  }
+
+  async completeFinancialDisposition(id: string, reference: string) {
+    return (await this.client.patch(`/admin/financial-dispositions/${id}/complete`, { reference })).data;
+  }
+
   // Customer wallet methods
   async getWalletTopups(status?: string) {
     const q = status && status !== "all" ? `?status=${status}` : "";
