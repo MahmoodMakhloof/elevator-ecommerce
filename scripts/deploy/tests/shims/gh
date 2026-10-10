@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fake `gh` for gate.sh tests. Answers the two API calls gate.sh makes:
+#   gh api repos/<repo>/git/ref/heads/<branch> --jq .object.sha   -> $SHIM_BRANCH_HEAD
+#   gh api repos/<repo>/actions/workflows/ci.yml/runs?... --jq ... -> $SHIM_CI_ROW
+# SHIM_CI_ROW is what the jq filter would produce: "none",
+# "completed success", "completed failure", "in_progress ", ...
+set -u
+echo "gh $*" >>"${SHIM_LOG:-/dev/null}"
+[ "${1:-}" = api ] || exit 2
+case "$2" in
+  */git/ref/heads/*)
+    [ -n "${SHIM_BRANCH_HEAD:-}" ] || exit 1
+    echo "$SHIM_BRANCH_HEAD"
+    ;;
+  */actions/workflows/*/runs*)
+    echo "${SHIM_CI_ROW:-none}"
+    ;;
+  *) exit 2 ;;
+esac

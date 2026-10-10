@@ -82,7 +82,7 @@ services:
       start_period: 10s
 
   backend:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
+    image: ${BACKEND_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?set BACKEND_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-test-backend
     restart: unless-stopped
     mem_limit: 1g
@@ -100,6 +100,8 @@ services:
     environment:
       DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
       REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      # Readiness: Redis is optional (degraded) unless this is true.
+      READINESS_REDIS_REQUIRED: ${READINESS_REDIS_REQUIRED:-false}
       JWT_SECRET: ${JWT_SECRET}
       # Required: OpenAiLlmService throws at construction if unset.
       OPENAI_API_KEY: ${OPENAI_API_KEY}
@@ -132,7 +134,7 @@ services:
       start_period: 40s
 
   frontend-client:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
+    image: ${CLIENT_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?set CLIENT_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-test-client
     restart: unless-stopped
     mem_limit: 512m
@@ -164,7 +166,7 @@ services:
       start_period: 30s
 
   frontend-trader:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
+    image: ${TRADER_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?set TRADER_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-test-trader
     restart: unless-stopped
     mem_limit: 512m
@@ -196,7 +198,7 @@ services:
       start_period: 30s
 
   frontend-admin:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
+    image: ${ADMIN_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?set ADMIN_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-test-admin
     restart: unless-stopped
     mem_limit: 512m

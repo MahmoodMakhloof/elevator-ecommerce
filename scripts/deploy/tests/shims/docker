@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Fake `docker` for the release-script tests. Never talks to a daemon.
+# Every call is appended to $SHIM_LOG with the compose file's COMPOSE_MARK
+# and the pinned image env, so tests can assert order and content.
+#
+# Behaviour knobs (env):
+#   SHIM_STATE/missing       refs that `image inspect` reports absent
+#   SHIM_STATE/pull_fail     refs whose `pull` fails
+#   SHIM_MYSQL_RUNNING=1     `compose ps --status running -q mysql` prints an id
+#   SHIM_MIGRATE_RC          exit code of `compose run ... migrate deploy`
+#   SHIM_UP_RC               exit code of `compose up`
+#   SHIM_READINESS_BODY      body printed by the readiness probe
+#   SHIM_READINESS_RC        exit code of the readiness probe
+#   SHIM_FRONTEND_RC         exit code of frontend probes
+#   SHIM_NGINX_RC            exit code of `nginx -t`
+set -u
+: "${SHIM_LOG:?}" "${SHIM_STATE:?}"
+
+compose_file=""
+mark() {
+  local f="$1"
+  [ -f "$f" ] && sed -n 's/^# COMPOSE_MARK=//p' "$f" | head -1 || echo "missing-file"
+}
+listed() { [ -f "$SHIM_STATE/$1" ] && grep -qxF -- "$2" "$SHIM_STATE/$1"; }
+unlist() { [ -f "$SHIM_STATE/$1" ] && grep -vxF -- "$2" "$SHIM_STATE/$1" >"$SHIM_STATE/$1.tmp"; [ -f "$SHIM_STATE/$1.tmp" ] && mv "$SHIM_STATE/$1.tmp" "$SHIM_STATE/$1"; return 0; }
+
+case "${1:-}" in
+  image)
+    # docker image inspect <ref>
+    echo "docker image inspect $3" >>"$SHIM_LOG"
+    listed missing "$3" && exit 1
+    exit 0
+    ;;
+  pull)
+    ref="${*: -1}"
+    echo "docker pull $ref" >>"$SHIM_LOG"
+    listed pull_fail "$ref" && exit 1
+    unlist missing "$ref"
+    exit 0
+    ;;
+  login | logout)
+    # Read (and discard) the password from stdin; never log it.
+    [ "$1" = login ] && cat >/dev/null
+    echo "docker $1" >>"$SHIM_LOG"
+    exit 0
+    ;;
+  compose)
+    shift
+    if [ "${1:-}" = -f ]; then
+      compose_file="$2"
+      shift 2
+    fi
+    sub="$*"
+    echo "compose file=$compose_file mark=$(mark "$compose_file") cmd=[$sub] backend=${BACKEND_IMAGE:-} client=${CLIENT_IMAGE:-} trader=${TRADER_IMAGE:-} admin=${ADMIN_IMAGE:-}" >>"$SHIM_LOG"
+    case "$sub" in
+      "ps --status running -q mysql")
+        [ "${SHIM_MYSQL_RUNNING:-0}" = 1 ] && echo 0123abcd
+        exit 0
+        ;;
+      run*"prisma migrate deploy"*) exit "${SHIM_MIGRATE_RC:-0}" ;;
+      "up -d"*) exit "${SHIM_UP_RC:-0}" ;;
+      *"exec -T backend wget"*readiness*)
+        rc="${SHIM_READINESS_RC:-0}"
+        body="${SHIM_READINESS_BODY:-}"
+        [ -n "$body" ] || body='{"status":"ok"}'
+        [ "$rc" = 0 ] && printf '%s' "$body"
+        exit "$rc"
+        ;;
+      *"exec -T frontend-"*) exit "${SHIM_FRONTEND_RC:-0}" ;;
+      *"exec -T nginx nginx -t"*) exit "${SHIM_NGINX_RC:-0}" ;;
+      *) exit 0 ;;
+    esac
+    ;;
+  *)
+    echo "docker $*" >>"$SHIM_LOG"
+    exit 0
+    ;;
+esac

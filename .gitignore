@@ -24,3 +24,6 @@ scripts/media/_candidates/
 
 # Local secrets for tooling (e.g. the OpenAI key for scripts/media)
 .superpowers/secrets/
+
+# Release manifests written on the VPS by scripts/deploy (rollback state)
+.release/

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Logging pass-through `git` for the release-script tests: records checkouts
+# and fetches (to assert ordering against docker calls) and delegates to the
+# real git found in $REAL_GIT. Tests run in throwaway sandbox repositories.
+set -u
+: "${SHIM_LOG:?}" "${REAL_GIT:?}"
+case "$*" in
+  *checkout* | *fetch* | *reset*) echo "git $*" >>"$SHIM_LOG" ;;
+esac
+exec "$REAL_GIT" "$@"

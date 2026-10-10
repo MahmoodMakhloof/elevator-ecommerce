@@ -1,5 +1,7 @@
 # Docker Compose for Production/Test
-# Uses TAG environment variable (prod for master, test for develop)
+# App images: deploys export BACKEND_IMAGE / CLIENT_IMAGE / TRADER_IMAGE /
+# ADMIN_IMAGE pinned by digest (scripts/deploy/deploy-release.sh, recorded in
+# .release/ for rollback). TAG (prod/test) is only a fallback for manual use.
 # Used by GitHub Actions CI/CD
 #
 # Hardening (security audit 2026-09-25):
@@ -97,8 +99,8 @@ services:
       start_period: 10s
 
   backend:
-    # Tag comes from CI (prod for master, test for develop); fail fast if missing
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?TAG is required}
+    # Pinned by digest on deploy; :$TAG fallback for manual use; fail fast if neither
+    image: ${BACKEND_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-backend:${TAG:?set BACKEND_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-backend
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -124,6 +126,8 @@ services:
       # The backend reads REDIS_URL only (ioredis). The password segment is
       # added only when REDIS_PASSWORD is set, so it must be URL-safe.
       REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      # Readiness: Redis is optional (degraded) unless this is true.
+      READINESS_REDIS_REQUIRED: ${READINESS_REDIS_REQUIRED:-false}
       JWT_SECRET: ${JWT_SECRET}
       # Required: OpenAiLlmService throws at construction if unset, which takes
       # the whole backend down (not just the chat module).
@@ -182,7 +186,7 @@ services:
       start_period: 40s
 
   frontend-client:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?TAG is required}
+    image: ${CLIENT_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-client:${TAG:?set CLIENT_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-client
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -219,7 +223,7 @@ services:
       start_period: 30s
 
   frontend-trader:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?TAG is required}
+    image: ${TRADER_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-trader:${TAG:?set TRADER_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-trader
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
@@ -256,7 +260,7 @@ services:
       start_period: 30s
 
   frontend-admin:
-    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?TAG is required}
+    image: ${ADMIN_IMAGE:-${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_USERNAME:-mahmoodmakhloof}/elevator-admin:${TAG:?set ADMIN_IMAGE (deploys pin a digest) or TAG}}
     container_name: elevator-admin
     restart: unless-stopped
     # Bound container logs; without this json-file logs grow unbounded
