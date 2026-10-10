@@ -55,7 +55,7 @@ The older reports in this folder (`00`–`12`, `PRE-PRODUCTION-AUDIT-2026-09-19.
 |---|---|---|---|
 | D1 | P1 | **Fixed** | A shared guard, `test/helpers/test-db-guard.ts`, accepts only MySQL on a loopback host (or the compose test service), port 3307, with a `montra_test…` database, and never echoes the URL. `global-setup` and `truncateAll` use it, and `truncateAll` also checks `SELECT DATABASE()`. The integration spec requires `RUN_INTEGRATION_TESTS=1` exactly, deletes only its own rows, and attaches a real uploaded receipt before the concurrent confirms (the old fixture confirmed a PENDING top-up, which the current contract refuses). Ran on isolated MySQL: 1/1. |
 | D2 | P2 | **Not reproduced (part) + fixed** | `migrate deploy` works on a fresh database: all 32 migrations, including the two new ones, apply from zero with no drift, and a second deploy is a no-op. The comment claiming otherwise was out of date and has been corrected. A new CI "Migrations" job (`scripts/ci/check-migrations.sh`) proves this on every push. E2E still uses `db push` on its throwaway database. |
-| D3 | P2 | *see "Browser tests" below* | |
+| D3 | P2 | **Fixed** | See "Browser tests" below. |
 
 ### E. Reliability (worktree agent; merged at `dd69cd3`)
 
@@ -131,6 +131,7 @@ The older reports in this folder (`00`–`12`, `PRE-PRODUCTION-AUDIT-2026-09-19.
 2. **Auto-confirming deliveries after 48 h** (follow-up #5): this can mark cash-on-delivery orders paid without the cash being confirmed.
 3. **Exchange returns:** stock, price difference, and lines without a replacement (follow-up #6).
 4. **Legacy manual-assign endpoint:** remove it, or restrict it (follow-up #7).
+6. **Guest cart:** should a guest's cart be kept across page loads and login? Today it is cleared (see Browser tests).
 5. Optional: **bind receipt confirmation to the receipt the admin reviewed** (follow-up #10).
 
 ## Verification results
@@ -153,7 +154,24 @@ The older reports in this folder (`00`–`12`, `PRE-PRODUCTION-AUDIT-2026-09-19.
 
 ### Browser tests (D3)
 
-*Filled in from the browser-test agent's report.*
+**Fixed (P2).** A new `browser` job in `ci.yml`, which is part of the CI result that deploy is gated on. `scripts/ci/browser-stack.sh` brings up an isolated stack:
+- MySQL `montra_test_browser`, guarded to a loopback host, port 3307 and a `montra_test*` name.
+- `prisma migrate deploy` plus the dev seed.
+- The backend and the three apps, built and served with `next start` (admin behind its basic-auth gate), with dummy secrets only.
+
+The new spec, `e2e/tests/critical-money-flows.spec.ts`, runs in Arabic RTL on desktop (Desktop Chrome) and mobile (Pixel 7). It covers:
+- login, an expired session redirecting to login, and logout;
+- checkout with a full transfer, receipt upload, admin confirmation in the UI, supplier delivery without the customer's email, and a refund request whose supplier view shows neither phone nor email;
+- a 25% deposit order;
+- maintenance invoice receipt access (another customer gets 404);
+- service quote revision (409 `QUOTE_CHANGED` in the UI, then approval of revision 2);
+- privacy checks on both the customer and supplier pages and their API payloads.
+
+The write-oriented projects exist only on the isolated stack (`MONTRA_ISOLATED_STACK=1`). Existing suites were updated to current product rules rather than skipped. One app fix: `dir="ltr"` restored on the admin login email field.
+
+**Result on merged HEAD `70a6285`:** `browser-stack.sh up` then `CI=1 browser-stack.sh test`: **42 passed, 0 failed, 0 flaky (2.6 min)**. By project: chromium 27, chromium-admin 5, critical-desktop 5, critical-mobile 5. The agent also ran the critical projects with `--repeat-each=3` (30/30). Not yet run on GitHub Actions. Locally, Chromium 1194 was used via `PW_CHROMIUM_EXECUTABLE`; CI installs the matching browser.
+
+**Found, not fixed (product decision):** a guest's cart is cleared on every full page load, because the 401 from `/auth/me` triggers `logout()`, which clears the cart. A guest who adds items and then logs in arrives with an empty cart.
 
 ### Not verified
 
