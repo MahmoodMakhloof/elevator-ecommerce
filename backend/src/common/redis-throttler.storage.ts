@@ -1,7 +1,7 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { ThrottlerStorageRecord } from '@nestjs/throttler/dist/throttler-storage-record.interface';
-import Redis from 'ioredis';
+import { RedisHealthRegistry, RedisLink, RedisLinkStatus } from './redis-link';
 
 interface MemoryRecord {
   totalHits: number;
@@ -9,6 +9,10 @@ interface MemoryRecord {
   blockExpiresAt: number;
   isBlocked: boolean;
 }
+
+/** How often the in-memory fallback drops expired records. */
+const MEMORY_SWEEP_MS = 60_000;
+const DEFAULT_MEMORY_MAX_KEYS = 100_000;
 
 /**
  * Distributed Redis-backed storage for @nestjs/throttler.
@@ -18,59 +22,52 @@ interface MemoryRecord {
  * the block duration so the guard can return 429 responses across all running
  * backend instances.
  *
- * If Redis is unavailable the storage transparently falls back to an in-memory
- * Map so local development and isolated tests keep working. Production deploys
- * should always provide a Redis instance to benefit from distributed limiting.
+ * If Redis is unavailable (at startup or later) the storage falls back to an
+ * in-memory Map, so limits keep applying per process; the connection keeps
+ * retrying and counting moves back to Redis as soon as it is up. The state is
+ * logged on every transition and reported by /health/readiness.
+ *
+ * The Map is bounded: expired records are swept every minute and at most
+ * THROTTLE_MEMORY_MAX_KEYS (default 100k) are kept, oldest-touched first out,
+ * so a flood of distinct client keys cannot grow it without limit.
  */
 @Injectable()
 export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy {
   private readonly logger = new Logger(RedisThrottlerStorage.name);
   private readonly memory = new Map<string, MemoryRecord>();
-  private redis?: Redis;
-  private redisAvailable = false;
-  private redisChecked = false;
+  private readonly memoryMaxKeys = Math.max(
+    1,
+    parseInt(process.env.THROTTLE_MEMORY_MAX_KEYS || String(DEFAULT_MEMORY_MAX_KEYS), 10) || DEFAULT_MEMORY_MAX_KEYS,
+  );
+  private readonly link: RedisLink;
+  private readonly sweepTimer: NodeJS.Timeout;
+  private capWarned = false;
+  private lastCapSweepAt = 0;
 
-  constructor() {
-    const url = process.env.REDIS_URL;
-    if (process.env.THROTTLE_STORAGE === 'memory') {
-      this.logger.log('Throttler storage explicitly set to memory');
-      return;
-    }
-
-    this.redis = url
-      ? new Redis(url, { retryStrategy: () => null, maxRetriesPerRequest: 1 })
-      : new Redis({
-          host: process.env.REDIS_HOST || 'localhost',
-          port: parseInt(process.env.REDIS_PORT || '6379', 10),
-          password: process.env.REDIS_PASSWORD || undefined,
-          db: parseInt(process.env.REDIS_DB || '0', 10),
-          retryStrategy: () => null,
-          maxRetriesPerRequest: 1,
-        });
-
-    this.redis.on('error', (err) => {
-      this.logger.debug(`Redis throttler connection error: ${err.message}`);
-    });
+  constructor(@Optional() registry?: RedisHealthRegistry) {
+    this.link = new RedisLink('throttler', this.logger);
+    registry?.register('throttler', this);
+    this.sweepTimer = setInterval(() => this.sweepMemory(), MEMORY_SWEEP_MS);
+    this.sweepTimer.unref?.();
   }
 
-  private async ensureRedis(): Promise<boolean> {
-    if (process.env.THROTTLE_STORAGE === 'memory') return false;
-    if (this.redisChecked) return this.redisAvailable;
-    this.redisChecked = true;
+  get redisStatus(): RedisLinkStatus {
+    return this.link.status();
+  }
 
-    if (!this.redis) return false;
+  /** Records currently held by the in-memory fallback. */
+  get memorySize(): number {
+    return this.memory.size;
+  }
 
-    try {
-      await this.redis.ping();
-      this.redisAvailable = true;
-      this.logger.log('Redis throttler storage connected');
-    } catch (err) {
-      this.redisAvailable = false;
-      this.logger.warn(
-        `Redis unavailable, throttler falling back to in-memory storage: ${(err as Error).message}`,
-      );
+  private isDead(record: MemoryRecord, now: number): boolean {
+    return record.expiresAt <= now && (!record.isBlocked || record.blockExpiresAt <= now);
+  }
+
+  private sweepMemory(now = Date.now()): void {
+    for (const [key, record] of this.memory) {
+      if (this.isDead(record, now)) this.memory.delete(key);
     }
-    return this.redisAvailable;
   }
 
   private hitKey(key: string, throttlerName: string): string {
@@ -96,7 +93,8 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
     const memoryKey = this.memoryKey(key, throttlerName);
     let record = this.memory.get(memoryKey);
 
-    if (!record || record.expiresAt <= now) {
+    // An active block outlives the hit window: only a fully dead record resets.
+    if (!record || this.isDead(record, now)) {
       record = {
         totalHits: 0,
         expiresAt: now + ttl,
@@ -118,6 +116,25 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
       record.blockExpiresAt = now + blockDuration;
     }
 
+    // Delete + set moves the key to the end, so Map order is least-recently-hit first.
+    this.memory.delete(memoryKey);
+    if (this.memory.size >= this.memoryMaxKeys) {
+      // A full scan per insert would be quadratic under a flood; at most once a second.
+      if (now - this.lastCapSweepAt >= 1_000) {
+        this.lastCapSweepAt = now;
+        this.sweepMemory(now);
+      }
+      if (this.memory.size >= this.memoryMaxKeys && !this.capWarned) {
+        this.capWarned = true;
+        this.logger.warn(
+          `In-memory throttler reached ${this.memoryMaxKeys} live keys; evicting least-recently-hit (THROTTLE_MEMORY_MAX_KEYS)`,
+        );
+      }
+      for (const oldest of this.memory.keys()) {
+        if (this.memory.size < this.memoryMaxKeys) break;
+        this.memory.delete(oldest);
+      }
+    }
     this.memory.set(memoryKey, record);
 
     return {
@@ -138,8 +155,8 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
     blockDuration: number,
     throttlerName: string,
   ): Promise<ThrottlerStorageRecord> {
-    const useRedis = await this.ensureRedis();
-    if (!useRedis || !this.redis) {
+    const redis = this.link.client;
+    if (!redis || !this.link.available) {
       return this.incrementMemory(key, ttl, limit, blockDuration, throttlerName);
     }
 
@@ -149,7 +166,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
     const blockDurationMs = blockDuration;
 
     try {
-      const pipeline = this.redis.pipeline();
+      const pipeline = redis.pipeline();
       pipeline.exists(blockKey);
       pipeline.incr(hitKey);
       pipeline.pttl(hitKey);
@@ -165,16 +182,16 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
       let timeToExpire = Math.max(0, Math.ceil(pttlReply[1] / 1000));
 
       if (timeToExpire === 0 && totalHits === 1) {
-        await this.redis.pexpire(hitKey, ttlMs);
+        await redis.pexpire(hitKey, ttlMs);
         timeToExpire = Math.ceil(ttlMs / 1000);
       }
 
       let timeToBlockExpire = 0;
       if (totalHits > limit && !isBlocked) {
-        await this.redis.psetex(blockKey, blockDurationMs, '1');
+        await redis.psetex(blockKey, blockDurationMs, '1');
         timeToBlockExpire = Math.ceil(blockDurationMs / 1000);
       } else if (isBlocked) {
-        const blockTtl = await this.redis.pttl(blockKey);
+        const blockTtl = await redis.pttl(blockKey);
         timeToBlockExpire = Math.max(0, Math.ceil(blockTtl / 1000));
       }
 
@@ -193,8 +210,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.redis) {
-      await this.redis.quit().catch(() => undefined);
-    }
+    clearInterval(this.sweepTimer);
+    this.link.close();
   }
 }

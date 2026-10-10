@@ -1,15 +1,20 @@
-import { Controller, Get, UseGuards } from "@nestjs/common";
+import { Controller, Get, Optional, UseGuards } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { MailService } from "../common/mail/mail.service";
+import { RedisHealthRegistry } from "../common/redis-link";
 
 @ApiTags("health")
 @Controller()
 export class HealthController {
-  constructor(private readonly mail: MailService) {}
+  constructor(
+    private readonly mail: MailService,
+    // Optional: provided by the global CronLockModule in the real app.
+    @Optional() private readonly redis?: RedisHealthRegistry,
+  ) {}
 
   @Public()
   @Get("health")
@@ -27,9 +32,24 @@ export class HealthController {
     return { status: "ok", version: "1.0" };
   }
 
+  private redisCheck() {
+    const links = this.redis?.snapshot() ?? {};
+    // `disabled` (THROTTLE_STORAGE=memory) is a deliberate choice, not an outage.
+    const down = Object.entries(links).filter(([, s]) => s.state !== "ready" && s.state !== "disabled");
+    if (down.length === 0) return { ok: true, links };
+    return {
+      ok: false,
+      links,
+      // Rate limits are per-process meanwhile; cron jobs run unguarded
+      // (single instance) or are skipped (MULTI_INSTANCE=true).
+      detail: `Redis unavailable for ${down.map(([n]) => n).join(", ")} — rate limiting is per-process and cron locking is degraded until it reconnects`,
+    };
+  }
+
   private checks() {
     const emailOk = this.mail.isConfigured;
     return {
+      redis: this.redisCheck(),
       email: {
         ok: emailOk,
         ...(emailOk
