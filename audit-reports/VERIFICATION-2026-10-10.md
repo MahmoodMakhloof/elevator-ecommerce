@@ -138,9 +138,8 @@ The older reports in this folder (`00`–`12`, `PRE-PRODUCTION-AUDIT-2026-09-19.
 | Check | Result |
 |---|---|
 | Backend `tsc --noEmit` | clean |
-| Backend unit suite (`npx jest`) | 225 suites passed, 1 skipped; **3133 passed**, 1 skipped (baseline: 3043 passed) |
-| Backend e2e, isolated MySQL `montra_test_cov` | **83/83 suites, 1833 passed**, 1 skipped (baseline 79 suites / 1777). This run came after both merges and before the follow-up commits, which were then checked by the targeted suites below. |
-| Targeted e2e after the follow-up fixes | `audit-followups` 3/3; `deposit-escrow` 28/28; `receipt-integrity`, `project-quotes`, `order-payment-receipts`: all pass |
+| Backend unit suite (`npx jest`), HEAD | 225 suites passed, 1 skipped; **3135 passed**, 1 skipped (baseline 3043) |
+| Backend e2e, isolated MySQL `montra_test_cov`, HEAD | **84/84 suites, 1836 passed**, 1 skipped (baseline 79 suites / 1777; the skip predates this work) |
 | Baseline reproductions on `0fdbe4b` | A1, A3, A5 (×2), A6, A7, B1, B2 (stored as-is), B3, F2, follow-ups #2, #3, #9: all reproduced. B2's 500 did not reproduce (400). |
 | Integration spec (`RUN_INTEGRATION_TESTS=1`) | 1/1 on isolated MySQL; any other opt-in value skips it; a remote URL is refused before connecting |
 | Migration check (`scripts/ci/check-migrations.sh`) | 6/6 steps OK on a fresh `montra_migcheck_final` |
