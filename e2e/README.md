@@ -1,13 +1,44 @@
 # Montra Marketplace — Playwright e2e (critical flows)
 
-End-to-end tests that drive the **real** Montra frontends against a **locally
-running** stack. These are integration smoke/critical-flow tests — they assume
-the apps, the backend API, and the seeded dev database are already up. Playwright
-does **not** start any servers.
+End-to-end tests that drive the **real** Montra frontends against a running
+stack. Playwright does **not** start any servers; either point it at a stack you
+already run, or let `scripts/ci/browser-stack.sh` build an isolated one.
 
-> Status: **local-only.** There is intentionally no CI job — these need a full
-> running stack (3 Next.js apps + backend + seeded MySQL), which CI does not
-> provision. Run them locally before/after frontend changes.
+> Status: **in CI.** The `browser` job of `.github/workflows/ci.yml` brings up
+> an isolated stack (service MySQL, fresh `montra_test_browser` database,
+> `prisma migrate deploy`, dev seed, backend + three `next build`/`next start`
+> apps) and runs every suite. Like every CI job it gates deploys.
+
+## Isolated stack (what CI runs)
+
+```bash
+scripts/ci/browser-stack.sh up      # fresh DB on 127.0.0.1:3307, migrate, seed, build, serve, wait
+scripts/ci/browser-stack.sh test    # = playwright test, with the stack's URLs + admin gate env
+scripts/ci/browser-stack.sh test --project=critical-desktop --project=critical-mobile
+scripts/ci/browser-stack.sh down    # stop what `up` started
+```
+
+- Refuses any database that is not MySQL on a loopback host, port 3307, named
+  `montra_test<suffix>` (default `montra_test_browser`, override with
+  `BROWSER_DATABASE_URL`) — checked before anything is dropped.
+- Refuses to start when 4422/3002/3003/3004 are taken; `test` refuses unless
+  the servers it started are alive.
+- Backend: `NODE_ENV=test`, dummy secrets, throttles and login lockout opened
+  up, Redis off. Admin runs behind its basic-auth gate with dummy
+  `ADMIN_BASIC_AUTH_USER`/`ADMIN_BASIC_AUTH_PASS`, which Playwright sends.
+- Logs and pid files: `e2e/.stack/`. `BROWSER_STACK_SKIP_BUILD=1` reuses the
+  existing `dist/` and `.next/` builds when iterating locally.
+- A MySQL on 3307 is needed locally (`npm --prefix backend run test:db:up`, or
+  any `mysql:8.0` container mapped to 127.0.0.1:3307 with root/`testroot`).
+
+### Browser binary
+
+CI runs `npx playwright install --with-deps chromium`. Where that is not
+possible and a different Chromium build is on disk, point Playwright at it:
+
+```bash
+PW_CHROMIUM_EXECUTABLE=/path/to/chrome scripts/ci/browser-stack.sh test
+```
 
 ## Prerequisites
 
@@ -19,6 +50,9 @@ The stack must be running and reachable:
 | Client (customer)    | `http://localhost:3004`        | marketplace, served at root (`/`)      |
 | Admin                | `http://localhost:3003`        | admin panel                            |
 | Trader               | `http://localhost:3002`        | trader dashboard                       |
+
+Against a stack you already run, the suites below (except the critical-*
+projects, which exist only on the isolated stack) need these servers:
 
 Seeded credentials used by the suites (verified against the running backend):
 
@@ -62,21 +96,63 @@ npm run report            # open the last HTML report
 The suite runs with **2 workers** by default because everything shares a single
 dev stack (Next.js dev servers + one MySQL); higher concurrency starves the dev
 servers and causes flakes. Override with `-j` / `--workers` if your machine can
-take it.
+take it. CI uses 1 worker.
+
+### Projects
+
+| Project            | Device                 | Runs                                                  |
+| ------------------ | ---------------------- | ----------------------------------------------------- |
+| `chromium`         | Desktop Chrome         | every spec except the admin and critical ones         |
+| `chromium-admin`   | Desktop Chrome + gate  | `admin-smoke`, `admin-localization`                   |
+| `critical-desktop` | Desktop Chrome, `ar-EG`| `critical-money-flows` (isolated stack only)          |
+| `critical-mobile`  | Pixel 7, `ar-EG`       | `critical-money-flows` (isolated stack only)          |
+
+The critical-* projects are defined only when `MONTRA_ISOLATED_STACK=1`, which
+`browser-stack.sh test` sets: they write orders, receipts, settlements,
+shipments, returns and platform settings, so a plain `npm test` against a
+shared stack never runs them.
 
 ## Coverage
 
+### `tests/critical-money-flows.spec.ts` — money flows (desktop + phone, Arabic RTL)
+
+1. **Login and session** — a fresh customer signs in; a session the API no
+   longer accepts on `/orders` sends them to `/login?redirect=/orders`, signing
+   in returns there; logout (which revokes every session of the user, hence the
+   dedicated account) brings back the sign-in link and closes `/orders`.
+2. **Full transfer → fulfilment → refund** — cart → checkout (full name, phone,
+   street, city, governorate) → the order page shows the platform bank account;
+   real receipt upload from the order page; the admin confirms it in the
+   deposits queue (UI); the customer sees a paid, confirmed order without any
+   supplier name or cost (page and raw API). The assigned supplier opens the
+   sub-order (address and phone, never the customer's email), ships and marks
+   it delivered in the trader UI; the customer requests a refund; the
+   supplier's view of the return (API and UI) shows neither phone nor email.
+3. **Deposit transfer** — the 25 % deposit option, receipt upload, admin
+   confirmation (API), the customer sees the order confirmed; not marked paid
+   in full.
+4. **Maintenance invoice receipt** (API) — the owner can open the receipt
+   attached to their invoice; another customer gets 404 for the file, the
+   contract and the invoice; finance can open it.
+5. **Service quote revision** — the admin revises the quote while the customer
+   has revision 1 on screen; accepting answers 409 `QUOTE_CHANGED`, the page
+   says so and shows the new lines; accepting again sends `{ revision: 2 }`.
+
 ### `tests/client-flows.spec.ts` — customer marketplace (3004)
 
-1. **Login / logout** — sign in at `/login`, land on `/items`, open the account
-   menu, log out, assert the logged-out CTA returns.
+1. **Login / logout** — a freshly registered customer signs in at `/login`,
+   lands on `/items`, opens the account menu, logs out, and the logged-out CTA
+   returns.
 2. **Browse + search** — `/items` renders product cards; the on-page filter box
    narrows results to entries matching a seeded product term.
 3. **Item detail → add to cart** — open an item, add to cart, assert the
    persisted cart store (`cart-storage`) count increments.
-4. **Checkout happy path (COD)** — add an item, log in, proceed from `/cart` to
-   `/checkout`, fill contact/shipping (governorate via Radix `Select`), place a
-   cash-on-delivery order, land on `/orders` with the order listed.
+4. **Checkout happy path (bank transfer)** — log in, add an item, proceed from
+   `/cart` to `/checkout`, fill contact/shipping (governorate via Radix
+   `Select`), place the order with the default full transfer, land on the
+   order page with the transfer card and receipt upload. (Cash on delivery is
+   closed. A guest cart does not survive a full page load — see the note in
+   the test.)
 5. **My orders** — seed one order via the API for the logged-in customer, then
    assert the `/orders` list shows it.
 6. **Dark-mode toggle** — flip the theme; assert the `dark` class on `<html>`
@@ -86,13 +162,13 @@ take it.
 
 ### `tests/trader-smoke.spec.ts` — trader app (3002)
 
-Log in as `trader1`, reach the guarded `/dashboard`, assert the brand mark, the
-trader's account email, and the dashboard headline render.
+Log in as `trader1`, reach the guarded `/dashboard`, assert the account email,
+the portal navigation and the greeting headline render.
 
 ### `tests/admin-smoke.spec.ts` — admin app (3003)
 
-Log in as admin, reach the guarded `/dashboard`, assert the "Admin Dashboard"
-headline and the "Total Users" stat widget render.
+Log in as admin, reach the guarded `/dashboard`, assert the "لوحة التحكم"
+headline and the "المستخدمون" stat widget render.
 
 ## Notes on selectors
 
