@@ -349,8 +349,14 @@ export class ReturnsService {
     // Validate return items and map to subOrders
     const orderItemToSubOrderMap = new Map<string, { subOrder: any; traderId: string }>();
 
-    // Build map of orderItem -> subOrder
+    // Build map of orderItem -> subOrder, from shipments that actually reached
+    // the customer. The parent order reads DELIVERED once every *active*
+    // sub-order is delivered, so a cancelled or rejected shipment (never
+    // delivered, its stock already restored) still hangs off a DELIVERED
+    // order: returning its lines refunded money the customer never paid
+    // for that line and restored the supplier's stock a second time.
     for (const subOrder of subOrders) {
+      if (subOrder.status !== "DELIVERED" && subOrder.status !== "CASH_RECEIVED") continue;
       for (const subOrderItem of subOrder.subOrderItems) {
         orderItemToSubOrderMap.set(subOrderItem.orderItemId, {
           subOrder,

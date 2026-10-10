@@ -165,7 +165,7 @@ describe("Shipping finalization", () => {
       shippingClass: "MEDIUM",
     });
     expect(prisma.subOrder.updateMany).toHaveBeenCalledWith({
-      where: { id: "sub", status: "ASSIGNED" },
+      where: { id: "sub", status: "ASSIGNED", traderId: "trader" },
       data: { status: "SHIPPED" },
     });
   });

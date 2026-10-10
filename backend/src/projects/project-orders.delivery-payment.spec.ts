@@ -22,6 +22,7 @@ describe('ProjectOrdersService — supplier-marked DELIVERED', () => {
     const prisma: any = {
       projectOrder: {
         findUnique: jest.fn().mockResolvedValue(order),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn().mockImplementation(({ data }: any) => ({ ...order, ...data })),
         count: jest.fn().mockResolvedValue(1),
       },

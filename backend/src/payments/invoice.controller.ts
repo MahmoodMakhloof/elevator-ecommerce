@@ -53,7 +53,7 @@ export class InvoiceController {
       userId: req.user?.id,
       role: req.user?.role,
     });
-    return this.invoiceService.generateInvoiceHTML(id);
+    return this.invoiceService.generateInvoiceHTML(id, { forSupplier: req.user?.role === "TRADER" });
   }
 
   @Get(":id/pdf")
@@ -72,7 +72,7 @@ export class InvoiceController {
       userId: req.user?.id,
       role: req.user?.role,
     });
-    const pdf = await this.invoiceService.generateInvoicePDF(id);
+    const pdf = await this.invoiceService.generateInvoicePDF(id, { forSupplier: req.user?.role === "TRADER" });
     res.set({
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${invoice.invoiceNumber}.pdf"`,
@@ -108,7 +108,7 @@ export class InvoiceController {
     });
     return {
       invoice,
-      html: await this.invoiceService.generateInvoiceHTML(id),
+      html: await this.invoiceService.generateInvoiceHTML(id, { forSupplier: req.user?.role === "TRADER" }),
     };
   }
 }

@@ -16,6 +16,7 @@ describe('ProjectOrder Integration Tests', () => {
   const mockPrisma = {
     projectOrder: {
       findUnique: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn(),
       count: jest.fn().mockResolvedValue(0),
     },

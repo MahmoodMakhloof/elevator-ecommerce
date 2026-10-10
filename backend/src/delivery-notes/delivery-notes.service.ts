@@ -633,20 +633,26 @@ export class DeliveryNotesService {
           );
         }
       } else if (deliveryNote.projectOrderId) {
-        const projectOrder = await tx.projectOrder.findUnique({
-          where: { id: deliveryNote.projectOrderId },
-          select: { status: true },
+        // Conditional write: a trader cancel (which restores stock) committing
+        // after a plain read here used to be overwritten with DELIVERED, so the
+        // order ended delivered, commissioned and with its stock restored.
+        const { count } = await tx.projectOrder.updateMany({
+          where: {
+            id: deliveryNote.projectOrderId,
+            status: { notIn: [OrderStatus.CANCELLED, OrderStatus.DELIVERED] },
+          },
+          data: { status: OrderStatus.DELIVERED },
         });
-        if (projectOrder?.status === OrderStatus.CANCELLED) {
-          throw new BadRequestException(
-            `Cannot confirm delivery: ProjectOrder is ${projectOrder.status}`
-          );
-        }
-        if (projectOrder?.status !== OrderStatus.DELIVERED) {
-          await tx.projectOrder.update({
+        if (count === 0) {
+          const projectOrder = await tx.projectOrder.findUnique({
             where: { id: deliveryNote.projectOrderId },
-            data: { status: OrderStatus.DELIVERED },
+            select: { status: true },
           });
+          if (projectOrder?.status !== OrderStatus.DELIVERED) {
+            throw new BadRequestException(
+              `Cannot confirm delivery: ProjectOrder is ${projectOrder?.status}`
+            );
+          }
         }
       }
 

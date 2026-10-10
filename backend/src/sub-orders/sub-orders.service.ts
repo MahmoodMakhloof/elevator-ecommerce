@@ -2873,7 +2873,7 @@ export class SubOrdersService {
     // late failure report, a second delivery click, an admin cancel) must never
     // be silently overwritten.
     const persist = async (db: any) => {
-      await this.claimSubOrderStatus(db, subOrderId, subOrder.status, newStatus);
+      await this.claimSubOrderStatus(db, subOrderId, subOrder.status, newStatus, traderId);
       return db.subOrder.update({
         where: { id: subOrderId },
         data: updateData,
@@ -3201,10 +3201,15 @@ export class SubOrdersService {
     db: any,
     subOrderId: string,
     expected: SubOrderStatus | string,
-    next: SubOrderStatus | string
+    next: SubOrderStatus | string,
+    traderId?: string
   ): Promise<void> {
     const { count } = await db.subOrder.updateMany({
-      where: { id: subOrderId, status: expected },
+      // traderId: the trader authorised on the read must still hold the
+      // shipment. An admin reassigning it meanwhile leaves the status as is,
+      // so a status-only guard let the previous trader's in-flight "ship"
+      // mark the new trader's shipment SHIPPED.
+      where: { id: subOrderId, status: expected, ...(traderId ? { traderId } : {}) },
       data: { status: next },
     });
     if (count === 0) {
