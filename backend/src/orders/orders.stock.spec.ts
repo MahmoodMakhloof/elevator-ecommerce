@@ -83,7 +83,8 @@ describe("OrdersService.create stock reservation fixes", () => {
       sectionsService,
       invoiceService,
       loyaltyService,
-      walletService
+      walletService,
+      {} as any
     );
 
     // Default happy-path mocks

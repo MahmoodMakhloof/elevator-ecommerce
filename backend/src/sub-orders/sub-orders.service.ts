@@ -73,6 +73,14 @@ export class SubOrdersService {
     if (!order) {
       throw new NotFoundException("Order not found");
     }
+    // Releasing fulfillment runs after the deposit is settled, outside that
+    // transaction; a cancellation committing in between must not be followed
+    // by sub-orders assigned to suppliers (and stock taken) for a cancelled,
+    // refunded order.
+    if (order.status === "CANCELLED") {
+      this.logger.warn(`Order ${orderId} was cancelled; not creating sub-orders`);
+      return this.getFulfillmentSummary(orderId);
+    }
 
     // Check if SubOrders already exist
     const existingSubOrders = await this.prisma.subOrder.findMany({

@@ -15,6 +15,7 @@ import { WalletService } from "../wallet/wallet.service";
 import { DepositStatus } from "@prisma/client";
 import { toDecimal } from "../common/money.util";
 import { COD_CLOSED_MESSAGE, DEPOSIT_CLOSED_MESSAGE } from "./dto/create-order.dto";
+import { UploadedAssetService, parseOwnReceiptUrl } from "../upload/uploaded-asset.service";
 
 /**
  * Regression tests for the order-status state machine and authorization
@@ -59,6 +60,7 @@ describe("OrdersService.updateStatus", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -244,6 +246,7 @@ describe("OrdersService.planSuppliersForOrder", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },
@@ -425,6 +428,7 @@ describe("OrdersService.create — fake-order protection", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -707,6 +711,7 @@ describe("bank transfer at checkout", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },
@@ -822,6 +827,7 @@ describe("OrdersService.settleDeposit", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -932,6 +938,7 @@ describe("settleDeposit with receipts", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -1072,6 +1079,7 @@ describe("OrdersService.submitPaymentReceipt", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -1106,21 +1114,21 @@ describe("OrdersService.submitPaymentReceipt", () => {
   it("404s when the order belongs to another customer", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, userId: "someone-else" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9")
+      service.submitPaymentReceipt(userId, orderId, "/api/v1/files/receipts/1-ab.png", "TRX-9")
     ).rejects.toThrow(NotFoundException);
   });
 
   it("rejects a receipt once the deposit is already CONFIRMED", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "CONFIRMED" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9")
+      service.submitPaymentReceipt(userId, orderId, "/api/v1/files/receipts/1-ab.png", "TRX-9")
     ).rejects.toThrow(BadRequestException);
   });
 
   it("rejects a receipt when no money was ever required", async () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "NOT_REQUIRED" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9")
+      service.submitPaymentReceipt(userId, orderId, "/api/v1/files/receipts/1-ab.png", "TRX-9")
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -1128,14 +1136,14 @@ describe("OrdersService.submitPaymentReceipt", () => {
     prisma.order.findUnique.mockResolvedValue({ ...base });
     prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
 
-    await service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9");
+    await service.submitPaymentReceipt(userId, orderId, "/api/v1/files/receipts/1-ab.png", "TRX-9");
 
     expect(prisma.order.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: orderId, depositStatus: "PENDING", status: { notIn: ["CANCELLED", "DELIVERED"] } },
         data: expect.objectContaining({
           depositStatus: "RECEIPT_SUBMITTED",
-          paymentReceiptUrl: "http://x/api/v1/files/receipts/1-ab.png",
+          paymentReceiptUrl: "/api/v1/files/receipts/1-ab.png",
           paymentReceiptRef: "TRX-9",
           paymentReceiptRejectedReason: null,
         }),
@@ -1152,10 +1160,10 @@ describe("OrdersService.submitPaymentReceipt", () => {
       traderId: "trader-1",
       adminMargin: 20,
       internalSupplierPrice: 80,
-      paymentReceiptUrl: "http://x/api/v1/files/receipts/1-ab.png",
+      paymentReceiptUrl: "/api/v1/files/receipts/1-ab.png",
     });
     const res = await service.submitPaymentReceipt(
-      userId, orderId, "http://x/api/v1/files/receipts/1-ab.png", "TRX-9"
+      userId, orderId, "/api/v1/files/receipts/1-ab.png", "TRX-9"
     );
     expect(Object.keys(res).sort()).toEqual(
       ["depositStatus", "id", "orderNumber", "paymentReceiptAt", "paymentReceiptRef", "paymentStatus"].sort()
@@ -1192,7 +1200,7 @@ describe("OrdersService.submitPaymentReceipt", () => {
     prisma.order.findUnique.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
     prisma.order.update.mockResolvedValue({ ...base, depositStatus: "RECEIPT_SUBMITTED" });
     await expect(
-      service.submitPaymentReceipt(userId, orderId, "http://x/api/v1/files/receipts/2-cd.png", "TRX-10")
+      service.submitPaymentReceipt(userId, orderId, "/api/v1/files/receipts/2-cd.png", "TRX-10")
     ).resolves.toBeDefined();
   });
 });
@@ -1272,6 +1280,7 @@ describe("OrdersService.manuallyAssignTrader", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -1529,6 +1538,7 @@ describe("OrdersService.releaseCheckoutReservations", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },
@@ -1614,6 +1624,7 @@ describe("OrdersService.findPendingDeposit", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },
@@ -1704,6 +1715,7 @@ describe("OrdersService.findOne — companyAccount", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => { if (!parseOwnReceiptUrl(url)) throw new BadRequestException('Receipt must be an image uploaded through /upload/receipt'); return { asset: { id: 'asset-1' }, url }; }), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: {} },

@@ -11,6 +11,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { WalletService } from "../wallet/wallet.service";
+import { UploadedAssetService } from "../upload/uploaded-asset.service";
 
 /**
  * Cancelling an order the platform already holds money for.
@@ -58,6 +59,7 @@ describe("OrdersService deposit refund on cancellation", () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => ({ asset: { id: 'asset-1' }, url })), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: { notifyOrderStatusChanged: jest.fn(), create: jest.fn() } },

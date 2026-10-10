@@ -94,7 +94,8 @@ describe("OrdersService.create — loyalty discount allocation", () => {
       { findAll: jest.fn().mockResolvedValue([]) } as any,
       { createInvoiceForOrder: jest.fn() } as any,
       loyaltyService,
-      { applyEntryTx: jest.fn() } as any
+      { applyEntryTx: jest.fn() } as any,
+      {} as any
     );
 
     (service as any).planSuppliersForOrder = jest.fn().mockResolvedValue(

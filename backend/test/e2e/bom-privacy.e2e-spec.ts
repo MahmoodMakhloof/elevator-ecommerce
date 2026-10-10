@@ -257,6 +257,7 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(201);
 
       const res = await http()
@@ -415,3 +416,13 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
     });
   });
 });
+
+/** The quotation currently published for a project (what the customer sees), or a nil id. */
+async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
+  const q = await prisma.projectQuote.findFirst({
+    where: { projectId, status: 'PUBLISHED' },
+    orderBy: { publishedAt: 'desc' },
+    select: { id: true },
+  });
+  return q?.id ?? '00000000-0000-0000-0000-000000000000';
+}

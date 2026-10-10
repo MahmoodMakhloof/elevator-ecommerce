@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
   Logger,
   Optional,
 } from "@nestjs/common";
@@ -1024,7 +1025,7 @@ export class ProjectsService {
     };
   }
 
-  async acceptOffer(projectId: string, installerId: string) {
+  async acceptOffer(projectId: string, installerId: string, quoteId: string) {
     // Pre-flight reads (not authoritative — re-validated inside the transaction).
     // Ownership is checked before anything quote-related: looking up the
     // quote first would let a non-owner distinguish "no published quote"
@@ -1061,6 +1062,14 @@ export class ProjectsService {
     });
     if (!publishedQuote) {
       throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
+    }
+    if (publishedQuote.id !== quoteId) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: "QUOTE_CHANGED",
+        message: "عرض السعر اتحدّث. راجع العرض الجديد قبل الموافقة.",
+        quoteId: publishedQuote.id,
+      });
     }
     const offerId = publishedQuote.offerId;
 

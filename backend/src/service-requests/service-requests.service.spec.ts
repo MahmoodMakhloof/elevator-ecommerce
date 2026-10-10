@@ -47,7 +47,7 @@ function build(overrides: Partial<typeof REQ> = {}) {
     })),
   };
   const notifier: any = { toCustomer: jest.fn(), toAdmin: jest.fn() };
-  return { svc: new ServiceRequestsService(prisma, facade, coverage, notifier), prisma, coverage, notifier, row };
+  return { svc: new ServiceRequestsService(prisma, facade, coverage, notifier, { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => ({ asset: { id: 'a1' }, url })), markAttached: jest.fn() } as any, { openIfNeeded: jest.fn() } as any), prisma, coverage, notifier, row };
 }
 
 const dto: any = {
@@ -100,17 +100,17 @@ describe('ServiceRequestsService (customer)', () => {
   it('refuses to accept an expired quote', async () => {
     const { svc } = build({
       status: 'QUOTED',
-      quote: { id: 'q1', validUntil: new Date(Date.now() - 1000), depositAmount: new Prisma.Decimal(100) },
+      quote: { id: 'q1', revision: 1, validUntil: new Date(Date.now() - 1000), depositAmount: new Prisma.Decimal(100) },
     });
-    await expect(svc.acceptQuote('u1', 'r1')).rejects.toThrow(/expired/i);
+    await expect(svc.acceptQuote('u1', 'r1', 1)).rejects.toThrow(/expired/i);
   });
 
   it('accepting a quote with a deposit waits for the deposit', async () => {
     const { svc, prisma } = build({
       status: 'QUOTED',
-      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
+      quote: { id: 'q1', revision: 1, validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
     });
-    await svc.acceptQuote('u1', 'r1');
+    await svc.acceptQuote('u1', 'r1', 1);
     const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
     expect(data).toMatchObject({ status: 'ACCEPTED', depositStatus: 'PENDING' });
   });
@@ -118,9 +118,9 @@ describe('ServiceRequestsService (customer)', () => {
   it('accepting a zero-deposit quote starts the work immediately', async () => {
     const { svc, prisma } = build({
       status: 'QUOTED',
-      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(0) },
+      quote: { id: 'q1', revision: 1, validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(0) },
     });
-    await svc.acceptQuote('u1', 'r1');
+    await svc.acceptQuote('u1', 'r1', 1);
     const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
     expect(data).toMatchObject({ status: 'IN_PROGRESS', depositStatus: 'CONFIRMED' });
   });
@@ -138,14 +138,28 @@ describe('ServiceRequestsService (customer)', () => {
   it('acceptQuote uses the fresh in-transaction quote, not the stale getMine() quote', async () => {
     const { svc, prisma } = build({
       status: 'QUOTED',
-      quote: { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
+      quote: { id: 'q1', revision: 1, validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
     });
-    // Simulate admin revising the quote: getMine() saw depositAmount 100, but tx will see 250
-    const freshQuote = { id: 'q1', validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(250) };
+    // The authoritative amount is the in-transaction quote of the revision
+    // the customer accepted.
+    const freshQuote = { id: 'q1', revision: 1, validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(250) };
     prisma.serviceQuote.findUnique.mockResolvedValueOnce(freshQuote);
 
-    await svc.acceptQuote('u1', 'r1');
+    await svc.acceptQuote('u1', 'r1', 1);
     const data = prisma.serviceRequest.updateMany.mock.calls[0][0].data;
-    expect(data.depositAmount).toStrictEqual(new Prisma.Decimal(250)); // Fresh value, not 100
+    expect(data.depositAmount).toStrictEqual(new Prisma.Decimal(250));
+  });
+
+  it('refuses to accept a quote revised after the customer saw it (QUOTE_CHANGED)', async () => {
+    const { svc, prisma } = build({
+      status: 'QUOTED',
+      quote: { id: 'q1', revision: 1, validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(100) },
+    });
+    // Admin revised it (revision 2, deposit 250) while revision 1 was on screen.
+    prisma.serviceQuote.findUnique.mockResolvedValueOnce({
+      id: 'q1', revision: 2, validUntil: new Date(Date.now() + 86400000), depositAmount: new Prisma.Decimal(250),
+    });
+    await expect(svc.acceptQuote('u1', 'r1', 1)).rejects.toMatchObject({ response: { code: 'QUOTE_CHANGED' } });
+    expect(prisma.serviceRequest.updateMany).not.toHaveBeenCalled();
   });
 });

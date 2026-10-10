@@ -128,12 +128,12 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     // transaction now re-reads projectOrders after locking the project row, the
     // second call sees the existing order and rejects instead of creating a
     // duplicate.
-    const res1 = await service.acceptOffer("proj-1", "installer-1");
+    const res1 = await service.acceptOffer("proj-1", "installer-1", 'pq-1');
     expect(res1.success).toBe(true);
     expect(createdProjectOrders.length).toBe(1);
 
     await expect(
-      service.acceptOffer("proj-1", "installer-1")
+      service.acceptOffer("proj-1", "installer-1", 'pq-1')
     ).rejects.toThrow(/Project already has an accepted offer/);
 
     expect(createdProjectOrders.length).toBe(1);
@@ -144,7 +144,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
     // an order number.
     prisma.project.findUnique.mockResolvedValue({ projectOrders: [] });
 
-    const res1 = await service.acceptOffer("proj-1", "installer-1");
+    const res1 = await service.acceptOffer("proj-1", "installer-1", 'pq-1');
 
     // Reset state for a second project award.
     createdProjectOrders = [];
@@ -157,7 +157,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
       bomItems: [{ id: "bom-1", itemId: "item-1", item: { id: "item-1", name: "Motor" }, quantity: 2 }],
     });
 
-    const res2 = await service.acceptOffer("proj-2", "installer-1");
+    const res2 = await service.acceptOffer("proj-2", "installer-1", 'pq-1');
 
     const numbers = [
       ...res1.orders.map((o: any) => o.orderNumber),
@@ -167,7 +167,7 @@ describe("ProjectsService.acceptOffer race condition fixes", () => {
   });
 
   it("the customer response carries customer line prices, never supplier prices", async () => {
-    const res: any = await service.acceptOffer("proj-1", "installer-1");
+    const res: any = await service.acceptOffer("proj-1", "installer-1", 'pq-1');
     const [order] = res.orders;
 
     // Published quote is 2000; the supplier line was 900 x 2 = 1800.

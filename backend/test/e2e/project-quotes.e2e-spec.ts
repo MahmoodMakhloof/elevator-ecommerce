@@ -217,15 +217,35 @@ describe('Project quotations (e2e)', () => {
     expect(quote.body.supplierCost).toBeUndefined();
     expect(quote.body.offerId).toBeUndefined();
 
-    await http().post(`${P}/projects/${projectId}/quote/accept`).set(auth(customer)).expect(201);
+    // Admin re-prices while the first quotation is on the customer's screen:
+    // accepting the one they saw is refused, not silently swapped.
+    await http()
+      .post(`${P}/admin/projects/${projectId}/quote`)
+      .set(auth(admin))
+      .send({ offerId: offer.id, customerPrice: Number(offer.supplierTotalPrice) * 1.6, deliveryDays: 12 })
+      .expect(201);
+    const stale = await http()
+      .post(`${P}/projects/${projectId}/quote/accept`)
+      .set(auth(customer))
+      .send({ quoteId: quote.body.id })
+      .expect(409);
+    expect(stale.body.code).toBe('QUOTE_CHANGED');
+    expect((await prisma.project.findUnique({ where: { id: projectId } }))?.status).not.toBe('ORDERED');
+    // A missing quote id is a validation error, never "whatever is published".
+    await http().post(`${P}/projects/${projectId}/quote/accept`).set(auth(customer)).send({}).expect(400);
+
+    await http().post(`${P}/projects/${projectId}/quote/accept`).set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) }).expect(201);
 
     const project = await prisma.project.findUnique({ where: { id: projectId } });
     expect(project?.status).toBe('ORDERED');
 
     // acceptOffer marks the accepted quote ACCEPTED in the same transaction
     // as the award (projects.service.ts).
-    const acceptedQuote = await prisma.projectQuote.findUnique({ where: { id: quote.body.id } });
-    expect(acceptedQuote?.status).toBe('ACCEPTED');
+    // The re-priced quotation is the one accepted; the first one is superseded.
+    const acceptedQuote = await prisma.projectQuote.findFirst({ where: { projectId, status: 'ACCEPTED' } });
+    expect(acceptedQuote).not.toBeNull();
+    expect((await prisma.projectQuote.findUnique({ where: { id: quote.body.id } }))?.status).toBe('SUPERSEDED');
   });
 
   it('lets the customer reject and admin re-quote', async () => {
@@ -442,7 +462,8 @@ describe('Project quotations (e2e)', () => {
     expect(requotedView.body.id).toBe(secondQuoteId);
     expect(requotedView.body.customerPrice.toFixed(2)).toBe(secondCustomerPrice.toFixed(2));
 
-    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer)).expect(201);
+    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, id) }).expect(201);
 
     expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('ORDERED');
     const quotesAfterAccept = await prisma.projectQuote.findMany({ where: { projectId: id } });
@@ -511,7 +532,8 @@ describe('Project quotations (e2e)', () => {
       .set(auth(admin))
       .send({ offerId, customerPrice: firstPrice.toNumber(), deliveryDays: 10 })
       .expect(201);
-    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer)).expect(201);
+    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, id) }).expect(201);
     expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('ORDERED');
 
     // Cancel every awarded order — the supplier walking away from the job.
@@ -565,7 +587,8 @@ describe('Project quotations (e2e)', () => {
       .send({ offerId: freshOfferId, customerPrice: secondPrice.toNumber(), deliveryDays: 12 })
       .expect(201);
 
-    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer)).expect(201);
+    await http().post(`${P}/projects/${id}/quote/accept`).set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, id) }).expect(201);
     expect((await prisma.project.findUnique({ where: { id } }))?.status).toBe('ORDERED');
 
     const quotes = await prisma.projectQuote.findMany({ where: { projectId: id } });
@@ -581,3 +604,13 @@ describe('Project quotations (e2e)', () => {
     expect(sum(liveOrders.map((o) => o.total)).toFixed(2)).toBe(secondPrice.toFixed(2));
   });
 });
+
+/** The quotation currently published for a project (what the customer sees), or a nil id. */
+async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
+  const q = await prisma.projectQuote.findFirst({
+    where: { projectId, status: 'PUBLISHED' },
+    orderBy: { publishedAt: 'desc' },
+    select: { id: true },
+  });
+  return q?.id ?? '00000000-0000-0000-0000-000000000000';
+}

@@ -202,7 +202,7 @@ describe('SubOrders (e2e)', () => {
           { itemId: itemX.id, quantity: 2 },
           { itemId: itemY.id, quantity: 1 },
         ],
-        { shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' } },
+        { shippingAddress: { name: 'Buyer', phone: '01000000000', street: '1 St', city: 'Cairo', governorate: 'Cairo' } },
       );
       const orderId = order.id;
       const dbOrder = await prisma.order.findUniqueOrThrow({
@@ -266,7 +266,7 @@ describe('SubOrders (e2e)', () => {
           { itemId: itemX.id, quantity: 1 },
           { itemId: itemY.id, quantity: 1 },
         ],
-        { shippingAddress: { street: '1 St', city: 'Cairo', governorate: 'Cairo' } },
+        { shippingAddress: { name: 'Buyer', phone: '01000000000', street: '1 St', city: 'Cairo', governorate: 'Cairo' } },
       );
 
       const subOrders = await prisma.subOrder.findMany({

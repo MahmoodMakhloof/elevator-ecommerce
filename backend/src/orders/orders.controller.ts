@@ -9,6 +9,7 @@ import {
   UseGuards,
   ForbiddenException,
   BadRequestException,
+  Headers,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
@@ -53,8 +54,12 @@ export class OrdersController {
     },
   })
   @ApiOperation({ summary: "Create a new order" })
-  create(@CurrentUser() user: any, @Body() dto: CreateOrderDto) {
-    return this.ordersService.create(user.id, dto);
+  create(
+    @CurrentUser() user: any,
+    @Body() dto: CreateOrderDto,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.ordersService.create(user.id, dto, idempotencyKey);
   }
 
   @Get()
