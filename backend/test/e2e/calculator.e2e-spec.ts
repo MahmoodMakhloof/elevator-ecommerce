@@ -22,18 +22,29 @@ describe('Elevator price calculator config (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
+  const item = (id: string, patch: Record<string, unknown>) => ({
+    id,
+    labelAr: id,
+    basis: 'FIXED',
+    appliesWhen: 'ALWAYS',
+    price: null,
+    byTier: false,
+    byCapacity: false,
+    ...patch,
+  });
+
+  /** STANDARD × 630, geared with semi-automatic doors. Test values only. */
   const card = {
-    baseStops: 4,
+    version: 2,
     spreadPercent: 10,
-    installation: { fixed: 1000, perStop: 100 },
-    tiers: {
-      STANDARD: {
-        capacities: { '630': { base: 50000, perExtraStop: 2000 } },
-        automaticDoorPerStop: 3000,
-        gearlessFlat: 10000,
-        maintenance: { upTo5: 700 },
-      },
-    },
+    tierFactors: { STANDARD: 1.5 },
+    capacityFactors: { '630': 1.2 },
+    items: [
+      item('machine', { appliesWhen: 'GEARED', price: 50000, byTier: true, byCapacity: true }),
+      item('doors', { basis: 'PER_STOP', appliesWhen: 'SEMI_AUTOMATIC_DOORS', price: 3000, byTier: true }),
+      item('labor', { basis: 'PER_STOP', price: 1000 }),
+    ],
+    tiers: { STANDARD: { maintenance: { upTo5: 700 } } },
   };
 
   beforeAll(async () => {
@@ -65,7 +76,7 @@ describe('Elevator price calculator config (e2e)', () => {
   });
 
   it('stays disabled for a card with no priced cell', async () => {
-    await save(admin, { baseStops: 4, installation: { fixed: 1000, perStop: 100 } }).expect(200);
+    await save(admin, { version: 2, items: [item('labor', { basis: 'PER_STOP' })] }).expect(200);
     const res = await http().get(`${P}/client/calculator/config`).expect(200);
     expect(res.body).toEqual({ enabled: false });
   });
@@ -77,8 +88,9 @@ describe('Elevator price calculator config (e2e)', () => {
 
     const res = await http().get(`${P}/client/calculator/config`).expect(200);
     expect(res.body).toMatchObject({ enabled: true, elevatorEnabled: true, maintenanceEnabled: true });
-    expect(res.body.rates.tiers.STANDARD.capacities['630']).toEqual({ base: 50000, perExtraStop: 2000 });
-    expect(res.body.rates.tiers.ECONOMY.capacities['320']).toEqual({ base: null, perExtraStop: null });
+    expect(res.body.rates.items.map((i: { id: string }) => i.id)).toEqual(['machine', 'doors', 'labor']);
+    expect(res.body.rates.tierFactors).toEqual({ ECONOMY: null, STANDARD: 1.5, PREMIUM: null });
+    expect(res.body.rates.capacityFactors).toEqual({ '320': null, '450': null, '630': 1.2, '1000': null });
     expect(res.body.rates.tiers.STANDARD.maintenance).toEqual({ upTo5: 700, from6To10: null, from11: null });
   });
 
@@ -89,7 +101,7 @@ describe('Elevator price calculator config (e2e)', () => {
   });
 
   it('rejects a malformed card with an Arabic message and keeps nothing', async () => {
-    const res = await save(admin, { ...card, installation: { fixed: -5, perStop: 0 } }).expect(400);
+    const res = await save(admin, { ...card, items: [item('labor', { price: -5 })] }).expect(400);
     expect(JSON.stringify(res.body)).toMatch(/السالب/);
     expect(await prisma.systemSetting.findUnique({ where: { key: KEY } })).toBeNull();
   });
