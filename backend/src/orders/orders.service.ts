@@ -2107,10 +2107,11 @@ export class OrdersService {
       // deposit as it is now — a confirm that landed first used to be
       // cancelled with no refund, its transfer stranded.
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id} FOR UPDATE`;
-      const fresh = await tx.order.findUniqueOrThrow({
+      const fresh = await tx.order.findUnique({
         where: { id },
         select: { status: true, depositStatus: true, depositAmount: true },
       });
+      if (!fresh) throw new NotFoundException("Order not found");
       if (fresh.status !== oldStatus) {
         throw new ConflictException("The order changed meanwhile — reload it and try again");
       }
