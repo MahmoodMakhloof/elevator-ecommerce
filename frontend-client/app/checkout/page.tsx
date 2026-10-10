@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useCartStore } from "@/lib/store/cart.store";
@@ -40,6 +40,7 @@ import {
 import { MontraGuarantee } from "@/components/shared/MontraGuarantee";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
+import { checkoutSignature, keyForAttempt, type CheckoutAttempt } from "@/lib/checkout/checkout-key";
 import type { PaymentOptions } from "@/lib/types";
 import { apiErrorMessage, transferAmounts } from "@/lib/payments/payment-options";
 
@@ -86,6 +87,8 @@ export default function CheckoutPage() {
     destinationSectionId: "",
   });
   const [savedAddresses, setSavedAddresses] = useState<Awaited<ReturnType<typeof apiClient.getSavedAddresses>>>([]);
+  // Kept across retries of the same request, renewed when the request changes.
+  const checkoutAttempt = useRef<CheckoutAttempt | null>(null);
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("");
   const [showSaveAddress, setShowSaveAddress] = useState(false);
@@ -276,26 +279,37 @@ export default function CheckoutPage() {
     }
 
     try {
-      const response = await apiClient.createOrder({
+      const request = {
         items: items.map((ci) => ({
           itemId: ci.item.id,
           quantity: ci.quantity,
+          // The price on screen; the server refuses (409 PRICE_CHANGED)
+          // rather than charge a different one.
+          expectedPrice: ci.price,
         })),
-        paymentMethod: "BANK_TRANSFER",
+        paymentMethod: "BANK_TRANSFER" as const,
         bankTransferAmount: chosenAmount,
         shippingAddress: formData,
         billingAddress: formData,
         destinationSectionId: formData.destinationSectionId || undefined,
+      };
+      checkoutAttempt.current = keyForAttempt(checkoutAttempt.current, checkoutSignature(request));
+      const response = await apiClient.createOrder({
+        ...request,
+        idempotencyKey: checkoutAttempt.current.key,
       });
+      checkoutAttempt.current = null;
 
       const order = response.order || response;
 
+      // Placing the order is not the sale: it waits for a transfer an admin
+      // confirms. `purchase` is reported from the order page once the money
+      // is confirmed (lib/analytics/payment-milestones).
       const gaItems = items.map((ci) => toGaItem(ci.item, ci.quantity, ci.price));
-      trackEvent(CONVERSION_EVENTS.purchase, {
+      trackEvent(CONVERSION_EVENTS.orderCreated, {
         transaction_id: order.orderNumber || order.id,
         currency: "EGP",
         value: Number(order.total) || gaItems.reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 1), 0) || undefined,
-        shipping: 0,
         payment_type: chosenAmount === "DEPOSIT" ? "bank_transfer_deposit" : "bank_transfer_full",
         items: gaItems,
       });
@@ -322,6 +336,16 @@ export default function CheckoutPage() {
       // Stock ran out between the check above and the commit (another order won
       // the race). Record what the server says is left, tell the customer in
       // their own language, and send them back to the cart to adjust.
+      // A price moved between the last check and the order: refresh the cart
+      // to the new prices and let the customer confirm again.
+      if (data?.code === "PRICE_CHANGED") {
+        await checkAvailability();
+        toast.error(t.cart.priceChangedCheckout, { id: toastId, duration: 6000 });
+        setLoading(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
       if (data?.code === "INSUFFICIENT_STOCK") {
         applyServerShortfalls(data.unavailableItems || []);
         toast.error(
