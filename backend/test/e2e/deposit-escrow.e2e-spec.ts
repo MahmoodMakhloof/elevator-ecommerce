@@ -518,7 +518,10 @@ describe('Deposit escrow (e2e)', () => {
     expect(note).toBeTruthy();
     expect(note.message).not.toContain('مستحقات');
     const record = await prisma.commissionRecord.findFirst({ where: { cabinOrderId: order.id } });
-    expect(note.message).not.toContain(String(toNumber(record!.margin)));
+    // The order number embeds a timestamp, so the margin's digits can occur
+    // in it by chance; check the rest of the message.
+    const text = note.message.replace(/CAB-[\w-]+/g, '');
+    expect(text).not.toContain(String(toNumber(record!.margin)));
   });
 
   it('a factory marking DELIVERED cannot settle its own deposit — settlement is admin-only', async () => {
