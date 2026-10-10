@@ -26,6 +26,17 @@ import type {
   TraderPosition,
 } from "../types/balance";
 
+/**
+ * Requests used to have no timeout at all (axios default 0 = wait forever), so
+ * a stalled API or proxy left checkout, receipt upload and confirmation
+ * spinners up indefinitely. Uploads (multipart) get longer for slow mobile
+ * links; everything else fails within REQUEST_TIMEOUT_MS and surfaces as a
+ * normal network error the page can retry.
+ */
+const REQUEST_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 180_000;
+
+
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
 
 /** Stable per-row Excel import error codes (backend supplier-listings.service). */
@@ -152,6 +163,7 @@ class ApiClient {
     // requests always run in the browser; no Node https agent is needed.
     this.client = axios.create({
       baseURL: API_URL,
+      timeout: REQUEST_TIMEOUT_MS,
       headers: {
         "Content-Type": "application/json",
         // All three Montra apps share one API host, so they share one cookie
@@ -161,6 +173,12 @@ class ApiClient {
         "X-Montra-App": "trader",
       },
       withCredentials: true,
+    });
+    this.client.interceptors.request.use((config) => {
+      if (typeof FormData !== "undefined" && config.data instanceof FormData && config.timeout === REQUEST_TIMEOUT_MS) {
+        config.timeout = UPLOAD_TIMEOUT_MS;
+      }
+      return config;
     });
 
     this.client.interceptors.response.use(

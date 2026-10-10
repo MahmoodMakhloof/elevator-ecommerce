@@ -32,6 +32,17 @@ import type {
   CreateServiceRequestInput,
 } from "@/lib/services/types";
 
+/**
+ * Requests used to have no timeout at all (axios default 0 = wait forever), so
+ * a stalled API or proxy left checkout, receipt upload and confirmation
+ * spinners up indefinitely. Uploads (multipart) get longer for slow mobile
+ * links; everything else fails within REQUEST_TIMEOUT_MS and surfaces as a
+ * normal network error the page can retry.
+ */
+const REQUEST_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) ||
@@ -54,6 +65,7 @@ class ApiClient {
 
     this.client = axios.create({
       baseURL: API_URL,
+      timeout: REQUEST_TIMEOUT_MS,
       headers: {
         "Content-Type": "application/json",
         // All three Montra apps share one API host, so they share one cookie
@@ -63,6 +75,12 @@ class ApiClient {
       },
       ...(httpsAgent ? { httpsAgent } : {}),
       withCredentials: true,
+    });
+    this.client.interceptors.request.use((config) => {
+      if (typeof FormData !== "undefined" && config.data instanceof FormData && config.timeout === REQUEST_TIMEOUT_MS) {
+        config.timeout = UPLOAD_TIMEOUT_MS;
+      }
+      return config;
     });
 
     // Response interceptor for error handling
