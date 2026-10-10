@@ -9,21 +9,19 @@ import { loginTrader } from "./helpers";
 test("trader can log in and the dashboard renders", async ({ page }) => {
   await loginTrader(page);
 
-  // The dashboard sidebar always shows the Montra brand mark + the trader's
-  // account email once authenticated — a stable signal independent of the
-  // analytics data load.
-  await expect(
-    page.getByRole("heading", { name: /^montra$/i }).first(),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+
+  // The sidebar's account card shows the signed-in supplier's email once
+  // authenticated — a stable signal independent of the analytics data load.
   await expect(page.getByText("trader1@elevatorparts.com")).toBeVisible({
     timeout: 30_000,
   });
+  // The portal navigation (طلباتي = "my orders").
+  await expect(page.getByRole("link", { name: "طلباتي" }).first()).toBeVisible();
 
-  // The dashboard headline (h1 = "لوحة التحكم" / "Dashboard") renders once the
-  // analytics load. Accept either the headline or the financial-overview cards.
-  const dashboardHeading = page.getByRole("heading", {
-    level: 1,
-    name: /لوحة التحكم|dashboard/i,
-  });
-  await expect(dashboardHeading).toBeVisible({ timeout: 45_000 });
+  // The dashboard headline greets the supplier ("أهلاً يا <company>" or the
+  // generic "أهلاً بيك").
+  await expect(
+    page.getByRole("heading", { level: 1, name: /أهلاً (يا|بيك)|welcome|dashboard/i }),
+  ).toBeVisible({ timeout: 45_000 });
 });
