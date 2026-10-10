@@ -13,8 +13,12 @@ export default async function globalSetup() {
       'Refusing to run e2e: DATABASE_URL must target the montra_test database on port 3307',
     );
   }
-  // migrate deploy is broken on fresh DBs (mis-named migration dirs); db push is the supported path.
-  // --accept-data-loss: the test DB is throwaway; schema may move between branches/worktrees.
+  // db push, not migrate deploy, on purpose: this database is throwaway and is
+  // shared by branches/worktrees whose schemas diverge, so it must follow
+  // whatever schema.prisma this checkout has without a migration history.
+  // --accept-data-loss: same reason. (migrate deploy itself works on a fresh
+  // database; CI's "Migrations" job proves it from zero on every push and
+  // checks the migrations match schema.prisma — scripts/ci/check-migrations.sh.)
   execSync('npx prisma db push --skip-generate --accept-data-loss', {
     cwd: backendDir,
     env: process.env,
