@@ -93,6 +93,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
+                dir="ltr"
                 placeholder="admin@example.com"
                 {...register("email")}
               />
