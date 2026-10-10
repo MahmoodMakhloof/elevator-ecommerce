@@ -2,8 +2,9 @@
  * Elevator price calculator arithmetic — pure, shared by the calculator page,
  * the scenario pages and their tests.
  *
- * Every amount comes from the admin's rate card; this module only adds them
- * up. A missing cell makes the whole estimate null, so the page falls back to
+ * Every amount comes from the admin's rate card (a list of fixed and
+ * per-stop line items); this module only adds them up for any number of
+ * floors. A missing cell makes the whole estimate null, so the page falls back to
  * "اطلب عرض سعر" instead of showing a partial (too-low) number.
  */
 import type {
@@ -11,8 +12,10 @@ import type {
   Capacity,
   DoorType,
   ElevatorRateCard,
+  ItemCondition,
   MachineType,
   MaintenanceBand,
+  PriceItem,
   Tier,
 } from "./types";
 import { CAPACITIES, TIERS } from "./types";
@@ -49,10 +52,9 @@ export interface ElevatorEstimateInput {
   machineType: MachineType;
 }
 
-export type EstimateLineKey = "equipment" | "extraStops" | "doors" | "machine" | "installation";
-
 export interface EstimateLine {
-  key: EstimateLineKey;
+  /** The rate-card item id. */
+  key: string;
   labelAr: string;
   amount: number;
 }
@@ -78,45 +80,85 @@ function spreadOf(rates: ElevatorRateCard): number {
   return Number.isFinite(s) && s >= 0 ? s : 10;
 }
 
+/** The `amounts` key that prices `item` for one tier × capacity. */
+export function amountKey(item: Pick<PriceItem, "varies">, tier: Tier, capacity: Capacity): string {
+  switch (item.varies) {
+    case "NONE":
+      return "ALL";
+    case "TIER":
+      return tier;
+    case "CAPACITY":
+      return `${capacity}`;
+    case "TIER_CAPACITY":
+      return `${tier}_${capacity}`;
+  }
+}
+
+const DOOR_CONDITION: Record<DoorType, ItemCondition> = {
+  SEMI_AUTOMATIC: "SEMI_AUTOMATIC_DOORS",
+  AUTOMATIC: "AUTOMATIC_DOORS",
+};
+
+function applies(item: PriceItem, door: DoorType, machine: MachineType): boolean {
+  switch (item.appliesWhen) {
+    case "ALWAYS":
+      return true;
+    case "SEMI_AUTOMATIC_DOORS":
+    case "AUTOMATIC_DOORS":
+      return item.appliesWhen === DOOR_CONDITION[door];
+    case "GEARED":
+    case "GEARLESS":
+      return item.appliesWhen === machine;
+  }
+}
+
+/**
+ * The door and machine choices the items describe (mirrors the backend).
+ * Once any item depends on the door type, a door type no item covers is not
+ * offered — otherwise "automatic doors" would be priced with no doors at
+ * all; the same for the machine. With no such item, both stay open.
+ */
+export function offeredOptions(items: PriceItem[]): { doors: DoorType[]; machines: MachineType[] } {
+  const has = (c: ItemCondition) => items.some((i) => i.appliesWhen === c);
+  const allDoors: DoorType[] = ["SEMI_AUTOMATIC", "AUTOMATIC"];
+  const allMachines: MachineType[] = ["GEARED", "GEARLESS"];
+  const doorAware = allDoors.some((d) => has(DOOR_CONDITION[d]));
+  const machineAware = allMachines.some((m) => has(m));
+  return {
+    doors: doorAware ? allDoors.filter((d) => has(DOOR_CONDITION[d])) : allDoors,
+    machines: machineAware ? allMachines.filter((m) => has(m)) : allMachines,
+  };
+}
+
+/**
+ * Fixed items once, per-stop items × the number of stops. Any included item
+ * without an amount makes the whole estimate null, so the page asks for a
+ * quote instead of showing a partial (too-low) number.
+ */
 export function computeElevatorEstimate(
   input: ElevatorEstimateInput,
   rates: ElevatorRateCard | null | undefined,
 ): ElevatorEstimate | null {
-  if (!rates) return null;
-  const tier = rates.tiers?.[input.tier];
-  const cell = tier?.capacities?.[`${input.capacity}`];
-  if (!tier || !cell || cell.base == null || cell.base <= 0 || cell.perExtraStop == null) return null;
-  const { fixed, perStop } = rates.installation ?? { fixed: null, perStop: null };
-  if (fixed == null || perStop == null) return null;
+  if (!rates || !Array.isArray(rates.items)) return null;
+  const offered = offeredOptions(rates.items);
+  if (!offered.doors.includes(input.doorType) || !offered.machines.includes(input.machineType)) return null;
 
   const stops = stopsForFloors(input.floors, input.buildingType);
-  const baseStops = rates.baseStops > 0 ? rates.baseStops : 4;
-  const lines: EstimateLine[] = [
-    { key: "equipment", labelAr: `المعدات الأساسية (حتى ${baseStops} وقفات)`, amount: cell.base },
-  ];
-
-  const extra = Math.max(0, stops - baseStops);
-  if (extra > 0) {
-    lines.push({ key: "extraStops", labelAr: `وقفات إضافية (${extra})`, amount: extra * cell.perExtraStop });
-  }
-
-  if (input.doorType === "AUTOMATIC") {
-    if (tier.automaticDoorPerStop == null) return null;
+  const lines: EstimateLine[] = [];
+  for (const item of rates.items) {
+    if (!applies(item, input.doorType, input.machineType)) continue;
+    const unit = item.amounts?.[amountKey(item, input.tier, input.capacity)];
+    if (unit == null || !Number.isFinite(unit) || unit < 0) return null;
+    const perStop = item.basis === "PER_STOP";
     lines.push({
-      key: "doors",
-      labelAr: `أبواب أوتوماتيك (${stops} وقفات)`,
-      amount: stops * tier.automaticDoorPerStop,
+      key: item.id,
+      labelAr: perStop ? `${item.labelAr} (${stops} وقفات)` : item.labelAr,
+      amount: perStop ? unit * stops : unit,
     });
   }
 
-  if (input.machineType === "GEARLESS") {
-    if (tier.gearlessFlat == null) return null;
-    lines.push({ key: "machine", labelAr: "فرق ماكينة جيرلس", amount: tier.gearlessFlat });
-  }
-
-  lines.push({ key: "installation", labelAr: "التركيب والتشغيل", amount: fixed + perStop * stops });
-
   const total = lines.reduce((n, l) => n + l.amount, 0);
+  if (lines.length === 0 || total <= 0) return null;
   return { stops, lines, total, ...roundRange(total, total * (1 + spreadOf(rates) / 100)) };
 }
 
@@ -158,10 +200,28 @@ export function computeMaintenanceEstimate(
   return { stops, band, monthly, ...roundRange(monthly, monthly * (1 + spreadOf(rates) / 100)) };
 }
 
+/** The door/machine choices priced for one tier × capacity. */
+export function pricedOptions(
+  rates: ElevatorRateCard | null | undefined,
+  tier: Tier,
+  capacity: Capacity,
+): { doors: DoorType[]; machines: MachineType[] } {
+  if (!rates || !Array.isArray(rates.items)) return { doors: [], machines: [] };
+  const { doors, machines } = offeredOptions(rates.items);
+  const priced = (doorType: DoorType, machineType: MachineType) =>
+    computeElevatorEstimate(
+      { buildingType: "RESIDENTIAL", floors: MIN_FLOORS, capacity, tier, doorType, machineType },
+      rates,
+    ) !== null;
+  return {
+    doors: doors.filter((d) => machines.some((m) => priced(d, m))),
+    machines: machines.filter((m) => doors.some((d) => priced(d, m))),
+  };
+}
+
 /** Tier × capacity combinations the card can price (for disabling options). */
 export function isCellPriced(rates: ElevatorRateCard | null | undefined, tier: Tier, capacity: Capacity): boolean {
-  const cell = rates?.tiers?.[tier]?.capacities?.[`${capacity}`];
-  return Boolean(cell && cell.base != null && cell.base > 0 && cell.perExtraStop != null);
+  return pricedOptions(rates, tier, capacity).doors.length > 0;
 }
 
 /** The first priced combination, preferring the given one — for sensible defaults. */

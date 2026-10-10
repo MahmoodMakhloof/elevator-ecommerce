@@ -1,7 +1,8 @@
 /**
  * Storefront mirror of the admin's elevator rate card, served by
- * GET /client/calculator/config (backend/src/calculator/elevator-rates.ts).
- * Every amount is EGP or null ("not priced yet").
+ * GET /client/calculator/config (backend/src/calculator/elevator-rates.ts):
+ * a list of line items, each fixed or per stop, priced flat, by tier, by
+ * capacity or both. Every amount is EGP or null ("not priced yet").
  */
 
 export const TIERS = ["ECONOMY", "STANDARD", "PREMIUM"] as const;
@@ -21,22 +22,36 @@ export type MachineType = "GEARED" | "GEARLESS";
 
 type Amount = number | null;
 
-export interface CapacityRate {
-  base: Amount;
-  perExtraStop: Amount;
+/** How an item's amount is counted. */
+export type ItemBasis = "FIXED" | "PER_STOP";
+
+/** When an item is part of the elevator at all. */
+export type ItemCondition = "ALWAYS" | "SEMI_AUTOMATIC_DOORS" | "AUTOMATIC_DOORS" | "GEARED" | "GEARLESS";
+
+/** What an item's amount depends on. */
+export type ItemVaries = "NONE" | "TIER" | "CAPACITY" | "TIER_CAPACITY";
+
+/**
+ * One line of the owner's price list (machine, cabin, doors, labour…).
+ * `amounts` is keyed "ALL", by tier, by capacity, or `${tier}_${capacity}`.
+ */
+export interface PriceItem {
+  id: string;
+  labelAr: string;
+  basis: ItemBasis;
+  appliesWhen: ItemCondition;
+  varies: ItemVaries;
+  amounts: Record<string, Amount>;
 }
 
 export interface TierRates {
-  capacities: Record<`${Capacity}`, CapacityRate>;
-  automaticDoorPerStop: Amount;
-  gearlessFlat: Amount;
   maintenance: Record<MaintenanceBand, Amount>;
 }
 
 export interface ElevatorRateCard {
-  baseStops: number;
+  version: 2;
   spreadPercent: number;
-  installation: { fixed: Amount; perStop: Amount };
+  items: PriceItem[];
   tiers: Record<Tier, TierRates>;
 }
 

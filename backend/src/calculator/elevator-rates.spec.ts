@@ -1,62 +1,81 @@
 import {
-  CALCULATOR_CAPACITIES,
   CALCULATOR_TIERS,
+  amountKeys,
+  defaultPriceItems,
   emptyElevatorRateCard,
+  isCellPriced,
   normalizeElevatorRateCard,
   parseStoredElevatorRates,
   publicCalculatorConfig,
   rateCardStatus,
   validateElevatorRatesValue,
+  type ElevatorRateCard,
+  type PriceItem,
 } from "./elevator-rates";
 
-/** A card with exactly one priced cell (STANDARD × 630) and installation. */
-function oneCell() {
+/** Test fixture only — never real prices. */
+function item(patch: Partial<PriceItem> & Pick<PriceItem, "id">): PriceItem {
+  const varies = patch.varies ?? "NONE";
+  return {
+    labelAr: patch.id,
+    basis: "FIXED",
+    appliesWhen: "ALWAYS",
+    ...patch,
+    varies,
+    amounts: { ...Object.fromEntries(amountKeys(varies).map((k) => [k, null])), ...patch.amounts },
+  };
+}
+
+/** STANDARD × 630 priced with geared machine and semi-automatic doors. */
+function priced(): ElevatorRateCard {
   const card = emptyElevatorRateCard();
-  card.installation = { fixed: 1000, perStop: 100 };
-  card.tiers.STANDARD.capacities["630"] = { base: 50000, perExtraStop: 2000 };
+  card.items = [
+    item({ id: "machine", varies: "TIER_CAPACITY", appliesWhen: "GEARED", amounts: { STANDARD_630: 50000 } }),
+    item({ id: "doors", basis: "PER_STOP", varies: "TIER", appliesWhen: "SEMI_AUTOMATIC_DOORS", amounts: { STANDARD: 3000 } }),
+    item({ id: "labor", basis: "PER_STOP", amounts: { ALL: 1000 } }),
+    item({ id: "supervision", amounts: { ALL: 0 } }),
+  ];
   return card;
 }
 
 describe("elevator rate card", () => {
-  it("the empty card has every tier and capacity but no price", () => {
+  it("the empty card has the default items, every tier, and no price", () => {
     const card = emptyElevatorRateCard();
+    expect(card.version).toBe(2);
+    expect(card.items.map((i) => i.id)).toEqual(defaultPriceItems().map((i) => i.id));
     expect(Object.keys(card.tiers)).toEqual([...CALCULATOR_TIERS]);
-    for (const t of CALCULATOR_TIERS) {
-      expect(Object.keys(card.tiers[t].capacities)).toEqual([...CALCULATOR_CAPACITIES]);
-    }
-    expect(JSON.stringify(card)).not.toMatch(/:\s*[1-9]\d{2,}/); // no amounts, only baseStops/spread
-    expect(card.baseStops).toBe(4);
+    for (const i of card.items) expect(Object.values(i.amounts).every((v) => v === null)).toBe(true);
     expect(card.spreadPercent).toBe(10);
     expect(rateCardStatus(card)).toEqual({ elevatorEnabled: false, maintenanceEnabled: false });
   });
 
   describe("completeness", () => {
-    it("one priced cell plus installation enables the elevator estimate", () => {
-      expect(rateCardStatus(oneCell())).toEqual({ elevatorEnabled: true, maintenanceEnabled: false });
+    it("one tier × capacity priced for one choice enables the estimate", () => {
+      expect(isCellPriced(priced(), "STANDARD", "630")).toBe(true);
+      expect(isCellPriced(priced(), "STANDARD", "450")).toBe(false);
+      expect(isCellPriced(priced(), "ECONOMY", "630")).toBe(false);
+      expect(rateCardStatus(priced())).toEqual({ elevatorEnabled: true, maintenanceEnabled: false });
     });
 
-    it("a priced cell without installation is not enough", () => {
-      const card = oneCell();
-      card.installation.perStop = null;
+    it("an included item without an amount blocks that choice", () => {
+      const card = priced();
+      card.items[2].amounts.ALL = null; // labour, always included
       expect(rateCardStatus(card).elevatorEnabled).toBe(false);
     });
 
-    it("a cell missing its extra-stop price does not count", () => {
-      const card = oneCell();
-      card.tiers.STANDARD.capacities["630"].perExtraStop = null;
-      expect(rateCardStatus(card).elevatorEnabled).toBe(false);
+    it("an item for another choice does not block this one", () => {
+      const card = priced();
+      // Gearless machine and automatic doors left blank: the geared,
+      // semi-automatic elevator is still priced.
+      card.items.push(item({ id: "gearless", varies: "TIER_CAPACITY", appliesWhen: "GEARLESS" }));
+      card.items.push(item({ id: "doors-auto", basis: "PER_STOP", varies: "TIER", appliesWhen: "AUTOMATIC_DOORS" }));
+      expect(isCellPriced(card, "STANDARD", "630")).toBe(true);
     });
 
-    it("a zero base price does not count", () => {
-      const card = oneCell();
-      card.tiers.STANDARD.capacities["630"].base = 0;
+    it("a zero total does not count", () => {
+      const card = emptyElevatorRateCard();
+      card.items = [item({ id: "x", amounts: { ALL: 0 } })];
       expect(rateCardStatus(card).elevatorEnabled).toBe(false);
-    });
-
-    it("zero installation is allowed (included in equipment)", () => {
-      const card = oneCell();
-      card.installation = { fixed: 0, perStop: 0 };
-      expect(rateCardStatus(card).elevatorEnabled).toBe(true);
     });
 
     it("maintenance alone enables the maintenance estimate only", () => {
@@ -78,41 +97,77 @@ describe("elevator rate card", () => {
       expect(() => validateElevatorRatesValue("[1,2]")).toThrow(/كائن/);
     });
 
-    it("rejects negative, non-numeric and out-of-range values", () => {
-      const bad = (patch: object) => () => validateElevatorRatesValue(JSON.stringify({ ...oneCell(), ...patch }));
-      expect(bad({ installation: { fixed: -1, perStop: 0 } })).toThrow(/السالب/);
-      expect(bad({ installation: { fixed: "abc", perStop: 0 } })).toThrow(/رقم/);
-      expect(bad({ baseStops: 1 })).toThrow(/2 لـ 40/);
-      expect(bad({ baseStops: 4.5 })).toThrow(/صحيح/);
-      expect(bad({ spreadPercent: 80 })).toThrow(/0 لـ 50/);
+    it("rejects bad items and amounts", () => {
+      const bad = (items: unknown[], extra: object = {}) => () =>
+        validateElevatorRatesValue(JSON.stringify({ ...priced(), ...extra, items }));
+      expect(bad([{ ...item({ id: "a" }), amounts: { ALL: -1 } }])).toThrow(/السالب/);
+      expect(bad([{ ...item({ id: "a" }), amounts: { ALL: "abc" } }])).toThrow(/رقم/);
+      expect(bad([{ ...item({ id: "a" }), labelAr: " " }])).toThrow(/اسم البند/);
+      expect(bad([{ ...item({ id: "Bad id" }) }])).toThrow(/معرّف/);
+      expect(bad([item({ id: "a" }), item({ id: "a" })])).toThrow(/متكرر/);
+      expect(bad([{ ...item({ id: "a" }), basis: "WEEKLY" }])).toThrow(/طريقة الحساب/);
+      expect(bad([item({ id: "a" })], { spreadPercent: 80 })).toThrow(/0 لـ 50/);
     });
 
-    it("accepts numeric strings and blanks, drops unknown keys", () => {
+    it("accepts numeric strings and blanks, keeps only the keys `varies` uses", () => {
       const out = normalizeElevatorRateCard({
-        baseStops: "5",
         spreadPercent: "15",
         junk: true,
-        installation: { fixed: "2500", perStop: "" },
-        tiers: { PREMIUM: { capacities: { "1000": { base: "900000.555", perExtraStop: 1 } }, extra: 1 } },
+        items: [
+          {
+            id: "cabin",
+            labelAr: " الكابينة ",
+            basis: "FIXED",
+            appliesWhen: "ALWAYS",
+            varies: "CAPACITY",
+            amounts: { "630": "90000.555", "450": "", STANDARD: 5 },
+          },
+        ],
       });
-      expect(out.baseStops).toBe(5);
       expect(out.spreadPercent).toBe(15);
-      expect(out.installation).toEqual({ fixed: 2500, perStop: null });
-      expect(out.tiers.PREMIUM.capacities["1000"]).toEqual({ base: 900000.56, perExtraStop: 1 });
       expect(out).not.toHaveProperty("junk");
-      expect(out.tiers.PREMIUM).not.toHaveProperty("extra");
-      expect(out.tiers.ECONOMY.capacities["320"]).toEqual({ base: null, perExtraStop: null });
+      expect(out.items[0]).toEqual({
+        id: "cabin",
+        labelAr: "الكابينة",
+        basis: "FIXED",
+        appliesWhen: "ALWAYS",
+        varies: "CAPACITY",
+        amounts: { "320": null, "450": null, "630": 90000.56, "1000": null },
+      });
+    });
+
+    it("reads a version-1 card as fresh items, keeping maintenance and the old card", () => {
+      const v1 = {
+        baseStops: 4,
+        spreadPercent: 12,
+        installation: { fixed: 1000, perStop: 100 },
+        tiers: {
+          STANDARD: {
+            capacities: { "630": { base: 50000, perExtraStop: 2000 } },
+            maintenance: { upTo5: 900, from6To10: null, from11: null },
+          },
+        },
+      };
+      const out = normalizeElevatorRateCard(v1);
+      expect(out.version).toBe(2);
+      expect(out.items.map((i) => i.id)).toEqual(defaultPriceItems().map((i) => i.id));
+      expect(out.spreadPercent).toBe(12);
+      expect(out.tiers.STANDARD.maintenance.upTo5).toBe(900);
+      expect(out.legacyV1).toEqual(v1);
+      // …and it survives the admin saving the new card back.
+      const again = normalizeElevatorRateCard(JSON.parse(JSON.stringify(out)));
+      expect(again.legacyV1).toEqual(v1);
     });
 
     it("round-trips through the stored JSON", () => {
-      const stored = validateElevatorRatesValue(JSON.stringify(oneCell()));
-      expect(parseStoredElevatorRates(stored)).toEqual(oneCell());
+      const stored = validateElevatorRatesValue(JSON.stringify(priced()));
+      expect(parseStoredElevatorRates(stored)).toEqual(priced());
     });
 
     it("an unreadable stored value reads as no card", () => {
       expect(parseStoredElevatorRates("{bad")).toBeNull();
       expect(parseStoredElevatorRates(null)).toBeNull();
-      expect(parseStoredElevatorRates('{"baseStops": 99}')).toBeNull();
+      expect(parseStoredElevatorRates('{"items": [{"id": "x"}]}')).toBeNull();
     });
   });
 
@@ -123,9 +178,10 @@ describe("elevator rate card", () => {
       expect(publicCalculatorConfig("not json")).toEqual({ enabled: false });
     });
 
-    it("serves the normalized card once something is priced", () => {
-      const cfg = publicCalculatorConfig(JSON.stringify(oneCell()));
-      expect(cfg).toEqual({ enabled: true, elevatorEnabled: true, maintenanceEnabled: false, rates: oneCell() });
+    it("serves the normalized card once something is priced, without the old card", () => {
+      const card = { ...priced(), legacyV1: { baseStops: 4 } };
+      const cfg = publicCalculatorConfig(JSON.stringify(card));
+      expect(cfg).toEqual({ enabled: true, elevatorEnabled: true, maintenanceEnabled: false, rates: priced() });
     });
   });
 });

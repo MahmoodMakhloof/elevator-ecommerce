@@ -7,28 +7,39 @@ import {
   firstPricedCell,
   isCellPriced,
   maintenanceBand,
+  pricedOptions,
   stopsForFloors,
   type ElevatorEstimateInput,
 } from "./estimate";
-import { CAPACITIES, TIERS, type ElevatorRateCard, type TierRates } from "./types";
+import { TIERS, type ElevatorRateCard, type PriceItem } from "./types";
 
-function emptyTier(): TierRates {
-  return {
-    capacities: Object.fromEntries(CAPACITIES.map((c) => [`${c}`, { base: null, perExtraStop: null }])) as TierRates["capacities"],
-    automaticDoorPerStop: null,
-    gearlessFlat: null,
-    maintenance: { upTo5: null, from6To10: null, from11: null },
-  };
+function item(patch: Partial<PriceItem> & Pick<PriceItem, "id">): PriceItem {
+  return { labelAr: patch.id, basis: "FIXED", appliesWhen: "ALWAYS", varies: "NONE", amounts: {}, ...patch };
 }
 
-/** Test fixture only — never real prices. */
+/**
+ * Test fixture only — never real prices. STANDARD × 630:
+ * machine 60k (geared) / 80k (gearless), cabin 30k, supervision 10k,
+ * doors 2k per stop (semi) / 4k (automatic), labour 1k per stop.
+ */
 function card(): ElevatorRateCard {
-  const tiers = Object.fromEntries(TIERS.map((t) => [t, emptyTier()])) as ElevatorRateCard["tiers"];
-  tiers.STANDARD.capacities["630"] = { base: 100_000, perExtraStop: 5_000 };
-  tiers.STANDARD.automaticDoorPerStop = 2_000;
-  tiers.STANDARD.gearlessFlat = 20_000;
+  const maintenance = { upTo5: null, from6To10: null, from11: null };
+  const tiers = Object.fromEntries(TIERS.map((t) => [t, { maintenance: { ...maintenance } }])) as ElevatorRateCard["tiers"];
   tiers.STANDARD.maintenance = { upTo5: 1_000, from6To10: 1_500, from11: 2_500 };
-  return { baseStops: 4, spreadPercent: 10, installation: { fixed: 10_000, perStop: 1_000 }, tiers };
+  return {
+    version: 2,
+    spreadPercent: 10,
+    tiers,
+    items: [
+      item({ id: "machine-geared", appliesWhen: "GEARED", varies: "TIER_CAPACITY", amounts: { STANDARD_630: 60_000 } }),
+      item({ id: "machine-gearless", appliesWhen: "GEARLESS", varies: "TIER_CAPACITY", amounts: { STANDARD_630: 80_000 } }),
+      item({ id: "cabin", varies: "CAPACITY", amounts: { "630": 30_000 } }),
+      item({ id: "supervision", amounts: { ALL: 10_000 } }),
+      item({ id: "doors-semi", basis: "PER_STOP", appliesWhen: "SEMI_AUTOMATIC_DOORS", varies: "TIER", amounts: { STANDARD: 2_000 } }),
+      item({ id: "doors-auto", basis: "PER_STOP", appliesWhen: "AUTOMATIC_DOORS", varies: "TIER", amounts: { STANDARD: 4_000 } }),
+      item({ id: "labor", basis: "PER_STOP", amounts: { ALL: 1_000 } }),
+    ],
+  };
 }
 
 const input = (patch: Partial<ElevatorEstimateInput> = {}): ElevatorEstimateInput => ({
@@ -63,72 +74,76 @@ describe("floors → stops", () => {
 });
 
 describe("computeElevatorEstimate", () => {
-  it("adds equipment, extra stops and installation", () => {
-    const e = computeElevatorEstimate(input(), card())!;
+  it("adds fixed items once and per-stop items for every stop", () => {
+    const e = computeElevatorEstimate(input(), card())!; // 4 floors → 5 stops
     expect(e.stops).toBe(5);
     expect(e.lines.map((l) => [l.key, l.amount])).toEqual([
-      ["equipment", 100_000],
-      ["extraStops", 5_000],
-      ["installation", 15_000],
+      ["machine-geared", 60_000],
+      ["cabin", 30_000],
+      ["supervision", 10_000],
+      ["doors-semi", 10_000],
+      ["labor", 5_000],
     ]);
-    expect(e.total).toBe(120_000);
-    expect(e.low).toBe(120_000);
-    expect(e.high).toBe(132_000);
+    expect(e.lines.find((l) => l.key === "labor")?.labelAr).toBe("labor (5 وقفات)");
+    expect(e.total).toBe(115_000);
+    expect(e.low).toBe(115_000);
+    expect(e.high).toBe(127_000); // 126_500 rounded up
   });
 
-  it("no extra-stop line (and no discount) at or below the base stops", () => {
-    const e = computeElevatorEstimate(input({ floors: 2 }), card())!;
-    expect(e.stops).toBe(3);
-    expect(e.lines.find((l) => l.key === "extraStops")).toBeUndefined();
-    expect(e.total).toBe(100_000 + 10_000 + 3_000);
+  it("works for any number of floors, with no base-stops threshold", () => {
+    const at = (floors: number) => computeElevatorEstimate(input({ floors }), card())!.total;
+    expect(at(2)).toBe(100_000 + 3 * 3_000);
+    expect(at(10)).toBe(100_000 + 11 * 3_000);
+    expect(at(25)).toBe(100_000 + 26 * 3_000);
   });
 
-  it("adds automatic doors per stop and the gearless surcharge", () => {
+  it("swaps the items that depend on doors and machine", () => {
     const e = computeElevatorEstimate(input({ doorType: "AUTOMATIC", machineType: "GEARLESS" }), card())!;
-    expect(e.lines.find((l) => l.key === "doors")?.amount).toBe(10_000);
-    expect(e.lines.find((l) => l.key === "machine")?.amount).toBe(20_000);
-    expect(e.total).toBe(150_000);
-  });
-
-  it("rounds the range outward", () => {
-    const c = card();
-    c.installation.fixed = 10_250;
-    const e = computeElevatorEstimate(input(), c)!;
-    expect(e.total).toBe(120_250);
-    expect(e.low).toBe(120_000);
-    expect(e.high).toBe(133_000); // 132_275 rounded up
+    expect(e.lines.map((l) => l.key)).toEqual(["machine-gearless", "cabin", "supervision", "doors-auto", "labor"]);
+    expect(e.total).toBe(80_000 + 30_000 + 10_000 + 5 * 4_000 + 5 * 1_000);
   });
 
   it("uses the configured spread", () => {
     const c = card();
     c.spreadPercent = 0;
     const e = computeElevatorEstimate(input(), c)!;
-    expect([e.low, e.high]).toEqual([120_000, 120_000]);
+    expect([e.low, e.high]).toEqual([115_000, 115_000]);
   });
 
-  it("returns null for a missing cell, never a partial number", () => {
+  it("returns null for any missing amount, never a partial number", () => {
     expect(computeElevatorEstimate(input({ tier: "ECONOMY" }), card())).toBeNull();
     expect(computeElevatorEstimate(input({ capacity: 1000 }), card())).toBeNull();
-    const noExtra = card();
-    noExtra.tiers.STANDARD.capacities["630"].perExtraStop = null;
-    expect(computeElevatorEstimate(input(), noExtra)).toBeNull();
-    const noInstall = card();
-    noInstall.installation.perStop = null;
-    expect(computeElevatorEstimate(input(), noInstall)).toBeNull();
-    const noDoors = card();
-    noDoors.tiers.STANDARD.automaticDoorPerStop = null;
-    expect(computeElevatorEstimate(input({ doorType: "AUTOMATIC" }), noDoors)).toBeNull();
-    expect(computeElevatorEstimate(input(), noDoors)).not.toBeNull();
-    const noGearless = card();
-    noGearless.tiers.STANDARD.gearlessFlat = null;
-    expect(computeElevatorEstimate(input({ machineType: "GEARLESS" }), noGearless)).toBeNull();
+    const noLabor = card();
+    noLabor.items.find((i) => i.id === "labor")!.amounts.ALL = null;
+    expect(computeElevatorEstimate(input(), noLabor)).toBeNull();
+    const noAutoDoors = card();
+    noAutoDoors.items.find((i) => i.id === "doors-auto")!.amounts.STANDARD = null;
+    expect(computeElevatorEstimate(input({ doorType: "AUTOMATIC" }), noAutoDoors)).toBeNull();
+    expect(computeElevatorEstimate(input(), noAutoDoors)).not.toBeNull();
     expect(computeElevatorEstimate(input(), null)).toBeNull();
+  });
+
+  it("does not offer a door or machine type no item prices", () => {
+    const c = card();
+    c.items = c.items.filter((i) => i.id !== "doors-auto" && i.id !== "machine-gearless");
+    expect(computeElevatorEstimate(input({ doorType: "AUTOMATIC" }), c)).toBeNull();
+    expect(computeElevatorEstimate(input({ machineType: "GEARLESS" }), c)).toBeNull();
+    expect(pricedOptions(c, "STANDARD", 630)).toEqual({ doors: ["SEMI_AUTOMATIC"], machines: ["GEARED"] });
+  });
+
+  it("leaves both choices open when no item depends on them", () => {
+    const c = card();
+    c.items = c.items.filter((i) => i.appliesWhen === "ALWAYS");
+    expect(pricedOptions(c, "STANDARD", 630)).toEqual({
+      doors: ["SEMI_AUTOMATIC", "AUTOMATIC"],
+      machines: ["GEARED", "GEARLESS"],
+    });
   });
 
   it("prices a villa lift with 2 stops", () => {
     const e = computeElevatorEstimate(input({ buildingType: "VILLA", floors: 1 }), card())!;
     expect(e.stops).toBe(2);
-    expect(e.total).toBe(100_000 + 10_000 + 2_000);
+    expect(e.total).toBe(100_000 + 2 * 3_000);
   });
 
   it("clamps floors before pricing", () => {

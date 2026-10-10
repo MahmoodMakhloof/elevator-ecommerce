@@ -16,6 +16,7 @@ import {
   computeMaintenanceEstimate,
   firstPricedCell,
   isCellPriced,
+  pricedOptions,
   minFloors,
   stopsForFloors,
 } from "@/lib/calculator/estimate";
@@ -109,11 +110,15 @@ export function ElevatorCalculator({
   const [machineType, setMachineType] = useState<MachineType>("GEARED");
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const tierRates = rates?.tiers[tier];
-  const automaticAvailable = tierRates?.automaticDoorPerStop != null;
-  const gearlessAvailable = tierRates?.gearlessFlat != null;
-  const effectiveDoor: DoorType = automaticAvailable ? doorType : "SEMI_AUTOMATIC";
-  const effectiveMachine: MachineType = gearlessAvailable ? machineType : "GEARED";
+  // Which door and machine choices the owner's items price for this tier ×
+  // capacity; an unpriced choice is disabled and falls back to a priced one.
+  const options = useMemo(() => pricedOptions(rates, tier, capacity), [rates, tier, capacity]);
+  const automaticAvailable = options.doors.includes("AUTOMATIC");
+  const gearlessAvailable = options.machines.includes("GEARLESS");
+  const effectiveDoor: DoorType = options.doors.includes(doorType) ? doorType : (options.doors[0] ?? "SEMI_AUTOMATIC");
+  const effectiveMachine: MachineType = options.machines.includes(machineType)
+    ? machineType
+    : (options.machines[0] ?? "GEARED");
 
   const safeFloors = clampFloors(floors, buildingType);
   const stops = stopsForFloors(safeFloors, buildingType);
@@ -287,7 +292,11 @@ export function ElevatorCalculator({
                 <div className="space-y-2">
                   <p className="text-sm font-medium">نوع الأبواب</p>
                   <div className="grid grid-cols-2 gap-2">
-                    <Chip selected={effectiveDoor === "SEMI_AUTOMATIC"} onClick={() => setDoorType("SEMI_AUTOMATIC")}>
+                    <Chip
+                      selected={effectiveDoor === "SEMI_AUTOMATIC"}
+                      disabled={Boolean(rates) && !options.doors.includes("SEMI_AUTOMATIC")}
+                      onClick={() => setDoorType("SEMI_AUTOMATIC")}
+                    >
                       نصف أوتوماتيك
                     </Chip>
                     <Chip
@@ -302,7 +311,11 @@ export function ElevatorCalculator({
                 <div className="space-y-2">
                   <p className="text-sm font-medium">نوع الماكينة</p>
                   <div className="grid grid-cols-2 gap-2">
-                    <Chip selected={effectiveMachine === "GEARED"} onClick={() => setMachineType("GEARED")}>
+                    <Chip
+                      selected={effectiveMachine === "GEARED"}
+                      disabled={Boolean(rates) && !options.machines.includes("GEARED")}
+                      onClick={() => setMachineType("GEARED")}
+                    >
                       جير
                     </Chip>
                     <Chip
