@@ -50,6 +50,7 @@ import { ChatModule } from "./chat/chat.module";
 import { WalletModule } from "./wallet/wallet.module";
 import { WhatsAppModule } from "./whatsapp/whatsapp.module";
 import { ServiceRequestsModule } from "./service-requests/service-requests.module";
+import { FinancialDispositionsModule } from "./financial-dispositions/financial-dispositions.module";
 import { CalculatorModule } from "./calculator/calculator.module";
 
 @Module({
@@ -111,6 +112,7 @@ import { CalculatorModule } from "./calculator/calculator.module";
     WalletModule,
     WhatsAppModule,
     ServiceRequestsModule,
+    FinancialDispositionsModule,
     CalculatorModule,
   ],
   providers: [

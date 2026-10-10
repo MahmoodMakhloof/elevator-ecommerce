@@ -10,6 +10,9 @@ import {
   DEFAULT_PRICE_BOOK,
 } from '../helpers/cabin.fixtures';
 import { sum, toNumber } from '../../src/common/money.util';
+import { DepositEscrowService } from '../../src/cabin/deposit-escrow.service';
+import { CabinOrdersService } from '../../src/cabin/cabin-orders.service';
+import { uploadReceipt } from '../helpers/receipt.helper';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -103,11 +106,17 @@ describe('Deposit escrow (e2e)', () => {
       .expect(200);
   };
 
-  const submitReceipt = (orderId: string, actor: TestActor = customer) =>
-    http()
-      .post(`${P}/cabin/orders/${orderId}/deposit-receipt`)
-      .set(auth(actor))
-      .send({ receiptUrl: 'https://api.montralift.com/api/v1/files/receipts/1700000000100-cafe01.png', reference: 'TRX-IN-1' });
+  // A receipt the same customer uploaded: only the uploader can attach one.
+  const submitReceipt = (orderId: string, actor: TestActor = customer) => ({
+    expect: async (status: number) => {
+      const receiptUrl = await uploadReceipt(app, actor);
+      return http()
+        .post(`${P}/cabin/orders/${orderId}/deposit-receipt`)
+        .set(auth(actor))
+        .send({ receiptUrl, reference: 'TRX-IN-1' })
+        .expect(status);
+    },
+  });
 
   const adminConfirm = (orderId: string) =>
     http().patch(`${P}/admin/cabin/orders/${orderId}/confirm-deposit`).set(auth(admin));
@@ -583,6 +592,136 @@ describe('Deposit escrow (e2e)', () => {
     });
     const res = await http().get(`${P}/cabin/payment-details`).set(auth(customer)).expect(200);
     expect(res.body.bankName).toBe('CIB');
+  });
+
+  // ───────────────────────── Concurrent escrow decisions (real DB) ─────────────────────────
+  //
+  // reject/waive used to check the deposit state and then write by id. A
+  // confirm (or cancel) committing between that check and the write was
+  // overwritten: a CONFIRMED deposit with its RECEIVED movement flipped back
+  // to PENDING (receipt wiped) or to WAIVED. The interleaving is forced by
+  // running the competing call between the service's read and its write.
+
+  describe('concurrent escrow decisions', () => {
+    let escrow: DepositEscrowService;
+    beforeAll(() => {
+      escrow = app.get(DepositEscrowService);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const between = (run: () => Promise<unknown>) => {
+      const original = (escrow as any).requireOrder.bind(escrow);
+      jest.spyOn(escrow as any, 'requireOrder').mockImplementationOnce(async (...args: unknown[]) => {
+        const stale = await original(...args);
+        await run();
+        return stale;
+      });
+    };
+    const received = (orderId: string) =>
+      prisma.depositTransaction.count({ where: { cabinOrderId: orderId, type: 'RECEIVED' } });
+
+    it('reject that read RECEIPT_SUBMITTED cannot undo a confirm that committed first', async () => {
+      const order = await makeOrder();
+      await submitReceipt(order.id).expect(201);
+      between(() => escrow.confirmDeposit(order.id, admin.id));
+      await expect(escrow.rejectReceipt(order.id, admin.id, 'blurry')).rejects.toMatchObject({ status: 409 });
+      const after = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      expect(after.depositStatus).toBe('CONFIRMED');
+      expect(after.depositReceiptUrl).not.toBeNull();
+      expect(await received(order.id)).toBe(1);
+    });
+
+    it('waive that read PENDING cannot overwrite a confirmed deposit', async () => {
+      const order = await makeOrder();
+      await submitReceipt(order.id).expect(201);
+      between(() => escrow.confirmDeposit(order.id, admin.id));
+      await expect(escrow.waiveDeposit(order.id, admin.id)).rejects.toMatchObject({ status: 409 });
+      const after = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      expect(after.depositStatus).toBe('CONFIRMED');
+      expect(await received(order.id)).toBe(1);
+    });
+
+    it('confirm after a waive is refused instead of reporting money nobody received', async () => {
+      const order = await makeOrder();
+      await http().patch(`${P}/admin/cabin/orders/${order.id}/waive-deposit`).set(auth(admin)).expect(200);
+      await adminConfirm(order.id).expect(400);
+      expect(await received(order.id)).toBe(0);
+    });
+
+    it('waive that read PENDING cannot revive an order cancelled meanwhile', async () => {
+      const order = await makeOrder();
+      between(() =>
+        http().post(`${P}/admin/cabin/orders/${order.id}/cancel`).set(auth(admin)).send({ reason: 'customer asked' }).expect(201),
+      );
+      await expect(escrow.waiveDeposit(order.id, admin.id)).rejects.toMatchObject({ status: 409 });
+      const after = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      expect(after).toMatchObject({ status: 'CANCELLED', depositStatus: 'PENDING' });
+      // Never offered to a factory.
+      expect(await prisma.cabinOrderAssignment.count({ where: { cabinOrderId: order.id } })).toBe(0);
+    });
+
+    it('confirm that read the order before a cancel committed is refused, with no money recorded', async () => {
+      const order = await makeOrder();
+      await submitReceipt(order.id).expect(201);
+      between(() =>
+        http().post(`${P}/admin/cabin/orders/${order.id}/cancel`).set(auth(admin)).send({ reason: 'dup' }).expect(201),
+      );
+      await expect(escrow.confirmDeposit(order.id, admin.id)).rejects.toMatchObject({ status: 409 });
+      expect(await received(order.id)).toBe(0);
+    });
+
+    it('concurrent confirm + reject: escrow movements and state agree whichever wins', async () => {
+      const order = await makeOrder();
+      await submitReceipt(order.id).expect(201);
+      const [c, r] = await Promise.allSettled([
+        escrow.confirmDeposit(order.id, admin.id),
+        escrow.rejectReceipt(order.id, admin.id, 'x'),
+      ]);
+      const after = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      const moves = await received(order.id);
+      if (after.depositStatus === 'CONFIRMED') {
+        expect(c.status).toBe('fulfilled');
+        expect(moves).toBe(1);
+      } else {
+        expect(after.depositStatus).toBe('PENDING');
+        expect(r.status).toBe('fulfilled');
+        expect(moves).toBe(0);
+      }
+    });
+
+    it('a manufacturer cancel cannot overwrite an admin cancel (and its FORFEIT decision)', async () => {
+      const order = await makeOrder();
+      await submitReceipt(order.id).expect(201);
+      await adminConfirm(order.id).expect(200);
+      await assignSoleManufacturer(order.id);
+      const orders = app.get(CabinOrdersService);
+      // Run the admin cancel after updateStatus has read the order and before
+      // its transaction writes. (The Prisma client is a Proxy, so jest.spyOn
+      // cannot hook its methods; hand the service a wrapping proxy instead.)
+      const realPrisma = (orders as any).prisma;
+      (orders as any).prisma = new Proxy(realPrisma, {
+        get(target, key) {
+          if (key === '$transaction') {
+            return async (...args: any[]) => {
+              await http()
+                .post(`${P}/admin/cabin/orders/${order.id}/cancel`)
+                .set(auth(admin))
+                .send({ reason: 'customer at fault', outcome: 'FORFEIT' })
+                .expect(201);
+              return (target as any).$transaction(...args);
+            };
+          }
+          return Reflect.get(target, key);
+        },
+      });
+      try {
+        await expect(orders.updateStatus(mfg.manufacturerId, order.id, 'CANCELLED' as any)).rejects.toMatchObject({ status: 409 });
+      } finally {
+        (orders as any).prisma = realPrisma;
+      }
+      const after = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      expect(after).toMatchObject({ status: 'CANCELLED', cancelledBy: 'ADMIN', cancellationOutcome: 'FORFEIT' });
+    });
   });
 
   // helper: drive an order all the way to DELIVERED with a confirmed deposit

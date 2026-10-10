@@ -5,6 +5,7 @@ import {
   forwardRef,
   BadRequestException,
   NotFoundException,
+  ConflictException,
   ForbiddenException,
   InternalServerErrorException,
   UnprocessableEntityException,
@@ -445,10 +446,35 @@ export class CabinOrdersService {
       // an admin actually reconciles the money.
     }
 
-    const updated = await this.prisma.cabinOrder.update({
-      where: { id },
-      data,
-      include: MANUFACTURER_ORDER_INCLUDE,
+    // Re-check under the order row lock (the one deposit confirm/waive and
+    // admin cancel take): the status and deposit state read above may be
+    // stale, and a cancel must see whether the deposit was confirmed meanwhile.
+    const { updated, hadConfirmedDeposit } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${id} FOR UPDATE`;
+      const fresh = await tx.cabinOrder.findUnique({
+        where: { id },
+        select: { status: true, depositStatus: true, manufacturerId: true },
+      });
+      if (!fresh || fresh.manufacturerId !== manufacturerId) {
+        throw new NotFoundException('Cabin order not found');
+      }
+      if (fresh.status !== order.status || !(VALID_STATUS_TRANSITIONS[fresh.status] ?? []).includes(next)) {
+        throw new ConflictException(`The order changed meanwhile (now ${fresh.status}) — reload it`);
+      }
+      if (
+        next === 'CONFIRMED' &&
+        (fresh.depositStatus === 'PENDING' || fresh.depositStatus === 'RECEIPT_SUBMITTED')
+      ) {
+        throw new BadRequestException(
+          `Cannot confirm cabin order before the deposit (${toNumber(order.depositAmount)} ${order.currency}) is confirmed by the platform.`,
+        );
+      }
+      const row = await tx.cabinOrder.update({
+        where: { id },
+        data,
+        include: MANUFACTURER_ORDER_INCLUDE,
+      });
+      return { updated: row, hadConfirmedDeposit: fresh.depositStatus === 'CONFIRMED' };
     });
 
     if (next === 'DELIVERED') {
@@ -462,7 +488,7 @@ export class CabinOrdersService {
 
     if (next === 'CANCELLED') {
       await this.assignmentService.penaliseReliability(manufacturerId, CANCELLATION_PENALTY);
-      const hasDeposit = order.depositStatus === 'CONFIRMED';
+      const hasDeposit = hadConfirmedDeposit;
       await this.notifyOrder(
         updated,
         'تم إلغاء طلب الكابينة',

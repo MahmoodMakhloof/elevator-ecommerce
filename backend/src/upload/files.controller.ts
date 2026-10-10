@@ -31,8 +31,9 @@ const CONTENT_TYPES: Record<string, string> = {
  * Serves payment receipts (wallet top-ups, cabin deposits) from the private
  * upload tree. Unlike /uploads (public product images), each request is
  * authorized: finance/admin staff can view any receipt; a customer can view
- * only receipts attached to their own top-ups, cabin orders, marketplace
- * orders or service requests.
+ * only receipts they uploaded (or, for receipts uploaded before upload
+ * tracking, receipts attached to their own top-ups, cabin orders,
+ * marketplace orders, service requests or maintenance invoices).
  */
 @ApiTags("files")
 @Controller("files")
@@ -76,15 +77,26 @@ export class FilesController {
   ): Promise<boolean> {
     if (user.role === "ADMIN" || user.role === "FINANCE") return true;
 
-    // Owner check: the receipt must be attached to one of the caller's own
-    // records. Unattached receipts (uploaded but never submitted) are only
-    // visible to staff — the uploader still has the local file.
+    // Uploads tracked since UploadedAsset: the uploader, and only the
+    // uploader. Attaching requires being the uploader too, so every record
+    // that references a tracked receipt belongs to them; a record cannot be
+    // used to borrow access to someone else's file.
+    const asset = await this.prisma.uploadedAsset.findUnique({
+      where: { filename },
+      select: { kind: true, uploaderId: true, deletedAt: true },
+    });
+    if (asset) {
+      return asset.kind === "RECEIPT" && !asset.deletedAt && asset.uploaderId === user.id;
+    }
+
+    // Older receipts have no asset row: the receipt must be attached to one of
+    // the caller's own records. Unattached legacy receipts are staff-only.
     //
     // The DB filter narrows on the full receipts path; isReceiptUrlFor then
     // requires the stored URL's path to be exactly that path (a bare
     // `/<filename>` suffix used to match any URL ending in the same name).
     const path = receiptPathFor(filename);
-    const [topup, cabinOrder, order, serviceRequests] = await Promise.all([
+    const [topup, cabinOrder, order, serviceRequests, maintenanceInvoice] = await Promise.all([
       this.prisma.walletTopup.findFirst({
         where: {
           proofImageUrl: { endsWith: path },
@@ -122,12 +134,21 @@ export class FilesController {
         select: { receiptUrl: true, depositReceiptUrl: true },
         take: 5,
       }),
+      // Monthly maintenance invoices, owned through their subscription.
+      this.prisma.maintenanceInvoice.findFirst({
+        where: {
+          receiptUrl: { endsWith: path },
+          subscription: { customerId: user.id },
+        },
+        select: { receiptUrl: true },
+      }),
     ]);
 
     return (
       isReceiptUrlFor(topup?.proofImageUrl, filename) ||
       isReceiptUrlFor(cabinOrder?.depositReceiptUrl, filename) ||
       isReceiptUrlFor(order?.paymentReceiptUrl, filename) ||
+      isReceiptUrlFor(maintenanceInvoice?.receiptUrl, filename) ||
       serviceRequests.some(
         (sr) =>
           isReceiptUrlFor(sr.receiptUrl, filename) ||

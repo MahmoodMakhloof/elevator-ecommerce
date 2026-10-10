@@ -7,6 +7,7 @@ import { CabinAssignmentService } from './cabin-assignment.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
 import { toNumber } from '../common/money.util';
+import { UploadedAssetService } from '../upload/uploaded-asset.service';
 
 describe('DepositEscrowService', () => {
   let service: DepositEscrowService;
@@ -60,6 +61,7 @@ describe('DepositEscrowService', () => {
     ]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => ({ asset: { id: 'asset-1' }, url })), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         DepositEscrowService,
         { provide: PrismaService, useValue: prisma },
         { provide: CommissionService, useValue: commission },

@@ -3,11 +3,11 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { uploadReceipt } from '../helpers/receipt.helper';
 import { createSection } from '../helpers/fixtures';
 import { MaintenanceService } from '../../src/maintenance/maintenance.service';
 
 const P = '/api/v1';
-const RECEIPT = 'https://api.montralift.com/api/v1/files/receipts/1700000000200-beef01.png';
 
 describe('Maintenance subscriptions (e2e)', () => {
   let app: INestApplication;
@@ -33,7 +33,7 @@ describe('Maintenance subscriptions (e2e)', () => {
     });
     expect(created.status).toBe(201);
     const id = created.body.id;
-    await http().post(`${P}/service-requests/${id}/receipt`).set(auth(customer)).send({ receiptUrl: RECEIPT });
+    await http().post(`${P}/service-requests/${id}/receipt`).set(auth(customer)).send({ receiptUrl: await uploadReceipt(app, customer) });
     await http().patch(`${P}/admin/service-requests/${id}/confirm-payment`).set(auth(admin));
     await http()
       .patch(`${P}/admin/service-requests/${id}/schedule`)
@@ -74,8 +74,8 @@ describe('Maintenance subscriptions (e2e)', () => {
       contractMonths: 12,
       visitsPerMonth: 2,
     });
-    await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice));
-    await http().post(`${P}/service-requests/${id}/deposit-receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT });
+    await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice)).send({ revision: 1 });
+    await http().post(`${P}/service-requests/${id}/deposit-receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) });
     expect(await prisma.maintenanceSubscription.count()).toBe(0);
 
     expect((await http().patch(`${P}/admin/service-requests/${id}/confirm-deposit`).set(auth(admin))).body.status).toBe('IN_PROGRESS');
@@ -126,20 +126,28 @@ describe('Maintenance subscriptions (e2e)', () => {
     expect(Number(due.amountDue)).toBe(1000);
 
     // Bob can't pay Alice's invoice.
-    expect((await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(bob)).send({ receiptUrl: RECEIPT })).status).toBe(404);
+    expect((await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(bob)).send({ receiptUrl: await uploadReceipt(app, bob) })).status).toBe(404);
     // An arbitrary URL is refused (same rule as every receipt).
     expect((await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(alice)).send({ receiptUrl: 'https://evil.example/x.png' })).status).toBe(400);
 
-    const sent = await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT, reference: 'TRX-9' });
+    const sent = await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice), reference: 'TRX-9' });
     expect(sent.status).toBe(201);
     expect((await http().get(`${P}/admin/maintenance/action-count`).set(auth(admin))).body.count).toBe(1);
 
     const rejected = await http().patch(`${P}/admin/maintenance/${subId}/invoices/${due.id}/reject`).set(auth(admin)).send({ reason: 'الإيصال مش واضح' });
     expect(rejected.body.invoices.find((i: any) => i.id === due.id).status).toBe('UNPAID');
-    await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT });
+    await http().post(`${P}/maintenance/${subId}/invoices/${due.id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) });
     const confirmed = await http().patch(`${P}/admin/maintenance/${subId}/invoices/${due.id}/confirm`).set(auth(admin));
     expect(confirmed.status).toBe(200);
     expect(confirmed.body.invoices.find((i: any) => i.id === due.id).status).toBe('PAID');
+
+    // The invoice receipt is readable by its customer and by staff only.
+    const receiptPath = new URL(
+      (await prisma.maintenanceInvoice.findUniqueOrThrow({ where: { id: due.id } })).receiptUrl!,
+    ).pathname;
+    await http().get(receiptPath).set(auth(alice)).expect(200);
+    await http().get(receiptPath).set(auth(bob)).expect(404);
+    await http().get(receiptPath).set(auth(admin)).expect(200);
   });
 
   it('lets the admin complete a visit with a report the customer can read', async () => {
@@ -165,10 +173,53 @@ describe('Maintenance subscriptions (e2e)', () => {
     const filtered = await http().get(`${P}/admin/maintenance?status=ACTIVE`).set(auth(admin));
     expect(filtered.body.total).toBe(1);
 
+    // A receipt the customer submitted and nobody reviewed yet.
+    const pending = await prisma.maintenanceInvoice.create({
+      data: {
+        subscriptionId: subId,
+        periodIndex: 99,
+        periodStart: new Date(Date.now() + 40 * 86400000),
+        periodEnd: new Date(Date.now() + 70 * 86400000),
+        amount: 1000,
+        amountDue: 1000,
+        dueDate: new Date(Date.now() + 40 * 86400000),
+        status: 'RECEIPT_SUBMITTED',
+        receiptUrl: '/api/v1/files/receipts/1700000000999-abcdef.png',
+      },
+    });
+
     const cancelled = await http().patch(`${P}/admin/maintenance/${subId}/cancel`).set(auth(admin)).send({ reason: 'العميل باع العمارة' });
     expect(cancelled.body.status).toBe('CANCELLED');
     expect(cancelled.body.visits.some((v: any) => v.status === 'SCHEDULED')).toBe(false);
-    expect(cancelled.body.invoices.some((i: any) => i.status === 'UNPAID' || i.status === 'RECEIPT_SUBMITTED')).toBe(false);
+    expect(cancelled.body.invoices.some((i: any) => i.status === 'UNPAID')).toBe(false);
+    // Cancelling no longer voids a receipt nobody reviewed: finance can still
+    // confirm or reject it.
+    expect(cancelled.body.invoices.find((i: any) => i.id === pending.id).status).toBe('RECEIPT_SUBMITTED');
+
+    // ...and the money left behind is a finance review, not silence.
+    const review = await prisma.financialDisposition.findUniqueOrThrow({
+      where: { entityType_entityId: { entityType: 'MaintenanceSubscription', entityId: subId } },
+    });
+    expect(review).toMatchObject({ status: 'AWAITING_REVIEW', pendingReceipts: 1, customerId: alice.id, openedById: admin.id });
+    expect(Number(review.heldAmount)).toBeGreaterThan(0);
+
+    const queue = await http().get(`${P}/admin/financial-dispositions`).set(auth(admin)).expect(200);
+    expect(queue.body.map((r: any) => r.id)).toContain(review.id);
+    await http().get(`${P}/admin/financial-dispositions`).set(auth(alice)).expect(403);
+    // A refund decision needs an amount and a note, and cannot exceed what was held
+    // when no receipt is pending… here one is, so finance checks the bank.
+    await http().patch(`${P}/admin/financial-dispositions/${review.id}/decide`).set(auth(admin)).send({ decision: 'REFUND_DUE', note: 'x' }).expect(400);
+    const decided = await http()
+      .patch(`${P}/admin/financial-dispositions/${review.id}/decide`)
+      .set(auth(admin))
+      .send({ decision: 'REFUND_DUE', refundAmount: 2000, note: 'شهرين مدفوعين مقدمًا لم تُقدَّم خدمتهم' })
+      .expect(200);
+    expect(decided.body).toMatchObject({ status: 'REFUND_DUE', decidedById: admin.id });
+    expect(Number(decided.body.refundAmount)).toBe(2000);
+    // Decided once: a second decision is refused.
+    await http().patch(`${P}/admin/financial-dispositions/${review.id}/decide`).set(auth(admin)).send({ decision: 'RETAINED', note: 'changed my mind' }).expect(400);
+    const done = await http().patch(`${P}/admin/financial-dispositions/${review.id}/complete`).set(auth(admin)).send({ reference: 'INSTAPAY-777' }).expect(200);
+    expect(done.body).toMatchObject({ status: 'REFUNDED', refundReference: 'INSTAPAY-777', completedById: admin.id });
   });
 
   it('starts a fully prepaid contract straight from a zero-deposit acceptance, then expires it', async () => {
@@ -178,7 +229,7 @@ describe('Maintenance subscriptions (e2e)', () => {
       depositPercent: 0,
       contractMonths: 3,
     });
-    const accepted = await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice));
+    const accepted = await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice)).send({ revision: 1 });
     expect(accepted.body.status).toBe('IN_PROGRESS');
     const sub = await prisma.maintenanceSubscription.findUniqueOrThrow({ where: { serviceRequestId: id }, include: { invoices: true } });
     expect(Number(sub.monthlyPrice)).toBe(1000);

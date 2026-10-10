@@ -3,6 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { uploadReceipt } from '../helpers/receipt.helper';
 import { createCategory, createSubCategory, createItem, createListing, createSection, createTrader } from '../helpers/fixtures';
 import { postOrder } from '../helpers/orders.helper';
 
@@ -314,6 +315,7 @@ describe('Supplier anonymity (e2e)', () => {
       const acceptRes = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(201);
 
       // The accept flow computes its own commissionRate/commissionAmount
@@ -481,7 +483,7 @@ describe('Supplier anonymity (e2e)', () => {
       const receiptRes = await http()
         .post(`${P}/orders/${heldOrder.id}/payment-receipt`)
         .set(auth(customer))
-        .send({ receiptUrl: `/api/v1/files/receipts/${Date.now()}-abcdef12.png`, reference: 'TRX-SWEEP-1' });
+        .send({ receiptUrl: await uploadReceipt(app, customer), reference: 'TRX-SWEEP-1' });
       expect({ route: 'payment-receipt', status: receiptRes.status }).toEqual({ route: 'payment-receipt', status: 201 });
       captured.push({ url: `POST ${P}/orders/:id/payment-receipt`, body: JSON.stringify(receiptRes.body) });
 
@@ -489,7 +491,7 @@ describe('Supplier anonymity (e2e)', () => {
       const depositRes = await http()
         .post(`${P}/cabin/orders/${cabinOrder.id}/deposit-receipt`)
         .set(auth(customer))
-        .send({ receiptUrl: `/api/v1/files/receipts/${Date.now()}-abcdef34.png`, reference: 'TRX-SWEEP-2' });
+        .send({ receiptUrl: await uploadReceipt(app, customer), reference: 'TRX-SWEEP-2' });
       expect({ route: 'deposit-receipt', status: depositRes.status }).toEqual({ route: 'deposit-receipt', status: 201 });
       captured.push({ url: `POST ${P}/cabin/orders/:id/deposit-receipt`, body: JSON.stringify(depositRes.body) });
 
@@ -556,3 +558,13 @@ describe('Supplier anonymity (e2e)', () => {
     });
   });
 });
+
+/** The quotation currently published for a project (what the customer sees), or a nil id. */
+async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
+  const q = await prisma.projectQuote.findFirst({
+    where: { projectId, status: 'PUBLISHED' },
+    orderBy: { publishedAt: 'desc' },
+    select: { id: true },
+  });
+  return q?.id ?? '00000000-0000-0000-0000-000000000000';
+}

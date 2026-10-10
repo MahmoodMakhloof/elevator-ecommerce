@@ -10,9 +10,11 @@ import { ServiceNotifier } from './service-notifier';
 import { ServiceRequestsController } from './service-requests.controller';
 import { ServiceRequestsAdminController } from './service-requests-admin.controller';
 import { ServicesConfigController } from './services-config.controller';
+import { UploadModule } from '../upload/upload.module';
+import { FinancialDispositionsModule } from '../financial-dispositions/financial-dispositions.module';
 
 @Module({
-  imports: [PrismaModule, NotificationsModule, SettingsModule, MaintenanceModule],
+  imports: [PrismaModule, NotificationsModule, SettingsModule, MaintenanceModule, UploadModule, FinancialDispositionsModule],
   controllers: [ServicesConfigController, ServiceRequestsController, ServiceRequestsAdminController],
   providers: [ServiceRequestsService, ServiceRequestsAdminService, ServiceCoverageService, ServiceNotifier],
 })

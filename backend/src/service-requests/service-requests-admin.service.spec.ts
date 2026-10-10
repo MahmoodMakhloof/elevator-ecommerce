@@ -16,7 +16,7 @@ function build(row: any) {
   };
   const facade: any = { getValues: jest.fn(async () => ({ 'services.depositPercent': '30' })) };
   const notifier: any = { toCustomer: jest.fn(), toAdmin: jest.fn() };
-  return { svc: new ServiceRequestsAdminService(prisma, facade, notifier), prisma, notifier };
+  return { svc: new ServiceRequestsAdminService(prisma, facade, notifier, { openIfNeeded: jest.fn() } as any), prisma, notifier };
 }
 
 const base = { id: 'r1', customerId: 'u1', referenceCode: 'SRV-1', inspectionFee: new Prisma.Decimal(1500), quote: null };
@@ -90,7 +90,7 @@ describe('ServiceRequestsAdminService', () => {
 
   it('cannot cancel a job that is already in progress', async () => {
     const { svc } = build({ ...base, status: 'IN_PROGRESS' });
-    await expect(svc.cancel('r1', 'سبب')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.cancel('r1', 'سبب', 'a1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('list applies the same needs-action condition the sidebar badge counts, AND-ed with the other filters', async () => {

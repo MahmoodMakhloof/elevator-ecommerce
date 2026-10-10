@@ -11,7 +11,10 @@ describe("FilesController", () => {
     ({ setHeader: jest.fn(), sendFile: jest.fn() }) as any;
 
   beforeEach(async () => {
-    prisma = createMockPrisma(["walletTopup", "cabinOrder", "order", "serviceRequest"]);
+    prisma = createMockPrisma(["walletTopup", "cabinOrder", "order", "serviceRequest", "uploadedAsset", "maintenanceInvoice"]);
+    // No asset row: a receipt uploaded before upload tracking (the legacy path).
+    prisma.uploadedAsset.findUnique.mockResolvedValue(null);
+    prisma.maintenanceInvoice.findFirst.mockResolvedValue(null);
     prisma.walletTopup.findFirst.mockResolvedValue(null);
     prisma.cabinOrder.findFirst.mockResolvedValue(null);
     prisma.order.findFirst.mockResolvedValue(null);
@@ -128,5 +131,48 @@ describe("FilesController", () => {
 
   it("denies when nothing of the caller's references the receipt", async () => {
     await expect(mayView({ id: "u1", role: "CUSTOMER" })).resolves.toBe(false);
+  });
+
+  describe("tracked uploads (UploadedAsset)", () => {
+    it("lets the uploader view their own receipt, attached or not", async () => {
+      prisma.uploadedAsset.findUnique.mockResolvedValue({ kind: "RECEIPT", uploaderId: "u1", deletedAt: null });
+      expect(await mayView({ id: "u1", role: "CUSTOMER" })).toBe(true);
+    });
+
+    it("never lets another customer in, even through a record that references the file", async () => {
+      prisma.uploadedAsset.findUnique.mockResolvedValue({ kind: "RECEIPT", uploaderId: "u1", deletedAt: null });
+      // Someone attached the name to their own top-up: the association no
+      // longer grants access to a tracked file.
+      prisma.walletTopup.findFirst.mockResolvedValue({ proofImageUrl: URL_ });
+      expect(await mayView({ id: "attacker", role: "CUSTOMER" })).toBe(false);
+      expect(prisma.walletTopup.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("hides a swept (deleted) receipt", async () => {
+      prisma.uploadedAsset.findUnique.mockResolvedValue({ kind: "RECEIPT", uploaderId: "u1", deletedAt: new Date() });
+      expect(await mayView({ id: "u1", role: "CUSTOMER" })).toBe(false);
+    });
+
+    it("finance and admin can view any receipt", async () => {
+      expect(await mayView({ id: "f1", role: "FINANCE" })).toBe(true);
+      expect(await mayView({ id: "a1", role: "ADMIN" })).toBe(true);
+    });
+  });
+
+  describe("maintenance invoice receipts (legacy, no asset row)", () => {
+    it("the contract's customer can view their invoice receipt", async () => {
+      prisma.maintenanceInvoice.findFirst.mockResolvedValue({ receiptUrl: URL_ });
+      expect(await mayView({ id: "u1", role: "CUSTOMER" })).toBe(true);
+      expect(prisma.maintenanceInvoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { receiptUrl: { endsWith: PATH }, subscription: { customerId: "u1" } },
+        }),
+      );
+    });
+
+    it("another customer cannot", async () => {
+      // The ownership filter is in the query, so a stranger matches nothing.
+      expect(await mayView({ id: "u2", role: "CUSTOMER" })).toBe(false);
+    });
   });
 });

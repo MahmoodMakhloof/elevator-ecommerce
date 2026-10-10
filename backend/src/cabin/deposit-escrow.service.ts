@@ -2,8 +2,10 @@ import {
   Injectable,
   Logger,
   BadRequestException,
+  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import { PrismaService } from '../prisma/prisma.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
@@ -12,6 +14,7 @@ import { TraderLedgerService } from '../commissions/trader-ledger.service';
 import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from '../commissions/ledger-lock.util';
 import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
+import { UploadedAssetService } from '../upload/uploaded-asset.service';
 
 /**
  * Deposit escrow for cabin (custom-manufacturing) orders.
@@ -56,6 +59,7 @@ export class DepositEscrowService {
     private readonly commissionService: CommissionService,
     private readonly traderLedgerService: TraderLedgerService,
     private readonly assignmentService: CabinAssignmentService,
+    private readonly assets: UploadedAssetService,
   ) {}
 
   // ─────────────────────────── Client: submit receipt ───────────────────────────
@@ -74,6 +78,7 @@ export class DepositEscrowService {
         `Cannot submit a deposit receipt while the deposit is ${order.depositStatus}`,
       );
     }
+    const { asset, url } = await this.assets.resolveReceiptForAttach(userId, receiptUrl);
 
     // Conditional write: a cancel or confirm landing between the read above and
     // this update must not be overwritten with RECEIPT_SUBMITTED.
@@ -86,7 +91,7 @@ export class DepositEscrowService {
       },
       data: {
         depositStatus: 'RECEIPT_SUBMITTED',
-        depositReceiptUrl: receiptUrl,
+        depositReceiptUrl: url,
         depositReference: reference,
         depositReceiptAt: new Date(),
       },
@@ -94,6 +99,7 @@ export class DepositEscrowService {
     if (count === 0) {
       throw new BadRequestException('This cabin order no longer accepts a deposit receipt');
     }
+    await this.assets.markAttached(asset.id);
     const updated = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
 
     await this.notify(
@@ -117,27 +123,27 @@ export class DepositEscrowService {
     if (order.status === 'CANCELLED') {
       throw new BadRequestException('Cannot confirm the deposit of a cancelled cabin order');
     }
+    if (!['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED'].includes(order.depositStatus)) {
+      throw new BadRequestException(`Cannot confirm a deposit that is ${order.depositStatus}`);
+    }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const { order: updated, changed } = await this.prisma.$transaction(async (tx) => {
       // Lock the order row and re-read its deposit status so concurrent
-      // confirm/waive/reject calls serialize and cannot produce duplicate
-      // RECEIVED transactions.
-      await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
-      const freshOrder = await tx.cabinOrder.findUnique({
-        where: { id: orderId },
-        select: { status: true, depositStatus: true, depositAmount: true, depositReference: true, depositReceiptUrl: true },
-      });
-      if (!freshOrder) {
-        throw new NotFoundException('Cabin order not found');
-      }
+      // confirm/waive/reject/cancel calls serialize and cannot produce
+      // duplicate RECEIVED transactions.
+      const freshOrder = await this.lockDeposit(tx, orderId);
       if (freshOrder.status === 'CANCELLED') {
-        throw new BadRequestException('Cannot confirm the deposit of a cancelled cabin order');
+        throw new ConflictException('Cannot confirm the deposit of a cancelled cabin order');
       }
-      if (freshOrder.depositStatus === 'CONFIRMED' || freshOrder.depositStatus === 'WAIVED') {
-        return tx.cabinOrder.findUnique({ where: { id: orderId } });
+      if (freshOrder.depositStatus === 'CONFIRMED') {
+        // A second confirm (double click, retry) is a no-op: no second
+        // RECEIVED movement, no second notification, no second chain start.
+        return { order: await tx.cabinOrder.findUnique({ where: { id: orderId } }), changed: false };
       }
       if (freshOrder.depositStatus !== 'PENDING' && freshOrder.depositStatus !== 'RECEIPT_SUBMITTED') {
-        throw new BadRequestException(`Cannot confirm a deposit that is ${freshOrder.depositStatus}`);
+        // WAIVED included: confirming would claim money was received that no
+        // one checked.
+        throw new ConflictException(`Cannot confirm a deposit that is ${freshOrder.depositStatus}`);
       }
 
       const o = await tx.cabinOrder.update({
@@ -158,8 +164,9 @@ export class DepositEscrowService {
           performedById: adminUserId,
         },
       });
-      return o;
+      return { order: o, changed: true };
     });
+    if (!changed) return updated;
 
     await this.notify(
       order.userId,
@@ -189,14 +196,25 @@ export class DepositEscrowService {
     if (order.depositStatus !== 'RECEIPT_SUBMITTED') {
       throw new BadRequestException(`No receipt awaiting verification (status ${order.depositStatus})`);
     }
-    const updated = await this.prisma.cabinOrder.update({
-      where: { id: orderId },
-      data: {
-        depositStatus: 'PENDING',
-        depositReceiptUrl: null,
-        depositReference: null,
-        depositReceiptAt: null,
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // Re-check under the same row lock confirm and cancel take: a confirm
+      // that committed after the read above must not be turned back into
+      // PENDING with its receipt wiped while its RECEIVED movement stands.
+      const fresh = await this.lockDeposit(tx, orderId);
+      if (fresh.status === 'CANCELLED' || fresh.depositStatus !== 'RECEIPT_SUBMITTED') {
+        throw new ConflictException(
+          `The deposit changed meanwhile (now ${fresh.depositStatus}) — reload the order`,
+        );
+      }
+      return tx.cabinOrder.update({
+        where: { id: orderId },
+        data: {
+          depositStatus: 'PENDING',
+          depositReceiptUrl: null,
+          depositReference: null,
+          depositReceiptAt: null,
+        },
+      });
     });
     await this.notify(
       order.userId,
@@ -214,18 +232,49 @@ export class DepositEscrowService {
     if (order.depositStatus !== 'PENDING' && order.depositStatus !== 'RECEIPT_SUBMITTED') {
       throw new BadRequestException(`Cannot waive a deposit that is ${order.depositStatus}`);
     }
-    const updated = await this.prisma.cabinOrder.update({
-      where: { id: orderId },
-      data: {
-        depositStatus: 'WAIVED',
-        depositConfirmedAt: new Date(),
-        depositConfirmedBy: adminUserId,
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // Same lock as confirm/cancel: a deposit confirmed (money held, RECEIVED
+      // recorded) or an order cancelled meanwhile must not become WAIVED.
+      const fresh = await this.lockDeposit(tx, orderId);
+      if (fresh.status === 'CANCELLED') {
+        throw new ConflictException('The order was cancelled meanwhile — reload it');
+      }
+      if (fresh.depositStatus !== 'PENDING' && fresh.depositStatus !== 'RECEIPT_SUBMITTED') {
+        throw new ConflictException(
+          `The deposit changed meanwhile (now ${fresh.depositStatus}) — reload the order`,
+        );
+      }
+      return tx.cabinOrder.update({
+        where: { id: orderId },
+        data: {
+          depositStatus: 'WAIVED',
+          depositConfirmedAt: new Date(),
+          depositConfirmedBy: adminUserId,
+        },
+      });
     });
     this.logger.log(`Deposit waived for cabin order ${order.orderNumber} by admin ${adminUserId}`);
 
+    // Only after the commit, so a rolled-back waive never offers the job.
     await this.startAssignmentChain(orderId);
     return updated;
+  }
+
+  /** Row-locks the order (the lock every deposit/cancel writer takes) and returns its fresh state. */
+  private async lockDeposit(tx: Prisma.TransactionClient, orderId: string) {
+    await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
+    const fresh = await tx.cabinOrder.findUnique({
+      where: { id: orderId },
+      select: {
+        status: true,
+        depositStatus: true,
+        depositAmount: true,
+        depositReference: true,
+        depositReceiptUrl: true,
+      },
+    });
+    if (!fresh) throw new NotFoundException('Cabin order not found');
+    return fresh;
   }
 
   // ─────────────────────────── Admin: settle after delivery ───────────────────────────

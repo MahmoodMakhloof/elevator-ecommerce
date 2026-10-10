@@ -77,6 +77,7 @@ describe("DepositEscrowService idempotency fixes", () => {
       commissionService,
       traderLedgerService,
       assignmentService,
+      { resolveReceiptForAttach: jest.fn(), markAttached: jest.fn() } as any,
     );
   });
 

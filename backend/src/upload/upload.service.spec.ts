@@ -4,10 +4,13 @@ import { UploadService } from './upload.service';
 jest.mock('fs/promises', () => ({
   writeFile: jest.fn(),
   mkdir: jest.fn(),
+  unlink: jest.fn(),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const fs = require('fs/promises') as { writeFile: jest.Mock; mkdir: jest.Mock };
+const fs = require('fs/promises') as { writeFile: jest.Mock; mkdir: jest.Mock; unlink: jest.Mock };
+
+const UPLOADER = { id: 'u1', role: 'CUSTOMER' };
 
 // Minimal magic-byte prefixes for the allowed image formats.
 const MAGIC = {
@@ -29,13 +32,16 @@ const file = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.File
 
 describe('UploadService', () => {
   let service: UploadService;
+  let assets: { assertWithinQuota: jest.Mock; record: jest.Mock };
   const OLD_ENV = { ...process.env };
 
   beforeEach(() => {
     jest.clearAllMocks();
     fs.mkdir.mockResolvedValue(undefined);
     fs.writeFile.mockResolvedValue(undefined);
-    service = new UploadService();
+    fs.unlink.mockResolvedValue(undefined);
+    assets = { assertWithinQuota: jest.fn(async () => undefined), record: jest.fn(async () => ({})) };
+    service = new UploadService(assets as any);
   });
 
   afterEach(() => {
@@ -45,7 +51,7 @@ describe('UploadService', () => {
   it('writes the buffer to <cwd>/uploads and returns a public URL with the mime-derived extension', async () => {
     process.env.BACKEND_URL = 'https://api.montralift.com';
 
-    const url = await service.uploadImage(file());
+    const url = await service.uploadImage(file(), UPLOADER);
 
     expect(fs.mkdir).toHaveBeenCalledWith(
       expect.stringContaining('uploads'),
@@ -65,7 +71,7 @@ describe('UploadService', () => {
     delete process.env.BACKEND_URL;
     process.env.PORT = '5000';
 
-    const url = await service.uploadImage(file());
+    const url = await service.uploadImage(file(), UPLOADER);
     expect(url).toMatch(/^http:\/\/localhost:5000\/uploads\//);
   });
 
@@ -75,6 +81,7 @@ describe('UploadService', () => {
     // because the extension comes from the validated mimetype, not the name.
     const url = await service.uploadImage(
       file({ originalname: 'evil.html', mimetype: 'image/webp', buffer: MAGIC.webp }),
+      UPLOADER,
     );
     expect(url).toMatch(/\.webp$/);
     expect(url).not.toMatch(/\.html$/);
@@ -82,10 +89,10 @@ describe('UploadService', () => {
 
   it('rejects unsupported file types with BadRequestException (no .html/.svg uploads)', async () => {
     await expect(
-      service.uploadImage(file({ originalname: 'x.html', mimetype: 'text/html' })),
+      service.uploadImage(file({ originalname: 'x.html', mimetype: 'text/html' }), UPLOADER),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
-      service.uploadImage(file({ originalname: 'x.svg', mimetype: 'image/svg+xml' })),
+      service.uploadImage(file({ originalname: 'x.svg', mimetype: 'image/svg+xml' }), UPLOADER),
     ).rejects.toBeInstanceOf(BadRequestException);
     // Nothing is written to disk for a rejected type.
     expect(fs.writeFile).not.toHaveBeenCalled();
@@ -95,6 +102,7 @@ describe('UploadService', () => {
     await expect(
       service.uploadImage(
         file({ mimetype: 'image/png', buffer: Buffer.from('<html></html>') }),
+        UPLOADER,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(fs.writeFile).not.toHaveBeenCalled();
@@ -102,7 +110,7 @@ describe('UploadService', () => {
 
   it('rejects an empty or too-short buffer', async () => {
     await expect(
-      service.uploadImage(file({ buffer: Buffer.from([0x00]) })),
+      service.uploadImage(file({ buffer: Buffer.from([0x00]) }), UPLOADER),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -110,14 +118,14 @@ describe('UploadService', () => {
     const huge = Buffer.alloc(5 * 1024 * 1024 + 1);
     huge.set(MAGIC.png, 0);
     await expect(
-      service.uploadImage(file({ buffer: huge })),
+      service.uploadImage(file({ buffer: huge }), UPLOADER),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(fs.writeFile).not.toHaveBeenCalled();
   });
 
   it('wraps unexpected disk failures in InternalServerErrorException', async () => {
     fs.writeFile.mockRejectedValue(new Error('disk full'));
-    await expect(service.uploadImage(file())).rejects.toBeInstanceOf(
+    await expect(service.uploadImage(file(), UPLOADER)).rejects.toBeInstanceOf(
       InternalServerErrorException,
     );
   });
@@ -127,7 +135,36 @@ describe('UploadService', () => {
       service.uploadImage({
         originalname: 'x.png',
         mimetype: 'image/png',
-      } as Express.Multer.File),
+      } as Express.Multer.File, UPLOADER),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('records the uploader, size and content hash of every upload', async () => {
+    process.env.BACKEND_URL = 'https://api.montralift.com';
+    await service.uploadReceipt(file(), UPLOADER);
+    expect(assets.assertWithinQuota).toHaveBeenCalledWith(UPLOADER, 'RECEIPT', MAGIC.png.length);
+    expect(assets.record).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'RECEIPT', uploaderId: 'u1', mimeType: 'image/png', sizeBytes: MAGIC.png.length }),
+    );
+    expect(assets.record.mock.calls[0][0].sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('issues receipt URLs on the canonical path even when API_PREFIX has a leading slash', async () => {
+    process.env.BACKEND_URL = 'https://api.montralift.com';
+    process.env.API_PREFIX = '/api/v1';
+    const url = await service.uploadReceipt(file(), UPLOADER);
+    expect(url).toMatch(/^https:\/\/api\.montralift\.com\/api\/v1\/files\/receipts\/\d+-[0-9a-f]{12}\.png$/);
+  });
+
+  it('refuses an upload over quota before writing anything', async () => {
+    assets.assertWithinQuota.mockRejectedValue(new BadRequestException('Upload storage limit reached for this account'));
+    await expect(service.uploadReceipt(file(), UPLOADER)).rejects.toBeInstanceOf(BadRequestException);
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('removes the file again when its asset row cannot be written', async () => {
+    assets.record.mockRejectedValue(new Error('db down'));
+    await expect(service.uploadReceipt(file(), UPLOADER)).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(fs.unlink).toHaveBeenCalledTimes(1);
   });
 });

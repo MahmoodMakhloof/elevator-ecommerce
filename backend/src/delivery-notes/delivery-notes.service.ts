@@ -29,6 +29,7 @@ import {
   toNumber,
   round2,
 } from "../common/money.util";
+import { toSupplierAddress } from "../common/supplier-address.util";
 
 @Injectable()
 export class DeliveryNotesService {
@@ -1063,7 +1064,7 @@ export class DeliveryNotesService {
                   paymentMethod: order.paymentMethod,
                   depositStatus: order.depositStatus,
                   notes: order.notes,
-                  shippingAddress: order.shippingAddress,
+                  shippingAddress: toSupplierAddress(order.shippingAddress, { phone: true }),
                   createdAt: order.createdAt,
                   user: order.user ? { name: order.user.name, phone: order.user.phone } : null,
                 }
@@ -1081,7 +1082,7 @@ export class DeliveryNotesService {
             status: note.projectOrder.status,
             userId: note.projectOrder.userId,
             traderId: note.projectOrder.traderId,
-            shippingAddress: note.projectOrder.shippingAddress,
+            shippingAddress: toSupplierAddress(note.projectOrder.shippingAddress, { phone: true }),
             user: note.projectOrder.user
               ? { name: note.projectOrder.user.name, phone: note.projectOrder.user.phone }
               : undefined,

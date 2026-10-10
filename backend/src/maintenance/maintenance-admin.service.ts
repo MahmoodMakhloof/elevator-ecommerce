@@ -8,6 +8,7 @@ import {
   CompleteVisitDto,
   UpdateVisitDto,
 } from './dto/maintenance.dto';
+import { FinancialDispositionsService } from '../financial-dispositions/financial-dispositions.service';
 
 const ADMIN_INCLUDE = {
   customer: { select: { id: true, name: true, email: true, phone: true } },
@@ -23,6 +24,7 @@ export class MaintenanceAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifier: MaintenanceNotifier,
+    private readonly dispositions: FinancialDispositionsService,
   ) {}
 
   async list(q: AdminMaintenanceListQueryDto) {
@@ -187,24 +189,54 @@ export class MaintenanceAdminService {
   }
 
   /** Voids what is still unpaid and cancels future visits, in one transaction. */
-  async cancel(id: string, reason: string) {
+  async cancel(id: string, reason: string, adminId: string) {
     const sub = await this.getOne(id);
     if (sub.status !== 'ACTIVE' && sub.status !== 'PAUSED') {
       throw new BadRequestException(`A ${sub.status} contract cannot be cancelled`);
     }
-    await this.prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const disposition = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.maintenanceSubscription.updateMany({
         where: { id, status: sub.status },
-        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason },
+        data: { status: 'CANCELLED', cancelledAt: now, cancelReason: reason },
       });
       if (count !== 1) throw new ConflictException('The contract changed meanwhile — reload and try again');
+      // Only invoices nobody paid are voided. A submitted receipt stays
+      // RECEIPT_SUBMITTED so finance can still confirm or reject it (the
+      // customer may well have transferred the money); voiding it used to
+      // drop that review on the floor.
       await tx.maintenanceInvoice.updateMany({
-        where: { subscriptionId: id, status: { in: ['UNPAID', 'RECEIPT_SUBMITTED'] } },
+        where: { subscriptionId: id, status: 'UNPAID' },
         data: { status: 'VOID' },
       });
       await tx.maintenanceVisit.updateMany({ where: { subscriptionId: id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } });
+
+      // Money paid for months that will now not be served: invoices paid for
+      // periods starting after today, and upfront credit applied to them.
+      const invoices = await tx.maintenanceInvoice.findMany({ where: { subscriptionId: id } });
+      let held = new Prisma.Decimal(0);
+      for (const inv of invoices) {
+        if (inv.periodStart <= now) continue;
+        if (inv.status === 'PAID') held = held.plus(inv.amountDue);
+        held = held.plus(inv.creditApplied);
+      }
+      return this.dispositions.openIfNeeded(tx, {
+        entityType: 'MaintenanceSubscription',
+        entityId: id,
+        customerId: sub.customerId,
+        heldAmount: held,
+        pendingReceipts: invoices.filter((i) => i.status === 'RECEIPT_SUBMITTED').length,
+        reason: `Contract cancelled by admin: ${reason}`,
+        openedById: adminId,
+      });
     });
-    await this.notifier.toCustomer(sub, 'تم إلغاء عقد الصيانة', `عقد الصيانة ${sub.referenceCode} اتلغى: ${reason}.`);
+    await this.notifier.toCustomer(
+      sub,
+      'تم إلغاء عقد الصيانة',
+      `عقد الصيانة ${sub.referenceCode} اتلغى: ${reason}.` +
+        (disposition ? ' فريق الحسابات هيراجع المبالغ المدفوعة ويتواصل معاك بخصوصها.' : ''),
+    );
     return this.getOne(id);
   }
+
 }

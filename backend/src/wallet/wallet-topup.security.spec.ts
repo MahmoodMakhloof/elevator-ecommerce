@@ -1,3 +1,4 @@
+import { ConflictException } from "@nestjs/common";
 import { WalletTopupService } from "./wallet-topup.service";
 import { WalletService } from "./wallet.service";
 import { createMockPrisma } from "../../test/helpers/prisma.mock";
@@ -33,7 +34,7 @@ describe("WalletTopupService security fixes", () => {
     prisma.$queryRaw = jest.fn();
 
     wallet = new WalletService(prisma);
-    topupService = new WalletTopupService(prisma, wallet);
+    topupService = new WalletTopupService(prisma, wallet, {} as any);
   });
 
   describe("confirmTopup", () => {
@@ -77,13 +78,16 @@ describe("WalletTopupService security fixes", () => {
 
   describe("manualCredit / manualDebit", () => {
     function mockIdempotencyTracking(prismaClient: any) {
-      const keys = new Set<string>();
+      // Stores the full row, as the database does, so a replay can be
+      // compared against the operation that first used the key.
+      const rows = new Map<string, any>();
       prismaClient.walletTransaction.findUnique.mockImplementation(({ where }: any) => {
-        return keys.has(where.idempotencyKey) ? { id: "existing-tx", balanceAfter: 0 } : null;
+        return rows.get(where.idempotencyKey) ?? null;
       });
       prismaClient.walletTransaction.create.mockImplementation(({ data }: any) => {
-        if (data.idempotencyKey) keys.add(data.idempotencyKey);
-        return { id: `tx-${Math.random()}`, ...data };
+        const row = { id: `tx-${Math.random()}`, ...data };
+        if (data.idempotencyKey) rows.set(data.idempotencyKey, row);
+        return row;
       });
     }
 
@@ -127,6 +131,40 @@ describe("WalletTopupService security fixes", () => {
       await wallet.manualDebit("u1", request, "finance-1");
 
       expect(prisma.walletTransaction.findUnique).toHaveBeenCalledTimes(2);
+      expect(prisma.walletTransaction.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("a replayed key notifies the customer only once", async () => {
+      prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: 0 });
+      prisma.$queryRaw.mockResolvedValue([{ balance: 0 }]);
+      mockIdempotencyTracking(prisma);
+      prisma.customerWallet.update.mockResolvedValue({});
+      const request = { amount: 100, reason: "COMPENSATION" as const, note: "n", idempotencyKey: "idemp-once" };
+      const first = await wallet.manualCredit("u1", request, "finance-1");
+      const again = await wallet.manualCredit("u1", request, "finance-1");
+      expect(again.transactionId).toBe(first.transactionId);
+      expect(again.replayed).toBe(true);
+      expect(prisma.notification.create).toHaveBeenCalledTimes(1);
+      expect(prisma.activityLog.create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["another wallet", { userId: "u2" }],
+      ["another amount", { amount: 999 }],
+      ["another reason", { reason: "CASHBACK" }],
+      ["another note", { note: "different" }],
+      ["another actor", { actor: "finance-2" }],
+    ])("409 when the same key is reused for %s", async (_label, change: any) => {
+      prisma.customerWallet.upsert.mockImplementation(({ where }: any) =>
+        Promise.resolve({ id: where.userId === "u2" ? "w2" : "w1", userId: where.userId, balance: 0 }),
+      );
+      prisma.$queryRaw.mockResolvedValue([{ balance: 0 }]);
+      mockIdempotencyTracking(prisma);
+      prisma.customerWallet.update.mockResolvedValue({});
+      const base = { amount: 100, reason: "COMPENSATION" as const, note: "n", idempotencyKey: "idemp-bound" };
+      await wallet.manualCredit("u1", base, "finance-1");
+      const { userId = "u1", actor = "finance-1", ...body } = change;
+      await expect(wallet.manualCredit(userId, { ...base, ...body }, actor)).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.walletTransaction.create).toHaveBeenCalledTimes(1);
     });
 

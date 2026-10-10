@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { round2, toDecimal, toNumber } from '../common/money.util';
 import { COP_WIDTH_MM } from './cop-placement';
+import { toSupplierAddress } from '../common/supplier-address.util';
 
 /**
  * What a cabin factory is allowed to see about an order.
@@ -221,7 +222,7 @@ export function toManufacturerOrderView(
     customer: opts.revealCustomer
       ? { name: order.user?.name ?? null, phone: order.user?.phone ?? null }
       : null,
-    shippingAddress: opts.revealCustomer ? order.shippingAddress : null,
+    shippingAddress: opts.revealCustomer ? toSupplierAddress(order.shippingAddress, { phone: true }) : null,
     deliveryArea: deliveryArea(order.shippingAddress),
   };
 }

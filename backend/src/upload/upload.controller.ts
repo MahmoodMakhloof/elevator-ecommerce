@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Get,
   UseInterceptors,
   UploadedFile,
   UseGuards,
@@ -11,6 +12,10 @@ import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { UploadService } from './upload.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { UploadedAssetService } from './uploaded-asset.service';
 
 const ALLOWED_UPLOAD_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
@@ -40,7 +45,10 @@ const UPLOAD_THROTTLE = {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class UploadController {
-  constructor(private readonly uploadService: UploadService) {}
+  constructor(
+    private readonly uploadService: UploadService,
+    private readonly assets: UploadedAssetService,
+  ) {}
 
   @Post('image')
   @Throttle(UPLOAD_THROTTLE)
@@ -58,11 +66,14 @@ export class UploadController {
   )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload an image' })
-  async uploadImage(@UploadedFile() file: Express.Multer.File) {
+  async uploadImage(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
-    const url = await this.uploadService.uploadImage(file);
+    const url = await this.uploadService.uploadImage(file, user);
     return { url };
   }
 
@@ -85,12 +96,23 @@ export class UploadController {
     summary:
       'Upload a payment receipt (stored privately; served via /files/receipts to the owner and finance/admin only)',
   })
-  async uploadReceipt(@UploadedFile() file: Express.Multer.File) {
+  async uploadReceipt(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
-    const url = await this.uploadService.uploadReceipt(file);
+    const url = await this.uploadService.uploadReceipt(file, user);
     return { url };
+  }
+
+  @Get('storage-stats')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Upload storage in use (admin)' })
+  storageStats() {
+    return this.assets.storageStats();
   }
 }
 

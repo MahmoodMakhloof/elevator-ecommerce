@@ -16,7 +16,7 @@ export const RECEIPT_FILENAME_PATTERN = /^[0-9]+-[a-f0-9]+\.(jpg|png|webp|gif)$/
  * environment), then exactly our receipts path and a generated filename.
  */
 export const RECEIPT_URL =
-  /^(?:https?:\/\/[^\s/?#]+)?\/api\/v1\/files\/receipts\/[0-9]+-[a-f0-9]+\.(?:jpg|png|webp|gif)$/;
+  /^(?:https?:\/\/[^\s/?#]+)?\/{1,2}api\/v1\/files\/receipts\/[0-9]+-[a-f0-9]+\.(?:jpg|png|webp|gif)$/;
 
 export const RECEIPT_URL_MESSAGE =
   "Receipt must be a file uploaded through /upload/receipt";
@@ -40,7 +40,8 @@ export function isReceiptUrlFor(stored: string | null | undefined, filename: str
   if (stored === expected) return true;
   try {
     const url = new URL(stored);
-    return url.pathname === expected && !url.search && !url.hash;
+    // Uploads made with API_PREFIX="/api/v1" were issued as "host//api/v1/…".
+    return url.pathname.replace(/^\/+/, "/") === expected && !url.search && !url.hash;
   } catch {
     return false;
   }

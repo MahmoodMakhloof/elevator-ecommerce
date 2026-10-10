@@ -9,7 +9,7 @@ const D = (v: number) => new Prisma.Decimal(v);
 function build() {
   const prisma = createMockPrisma(['serviceRequest', 'maintenanceSubscription', 'maintenanceInvoice', 'maintenanceVisit']);
   const notifier: any = { toCustomer: jest.fn(), toAdmin: jest.fn(), emailCustomer: jest.fn() };
-  return { prisma, notifier, svc: new MaintenanceService(prisma as any, notifier) };
+  return { prisma, notifier, svc: new MaintenanceService(prisma as any, notifier, { resolveReceiptForAttach: jest.fn(async () => ({ asset: { id: 'a1' }, url: 'x' })), markAttached: jest.fn() } as any) };
 }
 
 const paidRequest = (over: Record<string, unknown> = {}) => ({
@@ -114,7 +114,7 @@ describe('MaintenanceService customer scoping', () => {
 describe('MaintenanceAdminService lifecycle', () => {
   it('only pauses an active contract', async () => {
     const prisma = createMockPrisma(['maintenanceSubscription']);
-    const svc = new MaintenanceAdminService(prisma as any, { toCustomer: jest.fn() } as any);
+    const svc = new MaintenanceAdminService(prisma as any, { toCustomer: jest.fn() } as any, { openIfNeeded: jest.fn() } as any);
     prisma.maintenanceSubscription.updateMany.mockResolvedValue({ count: 0 });
     prisma.maintenanceSubscription.findUnique.mockResolvedValue({ id: 's1', status: 'CANCELLED', invoices: [], visits: [] });
     await expect(svc.pause('s1')).rejects.toBeInstanceOf(BadRequestException);

@@ -12,12 +12,14 @@ import { WalletService } from "./wallet.service";
 import { getPlatformBankDetails } from "../common/platform-settings.util";
 import { toNumber } from "../common/money.util";
 import { MAX_TOPUP_AMOUNT } from "./dto/wallet.dto";
+import { UploadedAssetService } from "../upload/uploaded-asset.service";
 
 @Injectable()
 export class WalletTopupService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly wallet: WalletService,
+    private readonly assets: UploadedAssetService,
   ) {}
 
   async createTopup(userId: string, dto: { amount: number; method?: WalletTopupMethod }) {
@@ -53,27 +55,38 @@ export class WalletTopupService {
   async submitReceipt(userId: string, topupId: string, dto: { proofImageUrl: string }) {
     const topup = await this.loadOwnedTopup(userId, topupId);
     if (topup.status !== "PENDING" && topup.status !== "RECEIPT_SUBMITTED") {
-      throw new BadRequestException(`Cannot attach a receipt to a ${topup.status} top-up`);
+      throw new ConflictException(`Cannot attach a receipt to a ${topup.status} top-up`);
     }
-    // One transfer, one top-up: a receipt already attached to another top-up
-    // (any status, any wallet) cannot be replayed to get the same money
-    // credited twice. Matched on the generated filename, so the same file
-    // behind a different host prefix is still caught.
-    const filename = dto.proofImageUrl.slice(dto.proofImageUrl.lastIndexOf("/") + 1);
-    const reused = await this.prisma.walletTopup.findFirst({
-      where: {
-        id: { not: topupId },
-        proofImageUrl: { endsWith: `/files/receipts/${filename}` },
-      },
-      select: { id: true },
-    });
-    if (reused) {
-      throw new ConflictException("This receipt is already attached to another top-up");
+    // The file must be one this customer uploaded; the stored URL is rebuilt
+    // from it rather than taken from the request.
+    const { asset, url } = await this.assets.resolveReceiptForAttach(userId, dto.proofImageUrl);
+
+    try {
+      return await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // One transfer, one top-up: the receipt is claimed for this top-up for
+        // good, so it cannot be replayed on another one to get the same money
+        // credited twice. proofAssetId is also unique in the database, which
+        // is what holds when two submissions race.
+        await this.assets.claimExclusive(tx, asset.id, `WalletTopup:${topupId}`);
+        // Conditional write: finance confirming, rejecting or the customer
+        // cancelling between the read above and here must not be overwritten
+        // back to RECEIPT_SUBMITTED. confirmTopup holds the row lock while it
+        // credits, so this waits for it and then matches nothing.
+        const { count } = await tx.walletTopup.updateMany({
+          where: { id: topupId, status: { in: ["PENDING", "RECEIPT_SUBMITTED"] } },
+          data: { proofImageUrl: url, proofAssetId: asset.id, status: "RECEIPT_SUBMITTED" },
+        });
+        if (count !== 1) {
+          throw new ConflictException("The top-up changed meanwhile — reload it and try again");
+        }
+        return tx.walletTopup.findUniqueOrThrow({ where: { id: topupId } });
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        throw new ConflictException("This receipt is already attached to another top-up");
+      }
+      throw err;
     }
-    return this.prisma.walletTopup.update({
-      where: { id: topupId },
-      data: { proofImageUrl: dto.proofImageUrl, status: "RECEIPT_SUBMITTED" },
-    });
   }
 
   async cancelTopup(userId: string, topupId: string) {
