@@ -80,18 +80,30 @@ function spreadOf(rates: ElevatorRateCard): number {
   return Number.isFinite(s) && s >= 0 ? s : 10;
 }
 
-/** The `amounts` key that prices `item` for one tier × capacity. */
-export function amountKey(item: Pick<PriceItem, "varies">, tier: Tier, capacity: Capacity): string {
-  switch (item.varies) {
-    case "NONE":
-      return "ALL";
-    case "TIER":
-      return tier;
-    case "CAPACITY":
-      return `${capacity}`;
-    case "TIER_CAPACITY":
-      return `${tier}_${capacity}`;
+/**
+ * What `item` adds for one tier × capacity before the per-stop
+ * multiplication: price × tier factor (if byTier) × capacity factor (if
+ * byCapacity). Null when the price or a factor it needs is blank.
+ */
+export function itemAmount(
+  rates: Pick<ElevatorRateCard, "tierFactors" | "capacityFactors">,
+  item: PriceItem,
+  tier: Tier,
+  capacity: Capacity,
+): number | null {
+  if (item.price == null || !Number.isFinite(item.price) || item.price < 0) return null;
+  let v = item.price;
+  if (item.byTier) {
+    const f = rates.tierFactors?.[tier];
+    if (f == null || !(f > 0)) return null;
+    v *= f;
   }
+  if (item.byCapacity) {
+    const f = rates.capacityFactors?.[`${capacity}`];
+    if (f == null || !(f > 0)) return null;
+    v *= f;
+  }
+  return Math.round(v * 100) / 100;
 }
 
 const DOOR_CONDITION: Record<DoorType, ItemCondition> = {
@@ -147,8 +159,8 @@ export function computeElevatorEstimate(
   const lines: EstimateLine[] = [];
   for (const item of rates.items) {
     if (!applies(item, input.doorType, input.machineType)) continue;
-    const unit = item.amounts?.[amountKey(item, input.tier, input.capacity)];
-    if (unit == null || !Number.isFinite(unit) || unit < 0) return null;
+    const unit = itemAmount(rates, item, input.tier, input.capacity);
+    if (unit == null) return null;
     const perStop = item.basis === "PER_STOP";
     lines.push({
       key: item.id,

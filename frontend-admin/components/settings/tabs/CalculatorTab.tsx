@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { ArrowDown, ArrowUp, Calculator, Loader2, Plus, Save, Trash2 } from "lucide-react";
@@ -17,12 +17,16 @@ import { ErrorState, LoadingState, ResponsiveTable } from "@/components/admin";
  * `elevator_calculator_rates` system setting and validated by the backend
  * (backend/src/calculator/elevator-rates.ts).
  *
- * The price is a list of items the owner maintains: each one is either a
- * fixed amount per elevator (machine, cabin, supervision…) or an amount per
- * stop (doors, rails, installation labour…), and is priced flat, by tier, by
- * capacity, or by both. Total = fixed items + per-stop items × stops, so any
- * number of floors is priced. A blank amount means "اطلب عرض سعر" for every
- * choice that includes that item — never a made-up number.
+ * Built to be filled and tuned fast: each item has ONE price (per elevator
+ * or per stop), and two small factor tables scale the items marked "by
+ * tier" / "by capacity":
+ *
+ *   item = price × tier factor? × capacity factor?
+ *   total = fixed items + per-stop items × stops
+ *
+ * The preview beside the list recomputes on every keystroke, before saving.
+ * A blank price or factor means "اطلب عرض سعر" for every choice that needs
+ * it — never a made-up number.
  */
 export const CALCULATOR_RATES_KEY = "elevator_calculator_rates";
 
@@ -32,52 +36,49 @@ const TIERS = [
   { id: "PREMIUM", label: "فاخر", hint: "إيطالي / أوروبي" },
 ] as const;
 const CAPACITIES = [
-  { id: "320", label: "320 كجم (4 أفراد)" },
-  { id: "450", label: "450 كجم (6 أفراد)" },
-  { id: "630", label: "630 كجم (8 أفراد)" },
-  { id: "1000", label: "1000 كجم (13 فرد)" },
+  { id: "320", label: "320 كجم" },
+  { id: "450", label: "450 كجم" },
+  { id: "630", label: "630 كجم" },
+  { id: "1000", label: "1000 كجم" },
 ] as const;
 const BANDS = [
   { id: "upTo5", label: "حتى 5 وقفات" },
   { id: "from6To10", label: "6 – 10 وقفات" },
   { id: "from11", label: "11 وقفة وأكتر" },
 ] as const;
-
 const BASES = [
-  { id: "FIXED", label: "مبلغ ثابت للأسانسير" },
+  { id: "FIXED", label: "ثابت للأسانسير" },
   { id: "PER_STOP", label: "لكل وقفة" },
 ] as const;
 const CONDITIONS = [
   { id: "ALWAYS", label: "دايمًا" },
-  { id: "SEMI_AUTOMATIC_DOORS", label: "لو الأبواب نص أوتوماتيك" },
-  { id: "AUTOMATIC_DOORS", label: "لو الأبواب أوتوماتيك" },
-  { id: "GEARED", label: "لو الماكينة جير" },
-  { id: "GEARLESS", label: "لو الماكينة جيرلس" },
+  { id: "SEMI_AUTOMATIC_DOORS", label: "مع أبواب نص أوتوماتيك" },
+  { id: "AUTOMATIC_DOORS", label: "مع أبواب أوتوماتيك" },
+  { id: "GEARED", label: "مع ماكينة جير" },
+  { id: "GEARLESS", label: "مع ماكينة جيرلس" },
 ] as const;
-const VARIES = [
-  { id: "NONE", label: "سعر واحد" },
-  { id: "TIER", label: "حسب الفئة" },
-  { id: "CAPACITY", label: "حسب الحمولة" },
-  { id: "TIER_CAPACITY", label: "حسب الفئة والحمولة" },
-] as const;
+/** Building sizes the quick table compares (floors above ground). */
+const TABLE_FLOORS = [3, 5, 7, 10] as const;
 
 type TierId = (typeof TIERS)[number]["id"];
 type CapacityId = (typeof CAPACITIES)[number]["id"];
 type Basis = (typeof BASES)[number]["id"];
 type Condition = (typeof CONDITIONS)[number]["id"];
-type Varies = (typeof VARIES)[number]["id"];
 
-/** Form state: every amount as the string in its input ("" = blank). */
+/** Form state: numbers as the strings in their inputs ("" = blank). */
 interface FormItem {
   id: string;
   labelAr: string;
   basis: Basis;
   appliesWhen: Condition;
-  varies: Varies;
-  amounts: Record<string, string>;
+  price: string;
+  byTier: boolean;
+  byCapacity: boolean;
 }
 interface FormCard {
   spreadPercent: string;
+  tierFactors: Record<TierId, string>;
+  capacityFactors: Record<CapacityId, string>;
   items: FormItem[];
   maintenance: Record<TierId, Record<string, string>>;
   /** The pre-items rate card, passed back untouched on save. */
@@ -87,46 +88,35 @@ interface FormCard {
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
-/** Same keys as the backend's amountKey(). */
-function amountKey(varies: Varies, tier: TierId, capacity: CapacityId): string {
-  switch (varies) {
-    case "NONE":
-      return "ALL";
-    case "TIER":
-      return tier;
-    case "CAPACITY":
-      return capacity;
-    case "TIER_CAPACITY":
-      return `${tier}_${capacity}`;
-  }
-}
-
 /** The items a new card starts from — mirrors defaultPriceItems() in the backend. */
 function defaultItems(): FormItem[] {
-  const item = (id: string, labelAr: string, basis: Basis, appliesWhen: Condition, varies: Varies): FormItem => ({
+  const item = (id: string, labelAr: string, basis: Basis, appliesWhen: Condition, byTier: boolean, byCapacity: boolean): FormItem => ({
     id,
     labelAr,
     basis,
     appliesWhen,
-    varies,
-    amounts: {},
+    price: "",
+    byTier,
+    byCapacity,
   });
   return [
-    item("machine-geared", "ماكينة جير", "FIXED", "GEARED", "TIER_CAPACITY"),
-    item("machine-gearless", "ماكينة جيرلس", "FIXED", "GEARLESS", "TIER_CAPACITY"),
-    item("cabin", "الكابينة", "FIXED", "ALWAYS", "TIER_CAPACITY"),
-    item("controller", "لوحة الكنترول", "FIXED", "ALWAYS", "TIER"),
-    item("safety", "أجهزة الأمان (منظم السرعة والباراشوت)", "FIXED", "ALWAYS", "CAPACITY"),
-    item("supervision", "الإشراف الهندسي", "FIXED", "ALWAYS", "NONE"),
-    item("doors-semi", "أبواب نص أوتوماتيك", "PER_STOP", "SEMI_AUTOMATIC_DOORS", "TIER"),
-    item("doors-auto", "أبواب أوتوماتيك", "PER_STOP", "AUTOMATIC_DOORS", "TIER"),
-    item("rails", "السكك والحبال والكابلات", "PER_STOP", "ALWAYS", "CAPACITY"),
-    item("labor", "مصنعية التركيب", "PER_STOP", "ALWAYS", "NONE"),
+    item("machine-geared", "ماكينة جير", "FIXED", "GEARED", true, true),
+    item("machine-gearless", "ماكينة جيرلس", "FIXED", "GEARLESS", true, true),
+    item("cabin", "الكابينة", "FIXED", "ALWAYS", true, true),
+    item("controller", "لوحة الكنترول", "FIXED", "ALWAYS", true, false),
+    item("safety", "أجهزة الأمان (منظم السرعة والباراشوت)", "FIXED", "ALWAYS", false, true),
+    item("supervision", "الإشراف الهندسي", "FIXED", "ALWAYS", false, false),
+    item("doors-semi", "أبواب نص أوتوماتيك", "PER_STOP", "SEMI_AUTOMATIC_DOORS", true, false),
+    item("doors-auto", "أبواب أوتوماتيك", "PER_STOP", "AUTOMATIC_DOORS", true, false),
+    item("rails", "السكك والحبال والكابلات", "PER_STOP", "ALWAYS", false, true),
+    item("labor", "مصنعية التركيب", "PER_STOP", "ALWAYS", false, false),
   ];
 }
 
 type Stored = {
   spreadPercent?: unknown;
+  tierFactors?: Record<string, unknown>;
+  capacityFactors?: Record<string, unknown>;
   items?: unknown;
   legacyV1?: unknown;
   tiers?: Record<string, { maintenance?: Record<string, unknown> }>;
@@ -134,26 +124,27 @@ type Stored = {
 
 function toForm(raw: unknown): FormCard {
   const src: Stored = raw && typeof raw === "object" ? (raw as Stored) : {};
-  const maintenance = Object.fromEntries(
-    TIERS.map(({ id }) => [id, Object.fromEntries(BANDS.map(({ id: b }) => [b, str(src.tiers?.[id]?.maintenance?.[b])]))]),
-  ) as FormCard["maintenance"];
   const stored = Array.isArray(src.items) ? (src.items as Array<Record<string, unknown>>) : null;
-  const items: FormItem[] = stored
-    ? stored.map((i) => ({
-        id: str(i.id),
-        labelAr: str(i.labelAr),
-        basis: (i.basis as Basis) ?? "FIXED",
-        appliesWhen: (i.appliesWhen as Condition) ?? "ALWAYS",
-        varies: (i.varies as Varies) ?? "NONE",
-        amounts: Object.fromEntries(
-          Object.entries((i.amounts as Record<string, unknown>) ?? {}).map(([k, v]) => [k, str(v)]),
-        ),
-      }))
-    : defaultItems();
   return {
     spreadPercent: str(src.spreadPercent ?? 10),
-    items,
-    maintenance,
+    tierFactors: Object.fromEntries(TIERS.map(({ id }) => [id, str(src.tierFactors?.[id])])) as FormCard["tierFactors"],
+    capacityFactors: Object.fromEntries(
+      CAPACITIES.map(({ id }) => [id, str(src.capacityFactors?.[id])]),
+    ) as FormCard["capacityFactors"],
+    items: stored
+      ? stored.map((i) => ({
+          id: str(i.id),
+          labelAr: str(i.labelAr),
+          basis: (i.basis as Basis) ?? "FIXED",
+          appliesWhen: (i.appliesWhen as Condition) ?? "ALWAYS",
+          price: str(i.price),
+          byTier: i.byTier === true,
+          byCapacity: i.byCapacity === true,
+        }))
+      : defaultItems(),
+    maintenance: Object.fromEntries(
+      TIERS.map(({ id }) => [id, Object.fromEntries(BANDS.map(({ id: b }) => [b, str(src.tiers?.[id]?.maintenance?.[b])]))]),
+    ) as FormCard["maintenance"],
     // A version-1 card is the legacy itself; a version-2 card carries it along.
     legacyV1: stored ? src.legacyV1 : raw && typeof raw === "object" ? raw : undefined,
   };
@@ -163,38 +154,87 @@ function fromForm(f: FormCard) {
   return {
     version: 2,
     spreadPercent: num(f.spreadPercent),
+    tierFactors: Object.fromEntries(TIERS.map(({ id }) => [id, num(f.tierFactors[id])])),
+    capacityFactors: Object.fromEntries(CAPACITIES.map(({ id }) => [id, num(f.capacityFactors[id])])),
     items: f.items.map((i) => ({
       id: i.id,
       labelAr: i.labelAr,
       basis: i.basis,
       appliesWhen: i.appliesWhen,
-      varies: i.varies,
-      amounts: Object.fromEntries(Object.entries(i.amounts).map(([k, v]) => [k, num(v)])),
+      price: num(i.price),
+      byTier: i.byTier,
+      byCapacity: i.byCapacity,
     })),
     tiers: Object.fromEntries(
-      TIERS.map(({ id }) => [
-        id,
-        { maintenance: Object.fromEntries(BANDS.map(({ id: b }) => [b, num(f.maintenance[id][b])])) },
-      ]),
+      TIERS.map(({ id }) => [id, { maintenance: Object.fromEntries(BANDS.map(({ id: b }) => [b, num(f.maintenance[id][b])])) }]),
     ),
     ...(f.legacyV1 ? { legacyV1: f.legacyV1 } : {}),
   };
 }
 
+interface Example {
+  tier: TierId;
+  capacity: CapacityId;
+  floors: number;
+  automatic: boolean;
+  gearless: boolean;
+}
+
+/** Same arithmetic as the storefront (frontend-client/lib/calculator/estimate.ts). */
+function estimate(f: FormCard, ex: Example) {
+  const stops = ex.floors + 1;
+  const door: Condition = ex.automatic ? "AUTOMATIC_DOORS" : "SEMI_AUTOMATIC_DOORS";
+  const machine: Condition = ex.gearless ? "GEARLESS" : "GEARED";
+  const lines: { label: string; amount: number | null; why?: string }[] = [];
+  for (const item of f.items) {
+    if (item.appliesWhen !== "ALWAYS" && item.appliesWhen !== door && item.appliesWhen !== machine) continue;
+    const label = item.labelAr || "بند بدون اسم";
+    const price = num(item.price);
+    const tf = item.byTier ? num(f.tierFactors[ex.tier]) : 1;
+    const cf = item.byCapacity ? num(f.capacityFactors[ex.capacity]) : 1;
+    const why = price === null ? "مفيش سعر" : tf === null ? "معامل الفئة فاضي" : cf === null ? "معامل الحمولة فاضي" : undefined;
+    const unit = why ? null : price! * tf! * cf!;
+    const perStop = item.basis === "PER_STOP";
+    lines.push({
+      label: perStop ? `${label} × ${stops} وقفات` : label,
+      amount: unit === null || !Number.isFinite(unit) ? null : perStop ? unit * stops : unit,
+      why,
+    });
+  }
+  const missing = lines.filter((l) => l.amount === null).length;
+  const total = lines.reduce((n, l) => n + (l.amount ?? 0), 0);
+  return { stops, lines, total: missing > 0 || lines.length === 0 ? null : total };
+}
+
+const egp = (n: number) => `${Math.round(n).toLocaleString("ar-EG")} ج.م`;
 const newItemId = () => `item-${Date.now().toString(36)}`;
 
-function MoneyInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+function NumberInput({
+  value,
+  onChange,
+  label,
+  placeholder = "—",
+  step = "1",
+  className = "",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  placeholder?: string;
+  step?: string;
+  className?: string;
+}) {
   return (
     <Input
       type="number"
       min="0"
-      step="1"
-      inputMode="numeric"
+      step={step}
+      inputMode="decimal"
       aria-label={label}
-      placeholder="—"
+      placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="min-w-[6.5rem] tabular-nums"
+      className={`tabular-nums ${className}`}
     />
   );
 }
@@ -204,18 +244,20 @@ function Select<T extends string>({
   options,
   onChange,
   label,
+  className = "",
 }: {
   value: T;
   options: readonly { id: T; label: string }[];
   onChange: (v: T) => void;
   label: string;
+  className?: string;
 }) {
   return (
     <select
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
-      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+      className={`h-10 rounded-md border border-input bg-background px-2 text-sm ${className}`}
     >
       {options.map((o) => (
         <option key={o.id} value={o.id}>
@@ -226,51 +268,18 @@ function Select<T extends string>({
   );
 }
 
-/** The amount inputs for one item, shaped by what it varies on. */
-function ItemAmounts({ item, onChange }: { item: FormItem; onChange: (key: string, v: string) => void }) {
-  const input = (key: string, label: string) => (
-    <MoneyInput label={`${item.labelAr} ${label}`} value={item.amounts[key] ?? ""} onChange={(v) => onChange(key, v)} />
-  );
-  if (item.varies === "NONE") {
-    return <div className="max-w-[12rem]">{input("ALL", "السعر")}</div>;
-  }
-  if (item.varies === "TIER") {
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {TIERS.map((t) => (
-          <div key={t.id} className="space-y-1">
-            <Label className="text-xs">{t.label}</Label>
-            {input(t.id, t.label)}
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (item.varies === "CAPACITY") {
-    return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {CAPACITIES.map((c) => (
-          <div key={c.id} className="space-y-1">
-            <Label className="text-xs">{c.label}</Label>
-            {input(c.id, c.label)}
-          </div>
-        ))}
-      </div>
-    );
-  }
+function Toggle({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
-    <ResponsiveTable
-      data={[...CAPACITIES]}
-      getRowKey={(c) => c.id}
-      columns={[
-        { key: "capacity", header: "الحمولة", cell: (c) => c.label, mobile: "title" },
-        ...TIERS.map((t) => ({
-          key: t.id,
-          header: t.label,
-          cell: (c: (typeof CAPACITIES)[number]) => input(`${t.id}_${c.id}`, `${t.label} ${c.label}`),
-        })),
-      ]}
-    />
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={() => onChange(!checked)}
+      className={`h-10 rounded-md border px-3 text-sm font-medium transition-colors ${
+        checked ? "border-primary bg-primary/10 text-primary" : "border-input text-muted-foreground hover:text-foreground"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -279,13 +288,14 @@ export function CalculatorTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [preview, setPreview] = useState<{ tier: TierId; capacity: CapacityId; floors: string; automatic: boolean; gearless: boolean }>({
+  const [example, setExample] = useState<Example>({
     tier: "STANDARD",
     capacity: "630",
-    floors: "5",
+    floors: 5,
     automatic: false,
     gearless: false,
   });
+  const previewRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -308,13 +318,13 @@ export function CalculatorTab() {
     void load();
   }, [load]);
 
-  const setItem = (index: number, patch: (i: FormItem) => FormItem) =>
-    setForm((f) => ({ ...f, items: f.items.map((it, n) => (n === index ? patch(it) : it)) }));
+  const setItem = (index: number, patch: Partial<FormItem>) =>
+    setForm((f) => ({ ...f, items: f.items.map((it, n) => (n === index ? { ...it, ...patch } : it)) }));
   const moveItem = (index: number, by: -1 | 1) =>
     setForm((f) => {
-      const items = [...f.items];
       const to = index + by;
-      if (to < 0 || to >= items.length) return f;
+      if (to < 0 || to >= f.items.length) return f;
+      const items = [...f.items];
       [items[index], items[to]] = [items[to], items[index]];
       return { ...f, items };
     });
@@ -322,32 +332,18 @@ export function CalculatorTab() {
   const addItem = () =>
     setForm((f) => ({
       ...f,
-      items: [
-        ...f.items,
-        { id: newItemId(), labelAr: "", basis: "FIXED", appliesWhen: "ALWAYS", varies: "NONE", amounts: {} },
-      ],
+      items: [...f.items, { id: newItemId(), labelAr: "", basis: "FIXED", appliesWhen: "ALWAYS", price: "", byTier: false, byCapacity: false }],
     }));
 
-  /** Worked example with the current (unsaved) numbers. */
-  const example = useMemo(() => {
-    const floors = Math.max(1, Math.min(40, Math.round(Number(preview.floors) || 0)));
-    const stops = floors + 1;
-    const door: Condition = preview.automatic ? "AUTOMATIC_DOORS" : "SEMI_AUTOMATIC_DOORS";
-    const machine: Condition = preview.gearless ? "GEARLESS" : "GEARED";
-    const lines: { label: string; amount: number | null }[] = [];
-    for (const item of form.items) {
-      if (item.appliesWhen !== "ALWAYS" && item.appliesWhen !== door && item.appliesWhen !== machine) continue;
-      const unit = num(item.amounts[amountKey(item.varies, preview.tier, preview.capacity)] ?? "");
-      const perStop = item.basis === "PER_STOP";
-      lines.push({
-        label: perStop ? `${item.labelAr || "بند بدون اسم"} × ${stops} وقفات` : item.labelAr || "بند بدون اسم",
-        amount: unit === null || !Number.isFinite(unit) ? null : perStop ? unit * stops : unit,
-      });
-    }
-    const missing = lines.filter((l) => l.amount === null).length;
-    const total = lines.reduce((n, l) => n + (l.amount ?? 0), 0);
-    return { stops, lines, missing, total };
-  }, [form.items, preview]);
+  const current = useMemo(() => estimate(form, example), [form, example]);
+  const table = useMemo(
+    () =>
+      TABLE_FLOORS.map((floors) => ({
+        floors,
+        totals: TIERS.map((t) => estimate(form, { ...example, tier: t.id, floors }).total),
+      })),
+    [form, example],
+  );
 
   const save = async () => {
     setSaving(true);
@@ -362,19 +358,15 @@ export function CalculatorTab() {
     }
   };
 
-  if (loading) {
-    return <LoadingState variant="detail" />;
-  }
-
-  if (loadError) {
-    return <ErrorState error={loadError} onRetry={() => void load()} />;
-  }
+  if (loading) return <LoadingState variant="detail" />;
+  if (loadError) return <ErrorState error={loadError} onRetry={() => void load()} />;
 
   type Band = (typeof BANDS)[number];
-  const egp = (n: number) => `${Math.round(n).toLocaleString("ar-EG")} ج.م`;
+  const spread = Math.max(0, num(form.spreadPercent) ?? 10);
+  const tierLabel = TIERS.find((t) => t.id === example.tier)!.label;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 lg:pb-0">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -382,149 +374,222 @@ export function CalculatorTab() {
             حاسبة سعر الأسانسير
           </CardTitle>
           <CardDescription>
-            السعر = البنود الثابتة + (بنود الوقفة × عدد الوقفات)، فبيشتغل على أي عدد أدوار. ضيف أو شيل أو رتّب البنود
-            زي ما تحب. أي بند داخل في اختيار العميل ومن غير سعر بيخلي الاختيار ده يطلب عرض سعر بدل ما يظهر رقم. كل
-            المبالغ بالجنيه المصري.
+            كل بند ليه سعر واحد. البنود اللي عليها «بالفئة» أو «بالحمولة» بتتضرب في المعامل بتاعها. الإجمالي = البنود
+            الثابتة + بنود الوقفة × عدد الوقفات. المعاينة بتتحدث مع كل رقم بتكتبه، وما بيتحفظش غير لما تدوس «حفظ».
           </CardDescription>
         </CardHeader>
-        <CardContent className="max-w-xs space-y-1.5">
-          <Label htmlFor="spreadPercent">مدى السعر (%)</Label>
-          <Input
-            id="spreadPercent"
-            type="number"
-            min="0"
-            max="50"
-            value={form.spreadPercent}
-            onChange={(e) => setForm((f) => ({ ...f, spreadPercent: e.target.value }))}
-          />
-          <p className="text-xs text-muted-foreground">العميل بيشوف من الإجمالي لحد الإجمالي + النسبة دي.</p>
+        <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_1.4fr_auto]">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">معامل الفئة</p>
+            <div className="grid grid-cols-3 gap-2">
+              {TIERS.map((t) => (
+                <div key={t.id} className="space-y-1">
+                  <Label className="text-xs">{t.label}</Label>
+                  <NumberInput
+                    label={`معامل ${t.label}`}
+                    step="0.05"
+                    value={form.tierFactors[t.id]}
+                    onChange={(v) => setForm((f) => ({ ...f, tierFactors: { ...f.tierFactors, [t.id]: v } }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">معامل الحمولة</p>
+            <div className="grid grid-cols-4 gap-2">
+              {CAPACITIES.map((c) => (
+                <div key={c.id} className="space-y-1">
+                  <Label className="text-xs">{c.label}</Label>
+                  <NumberInput
+                    label={`معامل ${c.label}`}
+                    step="0.05"
+                    value={form.capacityFactors[c.id]}
+                    onChange={(v) => setForm((f) => ({ ...f, capacityFactors: { ...f.capacityFactors, [c.id]: v } }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">مدى السعر</p>
+            <div className="space-y-1">
+              <Label className="text-xs">نسبة %</Label>
+              <NumberInput
+                label="مدى السعر"
+                value={form.spreadPercent}
+                onChange={(v) => setForm((f) => ({ ...f, spreadPercent: v }))}
+                className="w-24"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground md:col-span-3">
+            مثال: اقتصادي 1، متوسط 1.3، فاخر 1.8 — و320 كجم 0.85، 450 كجم 1، 630 كجم 1.15، 1000 كجم 1.5. المعامل
+            الفاضي معناه إن الفئة أو الحمولة دي مش معروضة للعميل.
+          </p>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">بنود السعر</CardTitle>
-          <CardDescription>
-            «مبلغ ثابت» بيتحسب مرة واحدة للأسانسير (الماكينة، الكابينة، الإشراف…). «لكل وقفة» بيتضرب في عدد الوقفات
-            (الأبواب، السكك والحبال، مصنعية التركيب…).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {form.items.map((item, index) => (
-            <div key={item.id} className="space-y-4 rounded-lg border border-border p-4">
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-[14rem] flex-1 space-y-1">
-                  <Label htmlFor={`label-${item.id}`}>اسم البند</Label>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">البنود</CardTitle>
+            <CardDescription>«ثابت» بيتحسب مرة واحدة للأسانسير، و«لكل وقفة» بيتضرب في عدد الوقفات.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {form.items.map((item, index) => (
+              <div key={item.id} className="space-y-2 rounded-lg border border-border p-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <Input
-                    id={`label-${item.id}`}
+                    aria-label="اسم البند"
                     value={item.labelAr}
-                    placeholder="مثلاً: الكابينة"
-                    onChange={(e) => setItem(index, (i) => ({ ...i, labelAr: e.target.value }))}
+                    placeholder="اسم البند"
+                    onChange={(e) => setItem(index, { labelAr: e.target.value })}
+                    className="min-w-[10rem] flex-1 font-medium"
                   />
+                  <NumberInput
+                    label={`سعر ${item.labelAr}`}
+                    placeholder="السعر"
+                    value={item.price}
+                    onChange={(v) => setItem(index, { price: v })}
+                    className="w-32"
+                  />
+                  <Select label="طريقة الحساب" value={item.basis} options={BASES} onChange={(v) => setItem(index, { basis: v })} />
                 </div>
-                <div className="flex gap-1">
-                  <Button type="button" variant="outline" size="icon" aria-label="لفوق" disabled={index === 0} onClick={() => moveItem(index, -1)}>
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label="لتحت"
-                    disabled={index === form.items.length - 1}
-                    onClick={() => moveItem(index, 1)}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                  <Button type="button" variant="outline" size="icon" aria-label="حذف البند" onClick={() => removeItem(index)}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">طريقة الحساب</Label>
-                  <Select label="طريقة الحساب" value={item.basis} options={BASES} onChange={(v) => setItem(index, (i) => ({ ...i, basis: v }))} />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">بيتحسب إمتى</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Toggle checked={item.byTier} onChange={(v) => setItem(index, { byTier: v })}>
+                    × الفئة
+                  </Toggle>
+                  <Toggle checked={item.byCapacity} onChange={(v) => setItem(index, { byCapacity: v })}>
+                    × الحمولة
+                  </Toggle>
                   <Select
                     label="بيتحسب إمتى"
                     value={item.appliesWhen}
                     options={CONDITIONS}
-                    onChange={(v) => setItem(index, (i) => ({ ...i, appliesWhen: v }))}
+                    onChange={(v) => setItem(index, { appliesWhen: v })}
+                    className="min-w-[10rem] flex-1"
                   />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">السعر بيختلف حسب</Label>
-                  <Select label="السعر بيختلف حسب" value={item.varies} options={VARIES} onChange={(v) => setItem(index, (i) => ({ ...i, varies: v }))} />
+                  <div className="flex gap-1">
+                    <Button type="button" variant="ghost" size="icon" aria-label="لفوق" disabled={index === 0} onClick={() => moveItem(index, -1)}>
+                      <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="لتحت"
+                      disabled={index === form.items.length - 1}
+                      onClick={() => moveItem(index, 1)}
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon" aria-label="حذف البند" onClick={() => removeItem(index)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
                 </div>
               </div>
-              <ItemAmounts
-                item={item}
-                onChange={(key, v) => setItem(index, (i) => ({ ...i, amounts: { ...i.amounts, [key]: v } }))}
-              />
-            </div>
-          ))}
-          <Button type="button" variant="outline" onClick={addItem}>
-            <Plus className="me-2 h-4 w-4" />
-            إضافة بند
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">مثال بالأسعار الحالية</CardTitle>
-          <CardDescription>جرّب أي مبنى وشوف الحساب قبل ما تحفظ. ده للمراجعة بس ومش بيتحفظ.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="space-y-1">
-              <Label className="text-xs">الفئة</Label>
-              <Select label="الفئة" value={preview.tier} options={TIERS} onChange={(v) => setPreview((p) => ({ ...p, tier: v }))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">الحمولة</Label>
-              <Select label="الحمولة" value={preview.capacity} options={CAPACITIES} onChange={(v) => setPreview((p) => ({ ...p, capacity: v }))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">عدد الأدوار فوق الأرضي</Label>
-              <Input
-                type="number"
-                min="1"
-                max="40"
-                value={preview.floors}
-                onChange={(e) => setPreview((p) => ({ ...p, floors: e.target.value }))}
-              />
-            </div>
-            <label className="flex items-center gap-2 self-end pb-2 text-sm">
-              <input type="checkbox" checked={preview.automatic} onChange={(e) => setPreview((p) => ({ ...p, automatic: e.target.checked }))} />
-              أبواب أوتوماتيك
-            </label>
-            <label className="flex items-center gap-2 self-end pb-2 text-sm">
-              <input type="checkbox" checked={preview.gearless} onChange={(e) => setPreview((p) => ({ ...p, gearless: e.target.checked }))} />
-              ماكينة جيرلس
-            </label>
-          </div>
-          <ul className="divide-y divide-border rounded-md border border-border text-sm">
-            {example.lines.map((l, n) => (
-              <li key={n} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span>{l.label}</span>
-                <span className={l.amount === null ? "text-destructive" : "tabular-nums"}>
-                  {l.amount === null ? "مفيش سعر" : egp(l.amount)}
-                </span>
-              </li>
             ))}
-            <li className="flex items-center justify-between gap-3 bg-muted/50 px-3 py-2 font-semibold">
-              <span>الإجمالي ({example.stops} وقفات)</span>
-              <span className="tabular-nums">
-                {example.missing > 0 ? `ناقص ${example.missing} سعر — العميل هيشوف «اطلب عرض سعر»` : egp(example.total)}
-              </span>
-            </li>
-          </ul>
-        </CardContent>
-      </Card>
+            <Button type="button" variant="outline" onClick={addItem}>
+              <Plus className="me-2 h-4 w-4" />
+              إضافة بند
+            </Button>
+          </CardContent>
+        </Card>
+
+        <div ref={previewRef} className="lg:sticky lg:top-4 lg:self-start">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg">جرّب</CardTitle>
+              <CardDescription>بيتحسب بالأرقام اللي على الشاشة، حتى قبل الحفظ.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                <Select label="الفئة" value={example.tier} options={TIERS} onChange={(v) => setExample((e) => ({ ...e, tier: v }))} />
+                <Select
+                  label="الحمولة"
+                  value={example.capacity}
+                  options={CAPACITIES}
+                  onChange={(v) => setExample((e) => ({ ...e, capacity: v }))}
+                />
+                <div className="col-span-2 flex items-center gap-2">
+                  <Label htmlFor="ex-floors" className="shrink-0 text-sm">
+                    عدد الأدوار
+                  </Label>
+                  <Input
+                    id="ex-floors"
+                    type="number"
+                    min="1"
+                    max="40"
+                    value={example.floors}
+                    onChange={(e) =>
+                      setExample((x) => ({ ...x, floors: Math.max(1, Math.min(40, Math.round(Number(e.target.value) || 1))) }))
+                    }
+                    className="w-20"
+                  />
+                  <span className="text-xs text-muted-foreground">= {current.stops} وقفات</span>
+                </div>
+                <Toggle checked={example.automatic} onChange={(v) => setExample((e) => ({ ...e, automatic: v }))}>
+                  أبواب أوتوماتيك
+                </Toggle>
+                <Toggle checked={example.gearless} onChange={(v) => setExample((e) => ({ ...e, gearless: v }))}>
+                  جيرلس
+                </Toggle>
+              </div>
+
+              <ul className="divide-y divide-border rounded-md border border-border text-sm">
+                {current.lines.map((l, n) => (
+                  <li key={n} className="flex items-center justify-between gap-3 px-3 py-1.5">
+                    <span className="min-w-0 truncate">{l.label}</span>
+                    <span className={l.amount === null ? "shrink-0 text-xs text-destructive" : "shrink-0 tabular-nums"}>
+                      {l.amount === null ? l.why : egp(l.amount)}
+                    </span>
+                  </li>
+                ))}
+                <li className="flex items-center justify-between gap-3 bg-muted/60 px-3 py-2 font-semibold">
+                  <span>العميل هيشوف</span>
+                  <span className="tabular-nums">
+                    {current.total === null
+                      ? "اطلب عرض سعر"
+                      : `${egp(current.total)} – ${egp(current.total * (1 + spread / 100))}`}
+                  </span>
+                </li>
+              </ul>
+
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+                  الإجمالي حسب الأدوار والفئة ({CAPACITIES.find((c) => c.id === example.capacity)!.label})
+                </p>
+                <table className="w-full text-xs tabular-nums">
+                  <thead>
+                    <tr className="text-muted-foreground">
+                      <th className="py-1 text-start font-medium">أدوار</th>
+                      {TIERS.map((t) => (
+                        <th key={t.id} className="py-1 text-end font-medium">
+                          {t.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.map((row) => (
+                      <tr key={row.floors} className="border-t border-border">
+                        <td className="py-1.5">{row.floors}</td>
+                        {row.totals.map((v, i) => (
+                          <td key={i} className="py-1.5 text-end">
+                            {v === null ? "—" : Math.round(v / 1000).toLocaleString("ar-EG") + " ألف"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
       <Card>
         <CardHeader>
@@ -543,15 +608,13 @@ export function CalculatorTab() {
                 key: t.id,
                 header: t.label,
                 cell: (b: Band) => (
-                  <MoneyInput
+                  <NumberInput
                     label={`${t.label} صيانة ${b.label}`}
                     value={form.maintenance[t.id][b.id]}
                     onChange={(v) =>
-                      setForm((f) => ({
-                        ...f,
-                        maintenance: { ...f.maintenance, [t.id]: { ...f.maintenance[t.id], [b.id]: v } },
-                      }))
+                      setForm((f) => ({ ...f, maintenance: { ...f.maintenance, [t.id]: { ...f.maintenance[t.id], [b.id]: v } } }))
                     }
+                    className="min-w-[6.5rem]"
                   />
                 ),
               })),
@@ -560,10 +623,32 @@ export function CalculatorTab() {
         </CardContent>
       </Card>
 
-      <Button onClick={save} disabled={saving}>
+      <Button onClick={save} disabled={saving} className="hidden lg:inline-flex">
         {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Save className="me-2 h-4 w-4" />}
         حفظ أسعار الحاسبة
       </Button>
+
+      {/* Phones: the running total and save stay in reach while editing items. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 p-3 backdrop-blur lg:hidden">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="min-w-0 flex-1 text-start"
+          >
+            <span className="block truncate text-xs text-muted-foreground">
+              {example.floors} أدوار · {tierLabel} · {example.capacity} كجم
+            </span>
+            <span className="block truncate text-sm font-semibold tabular-nums">
+              {current.total === null ? "اطلب عرض سعر" : egp(current.total)}
+            </span>
+          </button>
+          <Button onClick={save} disabled={saving}>
+            {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Save className="me-2 h-4 w-4" />}
+            حفظ
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

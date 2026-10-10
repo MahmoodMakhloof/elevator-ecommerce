@@ -1,10 +1,16 @@
 /**
- * The elevator price calculator's rate card: the owner's own price list as a
- * list of line items (machine, cabin, doors, rails, installation labour,
- * supervision…), each either a fixed amount per elevator or an amount per
- * stop, and each priced flat, by quality tier, by capacity, or by both. That
- * prices any number of floors without a "base price up to N stops" table.
- * A monthly maintenance table sits beside it.
+ * The elevator price calculator's rate card, built to be quick to fill and
+ * tune: a list of line items (machine, cabin, doors, rails, installation
+ * labour, supervision…), each with ONE price, either per elevator or per
+ * stop, plus two small factor tables — one per quality tier, one per
+ * capacity. An item marked "by tier" / "by capacity" is multiplied by that
+ * factor:
+ *
+ *   item = price × (tier factor if byTier) × (capacity factor if byCapacity)
+ *   total = Σ fixed items + Σ per-stop items × stops
+ *
+ * so about seventeen numbers price every tier, capacity and number of
+ * floors. A monthly maintenance table sits beside it.
  *
  * Stored as one JSON `system_settings` row (`elevator_calculator_rates`),
  * written through the existing PATCH /admin/settings like the platform bank
@@ -48,10 +54,6 @@ export const ITEM_CONDITIONS = [
 ] as const;
 export type ItemCondition = (typeof ITEM_CONDITIONS)[number];
 
-/** What an item's amount depends on. */
-export const ITEM_VARIES = ["NONE", "TIER", "CAPACITY", "TIER_CAPACITY"] as const;
-export type ItemVaries = (typeof ITEM_VARIES)[number];
-
 /** A price the admin may leave blank. Blank = "not offered / not priced yet". */
 export type Amount = number | null;
 
@@ -61,12 +63,12 @@ export interface PriceItem {
   labelAr: string;
   basis: ItemBasis;
   appliesWhen: ItemCondition;
-  varies: ItemVaries;
-  /**
-   * Keyed by what the item varies on: "ALL" (NONE), a tier, a capacity, or
-   * "TIER_CAPACITY" as `${tier}_${capacity}`.
-   */
-  amounts: Record<string, Amount>;
+  /** One price: per elevator (FIXED) or per stop (PER_STOP). */
+  price: Amount;
+  /** Multiply by the tier factor. */
+  byTier: boolean;
+  /** Multiply by the capacity factor. */
+  byCapacity: boolean;
 }
 
 export interface TierRates {
@@ -78,6 +80,10 @@ export interface ElevatorRateCard {
   version: 2;
   /** Upper end of the shown range = total × (1 + spread/100). */
   spreadPercent: number;
+  /** Blank = that tier is not offered. */
+  tierFactors: Record<CalculatorTier, Amount>;
+  /** Blank = that capacity is not offered. */
+  capacityFactors: Record<CalculatorCapacity, Amount>;
   items: PriceItem[];
   tiers: Record<CalculatorTier, TierRates>;
   /** The version-1 card this one replaced, kept verbatim; never served. */
@@ -89,36 +95,31 @@ export const MAX_ITEMS = 40;
 const MAX_AMOUNT = 1_000_000_000;
 const MAX_LEGACY_BYTES = 50_000;
 
-/** The keys an item's `amounts` uses for a given `varies`. */
-export function amountKeys(varies: ItemVaries): string[] {
-  switch (varies) {
-    case "NONE":
-      return ["ALL"];
-    case "TIER":
-      return [...CALCULATOR_TIERS];
-    case "CAPACITY":
-      return [...CALCULATOR_CAPACITIES];
-    case "TIER_CAPACITY":
-      return CALCULATOR_TIERS.flatMap((t) => CALCULATOR_CAPACITIES.map((c) => `${t}_${c}`));
-  }
-}
+const MAX_FACTOR = 20;
 
-/** The key that prices `item` for one tier × capacity. */
-export function amountKey(varies: ItemVaries, tier: CalculatorTier, capacity: CalculatorCapacity): string {
-  switch (varies) {
-    case "NONE":
-      return "ALL";
-    case "TIER":
-      return tier;
-    case "CAPACITY":
-      return capacity;
-    case "TIER_CAPACITY":
-      return `${tier}_${capacity}`;
+/**
+ * The amount `item` adds for one tier × capacity before the per-stop
+ * multiplication, or null when its price or a factor it needs is blank.
+ */
+export function itemAmount(
+  card: Pick<ElevatorRateCard, "tierFactors" | "capacityFactors">,
+  item: PriceItem,
+  tier: CalculatorTier,
+  capacity: CalculatorCapacity,
+): Amount {
+  if (item.price === null) return null;
+  let v = item.price;
+  if (item.byTier) {
+    const f = card.tierFactors[tier];
+    if (f === null || f === undefined) return null;
+    v *= f;
   }
-}
-
-function blankAmounts(varies: ItemVaries): Record<string, Amount> {
-  return Object.fromEntries(amountKeys(varies).map((k) => [k, null]));
+  if (item.byCapacity) {
+    const f = card.capacityFactors[capacity];
+    if (f === null || f === undefined) return null;
+    v *= f;
+  }
+  return Math.round(v * 100) / 100;
 }
 
 /** The line items a new card starts from: structure only, not a single price. */
@@ -128,19 +129,20 @@ export function defaultPriceItems(): PriceItem[] {
     labelAr: string,
     basis: ItemBasis,
     appliesWhen: ItemCondition,
-    varies: ItemVaries,
-  ): PriceItem => ({ id, labelAr, basis, appliesWhen, varies, amounts: blankAmounts(varies) });
+    byTier: boolean,
+    byCapacity: boolean,
+  ): PriceItem => ({ id, labelAr, basis, appliesWhen, price: null, byTier, byCapacity });
   return [
-    item("machine-geared", "ماكينة جير", "FIXED", "GEARED", "TIER_CAPACITY"),
-    item("machine-gearless", "ماكينة جيرلس", "FIXED", "GEARLESS", "TIER_CAPACITY"),
-    item("cabin", "الكابينة", "FIXED", "ALWAYS", "TIER_CAPACITY"),
-    item("controller", "لوحة الكنترول", "FIXED", "ALWAYS", "TIER"),
-    item("safety", "أجهزة الأمان (منظم السرعة والباراشوت)", "FIXED", "ALWAYS", "CAPACITY"),
-    item("supervision", "الإشراف الهندسي", "FIXED", "ALWAYS", "NONE"),
-    item("doors-semi", "أبواب نص أوتوماتيك", "PER_STOP", "SEMI_AUTOMATIC_DOORS", "TIER"),
-    item("doors-auto", "أبواب أوتوماتيك", "PER_STOP", "AUTOMATIC_DOORS", "TIER"),
-    item("rails", "السكك والحبال والكابلات", "PER_STOP", "ALWAYS", "CAPACITY"),
-    item("labor", "مصنعية التركيب", "PER_STOP", "ALWAYS", "NONE"),
+    item("machine-geared", "ماكينة جير", "FIXED", "GEARED", true, true),
+    item("machine-gearless", "ماكينة جيرلس", "FIXED", "GEARLESS", true, true),
+    item("cabin", "الكابينة", "FIXED", "ALWAYS", true, true),
+    item("controller", "لوحة الكنترول", "FIXED", "ALWAYS", true, false),
+    item("safety", "أجهزة الأمان (منظم السرعة والباراشوت)", "FIXED", "ALWAYS", false, true),
+    item("supervision", "الإشراف الهندسي", "FIXED", "ALWAYS", false, false),
+    item("doors-semi", "أبواب نص أوتوماتيك", "PER_STOP", "SEMI_AUTOMATIC_DOORS", true, false),
+    item("doors-auto", "أبواب أوتوماتيك", "PER_STOP", "AUTOMATIC_DOORS", true, false),
+    item("rails", "السكك والحبال والكابلات", "PER_STOP", "ALWAYS", false, true),
+    item("labor", "مصنعية التركيب", "PER_STOP", "ALWAYS", false, false),
   ];
 }
 
@@ -153,11 +155,16 @@ function emptyTier(): TierRates {
   };
 }
 
-/** The card an admin starts from: the default items, no price anywhere. */
+/** The card an admin starts from: the default items, no price or factor anywhere. */
 export function emptyElevatorRateCard(): ElevatorRateCard {
   return {
     version: 2,
     spreadPercent: DEFAULT_SPREAD_PERCENT,
+    tierFactors: Object.fromEntries(CALCULATOR_TIERS.map((t) => [t, null])) as Record<CalculatorTier, Amount>,
+    capacityFactors: Object.fromEntries(CALCULATOR_CAPACITIES.map((c) => [c, null])) as Record<
+      CalculatorCapacity,
+      Amount
+    >,
     items: defaultPriceItems(),
     tiers: Object.fromEntries(CALCULATOR_TIERS.map((t) => [t, emptyTier()])) as Record<
       CalculatorTier,
@@ -197,14 +204,24 @@ function normalizeItem(raw: unknown, index: number, seen: Set<string>): PriceIte
   seen.add(id);
   const basis = oneOf(raw.basis, ITEM_BASES, `${labelAr} — طريقة الحساب`);
   const appliesWhen = oneOf(raw.appliesWhen, ITEM_CONDITIONS, `${labelAr} — بيتحسب إمتى`);
-  const varies = oneOf(raw.varies, ITEM_VARIES, `${labelAr} — السعر بيختلف حسب`);
-  const src = isObject(raw.amounts) ? raw.amounts : {};
-  // Only the keys `varies` uses survive: switching an item from "by tier"
-  // to "by capacity" must not leave stale tier prices behind.
-  const amounts = Object.fromEntries(
-    amountKeys(varies).map((k) => [k, amount(src[k], `${labelAr} (${k})`)]),
-  );
-  return { id, labelAr, basis, appliesWhen, varies, amounts };
+  return {
+    id,
+    labelAr,
+    basis,
+    appliesWhen,
+    price: amount(raw.price, `${labelAr} — السعر`),
+    byTier: raw.byTier === true,
+    byCapacity: raw.byCapacity === true,
+  };
+}
+
+function factor(raw: unknown, where: string): Amount {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = typeof raw === "string" ? Number(raw.trim()) : raw;
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0 || n > MAX_FACTOR) {
+    throw new Error(`${where}: لازم يكون رقم أكبر من 0 ولحد ${MAX_FACTOR}`);
+  }
+  return Math.round(n * 1000) / 1000;
 }
 
 function spreadOf(raw: unknown): number {
@@ -241,6 +258,10 @@ export function normalizeElevatorRateCard(input: unknown): ElevatorRateCard {
   const card = emptyElevatorRateCard();
   card.spreadPercent = spreadOf(input.spreadPercent);
   maintenanceInto(card, input.tiers);
+  const tf = isObject(input.tierFactors) ? input.tierFactors : {};
+  for (const t of CALCULATOR_TIERS) card.tierFactors[t] = factor(tf[t], `معامل الفئة (${t})`);
+  const cf = isObject(input.capacityFactors) ? input.capacityFactors : {};
+  for (const c of CALCULATOR_CAPACITIES) card.capacityFactors[c] = factor(cf[c], `معامل الحمولة (${c} كجم)`);
 
   if (!Array.isArray(input.items)) {
     // A version-1 card: start the items from scratch, keep the old card.
@@ -321,8 +342,8 @@ export function isCellPriced(
       if (included.length === 0) return false;
       let total = 0;
       for (const item of included) {
-        const v = item.amounts[amountKey(item.varies, tier, capacity)];
-        if (v === null || v === undefined) return false;
+        const v = itemAmount(card, item, tier, capacity);
+        if (v === null) return false;
         total += v;
       }
       return total > 0;

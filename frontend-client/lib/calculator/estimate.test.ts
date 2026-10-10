@@ -6,6 +6,7 @@ import {
   computeMaintenanceEstimate,
   firstPricedCell,
   isCellPriced,
+  itemAmount,
   maintenanceBand,
   pricedOptions,
   stopsForFloors,
@@ -14,13 +15,13 @@ import {
 import { TIERS, type ElevatorRateCard, type PriceItem } from "./types";
 
 function item(patch: Partial<PriceItem> & Pick<PriceItem, "id">): PriceItem {
-  return { labelAr: patch.id, basis: "FIXED", appliesWhen: "ALWAYS", varies: "NONE", amounts: {}, ...patch };
+  return { labelAr: patch.id, basis: "FIXED", appliesWhen: "ALWAYS", price: null, byTier: false, byCapacity: false, ...patch };
 }
 
 /**
- * Test fixture only — never real prices. STANDARD × 630:
- * machine 60k (geared) / 80k (gearless), cabin 30k, supervision 10k,
- * doors 2k per stop (semi) / 4k (automatic), labour 1k per stop.
+ * Test fixture only — never real prices. Only STANDARD (×1) and 630 kg (×1)
+ * have factors, so: machine 60k (geared) / 80k (gearless), cabin 30k,
+ * supervision 10k, doors 2k per stop (semi) / 4k (automatic), labour 1k per stop.
  */
 function card(): ElevatorRateCard {
   const maintenance = { upTo5: null, from6To10: null, from11: null };
@@ -29,15 +30,17 @@ function card(): ElevatorRateCard {
   return {
     version: 2,
     spreadPercent: 10,
+    tierFactors: { ECONOMY: null, STANDARD: 1, PREMIUM: null },
+    capacityFactors: { "320": null, "450": null, "630": 1, "1000": null },
     tiers,
     items: [
-      item({ id: "machine-geared", appliesWhen: "GEARED", varies: "TIER_CAPACITY", amounts: { STANDARD_630: 60_000 } }),
-      item({ id: "machine-gearless", appliesWhen: "GEARLESS", varies: "TIER_CAPACITY", amounts: { STANDARD_630: 80_000 } }),
-      item({ id: "cabin", varies: "CAPACITY", amounts: { "630": 30_000 } }),
-      item({ id: "supervision", amounts: { ALL: 10_000 } }),
-      item({ id: "doors-semi", basis: "PER_STOP", appliesWhen: "SEMI_AUTOMATIC_DOORS", varies: "TIER", amounts: { STANDARD: 2_000 } }),
-      item({ id: "doors-auto", basis: "PER_STOP", appliesWhen: "AUTOMATIC_DOORS", varies: "TIER", amounts: { STANDARD: 4_000 } }),
-      item({ id: "labor", basis: "PER_STOP", amounts: { ALL: 1_000 } }),
+      item({ id: "machine-geared", appliesWhen: "GEARED", price: 60_000, byTier: true, byCapacity: true }),
+      item({ id: "machine-gearless", appliesWhen: "GEARLESS", price: 80_000, byTier: true, byCapacity: true }),
+      item({ id: "cabin", price: 30_000, byCapacity: true }),
+      item({ id: "supervision", price: 10_000 }),
+      item({ id: "doors-semi", basis: "PER_STOP", appliesWhen: "SEMI_AUTOMATIC_DOORS", price: 2_000, byTier: true }),
+      item({ id: "doors-auto", basis: "PER_STOP", appliesWhen: "AUTOMATIC_DOORS", price: 4_000, byTier: true }),
+      item({ id: "labor", basis: "PER_STOP", price: 1_000 }),
     ],
   };
 }
@@ -103,6 +106,22 @@ describe("computeElevatorEstimate", () => {
     expect(e.total).toBe(80_000 + 30_000 + 10_000 + 5 * 4_000 + 5 * 1_000);
   });
 
+  it("multiplies items by the tier and capacity factors they depend on", () => {
+    const c = card();
+    c.tierFactors.PREMIUM = 2;
+    c.capacityFactors["1000"] = 1.5;
+    const e = computeElevatorEstimate(input({ tier: "PREMIUM", capacity: 1000 }), c)!;
+    expect(Object.fromEntries(e.lines.map((l) => [l.key, l.amount]))).toEqual({
+      "machine-geared": 60_000 * 2 * 1.5,
+      cabin: 30_000 * 1.5,
+      supervision: 10_000,
+      "doors-semi": 5 * 2_000 * 2,
+      labor: 5 * 1_000,
+    });
+    expect(itemAmount(c, c.items[3], "ECONOMY", 320)).toBe(10_000); // needs no factor
+    expect(itemAmount(c, c.items[2], "ECONOMY", 320)).toBeNull(); // 320 factor blank
+  });
+
   it("uses the configured spread", () => {
     const c = card();
     c.spreadPercent = 0;
@@ -114,10 +133,10 @@ describe("computeElevatorEstimate", () => {
     expect(computeElevatorEstimate(input({ tier: "ECONOMY" }), card())).toBeNull();
     expect(computeElevatorEstimate(input({ capacity: 1000 }), card())).toBeNull();
     const noLabor = card();
-    noLabor.items.find((i) => i.id === "labor")!.amounts.ALL = null;
+    noLabor.items.find((i) => i.id === "labor")!.price = null;
     expect(computeElevatorEstimate(input(), noLabor)).toBeNull();
     const noAutoDoors = card();
-    noAutoDoors.items.find((i) => i.id === "doors-auto")!.amounts.STANDARD = null;
+    noAutoDoors.items.find((i) => i.id === "doors-auto")!.price = null;
     expect(computeElevatorEstimate(input({ doorType: "AUTOMATIC" }), noAutoDoors)).toBeNull();
     expect(computeElevatorEstimate(input(), noAutoDoors)).not.toBeNull();
     expect(computeElevatorEstimate(input(), null)).toBeNull();

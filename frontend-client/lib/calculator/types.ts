@@ -1,8 +1,9 @@
 /**
  * Storefront mirror of the admin's elevator rate card, served by
  * GET /client/calculator/config (backend/src/calculator/elevator-rates.ts):
- * a list of line items, each fixed or per stop, priced flat, by tier, by
- * capacity or both. Every amount is EGP or null ("not priced yet").
+ * line items with one price each (per elevator or per stop), multiplied by
+ * a tier and/or capacity factor. Every amount is EGP or null ("not priced
+ * yet").
  */
 
 export const TIERS = ["ECONOMY", "STANDARD", "PREMIUM"] as const;
@@ -28,20 +29,19 @@ export type ItemBasis = "FIXED" | "PER_STOP";
 /** When an item is part of the elevator at all. */
 export type ItemCondition = "ALWAYS" | "SEMI_AUTOMATIC_DOORS" | "AUTOMATIC_DOORS" | "GEARED" | "GEARLESS";
 
-/** What an item's amount depends on. */
-export type ItemVaries = "NONE" | "TIER" | "CAPACITY" | "TIER_CAPACITY";
-
 /**
- * One line of the owner's price list (machine, cabin, doors, labour…).
- * `amounts` is keyed "ALL", by tier, by capacity, or `${tier}_${capacity}`.
+ * One line of the owner's price list (machine, cabin, doors, labour…): one
+ * price, per elevator or per stop, optionally multiplied by the tier and/or
+ * capacity factor.
  */
 export interface PriceItem {
   id: string;
   labelAr: string;
   basis: ItemBasis;
   appliesWhen: ItemCondition;
-  varies: ItemVaries;
-  amounts: Record<string, Amount>;
+  price: Amount;
+  byTier: boolean;
+  byCapacity: boolean;
 }
 
 export interface TierRates {
@@ -51,6 +51,8 @@ export interface TierRates {
 export interface ElevatorRateCard {
   version: 2;
   spreadPercent: number;
+  tierFactors: Record<Tier, Amount>;
+  capacityFactors: Record<`${Capacity}`, Amount>;
   items: PriceItem[];
   tiers: Record<Tier, TierRates>;
 }
