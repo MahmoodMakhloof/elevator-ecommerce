@@ -11,8 +11,12 @@ export default async function globalSetup() {
   // db push --accept-data-loss below and truncateAll in every suite wipe
   // the target: it must be the disposable test database.
   assertDisposableTestDatabase(process.env.DATABASE_URL);
-  // migrate deploy is broken on fresh DBs (mis-named migration dirs); db push is the supported path.
-  // --accept-data-loss: the test DB is throwaway; schema may move between branches/worktrees.
+  // db push, not migrate deploy, on purpose: this database is throwaway and is
+  // shared by branches/worktrees whose schemas diverge, so it must follow
+  // whatever schema.prisma this checkout has without a migration history.
+  // --accept-data-loss: same reason. (migrate deploy itself works on a fresh
+  // database; CI's "Migrations" job proves it from zero on every push and
+  // checks the migrations match schema.prisma — scripts/ci/check-migrations.sh.)
   execSync('npx prisma db push --skip-generate --accept-data-loss', {
     cwd: backendDir,
     env: process.env,

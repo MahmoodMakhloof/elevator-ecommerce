@@ -5,8 +5,8 @@ import { createTestApp } from '../helpers/app.factory';
 const P = '/api/v1';
 
 /**
- * HealthController has no guards and no DB dependency: it reports process
- * liveness only. Routes are registered under the global prefix, so the
+ * /health is liveness only (no DB). /health/readiness runs bounded DB/Redis
+ * checks and answers only a status word publicly (503 when the DB is down). Routes are registered under the global prefix, so the
  * effective paths are /api/v1/health (from @Get("health")) and
  * /api/v1/api/v1/health (from @Get("api/v1/health")).
  */
@@ -32,6 +32,9 @@ describe('Health (e2e)', () => {
   it('GET /api/v1/health/readiness -> public ok/degraded without naming config', async () => {
     const res = await http().get(`${P}/health/readiness`).expect(200);
     expect(Object.keys(res.body)).toEqual(['status']);
+    // The database is reachable here, so the instance is never "unavailable";
+    // Redis/SMTP/cabin-catalog gaps in the test env can only degrade it.
+    expect(['ok', 'degraded']).toContain(res.body.status);
   });
 
   it('GET /api/v1/health/readiness/details -> 401 anonymously', async () => {

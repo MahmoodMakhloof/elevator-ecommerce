@@ -1,15 +1,19 @@
 name: CI
 
-# Typecheck / build / test gate for every push and pull request. This runs
-# independently of deploy.yml (which builds & ships images) so broken code is
-# caught before it reaches the deploy pipeline.
+# Typecheck / build / test gate for every push and pull request.
+#
+# This is also the DEPLOY GATE: deploy.yml runs only when this workflow
+# completes with "success" for a push to master / test / develop, and deploys
+# that exact SHA. Every branch that deploys must therefore be listed here.
+# A job added below is automatically required for deploying.
 
 on:
   push:
-    branches: [master, develop]
+    branches: [master, test, develop]
   pull_request:
 
-# Cancel superseded runs on the same branch/PR to save CI minutes.
+# Cancel superseded runs on the same branch/PR to save CI minutes. A cancelled
+# run never deploys; the newer commit's run does.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -68,6 +72,58 @@ jobs:
       - name: E2E integration tests (real MySQL)
         working-directory: backend
         run: npm run test:e2e -- --ci
+
+  # The release scripts (deploy gate, build plan, VPS deploy/rollback) are
+  # tested against PATH shims for docker/gh/curl — nothing real is touched.
+  deploy-scripts:
+    name: Deploy scripts · shellcheck + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: shellcheck
+        run: shellcheck -x scripts/deploy/*.sh scripts/rollback.sh scripts/ci/check-migrations.sh scripts/deploy/tests/run-tests.sh scripts/deploy/tests/shims/*
+
+      - name: Release script tests
+        run: scripts/deploy/tests/run-tests.sh
+
+  # The e2e suite above builds its schema with `prisma db push`, so it never
+  # exercises the migration history production actually runs. This job does:
+  # `migrate deploy` from an empty database, then `migrate diff` must show no
+  # drift between the result / the migrations directory and schema.prisma.
+  migrations:
+    name: Migrations · deploy from zero + drift check
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: testroot
+        ports:
+          - "3307:3306"
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ptestroot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: migrate deploy on an empty database + drift check
+        env:
+          # The script refuses anything but loopback + montra_migcheck_*.
+          MIGCHECK_DATABASE_URL: mysql://root:testroot@127.0.0.1:3307/montra_migcheck_ci
+        run: scripts/ci/check-migrations.sh
 
   frontend:
     name: Frontend · ${{ matrix.app }} build

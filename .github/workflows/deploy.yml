@@ -1,120 +1,156 @@
 name: Build and Deploy
 
+# Deploys only commits that passed CI — the exact same SHA.
+#
+#   master  -> production (montralift.com)
+#   test    -> test/staging (test.montralift.com)
+#   develop -> test/staging, kept so existing branches keep working
+#
+# Trigger: completion of the "CI" workflow (ci.yml) for a push to one of the
+# branches above. The gate job (scripts/deploy/gate.sh) refuses to deploy when
+#   - CI did not conclude "success" (failure, cancelled, timed out, ...),
+#   - the CI run was not a push from this repository (PRs, forks),
+#   - the SHA is no longer the head of its branch (a newer commit supersedes
+#     it: an older run finishing late must never overwrite a newer release).
+# Manual "Run workflow" redeploys the head of the selected branch, and only
+# after checking through the API that CI succeeded for that SHA.
+#
+# NOTE: GitHub always runs a workflow_run-triggered workflow from the DEFAULT
+# branch's copy of this file (the scripts it calls come from the deployed SHA).
+# Changes to this file reach test/develop deploys only once merged to master.
 on:
-  push:
-    # master  -> production (montralift.com)
-    # test    -> staging    (test.montralift.com)
-    # develop -> staging, kept so existing branches keep working
-    branches:
-      - master
-      - test
-      - develop
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master, test, develop]
+  workflow_dispatch:
+    inputs:
+      rebuild_all:
+        description: "Rebuild every image instead of reusing unchanged ones"
+        type: boolean
+        default: false
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_PREFIX: mahmoodmakhloof/elevator
+  IMAGE_PREFIX: ghcr.io/mahmoodmakhloof/elevator
   # Must match the live checkout on the VPS. The compose project name (and
   # therefore the mysql_data volume) derives from this directory name, so
   # renaming it would orphan the production database.
   VPS_DIR_PROD: /var/www/elevator-ecommerce
   VPS_DIR_TEST: /var/www/elevator-ecommerce-test
 
-# Least privilege by default; the job below widens only what it needs
-# (packages: write to push images to GHCR).
+# Least privilege by default; jobs widen only what they need.
 permissions:
   contents: read
 
 jobs:
-  build-and-deploy:
+  gate:
+    name: Gate · CI passed for this exact SHA
     runs-on: ubuntu-latest
-    # GitHub Environment per branch: lets prod use environment-scoped secrets
-    # and (optionally) required reviewers. Configure both environments in
-    # Settings → Environments (see USER_ACTIONS.md).
-    environment: ${{ github.ref == 'refs/heads/master' && 'production' || 'test' }}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
+      environment: ${{ steps.gate.outputs.environment }}
+      sha: ${{ steps.gate.outputs.sha }}
+      branch: ${{ steps.gate.outputs.branch }}
+    steps:
+      # The gate logic comes from this workflow's own commit (for
+      # workflow_run: the default branch), never from the commit under test.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+
+      - name: Decide
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          WR_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WR_EVENT: ${{ github.event.workflow_run.event }}
+          WR_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WR_HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: scripts/deploy/gate.sh
+
+  deploy:
+    name: Deploy ${{ needs.gate.outputs.environment }} · ${{ needs.gate.outputs.sha }}
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    # Per-target serialisation: test and develop share the test stack, so
+    # they share a group; rollback.yml joins the same group. Never cancel a
+    # deploy half-way (cancel-in-progress: false). While one runs, a newer
+    # pending run replaces an older pending one, and gate.sh's stale check
+    # drops anything that is no longer the branch head.
+    concurrency:
+      group: deploy-${{ needs.gate.outputs.environment }}
+      cancel-in-progress: false
+    # GitHub Environment: environment-scoped secrets and (optionally)
+    # required reviewers. Configure both in Settings -> Environments.
+    environment: ${{ needs.gate.outputs.environment }}
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: write
+    env:
+      ENVIRONMENT: ${{ needs.gate.outputs.environment }}
+      SHA: ${{ needs.gate.outputs.sha }}
+      BRANCH: ${{ needs.gate.outputs.branch }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+      VPS_PORT: ${{ secrets.VPS_SSH_PORT }}
 
     steps:
-      # -------------------------
-      # Checkout
-      # -------------------------
-      - name: Checkout code
+      # The exact commit CI tested — never "whatever the branch is now".
+      - name: Checkout ${{ needs.gate.outputs.sha }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Full history: change detection diffs against github.event.before,
-          # which can be many commits back (and unreachable at depth 2).
+          ref: ${{ needs.gate.outputs.sha }}
+          # Full history: the build plan diffs against the DEPLOYED sha,
+          # which can be many commits back.
           fetch-depth: 0
+          persist-credentials: false
 
-      # -------------------------
-      # Detect changed services
-      # -------------------------
-      - name: Detect changed services
-        id: changes
-        run: |
-          FORCE_REBUILD=false
-          [ -f ".trigger-rebuild" ] && FORCE_REBUILD=true
-
-          # Diff against what the branch pointed at BEFORE this push, not HEAD~1.
-          # HEAD~1 is only the merge's first parent, so everything arriving on the
-          # second parent looks unchanged: merging a branch that rewrote
-          # backend/prisma/migrations produced "build_backend=false", the old image
-          # was reused, and it still carried the pre-squash migrations - which then
-          # failed the deploy against an already-baselined database.
-          BEFORE="${{ github.event.before }}"
-          if [ -n "$BEFORE" ] \
-             && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
-             && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
-          else
-            # New branch, force-push, or unreachable ref: rebuild everything.
-            CHANGED=$(git ls-files)
-          fi
-
-          echo "build_backend=$(echo "$CHANGED" | grep -q '^backend/' && echo true || echo false)" >> $GITHUB_OUTPUT
-          echo "build_client=$(echo "$CHANGED" | grep -q '^frontend-client/' && echo true || echo false)" >> $GITHUB_OUTPUT
-          echo "build_trader=$(echo "$CHANGED" | grep -q '^frontend-trader/' && echo true || echo false)" >> $GITHUB_OUTPUT
-          echo "build_admin=$(echo "$CHANGED" | grep -q '^frontend-admin/' && echo true || echo false)" >> $GITHUB_OUTPUT
-
-          if [ "$FORCE_REBUILD" = true ]; then
-            echo "build_backend=true" >> $GITHUB_OUTPUT
-            echo "build_client=true" >> $GITHUB_OUTPUT
-            echo "build_trader=true" >> $GITHUB_OUTPUT
-            echo "build_admin=true" >> $GITHUB_OUTPUT
-          fi
-
-      # -------------------------
-      # Set ENV + TAG
-      # -------------------------
       - name: Set variables
         id: vars
         run: |
-          if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
-            echo "ENV=prod" >> $GITHUB_OUTPUT
-            echo "TAG=prod" >> $GITHUB_OUTPUT
-            echo "VPS_DIR=${{ env.VPS_DIR_PROD }}" >> $GITHUB_OUTPUT
-            echo "API_URL=https://api.montralift.com/api/v1" >> $GITHUB_OUTPUT
-            # Production owns :80/:443 and the elevator-* container names.
-            echo "COMPOSE_FILE=docker-compose.yml" >> $GITHUB_OUTPUT
-            echo "HEALTH_ORIGIN=https://montralift.com" >> $GITHUB_OUTPUT
-            echo "HEALTH_CONTAINER=elevator-backend" >> $GITHUB_OUTPUT
+          if [ "$ENVIRONMENT" = production ]; then
+            {
+              echo "TAG=prod"
+              echo "VPS_DIR=$VPS_DIR_PROD"
+              echo "API_URL=https://api.montralift.com/api/v1"
+              echo "PUBLIC_URLS=https://montralift.com/ https://trader.montralift.com/ https://admin.montralift.com/healthz https://api.montralift.com/api/v1/health"
+            } >>"$GITHUB_OUTPUT"
           else
-            echo "ENV=test" >> $GITHUB_OUTPUT
-            echo "TAG=test" >> $GITHUB_OUTPUT
-            echo "VPS_DIR=${{ env.VPS_DIR_TEST }}" >> $GITHUB_OUTPUT
-            echo "API_URL=https://test-api.montralift.com/api/v1" >> $GITHUB_OUTPUT
-            # Staging: distinct names/ports, no nginx of its own.
-            echo "COMPOSE_FILE=docker-compose.staging.yml" >> $GITHUB_OUTPUT
-            echo "HEALTH_ORIGIN=https://test.montralift.com" >> $GITHUB_OUTPUT
-            echo "HEALTH_CONTAINER=elevator-test-backend" >> $GITHUB_OUTPUT
+            {
+              echo "TAG=test"
+              echo "VPS_DIR=$VPS_DIR_TEST"
+              echo "API_URL=https://test-api.montralift.com/api/v1"
+              echo "PUBLIC_URLS=https://test.montralift.com/ https://test-trader.montralift.com/ https://test-admin.montralift.com/healthz https://test-api.montralift.com/api/v1/health"
+            } >>"$GITHUB_OUTPUT"
           fi
 
-          echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
-          echo "BRANCH=${GITHUB_REF##*/}" >> $GITHUB_OUTPUT
+      - name: SSH setup
+        run: scripts/deploy/vps.sh setup
 
-      # -------------------------
-      # Login Registry
-      # -------------------------
+      # What is deployed right now decides what must be built. Read inside
+      # this job, i.e. while holding the deploy-<env> concurrency group.
+      - name: Read the deployed release manifest
+        run: scripts/deploy/vps.sh read-manifest "${{ steps.vars.outputs.VPS_DIR }}" "$RUNNER_TEMP/current.env"
+
+      - name: Plan builds
+        id: plan
+        env:
+          FORCE_REBUILD: ${{ inputs.rebuild_all == true }}
+        run: scripts/deploy/plan.sh plan "$ENVIRONMENT" "$SHA" "$RUNNER_TEMP/current.env"
+
       - name: Login GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
@@ -125,24 +161,23 @@ jobs:
       - name: Setup buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      # -------------------------
-      # Build Backend
-      # -------------------------
+      # Images are tagged <prod|test>-<full sha> (never reused for other
+      # content) and deployed by DIGEST. The :prod / :test alias tags are
+      # still pushed for manual use only; no deploy pulls them.
       - name: Build backend
-        if: steps.changes.outputs.build_backend == 'true'
+        id: build_backend
+        if: steps.plan.outputs.build_backend == 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./backend
           push: true
           tags: |
-            ghcr.io/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.TAG }}
-            ghcr.io/mahmoodmakhloof/elevator-backend:${{ steps.vars.outputs.SHORT_SHA }}
+            ${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}-${{ env.SHA }}
+            ${{ env.IMAGE_PREFIX }}-backend:${{ steps.vars.outputs.TAG }}
 
-      # -------------------------
-      # Build Client
-      # -------------------------
       - name: Build frontend-client
-        if: steps.changes.outputs.build_client == 'true'
+        id: build_client
+        if: steps.plan.outputs.build_client == 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./frontend-client
@@ -157,14 +192,12 @@ jobs:
             NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
             NEXT_PUBLIC_BING_SITE_VERIFICATION=${{ vars.NEXT_PUBLIC_BING_SITE_VERIFICATION }}
           tags: |
-            ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.TAG }}
-            ghcr.io/mahmoodmakhloof/elevator-client:${{ steps.vars.outputs.SHORT_SHA }}
+            ${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}-${{ env.SHA }}
+            ${{ env.IMAGE_PREFIX }}-client:${{ steps.vars.outputs.TAG }}
 
-      # -------------------------
-      # Build Trader
-      # -------------------------
       - name: Build frontend-trader
-        if: steps.changes.outputs.build_trader == 'true'
+        id: build_trader
+        if: steps.plan.outputs.build_trader == 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./frontend-trader
@@ -172,14 +205,12 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
-            ghcr.io/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.TAG }}
-            ghcr.io/mahmoodmakhloof/elevator-trader:${{ steps.vars.outputs.SHORT_SHA }}
+            ${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}-${{ env.SHA }}
+            ${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}
 
-      # -------------------------
-      # Build Admin
-      # -------------------------
       - name: Build frontend-admin
-        if: steps.changes.outputs.build_admin == 'true'
+        id: build_admin
+        if: steps.plan.outputs.build_admin == 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./frontend-admin
@@ -187,136 +218,64 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
           tags: |
-            ghcr.io/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.TAG }}
-            ghcr.io/mahmoodmakhloof/elevator-admin:${{ steps.vars.outputs.SHORT_SHA }}
+            ${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}-${{ env.SHA }}
+            ${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}
 
-      # -------------------------
-      # Deploy to VPS
-      # -------------------------
+      # Fresh builds + the deployed digests of unchanged services = the full
+      # release. Refuses if any service has no pinned image.
+      - name: Assemble release
+        id: release
+        env:
+          BUILT_BACKEND_DIGEST: ${{ steps.build_backend.outputs.digest }}
+          BUILT_CLIENT_DIGEST: ${{ steps.build_client.outputs.digest }}
+          BUILT_TRADER_DIGEST: ${{ steps.build_trader.outputs.digest }}
+          BUILT_ADMIN_DIGEST: ${{ steps.build_admin.outputs.digest }}
+          CURRENT_BACKEND_IMAGE: ${{ steps.plan.outputs.current_backend_image }}
+          CURRENT_CLIENT_IMAGE: ${{ steps.plan.outputs.current_client_image }}
+          CURRENT_TRADER_IMAGE: ${{ steps.plan.outputs.current_trader_image }}
+          CURRENT_ADMIN_IMAGE: ${{ steps.plan.outputs.current_admin_image }}
+        run: scripts/deploy/plan.sh assemble "$ENVIRONMENT"
+
+      # Builds take a while: a newer commit may have landed meanwhile.
+      - name: Re-check that ${{ env.SHA }} is still the branch head
+        id: recheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MODE: recheck
+          EVENT_NAME: workflow_dispatch
+          REF_NAME: ${{ env.BRANCH }}
+        # A superseded SHA yields deploy=false (exit 0): the job ends green
+        # without touching the VPS and the newer commit's own run deploys.
+        # An API error fails the step.
+        run: scripts/deploy/gate.sh
+
       - name: Deploy to VPS
-        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          # The VPS link to GHCR is slow; default 10m command timeout kills the pull
-          # mid-download. Give the whole deploy script up to 40 minutes.
-          command_timeout: 40m
-          script: |
-            set -e
-            cd ${{ steps.vars.outputs.VPS_DIR }}
+        if: steps.recheck.outputs.deploy == 'true'
+        timeout-minutes: 45
+        env:
+          VPS_DIR: ${{ steps.vars.outputs.VPS_DIR }}
+          EXPECT_CURRENT: ${{ steps.plan.outputs.expect_current }}
+          BACKEND_IMAGE: ${{ steps.release.outputs.backend_image }}
+          CLIENT_IMAGE: ${{ steps.release.outputs.client_image }}
+          TRADER_IMAGE: ${{ steps.release.outputs.trader_image }}
+          ADMIN_IMAGE: ${{ steps.release.outputs.admin_image }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          scripts/deploy/vps.sh deploy-script "$RUNNER_TEMP/remote-deploy.sh"
+          # On the VPS: check out exactly $SHA, pull every image by digest,
+          # migrate with the NEW backend image in a one-off container, and
+          # only then replace containers; wait for readiness (DB mandatory)
+          # and every frontend. See scripts/deploy/deploy-release.sh.
+          rc=0
+          scripts/deploy/vps.sh run "$RUNNER_TEMP/remote-deploy.sh" || rc=$?
+          rm -f "$RUNNER_TEMP/remote-deploy.sh"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::Deploy failed on the VPS (exit $rc). If containers were already replaced, restore the previous release with the Rollback workflow (environment: $ENVIRONMENT)."
+            exit "$rc"
+          fi
 
-            git fetch origin
-            git reset --hard origin/${{ steps.vars.outputs.BRANCH }}
-
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-
-            export TAG=${{ steps.vars.outputs.TAG }}
-            # Every `docker compose` call below picks the right stack from this.
-            export COMPOSE_FILE=${{ steps.vars.outputs.COMPOSE_FILE }}
-            # Pull one image at a time so the thin VPS link isn't split across parallel
-            # downloads (which made it stall).
-            export COMPOSE_PARALLEL_LIMIT=1
-
-            # Snapshot the currently-running images as rollback-$TAG so
-            # scripts/rollback.sh can restore them locally without touching
-            # the registry.
-            for svc in backend client trader admin; do
-              img="ghcr.io/mahmoodmakhloof/elevator-$svc"
-              if docker image inspect "$img:$TAG" >/dev/null 2>&1; then
-                docker tag "$img:$TAG" "$img:rollback-$TAG"
-              fi
-            done
-
-            # The GHCR pull over the VPS link is slow and intermittently stalls or
-            # resets. Retry the pull up to 8 times; cap each attempt with `timeout` so a
-            # stall becomes a retriable failure instead of hanging until the outer
-            # command timeout. Completed layers are cached, so attempts resume rather
-            # than restart and progress accumulates across retries.
-            pulled=false
-            for attempt in $(seq 1 8); do
-              echo "docker compose pull (attempt $attempt/8)..."
-              if timeout 300 docker compose pull; then
-                pulled=true
-                echo "pull succeeded"
-                break
-              fi
-              echo "pull attempt $attempt failed/stalled; resuming in 10s..."
-              sleep 10
-            done
-            if [ "$pulled" != true ]; then
-              echo "pull failed after 8 attempts" >&2
-              exit 1
-            fi
-
-            docker compose up -d
-
-            # Apply migrations. If this fails, the deploy must stop so the app does
-            # not run against an out-of-sync schema.
-            echo "Applying database migrations..."
-            docker compose exec -T backend sh -c 'npx prisma migrate deploy'
-
-            # Backfill SEO slugs for any items still missing one. Idempotent —
-            # only NULL slugs are touched, so this is a no-op once the catalogue
-            # is fully slugged. Runs against dist (the prod image has no ts-node).
-            echo "Backfilling item slugs..."
-            docker compose exec -T backend sh -c 'node dist/src/scripts/backfill-item-slugs.js' || echo "⚠ slug backfill skipped/failed (non-fatal)"
-
-            # Seed SEO blog articles: creates missing ones and upgrades posts whose
-            # body is still a version this seeder wrote; anything edited in the
-            # admin is left alone. A no-op once current. Non-fatal.
-            echo "Seeding SEO blog articles..."
-            docker compose exec -T backend sh -c 'node dist/src/scripts/seed-seo-blog.js' || echo "⚠ blog seed skipped/failed (non-fatal)"
-
-            # Seed the standard cabin catalog and promote any per-manufacturer
-            # options into it. Unlike the product catalogue, this needs no media
-            # files, and without it there are zero option groups — so no cabin can
-            # be quoted or ordered at all. Idempotent (upserts on natural keys), so
-            # re-running each deploy is a no-op once seeded.
-            #
-            # Non-fatal on purpose: migrations have already run by this point, so
-            # failing the deploy here would leave the stack half-applied. A failure
-            # takes down cabins only, and the log line below is the signal to fix it.
-            echo "Seeding standard cabin catalog..."
-            docker compose exec -T backend sh -c 'node dist/prisma/seed-cabin-standard-catalog.js' || echo "⚠ CABIN CATALOG SEED FAILED — cabin ordering is DOWN until this is re-run"
-
-            # Staging has no nginx of its own — production's terminates TLS for
-            # test.* — so only reload when this stack actually owns one.
-            # `nginx -t` first: a bad config makes `nginx -s reload` keep the
-            # old config and exit 0, so the deploy would look green while the
-            # new rules (rate limits, headers) silently never applied.
-            if docker compose ps --services 2>/dev/null | grep -qx nginx; then
-              docker compose exec -T nginx nginx -t
-              docker compose exec -T nginx nginx -s reload
-            else
-              echo "no nginx in this stack; skipping reload"
-            fi
-
-            docker compose ps
-
-            # Health gate: the deploy fails loudly when the new backend never
-            # becomes healthy. Rollback is deliberately manual (migrations may
-            # have run) — run scripts/rollback.sh on the VPS to restore the
-            # previous images.
-            echo "Waiting for backend health..."
-            healthy=false
-            for i in $(seq 1 18); do
-              # Origin header is required: CORS rejects credentialed requests
-              # without one, so a bare curl gets a 500 and the gate never passes.
-              # Probe from inside the container: staging publishes no host port,
-              # so a host-side curl would only ever work for production.
-              if docker exec ${{ steps.vars.outputs.HEALTH_CONTAINER }} \
-                   wget -q -O /dev/null --header="Origin: ${{ steps.vars.outputs.HEALTH_ORIGIN }}" \
-                   http://127.0.0.1:4422/api/v1/health >/dev/null 2>&1; then
-                healthy=true
-                break
-              fi
-              sleep 10
-            done
-            if [ "$healthy" != true ]; then
-              echo "❌ Backend failed its health check after deploy." >&2
-              echo "   To restore the previous version: cd ${{ steps.vars.outputs.VPS_DIR }} && ./scripts/rollback.sh ${{ steps.vars.outputs.TAG }}" >&2
-              docker compose logs --tail 100 backend >&2 || true
-              exit 1
-            fi
-            echo "✅ Backend healthy."
+      - name: Public availability (client, trader, admin, API)
+        if: steps.recheck.outputs.deploy == 'true'
+        run: scripts/deploy/http-check.sh ${{ steps.vars.outputs.PUBLIC_URLS }}

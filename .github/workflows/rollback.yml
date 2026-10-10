@@ -1,7 +1,12 @@
 name: Rollback
 
-# Manual rollback to the previously-deployed images (snapshotted by the deploy
-# workflow as rollback-<tag> on the VPS). Trigger from the Actions tab.
+# Manual rollback of one environment to a previously deployed release
+# (exact git SHA + digest-pinned images recorded on the VPS in .release/ by
+# scripts/deploy/deploy-release.sh). Runs scripts/rollback.sh in that
+# environment's own checkout with its own compose file:
+#   production -> /var/www/elevator-ecommerce      docker-compose.yml (+ nginx reload)
+#   test       -> /var/www/elevator-ecommerce-test docker-compose.staging.yml (no nginx)
+# The database is NOT rolled back (see DEPLOYMENT.md "Rollback").
 on:
   workflow_dispatch:
     inputs:
@@ -12,8 +17,12 @@ on:
         options:
           - production
           - test
+      release_id:
+        description: "Release to restore (e.g. 20261010T120000Z-0123456789ab). Empty = the release before the current one."
+        required: false
+        type: string
+        default: ""
 
-# The job only SSHes to the VPS; it needs no write access to anything here.
 permissions:
   contents: read
 
@@ -21,30 +30,56 @@ jobs:
   rollback:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # Same group as deploy.yml's deploy job: a rollback never runs while a
+    # deploy to the same environment is in flight, and vice versa.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Only to re-pull an image of the target release that was pruned locally.
+      packages: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+
       - name: Set variables
         id: vars
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
         run: |
-          if [[ "${{ inputs.environment }}" == "production" ]]; then
-            echo "TAG=prod" >> $GITHUB_OUTPUT
-            # Must match deploy.yml's VPS_DIR_PROD: the live checkout is
-            # /var/www/elevator-ecommerce and is never renamed (the compose
-            # project name, and so the mysql_data volume, derives from it).
-            echo "VPS_DIR=/var/www/elevator-ecommerce" >> $GITHUB_OUTPUT
-          else
-            echo "TAG=test" >> $GITHUB_OUTPUT
-            echo "VPS_DIR=/var/www/elevator-ecommerce-test" >> $GITHUB_OUTPUT
-          fi
+          case "$ENVIRONMENT" in
+            # Must match deploy.yml's VPS_DIR_PROD / VPS_DIR_TEST: the compose
+            # project name (and so the volumes) derives from the directory.
+            production) echo "VPS_DIR=/var/www/elevator-ecommerce" >>"$GITHUB_OUTPUT" ;;
+            test) echo "VPS_DIR=/var/www/elevator-ecommerce-test" >>"$GITHUB_OUTPUT" ;;
+            *) echo "::error::unknown environment '$ENVIRONMENT'"; exit 1 ;;
+          esac
 
       - name: Roll back on VPS
-        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          command_timeout: 15m
-          script: |
-            set -e
-            cd ${{ steps.vars.outputs.VPS_DIR }}
-            chmod +x scripts/rollback.sh
-            ./scripts/rollback.sh ${{ steps.vars.outputs.TAG }}
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          VPS_DIR: ${{ steps.vars.outputs.VPS_DIR }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_PORT: ${{ secrets.VPS_SSH_PORT }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          scripts/deploy/vps.sh setup
+          # Validates the environment and release id before rendering.
+          scripts/deploy/vps.sh rollback-script "$RUNNER_TEMP/remote-rollback.sh"
+          rc=0
+          scripts/deploy/vps.sh run "$RUNNER_TEMP/remote-rollback.sh" || rc=$?
+          rm -f "$RUNNER_TEMP/remote-rollback.sh"
+          case "$rc" in
+            0) ;;
+            2) echo "::error::Rollback refused (nothing was changed) — see the log above."; exit 2 ;;
+            *) echo "::error::Rollback failed (exit $rc) — investigate on the VPS."; exit "$rc" ;;
+          esac

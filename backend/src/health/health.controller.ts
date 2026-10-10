@@ -1,20 +1,16 @@
-import { Controller, Get, Optional, UseGuards } from "@nestjs/common";
+import { Controller, Get, HttpStatus, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
-import { MailService } from "../common/mail/mail.service";
-import { RedisHealthRegistry } from "../common/redis-link";
+import { ReadinessService } from "./readiness.service";
 
 @ApiTags("health")
 @Controller()
 export class HealthController {
-  constructor(
-    private readonly mail: MailService,
-    // Optional: provided by the global CronLockModule in the real app.
-    @Optional() private readonly redis?: RedisHealthRegistry,
-  ) {}
+  constructor(private readonly readinessService: ReadinessService) {}
 
   @Public()
   @Get("health")
@@ -32,54 +28,26 @@ export class HealthController {
     return { status: "ok", version: "1.0" };
   }
 
-  private redisCheck() {
-    const links = this.redis?.snapshot() ?? {};
-    // `disabled` (THROTTLE_STORAGE=memory) is a deliberate choice, not an outage.
-    const down = Object.entries(links).filter(([, s]) => s.state !== "ready" && s.state !== "disabled");
-    if (down.length === 0) return { ok: true, links };
-    return {
-      ok: false,
-      links,
-      // Rate limits are per-process meanwhile; cron jobs run unguarded
-      // (single instance) or are skipped (MULTI_INSTANCE=true).
-      detail: `Redis unavailable for ${down.map(([n]) => n).join(", ")} — rate limiting is per-process and cron locking is degraded until it reconnects`,
-    };
-  }
-
-  private checks() {
-    const emailOk = this.mail.isConfigured;
-    return {
-      redis: this.redisCheck(),
-      email: {
-        ok: emailOk,
-        ...(emailOk
-          ? {}
-          : {
-              // Without this, password reset, invoice delivery and order
-              // notifications all no-op with no visible error anywhere.
-              detail:
-                "SMTP_HOST is not set — password-reset links, invoices and order notifications are not being delivered",
-            }),
-      },
-    };
-  }
-
   /**
-   * Deeper than /health: whether the things the app silently depends on are
-   * actually wired. The public answer is only ok/degraded so a monitor can
-   * alert on it without telling the world which config is missing; the
-   * per-check detail is admin-only at /health/readiness/details.
+   * Readiness: bounded DB `SELECT 1` (mandatory), Redis ping (optional unless
+   * READINESS_REDIS_REQUIRED=true), SMTP configuration and the standard cabin
+   * catalog (both degrade only). See ReadinessService.
+   *
+   * Public answer is the status word only — ok / degraded / unavailable — so
+   * a monitor or the deploy gate can act on it without the world learning
+   * which dependency is missing. `unavailable` (a mandatory dependency is
+   * down) answers 503 so probes and load balancers treat it as not ready.
+   * nginx additionally restricts this path to internal addresses.
    */
   @Public()
   @Get("health/readiness")
   @ApiOperation({
-    summary: "Readiness probe — ok/degraded (details are admin-only)",
+    summary: "Readiness probe — ok/degraded/unavailable (503); details are admin-only",
   })
-  readiness() {
-    const checks = this.checks();
-    return {
-      status: Object.values(checks).every((c) => c.ok) ? "ok" : "degraded",
-    };
+  async readiness(@Res({ passthrough: true }) res?: Response) {
+    const report = await this.readinessService.report();
+    if (report.status === "unavailable") res?.status(HttpStatus.SERVICE_UNAVAILABLE);
+    return { status: report.status };
   }
 
   @Get("health/readiness/details")
@@ -87,14 +55,16 @@ export class HealthController {
   @Roles("ADMIN")
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Readiness detail — which dependency is unconfigured (Admin only)",
+    summary: "Readiness detail — which dependency is down/unconfigured (Admin only)",
   })
-  readinessDetails() {
-    const checks = this.checks();
+  async readinessDetails() {
+    // Always freshly evaluated for an admin; still fixed texts only, never
+    // connection strings or raw driver errors.
+    const report = await this.readinessService.evaluate();
     return {
-      status: Object.values(checks).every((c) => c.ok) ? "ok" : "degraded",
-      timestamp: new Date().toISOString(),
-      checks,
+      status: report.status,
+      timestamp: report.checkedAt,
+      checks: report.checks,
     };
   }
 }
