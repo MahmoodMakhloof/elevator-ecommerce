@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { API_URL } from "../playwright.config";
 import { CREDS, loginClient, cartCount } from "./helpers";
+import { REGISTERED_CUSTOMER_PASSWORD, registerCustomer } from "./money-flow-helpers";
 
 /**
  * Critical customer-marketplace flows against the live CLIENT app (port 3004).
@@ -9,10 +11,16 @@ import { CREDS, loginClient, cartCount } from "./helpers";
 
 test.describe("client critical flows", () => {
   test("1. login then logout", async ({ page }) => {
+    // An account of its own: logout revokes EVERY session of the user
+    // (tokenVersion bump), so logging the shared seeded customer out would
+    // sign every other running test out with it.
+    const own = await registerCustomer("logout");
+    await own.api.dispose();
+
     await page.goto("/login");
 
-    await page.locator("#email").fill(CREDS.customer.email);
-    await page.locator("#password").fill(CREDS.customer.password);
+    await page.locator("#email").fill(own.user.email);
+    await page.locator("#password").fill(REGISTERED_CUSTOMER_PASSWORD);
     await page
       .getByRole("button", { name: /تسجيل الدخول|log ?in|sign ?in/i })
       .click();
@@ -20,13 +28,7 @@ test.describe("client critical flows", () => {
     // Lands on /items and the header now shows the authenticated account menu.
     await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
 
-    // The account dropdown trigger renders the user's name/initial only when
-    // authenticated; the logged-out header shows a "login" link instead.
-    const accountTrigger = page.getByRole("button", {
-      name: new RegExp(CREDS.customer.email.split("@")[0], "i"),
-    });
-    // Fall back to any header button carrying the user name; assert the
-    // logged-out "register" CTA is gone as the authenticated signal.
+    // The logged-out "register" CTA is gone as the authenticated signal.
     await expect(
       page.getByRole("link", { name: /إنشاء حساب|register|sign ?up/i }),
     ).toHaveCount(0);
@@ -88,8 +90,10 @@ test.describe("client critical flows", () => {
     await firstCard.click();
 
     // Item detail page: the name is an <h1>, add-to-cart button reads "أضف للسلة".
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // Wait for the detail URL first: the listing page has two <h1>s (one
+    // sr-only), so checking the heading before navigating is ambiguous.
     await page.waitForURL(/\/items\/[^/]+$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
     const before = await cartCount(page);
     await page
@@ -107,8 +111,14 @@ test.describe("client critical flows", () => {
     await expect(cartLink).toBeVisible();
   });
 
-  test("4. checkout happy path places a COD order", async ({ page }) => {
-    // Add an item to the cart first.
+  test("4. checkout happy path places a bank-transfer order", async ({ page }) => {
+    // Cash on delivery is closed: every order is a bank transfer / InstaPay to
+    // the platform, and checkout lands on the order page with the transfer
+    // instructions and the receipt upload.
+    // Sign in first. (A guest cart does not survive a full page load: the
+    // session probe's 401 runs logout(), which clears the cart.)
+    await loginClient(page);
+
     await page.goto("/items");
     await expect(page.locator('a[href^="/items/"]').first()).toBeVisible({
       timeout: 30_000,
@@ -121,10 +131,6 @@ test.describe("client critical flows", () => {
       expect(await cartCount(page)).toBeGreaterThan(0);
     }).toPass({ timeout: 10_000 });
 
-    // Authenticate (checkout requires a logged-in customer).
-    await loginClient(page);
-
-    // Cart persists across the login navigation; proceed to checkout.
     await page.goto("/cart");
     await expect(
       page.getByRole("heading", { level: 1, name: /سلة التسوق|cart/i }),
@@ -158,21 +164,23 @@ test.describe("client critical flows", () => {
     // Confirm a value was chosen (trigger no longer shows the placeholder).
     await expect(govTrigger).not.toHaveText(/اختر المحافظة|select governorate/i);
 
-    // Place the order (COD). On success the app clears the cart and pushes
-    // to /orders.
+    // The full-transfer option is the default choice.
+    await expect(
+      page.getByRole("button", { name: /تحويل كامل قيمة الطلب|transfer the full order value/i }),
+    ).toHaveAttribute("aria-pressed", "true");
+
     await page
       .getByRole("button", { name: /تأكيد الطلب|place order/i })
       .click();
 
-    await page.waitForURL(/\/orders(\?|$)/, { timeout: 45_000 });
-
-    // The just-placed order appears in the list (cards render "#<ref>").
+    // The order page, waiting for the transfer.
+    await page.waitForURL(/\/orders\/[0-9a-f-]{36}$/, { timeout: 45_000 });
     await expect(
-      page.getByRole("heading", { level: 1, name: /طلباتي|orders/i }),
+      page.getByRole("heading", { name: /الدفع بالتحويل البنكي|payment by bank transfer/i }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole("button", { name: /رفع الإيصال|upload receipt/i }),
     ).toBeVisible();
-    await expect(page.locator('a[href^="/orders/"]').first()).toBeVisible({
-      timeout: 30_000,
-    });
   });
 
   test("5. my-orders view lists the customer's orders", async ({ page }) => {
@@ -180,9 +188,9 @@ test.describe("client critical flows", () => {
     // API (independent of the checkout UI test). Then assert the UI lists it.
     await loginClient(page);
 
-    const created = await page.evaluate(async () => {
-      const token = localStorage.getItem("token");
-      const api = "http://localhost:4422/api/v1";
+    // The session is an httpOnly cookie on the API host, so the in-page
+    // request must send credentials (there is no token in localStorage).
+    const created = await page.evaluate(async (api) => {
       const itemsRes = await fetch(`${api}/client/items?limit=20`);
       const itemsJson = await itemsRes.json();
       const items = itemsJson.items ?? itemsJson.data ?? itemsJson;
@@ -190,9 +198,10 @@ test.describe("client critical flows", () => {
         items.find((i: any) => i.stockAvailability?.isAvailable) ?? items[0];
       const res = await fetch(`${api}/orders`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          "X-Montra-App": "client",
         },
         body: JSON.stringify({
           items: [{ itemId: inStock.id, quantity: 1 }],
@@ -206,11 +215,10 @@ test.describe("client critical flows", () => {
             city: "Cairo",
             governorate: "Cairo",
           },
-          shippingCost: 0,
         }),
       });
       return res.ok;
-    });
+    }, API_URL);
     expect(created).toBeTruthy();
 
     await page.goto("/orders");

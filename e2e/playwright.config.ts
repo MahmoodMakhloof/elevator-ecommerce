@@ -12,11 +12,40 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * URLs are overridable via env so the same suites can run against other hosts:
  *   CLIENT_URL, ADMIN_URL, TRADER_URL, API_URL
+ *
+ * CI (and anyone locally) gets an isolated, freshly seeded stack with
+ *   scripts/ci/browser-stack.sh up && scripts/ci/browser-stack.sh test
+ * which also enables the write-heavy critical-* projects (see below).
  */
 export const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3004";
 export const ADMIN_URL = process.env.ADMIN_URL || "http://localhost:3003";
 export const TRADER_URL = process.env.TRADER_URL || "http://localhost:3002";
 export const API_URL = process.env.API_URL || "http://localhost:4422/api/v1";
+
+/**
+ * Opt-in browser binary. The container these suites are developed in ships a
+ * Chromium build that is not the revision this @playwright/test expects, and
+ * `playwright install` is not available there. CI installs the matching
+ * browser instead and leaves this unset.
+ */
+const chromiumExecutable = process.env.PW_CHROMIUM_EXECUTABLE || undefined;
+
+/** The admin app's basic-auth gate (a `next start` admin build enforces it). */
+const adminHttpCredentials =
+  process.env.ADMIN_BASIC_AUTH_USER && process.env.ADMIN_BASIC_AUTH_PASS
+    ? {
+        httpCredentials: {
+          username: process.env.ADMIN_BASIC_AUTH_USER,
+          password: process.env.ADMIN_BASIC_AUTH_PASS,
+        },
+      }
+    : {};
+
+/** Set by scripts/ci/browser-stack.sh for a freshly seeded, disposable stack. */
+export const isolatedStack = process.env.MONTRA_ISOLATED_STACK === "1";
+
+/** The money-flow spec runs twice: desktop and phone, both in Arabic (RTL). */
+const CRITICAL_SPEC = /critical-money-flows\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests",
@@ -43,6 +72,7 @@ export default defineConfig({
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     locale: "en-US",
+    ...(chromiumExecutable ? { launchOptions: { executablePath: chromiumExecutable } } : {}),
   },
 
   projects: [
@@ -52,7 +82,7 @@ export default defineConfig({
       // project that needs httpCredentials).
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: /admin-(smoke|localization)\.spec\.ts$/,
+      testIgnore: [/admin-(smoke|localization)\.spec\.ts$/, CRITICAL_SPEC],
     },
     {
       // A `next start` (prod) admin build enforces the ADMIN_BASIC_AUTH_USER/
@@ -65,16 +95,28 @@ export default defineConfig({
       name: "chromium-admin",
       use: {
         ...devices["Desktop Chrome"],
-        ...(process.env.ADMIN_BASIC_AUTH_USER && process.env.ADMIN_BASIC_AUTH_PASS
-          ? {
-              httpCredentials: {
-                username: process.env.ADMIN_BASIC_AUTH_USER,
-                password: process.env.ADMIN_BASIC_AUTH_PASS,
-              },
-            }
-          : {}),
+        ...adminHttpCredentials,
       },
       testMatch: /admin-(smoke|localization)\.spec\.ts$/,
     },
+    // Write-heavy money flows (checkout, receipts, settlements, fulfilment,
+    // returns, quotes) exist only when the isolated stack says so: the
+    // `test` subcommand of scripts/ci/browser-stack.sh sets
+    // MONTRA_ISOLATED_STACK=1. A plain `npm test` against a shared dev or
+    // staging stack never sees these projects, so it can never write there.
+    ...(isolatedStack
+      ? [
+          {
+            name: "critical-desktop",
+            use: { ...devices["Desktop Chrome"], locale: "ar-EG", ...adminHttpCredentials },
+            testMatch: CRITICAL_SPEC,
+          },
+          {
+            name: "critical-mobile",
+            use: { ...devices["Pixel 7"], locale: "ar-EG", ...adminHttpCredentials },
+            testMatch: CRITICAL_SPEC,
+          },
+        ]
+      : []),
   ],
 });

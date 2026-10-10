@@ -19,25 +19,28 @@ test.beforeEach(async ({ page }) => {
 
 test("Arabic dashboard and mobile navigation stay within the viewport", async ({ page }, testInfo) => {
   await page.goto(`${ADMIN_URL}/dashboard`);
-  await expect(page.getByRole("heading", { name: "لوحة تحكم الإدارة" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "لوحة التحكم" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByText("إجمالي المستخدمين")).toBeVisible();
+  await expect(page.locator("main").getByText("المستخدمون", { exact: true }).first()).toBeVisible();
   const positions = await page.evaluate(() => ({ sidebar: document.querySelector("aside")!.getBoundingClientRect().x, main: document.querySelector("main")!.getBoundingClientRect().x }));
   expect(positions.sidebar).toBeGreaterThan(positions.main);
   await page.screenshot({ path: testInfo.outputPath("admin-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "فتح القائمة" }).click();
-  await expect(page.getByRole("button", { name: "إغلاق القائمة" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "التجار", exact: true }).last()).toBeVisible();
+  // The drawer is a dialog titled "القائمة" (closed by Escape / the overlay).
+  const drawer = page.getByRole("dialog", { name: "القائمة" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "التجار", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath("admin-mobile.png") });
 });
 
 test("Arabic status selection preserves the API status value", async ({ page }) => {
   await page.goto(`${ADMIN_URL}/dashboard/orders`);
-  await expect(page.getByRole("heading", { name: "إدارة الطلبات" })).toBeVisible();
-  await page.getByRole("combobox").last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "الطلبات" })).toBeVisible();
+  // The row's own status control (the last combobox on the page is the page-size picker).
+  await page.getByRole("combobox", { name: /^تحديث حالة الطلب / }).filter({ visible: true }).first().click();
   await expect(page.getByRole("option", { name: "مؤكد", exact: true })).toBeVisible();
   expect(await page.getByRole("listbox").evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
   const updated = page.waitForRequest((request) => request.url().endsWith("/orders/order-localization/status") && request.method() === "PATCH");
@@ -47,9 +50,9 @@ test("Arabic status selection preserves the API status value", async ({ page }) 
 
 test("user roles appear in Arabic", async ({ page }) => {
   await page.goto(`${ADMIN_URL}/dashboard/users`);
-  await expect(page.getByRole("heading", { name: "إدارة المستخدمين" })).toBeVisible();
-  await expect(page.locator("main").getByText("مسؤول النظام", { exact: true })).toBeVisible();
-  await expect(page.locator("main").getByText("عميل", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "المستخدمون" })).toBeVisible();
+  await expect(page.locator("main").getByText("مسؤول النظام", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("main").getByText("عميل", { exact: true }).first()).toBeVisible();
 });
 
 test("login shows Arabic server errors and keeps email input left to right", async ({ page }) => {

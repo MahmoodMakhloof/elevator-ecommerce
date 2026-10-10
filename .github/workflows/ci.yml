@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: shellcheck
-        run: shellcheck -x scripts/deploy/*.sh scripts/rollback.sh scripts/ci/check-migrations.sh scripts/deploy/tests/run-tests.sh scripts/deploy/tests/shims/*
+        run: shellcheck -x scripts/deploy/*.sh scripts/rollback.sh scripts/ci/check-migrations.sh scripts/ci/browser-stack.sh scripts/deploy/tests/run-tests.sh scripts/deploy/tests/shims/*
 
       - name: Release script tests
         run: scripts/deploy/tests/run-tests.sh
@@ -124,6 +124,87 @@ jobs:
           # The script refuses anything but loopback + montra_migcheck_*.
           MIGCHECK_DATABASE_URL: mysql://root:testroot@127.0.0.1:3307/montra_migcheck_ci
         run: scripts/ci/check-migrations.sh
+
+  # Playwright against a real, isolated stack: a fresh montra_test_browser DB
+  # on the service MySQL (migrate deploy + dev seed), the backend and the three
+  # Next.js apps built with `next build` and served by `next start`. Runs every
+  # suite, including the money flows (critical-money-flows.spec.ts) on desktop
+  # and on a phone, in Arabic. Like every job here it gates deploy.yml.
+  browser:
+    name: Browser · Playwright (desktop + mobile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: testroot
+        ports:
+          - "3307:3306"
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ptestroot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Throwaway values for the isolated stack only — nothing here is a secret.
+      BROWSER_DATABASE_URL: mysql://root:testroot@127.0.0.1:3307/montra_test_browser
+      ADMIN_BASIC_AUTH_USER: montra-e2e
+      ADMIN_BASIC_AUTH_PASS: montra-e2e-not-a-secret
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend-client/package-lock.json
+            frontend-admin/package-lock.json
+            frontend-trader/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          (cd backend && npm ci --no-audit --no-fund)
+          (cd frontend-client && npm ci --legacy-peer-deps --no-audit --no-fund)
+          (cd frontend-admin && npm ci --legacy-peer-deps --no-audit --no-fund)
+          (cd frontend-trader && npm ci --legacy-peer-deps --no-audit --no-fund)
+          (cd e2e && npm ci --no-audit --no-fund)
+
+      - name: Install the Playwright browser
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the isolated stack (migrate, seed, build, serve)
+        run: scripts/ci/browser-stack.sh up
+
+      - name: Playwright (all suites; money flows on desktop + mobile)
+        run: scripts/ci/browser-stack.sh test
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14
+
+      - name: Upload the stack logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-stack-logs
+          path: e2e/.stack/*.log
+          retention-days: 14
+
+      - name: Stop the stack
+        if: always()
+        run: scripts/ci/browser-stack.sh down
 
   frontend:
     name: Frontend · ${{ matrix.app }} build
