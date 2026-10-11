@@ -3,6 +3,27 @@ import { WHATSAPP_ENV, WhatsAppEnv, phoneFromChatId } from '../whatsapp.env';
 import { ProviderSession, QrCode, WhatsAppProvider, normalizeSessionStatus } from './whatsapp.provider';
 
 const TIMEOUT_MS = 15_000;
+/** Same cap as a web chat image (chat/image): nothing larger is read or sent to the model. */
+export const MEDIA_MAX_BYTES = 6 * 1024 * 1024;
+
+/**
+ * The path of a WAHA media file from a payload's `media.url`. WAHA builds that
+ * url from its own base URL (often localhost), so only the path is kept and the
+ * request goes to WAHA_URL; anything outside /api/files/ is refused, so a
+ * payload can never point the API key at another endpoint.
+ */
+export function wahaFilePath(url: string): string | null {
+  if (typeof url !== 'string' || !url) return null;
+  let pathname: string;
+  try {
+    pathname = new URL(url, 'http://waha.invalid').pathname;
+  } catch {
+    return null;
+  }
+  if (!/^\/api\/files\/[A-Za-z0-9._\-/@]+$/.test(pathname)) return null;
+  if (pathname.split('/').some((seg) => seg === '..' || seg === '.')) return null;
+  return pathname;
+}
 
 export class WahaError extends Error {
   constructor(
@@ -161,6 +182,32 @@ export class WahaProvider extends WhatsAppProvider {
     } catch (err) {
       this.logger.debug(`LID lookup failed for ${chatId}: ${(err as Error).message}`);
       return null;
+    }
+  }
+
+  async downloadMedia(url: string): Promise<{ data: Buffer } | null> {
+    const path = wahaFilePath(url);
+    if (!path) return null;
+    if (!this.env.apiKey) throw new WahaError('WAHA_API_KEY is not set');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const res = await this.fetchImpl(`${this.env.wahaUrl}${path}`, {
+        method: 'GET',
+        headers: { 'X-Api-Key': this.env.apiKey },
+        signal: controller.signal,
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new WahaError(`WAHA GET ${path} → ${res.status}`, res.status);
+      if (Number(res.headers.get('content-length') ?? 0) > MEDIA_MAX_BYTES) return null;
+      const data = Buffer.from(await res.arrayBuffer());
+      return data.length > MEDIA_MAX_BYTES ? null : { data };
+    } catch (err) {
+      if (err instanceof WahaError) throw err;
+      const e = err as Error;
+      throw new WahaError(e.name === 'AbortError' ? `WAHA GET ${path} timed out` : `WAHA unreachable: ${e.message}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

@@ -45,4 +45,10 @@ export abstract class WhatsAppProvider {
   abstract stopTyping(chatId: string): Promise<void>;
   /** Phone digits for a chat id (`@c.us` directly, `@lid` via the provider). */
   abstract resolvePhone(chatId: string): Promise<string | null>;
+  /**
+   * The bytes of an inbound media file, from the `media.url` of its message.
+   * Null when the file is gone, too large, or the url is not one of the
+   * provider's own files; throws when the provider cannot be reached.
+   */
+  abstract downloadMedia(url: string): Promise<{ data: Buffer } | null>;
 }

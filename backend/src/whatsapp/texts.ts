@@ -7,7 +7,9 @@ export const WA_TEXT = {
   optOutAck: 'تمام، وقفنا إشعارات واتساب. تقدر ترجّعها في أي وقت من الإعدادات في بوابة الموردين.',
   handoffAck: 'تمام، هوصّلك بحد من فريق خدمة العملاء وهيرد عليك هنا في أقرب وقت.',
   mediaTextOnly:
-    'معلش، أنا بفهم الرسائل المكتوبة بس. ممكن تكتبلي طلبك أو وصف العطل؟ ولو تحب تكلّم حد من الفريق ابعت كلمة "موظف".',
+    'معلش، أنا بفهم الرسائل المكتوبة والصور بس. ممكن تكتبلي طلبك أو وصف العطل، أو تبعت صورة القطعة؟ ولو تحب تكلّم حد من الفريق ابعت كلمة "موظف".',
+  imageUnreadable:
+    'معلش، مقدرتش أفتح الصورة. ممكن تبعتها تاني، أو تكتبلي اسم القطعة أو الرقم المكتوب عليها؟',
   rateLimitHandoff: 'شكراً لصبرك! هحوّل المحادثة لحد من فريق خدمة العملاء وهيرد عليك هنا قريب.',
   linkPrefill: (code: string) => `تفعيل إشعارات مونترا ${code}`,
   customerLinkConfirmed: (name: string) =>
@@ -16,6 +18,8 @@ export const WA_TEXT = {
   customerLinkPrefill: (code: string) => `ربط حسابي على مونترا ${code}`,
   /** Stored as the body of an inbound media message with no caption. */
   mediaPlaceholder: '[وسائط]',
+  /** Stored as the body of an inbound photo with no caption. */
+  imagePlaceholder: '[صورة]',
 } as const;
 
 export const ADMIN_TEXT = {

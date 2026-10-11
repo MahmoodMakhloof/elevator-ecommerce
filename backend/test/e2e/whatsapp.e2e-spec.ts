@@ -190,6 +190,56 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
     expect(msgs[1].body).toBe('*أهلاً* بيك في مونترا');
   });
 
+  it('a photo of a part reaches the assistant as an image, and the inbox shows [صورة]', async () => {
+    const PHOTO_CHAT = '201444444444@c.us';
+    const fileUrl = 'http://localhost:3000/api/files/default/part.jpeg';
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 7)]);
+    provider.media[fileUrl] = jpeg;
+    llmGenerate.mockClear();
+    const payload = JSON.stringify({
+      event: 'message',
+      session: 'default',
+      payload: {
+        id: `false_${PHOTO_CHAT}_photo`,
+        timestamp: 1,
+        from: PHOTO_CHAT,
+        fromMe: false,
+        body: '',
+        hasMedia: true,
+        media: { url: fileUrl, mimetype: 'image/jpeg', filename: null },
+        _data: {},
+      },
+    });
+    const sig = createHmac('sha512', SECRET).update(payload).digest('hex');
+    await http()
+      .post(`${P}/whatsapp/webhook`)
+      .set('Content-Type', 'application/json')
+      .set('X-Webhook-Hmac', sig)
+      .send(payload)
+      .expect(200);
+    await drain();
+
+    expect(provider.calls).toContainEqual(['downloadMedia', fileUrl]);
+    const sent = JSON.stringify(llmGenerate.mock.calls.map((c) => c[0]));
+    expect(sent).toContain(jpeg.toString('base64'));
+    expect(sent).toContain('image/jpeg');
+    const conv = await prisma.whatsAppConversation.findUnique({ where: { chatId: PHOTO_CHAT } });
+    const msgs = await prisma.whatsAppMessage.findMany({ where: { conversationId: conv!.id }, orderBy: { createdAt: 'asc' } });
+    expect(msgs.map((m) => [m.direction, m.kind, m.body])).toEqual([
+      ['IN', 'CUSTOMER', '[صورة]'],
+      ['OUT', 'AI', '*أهلاً* بيك في مونترا'],
+    ]);
+    // The image bytes are never stored, only the file reference on the event.
+    const evt = await prisma.whatsAppInboundEvent.findFirst({ where: { chatId: PHOTO_CHAT } });
+    expect(JSON.stringify(evt!.payload)).not.toContain(jpeg.toString('base64'));
+    expect(evt).toMatchObject({ status: 'DONE', outcome: 'image' });
+
+    // Leave the inbox as the later tests expect it.
+    await prisma.whatsAppMessage.deleteMany({ where: { conversationId: conv!.id } });
+    await prisma.whatsAppConversation.delete({ where: { id: conv!.id } });
+    await prisma.whatsAppInboundEvent.deleteMany({ where: { chatId: PHOTO_CHAT } });
+  });
+
   it('a redelivered webhook is ignored', async () => {
     const before = await prisma.whatsAppMessage.count();
     const payload = JSON.stringify({

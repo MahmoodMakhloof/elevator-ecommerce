@@ -1,4 +1,4 @@
-import { WahaProvider } from './waha.provider';
+import { MEDIA_MAX_BYTES, WahaProvider, wahaFilePath } from './waha.provider';
 import { readWhatsAppEnv } from '../whatsapp.env';
 
 describe('WahaProvider', () => {
@@ -119,5 +119,67 @@ describe('WahaProvider', () => {
     expect(calls[0].url).toBe(`http://waha:3000/api/default/lids/${encodeURIComponent('123@lid')}`);
     responses.push({ status: 200, body: { lid: '124@lid', pn: null } });
     expect(await provider.resolvePhone('124@lid')).toBeNull();
+  });
+
+  describe('downloadMedia', () => {
+    const fileResponse = (status: number, bytes: Buffer, headers: Record<string, string> = {}) =>
+      ({
+        status,
+        ok: status >= 200 && status < 300,
+        headers: { get: (k: string) => headers[k.toLowerCase()] ?? null },
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+        text: async () => '',
+      }) as any;
+    let served: { status: number; bytes: Buffer; headers?: Record<string, string> };
+
+    beforeEach(() => {
+      served = { status: 200, bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]) };
+      provider.fetchImpl = (async (url: any, init: any) => {
+        calls.push({ url: String(url), init });
+        return fileResponse(served.status, served.bytes, served.headers);
+      }) as any;
+    });
+
+    it('fetches the file from WAHA itself, whatever host the payload url names, with the API key', async () => {
+      const r = await provider.downloadMedia('http://localhost:3000/api/files/default/3EB0ABC.jpeg');
+      expect(r?.data).toEqual(served.bytes);
+      expect(calls[0].url).toBe('http://waha:3000/api/files/default/3EB0ABC.jpeg');
+      expect(calls[0].init.headers['X-Api-Key']).toBe('k3y');
+    });
+
+    it.each([
+      ['another API path', 'http://waha:3000/api/sessions/default'],
+      ['a traversal', 'http://waha:3000/api/files/../sessions/default'],
+      ['an encoded traversal', 'http://waha:3000/api/files/%2e%2e/sessions'],
+      ['garbage', 'not a url at all'],
+    ])('refuses %s without any request', async (_label, url) => {
+      expect(await provider.downloadMedia(url)).toBeNull();
+      expect(calls).toHaveLength(0);
+    });
+
+    it('returns null for a file WAHA no longer has', async () => {
+      served = { status: 404, bytes: Buffer.alloc(0) };
+      expect(await provider.downloadMedia('http://waha:3000/api/files/default/x.jpeg')).toBeNull();
+    });
+
+    it('returns null for a file over the size cap, by header or by body', async () => {
+      served = { status: 200, bytes: Buffer.alloc(4), headers: { 'content-length': String(MEDIA_MAX_BYTES + 1) } };
+      expect(await provider.downloadMedia('http://waha:3000/api/files/default/x.jpeg')).toBeNull();
+      served = { status: 200, bytes: Buffer.alloc(MEDIA_MAX_BYTES + 1) };
+      expect(await provider.downloadMedia('http://waha:3000/api/files/default/x.jpeg')).toBeNull();
+    });
+
+    it('throws when WAHA fails, so the caller can tell it from a missing file', async () => {
+      served = { status: 500, bytes: Buffer.alloc(0) };
+      await expect(provider.downloadMedia('http://waha:3000/api/files/default/x.jpeg')).rejects.toThrow(/500/);
+    });
+  });
+
+  it('wahaFilePath keeps only paths under /api/files/', () => {
+    expect(wahaFilePath('http://localhost:3000/api/files/default/a_b-1.jpeg')).toBe('/api/files/default/a_b-1.jpeg');
+    expect(wahaFilePath('/api/files/default/a.jpeg')).toBe('/api/files/default/a.jpeg');
+    expect(wahaFilePath('http://waha:3000/api/files/default/a.jpeg?x=1')).toBe('/api/files/default/a.jpeg');
+    expect(wahaFilePath('http://waha:3000/api/filesX/a.jpeg')).toBeNull();
+    expect(wahaFilePath('')).toBeNull();
   });
 });

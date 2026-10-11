@@ -13,6 +13,8 @@ import { WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
 import { extractLinkCode, isHandoffRequest, isOptOut, isSupportedChat } from './commands';
 import { ADMIN_TEXT, WA_TEXT } from './texts';
+import { detectImageMime } from '../chat/upload/image-magic';
+import type { ChatImage } from './whatsapp-bot.service';
 
 export type InboundOutcome =
   | 'ignored'
@@ -25,6 +27,7 @@ export type InboundOutcome =
   | 'handoff'
   | 'bot-disabled'
   | 'media'
+  | 'image'
   | 'bot';
 
 const MEDIA_NOTICE_WINDOW_MS = 3_600_000;
@@ -83,10 +86,22 @@ function storedPayload(p: any): Record<string, unknown> {
     fromMe: !!p.fromMe,
     body: typeof p.body === 'string' ? truncateText(p.body, STORED_BODY_MAX_CHARS) : '',
     hasMedia: !!p.hasMedia,
+    ...(mediaOf(p) ? { media: mediaOf(p) } : {}),
     ...(typeof p.timestamp === 'number' ? { timestamp: p.timestamp } : {}),
     _data: pushName ? { pushName } : {},
   };
 }
+
+/** An attached file's url and type, as WAHA reports them; nothing else is kept. */
+function mediaOf(p: any): { url: string; mimetype: string } | null {
+  const m = p?.media;
+  if (!p?.hasMedia || !m || typeof m.url !== 'string' || !m.url || m.url.length > 1000) return null;
+  const mimetype = typeof m.mimetype === 'string' ? m.mimetype.slice(0, 100) : '';
+  return { url: m.url, mimetype };
+}
+
+/** Photo types the model reads; WhatsApp stickers (webp) included. */
+const IMAGE_MIMETYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function pushNameOf(p: any): string | null {
   const d = p?._data ?? {};
@@ -288,8 +303,11 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
     if (!isSupportedChat(chatId)) return 'ignored';
 
     const text = truncateText(typeof p.body === 'string' ? p.body.trim() : '', WA_INBOUND_MAX_CHARS);
-    const isMedia = !!p.hasMedia && !text;
-    if (!text && !isMedia) return 'ignored';
+    const media = mediaOf(p);
+    const photo = media && IMAGE_MIMETYPES.has(media.mimetype.toLowerCase()) ? media : null;
+    const isMedia = !!p.hasMedia && !text && !photo;
+    if (!text && !isMedia && !photo) return 'ignored';
+    const placeholder = photo ? WA_TEXT.imagePlaceholder : WA_TEXT.mediaPlaceholder;
 
     const waId = messageId(p);
     if (waId && (await this.prisma.whatsAppMessage.findUnique({ where: { waMessageId: waId } }))) {
@@ -317,7 +335,7 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
           conversationId: conv.id,
           direction: 'IN',
           kind: 'CUSTOMER',
-          body: text || WA_TEXT.mediaPlaceholder,
+          body: text || placeholder,
           status: 'RECEIVED',
           waMessageId: waId,
           sentAt: now,
@@ -363,7 +381,7 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
     // (2) a human owns the conversation
     if (conv.mode === 'HUMAN') {
       if (!conv.humanUntil || new Date(conv.humanUntil).getTime() > now.getTime()) {
-        if (prevUnread === 0) await this.inbox.notifyAdmin(ref, ADMIN_TEXT.needsReplyTitle, text || WA_TEXT.mediaPlaceholder);
+        if (prevUnread === 0) await this.inbox.notifyAdmin(ref, ADMIN_TEXT.needsReplyTitle, text || placeholder);
         return 'human';
       }
       await this.prisma.whatsAppConversation.update({
@@ -381,8 +399,21 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
     // (4) the bot
     const cfg = await this.config.get();
     if (!cfg.botEnabled) {
-      if (prevUnread === 0) await this.inbox.notifyAdmin(ref, ADMIN_TEXT.needsReplyTitle, text || WA_TEXT.mediaPlaceholder);
+      if (prevUnread === 0) await this.inbox.notifyAdmin(ref, ADMIN_TEXT.needsReplyTitle, text || placeholder);
       return 'bot-disabled';
+    }
+
+    if (photo) {
+      const image = await this.fetchPhoto(photo.url);
+      if (image) {
+        await this.bot.reply(ref, now, image);
+        return 'image';
+      }
+      if (!text) {
+        await reply(WA_TEXT.imageUnreadable);
+        return 'media';
+      }
+      // A caption without its photo is still a question: answer the text.
     }
 
     if (isMedia) {
@@ -402,5 +433,22 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
 
     await this.bot.reply(ref, now);
     return 'bot';
+  }
+
+  /**
+   * The photo's bytes for the model, or null. The bytes decide (the declared
+   * type proves nothing), and a failure never fails the message: WAHA keeps
+   * files only for a few minutes, so a retry would not find it either.
+   */
+  private async fetchPhoto(url: string): Promise<ChatImage | null> {
+    try {
+      const file = await this.provider.downloadMedia(url);
+      const mimeType = file ? detectImageMime(file.data) : null;
+      if (!file || !mimeType || mimeType === 'image/gif') return null;
+      return { mimeType, data: file.data.toString('base64') };
+    } catch (err) {
+      this.logger.warn(`WhatsApp photo download failed: ${(err as Error).message}`);
+      return null;
+    }
   }
 }

@@ -14,6 +14,9 @@ import { WhatsAppMemoryService, WhatsAppMemory } from './whatsapp-memory.service
 
 export { buildHistory } from './history';
 
+/** A photo the customer sent with their newest message (base64, type checked from the bytes). */
+export type ChatImage = { mimeType: string; data: string };
+
 /** Newest messages the model always sees; older ones are folded into the summary. */
 export const HISTORY_LIMIT = 8;
 /** Usable rows fetched: everything newer than the summary watermark, up to the window plus an unfilled batch. */
@@ -34,7 +37,7 @@ export class WhatsAppBotService {
     private readonly botTools: WhatsAppBotToolsService,
   ) {}
 
-  async reply(conv: ConversationRef, now: Date = new Date()): Promise<'replied' | 'rate-limited' | 'failed'> {
+  async reply(conv: ConversationRef, now: Date = new Date(), image?: ChatImage): Promise<'replied' | 'rate-limited' | 'failed'> {
     const aiLastHour = await this.prisma.whatsAppMessage.count({
       where: { conversationId: conv.id, direction: 'OUT', kind: 'AI', createdAt: { gte: new Date(now.getTime() - 3_600_000) } },
     });
@@ -65,6 +68,8 @@ export class WhatsAppBotService {
     const visible = covered ? chronological.filter((r) => !r.createdAt || r.createdAt > covered) : chronological;
     const messages = buildHistory(visible);
     if (!messages.length || messages[messages.length - 1].role !== 'user') return 'failed';
+    // Only the newest turn carries the photo; history keeps its text ("[صورة]" or the caption).
+    if (image) messages[messages.length - 1].image = image;
 
     try {
       // Bound to this chat: order lookups can only ever see the linked account.

@@ -286,13 +286,20 @@ describe('WhatsAppInboundService', () => {
   });
 
   describe('media', () => {
-    it('stores a placeholder and asks for text once', async () => {
-      expect(await service.processMessage(payload({ body: '', hasMedia: true }), NOW)).toBe('media');
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+    const URL_ = 'http://localhost:3000/api/files/default/3EB0ABC.jpeg';
+    const photo = (over: Record<string, unknown> = {}) =>
+      payload({ body: '', hasMedia: true, media: { url: URL_, mimetype: 'image/jpeg' }, ...over });
+
+    it('a non-image attachment stores a placeholder and asks for text or a photo once', async () => {
+      const audio = payload({ body: '', hasMedia: true, media: { url: URL_, mimetype: 'audio/ogg' } });
+      expect(await service.processMessage(audio, NOW)).toBe('media');
       expect(prisma.whatsAppMessage.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ body: WA_TEXT.mediaPlaceholder }),
       });
       expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.mediaTextOnly }, NOW);
       expect(bot.reply).not.toHaveBeenCalled();
+      expect(provider.calls.some((c) => c[0] === 'downloadMedia')).toBe(false);
     });
 
     it('does not repeat the text-only notice within the hour', async () => {
@@ -301,7 +308,54 @@ describe('WhatsAppInboundService', () => {
       expect(outbox.enqueue).not.toHaveBeenCalled();
     });
 
-    it('answers the caption of a captioned image as text', async () => {
+    it('a photo goes to the bot with its bytes, checked as an image', async () => {
+      provider.media[URL_] = JPEG;
+      expect(await service.processMessage(photo(), NOW)).toBe('image');
+      expect(prisma.whatsAppMessage.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ body: WA_TEXT.imagePlaceholder }),
+      });
+      expect(bot.reply).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), NOW, {
+        mimeType: 'image/jpeg',
+        data: JPEG.toString('base64'),
+      });
+      expect(outbox.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('a captioned photo keeps the caption as the message and still sends the image', async () => {
+      provider.media[URL_] = JPEG;
+      expect(await service.processMessage(photo({ body: 'عايز زيها' }), NOW)).toBe('image');
+      expect(prisma.whatsAppMessage.create).toHaveBeenCalledWith({ data: expect.objectContaining({ body: 'عايز زيها' }) });
+      expect(bot.reply).toHaveBeenCalledWith(expect.anything(), NOW, expect.objectContaining({ mimeType: 'image/jpeg' }));
+    });
+
+    it('the bytes decide: a "photo" that is not an image never reaches the model', async () => {
+      provider.media[URL_] = Buffer.from('%PDF-1.7 not an image');
+      expect(await service.processMessage(photo(), NOW)).toBe('media');
+      expect(bot.reply).not.toHaveBeenCalled();
+      expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.imageUnreadable }, NOW);
+    });
+
+    it('a photo WAHA no longer has asks for it again', async () => {
+      expect(await service.processMessage(photo(), NOW)).toBe('media');
+      expect(bot.reply).not.toHaveBeenCalled();
+      expect(outbox.enqueue).toHaveBeenCalledWith({ conversationId: 'c1', kind: 'SYSTEM', body: WA_TEXT.imageUnreadable }, NOW);
+    });
+
+    it('a captioned photo that cannot be downloaded is answered from its caption', async () => {
+      provider.failDownload = new Error('WAHA unreachable');
+      expect(await service.processMessage(photo({ body: 'القطعة دي' }), NOW)).toBe('bot');
+      expect(bot.reply).toHaveBeenCalledWith(expect.anything(), NOW);
+    });
+
+    it('nothing is downloaded while a human owns the chat or the bot is paused', async () => {
+      provider.media[URL_] = JPEG;
+      config.get.mockResolvedValue({ botEnabled: false, handoffHours: 12 });
+      expect(await service.processMessage(photo(), NOW)).toBe('bot-disabled');
+      expect(provider.calls.some((c) => c[0] === 'downloadMedia')).toBe(false);
+      expect(inbox.notifyAdmin).toHaveBeenCalledWith(expect.anything(), expect.any(String), WA_TEXT.imagePlaceholder);
+    });
+
+    it('answers the caption of an image as text when the payload carries no file', async () => {
       expect(await service.processMessage(payload({ body: 'القطعة دي', hasMedia: true }), NOW)).toBe('bot');
     });
   });
@@ -331,6 +385,13 @@ describe('WhatsAppInboundService', () => {
       expect(JSON.stringify(events.rows[0].payload)).not.toContain('mediaBase64');
       await service.drain();
       expect(events.rows[0]).toMatchObject({ status: 'DONE', outcome: 'bot', attempts: 1 });
+    });
+
+    it('keeps only the url and type of an attached file', async () => {
+      await service.handleWebhook(
+        message({ body: '', hasMedia: true, media: { url: 'http://waha:3000/api/files/default/a.jpeg', mimetype: 'image/jpeg', filename: 'x', s3: { k: 1 } } }),
+      );
+      expect(events.rows[0].payload.media).toEqual({ url: 'http://waha:3000/api/files/default/a.jpeg', mimetype: 'image/jpeg' });
     });
 
     it('does not store our own messages or non-personal chats', async () => {

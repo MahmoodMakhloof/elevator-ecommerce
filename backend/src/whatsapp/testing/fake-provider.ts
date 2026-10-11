@@ -7,6 +7,9 @@ export class FakeWhatsAppProvider extends WhatsAppProvider {
   phones: Record<string, string | null> = {};
   failSendText: Error | null = null;
   failTyping: Error | null = null;
+  /** Files downloadMedia serves, by url; anything else is null. */
+  media: Record<string, Buffer> = {};
+  failDownload: Error | null = null;
   private seq = 0;
 
   async getSession() {
@@ -47,5 +50,10 @@ export class FakeWhatsAppProvider extends WhatsAppProvider {
     if (chatId in this.phones) return this.phones[chatId];
     const m = /^(\d+)@c\.us$/.exec(chatId);
     return m ? m[1] : null;
+  }
+  async downloadMedia(url: string) {
+    this.calls.push(['downloadMedia', url]);
+    if (this.failDownload) throw this.failDownload;
+    return url in this.media ? { data: this.media[url] } : null;
   }
 }

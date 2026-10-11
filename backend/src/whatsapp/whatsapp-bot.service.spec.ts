@@ -101,6 +101,23 @@ describe('WhatsAppBotService', () => {
     expect(memory.load).toHaveBeenCalledWith('c1', null, NOW); // window not full
   });
 
+  it('sends a photo with the newest customer turn only', async () => {
+    prisma.whatsAppMessage.findMany.mockResolvedValue([
+      { direction: 'IN', kind: 'CUSTOMER', status: 'RECEIVED', body: '[صورة]' },
+      { direction: 'OUT', kind: 'AI', status: 'SENT', body: 'أهلاً' },
+      { direction: 'IN', kind: 'CUSTOMER', status: 'RECEIVED', body: 'عايز كالون' },
+    ]);
+    chat.sendMessage.mockResolvedValue({ reply: 'دي كالون', parts: [], actions: [] });
+    const image = { mimeType: 'image/jpeg', data: 'AAAA' };
+    expect(await service.reply(conv, NOW, image)).toBe('replied');
+    const messages = chat.sendMessage.mock.calls[0][0].messages;
+    expect(messages).toEqual([
+      { role: 'user', text: 'عايز كالون' },
+      { role: 'model', text: 'أهلاً' },
+      { role: 'user', text: '[صورة]', image },
+    ]);
+  });
+
   it('appends a cart link the model built but did not quote', async () => {
     const url = 'https://montralift.com/cart/share/AbCdEfGhIjKlMnOpQrStUv';
     chat.sendMessage.mockImplementation(async () => {
