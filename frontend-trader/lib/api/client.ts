@@ -48,6 +48,8 @@ export interface ImportRowError {
 export interface ImportPreviewRow {
   /** 1-based data-row number in the file; the key for edits and unticks. */
   row: number;
+  /** The catalog item's photos (Item.images JSON), for the thumbnail. */
+  images?: unknown;
   item_id: string;
   item_name: string;
   supplier_price: number;

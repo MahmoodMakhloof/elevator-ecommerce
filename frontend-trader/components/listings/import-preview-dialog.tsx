@@ -16,8 +16,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ButtonLoading } from "@/components/ui/loading";
+import { ItemThumb } from "@/components/listings/item-thumb";
 import type { ImportEdits, ImportPreview, ImportPreviewRow } from "@/lib/api/client";
 import { interpolate, useI18n } from "@/lib/i18n";
+import { toLatinDigits } from "@/lib/latin-digits";
 import { cn, formatNumber } from "@/lib/utils";
 
 /** Rows rendered at once; a full catalog sheet is ~1,300 rows of inputs. */
@@ -31,12 +33,14 @@ type Draft = { price?: string; stock?: string };
 const hasError = (row: ImportPreviewRow) => Boolean(row.error || row.errorCode);
 
 const parsePrice = (text: string) => {
-  const n = Number(text.replace(/,/g, "").trim());
-  return text.trim() !== "" && Number.isFinite(n) && n > 0 ? n : null;
+  const clean = toLatinDigits(text).replace(/,/g, "").trim();
+  const n = Number(clean);
+  return clean !== "" && Number.isFinite(n) && n > 0 ? n : null;
 };
 const parseStock = (text: string) => {
-  const n = Number(text.trim());
-  return text.trim() !== "" && Number.isInteger(n) && n >= 0 ? n : null;
+  const clean = toLatinDigits(text).replace(/,/g, "").trim();
+  const n = Number(clean);
+  return clean !== "" && Number.isInteger(n) && n >= 0 ? n : null;
 };
 
 export interface ImportPreviewDialogProps {
@@ -119,7 +123,9 @@ export function ImportPreviewDialog({
     (r) => parsePrice(priceText(r)) === null || parseStock(stockText(r)) === null,
   );
 
-  const edit = (row: ImportPreviewRow, field: keyof Draft, value: string) => {
+  const edit = (row: ImportPreviewRow, field: keyof Draft, typed: string) => {
+    // Arabic-keyboard digits show (and are sent) as Western digits.
+    const value = toLatinDigits(typed);
     setDrafts((d) => ({ ...d, [row.row]: { ...d[row.row], [field]: value } }));
     setStale((s) => new Set(s).add(row.row));
     // Editing a row means the supplier wants it.
@@ -298,9 +304,10 @@ export function ImportPreviewDialog({
 
             <div className="min-h-0 flex-1 overflow-y-auto rounded border border-border">
               <div
-                className="sticky top-0 z-10 hidden grid-cols-[2rem_minmax(0,1fr)_8.5rem_6.5rem_9rem] gap-3 border-b border-border bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground md:grid"
+                className="sticky top-0 z-10 hidden grid-cols-[2rem_3rem_minmax(0,1fr)_8.5rem_6.5rem_9rem] gap-3 border-b border-border bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground md:grid"
                 aria-hidden="true"
               >
+                <span />
                 <span />
                 <span>{t.listings.importColItem}</span>
                 <span>{t.listings.importColPrice}</span>
@@ -322,7 +329,7 @@ export function ImportPreviewDialog({
                       <li
                         key={row.row}
                         className={cn(
-                          "grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-2 px-3 py-3 md:grid-cols-[2rem_minmax(0,1fr)_8.5rem_6.5rem_9rem] md:items-center",
+                          "grid grid-cols-[2rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-2 px-3 py-3 md:grid-cols-[2rem_3rem_minmax(0,1fr)_8.5rem_6.5rem_9rem] md:items-center",
                           !ticked && "bg-muted/50 opacity-60",
                         )}
                       >
@@ -334,6 +341,7 @@ export function ImportPreviewDialog({
                           onChange={(e) => setTicked([row.row], e.target.checked)}
                           aria-label={interpolate(t.listings.importIncludeLabel, { name: row.item_name })}
                         />
+                        <ItemThumb images={row.images} className="size-12" />
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <bdi className="truncate font-medium" title={row.item_name}>
                             {row.item_name}
@@ -365,7 +373,7 @@ export function ImportPreviewDialog({
                           ) : null}
                         </div>
 
-                        <div className="col-start-2 grid grid-cols-2 gap-2 md:contents">
+                        <div className="col-span-2 col-start-2 grid grid-cols-2 gap-2 md:contents">
                           <label className="flex flex-col gap-1 md:block">
                             <span className="text-xs text-muted-foreground md:sr-only">
                               {t.listings.importColPrice}
@@ -398,7 +406,7 @@ export function ImportPreviewDialog({
                           </label>
                         </div>
 
-                        <div className="col-start-2 flex flex-wrap items-center gap-2 md:col-start-auto md:flex-col md:items-start md:gap-0.5">
+                        <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-2 md:col-span-1 md:col-start-auto md:flex-col md:items-start md:gap-0.5">
                           {verdictBadge(row)}
                           {deviation(row)}
                         </div>

@@ -176,7 +176,7 @@ describe('SupplierListingsService', () => {
       own?: Array<{ id: string; itemId: string; supplierPrice: number; stock?: number }>;
       market?: Array<{ itemId: string; supplierPrice: number }>;
     }) => {
-      prisma.item.findMany.mockResolvedValue(items.map((id) => ({ id })));
+      prisma.item.findMany.mockResolvedValue(items.map((id) => ({ id, images: [`/uploads/${id}.jpg`] })));
       prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
         typeof args?.where?.supplierId === 'string' ? own : market,
       );
@@ -255,6 +255,7 @@ describe('SupplierListingsService', () => {
       expect(res.dryRun).toBe(true);
       expect(res.rows[0]).toMatchObject({
         row: 1,
+        images: ['/uploads/i-a.jpg'],
         item_id: 'i-a',
         change: 'UPDATE',
         current_price: 100,
@@ -264,6 +265,7 @@ describe('SupplierListingsService', () => {
       });
       expect(res.rows[1]).toMatchObject({
         row: 2,
+        images: null,
         item_id: 'i-missing',
         error: expect.stringContaining('not found'),
         errorCode: 'ITEM_NOT_FOUND',

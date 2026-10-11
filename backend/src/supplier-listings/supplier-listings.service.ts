@@ -6,7 +6,7 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { SubOrderStatus, OrderStatus } from "@prisma/client";
+import { Prisma, SubOrderStatus, OrderStatus } from "@prisma/client";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { BulkUpdateListingDto } from "./dto/bulk-update-listing.dto";
@@ -54,6 +54,8 @@ export interface ImportResults {
 export type ImportPreviewRow = ListingRow & {
   /** 1-based data-row number; the key for preview edits and unticks. */
   row: number;
+  /** The catalog item's photos (Item.images), for the preview thumbnail. */
+  images?: Prisma.JsonValue | null;
   change?: "NEW" | "UPDATE";
   current_price?: DecimalLike | null;
   current_stock?: number | null;
@@ -98,6 +100,7 @@ interface PlannedRow {
 interface ImportPlan {
   total: number;
   rows: PlannedRow[];
+  imagesByItem: Map<string, Prisma.JsonValue | null>;
   marketPrices: Map<string, DecimalLike[]>;
   skipped: number;
   unchanged: number;
@@ -764,7 +767,10 @@ export class SupplierListingsService {
     const itemIds = [...new Set(candidates.map((c) => c.data.item_id))];
     const [items, ownListings, marketListings] = itemIds.length
       ? await Promise.all([
-          this.prisma.item.findMany({ where: { id: { in: itemIds } }, select: { id: true } }),
+          this.prisma.item.findMany({
+            where: { id: { in: itemIds } },
+            select: { id: true, images: true },
+          }),
           this.prisma.supplierListing.findMany({
             where: { supplierId, itemId: { in: itemIds } },
             select: { id: true, itemId: true, supplierPrice: true, stock: true },
@@ -776,7 +782,8 @@ export class SupplierListingsService {
         ])
       : [[], [], []];
 
-    const knownItems = new Set(items.map((i) => i.id));
+    // Item photos travel with the plan so the preview can show each row's product.
+    const imagesByItem = new Map(items.map((i) => [i.id, i.images]));
     const existingByItem = new Map(ownListings.map((l) => [l.itemId, l]));
     const marketPrices = new Map<string, DecimalLike[]>();
     for (const l of marketListings) {
@@ -795,7 +802,7 @@ export class SupplierListingsService {
         rows.push({ ...entry, invalid });
         continue;
       }
-      if (!knownItems.has(data.item_id)) {
+      if (!imagesByItem.has(data.item_id)) {
         rows.push({
           ...entry,
           invalid: {
@@ -820,6 +827,7 @@ export class SupplierListingsService {
     return {
       total: parsed.length,
       rows,
+      imagesByItem,
       marketPrices,
       skipped,
       unchanged,
@@ -875,6 +883,7 @@ export class SupplierListingsService {
         previewRows.push({
           ...row,
           row: entry.row,
+          images: plan.imagesByItem.get(row.item_id) ?? null,
           error: entry.invalid.message,
           errorCode: entry.invalid.code,
         });
@@ -891,6 +900,7 @@ export class SupplierListingsService {
       previewRows.push({
         ...row,
         row: entry.row,
+        images: plan.imagesByItem.get(row.item_id) ?? null,
         change: existing ? "UPDATE" : "NEW",
         current_price: existing?.supplierPrice ?? null,
         current_stock: existing?.stock ?? null,

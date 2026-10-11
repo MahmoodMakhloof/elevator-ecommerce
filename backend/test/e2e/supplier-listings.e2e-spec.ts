@@ -503,6 +503,40 @@ describe('Supplier Listings (e2e)', () => {
       expect(await prisma.listingPriceHistory.count({ where: { listingId: kept.id } })).toBe(0);
     });
 
+    it('Arabic digits in price and stock are read as numbers; preview rows carry the item photo', async () => {
+      const prisma = getPrisma(app);
+      const trader = await createActor(app, 'TRADER');
+      const item = await createItem(prisma, { categoryId, images: ['/uploads/x.jpg'] });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.aoa_to_sheet([['id', 'name', 'price', 'stock'], [item.id, 'X', '١٬٢٥٠٫٥', '١٢']]),
+        'S',
+      );
+      const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+
+      const preview = await http()
+        .post(`${P}/supplier/listings/upload/excel?dryRun=true`)
+        .set(auth(trader))
+        .attach('file', buf, 'x.xlsx')
+        .expect(201);
+      expect(preview.body.rows[0]).toMatchObject({
+        supplier_price: 1250.5,
+        stock: 12,
+        images: ['/uploads/x.jpg'],
+      });
+
+      await http()
+        .post(`${P}/supplier/listings/upload/excel`)
+        .set(auth(trader))
+        .attach('file', buf, 'x.xlsx')
+        .expect(201);
+      const listing = await prisma.supplierListing.findUniqueOrThrow({
+        where: { itemId_supplierId: { itemId: item.id, supplierId: trader.traderProfileId! } },
+      });
+      expect([Number(listing.supplierPrice), listing.stock]).toEqual([1250.5, 12]);
+    });
+
     it('400 for malformed preview edits — nothing is written', async () => {
       const prisma = getPrisma(app);
       const item = await createItem(prisma, { categoryId });
