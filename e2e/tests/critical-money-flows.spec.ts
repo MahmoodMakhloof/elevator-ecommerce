@@ -254,6 +254,9 @@ test("login, an expired session on a protected page, and logout", async ({ page,
   // Logout: the account menu → "تسجيل الخروج". The header goes back to the
   // sign-in link (icon-only on a phone, so matched by its target).
   const header = tab.locator("header");
+  // On a phone the "signed in" toast sits over the header and takes the tap
+  // until it leaves.
+  await expect(tab.locator("[data-rht-toaster] [role=status]")).toHaveCount(0, { timeout: 15_000 });
   await header.getByTestId("account-menu").click();
   await tab.getByRole("menuitem", { name: "تسجيل الخروج" }).click();
   await expect(header.locator('a[href="/login"]').first()).toBeVisible({ timeout: 15_000 });
