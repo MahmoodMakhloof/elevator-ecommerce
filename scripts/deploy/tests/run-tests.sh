@@ -36,7 +36,7 @@ assert_before() { # assert_before <file> <re1> <re2>: first re1 line < first re2
   local a b
   a="$(grep -nE -- "$2" "$1" | head -1 | cut -d: -f1)"
   b="$(grep -nE -- "$3" "$1" | head -1 | cut -d: -f1)"
-  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] || fail "expected /$2/ (line ${a:-none}) before /$3/ (line ${b:-none})"
+  if [ -z "$a" ] || [ -z "$b" ] || [ "$a" -ge "$b" ]; then fail "expected /$2/ (line ${a:-none}) before /$3/ (line ${b:-none})"; fi
 }
 start() {
   CURRENT="$1"
