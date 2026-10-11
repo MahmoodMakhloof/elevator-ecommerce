@@ -165,7 +165,7 @@ EOF
   # anything) but readiness reports it as "degraded" so it is visible.
   if ! compose exec -T backend node dist/prisma/seed-cabin-standard-catalog.js; then
     warn "CABIN CATALOG SEED FAILED — cabin ordering may be DOWN until it is re-run"
-    [ -n "${GITHUB_ACTIONS:-}${CI:-}" ] && echo "::warning::cabin catalog seed failed" || true
+    if [ -n "${GITHUB_ACTIONS:-}${CI:-}" ]; then echo "::warning::cabin catalog seed failed"; fi
   fi
 
   reload_nginx_if_owned || die "nginx config test/reload failed — the new release is running but nginx kept its old config"
