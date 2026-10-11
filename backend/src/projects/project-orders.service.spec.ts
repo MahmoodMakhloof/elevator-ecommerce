@@ -35,6 +35,7 @@ describe('ProjectOrdersService - Status Transition Validation', () => {
   const mockPrismaService = {
     projectOrder: {
       findUnique: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn(),
       count: jest.fn().mockResolvedValue(1),
     },

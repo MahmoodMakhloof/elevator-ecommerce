@@ -1,4 +1,4 @@
-import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'crypto';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 import { readWhatsAppEnv } from './whatsapp.env';
@@ -21,6 +21,12 @@ describe('WhatsAppWebhookController', () => {
     const c = new WhatsAppWebhookController(inbound as any, env);
     await expect(c.webhook(req({ 'x-webhook-hmac': sig }))).resolves.toEqual({ ok: true });
     expect(inbound.handleWebhook).toHaveBeenCalledWith(body);
+  });
+
+  it('answers 503 (WAHA retries) when the inbound event could not be stored', async () => {
+    inbound.handleWebhook.mockRejectedValue(new Error('db down'));
+    const c = new WhatsAppWebhookController(inbound as any, env);
+    await expect(c.webhook(req({ 'x-webhook-hmac': sig }))).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('rejects a bad or missing signature with 401', async () => {

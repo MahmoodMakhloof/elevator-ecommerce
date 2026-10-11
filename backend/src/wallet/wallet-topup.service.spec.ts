@@ -8,9 +8,16 @@ function setup() {
   prisma.$transaction = jest.fn((cb: any) => cb(prisma));
   prisma.$queryRaw = jest.fn().mockResolvedValue([{ balance: 0 }]);
   const wallet = new WalletService(prisma as any);
-  const service = new WalletTopupService(prisma as any, wallet);
+  const assets: any = {
+    resolveReceiptForAttach: jest.fn(async () => ({
+      asset: { id: "a1" },
+      url: "https://api.montralift.com/api/v1/files/receipts/1-abc.png",
+    })),
+    claimExclusive: jest.fn(async () => undefined),
+  };
+  const service = new WalletTopupService(prisma as any, wallet, assets);
   prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: 0 });
-  return { prisma, service };
+  return { prisma, service, assets };
 }
 
 describe("WalletTopupService.createTopup", () => {
@@ -56,38 +63,44 @@ describe("WalletTopupService.submitReceipt", () => {
     prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "other" } });
     await expect(service.submitReceipt("u1", "tp1", { proofImageUrl: "u" })).rejects.toBeInstanceOf(ForbiddenException);
   });
-  it("moves PENDING -> RECEIPT_SUBMITTED", async () => {
-    const { prisma, service } = setup();
+  it("moves PENDING -> RECEIPT_SUBMITTED with the server-built URL of the caller's own upload", async () => {
+    const { prisma, service, assets } = setup();
     prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } });
-    prisma.walletTopup.update.mockImplementation(({ data }: any) => ({ id: "tp1", ...data }));
-    const res = await service.submitReceipt("u1", "tp1", { proofImageUrl: "https://img/r.png" });
+    prisma.walletTopup.updateMany.mockResolvedValue({ count: 1 });
+    prisma.walletTopup.findUniqueOrThrow = jest.fn(async () => ({ id: "tp1", status: "RECEIPT_SUBMITTED" }));
+    const res = await service.submitReceipt("u1", "tp1", { proofImageUrl: "/api/v1/files/receipts/1-abc.png" });
     expect(res.status).toBe("RECEIPT_SUBMITTED");
-    expect(prisma.walletTopup.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "tp1" }, data: expect.objectContaining({ status: "RECEIPT_SUBMITTED", proofImageUrl: "https://img/r.png" }) }));
-  });
-  it("409 when the receipt is already attached to another top-up (replay)", async () => {
-    const { prisma, service } = setup();
-    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } });
-    prisma.walletTopup.findFirst.mockResolvedValue({ id: "tp-other" });
-    await expect(
-      service.submitReceipt("u1", "tp1", {
+    expect(assets.resolveReceiptForAttach).toHaveBeenCalledWith("u1", "/api/v1/files/receipts/1-abc.png");
+    expect(assets.claimExclusive).toHaveBeenCalledWith(prisma, "a1", "WalletTopup:tp1");
+    // Conditional on the status: a confirm/cancel/reject landing first wins.
+    expect(prisma.walletTopup.updateMany).toHaveBeenCalledWith({
+      where: { id: "tp1", status: { in: ["PENDING", "RECEIPT_SUBMITTED"] } },
+      data: {
         proofImageUrl: "https://api.montralift.com/api/v1/files/receipts/1-abc.png",
-      }),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.walletTopup.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id: { not: "tp1" },
-          proofImageUrl: { endsWith: "/files/receipts/1-abc.png" },
-        },
-      }),
-    );
-    expect(prisma.walletTopup.update).not.toHaveBeenCalled();
+        proofAssetId: "a1",
+        status: "RECEIPT_SUBMITTED",
+      },
+    });
   });
-  it("rejects a receipt on a CONFIRMED top-up", async () => {
+  it("409 when the top-up left PENDING/RECEIPT_SUBMITTED before the write", async () => {
     const { prisma, service } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "RECEIPT_SUBMITTED", wallet: { userId: "u1" } });
+    prisma.walletTopup.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.submitReceipt("u1", "tp1", { proofImageUrl: "/api/v1/files/receipts/1-abc.png" })).rejects.toBeInstanceOf(ConflictException);
+  });
+  it("409 when the receipt is already claimed by another top-up (replay)", async () => {
+    const { prisma, service, assets } = setup();
+    prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "PENDING", wallet: { userId: "u1" } });
+    assets.claimExclusive.mockRejectedValue(new ConflictException("This receipt is already attached to another top-up"));
+    await expect(service.submitReceipt("u1", "tp1", { proofImageUrl: "/api/v1/files/receipts/1-abc.png" })).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.walletTopup.updateMany).not.toHaveBeenCalled();
+  });
+  it("409 on a CONFIRMED top-up, before touching the receipt", async () => {
+    const { prisma, service, assets } = setup();
     prisma.walletTopup.findUnique.mockResolvedValue({ id: "tp1", status: "CONFIRMED", wallet: { userId: "u1" } });
-    await expect(service.submitReceipt("u1", "tp1", { proofImageUrl: "u" })).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.walletTopup.update).not.toHaveBeenCalled();
+    await expect(service.submitReceipt("u1", "tp1", { proofImageUrl: "u" })).rejects.toBeInstanceOf(ConflictException);
+    expect(assets.resolveReceiptForAttach).not.toHaveBeenCalled();
+    expect(prisma.walletTopup.updateMany).not.toHaveBeenCalled();
   });
 });
 

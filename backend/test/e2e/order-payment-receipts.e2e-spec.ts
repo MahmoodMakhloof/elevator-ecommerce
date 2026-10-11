@@ -3,6 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { uploadReceipt } from '../helpers/receipt.helper';
 import { createItem, createListing, createSection } from '../helpers/fixtures';
 
 const P = '/api/v1';
@@ -54,7 +55,7 @@ describe('Order payment receipts (e2e)', () => {
     return item;
   };
 
-  const shippingAddress = { street: '1 Test St', city: 'Cairo', governorate: 'Cairo' };
+  const shippingAddress = { name: 'Buyer', phone: '01000000000', street: '1 Test St', city: 'Cairo', governorate: 'Cairo' };
 
   /** Places a FULL bank-transfer order for `customer` and returns its id. */
   const placeFullBankTransferOrder = async (customer: TestActor, itemId: string) => {
@@ -74,11 +75,32 @@ describe('Order payment receipts (e2e)', () => {
     return res.body.order.id as string;
   };
 
-  const submitReceipt = (customer: TestActor, orderId: string, receiptUrl: string, reference?: string) =>
-    http()
-      .post(`${P}/orders/${orderId}/payment-receipt`)
-      .set(auth(customer))
-      .send(reference ? { receiptUrl, reference } : { receiptUrl });
+  // A well-formed receipt path stands for "a receipt this customer uploaded":
+  // only the uploader can attach one, so it is uploaded for real and the
+  // stored (server-built) URL is remembered under the placeholder.
+  const uploaded = new Map<string, string>();
+  const stored = (placeholder: string) => uploaded.get(placeholder);
+  const submitReceipt = (customer: TestActor, orderId: string, receiptUrl: string, reference?: string) => {
+    const run = (async () => {
+      let url = receiptUrl;
+      if (/^\/api\/v1\/files\/receipts\/\d+-[a-f0-9]+\.png$/.test(receiptUrl)) {
+        url = await uploadReceipt(app, customer);
+        uploaded.set(receiptUrl, url);
+      }
+      return http()
+        .post(`${P}/orders/${orderId}/payment-receipt`)
+        .set(auth(customer))
+        .send(reference ? { receiptUrl: url, reference } : { receiptUrl: url });
+    })();
+    return {
+      expect: (status: number) =>
+        run.then((res) => {
+          expect(res.status).toBe(status);
+          return res;
+        }),
+      then: (ok: (r: any) => any, fail?: (e: any) => any) => run.then(ok, fail),
+    };
+  };
 
   it('rejects executable receipt URLs', async () => {
     const customer = await createActor(app, 'CUSTOMER');
@@ -128,7 +150,7 @@ describe('Order payment receipts (e2e)', () => {
 
     const afterSubmit = await prisma.order.findUnique({ where: { id: orderId } });
     expect(afterSubmit?.depositStatus).toBe('RECEIPT_SUBMITTED');
-    expect(afterSubmit?.paymentReceiptUrl).toBe('/api/v1/files/receipts/1700000000001-aa11bb.png');
+    expect(afterSubmit?.paymentReceiptUrl).toBe(stored('/api/v1/files/receipts/1700000000001-aa11bb.png'));
     expect(afterSubmit?.paymentReceiptRef).toBe('TRX-1');
 
     // The customer was actually told we received the receipt — not just that
@@ -211,7 +233,7 @@ describe('Order payment receipts (e2e)', () => {
 
     const afterResubmit = await prisma.order.findUnique({ where: { id: orderId } });
     expect(afterResubmit?.depositStatus).toBe('RECEIPT_SUBMITTED');
-    expect(afterResubmit?.paymentReceiptUrl).toBe('/api/v1/files/receipts/1700000000002-cc22dd.png');
+    expect(afterResubmit?.paymentReceiptUrl).toBe(stored('/api/v1/files/receipts/1700000000002-cc22dd.png'));
     expect(afterResubmit?.paymentReceiptRejectedReason).toBeNull();
   });
 

@@ -201,6 +201,23 @@ enum WalletTopupStatus {
   CANCELLED
 }
 
+/// What happens to money the platform held for something that was cancelled.
+/// No automatic refund rule exists for these flows, so a cancellation that
+/// leaves money (or an unreviewed receipt) behind opens a review that finance
+/// decides and closes explicitly.
+enum FinancialDispositionStatus {
+  AWAITING_REVIEW
+  REFUND_DUE
+  REFUNDED
+  RETAINED
+  NO_FUNDS_RECEIVED
+}
+
+enum UploadedAssetKind {
+  RECEIPT
+  IMAGE
+}
+
 // DeliveryNote System Enums
 enum DeliveryNoteStatus {
   PENDING // Delivery created, awaiting confirmation
@@ -847,6 +864,12 @@ model Order {
   id            String         @id @default(uuid())
   orderNumber   String         @unique
   userId        String
+  /// Client-generated key for one checkout attempt; a retried request with the
+  /// same key returns this order instead of placing (and reserving) another.
+  checkoutKey         String?   @db.VarChar(100)
+  /// SHA-256 of the canonical request the key was first used with; the same
+  /// key with a different cart is refused rather than replayed.
+  checkoutFingerprint String?   @db.Char(64)
   traderId      String? // Selected supplier (hidden from client API)
   status        OrderStatus    @default(PENDING)
   paymentStatus PaymentStatus  @default(PENDING)
@@ -917,6 +940,7 @@ model Order {
   @@index([userId, createdAt])
   @@index([depositStatus])
   @@index([paymentStatus])
+  @@unique([userId, checkoutKey])
   @@map("orders")
 }
 
@@ -2687,6 +2711,10 @@ model WalletTopup {
   method          WalletTopupMethod @default(BANK_TRANSFER)
   referenceCode   String            @unique
   proofImageUrl   String?
+  /// The UploadedAsset behind proofImageUrl. Unique: one uploaded receipt can
+  /// back at most one top-up, enforced by the database rather than a
+  /// check-then-write. NULL on rows from before asset tracking.
+  proofAssetId    String?           @unique
   status          WalletTopupStatus @default(PENDING)
   reviewedById    String?
   reviewedAt      DateTime?
@@ -2697,6 +2725,68 @@ model WalletTopup {
   @@index([status])
   @@index([walletId])
   @@map("wallet_topups")
+}
+
+/// The finance review opened when a service request or maintenance contract is
+/// cancelled while the platform holds money for it, or while a receipt the
+/// customer submitted is still unreviewed.
+model FinancialDisposition {
+  id              String                     @id @default(uuid())
+  /// "ServiceRequest" | "MaintenanceSubscription"
+  entityType      String                     @db.VarChar(40)
+  entityId        String
+  customerId      String
+  status          FinancialDispositionStatus @default(AWAITING_REVIEW)
+  /// Confirmed money held for the cancelled work when it was cancelled.
+  heldAmount      Decimal                    @db.Decimal(19, 4)
+  /// Receipts the customer had submitted that nobody had reviewed yet.
+  pendingReceipts Int                        @default(0)
+  /// What the decision says goes back to the customer (REFUND_DUE/REFUNDED).
+  refundAmount    Decimal?                   @db.Decimal(19, 4)
+  openedReason    String                     @db.Text
+  openedById      String
+  openedAt        DateTime                   @default(now())
+  decisionNote    String?                    @db.Text
+  decidedById     String?
+  decidedAt       DateTime?
+  /// Bank / InstaPay reference of the refund transfer.
+  refundReference String?                    @db.VarChar(120)
+  completedById   String?
+  completedAt     DateTime?
+  updatedAt       DateTime                   @updatedAt
+
+  @@unique([entityType, entityId])
+  @@index([status])
+  @@map("financial_dispositions")
+}
+
+/// A file written by POST /upload/*. Records who uploaded it, so a receipt can
+/// only be attached by its uploader, and how much each user has stored, so the
+/// upload routes can enforce a quota and unattached receipts can be cleaned up.
+/// Files uploaded before this table existed have no row; they stay readable
+/// through the record that references them (FilesController).
+model UploadedAsset {
+  id          String            @id @default(uuid())
+  kind        UploadedAssetKind
+  /// The generated file name, which is also the last URL segment.
+  filename    String            @unique
+  uploaderId  String
+  mimeType    String
+  sizeBytes   Int
+  sha256      String            @db.Char(64)
+  /// First time the file was attached to a business record. Never cleared, so
+  /// a file that was ever used as evidence is never treated as an orphan.
+  attachedAt  DateTime?
+  /// Set when a record claims the file exclusively ("WalletTopup:<id>"); any
+  /// other record trying to claim it is refused.
+  exclusiveTo String?
+  /// Set when the orphan sweep removed the file from disk.
+  deletedAt   DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@index([uploaderId, deletedAt])
+  @@index([kind, attachedAt, createdAt])
+  @@map("uploaded_assets")
 }
 
 // ============================================
@@ -2902,6 +2992,39 @@ model WhatsAppMessage {
   @@index([status, sendAfter])
   @@index([conversationId, createdAt])
   @@map("whatsapp_messages")
+}
+
+enum WhatsAppInboundEventStatus {
+  RECEIVED
+  PROCESSING
+  DONE
+  FAILED
+}
+
+/// Durable inbox for WAHA webhook deliveries. A row is written before the
+/// webhook answers 200 (so a restart cannot lose an acknowledged message),
+/// then processed asynchronously in per-chat arrival order (`id`); a recovery
+/// sweep re-runs RECEIVED and stale PROCESSING rows with bounded attempts.
+model WhatsAppInboundEvent {
+  id                Int                        @id @default(autoincrement()) // arrival order
+  providerMessageId String                     @unique // WAHA message id: dedupes redeliveries
+  chatId            String // conversation key: events of one chat run one at a time, in order
+  payload           Json // the subset of the WAHA payload processing reads
+  status            WhatsAppInboundEventStatus @default(RECEIVED)
+  attempts          Int                        @default(0)
+  lastError         String?                    @db.Text
+  outcome           String? // InboundOutcome once DONE
+  lockedAt          DateTime? // when the current PROCESSING claim was taken
+  retryAfter        DateTime? // after a failed attempt: not retried (and its chat waits) until then
+  processedAt       DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  @@index([chatId, status])
+  @@index([status, retryAfter])
+  @@index([status, lockedAt])
+  @@index([status, processedAt])
+  @@map("whatsapp_inbound_events")
 }
 
 /// One proactive order-status message per (order, milestone): the idempotency key.
@@ -3141,6 +3264,10 @@ model ServiceQuote {
   notes            String?        @db.Text
   contractMonths   Int?
   visitsPerMonth   Int?
+  /// Bumped on every publish/revision. The customer accepts a specific
+  /// revision, so a quote revised while they were looking at it cannot be
+  /// accepted on the strength of the old figures.
+  revision         Int            @default(1)
   acceptedAt       DateTime?
   declinedAt       DateTime?
   declineReason    String?        @db.Text

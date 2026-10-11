@@ -1,11 +1,19 @@
 import { Injectable, InternalServerErrorException, BadRequestException, HttpException } from "@nestjs/common";
-import { writeFile, mkdir } from "fs/promises";
+import { UploadedAssetKind } from "@prisma/client";
+import { writeFile, mkdir, unlink } from "fs/promises";
 import { join } from "path";
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
+import { RECEIPT_DIR, UploadedAssetService, backendHost, canonicalReceiptUrl } from "./uploaded-asset.service";
+
+/** Who is uploading: the asset row records them and the quota is theirs. */
+export interface Uploader {
+  id: string;
+  role?: string;
+}
 
 @Injectable()
 export class UploadService {
-  constructor() {}
+  constructor(private readonly assets: UploadedAssetService) {}
 
   // Allow-list of raster image types only. Extensions are derived from this map
   // (NEVER from the attacker-controlled originalname), which prevents both
@@ -29,23 +37,29 @@ export class UploadService {
    * and served exclusively through the guarded FilesController route, which
    * checks ownership.
    */
-  async uploadReceipt(file: Express.Multer.File) {
-    return this.saveValidatedImage(file, {
-      dir: join(process.cwd(), "private-uploads", "receipts"),
-      urlPath: `${process.env.API_PREFIX || "api/v1"}/files/receipts`,
+  async uploadReceipt(file: Express.Multer.File, uploader: Uploader) {
+    return this.saveValidatedImage(file, uploader, {
+      kind: "RECEIPT",
+      dir: RECEIPT_DIR(),
+      // Built the same way attach rebuilds it, so the URL a customer gets back
+      // is exactly the one they submit (API_PREFIX="/api/v1" used to yield
+      // "host//api/v1/…", which the receipt DTOs then refused).
+      url: canonicalReceiptUrl,
     });
   }
 
-  async uploadImage(file: Express.Multer.File) {
-    return this.saveValidatedImage(file, {
+  async uploadImage(file: Express.Multer.File, uploader: Uploader) {
+    return this.saveValidatedImage(file, uploader, {
+      kind: "IMAGE",
       dir: join(process.cwd(), "uploads"),
-      urlPath: "uploads",
+      url: (filename) => `${backendHost()}/uploads/${filename}`,
     });
   }
 
   private async saveValidatedImage(
     file: Express.Multer.File,
-    target: { dir: string; urlPath: string },
+    uploader: Uploader,
+    target: { kind: UploadedAssetKind; dir: string; url: (filename: string) => string },
   ) {
     try {
       // Validate file exists
@@ -78,6 +92,8 @@ export class UploadService {
         );
       }
 
+      await this.assets.assertWithinQuota(uploader, target.kind, file.buffer.length);
+
       // ensure target directory exists
       await mkdir(target.dir, { recursive: true });
 
@@ -87,11 +103,22 @@ export class UploadService {
 
       // write file buffer to disk
       await writeFile(filePath, file.buffer);
+      try {
+        await this.assets.record({
+          kind: target.kind,
+          filename,
+          uploaderId: uploader.id,
+          mimeType: detectedMime,
+          sizeBytes: file.buffer.length,
+          sha256: createHash("sha256").update(file.buffer).digest("hex"),
+        });
+      } catch (err) {
+        // A file with no row could never be attached or cleaned up.
+        await unlink(filePath).catch(() => undefined);
+        throw err;
+      }
 
-      const backendHost =
-        process.env.BACKEND_URL ||
-        `http://localhost:${process.env.PORT || 4422}`;
-      return `${backendHost}/${target.urlPath}/${filename}`;
+      return target.url(filename);
     } catch (err) {
       // Preserve client errors (e.g. unsupported file type) instead of masking
       // them as a 500.

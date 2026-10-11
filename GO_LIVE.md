@@ -13,8 +13,10 @@ Everything in the codebase is ready. This guide covers the **infrastructure step
 | `https://admin.montralift.com` | Admin dashboard | frontend-admin |
 | (internal) | Database | MySQL 8 |
 
-Deploys are automatic: **push to `master`** → GitHub Actions builds images → pushes to GHCR → SSHes
-into the VPS → `docker compose up` → runs DB migrations.
+Deploys are automatic: **push to `master`** → CI must pass for that exact commit → GitHub Actions
+builds images → pushes to GHCR → SSHes into the VPS → checks out that commit → pulls images by digest →
+runs DB migrations with the new backend image → `docker compose up` → waits for readiness.
+Details and rollback: `DEPLOYMENT.md` (CI/CD Pipeline, Rollback Strategy).
 
 ---
 
@@ -130,8 +132,11 @@ All should return `200`/`301→200` over HTTPS. 🎉
 
 ## After go-live: how to ship changes
 
-Just push to `master`. CI rebuilds only the apps that changed, pushes images, and redeploys
-automatically (see `.github/workflows/deploy.yml`).
+Just push to `master`. Once CI passes for that commit, the deploy rebuilds only the apps that changed
+since the deployed release, pushes images, and redeploys automatically (see
+`.github/workflows/deploy.yml`). To undo a bad release: Actions → *Rollback* (or
+`./scripts/rollback.sh production` on the VPS). Migrations must be expand-only — rollback does not
+undo them.
 
 ## Daily database backups (MANDATORY before real users)
 

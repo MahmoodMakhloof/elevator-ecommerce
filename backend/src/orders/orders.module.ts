@@ -13,10 +13,12 @@ import { SectionsModule } from "../sections/sections.module";
 import { PaymentsModule } from "../payments/payments.module";
 import { LoyaltyModule } from "../loyalty/loyalty.module";
 import { WalletModule } from "../wallet/wallet.module";
+import { UploadModule } from "../upload/upload.module";
 
 @Module({
   imports: [
     PrismaModule,
+    UploadModule,
     NotificationsModule,
     ActivityLogsModule,
     PricingEngineModule,

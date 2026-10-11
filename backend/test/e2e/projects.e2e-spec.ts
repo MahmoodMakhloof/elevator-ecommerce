@@ -929,7 +929,7 @@ describe('Projects (e2e)', () => {
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({})
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(400);
     });
 
@@ -945,6 +945,7 @@ describe('Projects (e2e)', () => {
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerB))
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(404);
     });
 
@@ -957,7 +958,7 @@ describe('Projects (e2e)', () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({ offerId: 'some-unrelated-offer-id' })
+        .send({ offerId: 'some-unrelated-offer-id', quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(201);
 
       expect(res.body.success).toBe(true);
@@ -1151,7 +1152,7 @@ describe('Projects (e2e)', () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({})
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(400);
       expect(res.body.message).toMatch(/لا يوجد عرض سعر منشور/);
     });
@@ -1286,6 +1287,7 @@ describe('Projects (e2e)', () => {
       const res = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(201);
 
       expect(res.body.success).toBe(true);
@@ -1359,7 +1361,7 @@ describe('Projects (e2e)', () => {
       await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customerA))
-        .send({ offerId: compositeOfferId })
+        .send({ offerId: compositeOfferId, quoteId: await publishedQuoteId(prisma, projectId) })
         .expect(400);
     });
 
@@ -1396,6 +1398,7 @@ describe('Projects (e2e)', () => {
       const res = await http()
         .post(`${P}/projects/${p.id}/accept-offer`)
         .set(auth(customerA))
+        .send({ quoteId: await publishedQuoteId(prisma, p.id) })
         .expect(400);
       expect(res.body.message).toMatch(/no longer available/);
 
@@ -1441,3 +1444,13 @@ describe('Projects (e2e)', () => {
     });
   });
 });
+
+/** The quotation currently published for a project (what the customer sees), or a nil id. */
+async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
+  const q = await prisma.projectQuote.findFirst({
+    where: { projectId, status: 'PUBLISHED' },
+    orderBy: { publishedAt: 'desc' },
+    select: { id: true },
+  });
+  return q?.id ?? '00000000-0000-0000-0000-000000000000';
+}

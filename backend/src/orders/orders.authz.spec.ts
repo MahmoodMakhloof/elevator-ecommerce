@@ -12,6 +12,7 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { WalletService } from "../wallet/wallet.service";
+import { UploadedAssetService } from "../upload/uploaded-asset.service";
 
 /**
  * Who may read and drive a marketplace order.
@@ -70,6 +71,7 @@ describe("OrdersService authorization", () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => ({ asset: { id: 'asset-1' }, url })), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         OrdersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: { notifyOrderStatusChanged: jest.fn() } },

@@ -39,6 +39,7 @@ describe("ReturnsService creation guards", () => {
       {
         id: "so-1",
         traderId: "trader-1",
+        status: "DELIVERED",
         deliveredAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), // 2 days ago
         subOrderItems: [{ orderItemId: "oi-1" }],
         trader: { id: "trader-1" },

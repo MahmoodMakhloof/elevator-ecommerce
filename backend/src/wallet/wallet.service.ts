@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, Logger } from "@nestjs/common";
 import { Prisma, WalletEntryReason, WalletEntryType } from "@prisma/client";
 import { createHash } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -18,6 +18,17 @@ export interface LedgerEntryParams {
   description?: string;
   createdById: string;
   topupId?: string;
+}
+
+/** `replayed`: the idempotency key matched an earlier identical entry; nothing moved. */
+export interface LedgerEntryResult {
+  transactionId: string;
+  balanceAfter: number;
+  replayed: boolean;
+}
+
+function isUniqueViolation(err: unknown) {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
 
 /** A ledger entry addressed by owner — used by the public, self-contained applyEntry. */
@@ -97,18 +108,68 @@ export class WalletService {
     }
   }
 
-  async applyEntry(params: ApplyEntryParams): Promise<{ transactionId: string; balanceAfter: number }> {
+  async applyEntry(params: ApplyEntryParams): Promise<LedgerEntryResult> {
     if (!(params.amount > 0)) throw new BadRequestException("amount must be greater than 0");
     this.assertReasonMatchesType(params.reason, params.type);
     const wallet = await this.getOrCreateWallet(params.userId);
-    return this.prisma.$transaction((tx) => this.applyEntryTx(tx as any, wallet.id, params));
+    try {
+      return await this.prisma.$transaction((tx) => this.applyEntryTx(tx as any, wallet.id, params));
+    } catch (err) {
+      // Two identical requests raced: both missed the key, the wallet lock
+      // serialized them, and the second insert hit the unique key. The first
+      // one's entry is the answer — if it is the same operation.
+      if (params.idempotencyKey && isUniqueViolation(err)) {
+        const existing = await this.prisma.walletTransaction.findUnique({
+          where: { idempotencyKey: params.idempotencyKey },
+        });
+        if (existing) return this.replay(existing, wallet.id, params);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * An idempotency key names one operation. Reusing it for the same wallet and
+   * the same entry returns the original result; reusing it for anything else
+   * (another wallet, amount, type, reason, reference, note or actor) is a
+   * client bug that must not silently look like success.
+   */
+  private replay(
+    existing: {
+      id: string;
+      walletId: string;
+      type: WalletEntryType;
+      reason: WalletEntryReason;
+      amount: Prisma.Decimal | number;
+      balanceAfter: Prisma.Decimal | number;
+      reference: string | null;
+      description: string | null;
+      topupId: string | null;
+      createdById: string;
+    },
+    walletId: string,
+    params: LedgerEntryParams,
+  ): LedgerEntryResult {
+    const same =
+      existing.walletId === walletId &&
+      existing.type === params.type &&
+      existing.reason === params.reason &&
+      eq(round2(existing.amount), round2(params.amount)) &&
+      (existing.reference ?? null) === (params.reference ?? null) &&
+      (existing.description ?? null) === (params.description ?? null) &&
+      (existing.topupId ?? null) === (params.topupId ?? null) &&
+      existing.createdById === params.createdById;
+    if (!same) {
+      throw new ConflictException("This idempotency key was already used for a different wallet operation");
+    }
+    return { transactionId: existing.id, balanceAfter: toNumber(existing.balanceAfter), replayed: true };
   }
 
   async applyEntryTx(
     tx: Prisma.TransactionClient,
     walletId: string,
     params: LedgerEntryParams,
-  ): Promise<{ transactionId: string; balanceAfter: number }> {
+  ): Promise<LedgerEntryResult> {
     // Defensive: this is public and callable directly (e.g. from confirmTopup),
     // so it must enforce the same invariants as applyEntry — never trust the caller.
     if (!(params.amount > 0)) throw new BadRequestException("amount must be greater than 0");
@@ -121,9 +182,7 @@ export class WalletService {
       const existing = await tx.walletTransaction.findUnique({
         where: { idempotencyKey: params.idempotencyKey },
       });
-      if (existing) {
-        return { transactionId: existing.id, balanceAfter: toNumber(existing.balanceAfter) };
-      }
+      if (existing) return this.replay(existing, walletId, params);
     }
 
     const rows = (await (tx as any).$queryRaw(
@@ -148,7 +207,7 @@ export class WalletService {
       },
     });
     await tx.customerWallet.update({ where: { id: walletId }, data: { balance: toNumber(balanceAfter) } });
-    return { transactionId: entry.id, balanceAfter: toNumber(balanceAfter) };
+    return { transactionId: entry.id, balanceAfter: toNumber(balanceAfter), replayed: false };
   }
 
   private assertNote(note?: string) {
@@ -188,7 +247,10 @@ export class WalletService {
     await this.assertWithinManualCeiling(body.amount);
     const idempotencyKey = body.idempotencyKey ?? this.buildIdempotencyKey(userId, financeUserId, "CREDIT", body);
     const result = await this.applyEntry({ userId, type: "CREDIT", reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, idempotencyKey, createdById: financeUserId });
-    await this.recordWalletAudit({ userId, actorId: financeUserId, type: "CREDIT", reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
+    // A replay moved no money, so it must not notify the customer again.
+    if (!result.replayed) {
+      await this.recordWalletAudit({ userId, actorId: financeUserId, type: "CREDIT", reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
+    }
     return result;
   }
 
@@ -197,7 +259,10 @@ export class WalletService {
     await this.assertWithinManualCeiling(body.amount);
     const idempotencyKey = body.idempotencyKey ?? this.buildIdempotencyKey(userId, financeUserId, "DEBIT", body);
     const result = await this.applyEntry({ userId, type: "DEBIT", reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, idempotencyKey, createdById: financeUserId });
-    await this.recordWalletAudit({ userId, actorId: financeUserId, type: "DEBIT", reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
+    // A replay moved no money, so it must not notify the customer again.
+    if (!result.replayed) {
+      await this.recordWalletAudit({ userId, actorId: financeUserId, type: "DEBIT", reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
+    }
     return result;
   }
 

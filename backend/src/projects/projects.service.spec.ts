@@ -725,7 +725,7 @@ describe('ProjectsService', () => {
     it('404 when the project is not owned by the caller', async () => {
       prisma.project.findFirst.mockResolvedValue(null);
       await expect(
-        service.acceptOffer('proj-1', 'intruder'),
+        service.acceptOffer('proj-1', 'intruder', 'pq-1'),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -734,7 +734,7 @@ describe('ProjectsService', () => {
         confirmedProject({ bomConfirmedAt: null }),
       );
       await expect(
-        service.acceptOffer('proj-1', 'user-1'),
+        service.acceptOffer('proj-1', 'user-1', 'pq-1'),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -750,7 +750,7 @@ describe('ProjectsService', () => {
         status: 'PUBLISHED',
       });
       await expect(
-        service.acceptOffer('proj-1', 'user-1'),
+        service.acceptOffer('proj-1', 'user-1', 'pq-2'),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -764,7 +764,7 @@ describe('ProjectsService', () => {
         status: 'PUBLISHED',
       });
       await expect(
-        service.acceptOffer('proj-1', 'user-1'),
+        service.acceptOffer('proj-1', 'user-1', 'pq-x'),
       ).rejects.toThrow(NotFoundException);
       expect(prisma.supplierOffer.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -776,7 +776,7 @@ describe('ProjectsService', () => {
     it('creates the order with commission = clientTotal - supplierTotal and supplier-priced items', async () => {
       arrangeAccept(confirmedProject(), offerRow(), 41);
 
-      const result = await service.acceptOffer('proj-1', 'user-1');
+      const result = await service.acceptOffer('proj-1', 'user-1', 'pq-1');
       expect(result.success).toBe(true);
 
       const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
@@ -818,7 +818,7 @@ describe('ProjectsService', () => {
         })),
       );
       await expect(
-        service.acceptOffer('proj-1', 'user-1'),
+        service.acceptOffer('proj-1', 'user-1', 'pq-1'),
       ).rejects.toThrow(/no longer available/);
       expect(prisma.projectOrder.create).not.toHaveBeenCalled();
       expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
@@ -838,7 +838,7 @@ describe('ProjectsService', () => {
         })),
       );
       await expect(
-        service.acceptOffer('proj-1', 'user-1'),
+        service.acceptOffer('proj-1', 'user-1', 'pq-1'),
       ).rejects.toThrow(/no longer available/);
       expect(prisma.projectOrder.create).not.toHaveBeenCalled();
     });
@@ -846,7 +846,7 @@ describe('ProjectsService', () => {
     it('increments reservedStock for every project-order line after award', async () => {
       arrangeAccept(confirmedProject(), offerRow());
 
-      await service.acceptOffer('proj-1', 'user-1');
+      await service.acceptOffer('proj-1', 'user-1', 'pq-1');
 
       const increments = prisma.supplierListing.updateMany.mock.calls
         .filter((c: any[]) => c[0].data?.reservedStock?.increment)
@@ -877,7 +877,7 @@ describe('ProjectsService', () => {
         offerRow(),
       );
 
-      await service.acceptOffer('proj-1', 'user-1');
+      await service.acceptOffer('proj-1', 'user-1', 'pq-1');
 
       expect(prisma.billOfMaterialItem.update).toHaveBeenCalledTimes(1);
       expect(prisma.billOfMaterialItem.update).toHaveBeenCalledWith({
@@ -916,7 +916,7 @@ describe('ProjectsService', () => {
       });
       arrangeAccept(confirmedProject(), offer, 41);
 
-      const result = await service.acceptOffer('proj-1', 'user-1');
+      const result = await service.acceptOffer('proj-1', 'user-1', 'pq-1');
 
       expect(result.success).toBe(true);
       expect(result.orders).toHaveLength(2);
@@ -969,7 +969,7 @@ describe('ProjectsService', () => {
       });
       arrangeAccept(confirmedProject(), offer);
       await expect(
-        service.acceptOffer('proj-1', 'user-1'),
+        service.acceptOffer('proj-1', 'user-1', 'pq-1'),
       ).rejects.toThrow(/malformed/);
     });
 
@@ -1000,7 +1000,7 @@ describe('ProjectsService', () => {
       });
       arrangeAccept(confirmedProject(), offer);
 
-      await service.acceptOffer('proj-1', 'user-1');
+      await service.acceptOffer('proj-1', 'user-1', 'pq-1');
 
       const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
       // supplierTotal = 300 + 125 (fallback) = 425
@@ -1029,7 +1029,7 @@ describe('ProjectsService', () => {
           status: 'PUBLISHED',
         });
 
-        const result = await service.acceptOffer('proj-1', 'user-1');
+        const result = await service.acceptOffer('proj-1', 'user-1', 'pq-1');
         expect(result.success).toBe(true);
 
         const createArg = prisma.projectOrder.create.mock.calls[0][0].data;
@@ -1075,7 +1075,7 @@ describe('ProjectsService', () => {
           status: 'PUBLISHED',
         });
 
-        await service.acceptOffer('proj-1', 'user-1');
+        await service.acceptOffer('proj-1', 'user-1', 'pq-2');
 
         expect(prisma.projectOrder.create).toHaveBeenCalledTimes(3);
         const totals = prisma.projectOrder.create.mock.calls.map(
@@ -1115,7 +1115,7 @@ describe('ProjectsService', () => {
           .mockResolvedValueOnce(null);
 
         await expect(
-          service.acceptOffer('proj-1', 'user-1'),
+          service.acceptOffer('proj-1', 'user-1', 'pq-1'),
         ).rejects.toThrow(BadRequestException);
         expect(prisma.projectOrder.create).not.toHaveBeenCalled();
         expect(prisma.projectQuote.update).not.toHaveBeenCalled();

@@ -4,9 +4,10 @@ import { WalletService } from "./wallet.service";
 import { WalletTopupService } from "./wallet-topup.service";
 import { WalletController } from "./wallet.controller";
 import { WalletAdminController } from "./wallet-admin.controller";
+import { UploadModule } from "../upload/upload.module";
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, UploadModule],
   controllers: [WalletController, WalletAdminController],
   providers: [WalletService, WalletTopupService],
   exports: [WalletService],

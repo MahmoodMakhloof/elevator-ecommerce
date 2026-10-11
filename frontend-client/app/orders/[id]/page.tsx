@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { trackPaymentMilestones } from "@/lib/analytics/payment-milestones";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -77,6 +78,8 @@ export default function OrderDetailsPage() {
     try {
       const data = await apiClient.getOrder(params.id);
       setOrder(data);
+      // The sale is reported when the money is confirmed, not at checkout.
+      trackPaymentMilestones(data as any);
     } catch (error) {
       console.error("Error loading order:", error);
       router.push("/orders");

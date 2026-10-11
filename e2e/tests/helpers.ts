@@ -45,7 +45,8 @@ export async function loginTrader(page: Page) {
   await page.goto(`${TRADER_URL}/login`);
   await page.locator("#email").fill(CREDS.trader.email);
   await page.locator("#password").fill(CREDS.trader.password);
-  await page.getByRole("button", { name: /تسجيل الدخول|log ?in|sign ?in/i }).click();
+  // The supplier portal's submit reads "دخول" (lib/i18n/messages/ar/auth.ts).
+  await page.getByRole("button", { name: /^(دخول|تسجيل الدخول)$|^log ?in$|^sign ?in$/i }).click();
   // Login does a hard navigation to /dashboard on success.
   await page.waitForURL(/\/dashboard(\/|\?|$)/, { timeout: 30_000 });
 }
@@ -67,14 +68,22 @@ export async function publishQuoteAsAdmin(
   // baseURL + a leading-slash path resets to the origin root per WHATWG URL
   // resolution, silently dropping the "/api/v1" prefix — every path below is
   // relative (no leading slash) so it joins onto API_URL correctly.
-  const api = await pwRequest.newContext({ baseURL: `${API_URL}/` });
+  //
+  // The session is the cookie the login sets. Cookie-authenticated writes must
+  // name an allow-listed Origin (the API's CSRF check whenever CORS_ORIGINS is
+  // an explicit list), so this context speaks as the admin app does.
+  const api = await pwRequest.newContext({
+    baseURL: `${API_URL}/`,
+    extraHTTPHeaders: { Origin: ADMIN_URL, "X-Montra-App": "admin" },
+  });
   try {
     const loginRes = await api.post("auth/login", {
       data: { email: CREDS.admin.email, password: CREDS.admin.password },
     });
     expect(loginRes.ok(), `admin login failed: ${await loginRes.text()}`).toBeTruthy();
-    const { token } = await loginRes.json();
-    const headers = { Authorization: `Bearer ${token}` };
+    // The login body carries no token: the session is the httpOnly cookie
+    // this request context now holds, and it is sent automatically.
+    const headers = {};
 
     const offersRes = await api.get(`admin/projects/${projectId}/offers`, {
       headers,

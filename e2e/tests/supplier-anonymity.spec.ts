@@ -16,8 +16,9 @@ async function assertCustomerApiHidesSupplierData(projectId: string) {
       data: { email: CREDS.customer.email, password: CREDS.customer.password },
     });
     expect(loginRes.ok(), `customer login failed: ${await loginRes.text()}`).toBeTruthy();
-    const { token } = await loginRes.json();
-    const headers = { Authorization: `Bearer ${token}` };
+    // The login body carries no token: the session is the httpOnly cookie
+    // this request context now holds, and it is sent automatically.
+    const headers = {};
 
     const projectRes = await api.get(`projects/${projectId}`, { headers });
     expect(projectRes.ok(), `GET /projects/:id failed: ${await projectRes.text()}`).toBeTruthy();

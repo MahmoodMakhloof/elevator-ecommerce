@@ -65,6 +65,8 @@ export interface ServiceQuote {
   notes: string | null;
   contractMonths: number | null;
   visitsPerMonth: number | null;
+  /** Bumped on each revision; accepting sends the one on screen. */
+  revision: number;
   acceptedAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;

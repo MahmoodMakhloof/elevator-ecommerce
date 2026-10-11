@@ -1,5 +1,6 @@
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import { collectsCashOnDelivery, OrderPaymentFields } from "../orders/order-payment.util";
+import { toSupplierAddress } from "../common/supplier-address.util";
 
 /**
  * What a supplier (or cabin manufacturer) is allowed to see about the money on
@@ -195,7 +196,7 @@ export function toTraderSubOrderView(subOrder: any): any {
       paymentMethod: order.paymentMethod,
       depositStatus: order.depositStatus,
       notes: order.notes,
-      shippingAddress: order.shippingAddress,
+      shippingAddress: toSupplierAddress(order.shippingAddress, { phone: true }),
       user: order.user ? { name: order.user.name, phone: order.user.phone } : null,
     },
     subOrderItems: (subOrder.subOrderItems ?? []).map((soi: any) => {

@@ -151,11 +151,15 @@ export default function ProjectDetailsPage() {
   }, [id]);
 
   const handleAcceptQuote = async () => {
-    if (!id) return;
+    if (!id || !quote) return;
     try {
-      await apiClient.acceptProjectQuote(id);
+      await apiClient.acceptProjectQuote(id, quote.id);
       await Promise.all([loadProject(), loadQuote()]);
     } catch (err: any) {
+      // A newer quotation was published while this one was on screen.
+      if (err.response?.data?.code === "QUOTE_CHANGED") {
+        await Promise.all([loadProject(), loadQuote()]);
+      }
       toast({
         title: t.common.error,
         description:

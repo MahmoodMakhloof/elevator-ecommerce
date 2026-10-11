@@ -3,6 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { uploadReceipt } from '../helpers/receipt.helper';
 import { createItem, createListing, createSection } from '../helpers/fixtures';
 import { TEST_SHIPPING_ADDRESS, confirmOrderPayment, postOrder } from '../helpers/orders.helper';
 
@@ -107,7 +108,7 @@ describe('Prepaid orders (e2e)', () => {
     await http()
       .post(`${P}/orders/${order.id}/payment-receipt`)
       .set(auth(customer))
-      .send({ receiptUrl: '/api/v1/files/receipts/1700000000002-cc33dd.png', reference: 'TRX-1' })
+      .send({ receiptUrl: await uploadReceipt(app, customer), reference: 'TRX-1' })
       .expect(201);
     await confirmOrderPayment(app, admin, order.id);
 

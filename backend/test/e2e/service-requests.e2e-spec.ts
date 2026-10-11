@@ -3,10 +3,10 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { uploadReceipt } from '../helpers/receipt.helper';
 import { createSection } from '../helpers/fixtures';
 
 const P = '/api/v1';
-const RECEIPT = 'https://api.montralift.com/api/v1/files/receipts/1700000000200-beef01.png';
 
 describe('Service requests (e2e)', () => {
   let app: INestApplication;
@@ -118,11 +118,11 @@ describe('Service requests (e2e)', () => {
     const id = created.body.id;
 
     // Receipt, rejected once, then accepted.
-    expect((await http().post(`${P}/service-requests/${id}/receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT })).body.status).toBe('RECEIPT_SUBMITTED');
+    expect((await http().post(`${P}/service-requests/${id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) })).body.status).toBe('RECEIPT_SUBMITTED');
     const rejected = await http().patch(`${P}/admin/service-requests/${id}/reject-receipt`).set(auth(admin)).send({ reason: 'الصورة مش واضحة' });
     expect(rejected.body.status).toBe('PENDING_PAYMENT');
     expect(rejected.body.receiptRejectedReason).toBe('الصورة مش واضحة');
-    const resubmitted = await http().post(`${P}/service-requests/${id}/receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT, reference: 'TRX-1' });
+    const resubmitted = await http().post(`${P}/service-requests/${id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice), reference: 'TRX-1' });
     expect(resubmitted.body.receiptRejectedReason).toBeNull();
     expect((await http().get(`${P}/admin/service-requests/action-count`).set(auth(admin))).body.count).toBe(1);
     expect((await http().patch(`${P}/admin/service-requests/${id}/confirm-payment`).set(auth(admin))).body.status).toBe('PAID');
@@ -142,11 +142,11 @@ describe('Service requests (e2e)', () => {
 
     // Alice sees her quote; Bob cannot see or act on it.
     expect((await http().get(`${P}/service-requests/${id}`).set(auth(bob))).status).toBe(404);
-    expect((await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(bob))).status).toBe(404);
+    expect((await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(bob)).send({ revision: 1 })).status).toBe(404);
 
-    const accepted = await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice));
+    const accepted = await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice)).send({ revision: 1 });
     expect(accepted.body).toMatchObject({ status: 'ACCEPTED', depositStatus: 'PENDING' });
-    expect((await http().post(`${P}/service-requests/${id}/deposit-receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT })).body.depositStatus).toBe('RECEIPT_SUBMITTED');
+    expect((await http().post(`${P}/service-requests/${id}/deposit-receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) })).body.depositStatus).toBe('RECEIPT_SUBMITTED');
     // An ACCEPTED request with a deposit receipt waiting has no status of its
     // own — the admin queue's needsAction=true filter must still surface it,
     // the same set the sidebar badge (action-count) already counts.
@@ -180,7 +180,7 @@ describe('Service requests (e2e)', () => {
         depositPercent: 30, depositAmount: 3, validUntil: new Date(Date.now() - 60000),
       },
     });
-    const res = await http().post(`${P}/service-requests/${body.id}/quote/accept`).set(auth(alice));
+    const res = await http().post(`${P}/service-requests/${body.id}/quote/accept`).set(auth(alice)).send({ revision: 1 });
     expect(res.status).toBe(400);
   });
 
@@ -192,8 +192,82 @@ describe('Service requests (e2e)', () => {
     const { body } = await http().post(`${P}/service-requests`).set(auth(alice)).send(booking());
     expect((await http().post(`${P}/service-requests/${body.id}/cancel`).set(auth(alice))).body.status).toBe('CANCELLED');
     const second = (await http().post(`${P}/service-requests`).set(auth(alice)).send(booking())).body;
-    await http().post(`${P}/service-requests/${second.id}/receipt`).set(auth(alice)).send({ receiptUrl: RECEIPT });
+    await http().post(`${P}/service-requests/${second.id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) });
     await http().patch(`${P}/admin/service-requests/${second.id}/confirm-payment`).set(auth(admin));
     expect((await http().post(`${P}/service-requests/${second.id}/cancel`).set(auth(alice))).status).toBe(400);
+  });
+
+  describe('money left behind by a cancellation (finance review)', () => {
+    const reviewOf = (id: string) =>
+      prisma.financialDisposition.findUnique({ where: { entityType_entityId: { entityType: 'ServiceRequest', entityId: id } } });
+
+    it('nothing paid, nothing submitted: no review', async () => {
+      const { body } = await http().post(`${P}/service-requests`).set(auth(alice)).send(booking());
+      await http().post(`${P}/service-requests/${body.id}/cancel`).set(auth(alice)).expect(201);
+      expect(await reviewOf(body.id)).toBeNull();
+    });
+
+    it('a customer cancelling over an unreviewed fee receipt opens a review', async () => {
+      const { body } = await http().post(`${P}/service-requests`).set(auth(alice)).send(booking());
+      await http().post(`${P}/service-requests/${body.id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) }).expect(201);
+      await http().post(`${P}/service-requests/${body.id}/cancel`).set(auth(alice)).expect(201);
+      expect(await reviewOf(body.id)).toMatchObject({ status: 'AWAITING_REVIEW', pendingReceipts: 1, openedById: alice.id });
+    });
+
+    it('an admin cancelling after the fee was confirmed records the held fee, the actor and the reason', async () => {
+      const { body } = await http().post(`${P}/service-requests`).set(auth(alice)).send(booking());
+      await http().post(`${P}/service-requests/${body.id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) });
+      await http().patch(`${P}/admin/service-requests/${body.id}/confirm-payment`).set(auth(admin)).expect(200);
+      await http().patch(`${P}/admin/service-requests/${body.id}/cancel`).set(auth(admin)).send({ reason: 'لا يوجد فني متاح' }).expect(200);
+      const review = await reviewOf(body.id);
+      expect(review).toMatchObject({ status: 'AWAITING_REVIEW', pendingReceipts: 0, openedById: admin.id });
+      expect(review!.openedReason).toContain('لا يوجد فني متاح');
+      const fee = Number((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: body.id } })).inspectionFee);
+      expect(Number(review!.heldAmount)).toBe(fee);
+      // No refund rule exists, so nothing is refunded automatically; finance
+      // decides. With no pending receipt, the refund is capped at what was held.
+      await http()
+        .patch(`${P}/admin/financial-dispositions/${review!.id}/decide`)
+        .set(auth(admin))
+        .send({ decision: 'REFUND_DUE', refundAmount: fee + 1, note: 'too much' })
+        .expect(400);
+      const retained = await http()
+        .patch(`${P}/admin/financial-dispositions/${review!.id}/decide`)
+        .set(auth(admin))
+        .send({ decision: 'RETAINED', note: 'المعاينة اتعملت قبل الإلغاء' })
+        .expect(200);
+      expect(retained.body.status).toBe('RETAINED');
+      // Retained cases have nothing to complete.
+      await http().patch(`${P}/admin/financial-dispositions/${review!.id}/complete`).set(auth(admin)).send({ reference: 'X1' }).expect(400);
+    });
+  });
+
+  it('a quote revised while the customer was looking cannot be accepted on the old figures', async () => {
+    const { body } = await http().post(`${P}/service-requests`).set(auth(alice)).send(booking());
+    const id = body.id;
+    await http().post(`${P}/service-requests/${id}/receipt`).set(auth(alice)).send({ receiptUrl: await uploadReceipt(app, alice) });
+    await http().patch(`${P}/admin/service-requests/${id}/confirm-payment`).set(auth(admin));
+    await http()
+      .patch(`${P}/admin/service-requests/${id}/schedule`)
+      .set(auth(admin))
+      .send({ scheduledAt: new Date(Date.now() + 86400000).toISOString(), engineerName: 'م. كريم' });
+    await http().patch(`${P}/admin/service-requests/${id}/report`).set(auth(admin)).send({ findings: 'محتاج تغيير كابلات الأسانسير بالكامل.' });
+    const publish = (unitPrice: number) =>
+      http()
+        .put(`${P}/admin/service-requests/${id}/quote`)
+        .set(auth(admin))
+        .send({ validUntil: new Date(Date.now() + 7 * 86400000).toISOString(), lines: [{ description: 'كابلات', quantity: 1, unitPrice }] })
+        .expect(200);
+    await publish(5000);
+    const seen = (await http().get(`${P}/service-requests/${id}`).set(auth(alice)).expect(200)).body.quote;
+    expect(seen.revision).toBe(1);
+    await publish(9000); // revised while revision 1 is on the customer's screen
+
+    const stale = await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice)).send({ revision: seen.revision }).expect(409);
+    expect(stale.body.code).toBe('QUOTE_CHANGED');
+    expect((await prisma.serviceRequest.findUniqueOrThrow({ where: { id } })).status).toBe('QUOTED');
+    // Seeing the new terms and accepting them explicitly works.
+    await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice)).send({ revision: 2 }).expect(201);
+    await http().post(`${P}/service-requests/${id}/quote/accept`).set(auth(alice)).send({}).expect(400);
   });
 });

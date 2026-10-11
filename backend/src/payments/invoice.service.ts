@@ -383,7 +383,11 @@ export class InvoiceService {
       // adminMargin). Only an ADMIN may see them; every other caller —
       // customer or trader — gets the invoice with both stripped.
       if (!isAdmin) {
-        return stripInternalCostFields(stripSupplierIdentity(invoice));
+        const stripped = stripInternalCostFields(stripSupplierIdentity(invoice));
+        // A supplier sees the customer's name and phone on a shipping invoice
+        // (delivery needs them) but never the email, as on every other
+        // supplier view.
+        return isOwner ? stripped : withoutCustomerEmail(stripped);
       }
     }
 
@@ -471,7 +475,7 @@ export class InvoiceService {
   /**
    * Generate the branded HTML for a customer invoice.
    */
-  async generateInvoiceHTML(invoiceId: string): Promise<string> {
+  async generateInvoiceHTML(invoiceId: string, opts: { forSupplier?: boolean } = {}): Promise<string> {
     const invoice = await this.getInvoice(invoiceId);
     const company = await this.settingsService.getCompanyInfo();
 
@@ -489,7 +493,9 @@ export class InvoiceService {
 
     const customerName =
       invoice.clientName || customer?.name || "غير متاح";
-    const customerEmail = customer?.email || "—";
+    // Suppliers never see the customer's email (name and phone stay: the
+    // shipping invoice travels with the delivery).
+    const customerEmail = opts.forSupplier ? "—" : customer?.email || "—";
     const customerPhone =
       invoice.clientPhone || customer?.phone || "—";
 
@@ -603,8 +609,8 @@ export class InvoiceService {
   /**
    * Render a customer invoice as a real PDF buffer.
    */
-  async generateInvoicePDF(invoiceId: string): Promise<Buffer> {
-    const html = await this.generateInvoiceHTML(invoiceId);
+  async generateInvoicePDF(invoiceId: string, opts: { forSupplier?: boolean } = {}): Promise<Buffer> {
+    const html = await this.generateInvoiceHTML(invoiceId, opts);
     return htmlToPdf(html);
   }
 
@@ -667,9 +673,19 @@ export class InvoiceService {
       where,
       include: {
         order: { select: { orderNumber: true, total: true } },
-        user: { select: { name: true, email: true } },
+        // Traders get the customer's name only; email is not a supplier field.
+        user: { select: userRole === "TRADER" ? { name: true } : { name: true, email: true } },
       },
       orderBy: { createdAt: "desc" },
     });
   }
+}
+
+/** The invoice as a supplier may see it: no customer email at any depth. */
+function withoutCustomerEmail<T>(invoice: T): T {
+  const strip = (u: any) => (u && typeof u === "object" ? (({ email: _e, ...rest }) => rest)(u) : u);
+  const inv: any = { ...(invoice as any) };
+  if (inv.user) inv.user = strip(inv.user);
+  if (inv.order?.user) inv.order = { ...inv.order, user: strip(inv.order.user) };
+  return inv;
 }

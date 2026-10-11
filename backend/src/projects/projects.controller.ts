@@ -15,6 +15,7 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { CreateBomItemDto, UpdateBomItemDto } from './dto/bom-item.dto';
 import { RejectQuoteDto } from './dto/reject-quote.dto';
+import { AcceptProjectQuoteDto } from './dto/accept-quote.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -74,8 +75,8 @@ export class ProjectsController {
 
   @Post(':id/quote/accept')
   @ApiOperation({ summary: 'Accept the Montra quotation' })
-  acceptQuote(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.projectsService.acceptOffer(id, user.id);
+  acceptQuote(@Param('id') id: string, @CurrentUser() user: any, @Body() dto: AcceptProjectQuoteDto) {
+    return this.projectsService.acceptOffer(id, user.id, dto.quoteId);
   }
 
   @Post(':id/quote/reject')
@@ -184,8 +185,8 @@ export class ProjectsController {
     summary:
       'Accept the Montra quotation and create the order (legacy path; any body offerId is ignored — which supplier fulfils it is admin-decided, see :id/quote/accept)',
   })
-  acceptOffer(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.projectsService.acceptOffer(id, user.id);
+  acceptOffer(@Param('id') id: string, @CurrentUser() user: any, @Body() dto: AcceptProjectQuoteDto) {
+    return this.projectsService.acceptOffer(id, user.id, dto.quoteId);
   }
 }
 

@@ -4,6 +4,7 @@ import {
   TRADER_SUB_ORDER_INCLUDE,
   toTraderSubOrderView,
 } from "../sub-orders/supplier-view.util";
+import { toSupplierAddress } from "../common/supplier-address.util";
 
 /**
  * Orders as a supplier may see them: only orders where they own a sub-order,
@@ -43,7 +44,7 @@ export async function loadTraderOrders(
       paymentMethod: rest.paymentMethod,
       depositStatus: rest.depositStatus,
       notes: rest.notes,
-      shippingAddress: rest.shippingAddress,
+      shippingAddress: toSupplierAddress(rest.shippingAddress, { phone: true }),
       user: rest.user ? { name: rest.user.name, phone: rest.user.phone } : null,
       subOrders: subOrders.map((so: any) => {
         const { order: _o, ...view } = toTraderSubOrderView({ ...so, order });

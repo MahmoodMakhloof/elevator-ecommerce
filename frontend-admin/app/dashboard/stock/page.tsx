@@ -44,6 +44,7 @@ import {
   StatCard,
   StatusBadge,
 } from "@/components/admin";
+import { toCsv } from "@/lib/format/csv";
 
 const ALL = "all";
 type StatusFilter = typeof ALL | StockStatus;
@@ -145,9 +146,9 @@ export default function StockPage() {
       item.status,
     ]);
 
-    const csvContent = [headers, ...rows]
-      .map((row: string[]) => row.map((cell: string) => `"${cell}"`).join(","))
-      .join("\n");
+    // Item names come from suppliers: escape so a "=…" name never runs as a
+    // formula when the export is opened in a spreadsheet.
+    const csvContent = toCsv([headers, ...rows]);
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");

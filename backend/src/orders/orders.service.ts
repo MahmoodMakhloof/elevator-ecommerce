@@ -11,6 +11,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import {
   CreateOrderDto,
   COD_CLOSED_MESSAGE,
+  CHECKOUT_KEY_PATTERN,
   BANK_TRANSFER_AMOUNT_MESSAGE,
   DEPOSIT_CLOSED_MESSAGE,
   MAX_ORDER_LINES,
@@ -38,14 +39,15 @@ import { SectionsService } from "../sections/sections.service";
 import { InvoiceService } from "../payments/invoice.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { loadTraderOrders } from "./trader-order-view.util";
-import { RECEIPT_UPLOAD_URL } from "./dto/submit-payment-receipt.dto";
-import { Decimal, DecimalLike, round2, sum, toDecimal } from "../common/money.util";
+import { Decimal, DecimalLike, eq, round2, sum, toDecimal, toNumber } from "../common/money.util";
+import { checkoutRequestFingerprint } from "./checkout-fingerprint.util";
 import { WalletService } from "../wallet/wallet.service";
 import {
   StockShortfall,
   insufficientStockException,
 } from "./stock-error.util";
 import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
+import { UploadedAssetService } from "../upload/uploaded-asset.service";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -84,7 +86,8 @@ export class OrdersService {
     private sectionsService: SectionsService,
     private invoiceService: InvoiceService,
     private loyaltyService: LoyaltyService,
-    private walletService: WalletService
+    private walletService: WalletService,
+    private uploadedAssets: UploadedAssetService
   ) {}
 
   /**
@@ -109,7 +112,17 @@ export class OrdersService {
     }
   }
 
-  async create(userId: string, dto: CreateOrderDto) {
+  async create(userId: string, dto: CreateOrderDto, headerKey?: string) {
+    const checkoutKey = this.resolveCheckoutKey(dto.idempotencyKey, headerKey);
+    const checkoutFingerprint = checkoutKey ? checkoutRequestFingerprint(dto) : null;
+    if (checkoutKey) {
+      const placed = await this.prisma.order.findUnique({
+        where: { userId_checkoutKey: { userId, checkoutKey } },
+        select: { id: true },
+      });
+      if (placed) return this.replayCheckout(userId, checkoutKey, checkoutFingerprint!);
+    }
+
     // Fake-order protection: a customer auto-blocked for repeated customer-fault
     // delivery failures (no-show / refusal) cannot place new orders. Checked up
     // front so no pricing, planning or supplier work is wasted on the attempt.
@@ -193,6 +206,27 @@ export class OrdersService {
 
     if (shortfalls.length > 0) {
       throw insufficientStockException(shortfalls);
+    }
+
+    // The customer agreed to the prices on their screen. If a line's price
+    // moved since (a supplier repriced between the cart check and this
+    // request), refuse and show the new figures rather than charge them.
+    const priceChanges = itemBasedOrders
+      .filter((line) => line.expectedPrice !== undefined && line.expectedPrice !== null)
+      .map((line) => ({
+        itemId: line.itemId,
+        name: itemNames.get(line.itemId) ?? line.itemId,
+        expectedPrice: line.expectedPrice as number,
+        currentPrice: toNumber(round2(toDecimal(pricingByItem.get(line.itemId).finalPrice))),
+      }))
+      .filter((c) => !eq(round2(toDecimal(c.expectedPrice)), round2(toDecimal(c.currentPrice))));
+    if (priceChanges.length > 0) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: "PRICE_CHANGED",
+        message: "سعر بعض المنتجات اتغيّر. راجع الأسعار الجديدة وأكّد الطلب تاني.",
+        items: priceChanges,
+      });
     }
 
     // Plan suppliers only now, with each item's customer price as a ceiling:
@@ -472,9 +506,11 @@ export class OrdersService {
           userId,
           traderId: selectedSupplierId,
           paymentMethod: paymentMethod,
-          shippingAddress: dto.shippingAddress,
-          billingAddress: dto.billingAddress,
+          shippingAddress: dto.shippingAddress as unknown as Prisma.InputJsonValue,
+          billingAddress: (dto.billingAddress ?? undefined) as unknown as Prisma.InputJsonValue | undefined,
           notes: dto.notes,
+          checkoutKey,
+          checkoutFingerprint,
           shippingCost: 0,
           destinationSectionId,
           status: initialOrderStatus,
@@ -556,6 +592,13 @@ export class OrdersService {
         // Retry on order-number unique constraint collisions.
         if (err.code === "P2002" && err.meta?.target?.includes("orderNumber")) {
           continue;
+        }
+        // The same checkout raced itself (double submit, client retry while
+        // the first request was still running). The first one's transaction
+        // committed the order and its reservations; this one's rolled back
+        // entirely, so answer with the order already placed.
+        if (checkoutKey && err.code === "P2002" && String(err.meta?.target ?? "").includes("checkoutKey")) {
+          return this.replayCheckout(userId, checkoutKey, checkoutFingerprint!);
         }
         // ...and on a lost deadlock/write-conflict race (P2034). Sorted lock
         // ordering above should prevent these, but MySQL can still pick this
@@ -667,6 +710,70 @@ export class OrdersService {
       companyAccount: depositRequired
         ? await getPlatformBankDetails(this.prisma)
         : null,
+    };
+  }
+
+  private resolveCheckoutKey(bodyKey?: string, headerKey?: string): string | null {
+    if (bodyKey && headerKey && bodyKey !== headerKey) {
+      throw new BadRequestException("idempotencyKey and the Idempotency-Key header disagree");
+    }
+    const key = bodyKey ?? headerKey;
+    if (key === undefined || key === "") return null;
+    if (!CHECKOUT_KEY_PATTERN.test(key)) {
+      throw new BadRequestException("Idempotency-Key must be 16-100 letters, digits, - or _");
+    }
+    return key;
+  }
+
+  /**
+   * Answer a repeated checkout with the order its key already placed. The
+   * same key with a different cart, address or payment choice is a new
+   * operation the client mislabelled: refuse it rather than pretend.
+   */
+  private async replayCheckout(userId: string, checkoutKey: string, fingerprint: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { userId_checkoutKey: { userId, checkoutKey } },
+      include: {
+        user: { select: { id: true, name: true, email: true, phone: true } },
+        orderItems: {
+          include: {
+            item: { include: { category: { select: { id: true, name: true, nameAr: true } } } },
+          },
+        },
+      },
+    });
+    if (!order) throw new NotFoundException("Order not found");
+    if (order.checkoutFingerprint !== fingerprint) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: "IDEMPOTENCY_KEY_REUSED",
+        message: "This checkout key was already used for a different order — start the checkout again",
+      });
+    }
+    const depositRequired = order.depositStatus !== DepositStatus.NOT_REQUIRED;
+    const deposit = {
+      depositStatus: order.depositStatus,
+      depositPercent: Number(order.depositPercent ?? 0),
+      depositAmount: toNumber(order.depositAmount ?? 0),
+    };
+    const balanceOnDelivery =
+      deposit.depositPercent >= 1
+        ? 0
+        : Math.max(0, round2(toDecimal(order.total).minus(deposit.depositAmount)).toNumber());
+    return {
+      order: stripInternalCostFields(stripSupplierIdentity(order)),
+      paymentMethod: order.paymentMethod,
+      depositRequired,
+      deposit: depositRequired
+        ? {
+            percent: deposit.depositPercent,
+            amount: deposit.depositAmount,
+            balance: balanceOnDelivery,
+            message: paymentHoldMessageAr(deposit as any, balanceOnDelivery),
+          }
+        : null,
+      companyAccount: depositRequired ? await getPlatformBankDetails(this.prisma) : null,
+      replayed: true,
     };
   }
 
@@ -802,7 +909,6 @@ export class OrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException("Order not found");
     }
-    this.assertOwnReceiptUrl(receiptUrl);
     if (order.status === 'CANCELLED' || order.status === 'DELIVERED') throw new BadRequestException('Cannot change payment for a terminal order');
     if (
       order.depositStatus !== DepositStatus.PENDING &&
@@ -813,16 +919,19 @@ export class OrdersService {
       );
     }
 
+    // Our own upload, by this customer; the stored URL is rebuilt server-side.
+    const { asset, url } = await this.uploadedAssets.resolveReceiptForAttach(userId, receiptUrl);
     const updated = await this.updateHeldPayment({
       where: { id: orderId, depositStatus: order.depositStatus, status: { notIn: ['CANCELLED', 'DELIVERED'] } },
       data: {
         depositStatus: DepositStatus.RECEIPT_SUBMITTED,
-        paymentReceiptUrl: receiptUrl,
+        paymentReceiptUrl: url,
         paymentReceiptRef: reference ?? null,
         paymentReceiptAt: new Date(),
         paymentReceiptRejectedReason: null,
       },
     });
+    await this.uploadedAssets.markAttached(asset.id);
 
     try {
       await this.notificationsService.create({
@@ -856,27 +965,6 @@ export class OrdersService {
       paymentReceiptAt: updated.paymentReceiptAt,
       paymentReceiptRef: updated.paymentReceiptRef,
     };
-  }
-
-  /**
-   * The DTO pins the receipt URL to the private receipts path; an absolute URL
-   * must also point at this API (BACKEND_URL), never an attacker-chosen host.
-   */
-  private assertOwnReceiptUrl(receiptUrl: string) {
-    if (!RECEIPT_UPLOAD_URL.test(receiptUrl)) {
-      throw new BadRequestException("Receipt must be an image uploaded through /upload/receipt");
-    }
-    if (!/^https?:\/\//i.test(receiptUrl)) return;
-    const backendUrl = process.env.BACKEND_URL;
-    if (!backendUrl) return;
-    try {
-      if (new URL(receiptUrl).origin !== new URL(backendUrl).origin) {
-        throw new BadRequestException("Receipt must be an image uploaded through /upload/receipt");
-      }
-    } catch (err) {
-      if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException("Receipt must be an image uploaded through /upload/receipt");
-    }
   }
 
   /**
@@ -2013,6 +2101,21 @@ export class OrdersService {
     let cancelledSubOrders: Array<{ id: string; traderId: string | null; previousStatus: string }> = [];
     let refundedDeposit = 0;
     await this.prisma.$transaction(async (tx) => {
+      // Re-read under the order row lock. The checks above used a snapshot:
+      // an admin confirming the deposit (or another status change) could
+      // commit in between, and the refund decision below must see the
+      // deposit as it is now — a confirm that landed first used to be
+      // cancelled with no refund, its transfer stranded.
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id} FOR UPDATE`;
+      const fresh = await tx.order.findUnique({
+        where: { id },
+        select: { status: true, depositStatus: true, depositAmount: true },
+      });
+      if (!fresh) throw new NotFoundException("Order not found");
+      if (fresh.status !== oldStatus) {
+        throw new ConflictException("The order changed meanwhile — reload it and try again");
+      }
+
       // Give back money the platform is actually holding. Only a CONFIRMED
       // deposit has funds in hand — PENDING/RECEIPT_SUBMITTED were never
       // verified, WAIVED and NOT_REQUIRED never existed. Cancelling used to
@@ -2021,9 +2124,9 @@ export class OrdersService {
       const depositData: Record<string, unknown> = {};
       if (
         releasingReservation &&
-        order.depositStatus === DepositStatus.CONFIRMED
+        fresh.depositStatus === DepositStatus.CONFIRMED
       ) {
-        const amount = round2(toDecimal(order.depositAmount ?? 0)).toNumber();
+        const amount = round2(toDecimal(fresh.depositAmount ?? 0)).toNumber();
         if (amount > 0) {
           const wallet = await tx.customerWallet.upsert({
             where: { userId: order.userId },

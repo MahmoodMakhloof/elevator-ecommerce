@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { ServiceRequestStatus as S } from '@prisma/client';
+import { Prisma, ServiceRequestStatus as S } from '@prisma/client';
 
 export type ServiceAction =
   | 'SUBMIT_RECEIPT'
@@ -63,4 +63,26 @@ export function nextStatus(action: ServiceAction, from: S): S {
     throw new BadRequestException(`Cannot ${action} a service request that is ${from}`);
   }
   return TARGET[action];
+}
+
+/** Statuses reached only after finance confirmed the inspection fee. */
+const FEE_CONFIRMED: S[] = [S.PAID, S.SCHEDULED, S.INSPECTED, S.QUOTED, S.ACCEPTED, S.IN_PROGRESS];
+
+/**
+ * The money a cancellation leaves behind: confirmed amounts the platform holds
+ * (the inspection fee once confirmed, the job deposit once confirmed) and
+ * receipts still waiting for review.
+ */
+export function serviceMoneyAtCancel(req: {
+  status: S;
+  inspectionFee: Prisma.Decimal | number;
+  depositStatus?: string | null;
+  depositAmount?: Prisma.Decimal | number | null;
+}) {
+  let held = new Prisma.Decimal(0);
+  if (FEE_CONFIRMED.includes(req.status)) held = held.plus(req.inspectionFee ?? 0);
+  if (req.depositStatus === 'CONFIRMED') held = held.plus(req.depositAmount ?? 0);
+  const pendingReceipts =
+    (req.status === S.RECEIPT_SUBMITTED ? 1 : 0) + (req.depositStatus === 'RECEIPT_SUBMITTED' ? 1 : 0);
+  return { heldAmount: held, pendingReceipts };
 }

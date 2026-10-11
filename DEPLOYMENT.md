@@ -66,39 +66,122 @@ cd frontend-admin && npm install && npm run dev
 
 ## 🔄 CI/CD Pipeline
 
+> This section describes `.github/workflows/{ci,deploy,rollback}.yml` and
+> `scripts/deploy/` as they are now. Older text further down (`/srv/...`
+> paths, `docker-compose.prod.yml`) predates them.
+
 ### Branch Strategy
 
-- **`develop`** → Deploys to **TEST** environment automatically
-- **`main`** → Deploys to **PROD** environment automatically
+| Branch    | GitHub Environment | VPS checkout                       | Compose file                 |
+| --------- | ------------------ | ---------------------------------- | ---------------------------- |
+| `master`  | `production`       | `/var/www/elevator-ecommerce`      | `docker-compose.yml`         |
+| `test`    | `test`             | `/var/www/elevator-ecommerce-test` | `docker-compose.staging.yml` |
+| `develop` | `test`             | `/var/www/elevator-ecommerce-test` | `docker-compose.staging.yml` |
+
+Never rename the VPS directories: the production compose project name (and
+with it the `mysql_data` volume) derives from the directory name.
 
 ### Pipeline Flow
 
 ```
-Push to develop/main
+push to master/test/develop
     ↓
-GitHub Actions triggers
+CI (ci.yml): backend build + unit + e2e, migrations-from-zero + drift check,
+             deploy-script tests, frontend builds + tests
+    ↓  completes
+Build and Deploy (deploy.yml), job "gate"  (scripts/deploy/gate.sh)
+    - CI conclusion must be "success" for this exact SHA
+      (failure / cancelled / timed out / still running => no deploy)
+    - must be a push from this repo (never a PR or fork run)
+    - the SHA must still be the head of its branch (else superseded => skip)
     ↓
-Build 5 Docker images (backend + 4 frontends)
-    ↓
-Push to GitHub Container Registry (ghcr.io)
-    ↓
-SSH into VPS
-    ↓
-Pull new images
-    ↓
-Zero-downtime restart
-    ↓
-Run health checks
-    ↓
-Auto-rollback on failure
+job "deploy"  (concurrency group deploy-<environment>, never cancelled mid-way)
+    - check out exactly that SHA
+    - read the deployed release manifest from the VPS; build only the images
+      whose directory changed since the DEPLOYED sha (not since the previous
+      push); reuse the deployed digests for the rest
+    - push <prod|test>-<full sha> tags (+ :prod/:test aliases for manual use)
+    - re-check the SHA is still the branch head
+    - on the VPS (scripts/deploy/deploy-release.sh):
+        git checkout --detach <sha>
+        pull all four images BY DIGEST          (old containers still serving)
+        prisma migrate deploy in a one-off container of the NEW backend image
+                                                (old containers still serving)
+        write .release/ manifest, docker compose up -d
+        idempotent data tasks, nginx -t + reload (production only)
+        wait for /api/v1/health/readiness (DB mandatory) + every frontend
+    - public HTTP check of client / trader / admin / API
 ```
 
-### Image Tags
+Manual **Run workflow** on *Build and Deploy* redeploys the head of the
+selected branch, and only after the API confirms CI succeeded for that SHA
+(`rebuild_all` forces fresh images). Note that a `workflow_run`-triggered
+workflow always runs the **default branch's** copy of `deploy.yml`; changes
+to it reach test/develop deploys only once merged to `master`.
 
-Each deployment creates two tags:
+A newer commit supersedes an older one: if `master` moves on while an older
+commit's CI is still running, that older commit is never deployed — even if
+the newer commit's CI then fails. Fix forward (or re-run CI) in that case.
 
-- `test` or `prod` (latest for that environment)
-- `test-abc1234` or `prod-abc1234` (git SHA for rollback)
+### Images and releases
+
+- Every image is deployed **by digest** (`ghcr.io/mahmoodmakhloof/elevator-backend@sha256:…`)
+  via `BACKEND_IMAGE` / `CLIENT_IMAGE` / `TRADER_IMAGE` / `ADMIN_IMAGE`; the
+  compose files fall back to `:$TAG` only for manual use.
+- A **release** = git SHA + the four digests. The VPS keeps
+  `.release/current.env` and `.release/history/<release-id>.env` (last 30).
+  Each manifest records `PREVIOUS_RELEASE_ID`, which rollback steps back to.
+  `.release/` is git-ignored and survives checkouts.
+- Unchanged services resolve to the digest in the current manifest, so a
+  release never mixes an image from one commit with config from another.
+
+### Health endpoints
+
+| Path                                    | Meaning                                                                                             | Who                                   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `GET /api/v1/health`                    | liveness only (process up), no I/O; used by the container healthcheck                              | public                                |
+| `GET /api/v1/health/readiness`          | `ok` / `degraded` (200) or `unavailable` (**503**); body is the status word only                    | internal (nginx allows private IPs)  |
+| `GET /api/v1/health/readiness/details`  | per-check state: database (`SELECT 1`, 2 s bound, mandatory), redis (ping, optional unless `READINESS_REDIS_REQUIRED=true`), email (SMTP configured), cabinCatalog (active standard option groups) | admin JWT |
+
+Results are cached for 5 s. The deploy waits for `ok` or `degraded`; a
+degraded result (e.g. the cabin catalog seed failed) is surfaced as a
+workflow warning.
+
+### Migrations (expand / contract)
+
+Migrations run **before** any container is replaced, with the new backend
+image, while the previous release keeps serving. Therefore every migration
+must be compatible with the release that is still running (and with the one
+rollback would restore):
+
+1. **Expand** (this deploy): add tables/columns as nullable or with
+   defaults, add indexes, backfill. Never drop, rename or narrow a column the
+   running code uses.
+2. Ship the code that uses the new shape.
+3. **Contract** (a later deploy, once no deployed or rollback-target release
+   needs the old shape): drop the old columns/tables.
+
+If `prisma migrate deploy` fails the deploy stops with
+`MIGRATION FAILED`, the old containers keep serving, and the checkout is put
+back. There is **no automatic schema rollback**. MySQL DDL is not
+transactional, so a half-applied migration must be repaired by hand, then:
+
+```bash
+cd /var/www/elevator-ecommerce          # or ...-test with -f docker-compose.staging.yml
+docker compose run --rm backend npx prisma migrate status
+# after fixing the schema by hand:
+docker compose run --rm backend npx prisma migrate resolve --rolled-back <migration_name>
+#   (or --applied <migration_name> if you completed it by hand)
+```
+
+then re-run the deploy. CI's *Migrations* job proves on every push that the
+history applies from an empty database and matches `schema.prisma` (no drift).
+
+### Required secrets (per GitHub Environment)
+
+`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`; optional `VPS_SSH_PORT` (default 22)
+and `VPS_KNOWN_HOSTS` (output of `ssh-keyscan -t ed25519 <host>`; without it
+the host key is trusted on first use, as the previous setup did).
 
 ---
 
@@ -322,67 +405,61 @@ cd /srv/elevator-prod
 
 ## 🔄 Rollback Strategy
 
-### Automatic Rollback
+There is **no automatic rollback**: a deploy that fails after containers were
+replaced stops red and says so. Roll back deliberately:
 
-If deployment fails health checks, GitHub Actions automatically:
+**GitHub:** Actions → *Rollback* → Run workflow → environment
+(`production` / `test`), optionally a `release_id`. It joins the same
+`deploy-<environment>` concurrency group as deploys, so it never overlaps one.
 
-1. Reverts to previous git commit
-2. Pulls previous Docker images
-3. Restarts services
-
-### Manual Rollback
-
-**Option 1: Via Git SHA Tags**
+**On the VPS:**
 
 ```bash
-# List available image tags
-docker images | grep elevator-backend
+cd /var/www/elevator-ecommerce            # production
+./scripts/rollback.sh production --list   # recorded releases, newest first
+./scripts/rollback.sh production          # back to the previous release
+./scripts/rollback.sh production --to 20261010T120000Z-0123456789ab
 
-# Roll back to specific SHA
-export DOCKER_REGISTRY=ghcr.io
-export DOCKER_USERNAME=mahmoodmakhloof
-
-# Pull specific version
-docker pull ghcr.io/mahmoodmakhloof/elevator-backend:prod-abc1234
-
-# Tag it as current
-docker tag ghcr.io/mahmoodmakhloof/elevator-backend:prod-abc1234 \
-           ghcr.io/mahmoodmakhloof/elevator-backend:prod
-
-# Restart services
-docker compose -f docker-compose.prod.yml up -d
+cd /var/www/elevator-ecommerce-test       # staging
+./scripts/rollback.sh test
 ```
 
-**Option 2: Via Git Commit**
+What `scripts/rollback.sh` does:
+
+1. Refuses unless `.release/current.env` belongs to the given environment
+   (so the production rollback cannot run against the staging stack, or vice
+   versa).
+2. Validates the target manifest and checks that **all four** images exist
+   locally, re-pulling a pruned one by digest if the registry is reachable.
+   If any is still missing it refuses (exit 2) and **nothing is changed** —
+   there is no partial rollback.
+3. Checks out the target release's SHA (its compose files and nginx config),
+   then `docker compose -f <that env's file> up -d` with the target digests.
+   Volumes and the compose project name are untouched.
+4. Production only: `nginx -t` then reload. Staging has no nginx and never
+   touches production's.
+5. Waits for backend readiness and every frontend from inside the containers
+   (staging publishes no host ports).
+
+**Limitations**
+
+- The database is **not** rolled back. The target release must tolerate the
+  current schema — which holds when migrations follow expand/contract (see
+  above). Rolling back across a contract (destructive) migration requires
+  restoring a database backup first.
+- `.env` on the VPS is not versioned and is not restored.
+- Releases deployed before this mechanism existed have no manifest; to go
+  back to one of those, check out its commit and run
+  `TAG=<tag> docker compose pull && docker compose up -d` by hand.
+- Images are never pruned automatically; if a target image was pruned *and*
+  GHCR is unreachable, the rollback refuses.
+
+### Database restore (last resort)
 
 ```bash
-ssh user@your-vps
-cd /srv/elevator-prod
-
-# Find previous working commit
-git log --oneline -n 10
-
-# Reset to that commit
-git reset --hard abc1234
-
-# Pull images from that version
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-```
-
-**Option 3: Database Rollback**
-
-```bash
-# Restore from backup (created automatically during prod deployment)
-ssh user@your-vps
-cd /srv/elevator-prod
-
-# List backups
-ls -lh /tmp/backup-*.sql
-
-# Restore specific backup
-docker compose -f docker-compose.prod.yml exec -T mysql \
-  mysql -u root -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < /tmp/backup-20231216-143000.sql
+cd /var/www/elevator-ecommerce
+docker compose exec -T mysql \
+  mysql -u root -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < /path/to/backup.sql
 ```
 
 ---

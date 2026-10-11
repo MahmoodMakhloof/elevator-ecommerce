@@ -38,7 +38,7 @@ describe('Order fulfillment control (e2e)', () => {
   });
 
   const http = () => request(app.getHttpServer());
-  const shippingAddress = { street: '1 Test St', city: 'Cairo', governorate: 'Cairo' };
+  const shippingAddress = { name: 'Buyer', phone: '01000000000', street: '1 Test St', city: 'Cairo', governorate: 'Cairo' };
 
   /** Every order is held until its transfer is confirmed; DEPOSIT keeps a balance at the door. */
   const placeHeldOrder = async (customer: TestActor, itemId: string) => {

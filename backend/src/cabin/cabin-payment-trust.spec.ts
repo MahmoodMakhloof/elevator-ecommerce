@@ -4,6 +4,7 @@ import { CabinAssignmentService } from "./cabin-assignment.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CabinMarketPricingService } from "./cabin-market-pricing.service";
 import { CommissionService } from "../commissions/commission.service";
+import { UploadedAssetService } from "../upload/uploaded-asset.service";
 
 /**
  * Who gets to say the customer paid.
@@ -47,10 +48,13 @@ describe("CabinOrdersService payment trust", () => {
         ),
       },
       notification: { create: jest.fn() },
+      $queryRaw: jest.fn(),
     };
+    prisma.$transaction = jest.fn(async (fn: any) => fn(prisma));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: UploadedAssetService, useValue: { resolveReceiptForAttach: jest.fn(async (_u: string, url: string) => ({ asset: { id: 'asset-1' }, url })), markAttached: jest.fn(), claimExclusive: jest.fn() } },
         CabinOrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: CabinMarketPricingService, useValue: {} },

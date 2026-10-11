@@ -89,7 +89,7 @@ export class MaintenanceAdminController {
   }
 
   @Patch(':id/cancel')
-  cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
-    return this.admin.cancel(id, dto.reason);
+  cancel(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
+    return this.admin.cancel(id, dto.reason, user.id);
   }
 }

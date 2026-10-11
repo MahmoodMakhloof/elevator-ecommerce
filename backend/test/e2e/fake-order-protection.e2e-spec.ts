@@ -91,7 +91,7 @@ describe('Fake-order protection (e2e)', () => {
   ) =>
     postOrder(app, customer, [{ itemId, quantity }], {
       bankTransferAmount,
-      shippingAddress: { street: 'X', city: 'Cairo', governorate: 'Cairo' },
+      shippingAddress: { name: 'Buyer', phone: '01000000000', street: 'X', city: 'Cairo', governorate: 'Cairo' },
     });
 
   // ── Every order is prepaid by transfer ──────────────────────────────────
@@ -106,7 +106,7 @@ describe('Fake-order protection (e2e)', () => {
         items: [{ itemId: item.id, quantity: 1 }],
         paymentMethod: 'CASH_ON_DELIVERY',
         bankTransferAmount: 'FULL',
-        shippingAddress: { street: 'X', city: 'Cairo', governorate: 'Cairo' },
+        shippingAddress: { name: 'Buyer', phone: '01000000000', street: 'X', city: 'Cairo', governorate: 'Cairo' },
       });
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام مش متاح');

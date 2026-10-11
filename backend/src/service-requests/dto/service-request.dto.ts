@@ -78,6 +78,15 @@ export class ServiceReceiptDto extends SubmitPaymentReceiptDto {
   declare receiptUrl: string;
 }
 
+/**
+ * The quote revision the customer is looking at. The admin can revise a
+ * quote while it is open; accepting checks this against the current revision
+ * so the customer never agrees to figures they were not shown.
+ */
+export class AcceptQuoteDto {
+  @ApiProperty({ example: 1 }) @Type(() => Number) @IsInt() @Min(1) revision: number;
+}
+
 export class DeclineQuoteDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }

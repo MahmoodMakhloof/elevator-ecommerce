@@ -56,7 +56,9 @@ export class ManualEntryDto {
   @IsString()
   reference?: string;
 
+  // Stored in a unique VARCHAR(191) column; longer used to fail as a 500.
   @IsOptional()
   @IsString()
+  @MaxLength(191)
   idempotencyKey?: string;
 }

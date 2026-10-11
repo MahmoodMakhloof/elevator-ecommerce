@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { assertDisposableDatabaseName } from './test-db-guard';
 
 /**
  * WARNING for suite authors: truncateAll runs in beforeAll (once per suite),
@@ -9,6 +10,9 @@ import { PrismaClient } from '@prisma/client';
 
 /** Truncate every table except _prisma_migrations. Call in beforeAll of each e2e suite. */
 export async function truncateAll(prisma: PrismaClient): Promise<void> {
+  // Ask the server, not the env: the client may have been built with any URL.
+  const [{ db }] = await prisma.$queryRaw<Array<{ db: string | null }>>`SELECT DATABASE() AS db`;
+  assertDisposableDatabaseName(db);
   // Alias guards against MySQL versions returning lowercase column names.
   const tables = await prisma.$queryRaw<Array<{ TABLE_NAME: string }>>`
     SELECT TABLE_NAME AS TABLE_NAME FROM information_schema.TABLES

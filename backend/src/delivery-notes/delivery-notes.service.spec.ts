@@ -286,6 +286,7 @@ describe('DeliveryNotesService', () => {
         projectOrder: { userId: 'customer-1', status: 'PENDING', traderId: 'trader-1' },
       });
       prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-1' });
+      prisma.projectOrder.updateMany = jest.fn().mockResolvedValue({ count: 0 });
       prisma.projectOrder.findUnique.mockResolvedValueOnce({ status: 'CANCELLED' });
 
       await expect(

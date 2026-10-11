@@ -17,7 +17,7 @@ They document and regression-guard the most critical bugs discovered during code
 
 | File | Requirements |
 |------|--------------|
-| `src/audit-tests/integration/wallet-topup-race.integration.spec.ts` | MySQL test DB running (`npm run test:db:up`). Set `RUN_INTEGRATION_TESTS=1` to enable. |
+| `src/audit-tests/integration/wallet-topup-race.integration.spec.ts` | MySQL test DB running (`npm run test:db:up`) with the schema pushed (run the e2e suite once). Set `RUN_INTEGRATION_TESTS=1` (exactly) to enable; `INTEGRATION_DATABASE_URL` must pass `test/helpers/test-db-guard.ts`. Deletes only its own rows. |
 
 ## Running
 

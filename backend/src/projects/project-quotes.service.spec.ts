@@ -191,6 +191,27 @@ describe("ProjectQuotesService.publish", () => {
     ).rejects.toThrow(ConflictException);
     expect(prisma.projectQuote.create).not.toHaveBeenCalled();
   });
+
+  it("re-checks the BOM under the lock: a customer edit after the pre-flight blocks the publish", async () => {
+    prisma.project.findUnique
+      .mockResolvedValueOnce(CONFIRMED_PROJECT) // pre-flight
+      .mockResolvedValueOnce({ bomConfirmedAt: null }); // under the lock
+    await expect(
+      service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
+    ).rejects.toThrow(ConflictException);
+    expect(prisma.projectQuote.create).not.toHaveBeenCalled();
+    expect(prisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("re-checks the offer under the lock: offers superseded after the pre-flight block the publish", async () => {
+    prisma.supplierOffer.findFirst
+      .mockResolvedValueOnce(OFFER) // pre-flight
+      .mockResolvedValueOnce(null); // under the lock
+    await expect(
+      service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
+    ).rejects.toMatchObject({ response: { code: expect.any(String) } });
+    expect(prisma.projectQuote.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("ProjectQuotesService.getActiveQuote", () => {

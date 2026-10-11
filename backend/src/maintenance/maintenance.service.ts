@@ -20,6 +20,7 @@ import {
   planGeneration,
   visitDatesForPeriod,
 } from './maintenance-schedule';
+import { UploadedAssetService } from '../upload/uploaded-asset.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -92,6 +93,7 @@ export class MaintenanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifier: MaintenanceNotifier,
+    private readonly assets: UploadedAssetService,
   ) {}
 
   // ─── Creation ─────────────────────────────────────────────────────────────
@@ -348,17 +350,19 @@ export class MaintenanceService {
     if (inv.status !== 'UNPAID' && inv.status !== 'RECEIPT_SUBMITTED') {
       throw new BadRequestException(`No payment is due on a ${inv.status} invoice`);
     }
+    const { asset, url } = await this.assets.resolveReceiptForAttach(userId, dto.receiptUrl);
     const { count } = await this.prisma.maintenanceInvoice.updateMany({
       where: { id: invoiceId, subscriptionId: id, status: inv.status },
       data: {
         status: 'RECEIPT_SUBMITTED',
-        receiptUrl: dto.receiptUrl,
+        receiptUrl: url,
         receiptReference: dto.reference ?? null,
         receiptAt: new Date(),
         receiptRejectedReason: null,
       },
     });
     if (count !== 1) throw new ConflictException('The invoice changed meanwhile — reload and try again');
+    await this.assets.markAttached(asset.id);
     await this.notifier.toAdmin(sub, 'إيصال فاتورة صيانة للمراجعة', `العميل رفع إيصال فاتورة شهر ${inv.periodIndex} لعقد ${sub.referenceCode}.`);
     return this.getMine(userId, id);
   }

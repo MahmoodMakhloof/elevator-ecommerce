@@ -164,13 +164,21 @@ export class PricingEngineService {
       throw new Error("No supplier listings available for this item");
     }
 
-    // Filter active listings with stock
+    // Candidates are listings that can fulfil a new order now: physical stock
+    // not already reserved by pending orders. A listing whose stock is all
+    // reserved used to stay in: as the cheapest it became the "selected"
+    // supplier, set the commission base and the lead time, and pulled the
+    // customer price down to the floor of a supplier it could not sell for.
+    // Its price is history, not a quote; the fallback below covers an item
+    // with no fulfillable listing at all.
     const availableListings = context.supplierListings.filter(
-      (listing) => listing.stock > 0
+      (listing) => listing.stock - (listing.reservedStock || 0) > 0
     );
 
     if (availableListings.length === 0) {
-      // No stock available - use average of supplier prices as fallback
+      // Nothing fulfillable (no stock, or all of it reserved): a display
+      // price only — the average of supplier prices — with zero stock, so
+      // checkout refuses it. Unchanged policy for out-of-stock items.
       const prices = context.supplierListings.map((l) => toDecimal(l.supplierPrice));
       const avgSupplierPrice = prices
         .reduce((sum, p) => sum.plus(p), new Decimal(0))

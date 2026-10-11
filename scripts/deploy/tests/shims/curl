@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fake `curl` for http-check.sh tests: prints the status code configured for
+# the URL (last argument) in $SHIM_STATE/http_codes ("<url> <code>" lines);
+# 000 means "connection failed" (exit 7, as real curl does).
+set -u
+url="${*: -1}"
+echo "curl $url" >>"${SHIM_LOG:-/dev/null}"
+code="$(awk -v u="$url" '$1 == u { c = $2 } END { print c }' "$SHIM_STATE/http_codes" 2>/dev/null)"
+code="${code:-000}"
+printf '%s' "$code"
+[ "$code" = 000 ] && exit 7
+exit 0

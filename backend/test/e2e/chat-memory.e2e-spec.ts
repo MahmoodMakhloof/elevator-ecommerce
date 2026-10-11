@@ -88,4 +88,23 @@ describe('Chat memory (e2e)', () => {
     expect(JSON.stringify(res.body)).toContain('summary');
     expect(generate).not.toHaveBeenCalled();
   });
+
+  it('applies the JSON turn contract to multipart image turns (caption cap, history shape)', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+    const before = await app.get(PrismaService).chatMessage.count();
+    const oversized = await http()
+      .post(`${P}/chat/image`)
+      .field('text', 'ا'.repeat(2001))
+      .attach('image', png, { filename: 'p.png', contentType: 'image/png' })
+      .expect(400);
+    expect(JSON.stringify(oversized.body)).toContain('text');
+    await http()
+      .post(`${P}/chat/image`)
+      .field('text', 'x')
+      .field('history', '{"role":"user","text":"a"}')
+      .attach('image', png, { filename: 'p.png', contentType: 'image/png' })
+      .expect(400);
+    expect(generate).not.toHaveBeenCalled();
+    expect(await app.get(PrismaService).chatMessage.count()).toBe(before);
+  });
 });

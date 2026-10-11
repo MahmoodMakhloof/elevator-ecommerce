@@ -9,6 +9,8 @@ import { ServiceNotifier } from './service-notifier';
 import { WITH_QUOTE } from './service-requests.service';
 import { MaintenanceService } from '../maintenance/maintenance.service';
 import { AdminListQueryDto, RecordReportDto, ScheduleVisitDto, UpsertQuoteDto } from './dto/service-request.dto';
+import { FinancialDispositionsService } from '../financial-dispositions/financial-dispositions.service';
+import { serviceMoneyAtCancel } from './service-request.state';
 
 const ADMIN_INCLUDE = {
   quote: true,
@@ -32,6 +34,7 @@ export class ServiceRequestsAdminService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsFacadeService,
     private readonly notifier: ServiceNotifier,
+    private readonly dispositions: FinancialDispositionsService,
     private readonly maintenance?: MaintenanceService,
   ) {}
 
@@ -149,7 +152,7 @@ export class ServiceRequestsAdminService {
       await tx.serviceQuote.upsert({
         where: { requestId: id },
         create: { requestId: id, ...fields },
-        update: { ...fields, acceptedAt: null, declinedAt: null, declineReason: null },
+        update: { ...fields, revision: { increment: 1 }, acceptedAt: null, declinedAt: null, declineReason: null },
       });
       return tx.serviceRequest.findUnique({ where: { id }, include: ADMIN_INCLUDE });
     });
@@ -200,12 +203,34 @@ export class ServiceRequestsAdminService {
     return updated;
   }
 
-  async cancel(id: string, reason: string) {
+  async cancel(id: string, reason: string, adminId: string) {
     const req = await this.getOne(id);
     const to = nextStatus('ADMIN_CANCEL', req.status);
-    const updated = await this.guardedUpdate(id, { status: req.status }, { status: to, cancelReason: reason, cancelledAt: new Date() });
-    await this.notifier.toCustomer(req, 'تم إلغاء الطلب', `الطلب ${req.referenceCode} اتلغى: ${reason}.`);
-    return updated;
+    // Cancelling after the inspection fee was confirmed, or with a receipt
+    // still unreviewed, leaves money to account for: the same transaction opens
+    // the finance review (see FinancialDispositionsService) so it cannot be lost.
+    const disposition = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: { id, status: req.status, depositStatus: req.depositStatus },
+        data: { status: to, cancelReason: reason, cancelledAt: new Date() },
+      });
+      if (count !== 1) throw new ConflictException('The request changed meanwhile — reload and try again');
+      return this.dispositions.openIfNeeded(tx, {
+        entityType: 'ServiceRequest',
+        entityId: id,
+        customerId: req.customerId,
+        ...serviceMoneyAtCancel(req),
+        reason: `Cancelled by admin: ${reason}`,
+        openedById: adminId,
+      });
+    });
+    await this.notifier.toCustomer(
+      req,
+      'تم إلغاء الطلب',
+      `الطلب ${req.referenceCode} اتلغى: ${reason}.` +
+        (disposition ? ' فريق الحسابات هيراجع المبلغ المدفوع ويتواصل معاك بخصوصه.' : ''),
+    );
+    return this.prisma.serviceRequest.findUnique({ where: { id }, include: ADMIN_INCLUDE });
   }
 
   private async guardedUpdate(

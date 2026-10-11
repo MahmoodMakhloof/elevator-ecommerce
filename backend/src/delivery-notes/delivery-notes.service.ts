@@ -29,6 +29,7 @@ import {
   toNumber,
   round2,
 } from "../common/money.util";
+import { toSupplierAddress } from "../common/supplier-address.util";
 
 @Injectable()
 export class DeliveryNotesService {
@@ -632,20 +633,26 @@ export class DeliveryNotesService {
           );
         }
       } else if (deliveryNote.projectOrderId) {
-        const projectOrder = await tx.projectOrder.findUnique({
-          where: { id: deliveryNote.projectOrderId },
-          select: { status: true },
+        // Conditional write: a trader cancel (which restores stock) committing
+        // after a plain read here used to be overwritten with DELIVERED, so the
+        // order ended delivered, commissioned and with its stock restored.
+        const { count } = await tx.projectOrder.updateMany({
+          where: {
+            id: deliveryNote.projectOrderId,
+            status: { notIn: [OrderStatus.CANCELLED, OrderStatus.DELIVERED] },
+          },
+          data: { status: OrderStatus.DELIVERED },
         });
-        if (projectOrder?.status === OrderStatus.CANCELLED) {
-          throw new BadRequestException(
-            `Cannot confirm delivery: ProjectOrder is ${projectOrder.status}`
-          );
-        }
-        if (projectOrder?.status !== OrderStatus.DELIVERED) {
-          await tx.projectOrder.update({
+        if (count === 0) {
+          const projectOrder = await tx.projectOrder.findUnique({
             where: { id: deliveryNote.projectOrderId },
-            data: { status: OrderStatus.DELIVERED },
+            select: { status: true },
           });
+          if (projectOrder?.status !== OrderStatus.DELIVERED) {
+            throw new BadRequestException(
+              `Cannot confirm delivery: ProjectOrder is ${projectOrder?.status}`
+            );
+          }
         }
       }
 
@@ -1063,7 +1070,7 @@ export class DeliveryNotesService {
                   paymentMethod: order.paymentMethod,
                   depositStatus: order.depositStatus,
                   notes: order.notes,
-                  shippingAddress: order.shippingAddress,
+                  shippingAddress: toSupplierAddress(order.shippingAddress, { phone: true }),
                   createdAt: order.createdAt,
                   user: order.user ? { name: order.user.name, phone: order.user.phone } : null,
                 }
@@ -1081,7 +1088,7 @@ export class DeliveryNotesService {
             status: note.projectOrder.status,
             userId: note.projectOrder.userId,
             traderId: note.projectOrder.traderId,
-            shippingAddress: note.projectOrder.shippingAddress,
+            shippingAddress: toSupplierAddress(note.projectOrder.shippingAddress, { phone: true }),
             user: note.projectOrder.user
               ? { name: note.projectOrder.user.name, phone: note.projectOrder.user.phone }
               : undefined,

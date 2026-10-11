@@ -137,6 +137,24 @@ export class ProjectQuotesService {
       if (awardedNow > 0) {
         throw new ConflictException("المشروع تم ترسيته بالفعل ولا يمكن تعديل عرض السعر");
       }
+      // The BOM and the offer are re-checked under the lock as well: a
+      // customer edit (revert to draft, BOM unconfirmed, offers superseded)
+      // landing after the pre-flight used to be followed by a PUBLISHED quote
+      // priced for the old BOM on a DRAFT project — acceptable by the customer.
+      const [projectNow, offerNow] = await Promise.all([
+        tx.project.findUnique({ where: { id: projectId }, select: { bomConfirmedAt: true } }),
+        tx.supplierOffer.findFirst({ where: { id: offer.id, projectId, isCurrent: true }, select: { id: true } }),
+      ]);
+      if (!projectNow?.bomConfirmedAt) {
+        throw new ConflictException("قائمة المكونات اتعدّلت ومبقتش مؤكدة — راجعها قبل نشر عرض السعر");
+      }
+      if (!offerNow) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: QUOTE_OFFER_STALE_CODE,
+          message: "العرض ده اتحدّث أثناء النشر — أعد تحميل العروض",
+        });
+      }
 
       await tx.projectQuote.updateMany({
         where: { projectId, status: ProjectQuoteStatus.PUBLISHED },

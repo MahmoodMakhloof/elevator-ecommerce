@@ -255,7 +255,17 @@ function ServiceRequestDetailContent() {
               quote={request.quote}
               interactive
               onAccept={async () => {
-                await apiClient.acceptServiceQuote(request.id);
+                try {
+                  await apiClient.acceptServiceQuote(request.id, request.quote!.revision);
+                } catch (err: any) {
+                  // Revised while it was on screen: show the new figures first.
+                  if (err?.response?.data?.code === "QUOTE_CHANGED") {
+                    await loadRequest();
+                    toast.error(ar ? "عرض السعر اتعدّل — راجع العرض الجديد قبل الموافقة" : "The quote was revised — review the new one before accepting");
+                    return;
+                  }
+                  throw err;
+                }
                 toast.success(ar ? "تمت الموافقة على العرض" : "Quote accepted");
                 await loadRequest();
               }}

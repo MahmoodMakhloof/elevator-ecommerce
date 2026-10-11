@@ -27,6 +27,7 @@ import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util
 import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import { toNumber, toDecimal } from "../common/money.util";
 import { toCustomerSafe } from "../sub-orders/customer-view.util";
+import { toSupplierAddress } from "../common/supplier-address.util";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -348,8 +349,14 @@ export class ReturnsService {
     // Validate return items and map to subOrders
     const orderItemToSubOrderMap = new Map<string, { subOrder: any; traderId: string }>();
 
-    // Build map of orderItem -> subOrder
+    // Build map of orderItem -> subOrder, from shipments that actually reached
+    // the customer. The parent order reads DELIVERED once every *active*
+    // sub-order is delivered, so a cancelled or rejected shipment (never
+    // delivered, its stock already restored) still hangs off a DELIVERED
+    // order: returning its lines refunded money the customer never paid
+    // for that line and restored the supplier's stock a second time.
     for (const subOrder of subOrders) {
+      if (subOrder.status !== "DELIVERED" && subOrder.status !== "CASH_RECEIVED") continue;
       for (const subOrderItem of subOrder.subOrderItems) {
         orderItemToSubOrderMap.set(subOrderItem.orderItemId, {
           subOrder,
@@ -1238,7 +1245,7 @@ export class ReturnsService {
                 createdById: actor.userId!,
               });
               reference = entry.transactionId;
-              audit = {
+              audit = entry.replayed ? null : {
                 userId: freshReturn.userId,
                 actorId: actor.userId!,
                 type: "CREDIT",
@@ -1668,7 +1675,7 @@ export class ReturnsService {
             orderNumber: order.orderNumber,
             status: order.status,
             paymentMethod: order.paymentMethod,
-            shippingAddress: order.shippingAddress,
+            shippingAddress: toSupplierAddress(order.shippingAddress, { phone: false }),
             createdAt: order.createdAt,
             ...(order.user ? { user: { id: order.user.id, name: order.user.name } } : {}),
             orderItems: (order.orderItems || [])

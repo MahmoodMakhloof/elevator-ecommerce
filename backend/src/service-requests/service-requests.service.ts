@@ -15,6 +15,9 @@ import { ServiceCoverageService } from './service-coverage.service';
 import { ServiceNotifier } from './service-notifier';
 import { MaintenanceService } from '../maintenance/maintenance.service';
 import { CreateServiceRequestDto, ServiceReceiptDto } from './dto/service-request.dto';
+import { UploadedAssetService } from '../upload/uploaded-asset.service';
+import { FinancialDispositionsService } from '../financial-dispositions/financial-dispositions.service';
+import { serviceMoneyAtCancel } from './service-request.state';
 
 export const WITH_QUOTE = { quote: true } as const;
 
@@ -25,6 +28,8 @@ export class ServiceRequestsService {
     private readonly settings: SettingsFacadeService,
     private readonly coverage: ServiceCoverageService,
     private readonly notifier: ServiceNotifier,
+    private readonly assets: UploadedAssetService,
+    private readonly dispositions: FinancialDispositionsService,
     private readonly maintenance?: MaintenanceService,
   ) {}
 
@@ -104,18 +109,20 @@ export class ServiceRequestsService {
   async submitReceipt(userId: string, id: string, dto: ServiceReceiptDto) {
     const req = await this.getMine(userId, id);
     const to = nextStatus('SUBMIT_RECEIPT', req.status);
+    const { asset, url } = await this.assets.resolveReceiptForAttach(userId, dto.receiptUrl);
     const updated = await this.guardedUpdate(id, { status: req.status }, {
       status: to,
-      receiptUrl: dto.receiptUrl,
+      receiptUrl: url,
       receiptReference: dto.reference ?? null,
       receiptAt: new Date(),
       receiptRejectedReason: null,
     });
+    await this.assets.markAttached(asset.id);
     await this.notifier.toAdmin(req, 'إيصال رسوم معاينة للمراجعة', `العميل رفع إيصال رسوم المعاينة للطلب ${req.referenceCode}.`);
     return updated;
   }
 
-  async acceptQuote(userId: string, id: string) {
+  async acceptQuote(userId: string, id: string, revision: number) {
     const req = await this.getMine(userId, id);
     nextStatus('ACCEPT_QUOTE', req.status);
     const now = new Date();
@@ -126,6 +133,14 @@ export class ServiceRequestsService {
       // Re-read the quote inside the transaction
       const freshQuote = await tx.serviceQuote.findUnique({ where: { requestId: id } });
       if (!freshQuote) throw new BadRequestException('No quote to accept');
+      if (freshQuote.revision !== revision) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'QUOTE_CHANGED',
+          message: 'عرض السعر اتعدّل. راجع العرض الجديد قبل الموافقة.',
+          revision: freshQuote.revision,
+        });
+      }
       if (freshQuote.validUntil.getTime() < Date.now()) {
         throw new BadRequestException('This quote has expired — ask us for an updated one');
       }
@@ -179,17 +194,19 @@ export class ServiceRequestsService {
     ) {
       throw new BadRequestException(`No deposit is due on a ${req.status} request`);
     }
+    const { asset, url } = await this.assets.resolveReceiptForAttach(userId, dto.receiptUrl);
     const updated = await this.guardedUpdate(
       id,
       { status: ServiceRequestStatus.ACCEPTED, depositStatus: req.depositStatus },
       {
         depositStatus: 'RECEIPT_SUBMITTED',
-        depositReceiptUrl: dto.receiptUrl,
+        depositReceiptUrl: url,
         depositReference: dto.reference ?? null,
         depositReceiptAt: new Date(),
         depositRejectedReason: null,
       },
     );
+    await this.assets.markAttached(asset.id);
     await this.notifier.toAdmin(req, 'إيصال مقدم تنفيذ للمراجعة', `العميل رفع إيصال مقدم التنفيذ للطلب ${req.referenceCode}.`);
     return updated;
   }
@@ -197,11 +214,24 @@ export class ServiceRequestsService {
   async cancel(userId: string, id: string) {
     const req = await this.getMine(userId, id);
     const to = nextStatus('CUSTOMER_CANCEL', req.status);
-    const updated = await this.guardedUpdate(id, { status: req.status }, {
-      status: to,
-      cancelledAt: new Date(),
-      cancelReason: 'ألغاه العميل',
+    // A customer can cancel with a fee receipt still unreviewed: the transfer
+    // may have been made, so finance gets a review instead of a silent cancel.
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: { id, status: req.status },
+        data: { status: to, cancelledAt: new Date(), cancelReason: 'ألغاه العميل' },
+      });
+      if (count !== 1) throw new ConflictException('The request changed meanwhile — reload and try again');
+      await this.dispositions.openIfNeeded(tx, {
+        entityType: 'ServiceRequest',
+        entityId: id,
+        customerId: userId,
+        ...serviceMoneyAtCancel(req),
+        reason: 'Cancelled by the customer',
+        openedById: userId,
+      });
     });
+    const updated = await this.prisma.serviceRequest.findUnique({ where: { id }, include: WITH_QUOTE });
     await this.notifier.toAdmin(req, 'تم إلغاء طلب معاينة', `العميل ألغى الطلب ${req.referenceCode}.`);
     return updated;
   }

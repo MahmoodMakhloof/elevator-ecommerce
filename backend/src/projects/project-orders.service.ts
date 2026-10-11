@@ -1,5 +1,5 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException, Logger, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, ProjectQuoteStatus } from '@prisma/client';
@@ -396,6 +396,18 @@ export class ProjectOrdersService {
     //    - CANCELLED from CONFIRMED/SHIPPED: restore already-decremented stock
     //      (stock += qty).
     const [updatedOrder] = await this.prisma.$transaction(async (tx) => {
+      // Claim the transition from the status validated above. Every stock
+      // movement below is keyed off that status, so a second request (double
+      // submit, retry, or a cancel racing a delivery-failure report) that read
+      // the same status must not run them again: it matches nothing here and
+      // gets a 409 instead of restoring or consuming stock twice.
+      const claimed = await tx.projectOrder.updateMany({
+        where: { id: projectOrderId, status: projectOrder.status, traderId },
+        data: { status: newStatus },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictException('The project order changed meanwhile — reload it and try again');
+      }
       const updatedOrder = await tx.projectOrder.update({
         where: { id: projectOrderId },
         data: updateData,

@@ -5,7 +5,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ServiceRequestsService } from './service-requests.service';
-import { CreateServiceRequestDto, DeclineQuoteDto, ServiceReceiptDto } from './dto/service-request.dto';
+import { AcceptQuoteDto, CreateServiceRequestDto, DeclineQuoteDto, ServiceReceiptDto } from './dto/service-request.dto';
 
 @ApiTags('Service requests')
 @ApiBearerAuth()
@@ -42,8 +42,8 @@ export class ServiceRequestsController {
   }
 
   @Post(':id/quote/accept')
-  accept(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.service.acceptQuote(user.id, id);
+  accept(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AcceptQuoteDto) {
+    return this.service.acceptQuote(user.id, id, dto.revision);
   }
 
   @Post(':id/quote/decline')

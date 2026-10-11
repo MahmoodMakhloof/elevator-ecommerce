@@ -41,6 +41,11 @@ export const CONVERSION_EVENTS = {
   // key event automatically.
   viewItem: "view_item",
   addToCart: "add_to_cart",
+  // An order placed at checkout is not a sale yet: it waits for a bank
+  // transfer an admin has to confirm. order_created marks the checkout;
+  // deposit_received and purchase follow the money (lib/analytics/payment-milestones).
+  orderCreated: "order_created",
+  depositReceived: "deposit_received",
   purchase: "purchase",
   whatsappClick: "whatsapp_click",
   phoneClick: "phone_click",

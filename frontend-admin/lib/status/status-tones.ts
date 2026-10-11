@@ -19,6 +19,7 @@ export const STATUS_TONES: Record<string, Tone> = {
   PENDING_QUOTES: "warning", PENDING_REVIEW: "warning", RECEIPT_SUBMITTED: "warning",
   REQUESTED: "warning", UNDER_REVIEW: "warning", SUBMITTED: "warning", OPEN: "warning",
   UNPAID: "warning", WARNING: "warning", RE_SCHEDULED: "warning", ACCRUED: "warning",
+  AWAITING_REVIEW: "warning", REFUND_DUE: "warning",
   // info — in progress
   PROCESSING: "info", SHIPPED: "info", ASSIGNED: "info", IN_PROGRESS: "info",
   SCHEDULED: "info", INSPECTED: "info", QUOTED: "info", ISSUED: "info", INVOICED: "info",
@@ -31,6 +32,7 @@ export const STATUS_TONES: Record<string, Tone> = {
   CANCELLED: "neutral", CLOSED: "neutral", VOID: "neutral", WAIVED: "neutral",
   REVERSED: "neutral", REFUNDED: "neutral", SUPERSEDED: "neutral", SKIPPED: "neutral",
   NOT_REQUIRED: "neutral", NOT_DUE: "neutral", DRAFT: "neutral", INACTIVE: "neutral",
+  RETAINED: "neutral", NO_FUNDS_RECEIVED: "neutral",
 };
 
 export function getStatusTone(status: string | null | undefined): Tone {

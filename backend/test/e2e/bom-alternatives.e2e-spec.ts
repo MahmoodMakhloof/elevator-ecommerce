@@ -234,7 +234,8 @@ describe('BOM alternatives (e2e)', () => {
         .set(auth(admin))
         .send({ offerId: offers[0].id, customerPrice: Number(offers[0].supplierTotalPrice) * 1.3, deliveryDays: 10 })
         .expect(201);
-      await http().post(`${P}/projects/${projectId}/accept-offer`).set(auth(customer)).expect(201);
+      await http().post(`${P}/projects/${projectId}/accept-offer`).set(auth(customer))
+        .send({ quoteId: await publishedQuoteId(prisma, projectId) }).expect(201);
 
       const after = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
       expect(after.itemId).toBe(turkish10.id);
@@ -396,3 +397,13 @@ describe('BOM alternatives (e2e)', () => {
     expect(after.items.map((i: any) => i.bomCategory).sort()).toEqual(['CABIN_FIXTURES', 'ELECTRICAL', 'SAFETY']);
   });
 });
+
+/** The quotation currently published for a project (what the customer sees), or a nil id. */
+async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
+  const q = await prisma.projectQuote.findFirst({
+    where: { projectId, status: 'PUBLISHED' },
+    orderBy: { publishedAt: 'desc' },
+    select: { id: true },
+  });
+  return q?.id ?? '00000000-0000-0000-0000-000000000000';
+}

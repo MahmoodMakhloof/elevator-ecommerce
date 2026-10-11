@@ -32,6 +32,17 @@ import type {
   CreateServiceRequestInput,
 } from "@/lib/services/types";
 
+/**
+ * Requests used to have no timeout at all (axios default 0 = wait forever), so
+ * a stalled API or proxy left checkout, receipt upload and confirmation
+ * spinners up indefinitely. Uploads (multipart) get longer for slow mobile
+ * links; everything else fails within REQUEST_TIMEOUT_MS and surfaces as a
+ * normal network error the page can retry.
+ */
+const REQUEST_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+
 // Use server-side API_URL for SSR, fallback to client-side NEXT_PUBLIC_API_URL
 const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) ||
@@ -54,6 +65,7 @@ class ApiClient {
 
     this.client = axios.create({
       baseURL: API_URL,
+      timeout: REQUEST_TIMEOUT_MS,
       headers: {
         "Content-Type": "application/json",
         // All three Montra apps share one API host, so they share one cookie
@@ -63,6 +75,12 @@ class ApiClient {
       },
       ...(httpsAgent ? { httpsAgent } : {}),
       withCredentials: true,
+    });
+    this.client.interceptors.request.use((config) => {
+      if (typeof FormData !== "undefined" && config.data instanceof FormData && config.timeout === REQUEST_TIMEOUT_MS) {
+        config.timeout = UPLOAD_TIMEOUT_MS;
+      }
+      return config;
     });
 
     // Response interceptor for error handling
@@ -257,13 +275,15 @@ class ApiClient {
 
   // Order methods
   async createOrder(data: {
-    items: Array<{ itemId: string; quantity: number }>;
+    items: Array<{ itemId: string; quantity: number; expectedPrice?: number }>;
     paymentMethod: "BANK_TRANSFER";
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
     destinationSectionId?: string;
     notes?: string;
     bankTransferAmount: "FULL" | "DEPOSIT";
+    /** Same value on every retry of one checkout attempt (see lib/checkout/checkout-key). */
+    idempotencyKey?: string;
   }) {
     const response = await this.client.post("/orders", data);
     return response.data;
@@ -375,8 +395,9 @@ class ApiClient {
     return response.data;
   }
 
-  async acceptProjectQuote(projectId: string) {
-    const response = await this.client.post(`/projects/${projectId}/quote/accept`);
+  /** quoteId: the quotation on screen; a newer one makes this a 409 QUOTE_CHANGED. */
+  async acceptProjectQuote(projectId: string, quoteId: string) {
+    const response = await this.client.post(`/projects/${projectId}/quote/accept`, { quoteId });
     return response.data;
   }
 
@@ -511,8 +532,9 @@ class ApiClient {
     return response.data;
   }
 
-  async acceptServiceQuote(id: string): Promise<ServiceRequest> {
-    const response = await this.client.post(`/service-requests/${id}/quote/accept`);
+  /** revision: the quote revision on screen; a revised quote makes this a 409 QUOTE_CHANGED. */
+  async acceptServiceQuote(id: string, revision: number): Promise<ServiceRequest> {
+    const response = await this.client.post(`/service-requests/${id}/quote/accept`, { revision });
     return response.data;
   }
 
