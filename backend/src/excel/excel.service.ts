@@ -103,6 +103,21 @@ export function readWorkbookSafely(buffer: Buffer): XLSX.WorkSheet | undefined {
   return sheet;
 }
 
+/**
+ * A spreadsheet number as suppliers type it, in plain ASCII: Arabic-Indic
+ * (٠-٩) and Persian (۰-۹) digits become 0-9, the Arabic decimal mark «٫»
+ * becomes ".", thousands separators (",", «٬», «،») and spaces/direction
+ * marks are dropped. "١٬٢٥٠٫٥" -> "1250.5".
+ */
+export function toLatinNumber(value: unknown): string {
+  return String(value)
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\u066b/g, '.')
+    .replace(/[,\u066c\u060c]/g, '')
+    .replace(/[\s\u200e\u200f\u061c]/g, '');
+}
+
 function isBlank(value: unknown): boolean {
   return value === undefined || value === null || String(value).trim() === '';
 }
@@ -224,11 +239,10 @@ export class ExcelService {
           return {
             item_id: String(row.item_id).trim(),
             item_name: String(row.item_name ?? '').trim(),
-            // "1,250" is how most suppliers type prices; parseFloat would read 1.
-            supplier_price: blankPrice
-              ? NaN
-              : parseFloat(String(row.supplier_price).replace(/,/g, '')),
-            stock: blankStock ? 0 : Number(rawStock),
+            // Suppliers type "1,250" or Arabic digits ("١٢٥٠"); Excel keeps
+            // those as text, so normalise before reading the number.
+            supplier_price: blankPrice ? NaN : parseFloat(toLatinNumber(row.supplier_price)),
+            stock: blankStock ? 0 : Number(toLatinNumber(rawStock)),
             ...(blankPrice ? { price_blank: true as const } : {}),
           };
         });
