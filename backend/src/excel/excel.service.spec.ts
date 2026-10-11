@@ -58,6 +58,26 @@ describe('ExcelService', () => {
     expect(service.parseListingsFromExcel(buf)[0].supplier_price).toBe(1250);
   });
 
+  it('reads Arabic-Indic and Persian digits typed as text', () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.aoa_to_sheet([
+        ['id', 'name', 'price', 'stock'],
+        ['a1', 'x', '١٬٢٥٠٫٥', '١٢'],
+        ['a2', 'y', '۳۰۰', '۰'],
+        ['a3', 'z', '٤٥٠ جنيه', ' ٧ '],
+      ]),
+      'S',
+    );
+    const rows = service.parseListingsFromExcel(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    expect(rows.map((r) => [r.supplier_price, r.stock])).toEqual([
+      [1250.5, 12],
+      [300, 0],
+      [450, 7],
+    ]);
+  });
+
   it('rejects files over 5MB before parsing', () => {
     const big = Buffer.alloc(5 * 1024 * 1024 + 1);
     expect(() => service.parseListingsFromExcel(big)).toThrow(BadRequestException);
