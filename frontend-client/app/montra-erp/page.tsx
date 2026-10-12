@@ -4,7 +4,7 @@ import { MontraErpContent } from "./MontraErpContent";
 const URL = "https://montralift.com/montra-erp";
 const TITLE = "Montra ERP — برنامج إدارة شركات صيانة المصاعد والفنيين | Montra";
 const DESCRIPTION =
-  "برنامج مونترا لإدارة شركات الصيانة: سجّل الأعطال والزيارات الدورية، ابعتها لأقرب فني، تابع على الخريطة، واستلم تقرير بالصور والقطع والتكلفة. تطبيق للفنيين بيشتغل من غير نت. جرّبه ١٤ يوم ببلاش.";
+  "برنامج مونترا لإدارة شركات الصيانة: سجّل الأعطال والزيارات الدورية، وأسندها إلى أقرب فني، وتابعها على الخريطة، واستلم تقريرًا بالصور والقطع والتكلفة. تطبيق للفنيين يعمل دون إنترنت. جرّبه مجانًا لمدة ١٤ يومًا.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     "برنامج صيانة المصاعد",
     "برنامج إدارة الصيانة",
     "برنامج إدارة الفنيين",
-    "تطبيق فنيين صيانة",
+    "تطبيق فنيي الصيانة",
     "عقود صيانة المصاعد",
     "Montra ERP",
     "elevator maintenance software",
@@ -43,7 +43,7 @@ const jsonLd = {
   description: DESCRIPTION,
   inLanguage: ["ar", "en"],
   publisher: { "@type": "Organization", name: "Montra", url: "https://montralift.com" },
-  offers: { "@type": "Offer", price: "1500", priceCurrency: "EGP", description: "يبدأ من 1,500 ج.م شهرياً — تجربة مجانية ١٤ يوم" },
+  offers: { "@type": "Offer", price: "1500", priceCurrency: "EGP", description: "يبدأ من 1,500 ج.م شهريًا، مع تجربة مجانية لمدة ١٤ يومًا" },
 };
 
 export default function MontraErpPage() {
