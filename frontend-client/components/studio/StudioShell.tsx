@@ -214,6 +214,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
           <StudioCanvas
             viewRef={view3d}
             readOnly={readOnly}
+            defer3D={showStart}
             className={cn(
               "order-1 lg:order-none lg:h-auto lg:min-h-0",
               // Nothing follows the canvas in a shared view: let it fill the screen.
