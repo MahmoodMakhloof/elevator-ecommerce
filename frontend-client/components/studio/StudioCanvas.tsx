@@ -62,9 +62,15 @@ export interface StudioCanvasProps {
   viewRef?: Ref<Cabin3DHandle>;
   readOnly?: boolean;
   className?: string;
+  /**
+   * The start screen covers the canvas: hold the 3D view back until it closes.
+   * Creating the WebGL scene blocks the main thread for seconds on devices without
+   * a GPU, which would freeze the start screen right when the visitor reaches for it.
+   */
+  defer3D?: boolean;
 }
 
-export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCanvasProps) {
+export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = false }: StudioCanvasProps) {
   const t = useStudioText();
   const view = useStudioUiStore((s) => s.view);
   const setView = useStudioUiStore((s) => s.setView);
@@ -192,7 +198,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className }: StudioCan
     >
       {/* the active view */}
       <div className="absolute inset-0">
-        {active === "3d" && three}
+        {active === "3d" && !defer3D && three}
         {active === "plan" && plan}
         {active === "front" && drawing(front, "view.front")}
         {active === "side" && drawing(side, "view.side")}
