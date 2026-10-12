@@ -115,11 +115,11 @@ export function MaintenanceContent() {
                 Montra ERP
               </span>
               <h2 className="mt-3 text-xl font-bold md:text-2xl">
-                {L("عندك شركة صيانة؟", "Do you run a maintenance company?")}
+                {L("هل تدير شركة صيانة؟", "Do you run a maintenance company?")}
               </h2>
               <p className="mt-1 max-w-xl text-scrim-foreground/75">
                 {L(
-                  "برنامج مونترا بيوزّع الأعطال على الفنيين، وبينظّم الزيارات الدورية، وبيطلّع تقارير بالصور والتكلفة.",
+                  "يوزّع برنامج مونترا الأعطال على الفنيين، وينظّم الزيارات الدورية، ويُصدر تقارير بالصور والتكلفة.",
                   "Montra's software dispatches faults to your technicians, schedules planned visits and produces reports with photos and costs."
                 )}
               </p>
@@ -128,7 +128,7 @@ export function MaintenanceContent() {
               href="/montra-erp"
               className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-electric px-5 py-2.5 text-sm font-semibold text-electric-foreground shadow-electric transition-colors hover:bg-electric-hover"
             >
-              {L("اعرف أكتر عن Montra ERP", "About Montra ERP")}
+              {L("تعرّف على Montra ERP", "About Montra ERP")}
               <ArrowRight className="size-4 rtl:rotate-180" />
             </Link>
           </div>
