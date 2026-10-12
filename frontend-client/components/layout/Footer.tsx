@@ -44,6 +44,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
     { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
+    { label: locale === "ar" ? "برنامج Montra ERP لشركات الصيانة" : "Montra ERP for maintenance companies", href: "/montra-erp" },
   ];
 
   const companyLinks = [

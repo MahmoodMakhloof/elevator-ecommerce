@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Wrench, BookOpen, ArrowRight } from "lucide-react";
+import { Wrench, BookOpen, ArrowRight, LayoutDashboard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ServiceTypeCard } from "@/components/services/ServiceTypeCard";
 import { EmergencyCallout } from "@/components/services/EmergencyCallout";
@@ -103,6 +103,34 @@ export function MaintenanceContent() {
                 <ArrowRight className="size-4 rtl:rotate-180" />
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* ── FOR MAINTENANCE COMPANIES ──────────────────── */}
+        <section className="mx-auto max-w-6xl">
+          <div className="flex flex-col items-start gap-5 rounded-xl bg-scrim p-6 text-scrim-foreground md:flex-row md:items-center md:justify-between md:p-8">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-electric/15 px-3 py-1 text-xs font-semibold text-scrim-foreground">
+                <LayoutDashboard className="size-3.5" />
+                Montra ERP
+              </span>
+              <h2 className="mt-3 text-xl font-bold md:text-2xl">
+                {L("عندك شركة صيانة؟", "Do you run a maintenance company?")}
+              </h2>
+              <p className="mt-1 max-w-xl text-scrim-foreground/75">
+                {L(
+                  "برنامج مونترا بيوزّع الأعطال على الفنيين، وبينظّم الزيارات الدورية، وبيطلّع تقارير بالصور والتكلفة.",
+                  "Montra's software dispatches faults to your technicians, schedules planned visits and produces reports with photos and costs."
+                )}
+              </p>
+            </div>
+            <Link
+              href="/montra-erp"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-electric px-5 py-2.5 text-sm font-semibold text-electric-foreground shadow-electric transition-colors hover:bg-electric-hover"
+            >
+              {L("اعرف أكتر عن Montra ERP", "About Montra ERP")}
+              <ArrowRight className="size-4 rtl:rotate-180" />
+            </Link>
           </div>
         </section>
 
