@@ -24,6 +24,7 @@ import {
   Wrench,
   X,
   type LucideIcon,
+  LayoutDashboard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraMark } from "@/components/brand/MontraLogo";
@@ -137,6 +138,7 @@ export function MobileDrawer({
       label: L("حاسبة سعر الأسانسير", "Price calculator"),
       icon: Calculator,
     },
+    { href: "/montra-erp", label: L("برنامج Montra ERP", "Montra ERP software"), icon: LayoutDashboard },
   ];
 
   const browse: NavLink[] = [
