@@ -43,7 +43,7 @@ const jsonLd = {
   description: DESCRIPTION,
   inLanguage: ["ar", "en"],
   publisher: { "@type": "Organization", name: "Montra", url: "https://montralift.com" },
-  offers: { "@type": "Offer", price: "1500", priceCurrency: "EGP", description: "يبدأ من 1,500 ج.م شهريًا، مع تجربة مجانية لمدة ١٤ يومًا" },
+  offers: { "@type": "Offer", price: "6000", priceCurrency: "EGP", description: "باقات تبدأ من 6,000 ج.م شهريًا، وعقود مخصصة للمؤسسات، مع تجربة مجانية لمدة ١٤ يومًا" },
 };
 
 export default function MontraErpPage() {
