@@ -27,7 +27,7 @@ const ERP = "https://erp.montralift.com";
 
 /**
  * Montra ERP, the maintenance-company software Montra also sells, presented
- * inside the store. Everything here points to erp.montralift.com (sign-up,
+ * on the Montra platform. Everything here points to erp.montralift.com (sign-up,
  * full details) or to the sales WhatsApp line.
  */
 export function MontraErpContent() {
@@ -179,11 +179,11 @@ export function MontraErpContent() {
         <section className="mx-auto max-w-6xl rounded-2xl border border-border bg-surface p-6 md:p-10">
           <div className="grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-center">
             <div>
-              <h2 className="text-2xl font-bold">{L("البرنامج والمتجر من شركة واحدة", "The software and the store, from one company")}</h2>
+              <h2 className="text-2xl font-bold">{L("جزء من منصة مونترا لتطوير المصاعد", "Part of Montra, the elevator industry platform")}</h2>
               <p className="mt-3 leading-relaxed text-muted-foreground">
                 {L(
-                  "توفّر مونترا قطع غيار المصاعد وخدمات التركيب والصيانة، كما توفّر البرنامج الذي تدير به شركات الصيانة أعمالها. وعندما يحتاج الفني إلى قطعة، يجدها في المتجر.",
-                  "Montra supplies elevator parts and installation and maintenance services, and also the software maintenance companies run their work on. When a technician needs a part, it is in the store.",
+                  "مونترا منصة مصرية لتطوير قطاع المصاعد: تصميم الكبائن، وحساب تكلفة المصعد، وتوريد القطع من المصنّعين والموردين، وتنفيذ مشروعات التركيب وطلبات الصيانة. ونظام Montra ERP يكمل المنصة لشركات الصيانة، فعندما يحتاج الفني إلى قطعة يجدها على مونترا.",
+                  "Montra is an Egyptian platform for developing the elevator industry: cabin design, elevator cost estimates, parts from manufacturers and suppliers, installation projects and maintenance requests. Montra ERP completes the platform for maintenance companies: when a technician needs a part, it is on Montra.",
                 )}
               </p>
               <ul className="mt-5 space-y-2.5">
@@ -214,7 +214,7 @@ export function MontraErpContent() {
                 <ExternalLink className="size-4" />
               </a>
               <Link href="/items" className="text-center text-sm font-medium text-primary underline-offset-4 hover:underline">
-                {L("تصفّح قطع غيار المصاعد في المتجر", "Browse elevator parts in the store")}
+                {L("تصفّح قطع غيار المصاعد على مونترا", "Browse elevator parts on Montra")}
               </Link>
             </div>
           </div>
