@@ -73,8 +73,8 @@ export function MontraErpContent() {
     {
       q: L("كم تبلغ التكلفة؟", "How much does it cost?"),
       a: L(
-        "يبدأ من 1,500 ج.م شهريًا حسب عدد الفنيين، وتتضمن كل الباقات جميع المزايا. تتوفر تجربة مجانية لمدة ١٤ يومًا دون بطاقة دفع.",
-        "From EGP 1,500 a month depending on team size; every plan has every feature. There is a 14-day free trial with no card.",
+        "تتوفر باقات حسب حجم فريقك وعدد فروعك، وتشمل كل الباقات جميع وحدات المنصة، إلى جانب عقود مخصصة للمؤسسات الكبرى. اطلب عرضًا توضيحيًا لنقترح الباقة المناسبة، أو جرّب النظام مجانًا لمدة ١٤ يومًا.",
+        "Plans are sized to your team and branches and every plan includes all platform modules, with tailored agreements for large organisations. Book a demo and we will suggest the right plan, or try it free for 14 days.",
       ),
     },
     {
@@ -115,19 +115,16 @@ export function MontraErpContent() {
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <a
-                href={`${ERP}/${lang}/register`}
+                href={`${ERP}/${lang}/demo`}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-electric px-7 text-base font-semibold text-electric-foreground shadow-electric transition-colors hover:bg-electric-hover"
               >
-                {L("جرّبه مجانًا لمدة ١٤ يومًا", "Try it free for 14 days")}
+                {L("اطلب عرضًا توضيحيًا", "Book a demo")}
               </a>
               <a
-                href={wa}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-success px-7 text-base font-semibold text-success-foreground transition-colors hover:bg-success/90"
+                href={`${ERP}/${lang}/register`}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-scrim-foreground/30 px-7 text-base font-semibold text-scrim-foreground transition-colors hover:bg-scrim-foreground/10"
               >
-                <WhatsAppIcon className="size-5" />
-                {L("اطلب عرضًا توضيحيًا عبر واتساب", "Ask for a demo on WhatsApp")}
+                {L("جرّبه مجانًا لمدة ١٤ يومًا", "Try it free for 14 days")}
               </a>
             </div>
             <a
@@ -189,7 +186,7 @@ export function MontraErpContent() {
               <ul className="mt-5 space-y-2.5">
                 {[
                   L("تجربة مجانية لمدة ١٤ يومًا دون بطاقة دفع", "14-day free trial, no card"),
-                  L("يبدأ من 1,500 ج.م شهريًا", "From EGP 1,500 a month"),
+                  L("عرض توضيحي مجاني مع أحد خبرائنا", "A free demo with one of our experts"),
                   L("بالعربية والإنجليزية، لمصر والسعودية ودول الخليج", "Arabic and English, Egypt and Saudi Arabia"),
                 ].map((line) => (
                   <li key={line} className="flex items-center gap-2.5">
@@ -201,10 +198,10 @@ export function MontraErpContent() {
             </div>
             <div className="flex flex-col gap-3">
               <a
-                href={`${ERP}/${lang}/register`}
+                href={`${ERP}/${lang}/demo`}
                 className="inline-flex h-12 items-center justify-center rounded-md bg-electric px-6 text-base font-semibold text-electric-foreground shadow-electric transition-colors hover:bg-electric-hover"
               >
-                {L("ابدأ التجربة المجانية", "Start the free trial")}
+                {L("اطلب عرضًا توضيحيًا", "Book a demo")}
               </a>
               <a
                 href={`${ERP}/${lang}#pricing`}
