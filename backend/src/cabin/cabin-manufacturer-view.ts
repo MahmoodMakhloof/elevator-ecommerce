@@ -144,6 +144,32 @@ export interface FactoryWallTreatment {
   finish: OptionRef | null;
   split: { heightMm: number; lowerFinish: OptionRef | null } | null;
   glass: boolean;
+  /** v2: vertical panelisation; null = one sheet. */
+  panels: { count: number; widthMm: number | null; joint: string; jointFinish: OptionRef | null } | null;
+  /** v2: horizontal mid-rail / bumper (finish null = brushed steel). */
+  rail: { heightMm: number; sizeMm: number; finish: OptionRef | null } | null;
+}
+
+export interface FactoryFeaturePanel {
+  wall: string;
+  offsetMm: number;
+  widthMm: number;
+  /** null = from the skirting. */
+  bottomMm: number | null;
+  /** null = up to the ceiling (full height). */
+  heightMm: number | null;
+  led: boolean;
+  ledEdges: { top: boolean; bottom: boolean; sides: boolean };
+  /** null = a contrast of the walls. */
+  finish: OptionRef | null;
+}
+
+export interface FactoryMirror {
+  wall: string;
+  offsetMm: number;
+  widthMm: number;
+  bottomMm: number;
+  heightMm: number;
 }
 
 export interface FactoryLayout {
@@ -159,6 +185,30 @@ export interface FactoryLayout {
   walls: Partial<Record<LayoutWall, FactoryWallTreatment>>;
   lighting: { temperature: string; brightness: number; cove: boolean } | null;
   cop: { buttons: string; display: string; braille: boolean } | null;
+
+  /* design control v2 — null when the design does not set it */
+  /** Every feature panel (the legacy single one included); `featurePanel` is the first. */
+  featurePanels: FactoryFeaturePanel[];
+  /** Every mirror (at most two); `mirror` is the first. */
+  mirrors: FactoryMirror[];
+  mirrorStyle: { shape: string; radiusMm: number; frame: string; tint: string } | null;
+  handrailStyle: { profile: string; diameterMm: number; finish: OptionRef | null; ends: string; wrapCorners: boolean } | null;
+  ceiling: {
+    lights: { layout: string; rows: number; cols: number; count: number; direction: string; spotDiameterMm: number } | null;
+    frameFinish: OptionRef | null;
+    dropMm: number;
+  } | null;
+  floor: { borderMm: number; borderFinish: OptionRef | null; pattern: string; sillFinish: OptionRef | null } | null;
+  carDoor: { style: string; vision: { widthMm: number; heightMm: number; bottomMm: number } | null; frameFinish: OptionRef | null } | null;
+  corners: { profile: string; finish: OptionRef | null } | null;
+  /** The landing outside the car; wallFinish is a preview only (the building's scope). */
+  landing: {
+    frame: string;
+    frameFinish: OptionRef | null;
+    lop: { style: string; side: string; heightMm: number };
+    indicator: string;
+    wallFinish: OptionRef | null;
+  } | null;
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -205,12 +255,58 @@ export function toFactoryLayout(layout: Record<string, any> | null, names: Optio
     if (!t) continue;
     const split = obj(t.split);
     const splitHeight = num(split?.heightMm);
+    const panels = obj(t.panels);
+    const rail = obj(t.rail);
     walls[wall] = {
       finish: ref(t.optionId),
       split: split && splitHeight != null ? { heightMm: splitHeight, lowerFinish: ref(split.lowerOptionId) } : null,
       glass: t.glass === true,
+      panels: panels
+        ? { count: num(panels.count) ?? 1, widthMm: num(panels.widthMm), joint: String(panels.joint ?? 'FLUSH'), jointFinish: ref(panels.jointOptionId) }
+        : null,
+      rail: rail && num(rail.heightMm) != null ? { heightMm: num(rail.heightMm)!, sizeMm: num(rail.sizeMm) ?? 80, finish: ref(rail.optionId) } : null,
     };
   }
+
+  const toPanel = (p: Record<string, any>): FactoryFeaturePanel => {
+    const edges = obj(p.ledEdges);
+    return {
+      wall: p.wall,
+      offsetMm: num(p.offsetMm) ?? 0,
+      widthMm: num(p.widthMm) ?? 0,
+      bottomMm: num(p.bottomMm),
+      heightMm: num(p.heightMm),
+      led: p.led === true,
+      ledEdges: edges ? { top: edges.top === true, bottom: edges.bottom === true, sides: edges.sides === true } : { top: false, bottom: false, sides: p.led === true },
+      finish: ref(p.optionId),
+    };
+  };
+  const toMirror = (x: Record<string, any>): FactoryMirror => ({
+    wall: x.wall,
+    offsetMm: num(x.offsetMm) ?? 0,
+    widthMm: num(x.widthMm) ?? 0,
+    bottomMm: num(x.bottomMm) ?? 0,
+    heightMm: num(x.heightMm) ?? 0,
+  });
+  // v2 keeps the panels in an array; an older order has the single panel.
+  const featurePanels = (Array.isArray(layout.featurePanels) ? layout.featurePanels : fp ? [fp] : [])
+    .map(obj)
+    .filter((x): x is Record<string, any> => !!x)
+    .map(toPanel);
+  const mirrors = [m, ...(Array.isArray(layout.extraMirrors) ? layout.extraMirrors : [])]
+    .map(obj)
+    .filter((x): x is Record<string, any> => !!x)
+    .map(toMirror);
+  const ms = obj(layout.mirrorStyle);
+  const hs = obj(layout.handrailStyle);
+  const ceiling = obj(layout.ceiling);
+  const lights = obj(ceiling?.lights);
+  const floor = obj(layout.floor);
+  const door = obj(layout.carDoor);
+  const vision = obj(door?.vision);
+  const corners = obj(layout.corners);
+  const landing = obj(layout.landing);
+  const lop = obj(landing?.lop);
 
   return {
     handrail: rail
@@ -222,8 +318,14 @@ export function toFactoryLayout(layout: Record<string, any> | null, names: Optio
     mirror: m
       ? { wall: m.wall, offsetMm: num(m.offsetMm) ?? 0, widthMm: num(m.widthMm) ?? 0, bottomMm: num(m.bottomMm) ?? 0, heightMm: num(m.heightMm) ?? 0 }
       : null,
-    featurePanel: fp
-      ? { wall: fp.wall, offsetMm: num(fp.offsetMm) ?? 0, widthMm: num(fp.widthMm) ?? 0, led: fp.led === true, finish: ref(fp.optionId) }
+    featurePanel: featurePanels[0]
+      ? {
+          wall: featurePanels[0].wall,
+          offsetMm: featurePanels[0].offsetMm,
+          widthMm: featurePanels[0].widthMm,
+          led: featurePanels[0].led,
+          finish: featurePanels[0].finish,
+        }
       : null,
     skirtingMm: num(layout.skirtingMm),
     skirtingFinish: ref(layout.skirtingOptionId),
@@ -233,6 +335,51 @@ export function toFactoryLayout(layout: Record<string, any> | null, names: Optio
       ? { temperature: String(lighting.temperature), brightness: num(lighting.brightness) ?? 100, cove: lighting.cove === true }
       : null,
     cop: cop ? { buttons: String(cop.buttons), display: String(cop.display), braille: cop.braille === true } : null,
+
+    featurePanels,
+    mirrors,
+    mirrorStyle: ms
+      ? { shape: String(ms.shape), radiusMm: num(ms.radiusMm) ?? 0, frame: String(ms.frame), tint: String(ms.tint) }
+      : null,
+    handrailStyle: hs
+      ? { profile: String(hs.profile), diameterMm: num(hs.diameterMm) ?? 40, finish: ref(hs.optionId), ends: String(hs.ends), wrapCorners: hs.wrapCorners === true }
+      : null,
+    ceiling: ceiling
+      ? {
+          lights: lights
+            ? {
+                layout: String(lights.layout),
+                rows: num(lights.rows) ?? 1,
+                cols: num(lights.cols) ?? 1,
+                count: num(lights.count) ?? 1,
+                direction: String(lights.direction),
+                spotDiameterMm: num(lights.spotDiameterMm) ?? 80,
+              }
+            : null,
+          frameFinish: ref(ceiling.frameOptionId),
+          dropMm: num(ceiling.dropMm) ?? 0,
+        }
+      : null,
+    floor: floor
+      ? { borderMm: num(floor.borderMm) ?? 0, borderFinish: ref(floor.borderOptionId), pattern: String(floor.pattern), sillFinish: ref(floor.sillOptionId) }
+      : null,
+    carDoor: door
+      ? {
+          style: String(door.style),
+          vision: vision ? { widthMm: num(vision.widthMm) ?? 0, heightMm: num(vision.heightMm) ?? 0, bottomMm: num(vision.bottomMm) ?? 0 } : null,
+          frameFinish: ref(door.frameOptionId),
+        }
+      : null,
+    corners: corners ? { profile: String(corners.profile), finish: ref(corners.optionId) } : null,
+    landing: landing
+      ? {
+          frame: String(landing.frame),
+          frameFinish: ref(landing.frameOptionId),
+          lop: { style: String(lop?.style ?? 'BUTTONS'), side: String(lop?.side ?? 'RIGHT'), heightMm: num(lop?.heightMm) ?? 1000 },
+          indicator: String(landing.indicator),
+          wallFinish: ref(landing.wallOptionId),
+        }
+      : null,
   };
 }
 

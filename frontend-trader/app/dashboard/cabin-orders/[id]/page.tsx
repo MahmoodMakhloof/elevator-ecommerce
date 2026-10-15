@@ -57,6 +57,7 @@ import {
   OfferCountdown,
   useNow,
 } from "../_components/cabin-shared";
+import { LandingSpecSection, ProBuildSpec } from "../_components/build-spec-pro";
 
 const LIST_HREF = "/dashboard/cabin-orders";
 
@@ -295,6 +296,7 @@ function CabinOrderDetailInner() {
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 lg:gap-6">
           <DesignSection order={order} />
           <BuildSpecSection order={order} />
+          <LandingSpecSection order={order} />
           <CustomerSection order={order} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
@@ -717,6 +719,9 @@ function BuildSpecSection({ order }: { order: CabinOrderDetail }) {
           <p className="text-sm text-muted-foreground">{b.copDefault}</p>
         )}
       </div>
+
+      {/* Design control v2: panels, rails, every panel and mirror, styles, ceiling, floor, car door. */}
+      <ProBuildSpec layout={layout} dimensions={order.design?.dimensions} />
     </Section>
   );
 }

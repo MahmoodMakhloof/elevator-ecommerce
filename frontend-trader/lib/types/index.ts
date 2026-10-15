@@ -94,6 +94,33 @@ export interface CabinWallTreatment {
   split: { heightMm: number; lowerFinish: CabinOptionRef | null } | null;
   /** Panoramic glass wall. */
   glass: boolean;
+  /** v2: vertical panelisation; null = one sheet. Absent from older backends. */
+  panels?: { count: number; widthMm: number | null; joint: string; jointFinish: CabinOptionRef | null } | null;
+  /** v2: horizontal mid-rail / bumper (finish null = brushed steel). */
+  rail?: { heightMm: number; sizeMm: number; finish: CabinOptionRef | null } | null;
+}
+
+/** v2: one feature panel as built. */
+export interface CabinBuildFeaturePanel {
+  wall: string;
+  offsetMm: number;
+  widthMm: number;
+  /** null = from the skirting. */
+  bottomMm: number | null;
+  /** null = full height. */
+  heightMm: number | null;
+  led: boolean;
+  ledEdges: { top: boolean; bottom: boolean; sides: boolean };
+  /** null = a contrast of the walls. */
+  finish: CabinOptionRef | null;
+}
+
+export interface CabinBuildMirror {
+  wall: string;
+  offsetMm: number;
+  widthMm: number;
+  bottomMm: number;
+  heightMm: number;
 }
 
 export type CabinLightTemperature = "WARM" | "NEUTRAL" | "COOL";
@@ -124,6 +151,28 @@ export interface CabinBuildLayout {
   walls: Partial<Record<CabinWallId, CabinWallTreatment>>;
   lighting: { temperature: CabinLightTemperature | string; brightness: number; cove: boolean } | null;
   cop: { buttons: CabinCopButtons | string; display: CabinCopDisplay | string; braille: boolean } | null;
+
+  /* design control v2 — absent from older backends, null when not set */
+  featurePanels?: CabinBuildFeaturePanel[];
+  mirrors?: CabinBuildMirror[];
+  mirrorStyle?: { shape: string; radiusMm: number; frame: string; tint: string } | null;
+  handrailStyle?: { profile: string; diameterMm: number; finish: CabinOptionRef | null; ends: string; wrapCorners: boolean } | null;
+  ceiling?: {
+    lights: { layout: string; rows: number; cols: number; count: number; direction: string; spotDiameterMm: number } | null;
+    frameFinish: CabinOptionRef | null;
+    dropMm: number;
+  } | null;
+  floor?: { borderMm: number; borderFinish: CabinOptionRef | null; pattern: string; sillFinish: CabinOptionRef | null } | null;
+  carDoor?: { style: string; vision: { widthMm: number; heightMm: number; bottomMm: number } | null; frameFinish: CabinOptionRef | null } | null;
+  corners?: { profile: string; finish: CabinOptionRef | null } | null;
+  /** The landing outside the car; wallFinish is a preview only (the building's scope). */
+  landing?: {
+    frame: string;
+    frameFinish: CabinOptionRef | null;
+    lop: { style: string; side: string; heightMm: number };
+    indicator: string;
+    wallFinish: CabinOptionRef | null;
+  } | null;
 }
 
 export interface CabinOrderDesign {
