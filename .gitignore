@@ -27,3 +27,4 @@ scripts/media/_candidates/
 
 # Release manifests written on the VPS by scripts/deploy (rollback state)
 .release/
+demo-videos/
