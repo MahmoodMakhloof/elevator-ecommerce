@@ -301,7 +301,8 @@ async function cinema(browser: Browser, name: string, seconds: number, setup: (p
   await orbit.start();
   await record(page, name, SECS || seconds, rect, async (t) => {
     await tick(t);
-    await orbit.step(opts.speed ?? 1.6);
+    // A slow sway around the three-quarter view rather than a full turn.
+    await orbit.step(opts.speed ?? 4 * Math.cos((2 * Math.PI * t) / 8));
   });
   await orbit.stop();
   await ctx.close();
@@ -333,8 +334,8 @@ async function main() {
       return cues([
         [1.85, () => o.pause(() => applyStyle(page, "Grand hotel"))],
         [3.85, () => o.pause(() => applyStyle(page, "Modern white"))],
-        [5.85, () => o.pause(() => applyStyle(page, "Marble & cove light"))],
-        [7.85, () => o.pause(() => applyStyle(page, "Royal gold"))],
+        [5.85, () => o.pause(() => applyStyle(page, "Industrial black"))],
+        [7.85, () => o.pause(() => applyStyle(page, "Classic wood"))],
       ]);
     });
 
