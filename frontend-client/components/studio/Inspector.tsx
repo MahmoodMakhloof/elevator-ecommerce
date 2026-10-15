@@ -14,6 +14,8 @@ import { ReferencesPanel } from "./panels/ReferencesPanel";
 import { SizePanel } from "./panels/SizePanel";
 import { WallsPanel } from "./panels/WallsPanel";
 import { toolDef } from "./tools";
+import { CompliancePanel } from "./ease/CompliancePanel";
+import { NextSteps, PanelTip } from "./ease/Guidance";
 
 /** The panel for one tool. */
 function ToolPanel({ tool }: { tool: StudioTool }) {
@@ -41,6 +43,8 @@ function ToolPanel({ tool }: { tool: StudioTool }) {
       return <AccessoriesPanel />;
     case "layout":
       return <LayoutPanel />;
+    case "compliance":
+      return <CompliancePanel />;
     case "engineering":
       return <EngineeringPanel />;
     default: {
@@ -67,7 +71,10 @@ export function Inspector({ className }: { className?: string }) {
         </h2>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(def.hint)}</p>
       </header>
+      {/* Simple mode: the always-visible steps, and a tip on top of the panel (components/studio/ease). */}
+      {!pro && <NextSteps />}
       <div className="flex-1 p-5">
+        {!pro && <PanelTip key={"tip-" + active} tool={active} />}
         {/* Keyed so a panel's local state (a custom load field, a style filter) resets per tool. */}
         <ToolPanel key={active} tool={active} />
       </div>

@@ -12,6 +12,7 @@ import {
   Package,
   PanelsTopLeft,
   Ruler,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ export const TOOLS: ToolDef[] = [
   { id: "cop", icon: PanelsTopLeft, label: "tool.cop", hint: "hint.cop" },
   { id: "accessories", icon: Gem, label: "tool.accessories", hint: "hint.accessories" },
   { id: "layout", icon: Move3d, label: "tool.layout", hint: "hint.layout" },
+  { id: "compliance", icon: ShieldCheck, label: "tool.compliance", hint: "hint.compliance" },
   { id: "engineering", icon: DraftingCompass, label: "tool.engineering", hint: "hint.engineering", pro: true },
 ];
 

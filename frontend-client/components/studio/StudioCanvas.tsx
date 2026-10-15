@@ -4,10 +4,10 @@ import dynamic from "next/dynamic";
 import { useMemo, useRef, type Ref } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { Cabin3DHandle, Cabin3DSelection, Cabin3DSurface } from "@/components/cabin/Cabin3DView";
-import { CabinPlanView } from "@/components/cabin/CabinPlanView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { Button } from "@/components/ui/button";
 import { StudioBrandBadge } from "./StudioBrandBadge";
+import { StudioPlan } from "./ease/StudioPlan";
 import { elevationSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
@@ -121,7 +121,6 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
   const cop = useCabinDesignStore((s) => s.cop);
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
-  const moveDoor = useCabinDesignStore((s) => s.moveDoor);
   const addDoorAt = useCabinDesignStore((s) => s.addDoorAt);
   const catalogError = useCabinDesignStore((s) => s.catalogError);
   const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
@@ -197,24 +196,12 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
   );
 
   const plan = (
-    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16 [&>svg]:h-full [&>svg]:max-h-none [&>svg]:w-full">
-      <CabinPlanView
-        elevatorType={elevatorType}
-        dimensions={dimensions}
-        doors={doors}
-        cop={cop}
-        addMode={placing}
+    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16">
+      {/* The interactive plan: fixtures, click-a-wall, keyboard and measurements (components/studio/ease). */}
+      <StudioPlan
         readOnly={readOnly}
-        selectedDoorId={selectedDoorId}
         // The plan reports the tap point: centre the new door on it.
         onPlaceDoor={(wall, offset) => placeDoor(wall, offset - doorWidth / 2)}
-        onMoveDoor={(id, offset) => {
-          if (!readOnly) moveDoor(id, offset);
-        }}
-        onSelectDoor={(id) => {
-          selectDoor(id);
-          if (id && !readOnly) setTool("doors");
-        }}
       />
     </div>
   );

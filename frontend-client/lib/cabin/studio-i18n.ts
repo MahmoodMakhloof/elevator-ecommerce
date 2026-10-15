@@ -1,6 +1,7 @@
 import { useI18n } from "@/lib/i18n";
 import { cabinCarriesDoorLeaves, type DoorOpening } from "./geometry";
 import type { ElevatorType } from "./types";
+import { EASE_AR, EASE_EN } from "./studio-i18n-ease";
 
 /**
  * The Cabin Studio's own flat text dictionary — separate from the app-wide
@@ -472,6 +473,7 @@ const en = {
   "sheet.back": "Back to the studio",
   "sheet.missing": "Nothing to print yet",
   "sheet.missingHint": "Open a design in Montra Cabin Studio and choose Export → PDF spec sheet.",
+  ...EASE_EN, // ease of use (studio-i18n-ease.ts)
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -923,6 +925,7 @@ const ar: Record<keyof typeof en, string> = {
   "sheet.back": "ارجع للاستوديو",
   "sheet.missing": "مفيش حاجة للطباعة لسه",
   "sheet.missingHint": "افتح تصميم في استوديو مونترا واختار تصدير ← ملف مواصفات PDF.",
+  ...EASE_AR, // ease of use (studio-i18n-ease.ts)
 };
 
 export type StudioKey = keyof typeof en;
