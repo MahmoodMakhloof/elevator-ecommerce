@@ -427,7 +427,7 @@ test("placement: a mirror moved over the door is flagged, blocks ordering, and o
   await page.getByRole("radio", { name: "MIRROR one" }).click();
   await page.getByRole("radio", { name: "HANDRAIL one" }).click();
 
-  await page.getByRole("button", { name: "Placement" }).click();
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
   await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
   const order = page.getByRole("button", { name: "Order", exact: true });
 
@@ -506,7 +506,7 @@ test("glass wall: not on the door's wall; a mirror on it is flagged, blocks orde
   await page.getByRole("button", { name: "Accessories" }).click();
   await page.getByRole("radio", { name: "MIRROR one" }).click();
   // The customer hangs the mirror on the left wall.
-  await page.getByRole("button", { name: "Placement" }).click();
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
   await page.getByRole("radiogroup", { name: "Wall" }).first().getByRole("radio", { name: "Left" }).click();
   await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
 
@@ -896,7 +896,7 @@ test("pro v2: panels, mirror shape, ceiling lights, floor border and the landing
   await expect(page.getByRole("button", { name: /^Panels & joints 4 panels · V-groove/ })).toBeVisible();
 
   // Placement: an arched mirror (offered in Simple too).
-  await page.getByRole("button", { name: "Placement" }).click();
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
   const shape = page.getByRole("radiogroup", { name: "Mirror shape" });
   await shape.getByRole("radio", { name: "Arch" }).click();
   await expect(shape.getByRole("radio", { name: "Arch" })).toBeChecked();
@@ -944,7 +944,7 @@ test("pro v2: panels, mirror shape, ceiling lights, floor border and the landing
   // Simple mode keeps the mirror shape and the landing frame, not the Pro groups.
   await page.getByRole("radio", { name: "Simple", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Panels & joints/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Placement" }).click();
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Mirror shape" }).getByRole("radio", { name: "Arch" })).toBeChecked();
   await page.getByRole("button", { name: "Landing", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Door frame at the landing" })).toBeVisible();
