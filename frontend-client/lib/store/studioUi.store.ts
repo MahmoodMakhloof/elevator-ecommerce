@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import type { WallId } from "@/lib/cabin/geometry";
 
 /**
  * How the studio is laid out — which panel is open and which view is shown.
@@ -21,6 +22,8 @@ export type StudioTool =
   | "engineering";
 export type StudioView = "3d" | "plan" | "front" | "side" | "split";
 export type StudioMode = "simple" | "pro";
+/** A part of the cabin a panel can bring into view (a click on it in 3D does). */
+export type StudioFocusTarget = "MIRROR" | "HANDRAIL" | "FEATURE_PANEL" | "LIGHTING" | "COP_DETAILS" | "DOOR_FINISH" | "SKIRTING";
 
 /** Only pro mode offers these. */
 const PRO_ONLY_VIEWS: StudioView[] = ["split"];
@@ -39,12 +42,19 @@ export interface StudioUiState {
   startDismissed: boolean;
   /** The next click on a wall (3D or plan) places a door. Never persisted. */
   placingDoor: boolean;
+  /** The wall the Walls panel edits; null = all walls (the main finish). Never persisted. */
+  selectedWall: WallId | null;
+  /** A section the open panel should scroll to and outline; `nonce` re-triggers it. Never persisted. */
+  focus: { target: StudioFocusTarget; nonce: number } | null;
   setMode: (m: StudioMode) => void;
   setTool: (t: StudioTool) => void;
   setView: (v: StudioView) => void;
   setOnboarded: (v: boolean) => void;
   setStartDismissed: (v: boolean) => void;
   setPlacingDoor: (v: boolean) => void;
+  setSelectedWall: (wall: WallId | null) => void;
+  /** Opens `tool` and brings `target` (if any) into view. */
+  focusOn: (tool: StudioTool, target?: StudioFocusTarget | null) => void;
 }
 
 export const useStudioUiStore = create<StudioUiState>()(
@@ -56,6 +66,8 @@ export const useStudioUiStore = create<StudioUiState>()(
       onboarded: false,
       startDismissed: false,
       placingDoor: false,
+      selectedWall: null,
+      focus: null,
       setMode: (mode) =>
         set((s) => ({
           mode,
@@ -74,6 +86,13 @@ export const useStudioUiStore = create<StudioUiState>()(
       setOnboarded: (onboarded) => set({ onboarded }),
       setStartDismissed: (startDismissed) => set({ startDismissed }),
       setPlacingDoor: (placingDoor) => set({ placingDoor }),
+      setSelectedWall: (selectedWall) => set({ selectedWall }),
+      focusOn: (tool, target = null) =>
+        set((s) => ({
+          tool,
+          placingDoor: tool === "doors" && s.placingDoor,
+          focus: target ? { target, nonce: (s.focus?.nonce ?? 0) + 1 } : null,
+        })),
     }),
     {
       name: "montra-studio-ui",

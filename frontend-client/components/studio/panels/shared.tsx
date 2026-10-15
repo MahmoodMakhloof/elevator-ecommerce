@@ -1,14 +1,18 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { AlertTriangle, CircleX, Wand2 } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { useI18n } from "@/lib/i18n";
 import { WALLS } from "@/lib/cabin/geometry";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { WallId } from "@/lib/cabin/types";
+import type { LayoutIssue } from "@/lib/cabin/layout";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { useStudioUiStore, type StudioFocusTarget } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 
 /** `{ name, nameAr }` → the name for the active locale (Arabic falls back to English). */
@@ -325,4 +329,203 @@ export function OffsetSlider({
       </span>
     </div>
   );
+}
+
+/**
+ * A drag slider for any value (a two-tone height, a brightness). Same history
+ * rule as OffsetSlider: one undo step per drag, checkpointed lazily on the
+ * first real move; `onMove` must never checkpoint itself.
+ */
+export function ValueSlider({
+  label,
+  value,
+  min,
+  max,
+  step = 10,
+  unit,
+  onMove,
+  className,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit: string;
+  onMove: (v: number) => void;
+  className?: string;
+}) {
+  const checkpoint = useCabinDesignStore((s) => s.checkpoint);
+  const disabled = max <= min;
+  const armed = useRef(false);
+  return (
+    <div className={cn("flex items-center gap-3", className)}>
+      <Slider
+        dir="ltr"
+        aria-label={label}
+        min={min}
+        max={Math.max(min, max)}
+        step={step}
+        value={[value]}
+        disabled={disabled}
+        onValueChange={([v]) => {
+          if (disabled || v === value) return;
+          if (!armed.current) {
+            checkpoint();
+            armed.current = true;
+          }
+          onMove(v);
+        }}
+        onValueCommit={() => {
+          armed.current = false;
+        }}
+        className="flex-1 [&_[role=slider]]:size-5"
+      />
+      <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
+        {value} {unit}
+      </span>
+    </div>
+  );
+}
+
+/** A small segmented radio group (2–4 short choices), arrow keys move and select. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: T | null;
+  options: Array<{ value: T; label: ReactNode; title?: string }>;
+  onChange: (v: T) => void;
+  className?: string;
+}) {
+  const current = options.findIndex((o) => o.value === value);
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(e) => rovingRadioKeyDown(e, options.length, current, (i) => onChange(options[i].value))}
+      className={cn("inline-flex w-full rounded-md border border-border bg-muted/50 p-0.5", className)}
+    >
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            title={o.title}
+            tabIndex={rovingTabIndex(i, current)}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** An on/off row: a label (and a one-line hint), a switch on the end. */
+export function ToggleRow({
+  label,
+  hint,
+  checked,
+  onChange,
+  disabled = false,
+  reason,
+}: {
+  label: string;
+  hint?: ReactNode;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  /** Why it is disabled, shown under the label. */
+  reason?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={cn("flex items-start justify-between gap-3", disabled && "opacity-70")}>
+      <div className="min-w-0">
+        <label htmlFor={id} className="block text-xs font-medium text-foreground">
+          {label}
+        </label>
+        {(reason || hint) && (
+          <p id={`${id}-hint`} className={cn("mt-0.5 text-[11px] leading-relaxed", reason ? "text-warning" : "text-muted-foreground")}>
+            {reason ?? hint}
+          </p>
+        )}
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-describedby={reason || hint ? `${id}-hint` : undefined}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+          checked ? "bg-primary" : "bg-border-strong",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "block size-5 rounded-full bg-card shadow-xs transition-transform",
+            checked ? "translate-x-[18px] rtl:-translate-x-[18px]" : "translate-x-0.5 rtl:-translate-x-0.5",
+          )}
+        />
+      </button>
+    </div>
+  );
+}
+
+/** One layout issue: its message and, when it has one, a Fix button. */
+export function IssueRow({ issue }: { issue: LayoutIssue }) {
+  const t = useStudioText();
+  const { locale } = useI18n();
+  const setLayout = useCabinDesignStore((s) => s.setLayout);
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 rounded-lg border px-3 py-2 text-xs",
+        issue.level === "error" ? "border-destructive/30 bg-destructive-soft text-destructive" : "border-warning/30 bg-warning-soft text-foreground",
+      )}
+    >
+      {issue.level === "error" ? <CircleX aria-hidden className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />}
+      <span className="flex-1 leading-relaxed">{locale === "ar" ? issue.message.ar : issue.message.en}</span>
+      {issue.fix && (
+        <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 bg-card px-2 text-xs" onClick={() => setLayout(issue.fix!)}>
+          <Wand2 aria-hidden className="size-3.5" />
+          {t("layout.fix")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Brings a panel section into view when a click on the cabin (or a link)
+ * focuses it, and reports whether it is the focused one (for an outline).
+ */
+export function useStudioFocus<T extends HTMLElement>(target: StudioFocusTarget) {
+  const ref = useRef<T>(null);
+  const focus = useStudioUiStore((s) => s.focus);
+  const on = focus?.target === target;
+  useEffect(() => {
+    if (!on || !ref.current) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
+  return { ref, focused: on };
 }

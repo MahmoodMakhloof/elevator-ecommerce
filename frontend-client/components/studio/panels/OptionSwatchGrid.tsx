@@ -163,6 +163,17 @@ export interface OptionSwatchGridProps {
     has: (optionId: string) => boolean;
     toggle: (optionId: string) => void;
   };
+  /**
+   * Controlled single choice (a per-wall, door or skirting finish): `value` is
+   * the chosen id (null = the leading "none" tile) and `onChoose` replaces the
+   * store's selection. Picks never touch the group's own selection.
+   */
+  onChoose?: (optionId: string | null) => void;
+  value?: string | null;
+  /** The leading tile's name in controlled mode ("Main finish"…). */
+  noneLabel?: string;
+  /** The leading tile shows this option's face instead of the "none" glyph (what it falls back to). */
+  noneOption?: CabinOption;
 }
 
 /**
@@ -179,6 +190,10 @@ export function OptionSwatchGrid({
   className,
   visibleIds,
   favorites,
+  onChoose,
+  value,
+  noneLabel,
+  noneOption,
 }: OptionSwatchGridProps) {
   const t = useStudioText();
   const nameOf = useLocalizedName();
@@ -186,9 +201,10 @@ export function OptionSwatchGrid({
   const toggleOption = useCabinDesignStore((s) => s.toggleOption);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const chosen = selected ?? [];
-  const single = group.selectionMode === "SINGLE";
-  const withNone = single && !group.isRequired;
+  const controlled = !!onChoose;
+  const chosen = controlled ? (value ? [value] : []) : (selected ?? []);
+  const single = controlled || group.selectionMode === "SINGLE";
+  const withNone = controlled || (single && !group.isRequired);
   const large = variant === "large";
 
   if (!group.options.length) {
@@ -197,6 +213,10 @@ export function OptionSwatchGrid({
 
   /** Radio semantics: clicking the None tile deselects; clicking an option selects it (never toggles off). */
   const choose = (optionId: string | null) => {
+    if (onChoose) {
+      if ((optionId ?? null) !== (value ?? null)) onChoose(optionId);
+      return;
+    }
     if (!single) {
       if (optionId) toggleOption(group.id, optionId);
       return;
@@ -224,7 +244,7 @@ export function OptionSwatchGrid({
   const tile = (id: string | null, index: number) => {
     const option = id ? group.options.find((o) => o.id === id)! : null;
     const on = id === null ? chosen.length === 0 : chosen.includes(id);
-    const name = option ? nameOf(option) : t("swatch.none");
+    const name = option ? nameOf(option) : (noneLabel ?? t("swatch.none"));
     const starred = !!(option && favorites?.has(option.id));
     const star = option && favorites && (
       <button
@@ -272,8 +292,8 @@ export function OptionSwatchGrid({
                 <Check className="size-3" strokeWidth={3} />
               </span>
             );
-            return option ? (
-              <SwatchFace option={option} className={faceClass}>
+            return option || noneOption ? (
+              <SwatchFace option={(option ?? noneOption)!} className={faceClass}>
                 {check}
               </SwatchFace>
             ) : (

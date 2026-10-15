@@ -9,8 +9,10 @@ import { DoorsPanel } from "./panels/DoorsPanel";
 import { EngineeringPanel, EngineeringPill } from "./panels/EngineeringPanel";
 import { FinishPanel } from "./panels/FinishPanel";
 import { LayoutPanel } from "./panels/LayoutPanel";
+import { LightingSection } from "./panels/LightingSection";
 import { ReferencesPanel } from "./panels/ReferencesPanel";
 import { SizePanel } from "./panels/SizePanel";
+import { WallsPanel } from "./panels/WallsPanel";
 import { toolDef } from "./tools";
 
 /** The panel for one tool. */
@@ -23,9 +25,14 @@ function ToolPanel({ tool }: { tool: StudioTool }) {
     case "doors":
       return <DoorsPanel />;
     case "walls":
-      return <FinishPanel slot="WALL" />;
+      return <WallsPanel />;
     case "ceiling":
-      return <FinishPanel slot="CEILING" />;
+      return (
+        <div className="space-y-6">
+          <FinishPanel slot="CEILING" />
+          <LightingSection />
+        </div>
+      );
     case "floor":
       return <FinishPanel slot="FLOOR" />;
     case "cop":

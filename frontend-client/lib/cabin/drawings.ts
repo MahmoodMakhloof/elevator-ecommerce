@@ -40,7 +40,7 @@ import {
   type WallId,
 } from "./geometry";
 import type { ElevatorType } from "./types";
-import { handrailRuns, type CabinLayout } from "./layout";
+import { handrailRuns, wallTreatment, type CabinLayout } from "./layout";
 
 /* ------------------------------------------------------------------ types */
 
@@ -453,10 +453,26 @@ function railRuns(i: DrawingInput, layout: CabinLayout, wall: WallId): Array<[nu
   });
 }
 
-/** Seen from above: rails as a line 60 mm in from the wall, mirror and feature panel as thin bands on it. */
+/** Size of the "GLASS" note on a glazed wall. */
+const GLASS_TEXT_MM = 60;
+
+/**
+ * Seen from above: rails as a line 60 mm in from the wall, mirror and feature
+ * panel as thin bands on it, and a panoramic glass wall as the glazing line
+ * (a third line down the middle of the wall) with a GLASS note outside it.
+ */
 function planFixtures(i: DrawingInput, layout: CabinLayout): Prim[] {
   const d = i.dimensions;
   const out: Prim[] = [];
+  for (const wall of ["FRONT", "BACK", "LEFT", "RIGHT"] as WallId[]) {
+    if (!wallTreatment(layout, wall).glass) continue;
+    const f = wallFrame(wall, d);
+    const L = wallLengthMm(wall, d);
+    out.push(line(f.at(0, -WALL_MM / 2), f.at(L, -WALL_MM / 2), "FIXTURES", { ref: `glass:${wall}` }));
+    const at = f.at(L / 2, -WALL_MM - 120);
+    const rotate = wall === "LEFT" || wall === "RIGHT" ? 90 : 0;
+    out.push({ t: "text", x: round(at[0]), y: round(at[1]), text: "GLASS", size: GLASS_TEXT_MM, layer: "TEXT", anchor: "middle", ...(rotate ? { rotate } : {}), ref: `glass:${wall}` });
+  }
   for (const wall of layout.handrail.walls) {
     const f = wallFrame(wall, d);
     for (const [a, b] of railRuns(i, layout, wall)) out.push(line(f.at(a, 60), f.at(b, 60), "FIXTURES"));
@@ -470,11 +486,34 @@ function planFixtures(i: DrawingInput, layout: CabinLayout): Prim[] {
   return out;
 }
 
-/** On an elevation: the skirting line, rails, the mirror and the feature panel on that wall. */
+/**
+ * On an elevation: a glass wall's frame and glazing marks, or a two-tone
+ * wall's split line (broken at the doors), then the skirting line, rails, the
+ * mirror and the feature panel on that wall.
+ */
 function elevationFixtures(i: DrawingInput, layout: CabinLayout, wall: WallId): Prim[] {
   const L = wallLengthMm(wall, i.dimensions);
   const H = i.dimensions.heightMm;
   const out: Prim[] = [];
+  const tr = wallTreatment(layout, wall);
+  if (tr.glass) {
+    // The pane inside its frame, two diagonal glazing strokes and a note.
+    const inset = 50;
+    out.push({ ...rectFrom([inset, Math.max(layout.skirtingMm, inset)], [L - inset, H - inset], "FIXTURES"), ref: `glass:${wall}` });
+    const s0 = Math.min(L, H) * 0.12;
+    for (const k of [0, 1])
+      out.push(line([L * 0.18 + k * 90, H * 0.72], [L * 0.18 + k * 90 + s0, H * 0.72 + s0], "FIXTURES", { ref: `glass:${wall}` }));
+    out.push({ t: "text", x: round(L / 2), y: round(H / 2), text: "GLASS", size: GLASS_TEXT_MM, layer: "TEXT", anchor: "middle", ref: `glass:${wall}` });
+  } else if (tr.split) {
+    const y = tr.split.heightMm;
+    const holes = i.doors
+      .filter((door) => door.wall === wall && y < (door.heightMm ?? H * 0.9))
+      .map((door) => {
+        const { a, b } = seat(door, i.dimensions);
+        return [a, b] as [number, number];
+      });
+    for (const [a, b] of cut(0, L, holes)) out.push(line([a, y], [b, y], "FIXTURES", { ref: `split:${wall}` }));
+  }
   if (layout.skirtingMm > 0) out.push(line([0, layout.skirtingMm], [L, layout.skirtingMm], "FIXTURES", { dash: true }));
   if (layout.handrail.walls.includes(wall))
     for (const [a, b] of railRuns(i, layout, wall)) out.push(line([a, layout.handrail.heightMm], [b, layout.handrail.heightMm], "FIXTURES"));

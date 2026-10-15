@@ -57,4 +57,22 @@ describe("studio UI store", () => {
     ui.getState().setMode("pro");
     expect(ui.getState().placingDoor).toBe(false);
   });
+
+  it("selects a wall for the Walls panel, never persisted", () => {
+    ui.getState().setSelectedWall("BACK");
+    expect(ui.getState().selectedWall).toBe("BACK");
+    const opts = ui.persist.getOptions();
+    expect(opts.partialize!(ui.getState())).not.toHaveProperty("selectedWall");
+  });
+
+  it("focusOn opens the tool and re-triggers the same target each time", () => {
+    ui.getState().focusOn("layout", "MIRROR");
+    const first = ui.getState().focus;
+    expect(ui.getState().tool).toBe("layout");
+    expect(first?.target).toBe("MIRROR");
+    ui.getState().focusOn("layout", "MIRROR");
+    expect(ui.getState().focus?.nonce).not.toBe(first?.nonce);
+    ui.getState().focusOn("ceiling");
+    expect(ui.getState()).toMatchObject({ tool: "ceiling", focus: null });
+  });
 });

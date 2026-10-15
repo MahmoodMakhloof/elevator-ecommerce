@@ -310,4 +310,29 @@ describe("fixtures on the drawings", () => {
     const { layout: _l, ...bare } = withLayout;
     expect(planSheet(bare).prims.some((p) => p.layer === "FIXTURES")).toBe(false);
   });
+
+  it("draws a two-tone wall's split line on its elevation, broken at a door", () => {
+    const split = { ...withLayout, layout: { ...layout, walls: { LEFT: { optionId: null, split: { heightMm: 1200, lowerOptionId: null }, glass: false } } } };
+    const side = elevationSheet(split, "LEFT").prims.filter((p) => p.ref === "split:LEFT");
+    expect(side).toHaveLength(1);
+    expect(side[0]).toMatchObject({ t: "line", y1: 1200, y2: 1200, x1: 0, x2: 1400 });
+    const front = { ...withLayout, layout: { ...layout, walls: { FRONT: { optionId: null, split: { heightMm: 1000, lowerOptionId: null }, glass: false } } } };
+    const lines = elevationSheet(front, "FRONT").prims.filter((p) => p.ref === "split:FRONT");
+    // The door (150–950, 2100 high) cuts the line in two.
+    expect(lines).toHaveLength(2);
+    // Above the door head the line runs unbroken.
+    const high = { ...withLayout, layout: { ...layout, walls: { FRONT: { optionId: null, split: { heightMm: 2150, lowerOptionId: null }, glass: false } } } };
+    expect(elevationSheet(high, "FRONT").prims.filter((p) => p.ref === "split:FRONT")).toHaveLength(1);
+  });
+
+  it("marks a glass wall in plan (glazing line + note) and on its elevation", () => {
+    const glass = { ...withLayout, layout: { ...layout, walls: { LEFT: { optionId: null, split: { heightMm: 1200, lowerOptionId: null }, glass: true } } } };
+    const plan = planSheet(glass).prims.filter((p) => p.ref === "glass:LEFT");
+    expect(plan.some((p) => p.t === "line" && p.x1 === -20 && p.x2 === -20)).toBe(true);
+    expect(plan.some((p) => p.t === "text" && p.text === "GLASS")).toBe(true);
+    const side = elevationSheet(glass, "LEFT").prims;
+    expect(side.some((p) => p.ref === "glass:LEFT" && p.t === "rect")).toBe(true);
+    // Glass wins over a split: no split line on a glass wall.
+    expect(side.some((p) => p.ref === "split:LEFT")).toBe(false);
+  });
 });

@@ -8,7 +8,18 @@ import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { OptionSwatchGrid } from "./OptionSwatchGrid";
-import { OffsetSlider, PanelNote, PanelSection, WallPicker, useLocalizedName } from "./shared";
+import {
+  OffsetSlider,
+  PanelNote,
+  PanelSection,
+  Segmented,
+  ToggleRow,
+  WallPicker,
+  useLocalizedName,
+  useStudioFocus,
+} from "./shared";
+import { COP_BUTTONS, COP_DISPLAYS } from "@/lib/cabin/layout";
+import { cn } from "@/lib/utils";
 import { SwatchSkeleton } from "./SwatchSkeleton";
 
 /**
@@ -35,6 +46,7 @@ export function CopPanel() {
           <PanelNote>{t("swatch.empty")}</PanelNote>
         )}
       </PanelSection>
+      {pro && <CopDetailsControls />}
       {pro && <CopPlacementControls />}
     </div>
   );
@@ -102,5 +114,50 @@ function CopPlacementControls() {
         )}
       </div>
     </PanelSection>
+  );
+}
+
+/** Pro: the panel's buttons, display and braille — drawn in 3D, built by the factory. */
+function CopDetailsControls() {
+  const t = useStudioText();
+  useCabinDesignStore((s) => s.layout);
+  useCabinDesignStore((s) => s.selections);
+  const store = useCabinDesignStore.getState();
+  const details = store.copDetails();
+  const { ref, focused } = useStudioFocus<HTMLDivElement>("COP_DETAILS");
+  return (
+    <div ref={ref} className={cn("rounded-lg", focused && "ring-2 ring-electric/40 ring-offset-4 ring-offset-card")}>
+      <PanelSection title={t("copd.title")}>
+        <div className="space-y-3 rounded-lg border border-border p-3">
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground">{t("copd.buttons")}</span>
+            <Segmented
+              label={t("copd.buttons")}
+              value={details.buttons}
+              onChange={(buttons) => store.setCopDetails({ buttons })}
+              options={COP_BUTTONS.map((b) => ({
+                value: b,
+                label: (
+                  <>
+                    <span aria-hidden className={cn("size-3 border-[1.5px] border-current", b === "ROUND" ? "rounded-full" : "rounded-[2px]")} />
+                    {t(`copd.${b}`)}
+                  </>
+                ),
+              }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground">{t("copd.display")}</span>
+            <Segmented
+              label={t("copd.display")}
+              value={details.display}
+              onChange={(display) => store.setCopDetails({ display })}
+              options={COP_DISPLAYS.map((d) => ({ value: d, label: t(`copd.${d}`) }))}
+            />
+          </div>
+          <ToggleRow label={t("copd.braille")} checked={details.braille} onChange={(braille) => store.setCopDetails({ braille })} />
+        </div>
+      </PanelSection>
+    </div>
   );
 }

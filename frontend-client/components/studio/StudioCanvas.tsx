@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, useRef, type Ref } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3DView";
+import type { Cabin3DHandle, Cabin3DSelection, Cabin3DSurface } from "@/components/cabin/Cabin3DView";
 import { CabinPlanView } from "@/components/cabin/CabinPlanView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,12 @@ import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { WallId } from "@/lib/cabin/types";
 import { DEFAULT_DOOR_WIDTH, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
-import { useStudioUiStore, type StudioTool, type StudioView } from "@/lib/store/studioUi.store";
+import {
+  useStudioUiStore,
+  type StudioFocusTarget,
+  type StudioTool,
+  type StudioView,
+} from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 
 function Loading3D() {
@@ -41,13 +46,38 @@ const VIEWS: Array<{ id: StudioView; label: StudioKey; pro?: boolean }> = [
   { id: "split", label: "view.split", pro: true },
 ];
 
-/** A click on the model opens the tool that edits what was clicked. */
-const TOOL_FOR_SURFACE: Record<Extract<Cabin3DSelection, { kind: "surface" }>["slot"], StudioTool> = {
-  WALL: "walls",
-  CEILING: "ceiling",
-  FLOOR: "floor",
-  COP: "cop",
+/** A click on the model opens the tool that edits what was clicked (and the section, for a fixture). */
+const TOOL_FOR_SURFACE: Record<Cabin3DSurface, [StudioTool, StudioFocusTarget | null]> = {
+  WALL: ["walls", null],
+  CEILING: ["ceiling", null],
+  FLOOR: ["floor", null],
+  COP: ["cop", null],
+  MIRROR: ["layout", "MIRROR"],
+  HANDRAIL: ["layout", "HANDRAIL"],
+  FEATURE_PANEL: ["layout", "FEATURE_PANEL"],
 };
+
+/** What the 3D view outlines: the part the open tool is editing. */
+function highlightFor(
+  tool: StudioTool,
+  wall: string | null,
+  focus: StudioFocusTarget | null,
+): string | null {
+  switch (tool) {
+    case "walls":
+      return wall ? `WALL:${wall}` : null;
+    case "ceiling":
+      return "CEILING";
+    case "floor":
+      return "FLOOR";
+    case "cop":
+      return "COP";
+    case "layout":
+      return focus === "MIRROR" || focus === "HANDRAIL" || focus === "FEATURE_PANEL" ? focus : null;
+    default:
+      return null;
+  }
+}
 
 /** Studio backdrop: a faint drafting-dot grid under a soft centre light. */
 const BACKDROP: React.CSSProperties = {
@@ -75,6 +105,12 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
   const view = useStudioUiStore((s) => s.view);
   const setView = useStudioUiStore((s) => s.setView);
   const setTool = useStudioUiStore((s) => s.setTool);
+  const focusOn = useStudioUiStore((s) => s.focusOn);
+  const setSelectedWall = useStudioUiStore((s) => s.setSelectedWall);
+  const tool = useStudioUiStore((s) => s.tool);
+  const selectedWall = useStudioUiStore((s) => s.selectedWall);
+  const focusTarget = useStudioUiStore((s) => s.focus?.target ?? null);
+  const highlight = readOnly ? null : highlightFor(tool, selectedWall, focusTarget);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
   const setPlacing = useStudioUiStore((s) => s.setPlacingDoor);
@@ -117,7 +153,10 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       selectDoor(target.id);
       setTool("doors");
     } else {
-      setTool(TOOL_FOR_SURFACE[target.slot]);
+      const [toolFor, section] = TOOL_FOR_SURFACE[target.slot];
+      // A wall opens the Walls panel on that wall's own controls.
+      if (target.slot === "WALL" && target.wall) setSelectedWall(target.wall);
+      focusOn(toolFor, section);
     }
   };
 
@@ -148,6 +187,8 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       compact
       className="h-full bg-transparent"
       addMode={placing}
+      highlight={highlight}
+      hover={!readOnly}
       // The 3D view offsets by the passenger default width; re-centre for this type's door.
       onPlaceDoor={(wall, offset) => placeDoor(wall, offset + DEFAULT_DOOR_WIDTH / 2 - doorWidth / 2)}
       onSelect={onSelect3D}

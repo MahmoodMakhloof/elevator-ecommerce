@@ -61,6 +61,8 @@ export function designToInput(design: CabinDesign, name?: string): CabinDesignIn
     ...(design.copPlacement
       ? { copPlacement: { wall: design.copPlacement.wall, offsetMm: design.copPlacement.offsetMm } }
       : {}),
+    // The fixtures' placement and the design choices (wall finishes, lighting…) are one JSON.
+    ...(design.layout ? { layout: design.layout } : {}),
     optionIds: (design.selections ?? []).map((s) => s.optionId),
     ...(design.modelId ? { modelId: design.modelId } : {}),
     ...(name ? { name } : {}),

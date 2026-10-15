@@ -440,3 +440,142 @@ test("placement: a mirror moved over the door is flagged, blocks ordering, and o
   await expect(order).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("button", { name: "Back to Montra's recommended placement" })).toBeVisible();
 });
+
+/* ------------------------------------------------- design control v1 */
+
+/** The catalog plus a mirror and a handrail group (optional, one option each). */
+const withFixtureGroups = [
+  ...groups,
+  ...(["MIRROR", "HANDRAIL"] as const).map((slot, g) => ({
+    id: slot,
+    code: slot,
+    name: slot,
+    renderSlot: slot,
+    selectionMode: "SINGLE",
+    isRequired: false,
+    pricingBasis: "FIXED",
+    sortOrder: 10 + g,
+    options: [{ id: `${slot}_1`, groupId: slot, code: `${slot}_1`, name: `${slot} one`, sortOrder: 0 }],
+  })),
+];
+
+test("walls: one wall gets its own finish and two tones, each one undo step", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Walls" }).click();
+
+  const selector = page.getByRole("radiogroup", { name: "Choose a wall" });
+  await expect(selector.getByRole("radio", { name: "All walls" })).toBeChecked();
+  await selector.getByRole("radio", { name: /^Back wall/ }).click();
+  await expect(page.getByRole("heading", { name: "Back wall" })).toBeVisible();
+
+  const finish = page.getByRole("radiogroup", { name: "Wall finish" });
+  await expect(finish.getByRole("radio", { name: "Main finish" })).toBeChecked();
+  await finish.getByRole("radio", { name: "WOOD_VENEER_HPL" }).click();
+  await expect(finish.getByRole("radio", { name: "WOOD_VENEER_HPL" })).toBeChecked();
+  await expect(selector.getByRole("radio", { name: /^Back wall · own finish/ })).toBeVisible();
+
+  await page.getByRole("switch", { name: "Two-tone wall" }).click();
+  await expect(page.getByRole("switch", { name: "Two-tone wall" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("1000 mm")).toBeVisible();
+  const lower = page.getByRole("radiogroup", { name: "Lower band finish" });
+  await lower.getByRole("radio", { name: "STAINLESS_304_BRUSHED" }).click();
+  await expect(lower.getByRole("radio", { name: "STAINLESS_304_BRUSHED" })).toBeChecked();
+  // With two tones the wall's own finish is the upper band.
+  await expect(page.getByRole("radiogroup", { name: "Upper band finish" })).toBeVisible();
+
+  // Undo from the workspace: the lower band goes back to the main finish, then the split goes.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(lower.getByRole("radio", { name: "Main finish" })).toBeChecked();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("switch", { name: "Two-tone wall" })).toHaveAttribute("aria-checked", "false");
+
+  // Back to all walls: the main finish grid is there again.
+  await selector.getByRole("radio", { name: "All walls" }).click();
+  await expect(page.getByText(/This finish covers every wall/)).toBeVisible();
+});
+
+test("glass wall: not on the door's wall; a mirror on it is flagged, blocks ordering, and the fix moves it", async ({ page }) => {
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await page.getByRole("radio", { name: "MIRROR one" }).click();
+  // The customer hangs the mirror on the left wall.
+  await page.getByRole("button", { name: "Placement" }).click();
+  await page.getByRole("radiogroup", { name: "Wall" }).first().getByRole("radio", { name: "Left" }).click();
+  await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Walls" }).click();
+  const selector = page.getByRole("radiogroup", { name: "Choose a wall" });
+  const glass = page.getByRole("switch", { name: "Panoramic glass" });
+
+  // The front wall has the door: glass is offered with the reason it can't be.
+  await selector.getByRole("radio", { name: /^Front wall/ }).click();
+  await expect(glass).toBeDisabled();
+  await expect(page.getByText("Not on a wall with a door.")).toBeVisible();
+
+  await selector.getByRole("radio", { name: /^Left wall/ }).click();
+  await glass.click();
+  await expect(glass).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("The mirror is on the glass left wall — move it to another wall.")).toBeVisible();
+  const order = page.getByRole("button", { name: "Order", exact: true });
+  await expect(order).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("button", { name: "Fix" }).first().click();
+  await expect(page.getByText("The mirror is on the glass left wall — move it to another wall.")).toHaveCount(0);
+  await expect(glass).toHaveAttribute("aria-checked", "true");
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("lighting mood and panel details are kept with the design across a reload", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+
+  await page.getByRole("button", { name: "Ceiling" }).click();
+  const colour = page.getByRole("radiogroup", { name: "Light colour" });
+  await colour.getByRole("radio", { name: "Warm" }).click();
+  await expect(colour.getByRole("radio", { name: "Warm" })).toBeChecked();
+  await expect(page.getByText("3000 K")).toBeVisible();
+  await page.getByRole("switch", { name: "Cove light around the ceiling" }).click();
+  await expect(page.getByRole("switch", { name: "Cove light around the ceiling" })).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "Control panel" }).click();
+  await page.getByRole("radiogroup", { name: "Buttons" }).getByRole("radio", { name: "Square" }).click();
+  await page.getByRole("radiogroup", { name: "Display" }).getByRole("radio", { name: "TFT colour" }).click();
+  await page.getByRole("switch", { name: "Braille on the buttons" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Display" }).getByRole("radio", { name: "TFT colour" })).toBeChecked();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Control panel" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Buttons" }).getByRole("radio", { name: "Square" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Braille on the buttons" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Ceiling" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).toBeChecked();
+
+  // Simple mode keeps the light colour and the cove, not the brightness.
+  await page.getByRole("radio", { name: "Simple", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Light colour" })).toBeVisible();
+  await expect(page.getByText("Brightness")).toHaveCount(0);
+});
+
+test("tapping a wall on the 3D cabin opens that wall's controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await onboarded(page);
+  await page.goto("/studio");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toBeVisible();
+  // Let the scene build and the camera settle.
+  await page.waitForTimeout(1200);
+  const box = (await canvas.boundingBox())!;
+  // The right wall fills the right half of the default three-quarter view.
+  await page.mouse.click(box.x + box.width * 0.64, box.y + box.height * 0.42);
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
+  await expect(
+    page.getByRole("radiogroup", { name: "Choose a wall" }).getByRole("radio", { name: /^Right wall/ }),
+  ).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Right wall" })).toBeVisible();
+});

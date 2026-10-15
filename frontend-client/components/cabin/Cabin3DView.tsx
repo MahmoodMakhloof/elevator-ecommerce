@@ -15,7 +15,12 @@ import { materialAppearance } from "@/lib/cabin/materials";
 import { ceilingMaskCanvas, whenProceduralReady } from "@/lib/cabin/materials-gen/browser";
 import { specHash } from "@/lib/cabin/materials-gen";
 import { groupForSlot, pickBySlot } from "@/lib/cabin/slots";
-import { handrailRuns, type CabinLayout } from "@/lib/cabin/layout";
+import {
+  handrailRuns,
+  type CabinLayout,
+  type CopDetails,
+  type LightTemperature,
+} from "@/lib/cabin/layout";
 import {
   cabinCarriesDoorLeaves,
   COP_WIDTH_MM,
@@ -172,6 +177,46 @@ function canvasTexture(key: string, canvas: HTMLCanvasElement, color: boolean): 
   return texture;
 }
 
+/** The cove light's wash: an additive gradient, bright at the ceiling, fading down the wall. */
+function coveWash(
+  plain: (key: string, params: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial,
+  temperature: LightTemperature,
+  emissive: string,
+  level: number,
+) {
+  const key = "cove-wash:v2";
+  let texture = textureCache.get(key);
+  if (!texture) {
+    const c = document.createElement("canvas");
+    c.width = 4;
+    c.height = 64;
+    const g = c.getContext("2d");
+    if (g) {
+      // Emissive maps read colour, not alpha: bright at the ceiling, black (adds nothing) below.
+      const gradient = g.createLinearGradient(0, 0, 0, 64);
+      gradient.addColorStop(0, "rgb(255,255,255)");
+      gradient.addColorStop(0.35, "rgb(90,90,90)");
+      gradient.addColorStop(1, "rgb(0,0,0)");
+      g.fillStyle = gradient;
+      g.fillRect(0, 0, 4, 64);
+    }
+    texture = canvasTexture(key, c, false);
+    texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  const m = plain(`cove-wash:${temperature}`, {
+    color: "#000000",
+    emissive,
+    emissiveMap: texture,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    roughness: 1,
+    metalness: 0,
+  });
+  m.emissiveIntensity = 0.38 * Math.min(1.25, level);
+  return m;
+}
+
 /** Box whose UVs are in world units, so grain and veins keep their scale on any panel size. */
 function worldBox(sx: number, sy: number, sz: number, tile = TEXTURE_TILE_M) {
   const geometry = new THREE.BoxGeometry(sx, sy, sz);
@@ -187,10 +232,89 @@ function worldBox(sx: number, sy: number, sz: number, tile = TEXTURE_TILE_M) {
   return geometry;
 }
 
-/** What a click on the model picked: a door, or one of the cabin's surfaces. */
+/** The parts of the cabin a click can pick (besides a door). */
+export type Cabin3DSurface = "WALL" | "CEILING" | "FLOOR" | "COP" | "MIRROR" | "HANDRAIL" | "FEATURE_PANEL";
+
+/** What a click on the model picked: a door, or one of the cabin's surfaces (a wall names which). */
 export type Cabin3DSelection =
   | { kind: "door"; id: string }
-  | { kind: "surface"; slot: "WALL" | "CEILING" | "FLOOR" | "COP" };
+  | { kind: "surface"; slot: Cabin3DSurface; wall?: WallId };
+
+/**
+ * The key a picked part highlights under: `WALL:BACK`, `DOOR:<id>`, `CEILING`,
+ * `FLOOR`, `COP`, `MIRROR`, `HANDRAIL`, `FEATURE_PANEL`.
+ */
+export function pickKeyOf(selection: Cabin3DSelection): string {
+  if (selection.kind === "door") return `DOOR:${selection.id}`;
+  return selection.slot === "WALL" && selection.wall ? `WALL:${selection.wall}` : selection.slot;
+}
+
+/** A mesh's highlight key from its tags, or null for an untagged one. */
+function meshKey(data: Record<string, unknown>): string | null {
+  if (data.doorId) return `DOOR:${data.doorId as string}`;
+  if (data.surface) return data.surface as string;
+  if (data.wall) return `WALL:${data.wall as string}`;
+  return null;
+}
+
+/** Tinted twins of materials (selected / hovered), and the material each tints. */
+const tintBase = new WeakMap<THREE.Material, THREE.Material>();
+const SELECT_TINT = "#2f6bff";
+
+/**
+ * Tints the parts whose key is selected or hovered (an emissive wash, so the
+ * finish still reads) and untints everything else. Runs after the x-ray pass,
+ * which resets the walls to their solid/faded materials.
+ */
+function applyHighlight(
+  cabin: THREE.Object3D,
+  keys: { selected: string | null; hover: string | null },
+  material: Studio["material"],
+) {
+  cabin.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const current = obj.material as THREE.MeshStandardMaterial;
+    const base = (tintBase.get(current) ?? current) as THREE.MeshStandardMaterial;
+    const key = meshKey(obj.userData);
+    const level = key && key === keys.selected ? "sel" : key && key === keys.hover ? "hover" : null;
+    let next: THREE.Material = base;
+    if (level && base instanceof THREE.MeshStandardMaterial) {
+      next = material(`tint:${level}:${base.uuid}`, () => {
+        const m = base.clone();
+        m.userData = {};
+        m.emissive = new THREE.Color(SELECT_TINT);
+        m.emissiveIntensity = level === "sel" ? 0.32 : 0.16;
+        // Keeps a late-loading texture in step with the material it tints.
+        ((base.userData.fades as THREE.Material[] | undefined) ?? []).push(m);
+        tintBase.set(m, base);
+        return m;
+      });
+    }
+    if (obj.material !== next) obj.material = next;
+  });
+}
+
+/** Outlines every visible mesh tagged `key` (one box round them all); hidden when nothing matches. */
+function outlinePart(cabin: THREE.Object3D, outline: THREE.Box3Helper, key: string | null) {
+  outline.box.makeEmpty();
+  if (key) {
+    cabin.updateMatrixWorld();
+    cabin.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.visible && meshKey(obj.userData) === key) outline.box.expandByObject(obj);
+    });
+  }
+  outline.visible = !outline.box.isEmpty();
+  if (outline.visible) outline.box.expandByScalar(0.012);
+}
+
+/** Ceiling-light colour per lighting temperature (3000 / 4000 / 6000 K). */
+const LIGHT_COLOR: Record<LightTemperature, string> = { WARM: "#ffb978", NEUTRAL: "#fff1e0", COOL: "#c4dbff" };
+/** The lit panels' own colour and glow per temperature. */
+const GLOW_COLOR: Record<LightTemperature, [string, string]> = {
+  WARM: ["#ffe6c2", "#ffc982"],
+  NEUTRAL: ["#fff7e0", "#fff0c5"],
+  COOL: ["#f1f6ff", "#d6e6ff"],
+};
 
 export interface Cabin3DHandle {
   /** The current view as a PNG data URL, optionally at a fixed pixel size; null when 3D is unavailable. */
@@ -215,6 +339,10 @@ export interface Cabin3DHandle {
 
 export interface Cabin3DViewProps {
   addMode?: boolean;
+  /** The highlight key of the part being edited (see pickKeyOf), tinted in the view. */
+  highlight?: string | null;
+  /** Hovering a pickable part tints it (desktop pointers only). */
+  hover?: boolean;
   onPlaceDoor?: (wall: WallId, offsetMm: number) => void;
   onSelect?: (target: Cabin3DSelection) => void;
   /** Classes for the outer frame, e.g. `h-full` so the view fills its container. */
@@ -235,6 +363,8 @@ interface Studio {
   ghost: THREE.Mesh;
   shadow: THREE.Mesh;
   interiorLight: THREE.PointLight;
+  ambient: THREE.HemisphereLight;
+  outline: THREE.Box3Helper;
   material: (key: string, make: () => THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial;
   requestRender: () => void;
   fit: (keepDirection: boolean) => void;
@@ -242,7 +372,7 @@ interface Studio {
 }
 
 const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3DView(
-  { addMode = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable },
+  { addMode = false, highlight = null, hover = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable },
   ref,
 ) {
   const host = useRef<HTMLDivElement>(null);
@@ -282,9 +412,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   }, [locale]);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact };
+    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover };
   });
 
   useImperativeHandle(ref, () => ({
@@ -319,6 +449,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
           camera.lookAt(w * 0.08, h * 0.4, -d / 2);
         }
         fadeFacingWalls(s.parts, camera, s.controls.target, xray);
+        // An export never carries the editing tint or outline.
+        applyHighlight(s.cabin, { selected: null, hover: null }, s.material);
+        s.outline.visible = false;
         if (resized) {
           const width = Math.round(opts?.width ?? (opts!.height! * aspect));
           const height = Math.round(opts?.height ?? (opts!.width! / aspect));
@@ -402,7 +535,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     scene.environment = environment.texture;
     room.dispose();
     pmrem.dispose();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x70767c, 0.7));
+    const ambient = new THREE.HemisphereLight(0xffffff, 0x70767c, 0.7);
+    scene.add(ambient);
     const sun = new THREE.DirectionalLight(0xffffff, 1.1);
     sun.position.set(2.5, 5, 4);
     scene.add(sun);
@@ -446,6 +580,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       parts.set(name, { group });
     }
 
+    const outline = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(SELECT_TINT));
+    const outlineMaterial = outline.material as THREE.LineBasicMaterial;
+    outlineMaterial.depthTest = false;
+    outlineMaterial.transparent = true;
+    outlineMaterial.opacity = 0.95;
+    outline.renderOrder = 10;
+    outline.visible = false;
+    scene.add(outline);
+
     const ghost = new THREE.Mesh(
       new THREE.BoxGeometry(1, 1, 1),
       new THREE.MeshBasicMaterial({ color: "#22c55e", transparent: true, opacity: 0.35, depthWrite: false }),
@@ -476,6 +619,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
 
     let frame = 0;
     let disposed = false;
+    /** The part under a desktop pointer (hover tint), or null. */
+    let hoverKey: string | null = null;
     const draw = () => {
       frame = 0;
       if (disposed) return;
@@ -483,6 +628,10 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       // which would undo the look-around, so inside mode skips it.
       const moving = live.current.inside ? false : controls.update();
       applyXray();
+      // Hover tints the part under the mouse; the part being edited gets an outline,
+      // so its true finish stays readable while the customer picks one.
+      applyHighlight(cabin, { selected: null, hover: live.current.addMode ? null : hoverKey }, material);
+      outlinePart(cabin, outline, live.current.highlight);
       renderer.render(scene, camera);
       if (moving) requestRender();
     };
@@ -537,7 +686,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     };
 
     studio.current = {
-      renderer, scene, camera, controls, cabin, parts, ghost, shadow, interiorLight,
+      renderer, scene, camera, controls, cabin, parts, ghost, shadow, interiorLight, ambient, outline,
       material, requestRender, fit, size,
     };
 
@@ -602,8 +751,32 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const slot = findDoorSlot(wall, centre, DEFAULT_DOOR_WIDTH, doors, dimensions);
       return { wall, slot, centre };
     };
+    /** Hover: one raycast per animation frame at most, for a mouse that isn't dragging. */
+    let hoverEvent: PointerEvent | null = null;
+    let hoverFrame = 0;
+    const setHover = (key: string | null) => {
+      if (key === hoverKey) return;
+      hoverKey = key;
+      canvas.style.cursor = live.current.addMode ? "copy" : key ? "pointer" : "grab";
+      requestRender();
+    };
+    const trackHover = (event: PointerEvent) => {
+      if (!live.current.hover || event.pointerType !== "mouse" || event.buttons !== 0 || turning) {
+        setHover(null);
+        return;
+      }
+      hoverEvent = event;
+      if (hoverFrame) return;
+      hoverFrame = requestAnimationFrame(() => {
+        hoverFrame = 0;
+        if (disposed || !hoverEvent) return;
+        const found = hit(hoverEvent);
+        setHover(found ? meshKey(found.object.userData) : null);
+      });
+    };
     const onMove = (event: PointerEvent) => {
       if (!live.current.addMode) {
+        trackHover(event);
         if (ghost.visible) {
           ghost.visible = false;
           requestRender();
@@ -683,11 +856,13 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       live.current.selectDoor(doorId ?? null);
       if (doorId) live.current.onSelect?.({ kind: "door", id: doorId });
       else if (data) {
-        const slot = (data.surface as "CEILING" | "FLOOR" | "COP" | undefined) ?? (data.wall ? "WALL" : undefined);
-        if (slot) live.current.onSelect?.({ kind: "surface", slot });
+        const slot = (data.surface as Cabin3DSurface | undefined) ?? (data.wall ? "WALL" : undefined);
+        if (slot)
+          live.current.onSelect?.({ kind: "surface", slot, ...(slot === "WALL" ? { wall: data.wall as WallId } : {}) });
       }
     };
     const onLeave = () => {
+      setHover(null);
       if (ghost.visible) {
         ghost.visible = false;
         requestRender();
@@ -709,6 +884,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(hoverFrame);
       resize.disconnect();
       controls.dispose();
       canvas.removeEventListener("pointermove", onMove);
@@ -723,6 +899,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       });
       materials.forEach((m) => m.dispose());
       (ghost.material as THREE.Material).dispose();
+      outline.geometry.dispose();
+      outlineMaterial.dispose();
       (shadow.material as THREE.Material).dispose();
       shadowTexture.dispose();
       // Frees this context's GPU copy; the cached image is re-uploaded on the next mount.
@@ -782,7 +960,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   }, [inside]);
   useEffect(() => {
     studio.current?.requestRender();
-  }, [xray]);
+  }, [xray, highlight]);
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
@@ -1064,20 +1242,35 @@ function buildCabin(
   const wallOption = pick("WALL");
   const doorOption = pick("DOOR");
   const ceilingOption = pick("CEILING");
+  const wallGroup = groupForSlot(catalog, "WALL");
+  /** A wall-finish option by id (per-wall, two-tone, door and skirting finishes). */
+  const wallFinish = (id: string | null | undefined) => (id ? wallGroup?.options.find((o) => o.id === id) : undefined);
   const wall = finish(wallOption);
   const floor = finish(pick("FLOOR"));
   const ceiling = finish(ceilingOption);
   const trim = plain("trim", { color: "#b9c1c9", metalness: 0.9, roughness: 0.25 });
   const shell = plain("shell", { color: "#9aa3ab", metalness: 0.4, roughness: 0.6 });
   const glass = doorOption?.code === "GLASS_AUTOMATIC";
+  const doorFace = wallFinish(layout.doorFinishOptionId);
   const doorLeaf = glass
     ? plain("glass-leaf", { color: "#c7e3e6", metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.35, depthWrite: false })
-    : finish(doorOption);
-  const frameMaterial = glass ? trim : finish(doorOption, { roughness: 0.3 });
+    : finish(doorFace ?? doorOption);
+  const frameMaterial = glass ? trim : finish(doorFace ?? doorOption, { roughness: 0.3 });
+  const skirtingOption = wallFinish(layout.skirtingOptionId);
+  const skirtingMaterial = skirtingOption ? finish(skirtingOption, { roughness: 0.35 }) : trim;
+  const glassWall = plain("glass-wall", {
+    color: "#d4ebee", metalness: 0.05, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.6,
+  });
   const selectedFrame = plain("selected-frame", {
     color: "#2f5bd3", emissive: "#2f5bd3", emissiveIntensity: 0.25, metalness: 0.5, roughness: 0.35,
   });
-  const glow = plain("glow", { color: "#fff7e0", emissive: "#fff0c5", emissiveIntensity: 2.2 });
+  // Lighting mood: the lit panels take the light's colour, brightness scales their glow.
+  const lighting = layout.lighting ?? null;
+  const temperature: LightTemperature = lighting?.temperature ?? "NEUTRAL";
+  const level = lighting ? lighting.brightness / 80 : 1;
+  const [glowColor, glowEmissive] = GLOW_COLOR[temperature];
+  const glow = plain(`glow:${temperature}`, { color: glowColor, emissive: glowEmissive, emissiveIntensity: 2.2 });
+  glow.emissiveIntensity = 2.2 * Math.min(1.25, Math.max(0.45, level));
 
   /* floor */
   const floorGroup = s.parts.get("FLOOR")!.group;
@@ -1142,11 +1335,27 @@ function buildCabin(
         ceilingGroup.add(spot);
       }
   }
+  // Cove: a hidden LED strip all round the ceiling edge, washing the top of the walls.
+  if (lighting?.cove) {
+    const inset = 0.035;
+    const y = h - 0.03;
+    for (const sign of [-1, 1]) {
+      box(ceilingGroup, [w - inset * 2, 0.012, 0.02], [0, y, sign * (d / 2 - inset)], glow);
+      box(ceilingGroup, [0.02, 0.012, d - inset * 2], [sign * (w / 2 - inset), y, 0], glow);
+    }
+  }
   ceilingGroup.traverse((obj) => (obj.userData.surface = "CEILING"));
   const lit = !!perforation?.lit || /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
   s.interiorLight.position.set(0, h - 0.15, 0);
-  s.interiorLight.intensity = lit ? 4 : 2;
+  s.interiorLight.intensity = (lit ? 4 : 2) * level + (lighting?.cove ? 1.2 * level : 0);
   s.interiorLight.distance = Math.max(w, d, h) * 1.6;
+  s.interiorLight.color.set(lighting ? LIGHT_COLOR[temperature] : "#fff1d6");
+  // The ambient leans toward the light's colour, so the whole car reads warm or cool.
+  s.ambient.color.set("#ffffff");
+  if (lighting) s.ambient.color.lerp(new THREE.Color(LIGHT_COLOR[temperature]), 0.6);
+  s.ambient.intensity = 0.7 * (lighting ? 0.75 + 0.25 * level : 1);
+  /** The cove's soft wash down the top of each wall (additive, so only light is added). */
+  const wash = lighting?.cove ? coveWash(plain, temperature, glowEmissive, level) : null;
 
   /* walls — with real openings where the doors are */
   const leaves = cabinCarriesDoorLeaves(elevatorType);
@@ -1183,20 +1392,59 @@ function buildCabin(
       })
       .sort((a, b) => a.start - b.start);
 
+    // This wall's own treatment: its finish, a two-tone split, or panoramic glass.
+    const treatment = layout.walls?.[wallId];
+    const isGlass = !!treatment?.glass;
+    const upper = treatment?.optionId && wallFinish(treatment.optionId) ? finish(wallFinish(treatment.optionId)) : wall;
+    const split = !isGlass && treatment?.split ? treatment.split : null;
+    const splitY = split ? split.heightMm / 1000 : 0;
+    const lower = split ? (split.lowerOptionId && wallFinish(split.lowerOptionId) ? finish(wallFinish(split.lowerOptionId)) : wall) : null;
+    const tag = { wall: wallId };
+    const panel = (from: number, to: number, bottom: number, top: number, mat: THREE.MeshStandardMaterial) => {
+      if (top - bottom < 0.002) return;
+      solid(box(holder, [to - from, top - bottom, WALL_T], [(from + to) / 2, (bottom + top) / 2, WALL_T / 2], mat, tag));
+    };
+
     let cursor = -extend;
     const piece = (from: number, to: number, bottom: number, top: number) => {
       if (to - from < 0.002 || top - bottom < 0.002) return;
-      solid(
-        box(holder, [to - from, top - bottom, WALL_T], [(from + to) / 2, (bottom + top) / 2, WALL_T / 2], wall, {
-          wall: wallId,
-        }),
-      );
-      // Skirting gives the finish a readable scale; it stops at the doorways.
       const a = Math.max(from, 0),
         b = Math.min(to, length);
       const skirt = layout.skirtingMm / 1000;
+      if (isGlass) {
+        // A thin glass pane in a slim frame: bottom rail (the kick plate), top rail.
+        const rail = Math.max(skirt, 0.05);
+        const pane = new THREE.Mesh(worldBox(to - from, top - bottom, 0.012), glassWall);
+        pane.position.set((from + to) / 2, (bottom + top) / 2, WALL_T / 2);
+        Object.assign(pane.userData, tag);
+        holder.add(pane);
+        solid(pane);
+        if (b - a > 0.01) {
+          if (bottom === 0) solid(box(holder, [b - a, rail, WALL_T], [(a + b) / 2, rail / 2, WALL_T / 2], skirtingMaterial, tag));
+          if (top >= h - 0.001) solid(box(holder, [b - a, 0.045, WALL_T], [(a + b) / 2, h - 0.0225, WALL_T / 2], trim, tag));
+        }
+        return;
+      }
+      if (lower && bottom < splitY && top > splitY) {
+        panel(from, to, bottom, splitY, lower);
+        panel(from, to, splitY, top, upper);
+      } else panel(from, to, bottom, top, lower && top <= splitY ? lower : upper);
+      // The two-tone line: a slim steel trim where the bands meet.
+      if (lower && bottom < splitY && top > splitY && b - a > 0.01)
+        solid(box(holder, [b - a, 0.016, 0.008], [(a + b) / 2, splitY, -0.004], trim, tag));
+      // Skirting gives the finish a readable scale; it stops at the doorways.
       if (bottom === 0 && b - a > 0.01 && skirt > 0.005)
-        solid(box(holder, [b - a, skirt, 0.012], [(a + b) / 2, skirt / 2, -0.006], trim, { wall: wallId }));
+        solid(box(holder, [b - a, skirt, 0.012], [(a + b) / 2, skirt / 2, -0.006], skirtingMaterial, tag));
+      // The cove's light washing down the top of the wall.
+      if (wash && top >= h - 0.001 && b - a > 0.01) {
+        const band = Math.min(0.4, h * 0.18);
+        const glowPlane = new THREE.Mesh(new THREE.PlaneGeometry(b - a, band), wash);
+        glowPlane.rotation.y = Math.PI; // faces into the car
+        glowPlane.position.set((a + b) / 2, h - band / 2, -0.002);
+        holder.add(glowPlane);
+        glowPlane.userData.solid = wash;
+        glowPlane.userData.faded = fadedOf(wash, 0.1);
+      }
     };
     for (const o of openings) {
       piece(cursor, o.start, 0, h);
@@ -1273,6 +1521,9 @@ function buildCabin(
       }
     }
     piece(cursor, length + extend, 0, h);
+    if (isGlass)
+      // Slim end posts: the glass frame meets the corners.
+      for (const x of [0.015, length - 0.015]) solid(box(holder, [0.03, h, WALL_T + 0.004], [x, h / 2, WALL_T / 2], trim, tag));
   }
 
   /* control panel — where the customer put it, in the type they picked */
@@ -1283,7 +1534,7 @@ function buildCabin(
     const opening = COP_WIDTH_MM / 1000;
     const start = cop.offsetMm / 1000;
     const from = s.parts.get(cop.wall)!.group.userData.flip ? length - start - opening : start;
-    buildControlPanel(holder, from + opening / 2, h, panelOption?.code ?? "", {
+    buildControlPanel(holder, from + opening / 2, h, panelOption?.code ?? "", layout.cop ?? null, {
       box: (parent, size, position, material) => box(parent, size, position, material, { surface: "COP" }),
       steel: finish(panelOption ?? ({ code: "STAINLESS" } as CabinOption), { roughness: 0.28 }),
       trim,
@@ -1317,9 +1568,10 @@ function buildCabin(
     for (const wall of layout.handrail.walls) {
       for (const [a, b] of handrailRuns(wall, layout, layoutCtx)) {
         const { holder, from, width } = onWall(wall, a, b - a);
-        fixture(box(holder, [width, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [from + width / 2, y, -0.06], mat), mat);
+        const pick = { surface: "HANDRAIL" };
+        fixture(box(holder, [width, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [from + width / 2, y, -0.06], mat, pick), mat);
         for (const x of [from + width * 0.05, from + width * 0.95])
-          fixture(box(holder, [0.02, 0.02, 0.05], [x, y, -0.03], trim), trim);
+          fixture(box(holder, [0.02, 0.02, 0.05], [x, y, -0.03], trim, pick), trim);
       }
     }
   }
@@ -1333,7 +1585,7 @@ function buildCabin(
     const skirt = layout.skirtingMm / 1000;
     const top = h - 0.02;
     const { holder, from, width } = onWall(panel.wall, panel.offsetMm, panel.widthMm);
-    fixture(box(holder, [width, top - skirt, 0.016], [from + width / 2, skirt + (top - skirt) / 2, -0.014], mat), mat);
+    fixture(box(holder, [width, top - skirt, 0.016], [from + width / 2, skirt + (top - skirt) / 2, -0.014], mat, { surface: "FEATURE_PANEL" }), mat);
     if (panel.led)
       for (const x of [from + 0.008, from + width - 0.008])
         box(holder, [0.012, top - skirt - 0.04, 0.02], [x, skirt + (top - skirt) / 2, -0.02], glow);
@@ -1345,7 +1597,7 @@ function buildCabin(
     const { holder, from, width } = onWall(m.wall, m.offsetMm, m.widthMm);
     const bottom = m.bottomMm / 1000;
     const height = Math.min(m.heightMm / 1000, h - bottom - 0.02);
-    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat), glassMat);
+    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat, { surface: "MIRROR" }), glassMat);
   }
 
   s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);
@@ -1363,6 +1615,7 @@ function buildControlPanel(
   centre: number,
   h: number,
   code: string,
+  details: CopDetails | null,
   kit: {
     box: (
       parent: THREE.Object3D,
@@ -1379,17 +1632,22 @@ function buildControlPanel(
   const { box, steel, trim, fadedOf, plain } = kit;
   const glassPanel = /GLASS/.test(code);
   const column = /COLUMN/.test(code);
-  const lcd = /LCD/.test(code);
+  // Chosen details win over what the panel option's code implies.
+  const display = details?.display ?? (/TFT/.test(code) ? "TFT" : /LCD/.test(code) ? "LCD" : "DOT_MATRIX");
+  const lcd = display !== "DOT_MATRIX";
+  const tft = display === "TFT";
 
   const face = glassPanel
     ? plain("cop-glass", { color: "#0e1216", metalness: 0.4, roughness: 0.08, envMapIntensity: 1.2 })
     : steel;
-  const screen = plain(lcd ? "cop-lcd" : "cop-dot", {
-    color: "#06090c",
-    emissive: lcd ? "#5fb4ff" : "#ff7a1a",
-    emissiveIntensity: lcd ? 0.9 : 1.1,
-    roughness: 0.2,
-  });
+  const screen = tft
+    ? plain("cop-tft", { color: "#0a1a2e", emissive: "#8cc8ff", emissiveIntensity: 0.75, roughness: 0.12 })
+    : plain(lcd ? "cop-lcd" : "cop-dot", {
+        color: "#06090c",
+        emissive: lcd ? "#5fb4ff" : "#ff7a1a",
+        emissiveIntensity: lcd ? 0.9 : 1.1,
+        roughness: 0.2,
+      });
   const key = glassPanel
     ? plain("cop-touch", { color: "#1d2a33", emissive: "#8fd0ff", emissiveIntensity: 0.55, roughness: 0.15 })
     : plain("cop-button", { color: "#d9dde1", metalness: 0.85, roughness: 0.22 });
@@ -1414,21 +1672,41 @@ function buildControlPanel(
 
   // Display near the top of the button area.
   const displayY = column ? 1.72 : 1.64;
-  add([width * 0.62, lcd || glassPanel ? 0.1 : 0.06, 0.004], [centre, displayY, faceZ - 0.008], screen);
+  add([width * (tft ? 0.74 : 0.62), tft ? 0.15 : lcd || glassPanel ? 0.1 : 0.06, 0.004], [centre, displayY, faceZ - 0.008], screen);
 
   // Floor buttons: two columns, top to bottom, then door open/close and alarm.
   const rows = 5;
   const pitch = 0.075;
   const firstY = displayY - 0.13;
+  /** A round button: a short cylinder facing into the car. */
+  const disc = (radius: number, depth: number, position: [number, number, number], material: THREE.MeshStandardMaterial) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 24), material);
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(...position);
+    mesh.userData.surface = "COP";
+    mesh.userData.solid = material;
+    mesh.userData.faded = fadedOf(material, 0.35);
+    holder.add(mesh);
+    return mesh;
+  };
+  const round = details?.buttons === "ROUND";
+  const dot = plain("cop-braille", { color: "#e8ebee", metalness: 0.6, roughness: 0.35 });
   for (let r = 0; r < rows; r++)
     for (const side of [-1, 1]) {
       const x = centre + side * width * 0.2;
       const y = firstY - r * pitch;
-      if (glassPanel) add([0.042, 0.042, 0.003], [x, y, faceZ - 0.007], key);
+      if (round) {
+        disc(0.026, 0.003, [x, y, faceZ - 0.007], glassPanel ? key : ring);
+        if (!glassPanel) disc(0.019, 0.008, [x, y, faceZ - 0.01], key);
+      } else if (glassPanel) add([0.042, 0.042, 0.003], [x, y, faceZ - 0.007], key);
       else {
         add([0.05, 0.05, 0.003], [x, y, faceZ - 0.007], ring);
         add([0.036, 0.036, 0.008], [x, y, faceZ - 0.01], key);
       }
+      // Braille: a pair of raised dots beside each button, on the panel's outer side.
+      if (details?.braille)
+        for (const dy of [0.007, -0.007]) add([0.006, 0.006, 0.004], [x + side * 0.038, y + dy, faceZ - 0.008], dot);
     }
-  add([0.042, 0.042, 0.008], [centre, firstY - rows * pitch - 0.02, faceZ - 0.01], alarm);
+  if (round) disc(0.022, 0.008, [centre, firstY - rows * pitch - 0.02, faceZ - 0.01], alarm);
+  else add([0.042, 0.042, 0.008], [centre, firstY - rows * pitch - 0.02, faceZ - 0.01], alarm);
 }

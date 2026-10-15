@@ -216,4 +216,28 @@ describe("shared-link preview", () => {
     expect(store.getState().designName).toBe("My villa lift");
     expect(store.getState().savedDesignId).toBe("mine-1");
   });
+
+  it("shows a shared design's wall finishes and lighting, and puts the visitor's own back after", () => {
+    store.getState().setWallFinish("BACK", "o-gold");
+    const layout = {
+      handrail: { walls: [], heightMm: 900 },
+      mirror: null,
+      featurePanel: null,
+      skirtingMm: 100,
+      walls: { LEFT: { optionId: "o-steel", split: { heightMm: 1100, lowerOptionId: "o-gold" }, glass: false } },
+      lighting: { temperature: "COOL" as const, brightness: 60, cove: true },
+    };
+    store.getState().beginSharedPreview({ ...SHARED, layout });
+    const shown = store.getState().effectiveLayout();
+    expect(shown.walls).toEqual(layout.walls);
+    expect(shown.lighting).toEqual(layout.lighting);
+    expect(stored()?.layout).toMatchObject({ walls: { BACK: { optionId: "o-gold" } } });
+
+    store.getState().endSharedPreview();
+    const own = store.getState().effectiveLayout();
+    expect(own.walls).toEqual({ BACK: { optionId: "o-gold", split: null, glass: false } });
+    expect(own.lighting).toBeUndefined();
+    expect(store.getState().layoutPlaced).toBe(false);
+  });
 });
+

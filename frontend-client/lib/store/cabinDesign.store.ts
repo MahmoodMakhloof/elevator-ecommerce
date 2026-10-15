@@ -28,12 +28,25 @@ import {
   type CopPlacement,
 } from "@/lib/cabin/geometry";
 import {
+  designFieldsOf,
+  glassWalls,
+  hasDesignChoices,
+  LIGHTING_DEFAULT,
   normalizeLayout,
+  NO_TREATMENT,
+  PLACEMENT_KEYS,
   recommendedLayout,
+  SPLIT_DEFAULT_MM,
   validateLayout,
+  wallTreatment,
   type CabinLayout,
+  type CopDetails,
   type LayoutContext,
+  type LayoutDesign,
   type LayoutIssue,
+  type LightingSpec,
+  type WallSplit,
+  type WallTreatment,
 } from "@/lib/cabin/layout";
 import { groupForSlot } from "@/lib/cabin/slots";
 
@@ -186,6 +199,7 @@ function persistedSlice(s: CabinDesignState) {
     selections: s.selections,
     cop: s.cop,
     layout: s.layout,
+    layoutPlaced: s.layoutPlaced,
   };
 }
 type PersistedDesign = ReturnType<typeof persistedSlice>;
@@ -224,7 +238,7 @@ function storedDesignRaw(): string | null {
 /** Everything undo/redo restores. */
 export type DesignSnapshot = Pick<
   CabinDesignState,
-  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId" | "layout"
+  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId" | "layout" | "layoutPlaced"
 >;
 
 type SizePreset = ElevatorTypeProfile["sizePresets"][number];
@@ -294,6 +308,14 @@ interface CabinDesignState {
    * the doors and panel automatically; set once the customer places anything.
    */
   layout: CabinLayout | null;
+  /**
+   * Whether the customer placed the fixtures themselves. False while the
+   * layout carries only design choices (wall finishes, lighting, panel
+   * details…): the handrail, mirror and panel then keep following Montra's
+   * recommendation. Defaults to true so a layout persisted before this flag
+   * existed keeps its placement.
+   */
+  layoutPlaced: boolean;
 
   quote: CabinQuote | null;
   quoteLoading: boolean;
@@ -372,9 +394,25 @@ interface CabinDesignState {
   /** The layout as drawn and exported: only fixtures the design includes. */
   drawnLayout: () => CabinLayout;
   /** Change any part of the layout (one undo step). A fix from an issue is such a patch. */
-  setLayout: (patch: Partial<CabinLayout>) => void;
-  /** Back to Montra's recommended placement. */
+  setLayout: (patch: Partial<CabinLayout>, opts?: { checkpoint?: boolean }) => void;
+  /** Back to Montra's recommended placement (design choices such as wall finishes stay). */
   resetLayout: () => void;
+  /** One wall's own finish; null = the main wall finish. */
+  setWallFinish: (wall: WallId, optionId: string | null) => void;
+  /** A two-tone wall (lower band + upper band); null = one tone. */
+  setWallSplit: (wall: WallId, split: { heightMm: number; lowerOptionId: string | null } | null) => void;
+  /** Panoramic glass on a wall (validation flags a wall with a door or the panel). */
+  setWallGlass: (wall: WallId, glass: boolean) => void;
+  /** Every other wall takes this wall's finish and two-tone split (never its glass). */
+  applyWallToAll: (wall: WallId) => void;
+  /** Lighting mood; a partial patch over the current (or default) mood. */
+  setLighting: (patch: Partial<LightingSpec>) => void;
+  /** Control-panel details; a partial patch over the current (or the panel's default) details. */
+  setCopDetails: (patch: Partial<CopDetails>) => void;
+  setDoorFinish: (optionId: string | null) => void;
+  setSkirtingFinish: (optionId: string | null) => void;
+  /** The control-panel details in force (the chosen ones, or what the panel option implies). */
+  copDetails: () => CopDetails;
   reset: () => void;
 
   /** Push the current design onto the undo stack and clear redo. */
@@ -468,6 +506,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         selections: {},
         cop: null,
         layout: null,
+        layoutPlaced: true,
 
         quote: null,
         quoteLoading: false,
@@ -596,8 +635,10 @@ export const useCabinDesignStore = create<CabinDesignState>()(
               get().ratedLoadKg === null ? null : profile.defaults.ratedLoadKg,
             dimensions,
             doors,
-            // A new kind of car: fixtures go back to Montra's placement for it.
-            layout: null,
+            // A new kind of car: fixtures go back to Montra's placement for it;
+            // design choices (wall finishes, lighting…) carry over.
+            layout: designOnlyLayout(get().layout),
+            layoutPlaced: !designOnlyLayout(get().layout),
             selectedDoorId: keepSelected(doors),
             armedWall: null,
           });
@@ -672,6 +713,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             armedWall: null,
             cop: null,
             layout: null,
+            layoutPlaced: true,
           });
           settle();
         },
@@ -741,6 +783,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selections: catalogReady ? selectionsFor(d.optionIds) : {},
             cop: d.copPlacement ?? null,
             layout: d.layout ? normalizeLayout(d.layout, dimensions) : null,
+            // A saved placement can't be told from a recommended one: keep it as saved.
+            layoutPlaced: true,
             quote: null,
             quoteError: null,
             quoteLoading: false,
@@ -836,6 +880,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selections: requiredDefaults(),
             cop: null,
             layout: null,
+            layoutPlaced: true,
             armedWall: null,
             selectedDoorId: doors[0]?.id ?? null,
           });
@@ -1072,12 +1117,16 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             const group = groupForSlot(s.catalog, slot);
             return !!group && (s.selections[group.id]?.length ?? 0) > 0;
           };
+          const wallGroup = groupForSlot(s.catalog, "WALL");
+          const glass = glassWalls(s.layout);
           return {
             dimensions: s.dimensions,
             doors: s.doors,
             cop: s.cop,
             hasMirror: chosen("MIRROR"),
             hasHandrail: chosen("HANDRAIL"),
+            ...(wallGroup ? { wallOptionIds: wallGroup.options.map((o) => o.id) } : {}),
+            ...(glass.length ? { avoidWalls: glass } : {}),
           };
         },
 
@@ -1086,6 +1135,9 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           const ctx = s.layoutContext();
           const recommended = recommendedLayout(ctx);
           if (!s.layout) return recommended;
+          // Only design choices so far: the fixtures follow the recommendation.
+          if (!s.layoutPlaced)
+            return normalizeLayout({ ...recommended, ...designFieldsOf(s.layout) }, s.dimensions);
           const layout = normalizeLayout(s.layout, s.dimensions);
           // A fixture whose option was since removed stops being drawn; one chosen
           // after the layout was edited starts at the recommended spot.
@@ -1105,20 +1157,91 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         // effectiveLayout already leaves out the fixtures the design does not include.
         drawnLayout: () => get().effectiveLayout(),
 
-        setLayout: (patch) => {
-          const next = normalizeLayout({ ...get().effectiveLayout(), ...patch }, get().dimensions);
-          if (JSON.stringify(next) === JSON.stringify(get().layout)) return;
-          get().checkpoint();
-          set({ layout: next });
+        setLayout: (patch, opts) => {
+          const s = get();
+          const placing = PLACEMENT_KEYS.some((key) => key in patch);
+          const placed = placing || (!!s.layout && s.layoutPlaced);
+          const next = normalizeLayout({ ...s.effectiveLayout(), ...patch }, s.dimensions);
+          // Design choices alone that were all taken back: Montra's default again.
+          const layout = !placed && !hasDesignChoices(next) ? null : next;
+          const layoutPlaced = layout ? placed : true;
+          // While the fixtures follow the recommendation only the design choices count.
+          const same =
+            layoutPlaced === s.layoutPlaced &&
+            (layout && !layoutPlaced && s.layout
+              ? JSON.stringify(designFieldsOf(layout)) === JSON.stringify(designFieldsOf(s.layout))
+              : JSON.stringify(layout) === JSON.stringify(s.layout));
+          if (same) return;
+          // A drag checkpoints once at its start and streams without history.
+          if (opts?.checkpoint !== false) get().checkpoint();
+          set({ layout, layoutPlaced });
           get().scheduleQuote();
         },
 
         resetLayout: () => {
-          if (get().layout === null) return;
+          const s = get();
+          if (s.layout === null || !s.layoutPlaced) return;
           get().checkpoint();
-          set({ layout: null });
+          const layout = designOnlyLayout(s.layout);
+          set({ layout, layoutPlaced: !layout });
           get().scheduleQuote();
         },
+
+        setWallFinish: (wall, optionId) => {
+          const t = wallTreatment(get().effectiveLayout(), wall);
+          get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, optionId }) });
+        },
+
+        setWallSplit: (wall, split) => {
+          const t = wallTreatment(get().effectiveLayout(), wall);
+          const next: WallSplit | null = split
+            ? { heightMm: split.heightMm ?? SPLIT_DEFAULT_MM, lowerOptionId: split.lowerOptionId ?? null }
+            : null;
+          get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, split: next }) });
+        },
+
+        setWallGlass: (wall, glass) => {
+          const t = wallTreatment(get().effectiveLayout(), wall);
+          get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, glass }) });
+        },
+
+        applyWallToAll: (wall) => {
+          const layout = get().effectiveLayout();
+          const source = wallTreatment(layout, wall);
+          const walls: Partial<Record<WallId, WallTreatment>> = {};
+          for (const w of ["FRONT", "BACK", "LEFT", "RIGHT"] as WallId[]) {
+            walls[w] =
+              w === wall
+                ? source
+                : { optionId: source.optionId, split: source.split ? { ...source.split } : null, glass: false };
+          }
+          get().setLayout({ walls });
+        },
+
+        setLighting: (patch) => {
+          const current = get().effectiveLayout().lighting ?? LIGHTING_DEFAULT;
+          get().setLayout({ lighting: { ...current, ...patch } });
+        },
+
+        copDetails: () => {
+          const s = get();
+          const chosen = s.effectiveLayout().cop;
+          if (chosen) return chosen;
+          const code = pickBySlotCode(s, "COP");
+          return {
+            buttons: /GLASS|TOUCH/.test(code) ? "SQUARE" : "ROUND",
+            display: /TFT/.test(code) ? "TFT" : /LCD/.test(code) ? "LCD" : "DOT_MATRIX",
+            braille: false,
+          };
+        },
+
+        setCopDetails: (patch) => {
+          get().setLayout({ cop: { ...get().copDetails(), ...patch } });
+        },
+
+        setDoorFinish: (optionId) => get().setLayout({ doorFinishOptionId: optionId }),
+
+        setSkirtingFinish: (optionId) => get().setLayout({ skirtingOptionId: optionId }),
 
         reset: () => {
           if (quoteTimer) clearTimeout(quoteTimer);
@@ -1143,6 +1266,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selections: {},
             cop: null,
             layout: null,
+            layoutPlaced: true,
             quote: null,
             quoteError: null,
             quoteLoading: false,
@@ -1503,5 +1627,28 @@ function snapshotOf(s: DesignSnapshot): DesignSnapshot {
     cop: s.cop,
     modelId: s.modelId,
     layout: s.layout,
+    layoutPlaced: s.layoutPlaced,
   };
+}
+
+/** The layout's design choices on top of a recommended placement, or null when it has none. */
+function designOnlyLayout(layout: CabinLayout | null): CabinLayout | null {
+  if (!layout || !hasDesignChoices(layout)) return null;
+  return { ...layout, ...designFieldsOf(layout) };
+}
+
+/** `layout.walls` with one wall's treatment replaced (a plain one drops the wall). */
+function withWall(layout: CabinLayout, wall: WallId, next: WallTreatment): LayoutDesign["walls"] {
+  const walls = { ...(layout.walls ?? {}) };
+  const plain = !next.optionId && !next.split && !next.glass;
+  if (plain) delete walls[wall];
+  else walls[wall] = { ...NO_TREATMENT, ...next };
+  return walls;
+}
+
+/** The code of the option chosen for a render slot ("" when none). */
+function pickBySlotCode(s: Pick<CabinDesignState, "catalog" | "selections">, slot: "COP"): string {
+  const group = groupForSlot(s.catalog, slot);
+  const id = group && s.selections[group.id]?.[0];
+  return group?.options.find((o) => o.id === id)?.code ?? "";
 }

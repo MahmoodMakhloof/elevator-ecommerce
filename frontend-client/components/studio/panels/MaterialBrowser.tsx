@@ -48,7 +48,9 @@ export function MaterialBrowser(
   const t = useStudioText();
   const favIds = useMaterialFavorites((s) => s.ids);
   const toggleFav = useMaterialFavorites((s) => s.toggle);
-  const selected = useCabinDesignStore((s) => s.selections[group.id]);
+  const stored = useCabinDesignStore((s) => s.selections[group.id]);
+  // Controlled (a per-wall finish): the given value is the selection.
+  const selected = props.onChoose ? (props.value ? [props.value] : []) : stored;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<MaterialCategory | null>(null);
   const [family, setFamily] = useState<ColorFamily | null>(null);
