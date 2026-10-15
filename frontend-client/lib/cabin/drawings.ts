@@ -40,7 +40,17 @@ import {
   type WallId,
 } from "./geometry";
 import type { ElevatorType } from "./types";
-import { handrailRuns, type CabinLayout } from "./layout";
+import { wallTreatment, type CabinLayout } from "./layout";
+import {
+  featurePanelsOf,
+  handrailSegments,
+  LANDING_FRAME_MM,
+  leavesOf,
+  mirrorsOf,
+  panelBand,
+  seamOffsets,
+  type MirrorStyle,
+} from "./layout-pro";
 
 /* ------------------------------------------------------------------ types */
 
@@ -442,9 +452,9 @@ export function elevationSheet(i: DrawingInput, wall: "FRONT" | "LEFT"): Sheet {
 
 /* -------------------------------------------------------------- fixtures */
 
-/** Handrail runs on a wall, from the same rules the 3D view uses. */
+/** Handrail runs on a wall (wrapped into the corners when chosen), from the same rules the 3D view uses. */
 function railRuns(i: DrawingInput, layout: CabinLayout, wall: WallId): Array<[number, number]> {
-  return handrailRuns(wall, layout, {
+  return handrailSegments(wall, layout, {
     dimensions: i.dimensions,
     doors: i.doors,
     cop: i.cop,
@@ -453,10 +463,26 @@ function railRuns(i: DrawingInput, layout: CabinLayout, wall: WallId): Array<[nu
   });
 }
 
-/** Seen from above: rails as a line 60 mm in from the wall, mirror and feature panel as thin bands on it. */
+/** Size of the "GLASS" note on a glazed wall. */
+const GLASS_TEXT_MM = 60;
+
+/**
+ * Seen from above: rails as a line 60 mm in from the wall, mirror and feature
+ * panel as thin bands on it, and a panoramic glass wall as the glazing line
+ * (a third line down the middle of the wall) with a GLASS note outside it.
+ */
 function planFixtures(i: DrawingInput, layout: CabinLayout): Prim[] {
   const d = i.dimensions;
   const out: Prim[] = [];
+  for (const wall of ["FRONT", "BACK", "LEFT", "RIGHT"] as WallId[]) {
+    if (!wallTreatment(layout, wall).glass) continue;
+    const f = wallFrame(wall, d);
+    const L = wallLengthMm(wall, d);
+    out.push(line(f.at(0, -WALL_MM / 2), f.at(L, -WALL_MM / 2), "FIXTURES", { ref: `glass:${wall}` }));
+    const at = f.at(L / 2, -WALL_MM - 120);
+    const rotate = wall === "LEFT" || wall === "RIGHT" ? 90 : 0;
+    out.push({ t: "text", x: round(at[0]), y: round(at[1]), text: "GLASS", size: GLASS_TEXT_MM, layer: "TEXT", anchor: "middle", ...(rotate ? { rotate } : {}), ref: `glass:${wall}` });
+  }
   for (const wall of layout.handrail.walls) {
     const f = wallFrame(wall, d);
     for (const [a, b] of railRuns(i, layout, wall)) out.push(line(f.at(a, 60), f.at(b, 60), "FIXTURES"));
@@ -465,24 +491,192 @@ function planFixtures(i: DrawingInput, layout: CabinLayout): Prim[] {
     const f = wallFrame(p.wall, d);
     out.push(rectFrom(f.at(p.offsetMm, 0), f.at(p.offsetMm + p.widthMm, depth), "FIXTURES"));
   };
-  if (layout.featurePanel) band(layout.featurePanel, 20);
-  if (layout.mirror) band(layout.mirror, 10);
+  for (const p of featurePanelsOf(layout)) band(p, 20);
+  for (const m of mirrorsOf(layout)) band(m, 10);
+  // v2: the floor's inlay border, and a runner's two edges.
+  const f = layout.floor;
+  if (f && f.borderMm > 0) {
+    const b = f.borderMm;
+    const c: V[] = [[b, b], [d.widthMm - b, b], [d.widthMm - b, d.depthMm - b], [b, d.depthMm - b]];
+    c.forEach((pt, k) => out.push(line(pt, c[(k + 1) % 4], "FIXTURES", { dash: true, ref: "floor-border" })));
+  }
+  if (f?.pattern === "RUNNER") {
+    const b = f.borderMm;
+    const half = Math.min(Math.max((d.widthMm - 2 * b) / 3, Math.min(400, d.widthMm - 2 * b)), 900) / 2;
+    for (const x of [d.widthMm / 2 - half, d.widthMm / 2 + half]) out.push(line([x, b], [x, d.depthMm - b], "FIXTURES", { dash: true, ref: "floor-runner" }));
+  }
   return out;
 }
 
-/** On an elevation: the skirting line, rails, the mirror and the feature panel on that wall. */
+/**
+ * A mirror's outline on an elevation: a rectangle, rounded corners or an
+ * arched top (as `mirrorOutline` builds it in 3D).
+ */
+function mirrorPrims(x: number, y: number, w: number, h: number, style: MirrorStyle | null | undefined): Prim[] {
+  const shape = style?.shape ?? "RECT";
+  const tag = { ref: "mirror" };
+  if (shape === "ARCH") {
+    const r = w / 2;
+    const top = Math.max(y, y + h - r);
+    return [
+      line([x, y], [x + w, y], "FIXTURES", tag),
+      line([x + w, y], [x + w, top], "FIXTURES", tag),
+      line([x, top], [x, y], "FIXTURES", tag),
+      { t: "arc", cx: round(x + r), cy: round(top), r: round(r), a0: 0, a1: 180, layer: "FIXTURES", ...tag },
+    ];
+  }
+  const r = shape === "ROUNDED" ? Math.max(0, Math.min(style?.radiusMm ?? 0, w / 2, h / 2)) : 0;
+  if (r < 1) return [{ ...rectFrom([x, y], [x + w, y + h], "FIXTURES"), ...tag }];
+  const [x0, y0, x1, y1] = [x, y, x + w, y + h];
+  return [
+    line([x0 + r, y0], [x1 - r, y0], "FIXTURES", tag),
+    line([x1, y0 + r], [x1, y1 - r], "FIXTURES", tag),
+    line([x1 - r, y1], [x0 + r, y1], "FIXTURES", tag),
+    line([x0, y1 - r], [x0, y0 + r], "FIXTURES", tag),
+    { t: "arc", cx: x1 - r, cy: y0 + r, r, a0: 270, a1: 0, layer: "FIXTURES", ...tag },
+    { t: "arc", cx: x1 - r, cy: y1 - r, r, a0: 0, a1: 90, layer: "FIXTURES", ...tag },
+    { t: "arc", cx: x0 + r, cy: y1 - r, r, a0: 90, a1: 180, layer: "FIXTURES", ...tag },
+    { t: "arc", cx: x0 + r, cy: y0 + r, r, a0: 180, a1: 270, layer: "FIXTURES", ...tag },
+  ];
+}
+
+/**
+ * On an elevation: a glass wall's frame and glazing marks, or a two-tone
+ * wall's split line (broken at the doors), then the skirting line, rails, the
+ * mirror and the feature panel on that wall.
+ */
 function elevationFixtures(i: DrawingInput, layout: CabinLayout, wall: WallId): Prim[] {
   const L = wallLengthMm(wall, i.dimensions);
   const H = i.dimensions.heightMm;
   const out: Prim[] = [];
+  const tr = wallTreatment(layout, wall);
+  if (tr.glass) {
+    // The pane inside its frame, two diagonal glazing strokes and a note.
+    const inset = 50;
+    out.push({ ...rectFrom([inset, Math.max(layout.skirtingMm, inset)], [L - inset, H - inset], "FIXTURES"), ref: `glass:${wall}` });
+    const s0 = Math.min(L, H) * 0.12;
+    for (const k of [0, 1])
+      out.push(line([L * 0.18 + k * 90, H * 0.72], [L * 0.18 + k * 90 + s0, H * 0.72 + s0], "FIXTURES", { ref: `glass:${wall}` }));
+    out.push({ t: "text", x: round(L / 2), y: round(H / 2), text: "GLASS", size: GLASS_TEXT_MM, layer: "TEXT", anchor: "middle", ref: `glass:${wall}` });
+  } else if (tr.split) {
+    const y = tr.split.heightMm;
+    const holes = i.doors
+      .filter((door) => door.wall === wall && y < (door.heightMm ?? H * 0.9))
+      .map((door) => {
+        const { a, b } = seat(door, i.dimensions);
+        return [a, b] as [number, number];
+      });
+    for (const [a, b] of cut(0, L, holes)) out.push(line([a, y], [b, y], "FIXTURES", { ref: `split:${wall}` }));
+  }
   if (layout.skirtingMm > 0) out.push(line([0, layout.skirtingMm], [L, layout.skirtingMm], "FIXTURES", { dash: true }));
   if (layout.handrail.walls.includes(wall))
     for (const [a, b] of railRuns(i, layout, wall)) out.push(line([a, layout.handrail.heightMm], [b, layout.handrail.heightMm], "FIXTURES"));
-  const p = layout.featurePanel;
-  if (p && p.wall === wall) out.push(rectFrom([p.offsetMm, layout.skirtingMm], [p.offsetMm + p.widthMm, H - 20], "FIXTURES"));
-  const m = layout.mirror;
-  if (m && m.wall === wall) out.push(rectFrom([m.offsetMm, m.bottomMm], [m.offsetMm + m.widthMm, m.bottomMm + m.heightMm], "FIXTURES"));
+  for (const p of featurePanelsOf(layout)) {
+    if (p.wall !== wall) continue;
+    const [bottom, top] = panelBand(p, layout, H);
+    out.push(rectFrom([p.offsetMm, bottom], [p.offsetMm + p.widthMm, Math.min(top, H - 20)], "FIXTURES"));
+  }
+  for (const m of mirrorsOf(layout))
+    if (m.wall === wall) out.push(...mirrorPrims(m.offsetMm, m.bottomMm, m.widthMm, Math.min(m.heightMm, H - m.bottomMm), layout.mirrorStyle));
+  out.push(...proElevation(i, layout, wall));
   return out;
+}
+
+/**
+ * Design control v2 on an elevation: the panel seams (broken over doorways),
+ * the mid-rail band (cut at the openings), the suspended ceiling's line and
+ * the vision windows in the door leaves.
+ */
+function proElevation(i: DrawingInput, layout: CabinLayout, wall: WallId): Prim[] {
+  const L = wallLengthMm(wall, i.dimensions);
+  const H = i.dimensions.heightMm;
+  const out: Prim[] = [];
+  const tr = wallTreatment(layout, wall);
+  const doors = i.doors
+    .filter((door) => door.wall === wall)
+    .map((door) => ({ door, ...seat(door, i.dimensions), h: Math.min(door.heightMm ?? Math.round(H * 0.9), H) }));
+  if (tr.panels && !tr.glass) {
+    for (const s of seamOffsets(tr.panels, L)) {
+      const over = doors.find((o) => s > o.a && s < o.b);
+      const from = over ? over.h : layout.skirtingMm;
+      if (H - from > 10) out.push(line([s, from], [s, H], "FIXTURES", { ref: `panels:${wall}` }));
+    }
+  }
+  if (tr.rail) {
+    const half = tr.rail.sizeMm / 2;
+    const holes = doors.filter((o) => tr.rail!.heightMm - half < o.h).map((o) => [o.a, o.b] as [number, number]);
+    for (const [a, b] of cut(0, L, holes))
+      for (const y of [tr.rail.heightMm - half, tr.rail.heightMm + half]) out.push(line([a, y], [b, y], "FIXTURES", { ref: `rail:${wall}` }));
+  }
+  const drop = layout.ceiling?.dropMm ?? 0;
+  if (drop > 0) out.push(line([0, H - drop], [L, H - drop], "FIXTURES", { dash: true, ref: "ceiling-drop" }));
+  const v = layout.carDoor?.vision;
+  if (v && cabinCarriesDoorLeaves(i.elevatorType))
+    for (const o of doors) {
+      const n = leavesOf(o.opening);
+      const leaf = o.w / n;
+      for (let k = 0; k < n; k++) {
+        const cx = o.a + leaf * (k + 0.5);
+        const vw = Math.min(v.widthMm, leaf - 60);
+        const top = Math.min(v.bottomMm + v.heightMm, o.h - 50);
+        if (vw > 0 && top > v.bottomMm) out.push({ ...rectFrom([cx - vw / 2, v.bottomMm], [cx + vw / 2, top], "DOORS"), ref: o.door.id });
+      }
+    }
+  return out;
+}
+
+/* ---------------------------------------------------------------- landing */
+
+/**
+ * The landing outside the first door, seen from the lobby (design control
+ * v2): a slice of lobby wall, the door opening and its architrave (narrow,
+ * wide or a portal with its header), the hall call station (LOP) beside the
+ * door and the lantern / floor display above it, with the door's width and
+ * height, the frame's outer width and the LOP's height. x runs as the lobby
+ * sees it (left → right), from the wall's start corner on FRONT / LEFT and
+ * from its end on BACK / RIGHT.
+ */
+export function landingSheet(i: DrawingInput): Sheet {
+  const door = i.doors[0];
+  const spec = i.layout?.landing;
+  if (!door || !spec) return withExtents("Landing elevation", []);
+  const d = i.dimensions;
+  const L = wallLengthMm(door.wall, d);
+  const H = d.heightMm;
+  const { a: s0, w } = seat(door, d);
+  const flip = door.wall === "BACK" || door.wall === "RIGHT";
+  const a = flip ? L - s0 - w : s0;
+  const b = a + w;
+  const h = Math.min(door.heightMm ?? Math.round(H * 0.9), H);
+  const fw = LANDING_FRAME_MM[spec.frame];
+  const header = spec.frame === "PORTAL" ? 320 : fw;
+  const prims: Prim[] = [];
+  const tag = { ref: "landing" };
+  // Lobby wall slice and floor line.
+  prims.push({ ...rectFrom([a - 1100, 0], [b + 1100, H + 350], "CABIN"), ...tag });
+  // Door opening with the closed landing door's centre seam.
+  prims.push({ ...rectFrom([a, 0], [b, h], "DOORS"), ref: door.id });
+  prims.push(line([a + w / 2, 0], [a + w / 2, h], "DOORS", { ref: door.id }));
+  // Architrave: its outer edge (the inner edge is the opening).
+  prims.push({ ...rectFrom([a - fw, 0], [b + fw, h + header], "FIXTURES"), ref: "landing-frame" });
+  if (spec.frame === "PORTAL") prims.push({ ...rectFrom([a - fw - 40, h + header], [b + fw + 40, h + header + 50], "FIXTURES"), ref: "landing-frame" });
+  // Hall call station.
+  const lopX = spec.lop.side === "LEFT" ? a - fw - 160 : b + fw + 160;
+  const lopY = spec.lop.heightMm;
+  prims.push({ ...rectFrom([lopX - 50, lopY - 120], [lopX + 50, lopY + 120], "COP"), ref: "landing-lop" });
+  prims.push({ t: "text", x: lopX, y: lopY + 160, text: "LOP", size: 60, layer: "TEXT", anchor: "middle", ref: "landing-lop" });
+  // Lantern / floor display.
+  if (spec.indicator !== "NONE") {
+    const iw = spec.indicator === "DISPLAY" ? 340 : 220;
+    const iy = h + Math.max(header / 2, 160);
+    prims.push({ ...rectFrom([a + w / 2 - iw / 2, iy - 55], [a + w / 2 + iw / 2, iy + 55], "COP"), ref: "landing-indicator" });
+  }
+  // Dimensions: door width under it, frame outer width above, door and LOP heights at the sides.
+  prims.push(...dimLine(a, 0, b, 0, -DOOR_DIM_MM, mm(w)));
+  prims.push(...dimLine(a - fw, h + header, b + fw, h + header, OVERALL_DIM_MM - 100, mm(w + 2 * fw)));
+  prims.push(...dimLine(b + 1100, 0, b + 1100, h, -DOOR_DIM_MM, mm(h)));
+  prims.push(...dimLine(a - 1100, 0, a - 1100, lopY, DOOR_DIM_MM, mm(lopY)));
+  return withExtents("Landing elevation", prims);
 }
 
 /* -------------------------------------------------------------- combined */
@@ -497,6 +691,8 @@ export function combinedSheet(i: DrawingInput, titleBlock: { name: string; type:
     { sheet: planSheet(i), caption: "PLAN" },
     { sheet: elevationSheet(i, "FRONT"), caption: "FRONT" },
     { sheet: elevationSheet(i, "LEFT"), caption: "SIDE (LEFT)" },
+    // v2: the landing, when the design sets one.
+    ...(i.layout?.landing && i.doors.length ? [{ sheet: landingSheet(i), caption: "LANDING" }] : []),
   ];
   const titleRow = TITLE_TEXT_MM * 3; // title text + breathing room
   const captionRow = CAPTION_TEXT_MM * 3;

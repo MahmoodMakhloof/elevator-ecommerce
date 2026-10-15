@@ -733,3 +733,146 @@ describe("fixtures layout", () => {
     expect(store.getState().layout).toBeNull();
   });
 });
+
+describe("design control v1 actions", () => {
+  const wallGroup = {
+    id: "w", code: "WALL_MATERIAL", name: "Walls", renderSlot: "WALL", selectionMode: "SINGLE", isRequired: true, pricingBasis: "FLAT", sortOrder: 0,
+    options: ["steel", "wood", "stone"].map((id, i) => ({ id, groupId: "w", code: id.toUpperCase(), name: id, sortOrder: i })),
+  };
+  const copGroup = {
+    id: "c", code: "CONTROL_PANEL", name: "Panel", renderSlot: "COP", selectionMode: "SINGLE", isRequired: false, pricingBasis: "FLAT", sortOrder: 1,
+    options: [{ id: "lcd", groupId: "c", code: "STAINLESS_LCD", name: "LCD", sortOrder: 0 }],
+  };
+  const mirrorGroup = {
+    id: "m", code: "MIRROR", name: "Mirror", renderSlot: "MIRROR", selectionMode: "SINGLE", isRequired: false, pricingBasis: "FLAT", sortOrder: 2,
+    options: [{ id: "half", groupId: "m", code: "HALF", name: "Half", sortOrder: 0 }],
+  };
+  beforeEach(() => {
+    store.setState({
+      catalog: { groups: [wallGroup, copGroup, mirrorGroup] } as never,
+      selections: { w: ["steel"], m: ["half"] },
+    });
+  });
+  const s = () => store.getState();
+
+  it("sets one wall's finish as one undo step, and redo brings it back", () => {
+    s().setWallFinish("BACK", "wood");
+    expect(s().effectiveLayout().walls).toEqual({ BACK: { optionId: "wood", split: null, glass: false } });
+    expect(s().buildInput().layout?.walls?.BACK?.optionId).toBe("wood");
+    s().undo();
+    expect(s().layout).toBeNull();
+    s().redo();
+    expect(s().layout?.walls?.BACK?.optionId).toBe("wood");
+  });
+
+  it("keeps the fixtures following the recommendation while only design choices are set", () => {
+    s().setWallFinish("LEFT", "wood");
+    expect(s().layoutPlaced).toBe(false);
+    expect(s().effectiveLayout().mirror?.wall).toBe("BACK");
+    // A door on the back wall: the mirror moves on its own, the wall finish stays.
+    store.setState({
+      doors: [...s().doors, { id: "back", wall: "BACK", widthMm: 900, offsetMm: 200, heightMm: 2200 }],
+    });
+    expect(s().effectiveLayout().mirror?.wall).not.toBe("BACK");
+    expect(s().effectiveLayout().walls?.LEFT?.optionId).toBe("wood");
+  });
+
+  it("clearing the last design choice goes back to Montra's default layout", () => {
+    s().setWallFinish("LEFT", "wood");
+    s().setWallFinish("LEFT", null);
+    expect(s().layout).toBeNull();
+    expect(s().buildInput().layout).toBeNull();
+  });
+
+  it("splits a wall into two tones, clamped to the car, and removes the split", () => {
+    s().setWallSplit("BACK", { heightMm: 5000, lowerOptionId: "stone" });
+    expect(s().effectiveLayout().walls?.BACK?.split).toEqual({ heightMm: 2000, lowerOptionId: "stone" });
+    s().setWallSplit("BACK", null);
+    expect(s().layout).toBeNull();
+  });
+
+  it("makes a wall glass; a mirror on it is an error whose fix moves the mirror", () => {
+    s().setWallGlass("BACK", true);
+    expect(s().effectiveLayout().walls?.BACK?.glass).toBe(true);
+    // The recommendation already avoids the glass wall.
+    expect(s().effectiveLayout().mirror?.wall).not.toBe("BACK");
+    // A mirror the customer placed there is flagged, and the fix moves it.
+    s().setLayout({ mirror: { wall: "BACK", offsetMm: 200, widthMm: 600, bottomMm: 1000, heightMm: 900 } });
+    const issue = s().layoutIssues().find((i) => i.code === "GLASS_WALL_MIRROR");
+    expect(issue?.fix?.mirror).toBeTruthy();
+    s().setLayout(issue!.fix!);
+    expect(s().layoutIssues().filter((i) => i.level === "error")).toEqual([]);
+    expect(s().effectiveLayout().walls?.BACK?.glass).toBe(true);
+  });
+
+  it("flags glass on a wall that gets a door; the fix turns the glass off", () => {
+    s().setWallGlass("FRONT", true);
+    const issue = s().layoutIssues().find((i) => i.code === "GLASS_WALL_DOOR");
+    expect(issue).toBeTruthy();
+    s().setLayout(issue!.fix!);
+    expect(s().layout).toBeNull();
+  });
+
+  it("applies one wall's finish and split to every wall, but never its glass", () => {
+    s().setWallFinish("LEFT", "wood");
+    s().setWallSplit("LEFT", { heightMm: 1100, lowerOptionId: "stone" });
+    s().setWallGlass("LEFT", true);
+    const before = s().past.length;
+    s().applyWallToAll("LEFT");
+    expect(s().past.length).toBe(before + 1);
+    const walls = s().effectiveLayout().walls!;
+    for (const w of ["FRONT", "BACK", "RIGHT"] as const)
+      expect(walls[w]).toEqual({ optionId: "wood", split: { heightMm: 1100, lowerOptionId: "stone" }, glass: false });
+    expect(walls.LEFT?.glass).toBe(true);
+  });
+
+  it("sets the lighting mood from partial patches over the default", () => {
+    s().setLighting({ temperature: "WARM" });
+    expect(s().effectiveLayout().lighting).toEqual({ temperature: "WARM", brightness: 80, cove: false });
+    s().setLighting({ brightness: 10, cove: true });
+    expect(s().effectiveLayout().lighting).toEqual({ temperature: "WARM", brightness: 30, cove: true });
+    s().undo();
+    expect(s().effectiveLayout().lighting?.cove).toBe(false);
+  });
+
+  it("starts the panel details from the chosen panel and patches them", () => {
+    store.setState({ selections: { w: ["steel"], c: ["lcd"] } });
+    expect(s().copDetails()).toEqual({ buttons: "ROUND", display: "LCD", braille: false });
+    s().setCopDetails({ buttons: "SQUARE", braille: true });
+    expect(s().effectiveLayout().cop).toEqual({ buttons: "SQUARE", display: "LCD", braille: true });
+  });
+
+  it("sets and clears the door and skirting finishes", () => {
+    s().setDoorFinish("wood");
+    s().setSkirtingFinish("stone");
+    expect(s().buildInput().layout).toMatchObject({ doorFinishOptionId: "wood", skirtingOptionId: "stone" });
+    s().setDoorFinish(null);
+    s().setSkirtingFinish(null);
+    expect(s().layout).toBeNull();
+  });
+
+  it("flags a wall finish that is not in the catalog", () => {
+    s().setWallFinish("BACK", "retired");
+    expect(s().layoutIssues().map((i) => i.code)).toContain("WALL_FINISH_UNKNOWN");
+  });
+
+  it("resetLayout puts the fixtures back but keeps the design choices", () => {
+    s().setWallFinish("BACK", "wood");
+    s().setLayout({ skirtingMm: 150 });
+    expect(s().layoutPlaced).toBe(true);
+    s().resetLayout();
+    expect(s().layoutPlaced).toBe(false);
+    expect(s().effectiveLayout().skirtingMm).toBe(100);
+    expect(s().effectiveLayout().walls?.BACK?.optionId).toBe("wood");
+  });
+
+  it("carries design choices over a lift-type change, and round-trips them through loadDesign", () => {
+    s().setLighting({ temperature: "COOL" });
+    s().setElevatorType("BED");
+    expect(s().effectiveLayout().lighting?.temperature).toBe("COOL");
+    const input = s().buildInput();
+    s().reset();
+    s().loadDesign({ ...input, layout: input.layout, optionIds: input.optionIds });
+    expect(s().effectiveLayout().lighting?.temperature).toBe("COOL");
+  });
+});

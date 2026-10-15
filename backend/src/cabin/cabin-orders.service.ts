@@ -21,11 +21,14 @@ import { CabinAssignmentService, CANCELLATION_PENALTY } from './cabin-assignment
 import {
   MANUFACTURER_ORDER_INCLUDE,
   ManufacturerOrderRow,
+  OptionNames,
+  layoutOptionIdsOf,
   toManufacturerOrderView,
 } from './cabin-manufacturer-view';
 import { stripSupplierIdentity, stripInternalCostFields } from '../common/supplier-privacy';
 import { defaultCopPlacement } from './cop-placement';
 import { layoutProblem, type LayoutInput } from './layout-check';
+import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
 
 /**
  * Cabin order status state machine — mirrors ProjectOrders.
@@ -130,7 +133,7 @@ export class CabinOrdersService {
    * Convert a saved design into a real cabin order.
    * Re-quotes server-side (authoritative) — the client-side estimate is never trusted.
    */
-  /** A layout the factory can build: fixtures clear of doors and the panel, and a real wall finish on the feature panel. */
+  /** A layout the factory can build: fixtures clear of doors and the panel, glass only where it can go, and real wall finishes. */
   private async assertBuildableLayout(design: {
     widthMm: number;
     depthMm: number;
@@ -149,14 +152,10 @@ export class CabinOrdersService {
       copPlacement: (design.copPlacement as any) ?? null,
     });
     if (problem) throw new UnprocessableEntityException(`${problem}. Fix it in Placement before ordering.`);
-    const finishId = layout.featurePanel?.optionId;
-    if (finishId) {
-      const finish = await this.prisma.cabinOption.findFirst({
-        where: { id: finishId, isActive: true, group: { renderSlot: 'WALL', isActive: true } },
-        select: { id: true },
-      });
-      if (!finish) throw new UnprocessableEntityException('The feature panel finish is not a wall finish in the catalog');
-    }
+    // Saved drafts are checked at save time too, but a finish can be retired
+    // or regrouped between saving and ordering.
+    const badFinish = await firstNonWallFinish(this.prisma, layout);
+    if (badFinish) throw new UnprocessableEntityException(notAWallFinish(badFinish));
   }
 
   async createFromDesign(userId: string, designId: string, dto: SubmitCabinOrderDto) {
@@ -331,7 +330,8 @@ export class CabinOrdersService {
       include: MANUFACTURER_ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map((o) => this.assignedView(o));
+    const optionNames = await this.layoutOptionNames(orders);
+    return orders.map((o) => this.assignedView(o, optionNames));
   }
 
   /**
@@ -350,6 +350,7 @@ export class CabinOrdersService {
 
     // The offered price is what THEY are paid, not the customer total. Who the
     // customer is stays hidden until they accept.
+    const optionNames = await this.layoutOptionNames(offers.map((o) => o.cabinOrder));
     return offers.map((offer) => ({
       offerId: offer.id,
       offeredAt: offer.assignedAt,
@@ -358,6 +359,7 @@ export class CabinOrdersService {
       order: toManufacturerOrderView(offer.cabinOrder, {
         yourPrice: offer.quotedCost,
         revealCustomer: false,
+        optionNames,
       }),
     }));
   }
@@ -370,7 +372,7 @@ export class CabinOrdersService {
     const order = await this.prisma.cabinOrder.findUnique({ where: { id }, include: MANUFACTURER_ORDER_INCLUDE });
     if (!order) throw new NotFoundException('Cabin order not found');
     if (order.manufacturerId === manufacturerId) {
-      return { ...this.assignedView(order), offer: null };
+      return { ...this.assignedView(order, await this.layoutOptionNames([order])), offer: null };
     }
     if (!order.manufacturerId) {
       const offer = await this.prisma.cabinOrderAssignment.findFirst({
@@ -378,7 +380,11 @@ export class CabinOrdersService {
       });
       if (offer) {
         return {
-          ...toManufacturerOrderView(order, { yourPrice: offer.quotedCost, revealCustomer: false }),
+          ...toManufacturerOrderView(order, {
+            yourPrice: offer.quotedCost,
+            revealCustomer: false,
+            optionNames: await this.layoutOptionNames([order]),
+          }),
           offer: { offerId: offer.id, offeredAt: offer.assignedAt, respondBy: offer.timeoutAt },
         };
       }
@@ -386,11 +392,26 @@ export class CabinOrdersService {
     throw new NotFoundException('Cabin order not found');
   }
 
-  private assignedView(order: ManufacturerOrderRow) {
+  private assignedView(order: ManufacturerOrderRow, optionNames?: OptionNames) {
     return toManufacturerOrderView(order, {
       yourPrice: order.manufacturerPrice,
       revealCustomer: true,
+      optionNames,
     });
+  }
+
+  /**
+   * Names for every option id in these orders' frozen layouts, in one query.
+   * Retired options still resolve: the factory builds what was ordered.
+   */
+  private async layoutOptionNames(orders: ManufacturerOrderRow[]): Promise<OptionNames> {
+    const ids = layoutOptionIdsOf(orders);
+    if (!ids.length) return new Map();
+    const options = await this.prisma.cabinOption.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, nameAr: true },
+    });
+    return new Map(options.map((o) => [o.id, { name: o.name, nameAr: o.nameAr }]));
   }
 
   /** Manufacturer-driven status transition; accrues commission on DELIVERED. */
@@ -513,7 +534,7 @@ export class CabinOrdersService {
       const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة' }[next as string] || 'تم تحديث طلب الكابينة';
       await this.notifyOrder(updated, statusLabel);
     }
-    return this.assignedView(updated);
+    return this.assignedView(updated, await this.layoutOptionNames([updated]));
   }
 
   // ───────────────────── Client order views ─────────────────────

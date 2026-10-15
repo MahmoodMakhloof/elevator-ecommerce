@@ -3,6 +3,7 @@ import { MontraLogo } from "@/components/brand/MontraLogo";
 import { combinedSheet } from "@/lib/cabin/drawings";
 import {
   checkRows,
+  designRows,
   drawingInputOf,
   isoDate,
   optionRows,
@@ -152,6 +153,7 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
 
   const specs = specRows(p, t);
   const options = optionRows(p);
+  const design = designRows(p, t);
   const checks = checkRows(p);
 
   return (
@@ -210,6 +212,24 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
           </table>
         </div>
       </section>
+
+      {design.length > 0 && (
+        <section className="mcs-section mcs-keep">
+          <h2 className="mcs-h2">{t("sheet.designDetails")}</h2>
+          <table className="mcs-table">
+            <tbody>
+              {design.map((r) => (
+                <tr key={r.label}>
+                  <th scope="row">{r.label}</th>
+                  <td>
+                    <Value segs={r.value} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       <section className="mcs-section mcs-keep">
         <h2 className="mcs-h2">{t("sheet.drawings")}</h2>

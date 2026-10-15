@@ -3,18 +3,25 @@
 import dynamic from "next/dynamic";
 import { useMemo, useRef, type Ref } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3DView";
-import { CabinPlanView } from "@/components/cabin/CabinPlanView";
+import type { Cabin3DHandle, Cabin3DSelection, Cabin3DSurface } from "@/components/cabin/Cabin3DView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { Button } from "@/components/ui/button";
 import { StudioBrandBadge } from "./StudioBrandBadge";
+import { StudioPlan } from "./ease/StudioPlan";
 import { elevationSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { WallId } from "@/lib/cabin/types";
 import { DEFAULT_DOOR_WIDTH, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
-import { useStudioUiStore, type StudioTool, type StudioView } from "@/lib/store/studioUi.store";
+import {
+  useStudioUiStore,
+  type StudioFocusTarget,
+  type StudioTool,
+  type StudioView,
+} from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { ImmersiveLayer } from "./immersive/ImmersiveLayer";
+import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 
 function Loading3D() {
   const t = useStudioText();
@@ -41,13 +48,38 @@ const VIEWS: Array<{ id: StudioView; label: StudioKey; pro?: boolean }> = [
   { id: "split", label: "view.split", pro: true },
 ];
 
-/** A click on the model opens the tool that edits what was clicked. */
-const TOOL_FOR_SURFACE: Record<Extract<Cabin3DSelection, { kind: "surface" }>["slot"], StudioTool> = {
-  WALL: "walls",
-  CEILING: "ceiling",
-  FLOOR: "floor",
-  COP: "cop",
+/** A click on the model opens the tool that edits what was clicked (and the section, for a fixture). */
+const TOOL_FOR_SURFACE: Record<Cabin3DSurface, [StudioTool, StudioFocusTarget | null]> = {
+  WALL: ["walls", null],
+  CEILING: ["ceiling", null],
+  FLOOR: ["floor", null],
+  COP: ["cop", null],
+  MIRROR: ["layout", "MIRROR"],
+  HANDRAIL: ["layout", "HANDRAIL"],
+  FEATURE_PANEL: ["layout", "FEATURE_PANEL"],
 };
+
+/** What the 3D view outlines: the part the open tool is editing. */
+function highlightFor(
+  tool: StudioTool,
+  wall: string | null,
+  focus: StudioFocusTarget | null,
+): string | null {
+  switch (tool) {
+    case "walls":
+      return wall ? `WALL:${wall}` : null;
+    case "ceiling":
+      return "CEILING";
+    case "floor":
+      return "FLOOR";
+    case "cop":
+      return "COP";
+    case "layout":
+      return focus === "MIRROR" || focus === "HANDRAIL" || focus === "FEATURE_PANEL" ? focus : null;
+    default:
+      return null;
+  }
+}
 
 /** Studio backdrop: a faint drafting-dot grid under a soft centre light. */
 const BACKDROP: React.CSSProperties = {
@@ -68,13 +100,31 @@ export interface StudioCanvasProps {
    * a GPU, which would freeze the start screen right when the visitor reaches for it.
    */
   defer3D?: boolean;
+  /** Photo mode (the shell puts it behind the sign-in gate, like the other exports). */
+  onPhoto?: () => void;
+  /** A share link for the AR phone hand-off (saving and sharing first). */
+  onRequestShareLink?: () => Promise<string | null>;
 }
 
-export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = false }: StudioCanvasProps) {
+export function StudioCanvas({
+  viewRef,
+  readOnly = false,
+  className,
+  defer3D = false,
+  onPhoto,
+  onRequestShareLink,
+}: StudioCanvasProps) {
   const t = useStudioText();
+  const walkIn = useImmersiveStore((s) => s.walkIn);
   const view = useStudioUiStore((s) => s.view);
   const setView = useStudioUiStore((s) => s.setView);
   const setTool = useStudioUiStore((s) => s.setTool);
+  const focusOn = useStudioUiStore((s) => s.focusOn);
+  const setSelectedWall = useStudioUiStore((s) => s.setSelectedWall);
+  const tool = useStudioUiStore((s) => s.tool);
+  const selectedWall = useStudioUiStore((s) => s.selectedWall);
+  const focusTarget = useStudioUiStore((s) => s.focus?.target ?? null);
+  const highlight = readOnly ? null : highlightFor(tool, selectedWall, focusTarget);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
   const setPlacing = useStudioUiStore((s) => s.setPlacingDoor);
@@ -85,7 +135,6 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
   const cop = useCabinDesignStore((s) => s.cop);
   const selectedDoorId = useCabinDesignStore((s) => s.selectedDoorId);
   const selectDoor = useCabinDesignStore((s) => s.selectDoor);
-  const moveDoor = useCabinDesignStore((s) => s.moveDoor);
   const addDoorAt = useCabinDesignStore((s) => s.addDoorAt);
   const catalogError = useCabinDesignStore((s) => s.catalogError);
   const loadCatalog = useCabinDesignStore((s) => s.loadCatalog);
@@ -117,7 +166,10 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       selectDoor(target.id);
       setTool("doors");
     } else {
-      setTool(TOOL_FOR_SURFACE[target.slot]);
+      const [toolFor, section] = TOOL_FOR_SURFACE[target.slot];
+      // A wall opens the Walls panel on that wall's own controls.
+      if (target.slot === "WALL" && target.wall) setSelectedWall(target.wall);
+      focusOn(toolFor, section);
     }
   };
 
@@ -148,32 +200,23 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       compact
       className="h-full bg-transparent"
       addMode={placing}
+      highlight={highlight}
+      hover={!readOnly}
       // The 3D view offsets by the passenger default width; re-centre for this type's door.
       onPlaceDoor={(wall, offset) => placeDoor(wall, offset + DEFAULT_DOOR_WIDTH / 2 - doorWidth / 2)}
       onSelect={onSelect3D}
       onUnavailable={onUnavailable}
+      landing={!readOnly && tool === "landing"}
     />
   );
 
   const plan = (
-    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16 [&>svg]:h-full [&>svg]:max-h-none [&>svg]:w-full">
-      <CabinPlanView
-        elevatorType={elevatorType}
-        dimensions={dimensions}
-        doors={doors}
-        cop={cop}
-        addMode={placing}
+    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16">
+      {/* The interactive plan: fixtures, click-a-wall, keyboard and measurements (components/studio/ease). */}
+      <StudioPlan
         readOnly={readOnly}
-        selectedDoorId={selectedDoorId}
         // The plan reports the tap point: centre the new door on it.
         onPlaceDoor={(wall, offset) => placeDoor(wall, offset - doorWidth / 2)}
-        onMoveDoor={(id, offset) => {
-          if (!readOnly) moveDoor(id, offset);
-        }}
-        onSelectDoor={(id) => {
-          selectDoor(id);
-          if (id && !readOnly) setTool("doors");
-        }}
       />
     </div>
   );
@@ -213,8 +256,16 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       {/* Montra badge: screenshots of the studio and of shared designs carry the name. */}
       <StudioBrandBadge />
 
-      {/* view tabs */}
-      <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
+      {/* Walk-in, photo mode and AR (components/studio/immersive). */}
+      <ImmersiveLayer
+        showControls={active === "3d" && !defer3D}
+        readOnly={readOnly}
+        onPhoto={onPhoto}
+        onRequestShareLink={onRequestShareLink}
+      />
+
+      {/* view tabs (out of the way while standing inside the car) */}
+      <div className={cn("pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3", walkIn && "hidden")}>
         <div
           role="tablist"
           aria-label={t("studio.views")}

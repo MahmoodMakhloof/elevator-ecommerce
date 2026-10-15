@@ -5,7 +5,7 @@ import { MousePointerClick, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cabinCarriesDoorLeaves, doorRange, findDoorSlot, WALLS, wallLengthMm } from "@/lib/cabin/geometry";
-import { groupForSlot } from "@/lib/cabin/slots";
+import { groupForSlot, pickBySlot } from "@/lib/cabin/slots";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { DoorOpening, DoorPlacement, WallId } from "@/lib/cabin/types";
 import { DOOR_HEADROOM_MM, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -24,6 +24,7 @@ import {
   rovingTabIndex,
   useLocalizedName,
 } from "./shared";
+import { CarDoorProSection } from "./CarDoorProSection";
 
 export function DoorsPanel() {
   const pro = useStudioUiStore((s) => s.mode === "pro");
@@ -31,6 +32,9 @@ export function DoorsPanel() {
     <div className="space-y-6">
       {pro ? <ProDoors /> : <SimpleDoors />}
       <DoorFinish />
+      {pro && <DoorInsideFinish />}
+      {/* v2: panel style, vision window, jamb finish */}
+      {pro && <CarDoorProSection />}
     </div>
   );
 }
@@ -407,6 +411,34 @@ function DoorFinish() {
   return (
     <PanelSection title={title}>
       <MaterialBrowser group={group} label={title} variant={pro ? "compact" : "large"} detail={pro} />
+    </PanelSection>
+  );
+}
+
+/**
+ * Pro: the inside face of the car door(s) in one of the wall finishes, so the
+ * doors can match (or contrast with) the walls. Default: the door option's finish.
+ */
+function DoorInsideFinish() {
+  const t = useStudioText();
+  const catalog = useCabinDesignStore((s) => s.catalog);
+  const selections = useCabinDesignStore((s) => s.selections);
+  useCabinDesignStore((s) => s.layout);
+  const value = useCabinDesignStore.getState().effectiveLayout().doorFinishOptionId ?? null;
+  const setDoorFinish = useCabinDesignStore((s) => s.setDoorFinish);
+  const wallGroup = groupForSlot(catalog, "WALL");
+  if (!wallGroup || !wallGroup.options.length) return null;
+  return (
+    <PanelSection title={t("doorFinish.title")}>
+      <MaterialBrowser
+        group={wallGroup}
+        label={t("doorFinish.title")}
+        variant="compact"
+        value={value}
+        onChoose={setDoorFinish}
+        noneLabel={t("doorFinish.default")}
+        noneOption={pickBySlot(catalog, selections, "DOOR")}
+      />
     </PanelSection>
   );
 }

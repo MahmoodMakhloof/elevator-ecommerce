@@ -240,12 +240,19 @@ describe('Cabin studio (e2e)', () => {
     const off = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
     expect(off.body.message).toMatch(/mirror does not fit/);
 
+    // An unknown finish is refused when it is saved…
     const fakeFinish = { wall: 'LEFT', offsetMm: 300, widthMm: 400, optionId: '00000000-0000-4000-8000-000000000000', led: false };
-    await http()
+    const refused = await http()
       .patch(`${P}/cabin/designs/${design.id}`)
       .set(auth(customer))
       .send({ layout: { ...layout, mirror: null, featurePanel: fakeFinish } })
-      .expect(200);
+      .expect(400);
+    expect(refused.body.message).toMatch(/feature panel finish is not a wall finish/);
+    // …and again at order time, for a draft saved before the check (or a finish retired since).
+    await prisma.cabinDesign.update({
+      where: { id: design.id },
+      data: { layout: { ...layout, mirror: null, featurePanel: fakeFinish } as any },
+    });
     const bad = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
     expect(bad.body.message).toMatch(/not a wall finish/);
 

@@ -13,6 +13,7 @@ import {
   ListChecks,
   Lock,
   Package,
+  Ruler,
   Truck,
   User,
   X,
@@ -40,6 +41,7 @@ import { interpolate, useI18n, type Messages } from "@/lib/i18n";
 import type { CabinDesignLine, CabinOrderDetail, CabinOrderStatus } from "@/lib/types";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { isDoorFrameFinish } from "@/lib/cabin-finish";
+import { handrailOnGlass, mainWallFinish, optionName, wallSpecs } from "@/lib/cabin-build-spec";
 
 import {
   acceptErrorMessage,
@@ -55,6 +57,7 @@ import {
   OfferCountdown,
   useNow,
 } from "../_components/cabin-shared";
+import { LandingSpecSection, ProBuildSpec } from "../_components/build-spec-pro";
 
 const LIST_HREF = "/dashboard/cabin-orders";
 
@@ -292,6 +295,8 @@ function CabinOrderDetailInner() {
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 lg:gap-6">
           <DesignSection order={order} />
+          <BuildSpecSection order={order} />
+          <LandingSpecSection order={order} />
           <CustomerSection order={order} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
@@ -543,6 +548,180 @@ function DesignSection({ order }: { order: CabinOrderDetail }) {
           <p className="whitespace-pre-line break-words text-foreground">{order.notes}</p>
         </div>
       ) : null}
+    </Section>
+  );
+}
+
+/**
+ * The order's frozen layout: each wall's finish, the fixtures and where they
+ * go, lighting and control-panel details — what the factory builds. A null
+ * layout is Montra's recommended placement.
+ */
+function BuildSpecSection({ order }: { order: CabinOrderDetail }) {
+  const { t, locale } = useI18n();
+  const b = t.cabin.buildSpec;
+  const layout = order.design?.layout ?? null;
+  const n = (v: number) => formatNumber(v, locale);
+  const sep = locale === "ar" ? "، " : ", ";
+  const wallLabel = (wall: string) => (t.cabin.walls as Record<string, string>)[wall] ?? wall;
+  const main = mainWallFinish(order.design?.lines, locale);
+  const mainLabel = main ? interpolate(b.mainFinishNamed, { finish: main }) : b.mainFinish;
+  /** A resolved finish; null = the main wall finish. */
+  const finishLabel = (ref: { name: string | null; nameAr: string | null } | null) =>
+    ref ? optionName(ref, locale) ?? b.unknownFinish : mainLabel;
+
+  if (!layout) {
+    return (
+      <Section title={b.title} icon={<Ruler />}>
+        <div className="flex flex-col gap-1 rounded bg-surface p-3 text-sm">
+          <span className="font-medium text-foreground">{b.recommendedTitle}</span>
+          <p className="text-muted-foreground">{b.recommendedDescription}</p>
+        </div>
+      </Section>
+    );
+  }
+
+  const rail = layout.handrail;
+  const railWalls = rail?.walls ?? [];
+  const railGlass = handrailOnGlass(layout);
+  const mirror = layout.mirror;
+  const panel = layout.featurePanel;
+  const lighting = layout.lighting;
+  const cop = layout.cop;
+  const skirting = layout.skirtingMm ?? 0;
+
+  return (
+    <Section title={b.title} description={b.description} icon={<Ruler />} contentClassName="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-foreground">{b.walls}</h3>
+        <InfoList className="rounded border border-border px-3">
+          {wallSpecs(layout).map((w) => (
+            <InfoRow
+              key={w.wall}
+              label={wallLabel(w.wall)}
+              value={
+                w.kind === "glass"
+                  ? b.glassWall
+                  : w.split
+                    ? interpolate(b.splitWall, {
+                        height: n(w.split.heightMm),
+                        lower: finishLabel(w.split.lowerFinish),
+                        upper: finishLabel(w.finish),
+                      })
+                    : finishLabel(w.finish)
+              }
+            />
+          ))}
+          <InfoRow label={b.doorFinish} value={finishLabel(layout.doorFinish)} />
+          <InfoRow
+            label={b.skirting}
+            value={
+              skirting > 0
+                ? interpolate(b.skirtingValue, { height: n(skirting), finish: finishLabel(layout.skirtingFinish) })
+                : b.noSkirting
+            }
+          />
+        </InfoList>
+      </div>
+
+      <InfoList>
+        <InfoRow
+          label={b.handrail}
+          stacked
+          value={
+            railWalls.length ? (
+              <span className="flex flex-col gap-0.5">
+                <span>
+                  {interpolate(rail?.heightMm != null ? b.handrailValue : b.handrailNoHeight, {
+                    walls: railWalls.map(wallLabel).join(sep),
+                    height: n(rail?.heightMm ?? 0),
+                  })}
+                </span>
+                {railGlass.length ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {interpolate(b.handrailOnGlass, { walls: railGlass.map(wallLabel).join(sep) })}
+                  </span>
+                ) : null}
+              </span>
+            ) : (
+              b.noHandrail
+            )
+          }
+        />
+        <InfoRow
+          label={b.mirror}
+          stacked
+          value={
+            mirror
+              ? interpolate(b.mirrorValue, {
+                  wall: wallLabel(mirror.wall),
+                  offset: n(mirror.offsetMm),
+                  width: n(mirror.widthMm),
+                  height: n(mirror.heightMm),
+                  bottom: n(mirror.bottomMm),
+                })
+              : b.noMirror
+          }
+        />
+        <InfoRow
+          label={b.featurePanel}
+          stacked
+          value={
+            panel ? (
+              <span className="flex flex-col gap-0.5">
+                <span>
+                  {interpolate(b.featurePanelValue, {
+                    wall: wallLabel(panel.wall),
+                    offset: n(panel.offsetMm),
+                    width: n(panel.widthMm),
+                    finish: panel.finish ? optionName(panel.finish, locale) ?? b.unknownFinish : b.featurePanelContrast,
+                  })}
+                </span>
+                {panel.led ? <span className="text-xs font-normal text-muted-foreground">{b.featurePanelLed}</span> : null}
+              </span>
+            ) : (
+              b.noFeaturePanel
+            )
+          }
+        />
+        <InfoRow
+          label={b.lighting}
+          stacked
+          value={
+            lighting ? (
+              <span className="flex flex-col gap-0.5">
+                <span>
+                  {interpolate(b.lightingValue, {
+                    temperature: b.temperatures[lighting.temperature] ?? lighting.temperature,
+                    brightness: n(lighting.brightness),
+                  })}
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {b.lightingCove}: {lighting.cove ? b.yes : b.no}
+                </span>
+              </span>
+            ) : (
+              b.lightingDefault
+            )
+          }
+        />
+      </InfoList>
+
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-foreground">{b.cop}</h3>
+        {cop ? (
+          <InfoList className="rounded border border-border px-3">
+            <InfoRow label={b.copButtons} value={b.buttons[cop.buttons] ?? cop.buttons} />
+            <InfoRow label={b.copDisplay} value={b.displays[cop.display] ?? cop.display} />
+            <InfoRow label={b.copBraille} value={cop.braille ? b.yes : b.no} />
+          </InfoList>
+        ) : (
+          <p className="text-sm text-muted-foreground">{b.copDefault}</p>
+        )}
+      </div>
+
+      {/* Design control v2: panels, rails, every panel and mirror, styles, ceiling, floor, car door. */}
+      <ProBuildSpec layout={layout} dimensions={order.design?.dimensions} />
     </Section>
   );
 }

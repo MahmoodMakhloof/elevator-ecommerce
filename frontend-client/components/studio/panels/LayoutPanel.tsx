@@ -1,18 +1,37 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, CircleX, RotateCcw, Wand2 } from "lucide-react";
+import { CheckCircle2, RotateCcw } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { wallLengthMm, WALLS, type WallId } from "@/lib/cabin/geometry";
 import { HANDRAIL_RECOMMENDED_MM, type CabinLayout } from "@/lib/cabin/layout";
 import { groupForSlot } from "@/lib/cabin/slots";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
-import { useI18n } from "@/lib/i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
-import { useStudioUiStore } from "@/lib/store/studioUi.store";
+import { useStudioUiStore, type StudioFocusTarget } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
-import { SwatchFace } from "./OptionSwatchGrid";
-import { NumberField, OffsetSlider, PanelNote, PanelSection, WallPicker, useLocalizedName } from "./shared";
+import { OptionSwatchGrid } from "./OptionSwatchGrid";
+import { FeaturePanelsSection, HandrailStyleGroup, MirrorProGroups, MirrorShapePicker } from "./LayoutProSections";
+import {
+  IssueRow,
+  NumberField,
+  OffsetSlider,
+  PanelNote,
+  PanelSection,
+  WallPicker,
+  useStudioFocus,
+} from "./shared";
+
+/** A section a click on the cabin can bring into view (outlined while focused). */
+function Focusable({ target, children }: { target: StudioFocusTarget; children: ReactNode }) {
+  const { ref, focused } = useStudioFocus<HTMLDivElement>(target);
+  return (
+    <div ref={ref} className={cn("scroll-mt-4 rounded-lg", focused && "ring-2 ring-electric/40 ring-offset-4 ring-offset-card")}>
+      {children}
+    </div>
+  );
+}
 
 const chip = (on: boolean) =>
   cn(
@@ -27,7 +46,6 @@ const chip = (on: boolean) =>
  */
 export function LayoutPanel() {
   const t = useStudioText();
-  const { locale } = useI18n();
   const pro = useStudioUiStore((s) => s.mode === "pro");
   // Subscribing to these re-renders the panel when the placement or the car changes.
   useCabinDesignStore((s) => s.layout);
@@ -36,8 +54,8 @@ export function LayoutPanel() {
   useCabinDesignStore((s) => s.dimensions);
   useCabinDesignStore((s) => s.selections);
   const store = useCabinDesignStore.getState();
-  const custom = useCabinDesignStore((s) => s.layout !== null);
-  const setLayout = store.setLayout;
+  // Only a placement the customer made can be reset (design choices stay).
+  const custom = useCabinDesignStore((s) => s.layout !== null && s.layoutPlaced);
   const layout = store.effectiveLayout();
   const ctx = store.layoutContext();
   const issues = store.layoutIssues();
@@ -51,24 +69,7 @@ export function LayoutPanel() {
             {t("layout.allGood")}
           </p>
         ) : (
-          issues.map((issue, i) => (
-            <div
-              key={`${issue.code}-${i}`}
-              className={cn(
-                "flex items-start gap-2 rounded-lg border px-3 py-2 text-xs",
-                issue.level === "error" ? "border-destructive/30 bg-destructive-soft text-destructive" : "border-warning/30 bg-warning-soft text-foreground",
-              )}
-            >
-              {issue.level === "error" ? <CircleX aria-hidden className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />}
-              <span className="flex-1 leading-relaxed">{locale === "ar" ? issue.message.ar : issue.message.en}</span>
-              {issue.fix && (
-                <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 bg-card px-2 text-xs" onClick={() => setLayout(issue.fix!)}>
-                  <Wand2 aria-hidden className="size-3.5" />
-                  {t("layout.fix")}
-                </Button>
-              )}
-            </div>
-          ))
+          issues.map((issue, i) => <IssueRow key={`${issue.code}-${i}`} issue={issue} />)
         )}
         {custom && (
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={store.resetLayout}>
@@ -78,10 +79,18 @@ export function LayoutPanel() {
         )}
       </section>
 
-      <HandrailSection layout={layout} pro={pro} enabled={ctx.hasHandrail} />
-      <MirrorSection layout={layout} pro={pro} enabled={ctx.hasMirror} />
-      <FeaturePanelSection layout={layout} pro={pro} />
-      <SkirtingSection layout={layout} pro={pro} />
+      <Focusable target="HANDRAIL">
+        <HandrailSection layout={layout} pro={pro} enabled={ctx.hasHandrail} />
+      </Focusable>
+      <Focusable target="MIRROR">
+        <MirrorSection layout={layout} pro={pro} enabled={ctx.hasMirror} />
+      </Focusable>
+      <Focusable target="FEATURE_PANEL">
+        <FeaturePanelsSection layout={layout} pro={pro} />
+      </Focusable>
+      <Focusable target="SKIRTING">
+        <SkirtingSection layout={layout} pro={pro} />
+      </Focusable>
     </div>
   );
 }
@@ -136,6 +145,8 @@ function HandrailSection({ layout, pro, enabled }: { layout: CabinLayout; pro: b
             ))}
           </div>
         )}
+        {/* v2: profile, ends, finish, wrapped corners */}
+        {pro && <HandrailStyleGroup layout={layout} />}
       </div>
     </PanelSection>
   );
@@ -159,6 +170,8 @@ function MirrorSection({ layout, pro, enabled }: { layout: CabinLayout; pro: boo
     <PanelSection title={t("layout.mirror")}>
       <div className="space-y-3">
         <WallPicker label={t("layout.wall")} value={m.wall} onChange={(wall) => set({ wall, offsetMm: Math.max(0, Math.round((wallLengthMm(wall, dims) - m.widthMm) / 2)) })} />
+        {/* v2: shape in both modes */}
+        <MirrorShapePicker layout={layout} />
         {pro ? (
           <>
             <OffsetSlider label={t("layout.position")} value={m.offsetMm} min={0} max={Math.max(0, len - m.widthMm)} onMove={(v) => set({ offsetMm: v })} />
@@ -187,107 +200,42 @@ function MirrorSection({ layout, pro, enabled }: { layout: CabinLayout; pro: boo
             })}
           </div>
         )}
+        {/* v2: frame, tint, a second mirror */}
+        {pro && <MirrorProGroups layout={layout} />}
       </div>
     </PanelSection>
   );
 }
 
-function FeaturePanelSection({ layout, pro }: { layout: CabinLayout; pro: boolean }) {
-  const t = useStudioText();
-  const nameOf = useLocalizedName();
-  const setLayout = useCabinDesignStore((s) => s.setLayout);
-  const dims = useCabinDesignStore((s) => s.dimensions);
-  const catalog = useCabinDesignStore((s) => s.catalog);
-  const p = layout.featurePanel;
-  const wallGroup = groupForSlot(catalog, "WALL");
-
-  const enable = () => {
-    const wall: WallId = layout.mirror?.wall === "BACK" ? "LEFT" : "BACK";
-    const len = wallLengthMm(wall, dims);
-    const width = Math.round(Math.min(700, len * 0.5));
-    setLayout({ featurePanel: { wall, widthMm: width, offsetMm: Math.round((len - width) / 2), optionId: null, led: true } });
-  };
-
-  return (
-    <PanelSection
-      title={t("layout.panel")}
-      aside={
-        <button type="button" aria-pressed={!!p} className={chip(!!p)} onClick={() => (p ? setLayout({ featurePanel: null }) : enable())}>
-          {p ? t("layout.on") : t("layout.add")}
-        </button>
-      }
-    >
-      {!p ? (
-        <PanelNote>{t("layout.panelHint")}</PanelNote>
-      ) : (
-        <div className="space-y-3">
-          <WallPicker
-            label={t("layout.wall")}
-            value={p.wall}
-            onChange={(wall) => setLayout({ featurePanel: { ...p, wall, offsetMm: Math.max(0, Math.round((wallLengthMm(wall, dims) - p.widthMm) / 2)) } })}
-          />
-          {pro && (
-            <>
-              <OffsetSlider
-                label={t("layout.position")}
-                value={p.offsetMm}
-                min={0}
-                max={Math.max(0, wallLengthMm(p.wall, dims) - p.widthMm)}
-                onMove={(v) => setLayout({ featurePanel: { ...p, offsetMm: v } })}
-              />
-              <NumberField
-                label={t("layout.width")}
-                value={p.widthMm}
-                min={200}
-                max={wallLengthMm(p.wall, dims)}
-                unit={t("unit.mm")}
-                onCommit={(v) => setLayout({ featurePanel: { ...p, widthMm: v } })}
-              />
-            </>
-          )}
-          <div role="radiogroup" aria-label={t("layout.panelFinish")} className="grid grid-cols-4 gap-1.5">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={p.optionId === null}
-              aria-label={t("layout.contrast")}
-              title={t("layout.contrast")}
-              onClick={() => setLayout({ featurePanel: { ...p, optionId: null } })}
-              className={cn("aspect-square rounded-md border bg-[#3a3d42] outline-none focus-visible:ring-2 focus-visible:ring-ring", p.optionId === null ? "ring-2 ring-ring ring-offset-2 ring-offset-card" : "border-border-strong/60")}
-            />
-            {(wallGroup?.options ?? []).slice(0, 23).map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={p.optionId === o.id}
-                aria-label={nameOf(o)}
-                title={nameOf(o)}
-                onClick={() => setLayout({ featurePanel: { ...p, optionId: o.id } })}
-                className={cn("rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", p.optionId === o.id && "ring-2 ring-ring ring-offset-2 ring-offset-card")}
-              >
-                <SwatchFace option={o} className="block aspect-square w-full overflow-hidden rounded-md border border-border-strong/60" />
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-            <input type="checkbox" checked={p.led} onChange={(e) => setLayout({ featurePanel: { ...p, led: e.target.checked } })} className="size-4 accent-[hsl(var(--primary))]" />
-            {t("layout.led")}
-          </label>
-          <PanelNote>{t("layout.panelPrice")}</PanelNote>
-        </div>
-      )}
-    </PanelSection>
-  );
-}
+/** The kick plate's look when no finish is chosen: brushed steel. */
+const STEEL_SKIRTING = { id: "", groupId: "", code: "STAINLESS_BRUSHED", name: "Brushed steel", sortOrder: 0 };
 
 function SkirtingSection({ layout, pro }: { layout: CabinLayout; pro: boolean }) {
   const t = useStudioText();
   const setLayout = useCabinDesignStore((s) => s.setLayout);
+  const setSkirtingFinish = useCabinDesignStore((s) => s.setSkirtingFinish);
+  const catalog = useCabinDesignStore((s) => s.catalog);
+  const wallGroup = groupForSlot(catalog, "WALL");
   return (
     <PanelSection title={t("layout.skirting")}>
       {pro ? (
-        <NumberField label={t("layout.skirtingHeight")} value={layout.skirtingMm} min={0} max={250} unit={t("unit.mm")} onCommit={(v) => setLayout({ skirtingMm: v })} />
+        <div className="space-y-3">
+          <NumberField label={t("layout.skirtingHeight")} value={layout.skirtingMm} min={0} max={250} unit={t("unit.mm")} onCommit={(v) => setLayout({ skirtingMm: v })} />
+          {wallGroup && wallGroup.options.length > 0 && layout.skirtingMm > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{t("skirting.finish")}</span>
+              <OptionSwatchGrid
+                group={wallGroup}
+                label={t("skirting.finish")}
+                variant="compact"
+                value={layout.skirtingOptionId ?? null}
+                onChoose={setSkirtingFinish}
+                noneLabel={t("skirting.default")}
+                noneOption={STEEL_SKIRTING}
+              />
+            </div>
+          )}
+        </div>
       ) : (
         <div role="group" aria-label={t("layout.skirtingHeight")} className="flex gap-1.5">
           {[0, 100, 150].map((h) => (

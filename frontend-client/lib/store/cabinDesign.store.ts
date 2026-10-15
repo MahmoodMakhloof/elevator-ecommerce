@@ -28,14 +28,52 @@ import {
   type CopPlacement,
 } from "@/lib/cabin/geometry";
 import {
+  designFieldsOf,
+  glassWalls,
+  hasDesignChoices,
+  LIGHTING_DEFAULT,
   normalizeLayout,
+  NO_TREATMENT,
+  PLACEMENT_KEYS,
   recommendedLayout,
+  SPLIT_DEFAULT_MM,
   validateLayout,
+  wallTreatment,
   type CabinLayout,
+  type CopDetails,
   type LayoutContext,
+  type LayoutDesign,
   type LayoutIssue,
+  type LightingSpec,
+  type WallSplit,
+  type WallTreatment,
 } from "@/lib/cabin/layout";
 import { groupForSlot } from "@/lib/cabin/slots";
+import {
+  CEILING_DEFAULT,
+  CAR_DOOR_DEFAULT,
+  CORNERS_DEFAULT,
+  FEATURE_PANELS_MAX,
+  featurePanelsOf,
+  FLOOR_DEFAULT,
+  fullHeightMirror,
+  HANDRAIL_STYLE_DEFAULT,
+  LANDING_DEFAULT,
+  MIRROR_STYLE_DEFAULT,
+  MIRRORS_MAX,
+  STRIP_MIRROR_MM,
+  type CarDoorSpec,
+  type CeilingSpec,
+  type CornerSpec,
+  type FloorSpec,
+  type HandrailStyle,
+  type LandingSpec,
+  type MirrorShape,
+  type MirrorStyle,
+  type WallPanels,
+  type WallRail,
+} from "@/lib/cabin/layout-pro";
+import type { FeaturePanelPlacement, MirrorPlacement } from "@/lib/cabin/layout";
 
 /**
  * The cabin the customer is designing.
@@ -186,6 +224,7 @@ function persistedSlice(s: CabinDesignState) {
     selections: s.selections,
     cop: s.cop,
     layout: s.layout,
+    layoutPlaced: s.layoutPlaced,
   };
 }
 type PersistedDesign = ReturnType<typeof persistedSlice>;
@@ -224,7 +263,7 @@ function storedDesignRaw(): string | null {
 /** Everything undo/redo restores. */
 export type DesignSnapshot = Pick<
   CabinDesignState,
-  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId" | "layout"
+  "elevatorType" | "ratedLoadKg" | "dimensions" | "doors" | "selections" | "cop" | "modelId" | "layout" | "layoutPlaced"
 >;
 
 type SizePreset = ElevatorTypeProfile["sizePresets"][number];
@@ -294,6 +333,14 @@ interface CabinDesignState {
    * the doors and panel automatically; set once the customer places anything.
    */
   layout: CabinLayout | null;
+  /**
+   * Whether the customer placed the fixtures themselves. False while the
+   * layout carries only design choices (wall finishes, lighting, panel
+   * details…): the handrail, mirror and panel then keep following Montra's
+   * recommendation. Defaults to true so a layout persisted before this flag
+   * existed keeps its placement.
+   */
+  layoutPlaced: boolean;
 
   quote: CabinQuote | null;
   quoteLoading: boolean;
@@ -372,9 +419,49 @@ interface CabinDesignState {
   /** The layout as drawn and exported: only fixtures the design includes. */
   drawnLayout: () => CabinLayout;
   /** Change any part of the layout (one undo step). A fix from an issue is such a patch. */
-  setLayout: (patch: Partial<CabinLayout>) => void;
-  /** Back to Montra's recommended placement. */
+  setLayout: (patch: Partial<CabinLayout>, opts?: { checkpoint?: boolean }) => void;
+  /** Back to Montra's recommended placement (design choices such as wall finishes stay). */
   resetLayout: () => void;
+  /** One wall's own finish; null = the main wall finish. */
+  setWallFinish: (wall: WallId, optionId: string | null) => void;
+  /** A two-tone wall (lower band + upper band); null = one tone. */
+  setWallSplit: (wall: WallId, split: { heightMm: number; lowerOptionId: string | null } | null) => void;
+  /** Panoramic glass on a wall (validation flags a wall with a door or the panel). */
+  setWallGlass: (wall: WallId, glass: boolean) => void;
+  /** Every other wall takes this wall's finish and two-tone split (never its glass). */
+  applyWallToAll: (wall: WallId) => void;
+  /** Lighting mood; a partial patch over the current (or default) mood. */
+  setLighting: (patch: Partial<LightingSpec>) => void;
+  /** Control-panel details; a partial patch over the current (or the panel's default) details. */
+  setCopDetails: (patch: Partial<CopDetails>) => void;
+  setDoorFinish: (optionId: string | null) => void;
+  setSkirtingFinish: (optionId: string | null) => void;
+  /** The control-panel details in force (the chosen ones, or what the panel option implies). */
+  copDetails: () => CopDetails;
+
+  /* design control v2 (Pro depth) — each one undo step */
+  /** A wall's vertical panelisation; null = none. */
+  setWallPanels: (wall: WallId, panels: WallPanels | null) => void;
+  /** A wall's horizontal mid-rail / bumper; null = none. */
+  setWallRail: (wall: WallId, rail: WallRail | null) => void;
+  /** Adds a feature panel on the freest wall (at most 4); false when there is no room or no slot left. */
+  addFeaturePanel: () => boolean;
+  /** Patch feature panel `index`; `checkpoint: false` while dragging. */
+  updateFeaturePanel: (index: number, patch: Partial<FeaturePanelPlacement>, opts?: { checkpoint?: boolean }) => void;
+  removeFeaturePanel: (index: number) => void;
+  /** A second mirror opposite / beside the first; false when there already are two or no mirror is chosen. */
+  addMirror: () => boolean;
+  /** Patch mirror `index` (0 = the first). */
+  updateMirror: (index: number, patch: Partial<MirrorPlacement>, opts?: { checkpoint?: boolean }) => void;
+  removeExtraMirror: () => void;
+  /** Mirror look for every mirror; a shape change also re-shapes the mirrors (full height, strip). */
+  setMirrorStyle: (patch: Partial<MirrorStyle>) => void;
+  setHandrailStyle: (patch: Partial<HandrailStyle> | null) => void;
+  setCeilingSpec: (patch: Partial<CeilingSpec> | null) => void;
+  setFloorSpec: (patch: Partial<FloorSpec> | null) => void;
+  setCarDoorSpec: (patch: Partial<CarDoorSpec> | null) => void;
+  setCornerSpec: (patch: Partial<CornerSpec> | null) => void;
+  setLandingSpec: (patch: Partial<Omit<LandingSpec, "lop">> & { lop?: Partial<LandingSpec["lop"]> } | null) => void;
   reset: () => void;
 
   /** Push the current design onto the undo stack and clear redo. */
@@ -468,6 +555,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         selections: {},
         cop: null,
         layout: null,
+        layoutPlaced: true,
 
         quote: null,
         quoteLoading: false,
@@ -596,8 +684,10 @@ export const useCabinDesignStore = create<CabinDesignState>()(
               get().ratedLoadKg === null ? null : profile.defaults.ratedLoadKg,
             dimensions,
             doors,
-            // A new kind of car: fixtures go back to Montra's placement for it.
-            layout: null,
+            // A new kind of car: fixtures go back to Montra's placement for it;
+            // design choices (wall finishes, lighting…) carry over.
+            layout: designOnlyLayout(get().layout),
+            layoutPlaced: !designOnlyLayout(get().layout),
             selectedDoorId: keepSelected(doors),
             armedWall: null,
           });
@@ -672,6 +762,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             armedWall: null,
             cop: null,
             layout: null,
+            layoutPlaced: true,
           });
           settle();
         },
@@ -741,6 +832,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selections: catalogReady ? selectionsFor(d.optionIds) : {},
             cop: d.copPlacement ?? null,
             layout: d.layout ? normalizeLayout(d.layout, dimensions) : null,
+            // A saved placement can't be told from a recommended one: keep it as saved.
+            layoutPlaced: true,
             quote: null,
             quoteError: null,
             quoteLoading: false,
@@ -836,6 +929,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selections: requiredDefaults(),
             cop: null,
             layout: null,
+            layoutPlaced: true,
             armedWall: null,
             selectedDoorId: doors[0]?.id ?? null,
           });
@@ -1072,12 +1166,18 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             const group = groupForSlot(s.catalog, slot);
             return !!group && (s.selections[group.id]?.length ?? 0) > 0;
           };
+          const wallGroup = groupForSlot(s.catalog, "WALL");
+          const glass = glassWalls(s.layout);
+          const floorGroup = groupForSlot(s.catalog, "FLOOR");
           return {
             dimensions: s.dimensions,
             doors: s.doors,
             cop: s.cop,
             hasMirror: chosen("MIRROR"),
             hasHandrail: chosen("HANDRAIL"),
+            ...(wallGroup ? { wallOptionIds: wallGroup.options.map((o) => o.id) } : {}),
+            ...(floorGroup ? { floorOptionIds: floorGroup.options.map((o) => o.id) } : {}),
+            ...(glass.length ? { avoidWalls: glass } : {}),
           };
         },
 
@@ -1086,6 +1186,9 @@ export const useCabinDesignStore = create<CabinDesignState>()(
           const ctx = s.layoutContext();
           const recommended = recommendedLayout(ctx);
           if (!s.layout) return recommended;
+          // Only design choices so far: the fixtures follow the recommendation.
+          if (!s.layoutPlaced)
+            return normalizeLayout({ ...recommended, ...designFieldsOf(s.layout) }, s.dimensions);
           const layout = normalizeLayout(s.layout, s.dimensions);
           // A fixture whose option was since removed stops being drawn; one chosen
           // after the layout was edited starts at the recommended spot.
@@ -1095,6 +1198,8 @@ export const useCabinDesignStore = create<CabinDesignState>()(
               ...layout,
               handrail: { ...layout.handrail, walls: ctx.hasHandrail ? walls : [] },
               mirror: ctx.hasMirror ? (layout.mirror ?? recommended.mirror) : null,
+              // A second mirror goes with the first when the mirror option is dropped.
+              ...(layout.extraMirrors !== undefined ? { extraMirrors: ctx.hasMirror ? layout.extraMirrors : [] } : {}),
             },
             s.dimensions,
           );
@@ -1105,20 +1210,217 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         // effectiveLayout already leaves out the fixtures the design does not include.
         drawnLayout: () => get().effectiveLayout(),
 
-        setLayout: (patch) => {
-          const next = normalizeLayout({ ...get().effectiveLayout(), ...patch }, get().dimensions);
-          if (JSON.stringify(next) === JSON.stringify(get().layout)) return;
-          get().checkpoint();
-          set({ layout: next });
+        setLayout: (patch, opts) => {
+          const s = get();
+          const placing = PLACEMENT_KEYS.some((key) => key in patch);
+          const placed = placing || (!!s.layout && s.layoutPlaced);
+          const next = normalizeLayout({ ...s.effectiveLayout(), ...patch }, s.dimensions);
+          // Design choices alone that were all taken back: Montra's default again.
+          const layout = !placed && !hasDesignChoices(next) ? null : next;
+          const layoutPlaced = layout ? placed : true;
+          // While the fixtures follow the recommendation only the design choices count.
+          const same =
+            layoutPlaced === s.layoutPlaced &&
+            (layout && !layoutPlaced && s.layout
+              ? JSON.stringify(designFieldsOf(layout)) === JSON.stringify(designFieldsOf(s.layout))
+              : JSON.stringify(layout) === JSON.stringify(s.layout));
+          if (same) return;
+          // A drag checkpoints once at its start and streams without history.
+          if (opts?.checkpoint !== false) get().checkpoint();
+          set({ layout, layoutPlaced });
           get().scheduleQuote();
         },
 
         resetLayout: () => {
-          if (get().layout === null) return;
+          const s = get();
+          if (s.layout === null || !s.layoutPlaced) return;
           get().checkpoint();
-          set({ layout: null });
+          const layout = designOnlyLayout(s.layout);
+          set({ layout, layoutPlaced: !layout });
           get().scheduleQuote();
         },
+
+        setWallFinish: (wall, optionId) => {
+          const t = wallTreatment(get().effectiveLayout(), wall);
+          get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, optionId }) });
+        },
+
+        setWallSplit: (wall, split) => {
+          const t = wallTreatment(get().effectiveLayout(), wall);
+          const next: WallSplit | null = split
+            ? { heightMm: split.heightMm ?? SPLIT_DEFAULT_MM, lowerOptionId: split.lowerOptionId ?? null }
+            : null;
+          get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, split: next }) });
+        },
+
+        setWallGlass: (wall, glass) => {
+          const t = wallTreatment(get().effectiveLayout(), wall);
+          get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, glass }) });
+        },
+
+        applyWallToAll: (wall) => {
+          const layout = get().effectiveLayout();
+          const source = wallTreatment(layout, wall);
+          const walls: Partial<Record<WallId, WallTreatment>> = {};
+          for (const w of ["FRONT", "BACK", "LEFT", "RIGHT"] as WallId[]) {
+            walls[w] =
+              w === wall
+                ? source
+                : {
+                    optionId: source.optionId,
+                    split: source.split ? { ...source.split } : null,
+                    glass: false,
+                    ...(source.panels ? { panels: { ...source.panels } } : {}),
+                    ...(source.rail ? { rail: { ...source.rail } } : {}),
+                  };
+          }
+          get().setLayout({ walls });
+        },
+
+        setWallPanels: (wall, panels) => {
+          const layout = get().effectiveLayout();
+          get().setLayout({ walls: withWall(layout, wall, { ...wallTreatment(layout, wall), panels }) });
+        },
+
+        setWallRail: (wall, rail) => {
+          const layout = get().effectiveLayout();
+          get().setLayout({ walls: withWall(layout, wall, { ...wallTreatment(layout, wall), rail }) });
+        },
+
+        addFeaturePanel: () => {
+          const s = get();
+          const layout = s.effectiveLayout();
+          const panels = featurePanelsOf(layout);
+          if (panels.length >= FEATURE_PANELS_MAX) return false;
+          const ctx = s.layoutContext();
+          const taken = new Set([...panels.map((p) => p.wall), ...(layout.mirror ? [layout.mirror.wall] : [])]);
+          // The first solid wall without a door, preferring one with no panel or mirror yet.
+          const order = (["BACK", "LEFT", "RIGHT", "FRONT"] as WallId[]).filter(
+            (w) => !s.doors.some((d) => d.wall === w) && !ctx.avoidWalls?.includes(w),
+          );
+          const wall = order.find((w) => !taken.has(w)) ?? order[0];
+          if (!wall) return false;
+          const len = wallLengthMm(wall, s.dimensions);
+          const width = Math.round(Math.min(600, len * 0.4));
+          // Beside whatever is already on that wall.
+          const used = panels.filter((p) => p.wall === wall).map((p) => [p.offsetMm, p.offsetMm + p.widthMm] as [number, number]);
+          let offset = Math.round((len - width) / 2);
+          for (const candidate of [offset, 100, len - width - 100]) {
+            if (!used.some(([a, b]) => candidate < b + 80 && a < candidate + width + 80)) {
+              offset = candidate;
+              break;
+            }
+          }
+          const panel: FeaturePanelPlacement = { wall, offsetMm: offset, widthMm: width, optionId: null, led: true };
+          get().setLayout({ featurePanels: [...panels, panel], featurePanel: null });
+          return true;
+        },
+
+        updateFeaturePanel: (index, patch, opts) => {
+          const panels = [...featurePanelsOf(get().effectiveLayout())];
+          if (!panels[index]) return;
+          panels[index] = { ...panels[index], ...patch };
+          get().setLayout({ featurePanels: panels, featurePanel: null }, opts);
+        },
+
+        removeFeaturePanel: (index) => {
+          const panels = featurePanelsOf(get().effectiveLayout()).filter((_, i) => i !== index);
+          get().setLayout({ featurePanels: panels, featurePanel: null });
+        },
+
+        addMirror: () => {
+          const s = get();
+          const layout = s.effectiveLayout();
+          const ctx = s.layoutContext();
+          const first = layout.mirror;
+          if (!ctx.hasMirror || !first || (layout.extraMirrors?.length ?? 0) >= MIRRORS_MAX - 1) return false;
+          // Opposite the first mirror when that wall is free, else another solid wall.
+          const opposite: Record<WallId, WallId> = { BACK: "FRONT", FRONT: "BACK", LEFT: "RIGHT", RIGHT: "LEFT" };
+          const wall = ([opposite[first.wall], "LEFT", "RIGHT", "BACK"] as WallId[]).find(
+            (w) => w !== first.wall && !s.doors.some((d) => d.wall === w) && s.cop?.wall !== w && !ctx.avoidWalls?.includes(w),
+          );
+          if (!wall) return false;
+          const len = wallLengthMm(wall, s.dimensions);
+          const width = Math.round(Math.min(first.widthMm, len * 0.6));
+          const second: MirrorPlacement = { ...first, wall, widthMm: width, offsetMm: Math.round((len - width) / 2) };
+          get().setLayout({ extraMirrors: [second] });
+          return true;
+        },
+
+        updateMirror: (index, patch, opts) => {
+          const layout = get().effectiveLayout();
+          if (index === 0) {
+            if (layout.mirror) get().setLayout({ mirror: { ...layout.mirror, ...patch } }, opts);
+            return;
+          }
+          const extra = [...(layout.extraMirrors ?? [])];
+          if (!extra[index - 1]) return;
+          extra[index - 1] = { ...extra[index - 1], ...patch };
+          get().setLayout({ extraMirrors: extra }, opts);
+        },
+
+        removeExtraMirror: () => get().setLayout({ extraMirrors: [] }),
+
+        setMirrorStyle: (patch) => {
+          const s = get();
+          const layout = s.effectiveLayout();
+          const current = layout.mirrorStyle ?? MIRROR_STYLE_DEFAULT;
+          const next: MirrorStyle = { ...current, ...patch };
+          const changing = !!patch.shape && patch.shape !== current.shape;
+          const reshape = (m: MirrorPlacement): MirrorPlacement => shapeMirror(m, next.shape, current.shape, layout, s.dimensions);
+          // A shape that re-sizes the mirror is a placement; a pure look change keeps following the recommendation.
+          const resized = changing && (next.shape === "FULL_HEIGHT" || next.shape === "STRIP" || current.shape === "FULL_HEIGHT" || current.shape === "STRIP");
+          get().setLayout({
+            mirrorStyle: next,
+            ...(resized && layout.mirror ? { mirror: reshape(layout.mirror) } : {}),
+            ...(resized && layout.extraMirrors?.length ? { extraMirrors: layout.extraMirrors.map(reshape) } : {}),
+          });
+        },
+
+        setHandrailStyle: (patch) =>
+          get().setLayout({ handrailStyle: patch ? { ...(get().effectiveLayout().handrailStyle ?? HANDRAIL_STYLE_DEFAULT), ...patch } : null }),
+
+        setCeilingSpec: (patch) =>
+          get().setLayout({ ceiling: patch ? { ...(get().effectiveLayout().ceiling ?? CEILING_DEFAULT), ...patch } : null }),
+
+        setFloorSpec: (patch) =>
+          get().setLayout({ floor: patch ? { ...(get().effectiveLayout().floor ?? FLOOR_DEFAULT), ...patch } : null }),
+
+        setCarDoorSpec: (patch) =>
+          get().setLayout({ carDoor: patch ? { ...(get().effectiveLayout().carDoor ?? CAR_DOOR_DEFAULT), ...patch } : null }),
+
+        setCornerSpec: (patch) =>
+          get().setLayout({ corners: patch ? { ...(get().effectiveLayout().corners ?? CORNERS_DEFAULT), ...patch } : null }),
+
+        setLandingSpec: (patch) => {
+          const current = get().effectiveLayout().landing ?? LANDING_DEFAULT;
+          get().setLayout({ landing: patch ? { ...current, ...patch, lop: { ...current.lop, ...(patch.lop ?? {}) } } : null });
+        },
+
+        setLighting: (patch) => {
+          const current = get().effectiveLayout().lighting ?? LIGHTING_DEFAULT;
+          get().setLayout({ lighting: { ...current, ...patch } });
+        },
+
+        copDetails: () => {
+          const s = get();
+          const chosen = s.effectiveLayout().cop;
+          if (chosen) return chosen;
+          const code = pickBySlotCode(s, "COP");
+          return {
+            buttons: /GLASS|TOUCH/.test(code) ? "SQUARE" : "ROUND",
+            display: /TFT/.test(code) ? "TFT" : /LCD/.test(code) ? "LCD" : "DOT_MATRIX",
+            braille: false,
+          };
+        },
+
+        setCopDetails: (patch) => {
+          get().setLayout({ cop: { ...get().copDetails(), ...patch } });
+        },
+
+        setDoorFinish: (optionId) => get().setLayout({ doorFinishOptionId: optionId }),
+
+        setSkirtingFinish: (optionId) => get().setLayout({ skirtingOptionId: optionId }),
 
         reset: () => {
           if (quoteTimer) clearTimeout(quoteTimer);
@@ -1143,6 +1445,7 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             selections: {},
             cop: null,
             layout: null,
+            layoutPlaced: true,
             quote: null,
             quoteError: null,
             quoteLoading: false,
@@ -1503,5 +1806,51 @@ function snapshotOf(s: DesignSnapshot): DesignSnapshot {
     cop: s.cop,
     modelId: s.modelId,
     layout: s.layout,
+    layoutPlaced: s.layoutPlaced,
   };
+}
+
+/** The layout's design choices on top of a recommended placement, or null when it has none. */
+function designOnlyLayout(layout: CabinLayout | null): CabinLayout | null {
+  if (!layout || !hasDesignChoices(layout)) return null;
+  return { ...layout, ...designFieldsOf(layout) };
+}
+
+/** `layout.walls` with one wall's treatment replaced (a plain one drops the wall). */
+function withWall(layout: CabinLayout, wall: WallId, next: WallTreatment): LayoutDesign["walls"] {
+  const walls = { ...(layout.walls ?? {}) };
+  const plain = !next.optionId && !next.split && !next.glass && !next.panels && !next.rail;
+  if (plain) delete walls[wall];
+  else walls[wall] = { ...NO_TREATMENT, ...next };
+  return walls;
+}
+
+/**
+ * A mirror re-shaped for a new mirror shape: full height runs skirting to
+ * ceiling, a strip is a narrow vertical one; leaving full height goes back to
+ * the usual band above the handrail. Never moves it to another wall.
+ */
+function shapeMirror(m: MirrorPlacement, shape: MirrorShape, from: MirrorShape, layout: CabinLayout, d: Dimensions): MirrorPlacement {
+  if (shape === "FULL_HEIGHT") return fullHeightMirror(m, layout, d.heightMm);
+  if (shape === "STRIP") {
+    const widthMm = Math.min(m.widthMm, STRIP_MIRROR_MM);
+    return { ...m, widthMm, offsetMm: Math.round(m.offsetMm + (m.widthMm - widthMm) / 2) };
+  }
+  if (from === "FULL_HEIGHT") {
+    const bottomMm = Math.max(Math.round(d.heightMm * 0.38), layout.handrail.heightMm + 60);
+    return { ...m, bottomMm, heightMm: Math.round(d.heightMm * 0.88) - bottomMm };
+  }
+  if (from === "STRIP") {
+    const len = wallLengthMm(m.wall, d);
+    const widthMm = Math.round(Math.min(len * 0.6, Math.max(m.widthMm, 700)));
+    return { ...m, widthMm, offsetMm: Math.round(Math.max(0, m.offsetMm + (m.widthMm - widthMm) / 2)) };
+  }
+  return m;
+}
+
+/** The code of the option chosen for a render slot ("" when none). */
+function pickBySlotCode(s: Pick<CabinDesignState, "catalog" | "selections">, slot: "COP"): string {
+  const group = groupForSlot(s.catalog, slot);
+  const id = group && s.selections[group.id]?.[0];
+  return group?.options.find((o) => o.id === id)?.code ?? "";
 }

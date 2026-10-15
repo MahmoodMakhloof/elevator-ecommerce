@@ -51,6 +51,28 @@ describe("designHash", () => {
     expect(designHash({ ...input, ratedLoadKg: 800 }, "Villa")).not.toBe(base);
   });
 
+  it("changes with any design-control field of the layout", () => {
+    const layout = {
+      handrail: { walls: ["BACK" as const], heightMm: 900 },
+      mirror: null,
+      featurePanel: null,
+      skirtingMm: 100,
+    };
+    const base = designHash({ ...input, layout }, "Villa");
+    const variants = [
+      { walls: { BACK: { optionId: "wood", split: null, glass: false } } },
+      { walls: { BACK: { optionId: null, split: { heightMm: 1000, lowerOptionId: null }, glass: false } } },
+      { walls: { LEFT: { optionId: null, split: null, glass: true } } },
+      { lighting: { temperature: "WARM" as const, brightness: 80, cove: false } },
+      { cop: { buttons: "SQUARE" as const, display: "LCD" as const, braille: true } },
+      { doorFinishOptionId: "wood" },
+      { skirtingOptionId: "steel" },
+    ];
+    const hashes = variants.map((v) => designHash({ ...input, layout: { ...layout, ...v } }, "Villa"));
+    for (const h of hashes) expect(h).not.toBe(base);
+    expect(new Set(hashes).size).toBe(variants.length);
+  });
+
   it("keeps door order significant", () => {
     const two: CabinDesignInput = {
       ...input,
@@ -111,6 +133,18 @@ describe("designToInput", () => {
     });
   });
 
+  it("carries the layout (placement and design choices) into the copy", () => {
+    const layout = {
+      handrail: { walls: ["BACK"], heightMm: 900 },
+      mirror: null,
+      featurePanel: null,
+      skirtingMm: 100,
+      walls: { LEFT: { optionId: "o1", split: { heightMm: 1000, lowerOptionId: null }, glass: false } },
+      lighting: { temperature: "WARM", brightness: 70, cove: true },
+    };
+    expect(designToInput({ ...design, layout } as unknown as CabinDesign).layout).toEqual(layout);
+  });
+
   it("defaults an untyped design to a passenger lift and drops empty extras", () => {
     const out = designToInput({ ...design, elevatorType: undefined, ratedLoadKg: null, modelId: null, copPlacement: null });
     expect(out.elevatorType).toBe("PASSENGER");
@@ -118,6 +152,7 @@ describe("designToInput", () => {
     expect(out).not.toHaveProperty("modelId");
     expect(out).not.toHaveProperty("copPlacement");
     expect(out).not.toHaveProperty("name");
+    expect(out).not.toHaveProperty("layout");
   });
 });
 

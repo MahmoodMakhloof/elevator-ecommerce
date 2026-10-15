@@ -1,6 +1,9 @@
 import { useI18n } from "@/lib/i18n";
 import { cabinCarriesDoorLeaves, type DoorOpening } from "./geometry";
 import type { ElevatorType } from "./types";
+import { EASE_AR, EASE_EN } from "./studio-i18n-ease";
+import { IMMERSIVE_AR, IMMERSIVE_EN } from "./studio-i18n-immersive";
+import { PRO_AR, PRO_EN } from "./studio-i18n-pro";
 
 /**
  * The Cabin Studio's own flat text dictionary — separate from the app-wide
@@ -87,7 +90,7 @@ const en = {
   "hint.references": "Start from a ready-made Montra design.",
   "hint.size": "Cabin width, depth, height and rated load.",
   "hint.doors": "Door count, position and how they open.",
-  "hint.walls": "Wall panels and their finish.",
+  "hint.walls": "One finish for every wall, or tap a wall to make it two-tone or glass.",
   "hint.ceiling": "Ceiling design and lighting layout.",
   "hint.floor": "Floor material and pattern.",
   "hint.cop": "Car operating panel style and position.",
@@ -131,6 +134,73 @@ const en = {
   "wall.BACK": "Back",
   "wall.LEFT": "Left",
   "wall.RIGHT": "Right",
+
+  // Walls panel: per-wall finish, two-tone, glass (design control v1)
+  "walls.selector": "Choose a wall",
+  "walls.all": "All walls",
+  "walls.allHint": "This finish covers every wall. Tap a wall in the plan above — or on the cabin — to give it its own finish, two tones or glass.",
+  "walls.name.FRONT": "Front wall",
+  "walls.name.BACK": "Back wall",
+  "walls.name.LEFT": "Left wall",
+  "walls.name.RIGHT": "Right wall",
+  "walls.own": "own finish",
+  "walls.hasDoor": "door",
+  "walls.finish": "Wall finish",
+  "walls.upperFinish": "Upper band finish",
+  "walls.sameAsMain": "Main finish",
+  "walls.twoTone": "Two-tone wall",
+  "walls.twoToneHint": "A lower band in a second finish, with a slim trim line where they meet.",
+  "walls.splitHeight": "Lower band height",
+  "walls.lowerFinish": "Lower band finish",
+  "walls.glass": "Panoramic glass",
+  "walls.glassHint": "Clear glass in a slim frame — for a lift with a view.",
+  "walls.glassDoor": "Not on a wall with a door.",
+  "walls.glassCop": "Not on the control panel's wall.",
+  "walls.glassOn": "This wall is glass, so its finish and two tones don't apply.",
+  "walls.applyAll": "Apply to all walls",
+  "walls.applied": "Every wall now matches this one.",
+  "walls.reset": "Back to the main finish",
+
+  // Lighting mood
+  "light.title": "Lighting mood",
+  "light.temperature": "Light colour",
+  "light.WARM": "Warm",
+  "light.NEUTRAL": "Neutral",
+  "light.COOL": "Cool",
+  "light.brightness": "Brightness",
+  "light.cove": "Cove light around the ceiling",
+  "light.reset": "Ceiling's default light",
+
+  // Control-panel details
+  "copd.title": "Panel details",
+  "copd.buttons": "Buttons",
+  "copd.ROUND": "Round",
+  "copd.SQUARE": "Square",
+  "copd.display": "Display",
+  "copd.DOT_MATRIX": "Dot matrix",
+  "copd.LCD": "LCD",
+  "copd.TFT": "TFT colour",
+  "copd.braille": "Braille on the buttons",
+
+  // Door and skirting finishes
+  "doorFinish.title": "Door inside finish",
+  "doorFinish.default": "Door's own finish",
+  "skirting.finish": "Skirting finish",
+  "skirting.default": "Brushed steel",
+
+  // Spec sheet: design details
+  "sheet.designDetails": "Design details",
+  "sheet.mainFinish": "Main wall finish",
+  "sheet.lower": "lower band",
+  "sheet.upTo": "up to",
+  "sheet.upper": "upper",
+  "sheet.glass": "Panoramic glass",
+  "sheet.lighting": "Lighting",
+  "sheet.cove": "cove light",
+  "sheet.copDetails": "Control panel details",
+  "sheet.braille": "Braille",
+  "sheet.doorFinish": "Door inside finish",
+  "sheet.skirtingFinish": "Skirting finish",
   "opening.CENTER": "Centre opening",
   "opening.SIDE_2": "Two-panel side",
   "opening.SIDE_3": "Three-panel side",
@@ -405,6 +475,8 @@ const en = {
   "sheet.back": "Back to the studio",
   "sheet.missing": "Nothing to print yet",
   "sheet.missingHint": "Open a design in Montra Cabin Studio and choose Export → PDF spec sheet.",
+  ...EASE_EN, // ease of use (studio-i18n-ease.ts)
+  ...IMMERSIVE_EN,
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -476,7 +548,7 @@ const ar: Record<keyof typeof en, string> = {
   "hint.references": "ابدأ من تصميم جاهز من مونترا.",
   "hint.size": "عرض الكابينة وعمقها وارتفاعها والحمولة.",
   "hint.doors": "عدد الأبواب ومكانها وطريقة فتحها.",
-  "hint.walls": "ألواح الحوائط وتشطيبها.",
+  "hint.walls": "تشطيب واحد لكل الحوائط، أو دوس على حائط تخليه بلونين أو إزاز.",
   "hint.ceiling": "تصميم السقف وتوزيع الإضاءة.",
   "hint.floor": "خامة الأرضية ونقشتها.",
   "hint.cop": "شكل لوحة التحكم ومكانها.",
@@ -519,6 +591,73 @@ const ar: Record<keyof typeof en, string> = {
   "wall.BACK": "خلفي",
   "wall.LEFT": "يسار",
   "wall.RIGHT": "يمين",
+
+  // Walls panel: per-wall finish, two-tone, glass (design control v1)
+  "walls.selector": "اختار حائط",
+  "walls.all": "كل الحوائط",
+  "walls.allHint": "التشطيب ده على كل الحوائط. دوس على حائط في المسقط فوق — أو على الكابينة — عشان تديله تشطيب لوحده أو لونين أو إزاز.",
+  "walls.name.FRONT": "الحائط الأمامي",
+  "walls.name.BACK": "الحائط الخلفي",
+  "walls.name.LEFT": "الحائط الشمال",
+  "walls.name.RIGHT": "الحائط اليمين",
+  "walls.own": "تشطيب خاص",
+  "walls.hasDoor": "باب",
+  "walls.finish": "تشطيب الحائط",
+  "walls.upperFinish": "تشطيب الجزء العلوي",
+  "walls.sameAsMain": "التشطيب الأساسي",
+  "walls.twoTone": "حائط بلونين",
+  "walls.twoToneHint": "جزء سفلي بتشطيب تاني، وبينهم خط ستانلس رفيع.",
+  "walls.splitHeight": "ارتفاع الجزء السفلي",
+  "walls.lowerFinish": "تشطيب الجزء السفلي",
+  "walls.glass": "إزاز بانورامي",
+  "walls.glassHint": "إزاز شفاف في إطار رفيع — لمصعد بإطلالة.",
+  "walls.glassDoor": "مينفعش على حائط عليه باب.",
+  "walls.glassCop": "مينفعش على حائط لوحة التحكم.",
+  "walls.glassOn": "الحائط ده إزاز، فالتشطيب واللونين مش بيتطبقوا عليه.",
+  "walls.applyAll": "طبّق على كل الحوائط",
+  "walls.applied": "كل الحوائط بقت زي الحائط ده.",
+  "walls.reset": "رجّعه للتشطيب الأساسي",
+
+  // Lighting mood
+  "light.title": "إضاءة الكابينة",
+  "light.temperature": "لون الإضاءة",
+  "light.WARM": "دافية",
+  "light.NEUTRAL": "محايدة",
+  "light.COOL": "باردة",
+  "light.brightness": "شدة الإضاءة",
+  "light.cove": "إضاءة مخفية حوالين السقف",
+  "light.reset": "إضاءة السقف الافتراضية",
+
+  // Control-panel details
+  "copd.title": "تفاصيل اللوحة",
+  "copd.buttons": "الزراير",
+  "copd.ROUND": "مدوّرة",
+  "copd.SQUARE": "مربعة",
+  "copd.display": "الشاشة",
+  "copd.DOT_MATRIX": "نقطية",
+  "copd.LCD": "LCD",
+  "copd.TFT": "TFT ملوّنة",
+  "copd.braille": "كتابة برايل على الزراير",
+
+  // Door and skirting finishes
+  "doorFinish.title": "تشطيب الباب من جوه",
+  "doorFinish.default": "تشطيب الباب الأصلي",
+  "skirting.finish": "تشطيب الوزرة",
+  "skirting.default": "ستانلس مصنفر",
+
+  // Spec sheet: design details
+  "sheet.designDetails": "تفاصيل التصميم",
+  "sheet.mainFinish": "تشطيب الحوائط الأساسي",
+  "sheet.lower": "الجزء السفلي",
+  "sheet.upTo": "لحد",
+  "sheet.upper": "العلوي",
+  "sheet.glass": "إزاز بانورامي",
+  "sheet.lighting": "الإضاءة",
+  "sheet.cove": "إضاءة مخفية",
+  "sheet.copDetails": "تفاصيل لوحة التحكم",
+  "sheet.braille": "برايل",
+  "sheet.doorFinish": "تشطيب الباب من جوه",
+  "sheet.skirtingFinish": "تشطيب الوزرة",
   "opening.CENTER": "فتح من المنتصف",
   "opening.SIDE_2": "جانبي ضلفتين",
   "opening.SIDE_3": "جانبي ٣ ضلف",
@@ -789,11 +928,13 @@ const ar: Record<keyof typeof en, string> = {
   "sheet.back": "ارجع للاستوديو",
   "sheet.missing": "مفيش حاجة للطباعة لسه",
   "sheet.missingHint": "افتح تصميم في استوديو مونترا واختار تصدير ← ملف مواصفات PDF.",
+  ...EASE_AR, // ease of use (studio-i18n-ease.ts)
+  ...IMMERSIVE_AR,
 };
 
-export type StudioKey = keyof typeof en;
+export type StudioKey = keyof typeof en | keyof typeof PRO_EN;
 
-const TEXT = { en, ar } as const satisfies Record<"en" | "ar", Record<StudioKey, string>>;
+const TEXT = { en: { ...en, ...PRO_EN }, ar: { ...ar, ...PRO_AR } } as const satisfies Record<"en" | "ar", Record<StudioKey, string>>;
 
 /** The studio's strings for a given locale, outside React (the print sheet renders in the locale it was exported in). */
 export function studioText(locale: "ar" | "en"): (key: StudioKey) => string {

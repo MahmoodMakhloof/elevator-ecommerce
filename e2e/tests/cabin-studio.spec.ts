@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import elevatorTypes from "../fixtures/elevator-types.json";
 
@@ -426,7 +427,7 @@ test("placement: a mirror moved over the door is flagged, blocks ordering, and o
   await page.getByRole("radio", { name: "MIRROR one" }).click();
   await page.getByRole("radio", { name: "HANDRAIL one" }).click();
 
-  await page.getByRole("button", { name: "Placement" }).click();
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
   await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
   const order = page.getByRole("button", { name: "Order", exact: true });
 
@@ -439,4 +440,514 @@ test("placement: a mirror moved over the door is flagged, blocks ordering, and o
   await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
   await expect(order).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("button", { name: "Back to Montra's recommended placement" })).toBeVisible();
+});
+
+/* ------------------------------------------------- design control v1 */
+
+/** The catalog plus a mirror and a handrail group (optional, one option each). */
+const withFixtureGroups = [
+  ...groups,
+  ...(["MIRROR", "HANDRAIL"] as const).map((slot, g) => ({
+    id: slot,
+    code: slot,
+    name: slot,
+    renderSlot: slot,
+    selectionMode: "SINGLE",
+    isRequired: false,
+    pricingBasis: "FIXED",
+    sortOrder: 10 + g,
+    options: [{ id: `${slot}_1`, groupId: slot, code: `${slot}_1`, name: `${slot} one`, sortOrder: 0 }],
+  })),
+];
+
+test("walls: one wall gets its own finish and two tones, each one undo step", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Walls" }).click();
+
+  const selector = page.getByRole("radiogroup", { name: "Choose a wall" });
+  await expect(selector.getByRole("radio", { name: "All walls" })).toBeChecked();
+  await selector.getByRole("radio", { name: /^Back wall/ }).click();
+  await expect(page.getByRole("heading", { name: "Back wall" })).toBeVisible();
+
+  const finish = page.getByRole("radiogroup", { name: "Wall finish" });
+  await expect(finish.getByRole("radio", { name: "Main finish" })).toBeChecked();
+  await finish.getByRole("radio", { name: "WOOD_VENEER_HPL" }).click();
+  await expect(finish.getByRole("radio", { name: "WOOD_VENEER_HPL" })).toBeChecked();
+  await expect(selector.getByRole("radio", { name: /^Back wall · own finish/ })).toBeVisible();
+
+  await page.getByRole("switch", { name: "Two-tone wall" }).click();
+  await expect(page.getByRole("switch", { name: "Two-tone wall" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("1000 mm")).toBeVisible();
+  const lower = page.getByRole("radiogroup", { name: "Lower band finish" });
+  await lower.getByRole("radio", { name: "STAINLESS_304_BRUSHED" }).click();
+  await expect(lower.getByRole("radio", { name: "STAINLESS_304_BRUSHED" })).toBeChecked();
+  // With two tones the wall's own finish is the upper band.
+  await expect(page.getByRole("radiogroup", { name: "Upper band finish" })).toBeVisible();
+
+  // Undo from the workspace: the lower band goes back to the main finish, then the split goes.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(lower.getByRole("radio", { name: "Main finish" })).toBeChecked();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("switch", { name: "Two-tone wall" })).toHaveAttribute("aria-checked", "false");
+
+  // Back to all walls: the main finish grid is there again.
+  await selector.getByRole("radio", { name: "All walls" }).click();
+  await expect(page.getByText(/This finish covers every wall/)).toBeVisible();
+});
+
+test("glass wall: not on the door's wall; a mirror on it is flagged, blocks ordering, and the fix moves it", async ({ page }) => {
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await page.getByRole("radio", { name: "MIRROR one" }).click();
+  // The customer hangs the mirror on the left wall.
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Wall" }).first().getByRole("radio", { name: "Left" }).click();
+  await expect(page.getByText("Everything is placed correctly.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Walls" }).click();
+  const selector = page.getByRole("radiogroup", { name: "Choose a wall" });
+  const glass = page.getByRole("switch", { name: "Panoramic glass" });
+
+  // The front wall has the door: glass is offered with the reason it can't be.
+  await selector.getByRole("radio", { name: /^Front wall/ }).click();
+  await expect(glass).toBeDisabled();
+  await expect(page.getByText("Not on a wall with a door.")).toBeVisible();
+
+  await selector.getByRole("radio", { name: /^Left wall/ }).click();
+  await glass.click();
+  await expect(glass).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("The mirror is on the glass left wall — move it to another wall.")).toBeVisible();
+  const order = page.getByRole("button", { name: "Order", exact: true });
+  await expect(order).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("button", { name: "Fix" }).first().click();
+  await expect(page.getByText("The mirror is on the glass left wall — move it to another wall.")).toHaveCount(0);
+  await expect(glass).toHaveAttribute("aria-checked", "true");
+  await expect(order).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("lighting mood and panel details are kept with the design across a reload", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+
+  await page.getByRole("button", { name: "Ceiling" }).click();
+  const colour = page.getByRole("radiogroup", { name: "Light colour" });
+  await colour.getByRole("radio", { name: "Warm" }).click();
+  await expect(colour.getByRole("radio", { name: "Warm" })).toBeChecked();
+  await expect(page.getByText("3000 K")).toBeVisible();
+  await page.getByRole("switch", { name: "Cove light around the ceiling" }).click();
+  await expect(page.getByRole("switch", { name: "Cove light around the ceiling" })).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "Control panel" }).click();
+  await page.getByRole("radiogroup", { name: "Buttons" }).getByRole("radio", { name: "Square" }).click();
+  await page.getByRole("radiogroup", { name: "Display" }).getByRole("radio", { name: "TFT colour" }).click();
+  await page.getByRole("switch", { name: "Braille on the buttons" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Display" }).getByRole("radio", { name: "TFT colour" })).toBeChecked();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Control panel" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Buttons" }).getByRole("radio", { name: "Square" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Braille on the buttons" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Ceiling" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).toBeChecked();
+
+  // Simple mode keeps the light colour and the cove, not the brightness.
+  await page.getByRole("radio", { name: "Simple", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Light colour" })).toBeVisible();
+  await expect(page.getByText("Brightness")).toHaveCount(0);
+});
+
+test("tapping a wall on the 3D cabin opens that wall's controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await onboarded(page);
+  await page.goto("/studio");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toBeVisible();
+  // Let the scene build and the camera settle.
+  await page.waitForTimeout(1200);
+  const box = (await canvas.boundingBox())!;
+  // The right wall fills the right half of the default three-quarter view.
+  await page.mouse.click(box.x + box.width * 0.64, box.y + box.height * 0.42);
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
+  await expect(
+    page.getByRole("radiogroup", { name: "Choose a wall" }).getByRole("radio", { name: /^Right wall/ }),
+  ).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Right wall" })).toBeVisible();
+});
+
+/* ------------------------------------------- studio v2: ease of use */
+
+test("a ready style in Simple dresses the whole cabin, and one Undo takes it all back", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  // Simple mode opens on References, ready styles first.
+  const themes = page.getByRole("region", { name: "Ready styles" });
+  await expect(themes).toBeVisible();
+  const classic = themes.getByRole("button", { name: "Apply style: Classic wood" });
+  await classic.click();
+  await expect(classic).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Style “Classic wood” applied.")).toBeVisible();
+
+  // Matched by role from the catalog (no ids in the theme): the wood veneer, a warm light.
+  await page.getByRole("button", { name: "Walls", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "WOOD_VENEER_HPL" }).first()).toBeChecked();
+  await page.getByRole("button", { name: "Ceiling", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).toBeChecked();
+
+  // One step back undoes the walls and the light together.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Walls", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "STAINLESS_304_BRUSHED" }).first()).toBeChecked();
+  await expect(page.locator("header").first().getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+});
+
+test("standards check: the accessible-lift toggle turns advice into requirements and «Make it compliant» fixes them in one step", async ({ page }) => {
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Standards check" }).click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Standards check");
+  await expect(page.getByText(/not a certification/)).toBeVisible();
+  const rows = page.locator("[data-compliance]");
+  await expect(rows).toHaveCount(10);
+  await expect(page.locator("[data-compliance][data-status='fail']")).toHaveCount(0);
+
+  await page.getByRole("switch", { name: "Accessible lift" }).click();
+  await expect(page.locator("[data-compliance='HANDRAIL_SIDE']")).toHaveAttribute("data-status", "fail");
+  await expect(page.locator("[data-compliance='COP_TACTILE']")).toHaveAttribute("data-status", "fail");
+
+  await page.getByRole("button", { name: "Make it compliant" }).click();
+  await expect(page.getByText(/fixes applied\./)).toBeVisible();
+  await expect(page.locator("[data-compliance][data-status='fail']")).toHaveCount(0);
+  await expect(page.locator("[data-compliance='HANDRAIL_SIDE']")).toHaveAttribute("data-status", "pass");
+  await expect(page.locator("[data-compliance='MIRROR_TURN']")).toHaveAttribute("data-status", "pass");
+  await expect(page.getByRole("button", { name: "Make it compliant" })).toBeDisabled();
+
+  // The fix chose a handrail and a mirror for the customer: visible in Accessories.
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await expect(page.getByRole("radio", { name: "HANDRAIL one" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "MIRROR one" })).toBeChecked();
+
+  // All of it is one undo step.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("radio", { name: "HANDRAIL one" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Standards check" }).click();
+  await expect(page.locator("[data-compliance='HANDRAIL_SIDE']")).toHaveAttribute("data-status", "fail");
+});
+
+test("Top view: Tab to a door, arrow keys move it 10 / 1 / 100 mm with announcements, one undo; a wall click opens it", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("tab", { name: "Top" }).click();
+
+  const door = page.locator("[data-plan-key^='door:']").first();
+  const offsetOf = async () => Number(/(\d+) mm from the corner/.exec((await door.getAttribute("aria-label")) ?? "")?.[1]);
+  await door.focus();
+  const start = await offsetOf();
+  expect(start).toBeGreaterThan(100);
+
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(offsetOf).toBe(start + 10);
+  await expect(page.locator("[data-plan-announce]")).toContainText(`${start + 10} mm from the corner`);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(offsetOf).toBe(start + 11);
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(offsetOf).toBe(start - 89);
+
+  // The burst of presses is one undo step.
+  await page.keyboard.press("Control+z");
+  await expect.poll(offsetOf).toBe(start);
+
+  // The last door can't be removed — said out loud.
+  await door.focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator("[data-plan-announce]")).toContainText("at least one door");
+
+  // A click on a wall in the plan opens that wall's controls.
+  await page.locator("[data-plan-wall='BACK'] [data-plan-wall-hit]").click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
+  await expect(page.getByRole("heading", { name: "Back wall" })).toBeVisible();
+
+  // Measurements overlay.
+  await page.getByRole("button", { name: "Measurements" }).click();
+  await expect(page.getByRole("button", { name: "Measurements" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Ctrl+K finds a finish, opens its panel and applies it; ? shows the shortcuts", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", { name: "Search the studio" });
+  await expect(search).toBeFocused();
+  await search.fill("granite");
+  await expect(page.getByRole("option", { name: /GRANITE/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveCount(0);
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Floor");
+  await expect(page.getByRole("radio", { name: "GRANITE" })).toBeChecked();
+
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Number keys switch views.
+  await page.keyboard.press("2");
+  await expect(page.getByRole("tab", { name: "Top" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("3");
+  await expect(page.getByRole("tab", { name: "Front" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("first visit: a short tour follows the start screen, never blocks the studio, and does not come back", async ({ page }) => {
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  const tour = page.getByRole("dialog", { name: "This is your cabin" });
+  await expect(tour).toBeVisible();
+  // The studio stays usable underneath.
+  await page.getByRole("button", { name: "Walls", exact: true }).click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("dialog", { name: "Your tools" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+  // The steps checklist ticks what was opened.
+  await expect(page.getByRole("button", { name: "Wall finish — done" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+});
+
+/* ------------------------------------------------------------------ immersive */
+
+/** A signed-in customer, so exports open without the account gate (registered last, so it wins). */
+async function signedIn(page: Page) {
+  await page.route("**/auth/me", (route) =>
+    route.fulfill({ json: { id: "u-1", name: "Mona", email: "mona@example.com", role: "CUSTOMER" } }),
+  );
+}
+
+async function sharedDesign(page: Page) {
+  await page.route("**/cabin/shared/*", (route) =>
+    route.fulfill({
+      json: {
+        name: "Lobby car",
+        elevatorType: "PASSENGER",
+        ratedLoadKg: 630,
+        widthMm: 1100,
+        depthMm: 1400,
+        heightMm: 2300,
+        doorPlacements: frontDoor(800, "CENTER"),
+        copPlacement: null,
+        modelId: null,
+        optionIds: ["STAINLESS_304_BRUSHED", "CARRARA_MARBLE", "STAINLESS_LED_FRAME", "CENTRE_OPENING_STAINLESS"],
+        updatedAt: "2026-09-28T10:00:00.000Z",
+      },
+    }),
+  );
+}
+
+test("walk-in: step inside the cabin, then out with Esc or the button", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  const tools = page.getByRole("group", { name: "Immersive views" });
+  await tools.getByRole("button", { name: "Walk in" }).click();
+  const stepOut = page.getByRole("button", { name: "Step out" });
+  await expect(stepOut).toBeVisible();
+  await expect(page.getByText(/W A S D or the arrow keys to walk/)).toBeVisible();
+  // The view tabs and the entry pill step aside while inside.
+  await expect(page.getByRole("tablist", { name: "Views" })).toBeHidden();
+  await expect(tools).toHaveCount(0);
+
+  // Look around and take a step: nothing breaks.
+  const box = (await page.locator("canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(300);
+  await page.keyboard.up("KeyW");
+
+  await page.keyboard.press("Escape");
+  await expect(stepOut).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "Views" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Walk in" })).toBeVisible();
+
+  await tools.getByRole("button", { name: "Walk in" }).click();
+  await stepOut.click();
+  await expect(stepOut).toHaveCount(0);
+  await expect(page).toHaveURL(/\/studio$/);
+  expect(errors).toEqual([]);
+});
+
+test("photo mode downloads a branded PNG at twice the view's size", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signedIn(page);
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  const view = await page.locator("canvas").evaluate((c) => ({ width: c.clientWidth, height: c.clientHeight }));
+
+  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: /Professional photo/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Professional photo" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "2× screen" }).click();
+  await expect(dialog.getByRole("radio", { name: "2× screen" })).toHaveAttribute("aria-checked", "true");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 120_000 }),
+    dialog.getByRole("button", { name: "Render & download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^montra-cabin-.+-2x\.png$/);
+  const png = await readFile((await download.path())!);
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect(png.readUInt32BE(16)).toBe(view.width * 2);
+  expect(png.readUInt32BE(20)).toBe(view.height * 2);
+  await expect(dialog).toBeHidden();
+});
+
+test("GLB export downloads a real glTF 2 model", async ({ page }) => {
+  await signedIn(page);
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Export" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: /3D file \(GLB\)/ }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^montra-cabin-.+\.glb$/);
+  const glb = await readFile((await download.path())!);
+  expect(glb.subarray(0, 4).toString()).toBe("glTF");
+  expect(glb.readUInt32LE(4)).toBe(2);
+  expect(glb.readUInt32LE(8)).toBe(glb.length);
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  expect(json.meshes.length).toBeGreaterThan(10);
+});
+
+test("AR on a desktop hands over to a phone with a QR code of the ?ar=1 link", async ({ page }) => {
+  await sharedDesign(page);
+  await page.goto("/studio/shared/tok-ar");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "See it in your space" }).click();
+  const dialog = page.getByRole("dialog", { name: "See it in your space" });
+  await expect(dialog.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await expect(dialog.locator("[data-ar-link]")).toHaveAttribute("data-ar-link", /\/studio\/shared\/tok-ar\?ar=1$/);
+  await expect(dialog.getByRole("button", { name: "Copy link" })).toBeVisible();
+
+  // The phone opens that link: AR is offered straight away.
+  await page.goto("/studio/shared/tok-ar?ar=1");
+  await expect(page.getByRole("dialog", { name: "See it in your space" })).toBeVisible();
+});
+
+test("AR from your own design needs a share link, behind the account gate", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "See it in your space" }).click();
+  await page.getByRole("button", { name: "Create a phone link" }).click();
+  await expect(page.getByRole("heading", { name: "Create a free account to share" })).toBeVisible();
+});
+
+/* ------------------------------------------------- design control v2 (Pro depth) */
+
+test("pro v2: panels, mirror shape, ceiling lights, floor border and the landing frame — each one undo step, kept across a reload", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
+  await onboarded(page);
+  await page.goto("/studio?mode=pro");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await page.getByRole("radio", { name: "MIRROR one" }).click();
+
+  // Walls: the back wall in four panels with V-groove joints.
+  await page.getByRole("button", { name: "Walls" }).click();
+  await page.getByRole("radiogroup", { name: "Choose a wall" }).getByRole("radio", { name: /^Back wall/ }).click();
+  await page.getByRole("button", { name: /^Panels & joints/ }).click();
+  await page.getByRole("switch", { name: "Divide into panels" }).click();
+  await expect(page.getByRole("button", { name: /^Panels & joints 3 panels · V-groove/ })).toBeVisible();
+  const count = page.getByLabel("Panels", { exact: true });
+  await count.fill("4");
+  await count.press("Enter");
+  await expect(page.getByRole("button", { name: /^Panels & joints 4 panels · V-groove/ })).toBeVisible();
+
+  // Placement: an arched mirror (offered in Simple too).
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
+  const shape = page.getByRole("radiogroup", { name: "Mirror shape" });
+  await shape.getByRole("radio", { name: "Arch" }).click();
+  await expect(shape.getByRole("radio", { name: "Arch" })).toBeChecked();
+
+  // Ceiling: linear light strips instead of the ceiling's own lights.
+  await page.getByRole("button", { name: "Ceiling" }).click();
+  await page.getByRole("button", { name: /^Light layout/ }).click();
+  await page.getByRole("switch", { name: "Choose the light layout" }).click();
+  await page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "Linear" }).click();
+  await expect(page.getByRole("button", { name: /^Light layout Linear ×2/ })).toBeVisible();
+
+  // Floor: a 150 mm border typed to the millimetre, and a checker pattern.
+  await page.getByRole("button", { name: "Floor", exact: true }).click();
+  await page.getByRole("button", { name: /^Border & pattern/ }).click();
+  const border = page.getByRole("spinbutton", { name: "Border width" });
+  await border.fill("150");
+  await border.press("Enter");
+  await page.getByRole("radiogroup", { name: "Pattern" }).getByRole("radio", { name: "Checker" }).click();
+  await expect(page.getByRole("button", { name: /^Border & pattern 150 mm border · Checker/ })).toBeVisible();
+
+  // Landing: a portal frame; its elevation is drawn in the panel. Undo takes it back, redo returns it.
+  await page.getByRole("button", { name: "Landing", exact: true }).click();
+  const frame = page.getByRole("radiogroup", { name: "Door frame at the landing" });
+  await frame.getByRole("radio", { name: "Portal" }).click();
+  await expect(frame.getByRole("radio", { name: "Portal" })).toBeChecked();
+  await expect(page.locator("[data-landing-drawing] svg")).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(frame.getByRole("radio", { name: "Portal" })).not.toBeChecked();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(frame.getByRole("radio", { name: "Portal" })).toBeChecked();
+
+  await expect(page.getByRole("button", { name: "Order", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+
+  // Everything is kept with the design across a reload.
+  await page.reload();
+  await page.getByRole("button", { name: "Landing", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Door frame at the landing" }).getByRole("radio", { name: "Portal" })).toBeChecked();
+  await page.getByRole("button", { name: "Floor", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Border & pattern 150 mm border · Checker/ })).toBeVisible();
+  await page.getByRole("button", { name: "Walls" }).click();
+  await page.getByRole("radiogroup", { name: "Choose a wall" }).getByRole("radio", { name: /^Back wall/ }).click();
+  await expect(page.getByRole("button", { name: /^Panels & joints 4 panels/ })).toBeVisible();
+
+  // Simple mode keeps the mirror shape and the landing frame, not the Pro groups.
+  await page.getByRole("radio", { name: "Simple", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Panels & joints/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Placement", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Mirror shape" }).getByRole("radio", { name: "Arch" })).toBeChecked();
+  await page.getByRole("button", { name: "Landing", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Door frame at the landing" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Call buttons/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

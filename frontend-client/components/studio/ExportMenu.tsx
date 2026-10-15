@@ -3,7 +3,7 @@
 import { useCallback, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileImage, FileText, Loader2, PenTool, Ruler } from "lucide-react";
+import { Box, Camera, Download, FileImage, FileText, Loader2, PenTool, Ruler } from "lucide-react";
 import type { Cabin3DHandle } from "@/components/cabin/Cabin3DView";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,7 @@ import {
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { trackEvent } from "@/lib/analytics/track";
 import { combinedSheet } from "@/lib/cabin/drawings";
-import { downloadDataUrl, downloadText, exportFilename } from "@/lib/cabin/export/download";
+import { downloadBlob, downloadDataUrl, downloadText, exportFilename } from "@/lib/cabin/export/download";
 import { toDxf } from "@/lib/cabin/export/dxf";
 import {
   buildPrintPayload,
@@ -34,14 +34,19 @@ import { useI18n } from "@/lib/i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { Tip } from "./Tip";
+import { ensureStudio } from "./immersive/ensure3d";
+import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 
-export type ExportKind = "pdf" | "dxf" | "svg" | "png";
+export type ExportKind = "pdf" | "dxf" | "svg" | "png" | "photo" | "glb";
 
 const ITEMS: Array<{ kind: ExportKind; icon: typeof FileText; label: StudioKey; hint: StudioKey }> = [
   { kind: "pdf", icon: FileText, label: "export.pdf", hint: "export.pdfHint" },
   { kind: "dxf", icon: Ruler, label: "export.dxf", hint: "export.dxfHint" },
   { kind: "svg", icon: PenTool, label: "export.svg", hint: "export.svgHint" },
   { kind: "png", icon: FileImage, label: "export.png", hint: "export.pngHint" },
+  // Immersive exports (components/studio/immersive): a 4K render and the 3D model.
+  { kind: "photo", icon: Camera, label: "export.photo", hint: "export.photoHint" },
+  { kind: "glb", icon: Box, label: "export.glb", hint: "export.glbHint" },
 ];
 
 /** Studio notices sit bottom-centre, clear of the top bar's price and Order. */
@@ -157,6 +162,31 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
           return;
         }
 
+        if (kind === "photo") {
+          // Photo mode renders in its own dialog (it tracks the export when the file lands).
+          const ui = useStudioUiStore.getState();
+          if (ui.view !== "3d" && ui.view !== "split") ui.setView("3d");
+          useImmersiveStore.getState().setPhotoOpen(true);
+          return;
+        }
+
+        if (kind === "glb") {
+          const { api, restore } = await ensureStudio();
+          try {
+            if (!api) {
+              toast.error(t("export.no3d"), AT);
+              return;
+            }
+            const { exportCabin } = await import("@/lib/cabin/three/export-3d");
+            const blob = await exportCabin(api.cabin, api.parts, "glb");
+            downloadBlob(exportFilename(name, "glb"), blob);
+            done();
+          } finally {
+            restore();
+          }
+          return;
+        }
+
         if (kind === "png") {
           const [png] = await capture3D(viewRef, [{ width: 1920, height: 1200 }]);
           if (!png) {
@@ -251,7 +281,7 @@ export interface ExportMenuProps {
   compact?: boolean;
 }
 
-/** The top bar's Export button: a menu of the four deliverables. */
+/** The top bar's Export button: a menu of the deliverables (drawings, images, the 3D model). */
 export function ExportMenu({ onExport, busy = null, compact = false }: ExportMenuProps) {
   const t = useStudioText();
   const button = (
@@ -281,7 +311,7 @@ export function ExportMenu({ onExport, busy = null, compact = false }: ExportMen
   );
 }
 
-/** The same four exports as a submenu of the phone's "More" menu. */
+/** The same exports as a submenu of the phone's "More" menu. */
 export function ExportSubMenu({ onExport, busy = null }: Omit<ExportMenuProps, "compact">) {
   const t = useStudioText();
   return (

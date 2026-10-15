@@ -3,6 +3,7 @@ import {
   PRINT_STORAGE_KEY,
   buildPrintPayload,
   checkRows,
+  designRows,
   drawingInputOf,
   isoDate,
   printHref,
@@ -265,3 +266,70 @@ describe("export identity (?e=)", () => {
     expect(readPrintPayload(s)).toBeNull();
   });
 });
+
+describe("design details on the spec sheet", () => {
+  const wallCatalog: CabinCatalog = {
+    groups: [
+      {
+        ...group("g-wall", "WALL_MATERIAL", 0, { renderSlot: "WALL" }),
+        options: [
+          { id: "steel", groupId: "g-wall", code: "STEEL", name: "Steel", nameAr: "ستانلس", sortOrder: 0 },
+          { id: "wood", groupId: "g-wall", code: "WOOD", name: "Walnut", nameAr: "جوز", sortOrder: 1 },
+          { id: "stone", groupId: "g-wall", code: "STONE", name: "Marble", nameAr: "رخام", sortOrder: 2 },
+        ],
+      },
+    ],
+  };
+  const layout = {
+    handrail: { walls: [], heightMm: 900 },
+    mirror: null,
+    featurePanel: null,
+    skirtingMm: 120,
+    walls: {
+      BACK: { optionId: "wood", split: { heightMm: 1000, lowerOptionId: "stone" }, glass: false },
+      LEFT: { optionId: null, split: null, glass: true },
+      RIGHT: { optionId: "wood", split: null, glass: false },
+    },
+    lighting: { temperature: "WARM" as const, brightness: 70, cove: true },
+    cop: { buttons: "ROUND" as const, display: "TFT" as const, braille: true },
+    doorFinishOptionId: "wood",
+    skirtingOptionId: "stone",
+  };
+  const text = (segs: Seg[]) => segs.map((x) => (typeof x === "string" ? x : x.n)).join("");
+
+  it("lists every wall, the lighting, the panel details and the door and skirting finishes", () => {
+    const p = buildPrintPayload(
+      source({ catalog: wallCatalog, selections: { "g-wall": ["steel"] }, layout }),
+      { locale: "en", snapshot: null },
+    );
+    expect(p.finishNames).toMatchObject({ main: "Steel", wood: "Walnut", stone: "Marble" });
+    const rows = designRows(p, studioText("en"));
+    const byLabel = Object.fromEntries(rows.map((r) => [r.label, text(r.value)]));
+    expect(byLabel["Front wall"]).toBe("Steel");
+    expect(byLabel["Back wall"]).toBe("lower band: Marble up to 1000 mm · upper: Walnut");
+    expect(byLabel["Left wall"]).toBe("Panoramic glass");
+    expect(byLabel["Right wall"]).toBe("Walnut");
+    expect(byLabel["Lighting"]).toBe("Warm (3000 K) · 70% · cove light");
+    expect(byLabel["Control panel details"]).toBe("Buttons: Round · Display: TFT colour · Braille");
+    expect(byLabel["Door inside finish"]).toBe("Walnut");
+    expect(byLabel["Skirting finish"]).toBe("Marble · 120 mm");
+  });
+
+  it("names finishes in Arabic for an Arabic export, and keeps numbers apart", () => {
+    const p = buildPrintPayload(
+      source({ catalog: wallCatalog, selections: { "g-wall": ["steel"] }, layout }),
+      { locale: "ar", snapshot: null },
+    );
+    const rows = designRows(p, studioText("ar"));
+    const back = rows.find((r) => r.label === "الحائط الخلفي")!;
+    expect(text(back.value)).toContain("رخام");
+    expect(back.value.some((x) => typeof x !== "string" && x.n === "1000")).toBe(true);
+  });
+
+  it("adds nothing for a layout without design choices (or an older payload)", () => {
+    const p = buildPrintPayload(source({ layout: { ...layout, walls: undefined, lighting: null, cop: null, doorFinishOptionId: null, skirtingOptionId: null } }), { locale: "en", snapshot: null });
+    expect(designRows(p, studioText("en"))).toEqual([]);
+    expect(designRows({ ...p, layout: undefined }, studioText("en"))).toEqual([]);
+  });
+});
+

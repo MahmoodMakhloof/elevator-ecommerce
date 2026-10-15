@@ -10,6 +10,7 @@ import {
   PINNED,
   PINNED_STANDARD,
   DEFAULT_PRICE_BOOK,
+  validStandardDesignBody,
 } from '../helpers/cabin.fixtures';
 import { toNumber } from '../../src/common/money.util';
 
@@ -504,6 +505,222 @@ describe('Cabin manufacturer (e2e)', () => {
       const adminNote = notes.find((n) => n.userId === null)!;
       expect(adminNote.traderId).toBeNull();
       expect(adminNote.link).toBe(`/dashboard/cabin-orders/${order.id}`);
+    });
+  });
+
+  // ---------------- Build spec: the frozen layout, finishes resolved (design control v1) ----------------
+
+  describe('build spec on the factory view', () => {
+    it('saves a design with walls/lighting/cop, orders it, and the factory sees every finish by name', async () => {
+      // The wall-finish group is the one rendered on the walls (renderSlot WALL).
+      await prisma.cabinOptionGroup.update({ where: { id: catalog.groups.wall }, data: { renderSlot: 'WALL' } });
+      const steel = await prisma.cabinOption.create({
+        data: { groupId: catalog.groups.wall, code: 'WALL_STEEL_BUILD_SPEC', name: 'Brushed Steel', nameAr: 'استانلس مطفي', isActive: true },
+      });
+      const oak = catalog.options.wall;
+
+      const layout = {
+        handrail: { walls: ['BACK'], heightMm: 900 },
+        mirror: { wall: 'BACK', offsetMm: 400, widthMm: 600, bottomMm: 1000, heightMm: 900 },
+        featurePanel: null,
+        skirtingMm: 120,
+        walls: {
+          BACK: { optionId: oak, split: { heightMm: 1000, lowerOptionId: steel.id }, glass: false },
+          LEFT: { optionId: null, split: null, glass: true },
+        },
+        lighting: { temperature: 'NEUTRAL', brightness: 75, cove: true },
+        cop: { buttons: 'ROUND', display: 'TFT', braille: true },
+        doorFinishOptionId: steel.id,
+        skirtingOptionId: oak,
+      };
+      const body = { ...validStandardDesignBody(catalog), copPlacement: { wall: 'RIGHT', offsetMm: 100 } };
+
+      // A finish from another group (the floor) is refused when saved.
+      const wrong = await http()
+        .post(`${P}/cabin/designs`)
+        .set(auth(customer))
+        .send({ ...body, layout: { ...layout, doorFinishOptionId: catalog.options.floor } })
+        .expect(400);
+      expect(wrong.body.message).toMatch(/door finish is not a wall finish/);
+
+      const { body: design } = await http().post(`${P}/cabin/designs`).set(auth(customer)).send({ ...body, layout }).expect(201);
+      expect(design.layout).toEqual(layout);
+
+      // Glass where the control panel is cannot be built: refused at order time.
+      await http()
+        .patch(`${P}/cabin/designs/${design.id}`)
+        .set(auth(customer))
+        .send({ layout: { ...layout, walls: { ...layout.walls, RIGHT: { optionId: null, split: null, glass: true } } } })
+        .expect(200);
+      const glassOnCop = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
+      expect(glassOnCop.body.message).toMatch(/right wall cannot be glass — the control panel is on it/);
+      await http().patch(`${P}/cabin/designs/${design.id}`).set(auth(customer)).send({ layout }).expect(200);
+
+      const { body: placed } = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(201);
+      await http().patch(`${P}/admin/cabin/orders/${placed.id}/confirm-deposit`).set(auth(admin)).expect(200);
+      await http()
+        .post(`${P}/admin/cabin/orders/${placed.id}/assign`)
+        .set(auth(admin))
+        .send({ manufacturerId: mfgA.manufacturerId, quotedCost: PINNED_STANDARD.cost })
+        .expect(201);
+
+      // Retiring a finish after the order does not change what the factory builds.
+      await prisma.cabinOption.update({ where: { id: steel.id }, data: { isActive: false } });
+
+      const { body: view } = await http().get(`${P}/cabin/manufacturer/orders/${placed.id}`).set(auth(mfgAActor)).expect(200);
+      const oakRef = { id: oak, name: 'Oak Panel', nameAr: null };
+      const steelRef = { id: steel.id, name: 'Brushed Steel', nameAr: 'استانلس مطفي' };
+      expect(view.design.layout).toEqual({
+        handrail: { walls: ['BACK'], heightMm: 900 },
+        mirror: { wall: 'BACK', offsetMm: 400, widthMm: 600, bottomMm: 1000, heightMm: 900 },
+        featurePanel: null,
+        skirtingMm: 120,
+        skirtingFinish: oakRef,
+        doorFinish: steelRef,
+        walls: {
+          BACK: { finish: oakRef, split: { heightMm: 1000, lowerFinish: steelRef }, glass: false, panels: null, rail: null },
+          LEFT: { finish: null, split: null, glass: true, panels: null, rail: null },
+        },
+        lighting: { temperature: 'NEUTRAL', brightness: 75, cove: true },
+        cop: { buttons: 'ROUND', display: 'TFT', braille: true },
+        // Design control v2: none set on this design.
+        featurePanels: [],
+        mirrors: [{ wall: 'BACK', offsetMm: 400, widthMm: 600, bottomMm: 1000, heightMm: 900 }],
+        mirrorStyle: null,
+        handrailStyle: null,
+        ceiling: null,
+        floor: null,
+        carDoor: null,
+        corners: null,
+        landing: null,
+      });
+      expect(view.design.copPlacement).toEqual({ wall: 'RIGHT', offsetMm: 100, widthMm: 300 });
+
+      // The list carries the same resolved spec; another factory sees nothing.
+      const { body: list } = await http().get(`${P}/cabin/manufacturer/orders`).set(auth(mfgAActor)).expect(200);
+      expect(list.find((o: any) => o.id === placed.id).design.layout.doorFinish).toEqual(steelRef);
+      await http().get(`${P}/cabin/manufacturer/orders/${placed.id}`).set(auth(mfgBActor)).expect(404);
+    });
+  });
+
+  describe('build spec on the factory view — design control v2', () => {
+    it('saves a Pro design (panels, rails, panels list, two mirrors, styles, ceiling, floor, door, corners, landing), orders it, and the factory sees all of it by name', async () => {
+      // Finish groups are found by what they render: the walls (WALL) and the floor (FLOOR).
+      await prisma.cabinOptionGroup.update({ where: { id: catalog.groups.wall }, data: { renderSlot: 'WALL' } });
+      await prisma.cabinOptionGroup.update({ where: { id: catalog.groups.floor }, data: { renderSlot: 'FLOOR' } });
+      const gold = await prisma.cabinOption.create({
+        data: { groupId: catalog.groups.wall, code: 'WALL_GOLD_PVD_V2', name: 'Gold PVD', nameAr: 'ذهبي', isActive: true },
+      });
+      const oak = catalog.options.wall;
+      const stone = catalog.options.floor;
+
+      const layout = {
+        handrail: { walls: ['BACK'], heightMm: 900 },
+        mirror: { wall: 'BACK', offsetMm: 200, widthMm: 500, bottomMm: 1000, heightMm: 900 },
+        featurePanel: null,
+        skirtingMm: 100,
+        walls: {
+          BACK: {
+            optionId: null,
+            split: null,
+            glass: false,
+            panels: { count: 3, widthMm: null, joint: 'STEEL_STRIP', jointOptionId: gold.id },
+            rail: { heightMm: 1000, sizeMm: 80, optionId: gold.id },
+          },
+        },
+        featurePanels: [
+          { wall: 'BACK', offsetMm: 900, widthMm: 400, optionId: oak, led: true, bottomMm: 300, heightMm: 1500, ledEdges: { top: true, bottom: false, sides: true } },
+        ],
+        extraMirrors: [{ wall: 'LEFT', offsetMm: 250, widthMm: 500, bottomMm: 1000, heightMm: 900 }],
+        mirrorStyle: { shape: 'ROUNDED', radiusMm: 100, frame: 'THIN_STEEL', tint: 'GREY' },
+        handrailStyle: { profile: 'OVAL', diameterMm: 40, optionId: gold.id, ends: 'ROUNDED', wrapCorners: false },
+        ceiling: { lights: { layout: 'SPOTS', rows: 2, cols: 3, count: 2, direction: 'ALONG_DEPTH', spotDiameterMm: 80 }, frameOptionId: gold.id, dropMm: 0 },
+        floor: { borderMm: 100, borderOptionId: stone, pattern: 'DIAGONAL', sillOptionId: gold.id },
+        carDoor: { style: 'PATTERN', vision: { widthMm: 150, heightMm: 600, bottomMm: 1000 }, frameOptionId: gold.id },
+        corners: { profile: 'STEEL_ANGLE', optionId: gold.id },
+        landing: { frame: 'WIDE', frameOptionId: gold.id, lop: { style: 'BUTTONS', side: 'RIGHT', heightMm: 1000 }, indicator: 'ARROWS', wallOptionId: oak },
+      };
+      const body = { ...validStandardDesignBody(catalog), copPlacement: { wall: 'RIGHT', offsetMm: 100 } };
+
+      // The floor border is a floor finish: a wall finish there is refused when saved…
+      const wrongGroup = await http()
+        .post(`${P}/cabin/designs`)
+        .set(auth(customer))
+        .send({ ...body, layout: { ...layout, floor: { ...layout.floor, borderOptionId: oak } } })
+        .expect(400);
+      expect(wrongGroup.body.message).toMatch(/floor border finish is not a floor finish/);
+      // …and so is a floor finish on a wall part.
+      const railStone = await http()
+        .post(`${P}/cabin/designs`)
+        .set(auth(customer))
+        .send({ ...body, layout: { ...layout, corners: { profile: 'STEEL_ANGLE', optionId: stone } } })
+        .expect(400);
+      expect(railStone.body.message).toMatch(/corner trim finish is not a wall finish/);
+      // Unknown keys never get in (whitelist + forbidNonWhitelisted).
+      await http()
+        .post(`${P}/cabin/designs`)
+        .set(auth(customer))
+        .send({ ...body, layout: { ...layout, landing: { ...layout.landing, colour: 'red' } } })
+        .expect(400);
+
+      const { body: design } = await http().post(`${P}/cabin/designs`).set(auth(customer)).send({ ...body, layout }).expect(201);
+      expect(design.layout).toEqual(layout);
+
+      // A suspended ceiling that would hit the door heads cannot be built: refused at order time.
+      await http()
+        .patch(`${P}/cabin/designs/${design.id}`)
+        .set(auth(customer))
+        .send({ layout: { ...layout, ceiling: { ...layout.ceiling, dropMm: 100 } } })
+        .expect(200);
+      const dropped = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
+      expect(dropped.body.message).toMatch(/suspended ceiling hits the door heads/);
+      // Neither can a second mirror over the feature panel.
+      await http()
+        .patch(`${P}/cabin/designs/${design.id}`)
+        .set(auth(customer))
+        .send({ layout: { ...layout, extraMirrors: [{ wall: 'BACK', offsetMm: 950, widthMm: 300, bottomMm: 1000, heightMm: 600 }] } })
+        .expect(200);
+      const overPanel = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
+      expect(overPanel.body.message).toMatch(/mirror overlaps the feature panel/);
+      await http().patch(`${P}/cabin/designs/${design.id}`).set(auth(customer)).send({ layout }).expect(200);
+
+      const { body: placed } = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(201);
+      await http().patch(`${P}/admin/cabin/orders/${placed.id}/confirm-deposit`).set(auth(admin)).expect(200);
+      await http()
+        .post(`${P}/admin/cabin/orders/${placed.id}/assign`)
+        .set(auth(admin))
+        .send({ manufacturerId: mfgA.manufacturerId, quotedCost: PINNED_STANDARD.cost })
+        .expect(201);
+
+      const { body: view } = await http().get(`${P}/cabin/manufacturer/orders/${placed.id}`).set(auth(mfgAActor)).expect(200);
+      const goldRef = { id: gold.id, name: 'Gold PVD', nameAr: 'ذهبي' };
+      const oakRef = { id: oak, name: 'Oak Panel', nameAr: null };
+      const l = view.design.layout;
+      expect(l.walls.BACK).toEqual({
+        finish: null,
+        split: null,
+        glass: false,
+        panels: { count: 3, widthMm: null, joint: 'STEEL_STRIP', jointFinish: goldRef },
+        rail: { heightMm: 1000, sizeMm: 80, finish: goldRef },
+      });
+      expect(l.featurePanels).toEqual([
+        { wall: 'BACK', offsetMm: 900, widthMm: 400, bottomMm: 300, heightMm: 1500, led: true, ledEdges: { top: true, bottom: false, sides: true }, finish: oakRef },
+      ]);
+      expect(l.featurePanel).toEqual({ wall: 'BACK', offsetMm: 900, widthMm: 400, led: true, finish: oakRef });
+      expect(l.mirrors).toEqual([layout.mirror, layout.extraMirrors[0]]);
+      expect(l.mirrorStyle).toEqual(layout.mirrorStyle);
+      expect(l.handrailStyle).toEqual({ profile: 'OVAL', diameterMm: 40, finish: goldRef, ends: 'ROUNDED', wrapCorners: false });
+      expect(l.ceiling).toEqual({ lights: layout.ceiling.lights, frameFinish: goldRef, dropMm: 0 });
+      expect(l.floor).toEqual({ borderMm: 100, borderFinish: expect.objectContaining({ id: stone }), pattern: 'DIAGONAL', sillFinish: goldRef });
+      expect(l.floor.borderFinish.name).toEqual(expect.any(String));
+      expect(l.carDoor).toEqual({ style: 'PATTERN', vision: { widthMm: 150, heightMm: 600, bottomMm: 1000 }, frameFinish: goldRef });
+      expect(l.corners).toEqual({ profile: 'STEEL_ANGLE', finish: goldRef });
+      expect(l.landing).toEqual({ frame: 'WIDE', frameFinish: goldRef, lop: { style: 'BUTTONS', side: 'RIGHT', heightMm: 1000 }, indicator: 'ARROWS', wallFinish: oakRef });
+
+      // The list carries the same spec; another factory sees nothing.
+      const { body: list } = await http().get(`${P}/cabin/manufacturer/orders`).set(auth(mfgAActor)).expect(200);
+      expect(list.find((o: any) => o.id === placed.id).design.layout.landing.frameFinish).toEqual(goldRef);
+      await http().get(`${P}/cabin/manufacturer/orders/${placed.id}`).set(auth(mfgBActor)).expect(404);
     });
   });
 

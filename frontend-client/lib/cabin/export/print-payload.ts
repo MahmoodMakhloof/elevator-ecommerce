@@ -13,13 +13,15 @@
  * Customers never see manufacturers: the payload carries the quote's total and
  * currency only — never its lines — and no price at all for a shared preview.
  */
-import type { CabinLayout } from "../layout";
+import { LIGHT_KELVIN, WALLS_ORDER, wallTreatment, type CabinLayout } from "../layout";
+import { groupForSlot } from "../slots";
 import { evaluateDesign, type CheckLevel, type EngineeringSummary } from "../engineering";
 import { finishGroupName } from "../finish-labels";
 import { COP_WIDTH_MM, type CopPlacement, type DoorOpening, type WallId } from "../geometry";
 import { doorOpeningLabel, type StudioKey } from "../studio-i18n";
 import type { CabinCatalog, CabinQuote, ElevatorType, ElevatorTypeProfile } from "../types";
 import type { DrawingInput } from "../drawings";
+import { proDesignRows, proOptionIds } from "./pro-rows";
 
 export const PRINT_STORAGE_KEY = "montra-studio-print";
 
@@ -70,6 +72,12 @@ export interface PrintPayload {
   interior?: string | null;
   /** Fixtures as drawn (handrails, mirror, feature panel, skirting); absent on older payloads. */
   layout?: CabinLayout | null;
+  /**
+   * Names (export locale) of the wall-finish options the layout refers to —
+   * per-wall, lower band, door and skirting finishes — plus the main wall
+   * finish under `main`. Absent on older payloads.
+   */
+  finishNames?: Record<string, string>;
 }
 
 /** What `buildPrintPayload` reads — the studio store's relevant slice. */
@@ -133,6 +141,33 @@ export function buildPrintPayload(
 
   const showPrice = !src.sharedPreview && !src.quoteStale && !!src.quote;
 
+  // The layout names wall-finish options by id: carry their names for the sheet.
+  const finishNames: Record<string, string> = {};
+  const wallGroup = groupForSlot(src.catalog, "WALL");
+  const nameOf = (id: string | null | undefined) => {
+    const o = id ? wallGroup?.options.find((x) => x.id === id) : undefined;
+    if (o) finishNames[o.id] = pick(locale, o.name, o.nameAr);
+  };
+  const l = src.layout;
+  if (l) {
+    for (const w of WALLS_ORDER) {
+      const tr = l.walls?.[w];
+      nameOf(tr?.optionId);
+      nameOf(tr?.split?.lowerOptionId);
+    }
+    nameOf(l.doorFinishOptionId);
+    nameOf(l.skirtingOptionId);
+    // v2: finishes from any group (the floor border is a floor finish).
+    const all = (src.catalog?.groups ?? []).flatMap((g) => g.options);
+    for (const id of proOptionIds(l)) {
+      const o = all.find((x) => x.id === id);
+      if (o) finishNames[o.id] = pick(locale, o.name, o.nameAr);
+    }
+  }
+  const mainId = wallGroup && src.selections[wallGroup.id]?.[0];
+  const main = mainId ? wallGroup?.options.find((o) => o.id === mainId) : undefined;
+  if (main) finishNames.main = pick(locale, main.name, main.nameAr);
+
   return {
     v: 1,
     locale,
@@ -153,6 +188,7 @@ export function buildPrintPayload(
     snapshot: opts.snapshot,
     interior: opts.interior ?? null,
     layout: src.layout ?? null,
+    finishNames,
   };
 }
 
@@ -297,4 +333,65 @@ export function optionRows(p: PrintPayload): Array<{ group: string; option: stri
 /** Engineering checks in the sheet's language. */
 export function checkRows(p: PrintPayload): Array<{ level: CheckLevel; text: string }> {
   return p.engineering.checks.map((c) => ({ level: c.level, text: c.message[p.locale] }));
+}
+
+/**
+ * The design-control rows (design control v1): each wall's finish (two-tone
+ * bands, or glass) when any wall has its own treatment, the lighting mood,
+ * the control panel's details and the door and skirting finishes. Empty for a
+ * layout that sets none of them.
+ */
+export function designRows(p: PrintPayload, t: T): SpecRow[] {
+  const l = p.layout;
+  if (!l) return [];
+  const names = p.finishNames ?? {};
+  const main = names.main ?? t("sheet.mainFinish");
+  const nameOf = (id: string | null | undefined) => (id ? (names[id] ?? id) : main);
+  const rows: SpecRow[] = [];
+
+  if (l.walls && Object.keys(l.walls).length) {
+    for (const w of WALLS_ORDER) {
+      const tr = wallTreatment(l, w);
+      const label = t(`walls.name.${w}` as StudioKey);
+      if (tr.glass) rows.push({ label, value: [t("sheet.glass")] });
+      else if (tr.split)
+        rows.push({
+          label,
+          value: [
+            `${t("sheet.lower")}: ${nameOf(tr.split.lowerOptionId)} ${t("sheet.upTo")} `,
+            { n: mm(tr.split.heightMm) },
+            ` ${t("unit.mm")} · ${t("sheet.upper")}: ${nameOf(tr.optionId)}`,
+          ],
+        });
+      else rows.push({ label, value: [nameOf(tr.optionId)] });
+    }
+  }
+  if (l.lighting) {
+    rows.push({
+      label: t("sheet.lighting"),
+      value: [
+        `${t(`light.${l.lighting.temperature}` as StudioKey)} (`,
+        { n: `${LIGHT_KELVIN[l.lighting.temperature]} K` },
+        ") · ",
+        { n: `${l.lighting.brightness}%` },
+        ...(l.lighting.cove ? [` · ${t("sheet.cove")}`] : []),
+      ],
+    });
+  }
+  if (l.cop) {
+    rows.push({
+      label: t("sheet.copDetails"),
+      value: [
+        `${t("copd.buttons")}: ${t(`copd.${l.cop.buttons}` as StudioKey)} · ${t("copd.display")}: ${t(`copd.${l.cop.display}` as StudioKey)}${l.cop.braille ? ` · ${t("sheet.braille")}` : ""}`,
+      ],
+    });
+  }
+  if (l.doorFinishOptionId) rows.push({ label: t("sheet.doorFinish"), value: [nameOf(l.doorFinishOptionId)] });
+  if (l.skirtingOptionId)
+    rows.push({
+      label: t("sheet.skirtingFinish"),
+      value: [`${nameOf(l.skirtingOptionId)} · `, { n: mm(l.skirtingMm) }, ` ${t("unit.mm")}`],
+    });
+  rows.push(...proDesignRows(l, p.dimensions, names, t));
+  return rows;
 }
