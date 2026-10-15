@@ -67,7 +67,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);fon
   <div class="layer full" id="s3">
     <img id="s3img" alt="">
     <div class="scrim top"></div><div class="scrim bottom"></div>
-    <div class="headline" id="s3t" style="top:250px;font-size:80px"></div>
+    <div class="headline" id="s3t" style="top:190px;font-size:78px;line-height:1.5"></div>
     <div id="s3chips" data-mode="cycle" style="position:absolute;left:70px;right:110px;top:1360px;height:90px"></div>
   </div>
 
@@ -248,7 +248,7 @@ window.renderAt = async function (t) {
   if (show('s3', t, 12, 22.05)) {
     frame('s3img', 'themes', t - 12);
     $('s3img').style.transform = `scale(${lerp(1.12, 1.02, easeOut(seg(t, 12, 13))) * beatPulse(t, 13, 22, 0.004)})`;
-    words('s3t', [['ستايل'], ['فندقي؟'], ['مودرن؟'], ['خشب؟'], ['\n'], ['بضغطة', 1], ['واحدة', 1]], t, 12.3, 0.2);
+    words('s3t', [['ستايل'], ['فندقي؟'], ['\n'], ['مودرن؟'], ['خشب؟'], ['\n'], ['بضغطة', 1], ['واحدة', 1]], t, 12.3, 0.2);
     chips('s3chips', ['فندقي فاخر', 'مودرن أبيض', 'صناعي أسود', 'كلاسيك خشب'], t, 14, 2);
   }
   // S4 22-32: every wall

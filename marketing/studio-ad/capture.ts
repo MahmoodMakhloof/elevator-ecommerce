@@ -358,7 +358,7 @@ async function main() {
         [5.8, () => o.pause(async () => { await sel.getByRole("radio", { name: /^Left wall/ }).evaluate((e: HTMLElement) => e.click()); await page.getByRole("switch", { name: "Panoramic glass" }).evaluate((e: HTMLElement) => e.click()); })],
         [7.8, () => o.pause(async () => { await sel.getByRole("radio", { name: /^Right wall/ }).evaluate((e: HTMLElement) => e.click()); await pickFinish(4); })],
       ]);
-    });
+    }, { query: "?mode=pro", mode: "pro" }); // panoramic glass is a Pro control
 
   if (want("lighting"))
     await cinema(browser, "lighting", 6, async (page, o) => {
@@ -506,10 +506,16 @@ async function main() {
       [6.0, () => page.keyboard.press("Escape")],
       [6.1, () => cur.toward(btn("اطلب"))],
       [6.8, () => cur.click()],
-      [7.6, () => cur.move({ x: 720, y: 520 })],
+      [7.6, () => cur.move({ x: 760, y: 560 })],
     ]);
     await record(page, "export", 10, undefined, async (t) => {
       await tick(t);
+      // The review page: ease down to the factory's price.
+      if (t >= 7.9) {
+        const k = Math.min(1, (t - 7.9) / 1.6);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        await page.evaluate((y) => window.scrollTo(0, y), e * 560);
+      }
       await cur.step();
     });
     await ctx.close();
