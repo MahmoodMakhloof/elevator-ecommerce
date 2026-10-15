@@ -1,4 +1,4 @@
-import { toManufacturerOrderView } from './cabin-manufacturer-view';
+import { layoutOptionIdsOf, toManufacturerOrderView } from './cabin-manufacturer-view';
 
 describe('toManufacturerOrderView money', () => {
   const order = (overrides: Record<string, any>) =>
@@ -125,5 +125,128 @@ describe('toManufacturerOrderView lift spec', () => {
     expect(view.design.doorPlacements[0]).toEqual({
       wall: 'FRONT', offsetMm: 0, widthMm: 800, heightMm: null, opening: null,
     });
+  });
+});
+
+describe('toManufacturerOrderView build spec (frozen layout)', () => {
+  const base = {
+    id: 'o1',
+    orderNumber: 'CAB-1',
+    status: 'PENDING',
+    total: 10000,
+    depositAmount: 0,
+    depositStatus: 'NOT_REQUIRED',
+    depositPercent: 0,
+    notes: 'Gate code 1234',
+    shippingAddress: { city: 'Cairo', governorate: 'Cairo', street: '1 Nile St', phone: '0100' },
+    user: { name: 'Mona', phone: '0100' },
+  };
+  const frozen = {
+    handrail: { walls: ['BACK', 'RIGHT'], heightMm: 900 },
+    mirror: { wall: 'BACK', offsetMm: 200, widthMm: 700, bottomMm: 960, heightMm: 1000 },
+    featurePanel: { wall: 'LEFT', offsetMm: 300, widthMm: 600, optionId: 'fp', led: true },
+    skirtingMm: 120,
+    walls: {
+      BACK: { optionId: 'oak', split: { heightMm: 1000, lowerOptionId: 'steel' }, glass: false },
+      RIGHT: { optionId: null, split: null, glass: true },
+      ROOF: { optionId: 'oak' }, // never a wall: dropped
+    },
+    lighting: { temperature: 'WARM', brightness: 70, cove: true },
+    cop: { buttons: 'SQUARE', display: 'TFT', braille: true },
+    doorFinishOptionId: 'steel',
+    skirtingOptionId: 'gone',
+    secret: 'not part of the spec',
+  };
+  const names = new Map([
+    ['fp', { name: 'Walnut', nameAr: 'جوز' }],
+    ['oak', { name: 'Oak', nameAr: 'بلوط' }],
+    ['steel', { name: 'Brushed steel', nameAr: 'استانلس مطفي' }],
+  ]);
+  const ref = (id: string, name: string | null, nameAr: string | null) => ({ id, name, nameAr });
+
+  it('returns the frozen layout with every option id resolved', () => {
+    const view = toManufacturerOrderView(
+      { ...base, configSnapshot: { layout: frozen }, cabinDesign: { layout: null } } as any,
+      { yourPrice: 9000, revealCustomer: true, optionNames: names },
+    );
+    expect(view.design.layout).toEqual({
+      handrail: { walls: ['BACK', 'RIGHT'], heightMm: 900 },
+      mirror: { wall: 'BACK', offsetMm: 200, widthMm: 700, bottomMm: 960, heightMm: 1000 },
+      featurePanel: { wall: 'LEFT', offsetMm: 300, widthMm: 600, led: true, finish: ref('fp', 'Walnut', 'جوز') },
+      skirtingMm: 120,
+      // A deleted option keeps its id; the factory can still ask about it.
+      skirtingFinish: ref('gone', null, null),
+      doorFinish: ref('steel', 'Brushed steel', 'استانلس مطفي'),
+      walls: {
+        BACK: {
+          finish: ref('oak', 'Oak', 'بلوط'),
+          split: { heightMm: 1000, lowerFinish: ref('steel', 'Brushed steel', 'استانلس مطفي') },
+          glass: false,
+        },
+        RIGHT: { finish: null, split: null, glass: true },
+      },
+      lighting: { temperature: 'WARM', brightness: 70, cove: true },
+      cop: { buttons: 'SQUARE', display: 'TFT', braille: true },
+    });
+  });
+
+  it('reads an older layout without the new fields as main finishes and no lighting/panel details', () => {
+    const view = toManufacturerOrderView(
+      {
+        ...base,
+        configSnapshot: { layout: { handrail: { walls: [], heightMm: 900 }, mirror: null, featurePanel: null, skirtingMm: 100 } },
+        cabinDesign: null,
+      } as any,
+      { yourPrice: 9000, revealCustomer: true },
+    );
+    expect(view.design.layout).toEqual({
+      handrail: { walls: [], heightMm: 900 },
+      mirror: null,
+      featurePanel: null,
+      skirtingMm: 100,
+      skirtingFinish: null,
+      doorFinish: null,
+      walls: {},
+      lighting: null,
+      cop: null,
+    });
+  });
+
+  it("is null for Montra's recommended placement, and the snapshot wins over the design row", () => {
+    const frozenNull = toManufacturerOrderView(
+      { ...base, configSnapshot: { layout: null }, cabinDesign: { layout: frozen } } as any,
+      { yourPrice: 9000, revealCustomer: true },
+    );
+    expect(frozenNull.design.layout).toBeNull();
+    // Placed before the layout was frozen: the (non-draft, so unchanged) design row.
+    const legacy = toManufacturerOrderView(
+      { ...base, configSnapshot: {}, cabinDesign: { layout: frozen } } as any,
+      { yourPrice: 9000, revealCustomer: true, optionNames: names },
+    );
+    expect(legacy.design.layout?.walls.BACK?.finish).toEqual(ref('oak', 'Oak', 'بلوط'));
+  });
+
+  it('shows the build spec on an offer but still hides who the customer is', () => {
+    const view = toManufacturerOrderView(
+      { ...base, configSnapshot: { layout: frozen, name: "Dad's villa" }, cabinDesign: null } as any,
+      { yourPrice: 9000, revealCustomer: false, optionNames: names },
+    );
+    expect(view.design.layout?.lighting).toEqual({ temperature: 'WARM', brightness: 70, cove: true });
+    expect(view.customer).toBeNull();
+    expect(view.notes).toBeNull();
+    expect(view.shippingAddress).toBeNull();
+    expect(view.design.name).toBeNull();
+    expect(view.deliveryArea).toEqual({ city: 'Cairo', governorate: 'Cairo' });
+    expect(JSON.stringify(view)).not.toContain('not part of the spec');
+  });
+
+  it('collects the option ids of many orders for one lookup', () => {
+    expect(
+      layoutOptionIdsOf([
+        { configSnapshot: { layout: frozen } },
+        { configSnapshot: {}, cabinDesign: { layout: { featurePanel: { optionId: 'fp' }, doorFinishOptionId: 'x' } } },
+        { configSnapshot: { layout: null } },
+      ]),
+    ).toEqual(['fp', 'oak', 'steel', 'gone', 'x']);
   });
 });

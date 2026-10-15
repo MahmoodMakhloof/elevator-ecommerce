@@ -78,6 +78,54 @@ export interface CabinDesignLine {
   optionNameAr: string | null;
 }
 
+/** A catalog option resolved by the backend; name is null if it was since deleted. */
+export interface CabinOptionRef {
+  id: string;
+  name: string | null;
+  nameAr: string | null;
+}
+
+export type CabinWallId = "FRONT" | "BACK" | "LEFT" | "RIGHT";
+
+export interface CabinWallTreatment {
+  /** null = the design's main wall finish. Ignored when glass. */
+  finish: CabinOptionRef | null;
+  /** Two-tone wall: the lower band runs from the floor up to heightMm. */
+  split: { heightMm: number; lowerFinish: CabinOptionRef | null } | null;
+  /** Panoramic glass wall. */
+  glass: boolean;
+}
+
+export type CabinLightTemperature = "WARM" | "NEUTRAL" | "COOL";
+export type CabinCopButtons = "ROUND" | "SQUARE";
+export type CabinCopDisplay = "DOT_MATRIX" | "LCD" | "TFT";
+
+/**
+ * The build spec: fixtures and finishes as frozen on the order, every option id
+ * resolved. null on the design = Montra's recommended placement.
+ */
+export interface CabinBuildLayout {
+  handrail: { walls: string[]; heightMm: number | null } | null;
+  mirror: { wall: string; offsetMm: number; widthMm: number; bottomMm: number; heightMm: number } | null;
+  featurePanel: {
+    wall: string;
+    offsetMm: number;
+    widthMm: number;
+    led: boolean;
+    /** null = a contrast of the walls. */
+    finish: CabinOptionRef | null;
+  } | null;
+  skirtingMm: number | null;
+  /** null = the main wall finish. */
+  skirtingFinish: CabinOptionRef | null;
+  /** Inside face of the car door(s); null = the main wall finish. */
+  doorFinish: CabinOptionRef | null;
+  /** Only the walls the customer treated; a missing wall is the main wall finish. */
+  walls: Partial<Record<CabinWallId, CabinWallTreatment>>;
+  lighting: { temperature: CabinLightTemperature | string; brightness: number; cove: boolean } | null;
+  cop: { buttons: CabinCopButtons | string; display: CabinCopDisplay | string; braille: boolean } | null;
+}
+
 export interface CabinOrderDesign {
   model: { name: string; nameAr: string | null } | null;
   /** PASSENGER | BED | FREIGHT | HOME — older orders read as PASSENGER. */
@@ -92,6 +140,8 @@ export interface CabinOrderDesign {
   /** Where to cut the control panel opening; null on orders placed before it existed. */
   copPlacement?: CabinDoorPlacement | null;
   lines: CabinDesignLine[];
+  /** Build spec; null = Montra's recommended placement. Absent from older backends. */
+  layout?: CabinBuildLayout | null;
   estimatedLeadTimeDays: number | null;
 }
 

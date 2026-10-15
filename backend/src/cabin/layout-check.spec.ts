@@ -63,3 +63,46 @@ describe('layoutProblem', () => {
     expect(layoutProblem(at(679), side)).toMatch(/covers a door/);
   });
 });
+
+describe('layoutProblem — per-wall treatment', () => {
+  const plain: LayoutInput = { handrail: { walls: [], heightMm: 900 }, mirror: null, featurePanel: null };
+
+  it('accepts a glass wall with no door, panel or fixture on it, and a handrail on its frame', () => {
+    const glass = { ...plain, handrail: { walls: ['BACK'], heightMm: 900 }, walls: { BACK: { glass: true } } };
+    expect(layoutProblem(glass, design({ copPlacement: { wall: 'FRONT', offsetMm: 0 } }))).toBeNull();
+  });
+
+  it('refuses a glass wall that has a door or the control panel', () => {
+    expect(layoutProblem({ ...plain, walls: { FRONT: { glass: true } } }, design())).toMatch(
+      /front wall cannot be glass — it has a door/,
+    );
+    expect(
+      layoutProblem({ ...plain, walls: { RIGHT: { glass: true } } }, design({ copPlacement: { wall: 'RIGHT', offsetMm: 100 } })),
+    ).toMatch(/right wall cannot be glass — the control panel is on it/);
+  });
+
+  it('refuses a mirror or a feature panel on a glass wall', () => {
+    expect(layoutProblem({ ...good, walls: { BACK: { glass: true } } }, design())).toMatch(
+      /mirror cannot go on the glass back wall/,
+    );
+    expect(layoutProblem({ ...good, walls: { LEFT: { glass: true } } }, design())).toMatch(
+      /feature panel cannot go on the glass left wall/,
+    );
+  });
+
+  it('keeps a two-tone line 300 mm clear of the floor and the ceiling', () => {
+    const split = (heightMm: number) => ({ ...plain, walls: { BACK: { optionId: null, split: { heightMm, lowerOptionId: null }, glass: false } } });
+    // 2300 mm car: 300..2000 is fine.
+    expect(layoutProblem(split(300), design())).toBeNull();
+    expect(layoutProblem(split(2000), design())).toBeNull();
+    expect(layoutProblem(split(299), design())).toMatch(/two-tone line on the back wall must be between 300 and 2000 mm/);
+    expect(layoutProblem(split(2001), design())).toMatch(/between 300 and 2000/);
+  });
+
+  it('ignores the split of a glass wall, and walls left to the main finish', () => {
+    const glassSplit = { ...plain, walls: { BACK: { glass: true, split: { heightMm: 50, lowerOptionId: null } }, LEFT: null } };
+    expect(layoutProblem(glassSplit, design())).toBeNull();
+    expect(layoutProblem({ ...good, walls: {} }, design())).toBeNull();
+    expect(layoutProblem({ ...good, walls: null }, design())).toBeNull();
+  });
+});

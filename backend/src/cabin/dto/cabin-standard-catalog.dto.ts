@@ -209,6 +209,8 @@ export class CabinDoorPlacementDto {
 
 
 const LAYOUT_WALLS = ['FRONT', 'BACK', 'LEFT', 'RIGHT'];
+/** A split band keeps at least this much wall above and below the line. */
+const LAYOUT_SPLIT_MIN_MM = 300;
 
 export class CabinHandrailLayoutDto {
   @ApiProperty({ enum: LAYOUT_WALLS, isArray: true })
@@ -256,6 +258,121 @@ export class CabinFeaturePanelLayoutDto {
   led: boolean;
 }
 
+/** A two-tone wall: a lower band in its own finish, up to `heightMm` from the floor. */
+export class CabinWallSplitLayoutDto {
+  @ApiProperty({
+    description:
+      'Top of the lower band from the floor (mm). Must also leave 300 mm below the ceiling — checked at order time.',
+  })
+  @Transform(roundMm)
+  @IsNumber()
+  @Min(LAYOUT_SPLIT_MIN_MM)
+  @Max(3500 - LAYOUT_SPLIT_MIN_MM)
+  heightMm: number;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Wall finish of the lower band; null = the main wall finish' })
+  @IsOptional()
+  @IsUUID()
+  lowerOptionId?: string | null;
+}
+
+/** How one wall is finished. A missing wall = the design's main wall finish, no split. */
+export class CabinWallTreatmentDto {
+  @ApiPropertyOptional({ nullable: true, description: "This wall's finish; null = the main wall finish" })
+  @IsOptional()
+  @IsUUID()
+  optionId?: string | null;
+
+  @ApiPropertyOptional({ type: CabinWallSplitLayoutDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinWallSplitLayoutDto)
+  split?: CabinWallSplitLayoutDto | null;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Panoramic glass wall: only on a wall with no door and no control panel',
+  })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  glass?: boolean;
+}
+
+/**
+ * Per-wall treatment keyed by wall. A typed class (rather than a free record)
+ * so the global `forbidNonWhitelisted` pipe rejects any key that is not a wall.
+ */
+export class CabinWallsLayoutDto {
+  @ApiPropertyOptional({ type: CabinWallTreatmentDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinWallTreatmentDto)
+  FRONT?: CabinWallTreatmentDto | null;
+
+  @ApiPropertyOptional({ type: CabinWallTreatmentDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinWallTreatmentDto)
+  BACK?: CabinWallTreatmentDto | null;
+
+  @ApiPropertyOptional({ type: CabinWallTreatmentDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinWallTreatmentDto)
+  LEFT?: CabinWallTreatmentDto | null;
+
+  @ApiPropertyOptional({ type: CabinWallTreatmentDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinWallTreatmentDto)
+  RIGHT?: CabinWallTreatmentDto | null;
+}
+
+export const LIGHTING_TEMPERATURES = ['WARM', 'NEUTRAL', 'COOL'] as const;
+export const COP_BUTTON_STYLES = ['ROUND', 'SQUARE'] as const;
+export const COP_DISPLAYS = ['DOT_MATRIX', 'LCD', 'TFT'] as const;
+
+/** Lighting mood; the factory reads it as the LED spec. */
+export class CabinLightingLayoutDto {
+  @ApiProperty({ enum: LIGHTING_TEMPERATURES, description: 'WARM 3000K / NEUTRAL 4000K / COOL 6000K' })
+  @IsIn(LIGHTING_TEMPERATURES as unknown as string[])
+  temperature: (typeof LIGHTING_TEMPERATURES)[number];
+
+  @ApiProperty({ minimum: 30, maximum: 100, description: 'Brightness (%)' })
+  @Transform(roundMm)
+  @IsNumber()
+  @Min(30)
+  @Max(100)
+  brightness: number;
+
+  @ApiProperty({ description: 'Hidden LED strip around the ceiling edge' })
+  @ToBoolean()
+  @IsBoolean()
+  cove: boolean;
+}
+
+/** Control-panel details; where it sits stays in copPlacement. */
+export class CabinCopDetailsLayoutDto {
+  @ApiProperty({ enum: COP_BUTTON_STYLES })
+  @IsIn(COP_BUTTON_STYLES as unknown as string[])
+  buttons: (typeof COP_BUTTON_STYLES)[number];
+
+  @ApiProperty({ enum: COP_DISPLAYS })
+  @IsIn(COP_DISPLAYS as unknown as string[])
+  display: (typeof COP_DISPLAYS)[number];
+
+  @ApiProperty()
+  @ToBoolean()
+  @IsBoolean()
+  braille: boolean;
+}
+
 /**
  * Where the cabin's fixtures go: handrails, mirror, a feature panel and the
  * skirting. Omitted = Montra's recommended placement for the car. The studio
@@ -281,6 +398,37 @@ export class CabinLayoutDto {
   featurePanel?: CabinFeaturePanelLayoutDto | null;
 
   @ApiProperty() @Transform(roundMm) @IsNumber() @Min(0) @Max(250) skirtingMm: number;
+
+  @ApiPropertyOptional({ type: CabinWallsLayoutDto, nullable: true, description: 'Per-wall finish, split and glass' })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinWallsLayoutDto)
+  walls?: CabinWallsLayoutDto | null;
+
+  @ApiPropertyOptional({ type: CabinLightingLayoutDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinLightingLayoutDto)
+  lighting?: CabinLightingLayoutDto | null;
+
+  @ApiPropertyOptional({ type: CabinCopDetailsLayoutDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CabinCopDetailsLayoutDto)
+  cop?: CabinCopDetailsLayoutDto | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Inside face of the car door(s); a wall finish' })
+  @IsOptional()
+  @IsUUID()
+  doorFinishOptionId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Kick plate finish; a wall finish' })
+  @IsOptional()
+  @IsUUID()
+  skirtingOptionId?: string | null;
 }
 
 /**

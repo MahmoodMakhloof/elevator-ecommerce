@@ -10,6 +10,7 @@ import {
   PINNED,
   PINNED_STANDARD,
   DEFAULT_PRICE_BOOK,
+  validStandardDesignBody,
 } from '../helpers/cabin.fixtures';
 import { toNumber } from '../../src/common/money.util';
 
@@ -504,6 +505,91 @@ describe('Cabin manufacturer (e2e)', () => {
       const adminNote = notes.find((n) => n.userId === null)!;
       expect(adminNote.traderId).toBeNull();
       expect(adminNote.link).toBe(`/dashboard/cabin-orders/${order.id}`);
+    });
+  });
+
+  // ---------------- Build spec: the frozen layout, finishes resolved (design control v1) ----------------
+
+  describe('build spec on the factory view', () => {
+    it('saves a design with walls/lighting/cop, orders it, and the factory sees every finish by name', async () => {
+      // The wall-finish group is the one rendered on the walls (renderSlot WALL).
+      await prisma.cabinOptionGroup.update({ where: { id: catalog.groups.wall }, data: { renderSlot: 'WALL' } });
+      const steel = await prisma.cabinOption.create({
+        data: { groupId: catalog.groups.wall, code: 'WALL_STEEL_BUILD_SPEC', name: 'Brushed Steel', nameAr: 'استانلس مطفي', isActive: true },
+      });
+      const oak = catalog.options.wall;
+
+      const layout = {
+        handrail: { walls: ['BACK'], heightMm: 900 },
+        mirror: { wall: 'BACK', offsetMm: 400, widthMm: 600, bottomMm: 1000, heightMm: 900 },
+        featurePanel: null,
+        skirtingMm: 120,
+        walls: {
+          BACK: { optionId: oak, split: { heightMm: 1000, lowerOptionId: steel.id }, glass: false },
+          LEFT: { optionId: null, split: null, glass: true },
+        },
+        lighting: { temperature: 'NEUTRAL', brightness: 75, cove: true },
+        cop: { buttons: 'ROUND', display: 'TFT', braille: true },
+        doorFinishOptionId: steel.id,
+        skirtingOptionId: oak,
+      };
+      const body = { ...validStandardDesignBody(catalog), copPlacement: { wall: 'RIGHT', offsetMm: 100 } };
+
+      // A finish from another group (the floor) is refused when saved.
+      const wrong = await http()
+        .post(`${P}/cabin/designs`)
+        .set(auth(customer))
+        .send({ ...body, layout: { ...layout, doorFinishOptionId: catalog.options.floor } })
+        .expect(400);
+      expect(wrong.body.message).toMatch(/door finish is not a wall finish/);
+
+      const { body: design } = await http().post(`${P}/cabin/designs`).set(auth(customer)).send({ ...body, layout }).expect(201);
+      expect(design.layout).toEqual(layout);
+
+      // Glass where the control panel is cannot be built: refused at order time.
+      await http()
+        .patch(`${P}/cabin/designs/${design.id}`)
+        .set(auth(customer))
+        .send({ layout: { ...layout, walls: { ...layout.walls, RIGHT: { optionId: null, split: null, glass: true } } } })
+        .expect(200);
+      const glassOnCop = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(422);
+      expect(glassOnCop.body.message).toMatch(/right wall cannot be glass — the control panel is on it/);
+      await http().patch(`${P}/cabin/designs/${design.id}`).set(auth(customer)).send({ layout }).expect(200);
+
+      const { body: placed } = await http().post(`${P}/cabin/designs/${design.id}/submit`).set(auth(customer)).send({}).expect(201);
+      await http().patch(`${P}/admin/cabin/orders/${placed.id}/confirm-deposit`).set(auth(admin)).expect(200);
+      await http()
+        .post(`${P}/admin/cabin/orders/${placed.id}/assign`)
+        .set(auth(admin))
+        .send({ manufacturerId: mfgA.manufacturerId, quotedCost: PINNED_STANDARD.cost })
+        .expect(201);
+
+      // Retiring a finish after the order does not change what the factory builds.
+      await prisma.cabinOption.update({ where: { id: steel.id }, data: { isActive: false } });
+
+      const { body: view } = await http().get(`${P}/cabin/manufacturer/orders/${placed.id}`).set(auth(mfgAActor)).expect(200);
+      const oakRef = { id: oak, name: 'Oak Panel', nameAr: null };
+      const steelRef = { id: steel.id, name: 'Brushed Steel', nameAr: 'استانلس مطفي' };
+      expect(view.design.layout).toEqual({
+        handrail: { walls: ['BACK'], heightMm: 900 },
+        mirror: { wall: 'BACK', offsetMm: 400, widthMm: 600, bottomMm: 1000, heightMm: 900 },
+        featurePanel: null,
+        skirtingMm: 120,
+        skirtingFinish: oakRef,
+        doorFinish: steelRef,
+        walls: {
+          BACK: { finish: oakRef, split: { heightMm: 1000, lowerFinish: steelRef }, glass: false },
+          LEFT: { finish: null, split: null, glass: true },
+        },
+        lighting: { temperature: 'NEUTRAL', brightness: 75, cove: true },
+        cop: { buttons: 'ROUND', display: 'TFT', braille: true },
+      });
+      expect(view.design.copPlacement).toEqual({ wall: 'RIGHT', offsetMm: 100, widthMm: 300 });
+
+      // The list carries the same resolved spec; another factory sees nothing.
+      const { body: list } = await http().get(`${P}/cabin/manufacturer/orders`).set(auth(mfgAActor)).expect(200);
+      expect(list.find((o: any) => o.id === placed.id).design.layout.doorFinish).toEqual(steelRef);
+      await http().get(`${P}/cabin/manufacturer/orders/${placed.id}`).set(auth(mfgBActor)).expect(404);
     });
   });
 

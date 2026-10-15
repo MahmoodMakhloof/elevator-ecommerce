@@ -189,6 +189,70 @@ export const cabin: typeof Ar = {
     progressLabel: "Order progress",
   },
 
+  buildSpec: {
+    title: "Build spec",
+    description: "Build the cabin exactly as the customer designed it: each wall's finish, the fixtures and where they go, the lighting and the control panel.",
+    recommendedTitle: "Montra's recommended layout",
+    recommendedDescription:
+      "The customer didn't set a custom fixture layout. Build Montra's standard layout with the finishes under \"Materials & finishes\".",
+
+    walls: "Wall finishes",
+    mainFinish: "Main wall finish",
+    mainFinishNamed: "Main finish ({finish})",
+    unknownFinish: "Finish no longer in the catalog",
+    glassWall: "Panoramic glass — no finish",
+    splitWall: "Floor up to {height} mm: {lower} — above: {upper}",
+
+    doorFinish: "Door inside finish",
+    skirting: "Skirting",
+    skirtingValue: "{height} mm high — {finish}",
+    noSkirting: "No skirting",
+
+    handrail: "Handrail",
+    handrailValue: "{walls} — {height} mm from the floor",
+    handrailNoHeight: "{walls}",
+    handrailOnGlass: "On {walls}: mounted on the glass frame",
+    noHandrail: "No handrail",
+
+    mirror: "Mirror",
+    mirrorValue: "{wall}, {offset} mm from the wall corner, {width} × {height} mm, starting {bottom} mm from the floor",
+    noMirror: "No mirror",
+
+    featurePanel: "Feature panel",
+    featurePanelValue: "{wall}, {offset} mm from the wall corner, {width} mm wide, full height — {finish}",
+    featurePanelContrast: "a contrast of the walls",
+    featurePanelLed: "With hidden LED lighting",
+    noFeaturePanel: "No feature panel",
+
+    lighting: "Lighting",
+    lightingValue: "{temperature}, {brightness}% brightness",
+    lightingCove: "Hidden LED strip around the ceiling edge",
+    lightingDefault: "Standard lighting",
+    temperatures: {
+      WARM: "Warm white (3000K)",
+      NEUTRAL: "Neutral white (4000K)",
+      COOL: "Cool white (6000K)",
+    } as Record<string, string>,
+
+    cop: "Control panel details",
+    copButtons: "Buttons",
+    copDisplay: "Display",
+    copBraille: "Braille",
+    copDefault: "Standard spec",
+    buttons: {
+      ROUND: "Round",
+      SQUARE: "Square",
+    } as Record<string, string>,
+    displays: {
+      DOT_MATRIX: "Dot matrix",
+      LCD: "LCD",
+      TFT: "Colour TFT",
+    } as Record<string, string>,
+
+    yes: "Yes",
+    no: "No",
+  },
+
   catalog: {
     title: "Cabin prices",
     description:

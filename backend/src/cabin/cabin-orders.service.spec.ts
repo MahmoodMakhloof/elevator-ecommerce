@@ -24,6 +24,7 @@ describe('CabinOrdersService', () => {
       'cabinOrderAssignment',
       'systemSetting',
       'notification',
+      'cabinOption',
     ]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -160,6 +161,86 @@ describe('CabinOrdersService', () => {
       expect(await service.getAnyOrder('o1')).toMatchObject({ id: 'o1' });
       prisma.cabinOrder.findUnique.mockResolvedValue(null);
       await expect(service.getAnyOrder('o1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('build spec (design control v1)', () => {
+    const order = (over: Record<string, any> = {}) => ({
+      id: 'o1',
+      orderNumber: 'CAB-1',
+      status: 'CONFIRMED',
+      manufacturerId,
+      manufacturerPrice: 9000,
+      total: 10000,
+      depositAmount: 0,
+      depositStatus: 'NOT_REQUIRED',
+      depositPercent: 0,
+      shippingAddress: null,
+      user: { name: 'Mona', phone: '0100' },
+      cabinDesign: null,
+      configSnapshot: {
+        layout: {
+          handrail: { walls: [], heightMm: 900 },
+          mirror: null,
+          featurePanel: null,
+          skirtingMm: 100,
+          walls: { BACK: { optionId: 'oak', split: null, glass: false } },
+          doorFinishOptionId: 'steel',
+        },
+      },
+      ...over,
+    });
+
+    it('resolves the frozen layout option names for a whole list in one lookup', async () => {
+      prisma.cabinOrder.findMany.mockResolvedValue([order(), order({ id: 'o2' })]);
+      prisma.cabinOption.findMany.mockResolvedValue([
+        { id: 'oak', name: 'Oak', nameAr: 'بلوط' },
+        { id: 'steel', name: 'Steel', nameAr: 'استانلس' },
+      ]);
+      const list = await service.listManufacturerOrders(manufacturerId);
+      expect(prisma.cabinOption.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.cabinOption.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['oak', 'steel'] } });
+      expect(list[1].design.layout?.walls.BACK?.finish).toEqual({ id: 'oak', name: 'Oak', nameAr: 'بلوط' });
+      expect(list[0].design.layout?.doorFinish).toEqual({ id: 'steel', name: 'Steel', nameAr: 'استانلس' });
+    });
+
+    it('does not query the catalog when no layout names a finish', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue(order({ configSnapshot: { layout: null } }));
+      const view = await service.getManufacturerOrder(manufacturerId, 'o1');
+      expect(view.design.layout).toBeNull();
+      expect(prisma.cabinOption.findMany).not.toHaveBeenCalled();
+    });
+
+    const draft = {
+      id: 'd1',
+      userId,
+      status: 'DRAFT',
+      widthMm: 1500,
+      depthMm: 1000,
+      heightMm: 2300,
+      doorPlacements: [{ wall: 'FRONT', offsetMm: 300, widthMm: 900 }],
+      copPlacement: { wall: 'FRONT', offsetMm: 1250 },
+      selections: [{ groupId: 'g-wall', optionId: 'wall-1' }],
+    };
+    const layout = (over: Record<string, any>) => ({
+      handrail: { walls: [], heightMm: 900 },
+      mirror: null,
+      featurePanel: null,
+      skirtingMm: 100,
+      ...over,
+    });
+
+    it('refuses to order a glass wall with the door on it', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue({ ...draft, layout: layout({ walls: { FRONT: { glass: true } } }) });
+      await expect(service.createFromDesign(userId, 'd1', {})).rejects.toThrow(/front wall cannot be glass — it has a door/);
+      expect(marketPricing.quote).not.toHaveBeenCalled();
+    });
+
+    it('refuses to order a finish that stopped being a wall finish after the draft was saved', async () => {
+      prisma.cabinDesign.findUnique.mockResolvedValue({ ...draft, layout: layout({ skirtingOptionId: 'retired' }) });
+      prisma.cabinOption.findMany.mockResolvedValue([]);
+      await expect(service.createFromDesign(userId, 'd1', {})).rejects.toThrow(/skirting finish is not a wall finish/);
+      expect(prisma.cabinOption.findMany.mock.calls[0][0].where.group).toEqual({ renderSlot: 'WALL', isActive: true });
     });
   });
 

@@ -89,6 +89,7 @@ export class CabinPublicController {
   async marketQuote(@Body() dto: CabinMarketQuoteDto) {
     const problem = designProblem(dto);
     if (problem) throw new UnprocessableEntityException(problem);
+    await this.designsService.assertLayoutFinishes(dto.layout);
     const quote = await this.marketPricing.quote(dto);
     return this.marketPricing.toPublicQuote(quote);
   }

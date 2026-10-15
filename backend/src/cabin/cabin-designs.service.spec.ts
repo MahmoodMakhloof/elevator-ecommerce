@@ -338,4 +338,85 @@ describe('CabinDesignsService (standard catalog)', () => {
       });
     });
   });
+
+  describe('layout finishes (design control v1)', () => {
+    const dto = {
+      widthMm: 1400,
+      depthMm: 1100,
+      heightMm: 2300,
+      doorPlacements,
+      optionIds: ['o-wall', 'o-floor'],
+    } as any;
+    const layout = (over: Record<string, unknown> = {}) => ({
+      handrail: { walls: ['BACK'], heightMm: 900 },
+      mirror: null,
+      featurePanel: null,
+      skirtingMm: 100,
+      ...over,
+    });
+    /** Wall-finish lookups (the ones filtered by group) answer from `walls`. */
+    const catalog = (walls: string[]) =>
+      prisma.cabinOption.findMany.mockImplementation(async ({ where }: any) =>
+        where.group
+          ? where.id.in.filter((id: string) => walls.includes(id)).map((id: string) => ({ id }))
+          : [
+              { id: 'o-wall', groupId: 'g-wall' },
+              { id: 'o-floor', groupId: 'g-floor' },
+            ],
+      );
+    const finishQueries = () => prisma.cabinOption.findMany.mock.calls.filter(([a]: any) => a.where.group);
+
+    it('accepts per-wall, lower-band, door and skirting finishes that are active wall finishes, in one query', async () => {
+      catalog(['fin-oak', 'fin-steel']);
+      const full = layout({
+        walls: { BACK: { optionId: 'fin-oak', split: { heightMm: 1000, lowerOptionId: 'fin-steel' }, glass: false } },
+        doorFinishOptionId: 'fin-steel',
+        skirtingOptionId: 'fin-steel',
+        lighting: { temperature: 'COOL', brightness: 60, cove: false },
+        cop: { buttons: 'SQUARE', display: 'LCD', braille: false },
+      });
+      await service.createDesign(userId, { ...dto, layout: full });
+      expect(finishQueries()).toHaveLength(1);
+      expect(finishQueries()[0][0].where).toEqual({
+        id: { in: ['fin-oak', 'fin-steel'] },
+        isActive: true,
+        group: { renderSlot: 'WALL', isActive: true },
+      });
+      expect(prisma.cabinDesign.create.mock.calls[0][0].data.layout).toEqual(full);
+    });
+
+    it('400s a wall finish that is unknown, inactive or from another group, naming the field', async () => {
+      catalog(['fin-oak']);
+      await expect(
+        service.createDesign(userId, { ...dto, layout: layout({ walls: { LEFT: { optionId: 'o-floor', glass: false } } }) }),
+      ).rejects.toThrow(new BadRequestException('The left wall finish is not a wall finish in the catalog'));
+      await expect(
+        service.createDesign(userId, {
+          ...dto,
+          layout: layout({ walls: { RIGHT: { optionId: 'fin-oak', split: { heightMm: 900, lowerOptionId: 'gone' } } } }),
+        }),
+      ).rejects.toThrow(/right wall lower finish is not a wall finish/);
+      await expect(
+        service.createDesign(userId, { ...dto, layout: layout({ featurePanel: { wall: 'LEFT', offsetMm: 0, widthMm: 400, optionId: 'x', led: true } }) }),
+      ).rejects.toThrow(/feature panel finish is not a wall finish/);
+      expect(prisma.cabinDesign.create).not.toHaveBeenCalled();
+    });
+
+    it('checks the door and skirting finishes on an update, and skips the lookup when nothing is named', async () => {
+      catalog(['fin-oak']);
+      await expect(
+        service.updateDesign(userId, designId, { layout: layout({ doorFinishOptionId: 'nope' }) } as any),
+      ).rejects.toThrow(/door finish is not a wall finish/);
+      await expect(
+        service.updateDesign(userId, designId, { layout: layout({ skirtingOptionId: 'nope' }) } as any),
+      ).rejects.toThrow(/skirting finish is not a wall finish/);
+      expect(prisma.cabinDesign.update).not.toHaveBeenCalled();
+
+      prisma.cabinOption.findMany.mockClear();
+      await service.updateDesign(userId, designId, { layout: layout({ walls: { BACK: { optionId: null, glass: true } } }) } as any);
+      await service.updateDesign(userId, designId, { layout: null } as any);
+      await service.updateDesign(userId, designId, { name: 'x' } as any);
+      expect(finishQueries()).toHaveLength(0);
+    });
+  });
 });

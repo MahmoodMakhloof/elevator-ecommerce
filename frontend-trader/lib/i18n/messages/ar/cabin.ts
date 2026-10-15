@@ -192,6 +192,71 @@ export const cabin = {
     progressLabel: "تقدّم الطلب",
   },
 
+  /** The order's frozen layout: what the factory builds, exactly as designed. */
+  buildSpec: {
+    title: "تفاصيل التصميم للتنفيذ",
+    description: "نفّذ الكابينة زي ما العميل صمّمها بالظبط: تشطيب كل حيطة، والإكسسوارات وأماكنها، والإضاءة ولوحة التحكم.",
+    recommendedTitle: "التوزيع الموصى به من مونترا",
+    recommendedDescription:
+      "العميل ماحددش توزيع خاص للإكسسوارات. نفّذ التوزيع القياسي بتاع مونترا، والتشطيبات اللي في «الخامات والتشطيبات».",
+
+    walls: "تشطيب الحيطان",
+    mainFinish: "التشطيب الأساسي للحيطان",
+    mainFinishNamed: "التشطيب الأساسي ({finish})",
+    unknownFinish: "خامة مش موجودة في الكتالوج دلوقتي",
+    glassWall: "إزاز بانوراما — من غير تشطيب",
+    splitWall: "من الأرض لحد {height} مم: {lower} — وفوق: {upper}",
+
+    doorFinish: "تشطيب الباب من جوه",
+    skirting: "الوزرة",
+    skirtingValue: "ارتفاع {height} مم — {finish}",
+    noSkirting: "من غير وزرة",
+
+    handrail: "الهاندريل",
+    handrailValue: "{walls} — ارتفاع {height} مم من الأرض",
+    handrailNoHeight: "{walls}",
+    handrailOnGlass: "على {walls}: بيتركّب على فريم الإزاز",
+    noHandrail: "من غير هاندريل",
+
+    mirror: "المراية",
+    mirrorValue: "{wall}، على بعد {offset} مم من ركن الحيطة، مقاس {width} × {height} مم، تبدأ على ارتفاع {bottom} مم من الأرض",
+    noMirror: "من غير مراية",
+
+    featurePanel: "البانل المميز",
+    featurePanelValue: "{wall}، على بعد {offset} مم من ركن الحيطة، عرض {width} مم بطول الحيطة — {finish}",
+    featurePanelContrast: "لون متباين مع الحيطان",
+    featurePanelLed: "بإضاءة LED مخفية",
+    noFeaturePanel: "من غير بانل مميز",
+
+    lighting: "الإضاءة",
+    lightingValue: "{temperature}، شدة الإضاءة {brightness}٪",
+    lightingCove: "إضاءة مخفية حوالين حرف السقف",
+    lightingDefault: "الإضاءة القياسية",
+    temperatures: {
+      WARM: "أبيض دافي (3000K)",
+      NEUTRAL: "أبيض طبيعي (4000K)",
+      COOL: "أبيض بارد (6000K)",
+    } as Record<string, string>,
+
+    cop: "تفاصيل لوحة التحكم",
+    copButtons: "الزراير",
+    copDisplay: "الشاشة",
+    copBraille: "كتابة برايل",
+    copDefault: "المواصفات القياسية",
+    buttons: {
+      ROUND: "مدوّرة",
+      SQUARE: "مربعة",
+    } as Record<string, string>,
+    displays: {
+      DOT_MATRIX: "دوت ماتريكس",
+      LCD: "LCD",
+      TFT: "TFT ملوّنة",
+    } as Record<string, string>,
+
+    yes: "أيوه",
+    no: "لأ",
+  },
+
   catalog: {
     title: "أسعار الكبائن",
     description:

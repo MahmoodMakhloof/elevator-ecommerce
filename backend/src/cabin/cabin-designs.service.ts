@@ -17,6 +17,8 @@ import {
 import { copPlacementProblem, defaultCopPlacement, type CopPlacement } from './cop-placement';
 import { designProblem } from './elevator-types';
 import { newShareToken, toSharedDesignView } from './cabin-share';
+import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
+import type { LayoutInput } from './layout-check';
 
 const DESIGN_INCLUDE = {
   selections: { include: { option: { include: { group: true } } } },
@@ -38,6 +40,7 @@ export class CabinDesignsService {
 
   async createDesign(userId: string, dto: CreateStandardCabinDesignDto) {
     const base = await this.applyModelDefaults(dto);
+    await this.assertLayoutFinishes(dto.layout);
     const selections = await this.resolveSelections(base.optionIds);
     const copPlacement = this.placeCop(dto.copPlacement, base);
 
@@ -110,6 +113,8 @@ export class CabinDesignsService {
     if (existing.status !== 'DRAFT') {
       throw new BadRequestException('Only draft designs can be edited');
     }
+
+    await this.assertLayoutFinishes(dto.layout);
 
     const optionIds =
       dto.optionIds ?? (existing.selections ?? []).map((s: { optionId: string }) => s.optionId);
@@ -243,6 +248,16 @@ export class CabinDesignsService {
       doorPlacements: (design.doorPlacements as any) ?? [],
       optionIds: (design.selections ?? []).map((s) => s.optionId),
     };
+  }
+
+  /**
+   * Every finish a layout names (feature panel, per-wall, lower band, door,
+   * skirting) must be an active wall finish: the factory builds from these ids,
+   * so an unknown or wrong-group one is refused when it is saved, not at order.
+   */
+  async assertLayoutFinishes(layout: unknown) {
+    const bad = await firstNonWallFinish(this.prisma, (layout ?? null) as LayoutInput | null);
+    if (bad) throw new BadRequestException(notAWallFinish(bad));
   }
 
   // ───────────────────────── helpers ─────────────────────────

@@ -4,6 +4,9 @@
  * order and the factory builds from it, so a crafted request must not be able
  * to freeze one that cannot be built.
  *
+ * Also covers the per-wall treatment (glass walls, two-tone splits) of design
+ * control v1.
+ *
  * Mirrors the error-level rules of frontend-client/lib/cabin/layout.ts
  * (`validateLayout`) with the same clearances, so a layout the studio accepts
  * always passes here. Warnings (handrail height, tall skirting) are the
@@ -36,11 +39,28 @@ interface Placed {
   widthMm: number;
 }
 
+export interface WallTreatmentInput {
+  optionId?: string | null;
+  split?: { heightMm: number; lowerOptionId?: string | null } | null;
+  glass?: boolean;
+}
+
 export interface LayoutInput {
   handrail?: { walls?: string[]; heightMm?: number } | null;
   mirror?: (Placed & { bottomMm: number; heightMm: number }) | null;
-  featurePanel?: (Placed & { optionId?: string | null }) | null;
+  featurePanel?: (Placed & { optionId?: string | null; led?: boolean }) | null;
+  skirtingMm?: number;
+  /** Per-wall treatment; a missing wall is the main wall finish, no split. */
+  walls?: Partial<Record<string, WallTreatmentInput | null>> | null;
+  lighting?: { temperature: string; brightness: number; cove: boolean } | null;
+  cop?: { buttons: string; display: string; braille: boolean } | null;
+  doorFinishOptionId?: string | null;
+  skirtingOptionId?: string | null;
 }
+
+/** A two-tone line keeps at least this much wall below and above it. */
+export const SPLIT_MARGIN_MM = 300;
+const WALL_ORDER = ['FRONT', 'BACK', 'LEFT', 'RIGHT'];
 
 export interface LayoutDesign {
   widthMm: number;
@@ -87,6 +107,9 @@ const WALL_NAME: Record<string, string> = { FRONT: 'front', BACK: 'back', LEFT: 
 export function layoutProblem(layout: LayoutInput | null | undefined, d: LayoutDesign): string | null {
   if (!layout) return null; // Montra's recommended placement
 
+  const wallProblem = wallsProblem(layout, d);
+  if (wallProblem) return wallProblem;
+
   const fits = (p: Placed) => p.offsetMm >= 0 && p.offsetMm + p.widthMm <= wallLength(p.wall, d);
 
   const rail = layout.handrail;
@@ -122,6 +145,37 @@ export function layoutProblem(layout: LayoutInput | null | undefined, d: LayoutD
       return 'The feature panel crosses a door opening';
     const cop = copSpan(fp.wall, d);
     if (cop && overlaps(span, cop, LAYOUT_CLEARANCE_MM)) return 'The feature panel covers the control panel';
+  }
+  return null;
+}
+
+/**
+ * Per-wall rules: a glass wall carries no door, control panel, mirror or
+ * feature panel (a handrail on its frame is fine), and a two-tone line stays
+ * 300 mm clear of the floor and the ceiling. A glass wall's finish and split
+ * are ignored, so its split is not checked.
+ */
+function wallsProblem(layout: LayoutInput, d: LayoutDesign): string | null {
+  const walls = layout.walls;
+  if (!walls || typeof walls !== 'object') return null;
+  for (const wall of WALL_ORDER) {
+    const t = walls[wall];
+    if (!t) continue;
+    const name = WALL_NAME[wall];
+    if (t.glass) {
+      if (d.doorPlacements.some((door) => door.wall === wall))
+        return `The ${name} wall cannot be glass — it has a door`;
+      if (d.copPlacement?.wall === wall) return `The ${name} wall cannot be glass — the control panel is on it`;
+      if (layout.mirror?.wall === wall) return `The mirror cannot go on the glass ${name} wall`;
+      if (layout.featurePanel?.wall === wall) return `The feature panel cannot go on the glass ${name} wall`;
+      continue;
+    }
+    const split = t.split;
+    if (split && typeof split.heightMm === 'number') {
+      const max = d.heightMm - SPLIT_MARGIN_MM;
+      if (split.heightMm < SPLIT_MARGIN_MM || split.heightMm > max)
+        return `The two-tone line on the ${name} wall must be between ${SPLIT_MARGIN_MM} and ${max} mm from the floor`;
+    }
   }
   return null;
 }
