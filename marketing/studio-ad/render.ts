@@ -1,5 +1,6 @@
 /**
- * Renders stage.html frame by frame (deterministic, 1920×1080, 30 fps) and
+ * Renders stage.html (16:9) or stage-reel.html (9:16, AD_STAGE=stage-reel.html)
+ * frame by frame (deterministic, 30 fps) and
  * muxes it with the music into an MP4.
  *
  *   npx tsx render.ts <workDir> [from=0] [to=78] [--preview]
@@ -19,6 +20,9 @@ const preview = process.argv.includes("--preview");
 const from = Number(fromArg ?? 0);
 const to = Number(toArg ?? 78);
 const WORKERS = Number(process.env.AD_WORKERS || 4);
+/** stage.html = 16:9 (1920×1080); stage-reel.html = 9:16 reels (1080×1920). */
+const STAGE = process.env.AD_STAGE || "stage.html";
+const [W, H] = STAGE.includes("reel") ? [1080, 1920] : [1920, 1080];
 
 async function main() {
   const clipsDir = path.join(workDir, "clips");
@@ -48,12 +52,12 @@ async function main() {
   let next = 0;
   const started = Date.now();
   async function worker() {
-    const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     await ctx.addInitScript((c) => {
       (window as any).CLIPS = c;
     }, clips);
     const page = await ctx.newPage();
-    await page.goto("file://" + path.join(here, "stage.html"));
+    await page.goto("file://" + path.join(here, STAGE));
     await page.evaluate(() => document.fonts.ready);
     for (;;) {
       const i = next++;
@@ -72,7 +76,8 @@ async function main() {
   await Promise.all(Array.from({ length: WORKERS }, worker));
   await browser.close();
 
-  const out = path.join(workDir, preview ? "ad-preview.mp4" : "montra-studio-ad.mp4");
+  const base = STAGE.includes("reel") ? "montra-studio-reel" : "montra-studio-ad";
+  const out = path.join(workDir, preview ? `${base}-preview.mp4` : `${base}.mp4`);
   const music = path.join(workDir, "music.wav");
   const args = ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(framesDir, "f%05d.jpg")];
   if (fs.existsSync(music)) args.push("-ss", String(from), "-t", String(to - from), "-i", music);

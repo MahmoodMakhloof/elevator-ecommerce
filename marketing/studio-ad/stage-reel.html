@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Montra Studio — ad stage</title>
+<style>
+@font-face{font-family:Tajawal;font-weight:400;src:url(assets/fonts/tajawal-400-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:400;src:url(assets/fonts/tajawal-400-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:500;src:url(assets/fonts/tajawal-500-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:500;src:url(assets/fonts/tajawal-500-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:700;src:url(assets/fonts/tajawal-700-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:700;src:url(assets/fonts/tajawal-700-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+:root{--electric:#0A84F0;--deep:#0050B0;--glow:#2E9BFF;--ink:#0F1B33;--night:#060D1C;--slate:#98A6BB}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);font-family:Tajawal,sans-serif;color:#fff}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(900px 1100px at 60% 30%,#10264d 0%,var(--night) 62%)}
+.layer{position:absolute;inset:0;opacity:0;will-change:opacity,transform}
+.grid{position:absolute;inset:-200px;background-image:linear-gradient(rgba(46,155,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(46,155,255,.07) 1px,transparent 1px);background-size:80px 80px}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55}
+.headline{position:absolute;left:70px;right:110px;text-align:center;font-weight:700;letter-spacing:0;line-height:1.25;text-shadow:0 8px 40px rgba(0,0,0,.45)}
+.word{display:inline-block;margin:0 .14em;will-change:transform,opacity}
+.accent{background:linear-gradient(180deg,#5cb6ff,#0A84F0 70%,#0a6fe0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chip{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;background:rgba(10,132,240,.16);border:2px solid rgba(46,155,255,.55);font-size:36px;font-weight:700;color:#fff;backdrop-filter:blur(6px);will-change:transform,opacity}
+.chip .dot{width:14px;height:14px;border-radius:50%;background:var(--glow);box-shadow:0 0 18px var(--glow)}
+.laptop{position:absolute;width:940px;left:70px;top:620px;will-change:transform}
+.laptop .screen{position:relative;border-radius:22px 22px 6px 6px;background:#0b1222;padding:22px 22px 26px;box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 2px #26324a inset}
+.laptop .screen img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top center;border-radius:6px;background:#111}
+.laptop .base{height:22px;margin:0 -40px;border-radius:0 0 28px 28px;background:linear-gradient(#cfd6e2,#8a94a6);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.phone{position:absolute;width:560px;height:1170px;border-radius:66px;background:#0b0f18;padding:16px;box-shadow:0 50px 140px rgba(0,0,0,.65),0 0 0 3px #2a3448 inset,0 0 0 9px #111826;will-change:transform}
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top center;border-radius:52px;background:#fff}
+.phone .notch{position:absolute;top:30px;left:50%;width:130px;height:34px;margin-left:-65px;border-radius:20px;background:#05080f;z-index:2}
+.full img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(3,8,18,.85) 100%)}
+.label{position:absolute;font-size:30px;font-weight:500;color:var(--slate)}
+.counter{font-variant-numeric:tabular-nums;direction:ltr;font-weight:700}
+.scrim{position:absolute;left:0;right:0;pointer-events:none}
+.scrim.top{top:0;height:720px;background:linear-gradient(180deg,rgba(6,13,28,.92) 0%,rgba(6,13,28,.7) 45%,transparent 100%)}
+.scrim.bottom{bottom:0;height:820px;background:linear-gradient(0deg,rgba(6,13,28,.95) 0%,rgba(6,13,28,.75) 45%,transparent 100%)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.bar{position:absolute;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--deep),var(--electric),var(--glow))}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#0A84F0;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <div class="layer full" id="s0">
+    <img id="s0img" alt="">
+    <div class="scrim bottom"></div>
+    <div class="vignette"></div>
+    <div class="headline" id="s0t" style="top:1150px;font-size:84px"></div>
+  </div>
+
+  <div class="layer" id="s1" style="background:#03070f">
+    <div class="headline" id="s1t" style="top:720px;font-size:128px"></div>
+  </div>
+
+  <div class="layer" id="s2">
+    <div class="blob" id="s2glow" style="width:1500px;height:1500px;left:-210px;top:150px;background:radial-gradient(circle,#2E9BFF 0%,#0A84F0 35%,transparent 70%);filter:blur(30px);opacity:.9"></div>
+    <img id="s2mark" src="assets/brand/montra-mark.svg" style="position:absolute;width:260px;left:410px;top:470px" alt="">
+    <div class="headline" id="s2t" style="top:820px;font-size:110px"></div>
+    <div class="headline" id="s2s" style="top:1190px;font-size:54px;font-weight:500;color:#cfe6ff;direction:ltr">Montra Studio</div>
+  </div>
+
+  <div class="layer full" id="s3">
+    <img id="s3img" alt="">
+    <div class="scrim top"></div><div class="scrim bottom"></div>
+    <div class="headline" id="s3t" style="top:250px;font-size:80px"></div>
+    <div id="s3chips" data-mode="cycle" style="position:absolute;left:70px;right:110px;top:1360px;height:90px"></div>
+  </div>
+
+  <div class="layer full" id="s4">
+    <img id="s4img" alt="">
+    <div class="scrim top"></div><div class="scrim bottom"></div>
+    <div class="headline" id="s4t" style="top:260px;font-size:92px"></div>
+    <div id="s4chips" data-mode="cycle" style="position:absolute;left:70px;right:110px;top:1360px;height:90px"></div>
+  </div>
+
+  <div class="layer full" id="s5">
+    <img id="s5img" alt="">
+    <div class="scrim bottom"></div>
+    <div id="s5tint" style="position:absolute;inset:0;mix-blend-mode:soft-light"></div>
+    <div class="vignette"></div>
+    <div class="headline" id="s5t" style="top:1230px;font-size:86px"></div>
+  </div>
+
+  <div class="layer full" id="s6">
+    <img id="s6img" alt="">
+    <div class="scrim bottom"></div>
+    <div class="vignette"></div>
+    <div class="headline" id="s6t" style="top:1200px;font-size:90px"></div>
+  </div>
+
+  <div class="layer" id="s7">
+    <div class="headline" id="s7t" style="top:150px;font-size:80px"></div>
+    <div class="phone" id="s7phone" style="left:290px;top:420px;width:500px;height:1040px"><div class="notch"></div><img id="s7img" alt=""></div>
+    <div id="s7chips" data-mode="cycle" style="position:absolute;left:70px;right:110px;top:1240px;height:90px"></div>
+  </div>
+
+  <div class="layer" id="s8">
+    <div class="headline" id="s8t" style="top:280px;font-size:78px"></div>
+    <div class="laptop" id="s8lap" style="top:560px"><div class="screen"><img id="s8img" alt=""></div><div class="base"></div></div>
+    <div id="s8chips" data-mode="cycle" style="position:absolute;left:70px;right:110px;top:1300px;height:90px"></div>
+  </div>
+
+  <div class="layer full" id="s9">
+    <img id="s9img" alt="" style="filter:blur(10px) brightness(.45);transform:scale(1.08)">
+    <div class="counter headline" id="s9c" style="top:560px;font-size:230px"></div>
+    <div class="headline" id="s9t" style="top:930px;font-size:92px"></div>
+  </div>
+
+  <div class="layer" id="s10">
+    <div class="bar" style="top:0"></div>
+    <img id="s10logo" src="assets/brand/montra-lockup-vertical-reversed.svg" style="position:absolute;width:520px;left:280px;top:430px" alt="">
+    <div class="headline" id="s10t" style="top:960px;font-size:92px"></div>
+    <div class="headline" id="s10u" style="top:1130px;font-size:58px;font-weight:500;direction:ltr;color:#cfe6ff">montralift.com/studio</div>
+    <div class="headline" id="s10s" style="top:1240px;font-size:38px;font-weight:500;color:var(--slate)"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="flash" id="flash"></div>
+</div>
+
+<script>
+// ── timing helpers ───────────────────────────────────────────────────────
+const BEAT = 0.5;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeIn = (x) => x * x * x;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const back = (x) => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const $ = (id) => document.getElementById(id);
+const lerp = (a, b, x) => a + (b - a) * x;
+
+/** Scene visibility with quick fades at the edges. */
+function show(id, t, a, b, fade = 0.18) {
+  const el = $(id);
+  const o = t < a || t > b ? 0 : Math.min(seg(t, a, a + fade), 1 - seg(t, b - fade, b));
+  el.style.opacity = o;
+  el.style.display = o <= 0 ? 'none' : 'block';
+  return o > 0;
+}
+
+/** Word-by-word kinetic headline. words: [text, accent?]. */
+function words(id, list, t, start, step = 0.18, html = false) {
+  const el = $(id);
+  if (!el.dataset.built) {
+    el.innerHTML = list.map(([w, acc]) => (w === '\n' ? '<br>' : `<span class="word${acc ? ' accent' : ''}">${w}</span>`)).join(' ');
+    el.dataset.built = '1';
+  }
+  [...el.children].forEach((s, i) => {
+    const x = seg(t, start + i * step, start + i * step + 0.35);
+    s.style.opacity = x;
+    s.style.transform = `translateY(${(1 - easeOut(x)) * 60}px) scale(${lerp(0.9, 1, back(x))})`;
+    s.style.filter = `blur(${(1 - x) * 8}px)`;
+  });
+}
+
+function chips(id, list, t, start, step = BEAT) {
+  const el = $(id);
+  if (!el.dataset.built) {
+    el.innerHTML = list.map((c) => `<span class="chip"><span class="dot"></span>${c}</span>`).join('');
+    el.dataset.built = '1';
+  }
+  const cycle = el.dataset.mode === 'cycle';
+  [...el.children].forEach((s, i) => {
+    const a = start + i * step;
+    let x = seg(t, a, a + 0.3);
+    if (cycle) {
+      const last = i === el.children.length - 1;
+      if (!last) x = Math.min(x, 1 - seg(t, a + step - 0.2, a + step));
+      s.style.position = 'absolute';
+      s.style.left = '50%';
+      s.style.top = '0';
+      s.style.whiteSpace = 'nowrap';
+      s.style.fontSize = '44px';
+      s.style.padding = '18px 34px';
+      s.style.opacity = x;
+      s.style.transform = `translateX(-50%) translateY(${(1 - easeOut(x)) * 40}px) scale(${lerp(0.7, 1, back(x))})`;
+      return;
+    }
+    s.style.opacity = x;
+    s.style.transform = `translateY(${(1 - easeOut(x)) * 40}px) scale(${lerp(0.7, 1, back(x))})`;
+  });
+}
+
+// ── clips: image sequences rendered at 30 fps ───────────────────────────
+window.CLIPS = window.CLIPS || {};
+const FPS = 30;
+const pending = [];
+function frame(imgId, clip, localT, opts = {}) {
+  const c = window.CLIPS[clip];
+  const img = $(imgId);
+  if (!c || !c.count) return;
+  const speed = opts.speed || 1;
+  let f = Math.floor((localT * speed + (opts.offset || 0)) * FPS);
+  f = opts.loop ? ((f % c.count) + c.count) % c.count : clamp(f, 0, c.count - 1);
+  const src = `clips/${clip}/f${String(f + 1).padStart(5, '0')}.jpg`;
+  if (img.getAttribute('src') !== src) {
+    img.setAttribute('src', src);
+    pending.push(img.decode().catch(() => {}));
+  }
+}
+
+function beatPulse(t, a, b, amount = 0.02) {
+  if (t < a || t > b) return 1;
+  const p = ((t - a) % BEAT) / BEAT;
+  return 1 + amount * Math.exp(-p * 6);
+}
+
+// ── the ad ──────────────────────────────────────────────────────────────
+window.renderAt = async function (t) {
+  pending.length = 0;
+  // background life
+  $('grid').style.transform = `translate(${(t * 22) % 80}px, ${(t * 14) % 80}px)`;
+  $('blobA').style.transform = `translate(${Math.sin(t * 0.4) * 120}px, ${Math.cos(t * 0.3) * 80}px)`;
+  $('blobB').style.transform = `translate(${Math.cos(t * 0.35) * 140}px, ${Math.sin(t * 0.45) * 90}px)`;
+
+  // S0 0-4: grey cabins that all look the same
+  if (show('s0', t, 0, 4.05, 0.25)) {
+    const which = Math.min(2, Math.floor(t / (4 / 3)));
+    frame('s0img', `boring${which + 1}`, t % (4 / 3), { loop: true });
+    $('s0img').style.filter = `grayscale(1) contrast(.9) brightness(${0.75 - 0.05 * which})`;
+    $('s0img').style.transform = `scale(${1.08 + (t % (4 / 3)) * 0.03})`;
+    words('s0t', [['زهقت'], ['من'], ['الكباين'], ['اللي'], ['شبه', 1], ['بعض؟', 1]], t, 0.35, 0.22);
+  }
+  // S1 4-8: enough of the copies
+  if (show('s1', t, 4, 8.02, 0.08)) {
+    words('s1t', [['كفاية'], ['تصميمات'], ['مكررة.', 1]], t, 4.15, 0.32);
+    const shake = t > 5.5 && t < 8 ? Math.sin(t * 90) * 4 * (1 - seg(t, 5.5, 8)) : 0;
+    $('s1t').style.transform = `translateX(${shake}px)`;
+  }
+  // S2 8-12: logo burst
+  if (show('s2', t, 8, 12.1, 0.05)) {
+    const x = seg(t, 8, 8.6);
+    $('s2glow').style.transform = `scale(${lerp(0.2, 1.15, easeOut(x))})`;
+    $('s2glow').style.opacity = lerp(1, 0.55, seg(t, 8.4, 10));
+    $('s2mark').style.transform = `scale(${lerp(0.3, 1, back(seg(t, 8.05, 8.6)))}) rotate(${(1 - easeOut(seg(t, 8.05, 8.6))) * -25}deg)`;
+    $('s2mark').style.opacity = seg(t, 8.05, 8.3);
+    words('s2t', [['صمّم'], ['أسانسيرك…'], ['\n'], ['على', 1], ['ذوقك', 1]], t, 8.6, 0.26);
+    $('s2s').style.opacity = seg(t, 9.8, 10.3);
+    $('s2s').style.letterSpacing = `${lerp(30, 6, easeOut(seg(t, 9.8, 10.8)))}px`;
+  }
+  // S3 12-22: one-click styles
+  if (show('s3', t, 12, 22.05)) {
+    frame('s3img', 'themes', t - 12);
+    $('s3img').style.transform = `scale(${lerp(1.12, 1.02, easeOut(seg(t, 12, 13))) * beatPulse(t, 13, 22, 0.004)})`;
+    words('s3t', [['ستايل'], ['فندقي؟'], ['مودرن؟'], ['رخام؟'], ['\n'], ['بضغطة', 1], ['واحدة', 1]], t, 12.3, 0.2);
+    chips('s3chips', ['فندقي فاخر', 'مودرن أبيض', 'رخام وإضاءة مخفية', 'ذهبي ملكي'], t, 14, 2);
+  }
+  // S4 22-32: every wall
+  if (show('s4', t, 22, 32.05)) {
+    frame('s4img', 'walls', t - 22);
+    $('s4img').style.transform = `scale(${lerp(1.1, 1.02, easeOut(seg(t, 22, 23)))})`;
+    words('s4t', [['كل'], ['حيطة'], ['على', 1], ['مزاجك', 1]], t, 22.3, 0.22);
+    chips('s4chips', ['خامة لكل حيطة', 'حيطة بلونين', 'زجاج بانوراما', 'اضغط على أي جزء وعدّله'], t, 23.8, 2);
+  }
+  // S5 32-38: lighting
+  if (show('s5', t, 32, 38.05)) {
+    frame('s5img', 'lighting', t - 32);
+    $('s5img').style.transform = `scale(${1.04 + (t - 32) * 0.01})`;
+    const warm = 1 - seg(t, 34.5, 35.5);
+    $('s5tint').style.background = `rgba(${Math.round(lerp(120, 255, warm))},${Math.round(lerp(170, 170, warm))},${Math.round(lerp(255, 90, warm))},.22)`;
+    words('s5t', [['والنور'], ['كمان'], ['على', 1], ['ذوقك', 1]], t, 32.4, 0.24);
+  }
+  // S6 38-44: walk in
+  if (show('s6', t, 38, 44.05, 0.08)) {
+    frame('s6img', 'walkin', t - 38);
+    $('s6img').style.transform = `scale(${1.02 + (t - 38) * 0.012})`;
+    words('s6t', [['ادخل'], ['كابينتك'], ['قبل', 1], ['ما', 1], ['تتصنع', 1]], t, 38.3, 0.2);
+  }
+  // S7 44-54: on the phone
+  if (show('s7', t, 44, 54.05)) {
+    frame('s7img', 'phone', t - 44);
+    const x = easeOut(seg(t, 44, 44.9));
+    const tilt = Math.sin((t - 44) * 0.6) * 2;
+    $('s7phone').style.transform = `translateY(${(1 - x) * 900}px) rotate(${lerp(-10, -2, x) + tilt}deg)`;
+    words('s7t', [['من'], ['موبايلك…'], ['\n'], ['في', 1], ['أي', 1], ['مكان', 1]], t, 44.6, 0.22);
+    chips('s7chips', ['شغال على الموبايل', 'شوفها في مكانها بالواقع المعزز', 'عربي بالكامل'], t, 46.3, 2.4);
+  }
+  // S8 54-64: export, send, order
+  if (show('s8', t, 54, 64.05)) {
+    frame('s8img', 'export', t - 54);
+    const x = easeOut(seg(t, 54, 54.7));
+    $('s8lap').style.transform = `translateY(${(1 - x) * 300}px)`;
+    words('s8t', [['ابعتها'], ['للمصنع'], ['\n'], ['أو'], ['اطلبها', 1], ['بضغطة', 1]], t, 54.3, 0.22);
+    chips('s8chips', ['ملف مواصفات PDF', 'رسومات تنفيذ DXF', 'شارك على واتساب', 'سعر فوري من المصانع', 'اطلبها وادفع العربون'], t, 55.4, 1.7);
+  }
+  // S9 64-72: five minutes
+  if (show('s9', t, 64, 72.05)) {
+    frame('s9img', 'beauty', t - 64, { loop: true });
+    const secs = Math.round(lerp(300, 0, easeInOut(seg(t, 64.4, 69))));
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    $('s9c').textContent = `${mm}:${ss}`;
+    $('s9c').style.transform = `scale(${beatPulse(t, 64, 72, 0.04)})`;
+    $('s9c').style.color = secs === 0 ? '#2E9BFF' : '#fff';
+    words('s9t', [['٥'], ['دقايق…'], ['وكابينتك'], ['جاهزة'], ['على', 1], ['ذوقك', 1]], t, 69.2, 0.18);
+  }
+  // S10 72-78: end card
+  if (show('s10', t, 72, 78.5, 0.05)) {
+    const x = seg(t, 72, 72.7);
+    $('s10logo').style.transform = `scale(${lerp(0.6, 1, back(x))})`;
+    $('s10logo').style.opacity = x;
+    words('s10t', [['جرّبه'], ['دلوقتي'], ['مجانًا', 1]], t, 72.6, 0.22);
+    $('s10u').style.opacity = seg(t, 73.6, 74.1);
+    $('s10s').textContent = 'Montra Studio — أقوى مصمم كباين أسانسير بالعربي';
+    $('s10s').style.opacity = seg(t, 74.3, 74.8);
+  }
+
+  // white flashes on the drops
+  const flashAt = [8, 38, 72];
+  let f = 0;
+  for (const a of flashAt) if (t >= a && t < a + 0.35) f = Math.max(f, 1 - (t - a) / 0.35);
+  $('flash').style.opacity = f * 0.85;
+
+  await Promise.all(pending);
+  await document.fonts.ready;
+};
+</script>
+</body>
+</html>
