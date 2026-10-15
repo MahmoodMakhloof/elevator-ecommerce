@@ -21,6 +21,7 @@ import { openSheetTab, useStudioExport } from "./ExportMenu";
 import { authDecision } from "@/lib/cabin/saved-designs";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useStudioActions, type SharedLink } from "./useStudioActions";
+import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 
 export interface StudioShellProps {
   /** A shared design: view only — no tools, no inspector, no editing, no price. */
@@ -215,6 +216,8 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
             viewRef={view3d}
             readOnly={readOnly}
             defer3D={showStart}
+            onPhoto={() => requireAuth("export", () => useImmersiveStore.getState().setPhotoOpen(true))}
+            onRequestShareLink={readOnly ? undefined : async () => (await actions.share())?.url ?? null}
             className={cn(
               "order-1 lg:order-none lg:h-auto lg:min-h-0",
               // Nothing follows the canvas in a shared view: let it fill the screen.

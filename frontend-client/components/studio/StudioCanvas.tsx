@@ -15,6 +15,8 @@ import type { WallId } from "@/lib/cabin/types";
 import { DEFAULT_DOOR_WIDTH, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore, type StudioTool, type StudioView } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { ImmersiveLayer } from "./immersive/ImmersiveLayer";
+import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 
 function Loading3D() {
   const t = useStudioText();
@@ -68,10 +70,22 @@ export interface StudioCanvasProps {
    * a GPU, which would freeze the start screen right when the visitor reaches for it.
    */
   defer3D?: boolean;
+  /** Photo mode (the shell puts it behind the sign-in gate, like the other exports). */
+  onPhoto?: () => void;
+  /** A share link for the AR phone hand-off (saving and sharing first). */
+  onRequestShareLink?: () => Promise<string | null>;
 }
 
-export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = false }: StudioCanvasProps) {
+export function StudioCanvas({
+  viewRef,
+  readOnly = false,
+  className,
+  defer3D = false,
+  onPhoto,
+  onRequestShareLink,
+}: StudioCanvasProps) {
   const t = useStudioText();
+  const walkIn = useImmersiveStore((s) => s.walkIn);
   const view = useStudioUiStore((s) => s.view);
   const setView = useStudioUiStore((s) => s.setView);
   const setTool = useStudioUiStore((s) => s.setTool);
@@ -213,8 +227,16 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       {/* Montra badge: screenshots of the studio and of shared designs carry the name. */}
       <StudioBrandBadge />
 
-      {/* view tabs */}
-      <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
+      {/* Walk-in, photo mode and AR (components/studio/immersive). */}
+      <ImmersiveLayer
+        showControls={active === "3d" && !defer3D}
+        readOnly={readOnly}
+        onPhoto={onPhoto}
+        onRequestShareLink={onRequestShareLink}
+      />
+
+      {/* view tabs (out of the way while standing inside the car) */}
+      <div className={cn("pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3", walkIn && "hidden")}>
         <div
           role="tablist"
           aria-label={t("studio.views")}
