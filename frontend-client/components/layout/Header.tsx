@@ -20,6 +20,7 @@ import {
   UserRound,
   Truck,
   Calculator,
+  LayoutDashboard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,6 +92,11 @@ export function Header() {
       href: "/studio",
       label: ar ? "استوديو الكبائن" : "Cabin Studio",
       icon: Boxes,
+    },
+    {
+      href: "/montra-erp",
+      label: ar ? "برنامج Montra ERP لشركات الصيانة" : "Montra ERP for maintenance companies",
+      icon: LayoutDashboard,
     },
   ];
 
