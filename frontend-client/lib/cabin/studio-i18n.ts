@@ -3,6 +3,7 @@ import { cabinCarriesDoorLeaves, type DoorOpening } from "./geometry";
 import type { ElevatorType } from "./types";
 import { EASE_AR, EASE_EN } from "./studio-i18n-ease";
 import { IMMERSIVE_AR, IMMERSIVE_EN } from "./studio-i18n-immersive";
+import { PRO_AR, PRO_EN } from "./studio-i18n-pro";
 
 /**
  * The Cabin Studio's own flat text dictionary — separate from the app-wide
@@ -931,9 +932,9 @@ const ar: Record<keyof typeof en, string> = {
   ...IMMERSIVE_AR,
 };
 
-export type StudioKey = keyof typeof en;
+export type StudioKey = keyof typeof en | keyof typeof PRO_EN;
 
-const TEXT = { en, ar } as const satisfies Record<"en" | "ar", Record<StudioKey, string>>;
+const TEXT = { en: { ...en, ...PRO_EN }, ar: { ...ar, ...PRO_AR } } as const satisfies Record<"en" | "ar", Record<StudioKey, string>>;
 
 /** The studio's strings for a given locale, outside React (the print sheet renders in the locale it was exported in). */
 export function studioText(locale: "ar" | "en"): (key: StudioKey) => string {

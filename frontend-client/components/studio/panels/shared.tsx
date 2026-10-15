@@ -14,6 +14,7 @@ import type { LayoutIssue } from "@/lib/cabin/layout";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore, type StudioFocusTarget } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { PreciseInput } from "./ProGroup";
 
 /** `{ name, nameAr }` → the name for the active locale (Arabic falls back to English). */
 export function useLocalizedName() {
@@ -298,6 +299,8 @@ export function OffsetSlider({
 }) {
   const t = useStudioText();
   const checkpoint = useCabinDesignStore((s) => s.checkpoint);
+  // Pro: the value is an exact-mm box beside the slider (design control v2).
+  const pro = useStudioUiStore((s) => s.mode === "pro");
   const disabled = max <= min;
   /** Whether this drag already made its history entry. */
   const armed = useRef(false);
@@ -324,9 +327,23 @@ export function OffsetSlider({
         }}
         className="flex-1 [&_[role=slider]]:size-4"
       />
-      <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
-        {value} {t("unit.mm")}
-      </span>
+      {pro && !disabled ? (
+        <PreciseInput
+          label={label}
+          value={value}
+          min={min}
+          max={Math.max(min, max)}
+          unit={t("unit.mm")}
+          onCommit={(v) => {
+            checkpoint();
+            onMove(v);
+          }}
+        />
+      ) : (
+        <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
+          {value} {t("unit.mm")}
+        </span>
+      )}
     </div>
   );
 }
@@ -356,6 +373,7 @@ export function ValueSlider({
   className?: string;
 }) {
   const checkpoint = useCabinDesignStore((s) => s.checkpoint);
+  const pro = useStudioUiStore((s) => s.mode === "pro");
   const disabled = max <= min;
   const armed = useRef(false);
   return (
@@ -381,9 +399,25 @@ export function ValueSlider({
         }}
         className="flex-1 [&_[role=slider]]:size-5"
       />
-      <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
-        {value} {unit}
-      </span>
+      {pro && !disabled ? (
+        <PreciseInput
+          label={label}
+          value={value}
+          min={min}
+          max={Math.max(min, max)}
+          // Millimetres to the millimetre; other units keep the slider's step.
+          step={unit === "mm" || unit === "مم" ? 1 : step}
+          unit={unit}
+          onCommit={(v) => {
+            checkpoint();
+            onMove(v);
+          }}
+        />
+      ) : (
+        <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
+          {value} {unit}
+        </span>
+      )}
     </div>
   );
 }

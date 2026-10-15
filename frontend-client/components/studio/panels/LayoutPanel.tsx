@@ -11,7 +11,8 @@ import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore, type StudioFocusTarget } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
-import { OptionSwatchGrid, SwatchFace } from "./OptionSwatchGrid";
+import { OptionSwatchGrid } from "./OptionSwatchGrid";
+import { FeaturePanelsSection, HandrailStyleGroup, MirrorProGroups, MirrorShapePicker } from "./LayoutProSections";
 import {
   IssueRow,
   NumberField,
@@ -19,7 +20,6 @@ import {
   PanelNote,
   PanelSection,
   WallPicker,
-  useLocalizedName,
   useStudioFocus,
 } from "./shared";
 
@@ -86,7 +86,7 @@ export function LayoutPanel() {
         <MirrorSection layout={layout} pro={pro} enabled={ctx.hasMirror} />
       </Focusable>
       <Focusable target="FEATURE_PANEL">
-        <FeaturePanelSection layout={layout} pro={pro} />
+        <FeaturePanelsSection layout={layout} pro={pro} />
       </Focusable>
       <Focusable target="SKIRTING">
         <SkirtingSection layout={layout} pro={pro} />
@@ -145,6 +145,8 @@ function HandrailSection({ layout, pro, enabled }: { layout: CabinLayout; pro: b
             ))}
           </div>
         )}
+        {/* v2: profile, ends, finish, wrapped corners */}
+        {pro && <HandrailStyleGroup layout={layout} />}
       </div>
     </PanelSection>
   );
@@ -168,6 +170,8 @@ function MirrorSection({ layout, pro, enabled }: { layout: CabinLayout; pro: boo
     <PanelSection title={t("layout.mirror")}>
       <div className="space-y-3">
         <WallPicker label={t("layout.wall")} value={m.wall} onChange={(wall) => set({ wall, offsetMm: Math.max(0, Math.round((wallLengthMm(wall, dims) - m.widthMm) / 2)) })} />
+        {/* v2: shape in both modes */}
+        <MirrorShapePicker layout={layout} />
         {pro ? (
           <>
             <OffsetSlider label={t("layout.position")} value={m.offsetMm} min={0} max={Math.max(0, len - m.widthMm)} onMove={(v) => set({ offsetMm: v })} />
@@ -196,96 +200,9 @@ function MirrorSection({ layout, pro, enabled }: { layout: CabinLayout; pro: boo
             })}
           </div>
         )}
+        {/* v2: frame, tint, a second mirror */}
+        {pro && <MirrorProGroups layout={layout} />}
       </div>
-    </PanelSection>
-  );
-}
-
-function FeaturePanelSection({ layout, pro }: { layout: CabinLayout; pro: boolean }) {
-  const t = useStudioText();
-  const nameOf = useLocalizedName();
-  const setLayout = useCabinDesignStore((s) => s.setLayout);
-  const dims = useCabinDesignStore((s) => s.dimensions);
-  const catalog = useCabinDesignStore((s) => s.catalog);
-  const p = layout.featurePanel;
-  const wallGroup = groupForSlot(catalog, "WALL");
-
-  const enable = () => {
-    const wall: WallId = layout.mirror?.wall === "BACK" ? "LEFT" : "BACK";
-    const len = wallLengthMm(wall, dims);
-    const width = Math.round(Math.min(700, len * 0.5));
-    setLayout({ featurePanel: { wall, widthMm: width, offsetMm: Math.round((len - width) / 2), optionId: null, led: true } });
-  };
-
-  return (
-    <PanelSection
-      title={t("layout.panel")}
-      aside={
-        <button type="button" aria-pressed={!!p} className={chip(!!p)} onClick={() => (p ? setLayout({ featurePanel: null }) : enable())}>
-          {p ? t("layout.on") : t("layout.add")}
-        </button>
-      }
-    >
-      {!p ? (
-        <PanelNote>{t("layout.panelHint")}</PanelNote>
-      ) : (
-        <div className="space-y-3">
-          <WallPicker
-            label={t("layout.wall")}
-            value={p.wall}
-            onChange={(wall) => setLayout({ featurePanel: { ...p, wall, offsetMm: Math.max(0, Math.round((wallLengthMm(wall, dims) - p.widthMm) / 2)) } })}
-          />
-          {pro && (
-            <>
-              <OffsetSlider
-                label={t("layout.position")}
-                value={p.offsetMm}
-                min={0}
-                max={Math.max(0, wallLengthMm(p.wall, dims) - p.widthMm)}
-                onMove={(v) => setLayout({ featurePanel: { ...p, offsetMm: v } })}
-              />
-              <NumberField
-                label={t("layout.width")}
-                value={p.widthMm}
-                min={200}
-                max={wallLengthMm(p.wall, dims)}
-                unit={t("unit.mm")}
-                onCommit={(v) => setLayout({ featurePanel: { ...p, widthMm: v } })}
-              />
-            </>
-          )}
-          <div role="radiogroup" aria-label={t("layout.panelFinish")} className="grid grid-cols-4 gap-1.5">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={p.optionId === null}
-              aria-label={t("layout.contrast")}
-              title={t("layout.contrast")}
-              onClick={() => setLayout({ featurePanel: { ...p, optionId: null } })}
-              className={cn("aspect-square rounded-md border bg-[#3a3d42] outline-none focus-visible:ring-2 focus-visible:ring-ring", p.optionId === null ? "ring-2 ring-ring ring-offset-2 ring-offset-card" : "border-border-strong/60")}
-            />
-            {(wallGroup?.options ?? []).slice(0, 23).map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={p.optionId === o.id}
-                aria-label={nameOf(o)}
-                title={nameOf(o)}
-                onClick={() => setLayout({ featurePanel: { ...p, optionId: o.id } })}
-                className={cn("rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", p.optionId === o.id && "ring-2 ring-ring ring-offset-2 ring-offset-card")}
-              >
-                <SwatchFace option={o} className="block aspect-square w-full overflow-hidden rounded-md border border-border-strong/60" />
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-            <input type="checkbox" checked={p.led} onChange={(e) => setLayout({ featurePanel: { ...p, led: e.target.checked } })} className="size-4 accent-[hsl(var(--primary))]" />
-            {t("layout.led")}
-          </label>
-          <PanelNote>{t("layout.panelPrice")}</PanelNote>
-        </div>
-      )}
     </PanelSection>
   );
 }

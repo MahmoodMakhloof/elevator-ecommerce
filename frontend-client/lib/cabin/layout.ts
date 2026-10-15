@@ -20,6 +20,24 @@ import {
   type DoorPlacement,
   type WallId,
 } from "./geometry";
+import {
+  featurePanelPatch,
+  featurePanelsOf,
+  hasProDesignChoices,
+  mirrorPatch,
+  mirrorsOf,
+  normalizeLedEdges,
+  normalizeProDesign,
+  normalizeWallPro,
+  panelBand,
+  reseatAmong,
+  validatePro,
+  type ProLayoutFields,
+  type WallPanels,
+  type WallRail,
+  type LedEdges,
+} from "./layout-pro";
+import { PRO_DESIGN_KEYS, PRO_PLACEMENT_KEYS } from "./layout-keys";
 
 export interface MirrorPlacement {
   wall: WallId;
@@ -35,8 +53,14 @@ export interface FeaturePanelPlacement {
   widthMm: number;
   /** A finish from the wall material group; null = the walls' own finish in a contrasting tone. */
   optionId: string | null;
-  /** LED strips along the panel's long edges. */
+  /** LED strips along the panel's long edges (with `ledEdges`: any edge lit). */
   led: boolean;
+  /** v2: bottom edge from the floor; null/absent = from the skirting. */
+  bottomMm?: number | null;
+  /** v2: panel height; null/absent = up to the ceiling. */
+  heightMm?: number | null;
+  /** v2: which edges carry LED; absent = legacy `led` (the long sides). */
+  ledEdges?: LedEdges | null;
 }
 
 /** A two-tone wall: a lower band in its own finish, the wall's finish above. */
@@ -58,6 +82,10 @@ export interface WallTreatment {
    * the wall is an error.
    */
   glass: boolean;
+  /** v2: vertical panelisation (ignored on a glass wall). */
+  panels?: WallPanels | null;
+  /** v2: a horizontal mid-rail / bumper. */
+  rail?: WallRail | null;
 }
 
 export type LightTemperature = "WARM" | "NEUTRAL" | "COOL";
@@ -81,7 +109,7 @@ export interface CopDetails {
   braille: boolean;
 }
 
-export interface CabinLayout {
+export interface CabinLayout extends ProLayoutFields {
   handrail: { walls: WallId[]; heightMm: number };
   mirror: MirrorPlacement | null;
   featurePanel: FeaturePanelPlacement | null;
@@ -103,11 +131,11 @@ export interface CabinLayout {
 export const WALLS_ORDER: WallId[] = ["FRONT", "BACK", "LEFT", "RIGHT"];
 
 /** The design-control fields (everything but the fixtures' placement). */
-export const DESIGN_KEYS = ["walls", "lighting", "cop", "doorFinishOptionId", "skirtingOptionId"] as const;
+export const DESIGN_KEYS = ["walls", "lighting", "cop", "doorFinishOptionId", "skirtingOptionId", ...PRO_DESIGN_KEYS] as const;
 export type DesignKey = (typeof DESIGN_KEYS)[number];
 export type LayoutDesign = Pick<CabinLayout, DesignKey>;
 /** The placement fields. */
-export const PLACEMENT_KEYS = ["handrail", "mirror", "featurePanel", "skirtingMm"] as const;
+export const PLACEMENT_KEYS = ["handrail", "mirror", "featurePanel", "skirtingMm", ...PRO_PLACEMENT_KEYS] as const;
 
 /** Only the design-control fields that are set (never the placement). */
 export function designFieldsOf(layout: Partial<CabinLayout> | null | undefined): LayoutDesign {
@@ -125,7 +153,8 @@ export function hasDesignChoices(layout: Partial<CabinLayout> | null | undefined
     !!layout.lighting ||
     !!layout.cop ||
     !!layout.doorFinishOptionId ||
-    !!layout.skirtingOptionId
+    !!layout.skirtingOptionId ||
+    hasProDesignChoices(layout)
   );
 }
 
@@ -167,7 +196,10 @@ export type LayoutElement =
   | "WALL"
   | "LIGHTING"
   | "COP"
-  | "DOOR";
+  | "DOOR"
+  | "CEILING"
+  | "FLOOR"
+  | "LANDING";
 
 export interface LayoutIssue {
   level: "warning" | "error";
@@ -192,6 +224,8 @@ export interface LayoutContext {
    * layout names must be one of them; omitted = not checked.
    */
   wallOptionIds?: string[];
+  /** Ids of the active floor-finish options (the floor border); omitted = not checked. */
+  floorOptionIds?: string[];
   /** Walls fixtures must never be recommended onto (the glass walls). */
   avoidWalls?: WallId[];
 }
@@ -215,13 +249,13 @@ const overlaps = (a: Span, b: Span, gap = 0) => a[0] < b[1] + gap && b[0] < a[1]
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
 /** Spans along a wall taken by door openings (full height up to the door head). */
-function doorSpans(wall: WallId, doors: DoorPlacement[]): Array<{ span: Span; top: number }> {
+export function doorSpans(wall: WallId, doors: DoorPlacement[]): Array<{ span: Span; top: number }> {
   return doors
     .filter((d) => d.wall === wall)
     .map((d) => ({ span: [d.offsetMm, d.offsetMm + d.widthMm] as Span, top: d.heightMm ?? 2100 }));
 }
 
-function copSpan(wall: WallId, cop: CopPlacement | null): Span | null {
+export function copSpan(wall: WallId, cop: CopPlacement | null): Span | null {
   return cop && cop.wall === wall ? [cop.offsetMm, cop.offsetMm + COP_WIDTH_MM] : null;
 }
 
@@ -296,16 +330,35 @@ export function normalizeLayout(layout: CabinLayout, dims: Dimensions): CabinLay
     return { ...p, widthMm, offsetMm: Math.round(clamp(p.offsetMm, 0, len - widthMm)) };
   };
   const walls = [...new Set(layout.handrail.walls.filter((w) => WALLS.includes(w)))];
-  let mirror = layout.mirror ? fit(layout.mirror) : null;
-  if (mirror) {
-    const heightMm = Math.round(clamp(mirror.heightMm, 200, dims.heightMm));
-    mirror = { ...mirror, heightMm, bottomMm: Math.round(clamp(mirror.bottomMm, 0, dims.heightMm - heightMm)) };
-  }
+  const fitMirror = (m: MirrorPlacement): MirrorPlacement => {
+    const fitted = fit(m);
+    const heightMm = Math.round(clamp(fitted.heightMm, 200, dims.heightMm));
+    return { ...fitted, heightMm, bottomMm: Math.round(clamp(fitted.bottomMm, 0, dims.heightMm - heightMm)) };
+  };
+  const mirror = layout.mirror ? fitMirror(layout.mirror) : null;
+  const skirtingMm = Math.round(clamp(layout.skirtingMm, 0, SKIRTING_MAX_MM));
+  // v2: the feature panels live in an array; a legacy single panel is read into it.
+  const panels = featurePanelsOf(layout);
+  const writeArray = layout.featurePanels !== undefined || panels.length > 0;
+  const fitPanel = (p: FeaturePanelPlacement): FeaturePanelPlacement => {
+    const out = fit(p);
+    if (p.bottomMm != null) out.bottomMm = Math.round(clamp(p.bottomMm, 0, dims.heightMm - 200));
+    else delete out.bottomMm;
+    if (p.heightMm != null) out.heightMm = Math.round(clamp(p.heightMm, 200, dims.heightMm - (out.bottomMm ?? skirtingMm)));
+    else delete out.heightMm;
+    if (p.ledEdges !== undefined) {
+      out.ledEdges = normalizeLedEdges(p.ledEdges);
+      if (out.ledEdges) out.led = out.ledEdges.top || out.ledEdges.bottom || out.ledEdges.sides;
+    }
+    return out;
+  };
   return {
     handrail: { walls, heightMm: Math.round(clamp(layout.handrail.heightMm, 600, 1300)) },
     mirror,
-    featurePanel: layout.featurePanel ? fit(layout.featurePanel) : null,
-    skirtingMm: Math.round(clamp(layout.skirtingMm, 0, SKIRTING_MAX_MM)),
+    featurePanel: null,
+    skirtingMm,
+    ...(writeArray ? { featurePanels: panels.map(fitPanel) } : {}),
+    ...(layout.extraMirrors !== undefined ? { extraMirrors: (layout.extraMirrors ?? []).map(fitMirror) } : {}),
     ...normalizeDesign(layout, dims),
   };
 }
@@ -335,8 +388,13 @@ export function normalizeDesign(layout: Partial<CabinLayout>, dims: Dimensions):
               lowerOptionId: optionIdOr(raw.split.lowerOptionId),
             }
           : null;
-      const t: WallTreatment = { optionId: optionIdOr(raw.optionId), split, glass: raw.glass === true };
-      if (t.optionId || t.split || t.glass) walls[wall] = t;
+      const t: WallTreatment = {
+        optionId: optionIdOr(raw.optionId),
+        split,
+        glass: raw.glass === true,
+        ...normalizeWallPro(raw, wallLengthMm(wall, dims), dims.heightMm),
+      };
+      if (t.optionId || t.split || t.glass || t.panels || t.rail) walls[wall] = t;
     }
     if (Object.keys(walls).length) out.walls = walls;
   }
@@ -362,6 +420,7 @@ export function normalizeDesign(layout: Partial<CabinLayout>, dims: Dimensions):
   }
   if (layout.doorFinishOptionId !== undefined) out.doorFinishOptionId = optionIdOr(layout.doorFinishOptionId);
   if (layout.skirtingOptionId !== undefined) out.skirtingOptionId = optionIdOr(layout.skirtingOptionId);
+  Object.assign(out, normalizeProDesign(layout, dims));
   return out;
 }
 
@@ -378,7 +437,7 @@ function without(runs: Span[], avoid: Span): Span[] {
  * Re-seat a panel-like fixture into the widest free run of its wall (or another),
  * keeping clear of `avoid` (another fixture) on its wall.
  */
-function reseat<T extends { wall: WallId; offsetMm: number; widthMm: number }>(
+export function reseat<T extends { wall: WallId; offsetMm: number; widthMm: number }>(
   p: T,
   band: Span,
   ctx: LayoutContext,
@@ -432,73 +491,71 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
     }
   }
 
-  // Mirror: inside the car, clear of doors, the panel and the feature panel.
-  const m = layout.mirror;
-  if (m && ctx.hasMirror) {
-    const band: Span = [m.bottomMm, m.bottomMm + m.heightMm];
-    const span: Span = [m.offsetMm, m.offsetMm + m.widthMm];
-    const fpAvoid = layout.featurePanel && { wall: layout.featurePanel.wall, span: [layout.featurePanel.offsetMm, layout.featurePanel.offsetMm + layout.featurePanel.widthMm] as Span };
-    const clash = (reason: "door" | "cop" | "panel") => {
-      const fixed = reseat(m, band, ctx, fpAvoid);
-      issues.push({
-        level: "error",
-        code: reason === "door" ? "MIRROR_OVER_DOOR" : reason === "cop" ? "MIRROR_OVER_COP" : "MIRROR_OVER_PANEL",
-        element: "MIRROR",
-        message:
-          reason === "door"
-            ? { ar: "المراية فوق فتحة الباب — لازم تتنقل.", en: "The mirror covers a door opening — it has to move." }
-            : reason === "cop"
-              ? { ar: "المراية فوق لوحة التحكم — لازم تتنقل.", en: "The mirror covers the control panel — it has to move." }
-              : { ar: "المراية فوق البانوه الديكوري.", en: "The mirror overlaps the feature panel." },
-        ...(fixed && { fix: { mirror: fixed } }),
-      });
-    };
-    if (doorSpans(m.wall, ctx.doors).some((d) => overlaps(span, d.span, CLEARANCE_MM) && band[0] < d.top)) clash("door");
-    else {
-      const c = copSpan(m.wall, ctx.cop);
-      if (c && overlaps(span, c, CLEARANCE_MM) && overlaps(band, COP_BAND)) clash("cop");
-    }
-    const fp = layout.featurePanel;
-    if (fp && fp.wall === m.wall && overlaps(span, [fp.offsetMm, fp.offsetMm + fp.widthMm])) clash("panel");
-    if (m.bottomMm < rh + 60 && layout.handrail.walls.includes(m.wall) && m.bottomMm + m.heightMm > rh) {
-      issues.push({
-        level: "warning",
-        code: "MIRROR_BEHIND_RAIL",
-        element: "MIRROR",
-        message: {
-          ar: "المراية نازلة لورا الدرابزين — يُفضّل تبدأ فوقه.",
-          en: "The mirror runs down behind the handrail — it usually starts above it.",
-        },
-        fix: {
-          mirror: {
+  // Mirrors: inside the car, clear of doors, the panel and the feature panels (every mirror).
+  const panels = featurePanelsOf(layout);
+  const mirrors = mirrorsOf(layout);
+  if (ctx.hasMirror)
+    mirrors.forEach((m, mi) => {
+      const band: Span = [m.bottomMm, m.bottomMm + m.heightMm];
+      const span: Span = [m.offsetMm, m.offsetMm + m.widthMm];
+      const panelOnWall = panels.find((p) => p.wall === m.wall && overlaps(span, [p.offsetMm, p.offsetMm + p.widthMm]) && overlaps(band, panelBand(p, layout, h)));
+      const clash = (reason: "door" | "cop" | "panel") => {
+        const fixed = reseatAmong(m, band, ctx, layout, { mirror: mi });
+        issues.push({
+          level: "error",
+          code: reason === "door" ? "MIRROR_OVER_DOOR" : reason === "cop" ? "MIRROR_OVER_COP" : "MIRROR_OVER_PANEL",
+          element: "MIRROR",
+          message:
+            reason === "door"
+              ? { ar: "المراية فوق فتحة الباب — لازم تتنقل.", en: "The mirror covers a door opening — it has to move." }
+              : reason === "cop"
+                ? { ar: "المراية فوق لوحة التحكم — لازم تتنقل.", en: "The mirror covers the control panel — it has to move." }
+                : { ar: "المراية فوق البانوه الديكوري.", en: "The mirror overlaps the feature panel." },
+          ...(fixed && { fix: mirrorPatch(layout, mi, fixed) }),
+        });
+      };
+      if (doorSpans(m.wall, ctx.doors).some((d) => overlaps(span, d.span, CLEARANCE_MM) && band[0] < d.top)) clash("door");
+      else {
+        const c = copSpan(m.wall, ctx.cop);
+        if (c && overlaps(span, c, CLEARANCE_MM) && overlaps(band, COP_BAND)) clash("cop");
+      }
+      if (panelOnWall) clash("panel");
+      if (m.bottomMm < rh + 60 && layout.handrail.walls.includes(m.wall) && m.bottomMm + m.heightMm > rh && layout.mirrorStyle?.shape !== "FULL_HEIGHT") {
+        issues.push({
+          level: "warning",
+          code: "MIRROR_BEHIND_RAIL",
+          element: "MIRROR",
+          message: {
+            ar: "المراية نازلة لورا الدرابزين — يُفضّل تبدأ فوقه.",
+            en: "The mirror runs down behind the handrail — it usually starts above it.",
+          },
+          fix: mirrorPatch(layout, mi, {
             ...m,
             bottomMm: Math.min(rh + 60, h - 200),
             heightMm: Math.max(200, Math.min(m.heightMm, h - (rh + 60) - 100)),
-          },
-        },
-      });
-    }
-  }
-  if (m && !ctx.hasMirror) {
+          }),
+        });
+      }
+    });
+  if (mirrors.length && !ctx.hasMirror) {
     issues.push({
       level: "warning",
       code: "MIRROR_NOT_CHOSEN",
       element: "MIRROR",
       message: { ar: "حددت مكان مراية من غير ما تختار مراية من الإكسسوارات.", en: "A mirror is placed but no mirror is chosen in Accessories." },
-      fix: { mirror: null },
+      fix: { mirror: null, ...(layout.extraMirrors?.length ? { extraMirrors: [] } : {}) },
     });
   }
 
-  // Feature panel: a full-height accent, so it can never cross a door or the panel.
-  const fp = layout.featurePanel;
-  if (fp) {
+  // Feature panels: clear of every door and the control panel where their band meets them.
+  panels.forEach((fp, pi) => {
     const span: Span = [fp.offsetMm, fp.offsetMm + fp.widthMm];
-    const hitsDoor = doorSpans(fp.wall, ctx.doors).some((d) => overlaps(span, d.span, CLEARANCE_MM));
+    const band = panelBand(fp, layout, h);
+    const hitsDoor = doorSpans(fp.wall, ctx.doors).some((d) => overlaps(span, d.span, CLEARANCE_MM) && band[0] < d.top);
     const c = copSpan(fp.wall, ctx.cop);
-    const hitsCop = !!c && overlaps(span, c, CLEARANCE_MM);
+    const hitsCop = !!c && overlaps(span, c, CLEARANCE_MM) && overlaps(band, COP_BAND);
     if (hitsDoor || hitsCop) {
-      const mAvoid = layout.mirror && { wall: layout.mirror.wall, span: [layout.mirror.offsetMm, layout.mirror.offsetMm + layout.mirror.widthMm] as Span };
-      const fixed = reseat(fp, [0, h], ctx, mAvoid);
+      const fixed = reseatAmong(fp, band, ctx, layout, { panel: pi });
       issues.push({
         level: "error",
         code: hitsDoor ? "PANEL_OVER_DOOR" : "PANEL_OVER_COP",
@@ -506,10 +563,10 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
         message: hitsDoor
           ? { ar: "البانوه الديكوري فوق فتحة الباب.", en: "The feature panel crosses a door opening." }
           : { ar: "البانوه الديكوري فوق لوحة التحكم.", en: "The feature panel covers the control panel." },
-        ...(fixed && { fix: { featurePanel: fixed } }),
+        ...(fixed && { fix: featurePanelPatch(layout, pi, fixed) }),
       });
     }
-  }
+  });
 
   issues.push(...validateDesign(layout, ctx));
 
@@ -607,11 +664,10 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         fix: patchWall({ ...tr, glass: false }),
       });
     }
-    const m = layout.mirror;
-    if (m && m.wall === wall) {
+    mirrorsOf(layout).forEach((m, mi) => {
+      if (m.wall !== wall) return;
       const band: Span = [m.bottomMm, m.bottomMm + m.heightMm];
-      const fpAvoid = layout.featurePanel && { wall: layout.featurePanel.wall, span: [layout.featurePanel.offsetMm, layout.featurePanel.offsetMm + layout.featurePanel.widthMm] as Span };
-      const moved = reseat(m, band, away, fpAvoid);
+      const moved = reseatAmong(m, band, away, layout, { mirror: mi });
       issues.push({
         level: "error",
         code: "GLASS_WALL_MIRROR",
@@ -621,13 +677,12 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
           ar: `المراية على الحائط ${wallAr} وهو إزاز — انقلها لحائط تاني.`,
           en: `The mirror is on the glass ${wallEn} wall — move it to another wall.`,
         },
-        fix: moved ? { mirror: moved } : patchWall({ ...tr, glass: false }),
+        fix: moved ? mirrorPatch(layout, mi, moved) : mi === 0 ? patchWall({ ...tr, glass: false }) : mirrorPatch(layout, mi, null),
       });
-    }
-    const fp = layout.featurePanel;
-    if (fp && fp.wall === wall) {
-      const mAvoid = m && m.wall !== wall ? { wall: m.wall, span: [m.offsetMm, m.offsetMm + m.widthMm] as Span } : null;
-      const moved = reseat(fp, [0, h], away, mAvoid);
+    });
+    featurePanelsOf(layout).forEach((fp, pi) => {
+      if (fp.wall !== wall) return;
+      const moved = reseatAmong(fp, panelBand(fp, layout, h), away, layout, { panel: pi });
       issues.push({
         level: "error",
         code: "GLASS_WALL_PANEL",
@@ -637,9 +692,9 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
           ar: `البانوه الديكوري على الحائط ${wallAr} وهو إزاز — انقله لحائط تاني.`,
           en: `The feature panel is on the glass ${wallEn} wall — move it to another wall.`,
         },
-        fix: moved ? { featurePanel: moved } : { featurePanel: null },
+        fix: featurePanelPatch(layout, pi, moved),
       });
-    }
+    });
     if (layout.handrail.walls.includes(wall)) {
       issues.push({
         level: "warning",
@@ -711,13 +766,14 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
       fix: { skirtingOptionId: null },
     });
   }
+  issues.push(...validatePro(layout, ctx));
   return issues;
 }
 
 /** Apply every available fix, in order, re-validating after each. */
 export function autoFixLayout(layout: CabinLayout, ctx: LayoutContext): CabinLayout {
   let current = layout;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
     const next = validateLayout(current, ctx).find((issue) => issue.fix);
     if (!next) break;
     current = normalizeLayout({ ...current, ...next.fix }, ctx.dimensions);

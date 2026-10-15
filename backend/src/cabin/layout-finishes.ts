@@ -15,6 +15,8 @@ export interface LayoutFinishRef {
   /** Human name of the field, used in the error message ("left wall finish"). */
   label: string;
   id: string;
+  /** The group it must belong to; absent = the wall-finish group (WALL). */
+  slot?: 'FLOOR';
 }
 
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -36,6 +38,25 @@ export function layoutFinishRefs(layout: LayoutInput | null | undefined): Layout
   }
   push('door finish', layout.doorFinishOptionId);
   push('skirting finish', layout.skirtingOptionId);
+
+  // Design control v2: every finish is a wall finish, except the floor border's (a floor finish).
+  const v2Panels = Array.isArray(layout.featurePanels) ? layout.featurePanels : [];
+  v2Panels.forEach((p, i) => push(`feature panel ${i + 1} finish`, p?.optionId));
+  for (const wall of WALLS) {
+    const t = walls[wall];
+    if (!t || typeof t !== 'object') continue;
+    push(`${WALL_NAME[wall]} wall joint finish`, t.panels?.jointOptionId);
+    push(`${WALL_NAME[wall]} wall mid-rail finish`, t.rail?.optionId);
+  }
+  push('handrail finish', layout.handrailStyle?.optionId);
+  push('ceiling frame finish', layout.ceiling?.frameOptionId);
+  push('sill finish', layout.floor?.sillOptionId);
+  push('door frame finish', layout.carDoor?.frameOptionId);
+  push('corner trim finish', layout.corners?.optionId);
+  push('landing frame finish', layout.landing?.frameOptionId);
+  push('landing wall finish', layout.landing?.wallOptionId);
+  const border = layout.floor?.borderOptionId;
+  if (isId(border)) refs.push({ label: 'floor border finish', id: border, slot: 'FLOOR' });
   return refs;
 }
 
@@ -54,18 +75,22 @@ export async function firstNonWallFinish(
 ): Promise<LayoutFinishRef | null> {
   const refs = layoutFinishRefs(layout);
   if (!refs.length) return null;
-  const found = await prisma.cabinOption.findMany({
-    where: {
-      id: { in: [...new Set(refs.map((r) => r.id))] },
-      isActive: true,
-      group: { renderSlot: 'WALL', isActive: true },
-    },
-    select: { id: true },
-  });
-  const ok = new Set(found.map((o) => o.id));
-  return refs.find((r) => !ok.has(r.id)) ?? null;
+  // One query per group the layout names (the floor's only when it names a floor finish).
+  const okIn = async (slot: 'WALL' | 'FLOOR', ids: string[]) => {
+    if (!ids.length) return new Set<string>();
+    const found = await prisma.cabinOption.findMany({
+      where: { id: { in: [...new Set(ids)] }, isActive: true, group: { renderSlot: slot, isActive: true } },
+      select: { id: true },
+    });
+    return new Set(found.map((o) => o.id));
+  };
+  const wallRefs = refs.filter((r) => !r.slot);
+  const floorRefs = refs.filter((r) => r.slot === 'FLOOR');
+  const okWall = await okIn('WALL', wallRefs.map((r) => r.id));
+  const okFloor = await okIn('FLOOR', floorRefs.map((r) => r.id));
+  return refs.find((r) => !(r.slot === 'FLOOR' ? okFloor : okWall).has(r.id)) ?? null;
 }
 
-/** The message for a finish that is not a wall finish ("The left wall finish is not a wall finish in the catalog"). */
+/** The message for a finish in the wrong group ("The left wall finish is not a wall finish in the catalog"). */
 export const notAWallFinish = (ref: LayoutFinishRef) =>
-  `The ${ref.label} is not a wall finish in the catalog`;
+  `The ${ref.label} is not a ${ref.slot === 'FLOOR' ? 'floor' : 'wall'} finish in the catalog`;

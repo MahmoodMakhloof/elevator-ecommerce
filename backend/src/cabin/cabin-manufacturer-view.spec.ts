@@ -182,11 +182,34 @@ describe('toManufacturerOrderView build spec (frozen layout)', () => {
           finish: ref('oak', 'Oak', 'بلوط'),
           split: { heightMm: 1000, lowerFinish: ref('steel', 'Brushed steel', 'استانلس مطفي') },
           glass: false,
+          panels: null,
+          rail: null,
         },
-        RIGHT: { finish: null, split: null, glass: true },
+        RIGHT: { finish: null, split: null, glass: true, panels: null, rail: null },
       },
       lighting: { temperature: 'WARM', brightness: 70, cove: true },
       cop: { buttons: 'SQUARE', display: 'TFT', braille: true },
+      // v2: the legacy single panel is read into the list; the mirror is the only one.
+      featurePanels: [
+        {
+          wall: 'LEFT',
+          offsetMm: 300,
+          widthMm: 600,
+          bottomMm: null,
+          heightMm: null,
+          led: true,
+          ledEdges: { top: false, bottom: false, sides: true },
+          finish: ref('fp', 'Walnut', 'جوز'),
+        },
+      ],
+      mirrors: [{ wall: 'BACK', offsetMm: 200, widthMm: 700, bottomMm: 960, heightMm: 1000 }],
+      mirrorStyle: null,
+      handrailStyle: null,
+      ceiling: null,
+      floor: null,
+      carDoor: null,
+      corners: null,
+      landing: null,
     });
   });
 
@@ -209,6 +232,15 @@ describe('toManufacturerOrderView build spec (frozen layout)', () => {
       walls: {},
       lighting: null,
       cop: null,
+      featurePanels: [],
+      mirrors: [],
+      mirrorStyle: null,
+      handrailStyle: null,
+      ceiling: null,
+      floor: null,
+      carDoor: null,
+      corners: null,
+      landing: null,
     });
   });
 
