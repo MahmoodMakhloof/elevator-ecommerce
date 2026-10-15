@@ -21,6 +21,7 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { PanelNote, rovingRadioKeyDown, rovingTabIndex, useLocalizedName } from "./shared";
+import { RealisticThumb } from "../immersive/RealisticThumb";
 
 export interface ReferenceGridProps {
   /** Called when a model is picked. `finishesOnly` is only ever true in Pro. */
@@ -229,17 +230,20 @@ function ModelCard({
         {model.heroImage ? (
           <img src={model.heroImage} alt="" loading="lazy" className="size-full object-cover" />
         ) : catalog ? (
-          <CabinIllustration
-            widthMm={model.widthMm}
-            depthMm={model.depthMm}
-            heightMm={model.heightMm}
-            wall={slotOption(catalog, model, "WALL")}
-            floor={slotOption(catalog, model, "FLOOR")}
-            ceiling={slotOption(catalog, model, "CEILING")}
-            handrail={slotOption(catalog, model, "HANDRAIL")}
-            mirror={slotOption(catalog, model, "MIRROR")}
-            className="size-full"
-          />
+          // A realistic render replaces the illustration once ready (components/studio/immersive).
+          <RealisticThumb model={model} catalog={catalog}>
+            <CabinIllustration
+              widthMm={model.widthMm}
+              depthMm={model.depthMm}
+              heightMm={model.heightMm}
+              wall={slotOption(catalog, model, "WALL")}
+              floor={slotOption(catalog, model, "FLOOR")}
+              ceiling={slotOption(catalog, model, "CEILING")}
+              handrail={slotOption(catalog, model, "HANDRAIL")}
+              mirror={slotOption(catalog, model, "MIRROR")}
+              className="size-full"
+            />
+          </RealisticThumb>
         ) : (
           <ModelThumb model={model} />
         )}
