@@ -86,7 +86,7 @@ export function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
             ))}
           </div>
         )}
-        <div className={cn("order-1 bg-surface lg:order-none lg:h-auto", readOnly ? "flex-1" : "h-[55vh] shrink-0")} />
+        <div className={cn("order-1 bg-surface lg:order-none lg:h-auto", readOnly ? "flex-1" : "h-[46dvh] min-h-[260px] shrink-0")} />
         {!readOnly && <div className="order-3 flex-1 bg-card lg:order-none lg:border-s lg:border-border" />}
       </div>
     </div>
@@ -207,8 +207,10 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
           // The start screen covers the workspace; nothing behind it is reachable until it closes.
           inert={showStart || undefined}
           className={cn(
-            "flex min-h-0 flex-1 flex-col overflow-y-auto",
-            "lg:grid lg:overflow-hidden",
+            // Phones: the 3D view stays on screen and only the panel under it scrolls,
+            // so every change is seen as it is made.
+            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            "lg:grid",
             readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
           )}
         >
@@ -222,11 +224,11 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
             className={cn(
               "order-1 lg:order-none lg:h-auto lg:min-h-0",
               // Nothing follows the canvas in a shared view: let it fill the screen.
-              readOnly ? "min-h-[320px] flex-1" : "h-[55vh] shrink-0",
+              readOnly ? "min-h-[320px] flex-1" : "h-[46dvh] min-h-[260px] shrink-0",
             )}
           />
           {!readOnly && (
-            <Inspector className="order-3 lg:order-none lg:min-h-0 lg:overflow-y-auto lg:border-s lg:border-border" />
+            <Inspector className="order-3 min-h-0 flex-1 overflow-y-auto overscroll-contain lg:order-none lg:border-s lg:border-border" />
           )}
         </div>
         {showStart && <StartScreen />}
