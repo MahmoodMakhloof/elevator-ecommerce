@@ -5,7 +5,7 @@ import {
   Package, FilePlus2, BadgeCheck, Warehouse, FolderTree, Tags, Percent, BookText, FileText,
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
-  MapPin, Cog, LineChart, Scale,
+  MapPin, Cog, LineChart, Scale, Handshake,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -90,6 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"] }),
   // الحسابات
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
+  page("partner-applications", "طلبات الانضمام", "/partner-applications", Handshake, "accounts", { keywords: ["موردين", "مصانع", "انضمام"] }),
   page("users", "المستخدمون", "/users", Users, "accounts", { keywords: ["عملاء"] }),
   page("admins", "حسابات المسؤولين", "/admins", UserCog, "accounts", { superAdminOnly: true }),
   // المحتوى

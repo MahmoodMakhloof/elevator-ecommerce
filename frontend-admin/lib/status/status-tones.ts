@@ -19,11 +19,11 @@ export const STATUS_TONES: Record<string, Tone> = {
   PENDING_QUOTES: "warning", PENDING_REVIEW: "warning", RECEIPT_SUBMITTED: "warning",
   REQUESTED: "warning", UNDER_REVIEW: "warning", SUBMITTED: "warning", OPEN: "warning",
   UNPAID: "warning", WARNING: "warning", RE_SCHEDULED: "warning", ACCRUED: "warning",
-  AWAITING_REVIEW: "warning", REFUND_DUE: "warning",
+  AWAITING_REVIEW: "warning", REFUND_DUE: "warning", NEW: "warning",
   // info — in progress
   PROCESSING: "info", SHIPPED: "info", ASSIGNED: "info", IN_PROGRESS: "info",
   SCHEDULED: "info", INSPECTED: "info", QUOTED: "info", ISSUED: "info", INVOICED: "info",
-  QUEUED: "info", RECEIVED: "info", PAUSED: "info",
+  QUEUED: "info", RECEIVED: "info", PAUSED: "info", CONTACTED: "info",
   // danger
   FAILED: "danger", DELIVERY_FAILED: "danger", REJECTED: "danger", OVERDUE: "danger",
   BLOCKED: "danger", FORFEITED: "danger", MISSED: "danger", DECLINED: "danger",

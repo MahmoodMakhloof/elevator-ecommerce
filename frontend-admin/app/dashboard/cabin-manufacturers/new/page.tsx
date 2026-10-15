@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -15,7 +15,12 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { toast } from "react-hot-toast";
 import { Factory } from "lucide-react";
 import { arabicErrorMessage } from "@/lib/i18n";
-import { PageHeader, Section } from "@/components/admin";
+import { LoadingState, PageHeader, Section } from "@/components/admin";
+import {
+  PartnerPrefillNotice,
+  markPartnerApplicationApproved,
+  usePartnerPrefill,
+} from "@/components/partner-applications/partner-prefill";
 
 // Password floor matches the backend DTO (@MinLength(8)); anything shorter is
 // rejected server-side with a field list.
@@ -35,8 +40,32 @@ const createFactorySchema = z.object({
 
 type CreateFactoryFormData = z.infer<typeof createFactorySchema>;
 
+const HEADER = {
+  title: "مصنع كبائن جديد",
+  description: "إنشاء حساب المصنع وبيانات شركته",
+  backHref: "/dashboard/cabin-manufacturers",
+  backLabel: "مصانع الكبائن",
+};
+
+// useSearchParams (the join-application prefill) must sit under Suspense.
 export default function NewCabinManufacturerPage() {
+  return (
+    <Suspense
+      fallback={
+        <div>
+          <PageHeader {...HEADER} />
+          <LoadingState variant="detail" />
+        </div>
+      }
+    >
+      <NewCabinManufacturerForm />
+    </Suspense>
+  );
+}
+
+function NewCabinManufacturerForm() {
   const router = useRouter();
+  const prefill = usePartnerPrefill();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +75,7 @@ export default function NewCabinManufacturerPage() {
     formState: { errors },
   } = useForm<CreateFactoryFormData>({
     resolver: zodResolver(createFactorySchema),
+    defaultValues: prefill.defaults,
   });
 
   const onSubmit = async (data: CreateFactoryFormData) => {
@@ -54,6 +84,7 @@ export default function NewCabinManufacturerPage() {
     try {
       await apiClient.createCabinManufacturer(data);
       toast.success("تم إنشاء مصنع الكبائن");
+      await markPartnerApplicationApproved(prefill.applicationId);
       router.push("/dashboard/cabin-manufacturers");
     } catch (e) {
       // Validation failures come back as an array of field messages; arabicErrorMessage joins them.
@@ -71,12 +102,7 @@ export default function NewCabinManufacturerPage() {
 
   return (
     <div>
-      <PageHeader
-        title="مصنع كبائن جديد"
-        description="إنشاء حساب المصنع وبيانات شركته"
-        backHref="/dashboard/cabin-manufacturers"
-        backLabel="مصانع الكبائن"
-      />
+      <PageHeader {...HEADER} />
 
       <Section
         title="بيانات المصنع"
@@ -85,6 +111,7 @@ export default function NewCabinManufacturerPage() {
         className="max-w-3xl"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <PartnerPrefillNotice prefill={prefill} />
           {error && (
             <div role="alert" className="rounded-md bg-destructive-soft p-3 text-sm text-destructive">
               {error}

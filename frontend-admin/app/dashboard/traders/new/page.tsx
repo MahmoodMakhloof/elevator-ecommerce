@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -16,7 +16,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
-import { PageHeader, Section } from "@/components/admin";
+import { LoadingState, PageHeader, Section } from "@/components/admin";
+import {
+  PartnerPrefillNotice,
+  markPartnerApplicationApproved,
+  usePartnerPrefill,
+} from "@/components/partner-applications/partner-prefill";
 
 const registerTraderSchema = z.object({
   name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
@@ -34,8 +39,32 @@ const registerTraderSchema = z.object({
 
 type RegisterTraderFormData = z.infer<typeof registerTraderSchema>;
 
+const HEADER = {
+  title: "تاجر جديد",
+  description: "إنشاء حساب مورد يدخل به المالك إلى بوابة الموردين",
+  backHref: "/dashboard/traders",
+  backLabel: "التجار",
+};
+
+// useSearchParams (the join-application prefill) must sit under Suspense.
 export default function NewTraderPage() {
+  return (
+    <Suspense
+      fallback={
+        <div>
+          <PageHeader {...HEADER} />
+          <LoadingState variant="detail" />
+        </div>
+      }
+    >
+      <NewTraderForm />
+    </Suspense>
+  );
+}
+
+function NewTraderForm() {
   const router = useRouter();
+  const prefill = usePartnerPrefill();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Guards a second Enter press before the disabled state renders.
@@ -47,6 +76,7 @@ export default function NewTraderPage() {
     formState: { errors },
   } = useForm<RegisterTraderFormData>({
     resolver: zodResolver(registerTraderSchema),
+    defaultValues: prefill.defaults,
   });
 
   const onSubmit = async (data: RegisterTraderFormData) => {
@@ -57,6 +87,7 @@ export default function NewTraderPage() {
     try {
       await apiClient.registerTrader(data);
       toast.success("تم إنشاء التاجر بنجاح");
+      await markPartnerApplicationApproved(prefill.applicationId);
       router.push("/dashboard/traders");
     } catch (e) {
       const message = `تعذّر إنشاء التاجر: ${apiErrorText(e)}`;
@@ -70,12 +101,7 @@ export default function NewTraderPage() {
 
   return (
     <div>
-      <PageHeader
-        title="تاجر جديد"
-        description="إنشاء حساب مورد يدخل به المالك إلى بوابة الموردين"
-        backHref="/dashboard/traders"
-        backLabel="التجار"
-      />
+      <PageHeader {...HEADER} />
 
       <Section
         title="بيانات التاجر"
@@ -84,6 +110,7 @@ export default function NewTraderPage() {
         className="max-w-3xl"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <PartnerPrefillNotice prefill={prefill} />
           {error && (
             <div role="alert" className="rounded-md bg-destructive-soft p-3 text-sm text-destructive">
               {error}

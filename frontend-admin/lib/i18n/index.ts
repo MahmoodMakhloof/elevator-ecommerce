@@ -66,6 +66,7 @@ const labels: Record<string, string> = {
   PAYMENT_PROCESSED: "معالجة دفعة", SYSTEM_ALERT: "تنبيه النظام", SYSTEM_EVENT: "حدث النظام",
   RETURN_REQUESTED: "طلب إرجاع", RETURN_STATUS_UPDATED: "تحديث حالة الإرجاع",
   ITEM_REQUEST_SUBMITTED: "طلب إضافة صنف", ITEM_REQUEST_REVIEWED: "مراجعة طلب صنف",
+  PARTNER_APPLICATION_SUBMITTED: "طلب انضمام جديد",
   LISTING_PRICE_FLAGGED: "عرض يحتاج مراجعة السعر", LOGIN: "تسجيل الدخول", LOGOUT: "تسجيل الخروج",
   SERVICE_REQUEST_CREATED: "طلب خدمة جديد", SERVICE_REQUEST_UPDATED: "تحديث طلب خدمة",
   credit: "الائتمان", payment: "الدفع", returns: "المرتجعات", loyalty: "الولاء", notifications: "الإشعارات", security: "الأمان",
@@ -90,6 +91,8 @@ const labels: Record<string, string> = {
   // WhatsApp channel
   BOT: "المساعد الآلي", HUMAN: "موظف", IN: "وارد", OUT: "صادر", AI: "ذكاء اصطناعي", AGENT: "موظف الدعم",
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
+  // Partner (supplier / cabin-factory) join applications
+  NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن",
 };
 
 export function arabicLabel(value?: string | null): string {

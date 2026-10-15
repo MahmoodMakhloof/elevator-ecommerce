@@ -31,6 +31,12 @@ import type {
   MaintenanceListParams,
   MaintenanceSubscription,
 } from "../maintenance";
+import type {
+  PartnerApplication,
+  PartnerApplicationListParams,
+  PartnerApplicationPage,
+  UpdatePartnerApplicationInput,
+} from "../partner-applications";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -1147,6 +1153,31 @@ class ApiClient {
     const response = await this.client.patch(`/item-requests/${id}/reject`, {
       reason,
     });
+    return response.data;
+  }
+
+  // Partner applications (supplier / cabin-factory join requests)
+  async getPartnerApplications(
+    params: PartnerApplicationListParams = {},
+  ): Promise<PartnerApplicationPage> {
+    const query: Record<string, string | number> = {};
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") query[key] = value;
+    });
+    const response = await this.client.get("/admin/partner-applications", {
+      params: query,
+    });
+    return response.data;
+  }
+
+  async updatePartnerApplication(
+    id: string,
+    body: UpdatePartnerApplicationInput,
+  ): Promise<PartnerApplication> {
+    const response = await this.client.patch(
+      `/admin/partner-applications/${id}`,
+      body,
+    );
     return response.data;
   }
 
