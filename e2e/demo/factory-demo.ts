@@ -395,7 +395,7 @@ async function placeCabinOrder(optionIds: string[]) {
     let note = "";
     for (let i = 0; i < 15 && !note; i++) {
       note = sql(
-        `select concat(n.title, '|~|', n.message) from notifications n join users u on u.id=n.userId where u.email='${FACTORY.email}' and n.title like '%كابينة%' order by n.createdAt desc limit 1`,
+        `select concat(n.title, '|~|', n.message) from notifications n join trader_profiles t on t.id=n.traderId join users u on u.id=t.userId where u.email='${FACTORY.email}' and n.title like '%كابينة%' order by n.createdAt desc limit 1`,
       );
       if (!note) await new Promise((r) => setTimeout(r, 1000));
     }
