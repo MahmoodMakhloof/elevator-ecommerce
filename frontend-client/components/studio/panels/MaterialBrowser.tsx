@@ -20,6 +20,7 @@ import {
   OptionSwatchGrid,
   type OptionSwatchGridProps,
 } from "./OptionSwatchGrid";
+import { RecentFinishes } from "../ease/RecentFinishes";
 
 /** Below this many finishes a plain grid reads better than a filter bar. */
 const BROWSE_FROM = 10;
@@ -76,8 +77,15 @@ export function MaterialBrowser(
   );
   const fav = { has: (id: string) => favorites.has(id), toggle: toggleFav };
 
+  // "Recently used" sits on top of every finish picker (components/studio/ease).
+  const recentRow = <RecentFinishes group={group} value={props.value} onChoose={props.onChoose} />;
   if (group.options.length < BROWSE_FROM)
-    return <OptionSwatchGrid {...props} favorites={fav} />;
+    return (
+      <div className="space-y-2.5">
+        {recentRow}
+        <OptionSwatchGrid {...props} favorites={fav} />
+      </div>
+    );
 
   const filtered = !!(query || category || family || favoritesOnly);
   const clear = () => {
@@ -100,6 +108,7 @@ export function MaterialBrowser(
 
   return (
     <div className="space-y-3">
+      {recentRow}
       <label className="relative block">
         <span className="sr-only">{t("browser.search")}</span>
         <Search

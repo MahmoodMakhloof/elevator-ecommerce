@@ -21,6 +21,7 @@ import { openSheetTab, useStudioExport } from "./ExportMenu";
 import { authDecision } from "@/lib/cabin/saved-designs";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useStudioActions, type SharedLink } from "./useStudioActions";
+import { EaseLayer } from "./ease/EaseLayer";
 
 export interface StudioShellProps {
   /** A shared design: view only — no tools, no inspector, no editing, no price. */
@@ -237,6 +238,8 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
         backTo={gateBackTo}
       />
       {!readOnly && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}
+      {/* Shortcuts, command palette, tour, compare, canvas toolbar (components/studio/ease). */}
+      {!readOnly && <EaseLayer onSave={() => void save()} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import {
   cabinCarriesDoorLeaves,
@@ -39,6 +39,12 @@ interface Props {
   /** A view-only plan (shared preview, review summary): doors can be picked
    * out but never dragged, and nothing lands in undo history. */
   readOnly?: boolean;
+  /** Extra layers in this view's px space (the studio's fixtures and keyboard
+   * focus): `under` is drawn beneath the panel and doors, `over` on top. */
+  under?: (g: Scale) => ReactNode;
+  over?: (g: Scale) => ReactNode;
+  /** With layers the plan is interactive: a labelled group instead of an image. */
+  label?: string;
 }
 
 /**
@@ -103,6 +109,9 @@ export function CabinPlanView({
   onMoveDoor,
   onSelectDoor,
   readOnly = false,
+  under,
+  over,
+  label,
 }: Props) {
   const { locale } = useI18n();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -150,9 +159,9 @@ export function CabinPlanView({
       onPointerMove={handleMove}
       onPointerUp={endDrag}
       onPointerLeave={endDrag}
-      role="img"
+      role={under || over ? "group" : "img"}
       aria-label={
-        locale === "ar" ? "مخطط أرضية الكابينة (منظر علوي)" : "Cabin floor plan (top view)"
+        label ?? (locale === "ar" ? "مخطط أرضية الكابينة (منظر علوي)" : "Cabin floor plan (top view)")
       }
     >
       {/* floor footprint */}
@@ -221,6 +230,8 @@ export function CabinPlanView({
       >
         {locale === "ar" ? "الواجهة" : "FRONT"}
       </text>
+
+      {under?.(g)}
 
       {/* control panel — a plate on the inside of its wall */}
       {cop &&
@@ -328,6 +339,7 @@ export function CabinPlanView({
           </g>
         );
       })}
+      {over?.(g)}
     </svg>
   );
 }

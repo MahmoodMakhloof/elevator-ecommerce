@@ -579,3 +579,154 @@ test("tapping a wall on the 3D cabin opens that wall's controls", async ({ page 
   ).toBeChecked();
   await expect(page.getByRole("heading", { name: "Right wall" })).toBeVisible();
 });
+
+/* ------------------------------------------- studio v2: ease of use */
+
+test("a ready style in Simple dresses the whole cabin, and one Undo takes it all back", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  // Simple mode opens on References, ready styles first.
+  const themes = page.getByRole("region", { name: "Ready styles" });
+  await expect(themes).toBeVisible();
+  const classic = themes.getByRole("button", { name: "Apply style: Classic wood" });
+  await classic.click();
+  await expect(classic).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Style “Classic wood” applied.")).toBeVisible();
+
+  // Matched by role from the catalog (no ids in the theme): the wood veneer, a warm light.
+  await page.getByRole("button", { name: "Walls", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "WOOD_VENEER_HPL" }).first()).toBeChecked();
+  await page.getByRole("button", { name: "Ceiling", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).toBeChecked();
+
+  // One step back undoes the walls and the light together.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Walls", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "STAINLESS_304_BRUSHED" }).first()).toBeChecked();
+  await expect(page.locator("header").first().getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+});
+
+test("standards check: the accessible-lift toggle turns advice into requirements and «Make it compliant» fixes them in one step", async ({ page }) => {
+  await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Standards check" }).click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Standards check");
+  await expect(page.getByText(/not a certification/)).toBeVisible();
+  const rows = page.locator("[data-compliance]");
+  await expect(rows).toHaveCount(10);
+  await expect(page.locator("[data-compliance][data-status='fail']")).toHaveCount(0);
+
+  await page.getByRole("switch", { name: "Accessible lift" }).click();
+  await expect(page.locator("[data-compliance='HANDRAIL_SIDE']")).toHaveAttribute("data-status", "fail");
+  await expect(page.locator("[data-compliance='COP_TACTILE']")).toHaveAttribute("data-status", "fail");
+
+  await page.getByRole("button", { name: "Make it compliant" }).click();
+  await expect(page.getByText(/fixes applied\./)).toBeVisible();
+  await expect(page.locator("[data-compliance][data-status='fail']")).toHaveCount(0);
+  await expect(page.locator("[data-compliance='HANDRAIL_SIDE']")).toHaveAttribute("data-status", "pass");
+  await expect(page.locator("[data-compliance='MIRROR_TURN']")).toHaveAttribute("data-status", "pass");
+  await expect(page.getByRole("button", { name: "Make it compliant" })).toBeDisabled();
+
+  // The fix chose a handrail and a mirror for the customer: visible in Accessories.
+  await page.getByRole("button", { name: "Accessories" }).click();
+  await expect(page.getByRole("radio", { name: "HANDRAIL one" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "MIRROR one" })).toBeChecked();
+
+  // All of it is one undo step.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("radio", { name: "HANDRAIL one" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Standards check" }).click();
+  await expect(page.locator("[data-compliance='HANDRAIL_SIDE']")).toHaveAttribute("data-status", "fail");
+});
+
+test("Top view: Tab to a door, arrow keys move it 10 / 1 / 100 mm with announcements, one undo; a wall click opens it", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("tab", { name: "Top" }).click();
+
+  const door = page.locator("[data-plan-key^='door:']").first();
+  const offsetOf = async () => Number(/(\d+) mm from the corner/.exec((await door.getAttribute("aria-label")) ?? "")?.[1]);
+  await door.focus();
+  const start = await offsetOf();
+  expect(start).toBeGreaterThan(100);
+
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(offsetOf).toBe(start + 10);
+  await expect(page.locator("[data-plan-announce]")).toContainText(`${start + 10} mm from the corner`);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(offsetOf).toBe(start + 11);
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(offsetOf).toBe(start - 89);
+
+  // The burst of presses is one undo step.
+  await page.keyboard.press("Control+z");
+  await expect.poll(offsetOf).toBe(start);
+
+  // The last door can't be removed — said out loud.
+  await door.focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator("[data-plan-announce]")).toContainText("at least one door");
+
+  // A click on a wall in the plan opens that wall's controls.
+  await page.locator("[data-plan-wall='BACK'] [data-plan-wall-hit]").click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
+  await expect(page.getByRole("heading", { name: "Back wall" })).toBeVisible();
+
+  // Measurements overlay.
+  await page.getByRole("button", { name: "Measurements" }).click();
+  await expect(page.getByRole("button", { name: "Measurements" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Ctrl+K finds a finish, opens its panel and applies it; ? shows the shortcuts", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", { name: "Search the studio" });
+  await expect(search).toBeFocused();
+  await search.fill("granite");
+  await expect(page.getByRole("option", { name: /GRANITE/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveCount(0);
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Floor");
+  await expect(page.getByRole("radio", { name: "GRANITE" })).toBeChecked();
+
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Number keys switch views.
+  await page.keyboard.press("2");
+  await expect(page.getByRole("tab", { name: "Top" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("3");
+  await expect(page.getByRole("tab", { name: "Front" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("first visit: a short tour follows the start screen, never blocks the studio, and does not come back", async ({ page }) => {
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  const tour = page.getByRole("dialog", { name: "This is your cabin" });
+  await expect(tour).toBeVisible();
+  // The studio stays usable underneath.
+  await page.getByRole("button", { name: "Walls", exact: true }).click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("dialog", { name: "Your tools" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+  // The steps checklist ticks what was opened.
+  await expect(page.getByRole("button", { name: "Wall finish — done" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+});
