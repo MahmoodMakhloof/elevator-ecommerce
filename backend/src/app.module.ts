@@ -29,6 +29,7 @@ import { BlogsModule } from "./blogs/blogs.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { ItemsModule } from "./items/items.module";
 import { ItemRequestsModule } from "./item-requests/item-requests.module";
+import { PartnerApplicationsModule } from "./partner-applications/partner-applications.module";
 import { SupplierListingsModule } from "./supplier-listings/supplier-listings.module";
 import { PricingEngineModule } from "./pricing-engine/pricing-engine.module";
 import { ExcelModule } from "./excel/excel.module";
@@ -92,6 +93,7 @@ import { CalculatorModule } from "./calculator/calculator.module";
     ProjectsModule,
     ItemsModule,
     ItemRequestsModule,
+    PartnerApplicationsModule,
     SupplierListingsModule,
     PricingEngineModule,
     ExcelModule,
