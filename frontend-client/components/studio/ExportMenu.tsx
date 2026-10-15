@@ -281,7 +281,7 @@ export interface ExportMenuProps {
   compact?: boolean;
 }
 
-/** The top bar's Export button: a menu of the four deliverables. */
+/** The top bar's Export button: a menu of the deliverables (drawings, images, the 3D model). */
 export function ExportMenu({ onExport, busy = null, compact = false }: ExportMenuProps) {
   const t = useStudioText();
   const button = (
@@ -311,7 +311,7 @@ export function ExportMenu({ onExport, busy = null, compact = false }: ExportMen
   );
 }
 
-/** The same four exports as a submenu of the phone's "More" menu. */
+/** The same exports as a submenu of the phone's "More" menu. */
 export function ExportSubMenu({ onExport, busy = null }: Omit<ExportMenuProps, "compact">) {
   const t = useStudioText();
   return (

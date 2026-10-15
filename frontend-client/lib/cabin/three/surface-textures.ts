@@ -18,6 +18,11 @@ interface Pair {
 }
 
 const pairs = new Map<string, Pair>();
+/** Off on the lite (CPU rasteriser) path: relief adds shader variants that cost seconds there. */
+let reliefEnabled = true;
+export function setSurfaceRelief(on: boolean): void {
+  reliefEnabled = on;
+}
 const pending = new Map<string, Array<(pair: Pair) => void>>();
 
 function canvasOf(data: Uint8ClampedArray, n: number): HTMLCanvasElement {
@@ -123,7 +128,7 @@ export function decorateProcedural(
   roughness: number,
   onBound?: () => void,
 ): void {
-  if (spec.family === "GLASS") return;
+  if (spec.family === "GLASS" || !reliefEnabled) return;
   const key = `${specHash(spec)}@${generated.size}:${roughness.toFixed(3)}`;
   whenPair(key, () => surfaceMaps(spec, generated, roughness), (pair) => bind(material, pair, onBound));
 }
@@ -135,6 +140,7 @@ export function decoratePhoto(
   finish: string,
   onBound?: () => void,
 ): void {
+  if (!reliefEnabled) return;
   const image = map.image as CanvasImageSource & { width?: number; height?: number; src?: string };
   if (!image || !image.width) return;
   const roughness = material.roughness;

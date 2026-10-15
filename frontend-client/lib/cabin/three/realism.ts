@@ -25,7 +25,8 @@ import { proceduralCanvas } from "@/lib/cabin/materials-gen/browser";
 import { nearCorner, openingsOnWall, subtractSpans, type Opening } from "./spans";
 import { reflectorTextureSize } from "./render-math";
 import type { BuiltDesign, StudioApi } from "./studio-bridge";
-import { decorateProcedural } from "./surface-textures";
+import { liteRendering } from "./quality";
+import { decorateProcedural, setSurfaceRelief } from "./surface-textures";
 
 /** Wall thickness in Cabin3DView (the interior face is the frame's z = 0). */
 const WALL_T = 0.04;
@@ -157,6 +158,9 @@ const coarsePointer = () =>
 
 export function createRealism(target: RealismTarget, opts: { mirror?: boolean } = {}): Realism {
   const { renderer, scene, cabin, parts } = target;
+  // A CPU rasteriser keeps the plain studio: no relief maps, no mirror pass.
+  const lite = liteRendering(renderer.getContext());
+  setSurfaceRelief(!lite);
   const gradient = gradientTexture();
   const shade = (opacity: number) =>
     new THREE.MeshBasicMaterial({
@@ -202,7 +206,7 @@ export function createRealism(target: RealismTarget, opts: { mirror?: boolean } 
   } catch {
     /* A canvas-less environment keeps the plain steel. */
   }
-  const mirrorEnabled = opts.mirror !== false && supportsReflector(renderer);
+  const mirrorEnabled = opts.mirror !== false && !lite && supportsReflector(renderer);
   const background = new THREE.Color(target.background);
 
   /** Per-wall overlay groups (shown/hidden with that wall's x-ray state). */

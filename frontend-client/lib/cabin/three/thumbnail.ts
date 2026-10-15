@@ -16,6 +16,7 @@ import { WALLS } from "@/lib/cabin/geometry";
 import { isProceduralReady } from "@/lib/cabin/materials-gen/browser";
 import type { CabinCatalog, CabinModel } from "@/lib/cabin/types";
 import { presetPose } from "./presets";
+import { forceFullQuality, liteRendering } from "./quality";
 import { createRealism } from "./realism";
 import { thumbDesign } from "./thumb-design";
 import { modelThumbKey, readThumb, writeThumb } from "./thumb-cache";
@@ -25,13 +26,6 @@ export const THUMB_HEIGHT = 300;
 const SUPERSAMPLE = 2;
 const BACKGROUND = "#f4f5f7";
 
-function forced(): boolean {
-  try {
-    return window.localStorage.getItem("montra-thumbs") === "force";
-  } catch {
-    return false;
-  }
-}
 
 /* ------------------------------------------------------------------ renderer */
 
@@ -44,6 +38,9 @@ interface Offscreen {
 
 let offscreen: Offscreen | null = null;
 let unavailable = false;
+/** How long the last thumbnail's draw (shader compile + render + readback) blocked the page. */
+let lastDrawMs = 0;
+const SLOW_DRAW_MS = 450;
 let releaseTimer: ReturnType<typeof setTimeout> | null = null;
 
 function acquire(): Offscreen | null {
@@ -56,9 +53,16 @@ function acquire(): Offscreen | null {
       antialias: false,
       alpha: false,
       // A software rasteriser would block the page for seconds per picture.
-      failIfMajorPerformanceCaveat: !forced(),
+      failIfMajorPerformanceCaveat: !forceFullQuality(),
       powerPreference: "low-power",
     });
+    if (liteRendering(renderer.getContext())) {
+      // Not every browser flags a CPU rasteriser as a performance caveat.
+      renderer.dispose();
+      renderer.forceContextLoss();
+      unavailable = true;
+      return null;
+    }
     renderer.setPixelRatio(1);
     renderer.setSize(THUMB_WIDTH * SUPERSAMPLE, THUMB_HEIGHT * SUPERSAMPLE, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -178,6 +182,7 @@ async function renderThumb(model: CabinModel, catalog: CabinCatalog): Promise<st
     realism.setShadows(true);
     realism.setReflectorResolution(THUMB_WIDTH, THUMB_HEIGHT);
     realism.beforeRender();
+    const drawStart = performance.now();
     renderer.render(scene, camera);
 
     // Downsample the 2× frame (supersampling), in the same task as the draw.
@@ -188,6 +193,7 @@ async function renderThumb(model: CabinModel, catalog: CabinCatalog): Promise<st
     if (!ctx) return null;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(renderer.domElement, 0, 0, THUMB_WIDTH, THUMB_HEIGHT);
+    lastDrawMs = performance.now() - drawStart;
     const url = out.toDataURL("image/webp", 0.82);
     return url.startsWith("data:image/webp") || url.startsWith("data:image/png") ? url : null;
   } finally {
@@ -229,6 +235,9 @@ function pump() {
     try {
       if (job && job.listeners.size) {
         const url = await renderThumb(job.model, job.catalog);
+        // A device that needs this long for the draw itself (beyond the
+        // settle wait) would stutter through a grid: keep the illustrations.
+        if (lastDrawMs > SLOW_DRAW_MS && !forceFullQuality()) unavailable = true;
         if (url) {
           writeThumb(job.key, url);
           job.listeners.forEach((l) => l(url));

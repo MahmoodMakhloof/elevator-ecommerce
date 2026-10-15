@@ -65,7 +65,6 @@ export function RealisticThumb({
     <div ref={box} className={cn("relative size-full", className)}>
       {children}
       {url && (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}
           alt=""

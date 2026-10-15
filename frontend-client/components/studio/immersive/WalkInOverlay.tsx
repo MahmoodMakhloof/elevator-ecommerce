@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, LogOut, RotateCcw, RotateCw, Smartphone } from "lucide-react";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
@@ -10,17 +10,20 @@ import { cn } from "@/lib/utils";
 
 const AT = { position: "bottom-center" } as const;
 
+const COARSE = "(pointer: coarse)";
+function subscribeCoarse(onChange: () => void) {
+  const query = window.matchMedia?.(COARSE);
+  query?.addEventListener?.("change", onChange);
+  return () => query?.removeEventListener?.("change", onChange);
+}
+
+/** A touch-first device (phone, tablet): the walk pad and motion look show. */
 function useCoarsePointer() {
-  const [coarse, setCoarse] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia?.("(pointer: coarse)");
-    if (!query) return;
-    setCoarse(query.matches);
-    const on = () => setCoarse(query.matches);
-    query.addEventListener?.("change", on);
-    return () => query.removeEventListener?.("change", on);
-  }, []);
-  return coarse;
+  return useSyncExternalStore(
+    subscribeCoarse,
+    () => window.matchMedia?.(COARSE).matches ?? false,
+    () => false,
+  );
 }
 
 /**

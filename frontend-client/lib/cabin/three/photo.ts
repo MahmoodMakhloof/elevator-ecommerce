@@ -15,6 +15,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { brandedCanvas } from "@/lib/cabin/export/brand-canvas";
 import { presetPose } from "./presets";
 import { jitterOffsets, photoSize, tilePlan, type PhotoAngle, type PhotoSize } from "./render-math";
+import { liteRendering } from "./quality";
 import type { StudioApi } from "./studio-bridge";
 
 export interface PhotoOptions {
@@ -60,7 +61,7 @@ export async function renderPhoto(api: StudioApi, opts: PhotoOptions): Promise<{
   const gl = renderer.getContext();
   // Without a GPU (software GL) a supersampled, shadowed 4K frame takes minutes:
   // keep the sharper environment and the mirror, drop shadows and extra samples.
-  const lite = softwareGl(gl) && !forceFullQuality();
+  const lite = liteRendering(gl);
   const samples = lite ? 1 : Math.max(1, Math.min(16, opts.samples ?? 4));
   const maxTile = Math.max(
     256,
@@ -187,25 +188,5 @@ export async function renderPhoto(api: StudioApi, opts: PhotoOptions): Promise<{
     ext.takeover = saved.takeover;
     ext.suspended = false;
     api.requestRender();
-  }
-}
-
-/** A CPU rasteriser (SwiftShader, llvmpipe…) rather than a GPU. */
-export function softwareGl(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
-  try {
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
-    return /swiftshader|llvmpipe|softpipe|software/i.test(name);
-  } catch {
-    return false;
-  }
-}
-
-/** Developer override for checking the full path on a GPU-less machine: localStorage "montra-photo-quality" = "full". */
-function forceFullQuality(): boolean {
-  try {
-    return window.localStorage.getItem("montra-photo-quality") === "full";
-  } catch {
-    return false;
   }
 }
