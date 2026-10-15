@@ -342,11 +342,11 @@ async function main() {
   if (want("walls"))
     await cinema(browser, "walls", 10, async (page, o) => {
       await o.pause(async () => {
-        await applyStyle(page, "Modern white");
         await page.getByRole("button", { name: "Walls", exact: true }).evaluate((e: HTMLElement) => e.click());
       });
       const sel = page.getByRole("radiogroup", { name: "Choose a wall" });
-      const finish = page.getByRole("radiogroup", { name: "Wall finish" });
+      // "Wall finish", or "Upper finish" once the wall is two-tone.
+      const finish = page.getByRole("radiogroup", { name: /^(Wall|Upper) finish$/ }).first();
       const pickFinish = async (n: number) => {
         const radios = finish.getByRole("radio");
         await radios.nth(Math.min(n, (await radios.count()) - 1)).evaluate((e: HTMLElement) => e.click());
