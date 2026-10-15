@@ -31,6 +31,7 @@ import type {
   ServiceType,
   CreateServiceRequestInput,
 } from "@/lib/services/types";
+import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/join/application";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -884,6 +885,13 @@ class ApiClient {
 
   async cancelWalletTopup(id: string) {
     return (await this.client.post(`/wallet/topups/${id}/cancel`, {})).data;
+  }
+
+  // Partners (suppliers / cabin factories) applying to join — public, no auth.
+  /** 201 { ok, reference }; a repeat within 24h returns the same reference. 429 when rate-limited. */
+  async submitPartnerApplication(input: PartnerApplicationInput): Promise<PartnerApplicationResult> {
+    const response = await this.client.post("/partner-applications", input);
+    return response.data;
   }
 }
 

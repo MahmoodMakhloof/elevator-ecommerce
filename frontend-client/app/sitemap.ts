@@ -9,7 +9,7 @@ import { fetchCompletedProjects } from '@/lib/trust/server'
 const SITE = 'https://montralift.com'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/guides', '/blog', '/studio', '/terms', '/privacy']
+  const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/join', '/guides', '/blog', '/studio', '/terms', '/privacy']
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))
 
   // Service landing pages — the platform is supply + installation + maintenance,

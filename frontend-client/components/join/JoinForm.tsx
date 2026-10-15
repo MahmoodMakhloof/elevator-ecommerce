@@ -1,0 +1,326 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import axios from "axios";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertTriangle, CheckCircle2, Clock, Factory, Loader2, Package, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
+import { apiClient } from "@/lib/api/client";
+import {
+  EMPTY_APPLICATION,
+  partnerApplicationSchema,
+  serverMessage,
+  toPartnerApplicationPayload,
+  type PartnerApplicationForm,
+  type PartnerKind,
+} from "@/lib/join/application";
+import { useJoinFormat } from "./shared";
+
+type SubmitError = { title: string; body: string; tone: "warning" | "destructive" };
+
+export function JoinForm({
+  kind,
+  onKindChange,
+}: {
+  kind: PartnerKind;
+  onKindChange: (kind: PartnerKind) => void;
+}) {
+  const { L } = useJoinFormat();
+  const [result, setResult] = useState<{ reference: string; phone: string } | null>(null);
+  const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  const successRef = useRef<HTMLHeadingElement>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<PartnerApplicationForm>({
+    resolver: zodResolver(partnerApplicationSchema),
+    defaultValues: { ...EMPTY_APPLICATION, kind },
+  });
+
+  useEffect(() => {
+    if (result) successRef.current?.focus();
+  }, [result]);
+
+  const errorText = (code: string | undefined) => {
+    switch (code) {
+      case "required":
+        return L("الخانة دي مطلوبة (حرفين على الأقل).", "This field is required (at least 2 characters).");
+      case "tooLong":
+        return L("النص طويل زيادة.", "This is too long.");
+      case "phone":
+        return L(
+          "اكتب رقم موبايل مصري صحيح، زي 01012345678.",
+          "Enter a valid Egyptian mobile, e.g. 01012345678."
+        );
+      case "email":
+        return L("الإيميل مش مظبوط.", "That email doesn't look right.");
+      default:
+        return code ? L("راجع الخانة دي.", "Please check this field.") : undefined;
+    }
+  };
+
+  const onSubmit = async (values: PartnerApplicationForm) => {
+    setSubmitError(null);
+    const payload = toPartnerApplicationPayload({ ...values, kind });
+    try {
+      const res = await apiClient.submitPartnerApplication(payload);
+      setResult({ reference: res.reference, phone: payload.phone });
+    } catch (err) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 429) {
+        setSubmitError({
+          tone: "warning",
+          title: L("استنى شوية وجرّب تاني", "Please try again a bit later"),
+          body: L(
+            "وصلنا طلبات كتير من نفس الجهاز في وقت قصير. جرّب تاني بعد ساعة، أو كلّمنا على واتساب.",
+            "We've received many requests from this device in a short time. Try again in an hour, or reach us on WhatsApp."
+          ),
+        });
+      } else if (status === 400) {
+        setSubmitError({
+          tone: "destructive",
+          title: L("في بيانات محتاجة تتراجع", "Some details need another look"),
+          body:
+            serverMessage(axios.isAxiosError(err) ? err.response?.data : null) ??
+            L("راجع البيانات وجرّب تاني.", "Please check your details and try again."),
+        });
+      } else {
+        setSubmitError({
+          tone: "destructive",
+          title: L("الطلب موصلش", "Your application didn't go through"),
+          body: L(
+            "حصلت مشكلة في الاتصال. اتأكد من النت وجرّب تاني.",
+            "There was a connection problem. Check your internet and try again."
+          ),
+        });
+      }
+    }
+  };
+
+  if (result) {
+    return (
+      <div className="space-y-5 rounded-xl border border-success/30 bg-card p-5 shadow-sm sm:p-8" role="status">
+        <div className="flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success-soft text-success">
+            <CheckCircle2 className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h3 ref={successRef} tabIndex={-1} className="text-xl font-bold focus:outline-none">
+              {L("طلبك وصل — شكراً!", "Application received — thank you!")}
+            </h3>
+            <p className="text-sm text-muted-foreground">{L("رقم طلبك المرجعي:", "Your reference:")}</p>
+            <p dir="ltr" className="inline-block rounded-md border border-border bg-surface px-3 py-1 font-mono text-lg font-bold tracking-wider">
+              {result.reference}
+            </p>
+          </div>
+        </div>
+        <p className="leading-relaxed">
+          {L("فريق مونترا هيتواصل معاك خلال يوم عمل على الرقم ده: ", "The Montra team will contact you within one working day on: ")}
+          <span dir="ltr" className="font-semibold">
+            {result.phone}
+          </span>
+        </p>
+        <div>
+          <p className="mb-2 text-sm font-semibold">{L("اللي هيحصل بعد كده", "What happens next")}</p>
+          <ol className="space-y-2 text-sm text-muted-foreground">
+            {[
+              L("بنراجع بياناتك ونكلّمك نتفق على التفاصيل.", "We review your details and call you to agree the details."),
+              L("بنعملك حساب على بوابة الشركاء ونبعتلك الإيميل وكلمة السر.", "We create your partner-portal account and send you the email and password."),
+              L(
+                "تظبط بيانات شركتك وتربط واتساب وتضيف أسعارك — وتبدأ تستقبل طلبات.",
+                "You set up your company, link WhatsApp, add your prices — and start receiving orders."
+              ),
+            ].map((t, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                {t}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Clock className="size-3.5" aria-hidden />
+          {L("لو بعت الطلب تاني بنفس الرقم، هيوصلك نفس الرقم المرجعي.", "Sending again with the same number returns the same reference.")}
+        </p>
+      </div>
+    );
+  }
+
+  const field = (name: keyof PartnerApplicationForm) => ({
+    id: `join-${name}`,
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? `join-${name}-error` : undefined,
+    ...register(name),
+  });
+  const fieldError = (name: keyof PartnerApplicationForm) =>
+    errors[name] ? (
+      <p id={`join-${name}-error`} className="text-xs font-medium text-destructive">
+        {errorText(errors[name]?.message)}
+      </p>
+    ) : null;
+  const optional = <span className="text-xs font-normal text-muted-foreground">({L("اختياري", "optional")})</span>;
+
+  const kinds: Array<{ value: PartnerKind; title: string; desc: string; Icon: typeof Package }> = [
+    {
+      value: "SUPPLIER",
+      title: L("مورد قطع غيار", "Parts supplier"),
+      desc: L("بتبيع قطع غيار أسانسير لشركات التركيب والصيانة.", "You sell elevator parts to installers and maintainers."),
+      Icon: Package,
+    },
+    {
+      value: "CABIN_FACTORY",
+      title: L("مصنع كبائن", "Cabin factory"),
+      desc: L("بتصنّع كبائن أسانسير حسب الطلب.", "You build elevator cabins to order."),
+      Icon: Factory,
+    },
+  ];
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-8">
+      <fieldset>
+        <legend className="mb-3 text-sm font-medium">{L("إنت مين؟", "What's your business?")}</legend>
+        <div role="radiogroup" aria-label={L("نوع النشاط", "Business type")} className="grid gap-3 sm:grid-cols-2">
+          {kinds.map(({ value, title, desc, Icon }) => {
+            const checked = kind === value;
+            return (
+              <label
+                key={value}
+                className={cn(
+                  "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                  checked ? "border-primary bg-accent/40" : "border-border bg-card hover:border-border-strong"
+                )}
+              >
+                <input
+                  type="radio"
+                  name="join-kind"
+                  value={value}
+                  checked={checked}
+                  onChange={() => onKindChange(value)}
+                  className="sr-only"
+                />
+                <span
+                  className={cn(
+                    "grid size-10 shrink-0 place-items-center rounded-lg",
+                    checked ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  <Icon className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{title}</span>
+                  <span className="block text-xs text-muted-foreground">{desc}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="join-companyName">
+            {kind === "CABIN_FACTORY" ? L("اسم المصنع", "Factory name") : L("اسم الشركة", "Company name")}
+          </Label>
+          <Input autoComplete="organization" {...field("companyName")} />
+          {fieldError("companyName")}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="join-contactName">{L("اسم المسؤول", "Contact name")}</Label>
+          <Input autoComplete="name" {...field("contactName")} />
+          {fieldError("contactName")}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="join-phone">{L("رقم الموبايل (واتساب)", "Mobile (WhatsApp)")}</Label>
+          <Input
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            dir="ltr"
+            placeholder="01012345678"
+            className="text-start rtl:placeholder:text-end"
+            {...field("phone")}
+          />
+          {fieldError("phone")}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="join-email">
+            {L("الإيميل", "Email")} {optional}
+          </Label>
+          <Input type="email" autoComplete="email" dir="ltr" className="text-start" {...field("email")} />
+          {fieldError("email")}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="join-governorate">{L("المحافظة", "Governorate")}</Label>
+          <Input autoComplete="address-level1" placeholder={L("مثلاً: القاهرة", "e.g. Cairo")} {...field("governorate")} />
+          {fieldError("governorate")}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="join-city">
+            {L("المدينة / المنطقة", "City / area")} {optional}
+          </Label>
+          <Input autoComplete="address-level2" {...field("city")} />
+          {fieldError("city")}
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="join-commercialRecord">
+            {L("رقم السجل التجاري", "Commercial record no.")} {optional}
+          </Label>
+          <Input dir="ltr" className="text-start" {...field("commercialRecord")} />
+          {fieldError("commercialRecord")}
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="join-specialties">
+            {kind === "CABIN_FACTORY"
+              ? L("بتصنّع إيه / أنواع الكبائن والخامات", "What you build / cabin types and materials")
+              : L("بتبيع إيه / الماركات اللي بتتعامل معاها", "What you sell / brands you carry")}{" "}
+            {optional}
+          </Label>
+          <Textarea className="min-h-[88px]" {...field("specialties")} />
+          {fieldError("specialties")}
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="join-message">
+            {L("رسالة لفريق مونترا", "Message to the Montra team")} {optional}
+          </Label>
+          <Textarea className="min-h-[88px]" {...field("message")} />
+          {fieldError("message")}
+        </div>
+      </div>
+
+      {/* Honeypot: hidden from people and assistive tech; bots fill it. */}
+      <div aria-hidden="true" className="sr-only">
+        <label htmlFor="join-website">Website</label>
+        <input id="join-website" type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+      </div>
+
+      {submitError && (
+        <Alert variant={submitError.tone}>
+          <AlertTriangle className="size-4" aria-hidden />
+          <AlertTitle>{submitError.title}</AlertTitle>
+          <AlertDescription>{submitError.body}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-muted-foreground">
+          {L(
+            "التقديم مجاني. بياناتك بتوصل لفريق مونترا بس.",
+            "Applying is free. Your details only go to the Montra team."
+          )}
+        </p>
+        <Button type="submit" variant="electric" size="lg" disabled={isSubmitting} aria-busy={isSubmitting} className="w-full sm:w-auto">
+          {isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
+          {L("ابعت طلب الانضمام", "Send application")}
+        </Button>
+      </div>
+    </form>
+  );
+}

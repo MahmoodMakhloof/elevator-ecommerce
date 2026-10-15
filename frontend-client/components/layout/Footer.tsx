@@ -55,6 +55,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       ? [{ label: locale === "ar" ? "مشاريع نفذناها" : "Our completed projects", href: "/projects-gallery" }]
       : []),
     { label: t.nav.howItWorks, href: "/how-it-works" },
+    { label: locale === "ar" ? "بيع على مونترا" : "Sell on Montra", href: "/join" },
     { label: t.nav.support, href: "/support" },
   ];
 

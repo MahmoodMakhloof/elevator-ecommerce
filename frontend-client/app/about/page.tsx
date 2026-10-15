@@ -9,7 +9,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { useI18n } from "@/lib/i18n";
 import {
   Building2, ShieldCheck, Cog, MapPin, Package, FileText,
-  CheckCircle2, Users, Factory,
+  CheckCircle2, Users, Factory, ArrowRight,
 } from "lucide-react";
 
 const fadeUp = {
@@ -20,7 +20,7 @@ const fadeUp = {
 };
 
 export default function AboutPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
 
   const values = [
     { icon: ShieldCheck, ...t.about.values.trust },
@@ -69,8 +69,13 @@ export default function AboutPage() {
       <section className="container mx-auto grid grid-cols-1 gap-6 px-4 py-16 md:grid-cols-2 md:px-6 md:py-20">
         {[
           { icon: Users, title: t.about.buyers.title, points: [t.about.buyers.point1, t.about.buyers.point2, t.about.buyers.point3] },
-          { icon: Factory, title: t.about.suppliers.title, points: [t.about.suppliers.point1, t.about.suppliers.point2, t.about.suppliers.point3] },
-        ].map((side) => {
+          {
+            icon: Factory,
+            title: t.about.suppliers.title,
+            points: [t.about.suppliers.point1, t.about.suppliers.point2, t.about.suppliers.point3],
+            cta: { href: "/join", label: locale === "ar" ? "انضم لمونترا كمورد أو مصنع" : "Join Montra as a supplier or factory" },
+          },
+        ].map((side: { icon: typeof Users; title: string; points: string[]; cta?: { href: string; label: string } }) => {
           const Icon = side.icon;
           return (
             <motion.div key={side.title} {...fadeUp}>
@@ -86,6 +91,14 @@ export default function AboutPage() {
                       </li>
                     ))}
                   </ul>
+                  {side.cta && (
+                    <Button asChild variant="outline" className="mt-2">
+                      <Link href={side.cta.href}>
+                        {side.cta.label}
+                        <ArrowRight className="rtl:rotate-180" aria-hidden />
+                      </Link>
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>
