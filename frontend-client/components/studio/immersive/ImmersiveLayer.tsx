@@ -118,7 +118,7 @@ export function ImmersiveLayer({ showControls, readOnly = false, onPhoto, onRequ
           role="group"
           aria-label={t("imm.tools")}
           data-immersive-tools
-          className="pointer-events-none absolute top-3 start-3 z-10 flex flex-col gap-1.5 sm:flex-row sm:items-center"
+          className="pointer-events-none absolute top-3 start-3 z-10 flex flex-col gap-1.5 max-sm:top-16 sm:flex-row sm:items-center"
         >
           <button
             type="button"
