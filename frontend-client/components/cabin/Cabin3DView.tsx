@@ -36,6 +36,12 @@ import {
 import type { CabinCatalog, CabinOption, ElevatorType } from "@/lib/cabin/types";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+// --- immersive extensions (lib/cabin/three): bridge, realism pass, surface relief ---
+import { attachStudio, createStudioExt, type BuiltDesign, type StudioExt } from "@/lib/cabin/three/studio-bridge";
+import { installRealism } from "@/lib/cabin/three/realism";
+import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
+import { decoratePhoto, decorateProcedural, releaseSurfaceTextures } from "@/lib/cabin/three/surface-textures";
+// --- end immersive extensions ---
 
 /**
  * The cabin studio.
@@ -369,7 +375,14 @@ interface Studio {
   requestRender: () => void;
   fit: (keepDirection: boolean) => void;
   size: { w: number; d: number; h: number };
+  /** Immersive extension points (walk-in, photo, realism): see lib/cabin/three/studio-bridge. */
+  ext: StudioExt;
 }
+
+/** What buildCabin needs of a studio; the offscreen thumbnail renderer provides the same. */
+/** What buildCabin needs. `ambient` is optional: offscreen renders (thumbnails) bring their own lights. */
+export type CabinBuildTarget = Pick<Studio, "parts" | "material" | "requestRender" | "interiorLight" | "shadow" | "size"> &
+  Partial<Pick<Studio, "ambient">>;
 
 const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3DView(
   { addMode = false, highlight = null, hover = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable },
@@ -397,6 +410,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
   const [failed, setFailed] = useState(false);
+  const walkIn = useImmersiveStore((s) => s.walkIn);
   const unavailable = useRef(onUnavailable);
   useEffect(() => {
     unavailable.current = onUnavailable;
@@ -411,6 +425,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     snapshotLocale.current = locale;
   }, [locale]);
 
+  /** The design last built into the scene (immersive extensions read it). */
+  const builtDesign = useRef<BuiltDesign | null>(null);
   // Latest values for the long-lived event handlers, without re-creating the studio.
   const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover });
   useEffect(() => {
@@ -615,23 +631,27 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     };
     const target = new THREE.Vector3();
     // Standing inside, every wall is wanted: nothing fades.
-    const applyXray = () => fadeFacingWalls(parts, camera, target, live.current.xray && !live.current.inside);
+    const applyXray = () =>
+      fadeFacingWalls(parts, camera, target, live.current.xray && !live.current.inside && !ext.takeover);
 
     let frame = 0;
     let disposed = false;
     /** The part under a desktop pointer (hover tint), or null. */
     let hoverKey: string | null = null;
+    const ext = createStudioExt();
     const draw = () => {
       frame = 0;
-      if (disposed) return;
+      if (disposed || ext.suspended) return;
       // update() repositions the camera from its own state even when disabled,
-      // which would undo the look-around, so inside mode skips it.
-      const moving = live.current.inside ? false : controls.update();
+      // which would undo the look-around, so inside mode (and an immersive
+      // mode holding the camera) skips it.
+      const moving = live.current.inside || ext.takeover ? false : controls.update();
       applyXray();
       // Hover tints the part under the mouse; the part being edited gets an outline,
       // so its true finish stays readable while the customer picks one.
       applyHighlight(cabin, { selected: null, hover: live.current.addMode ? null : hoverKey }, material);
       outlinePart(cabin, outline, live.current.highlight);
+      ext.beforeRender.forEach((hook) => hook());
       renderer.render(scene, camera);
       if (moving) requestRender();
     };
@@ -642,6 +662,11 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
 
     const fit = (keepDirection: boolean) => {
       const { w, d, h } = size;
+      if (ext.takeover) {
+        // Walk-in or a photo owns the camera; it re-fits when it lets go.
+        requestRender();
+        return;
+      }
       if (live.current.inside) {
         // A cabin is barely wider than a person: orbiting a point inside it only
         // presses the camera into a wall, so inside means standing still and
@@ -687,8 +712,23 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
 
     studio.current = {
       renderer, scene, camera, controls, cabin, parts, ghost, shadow, interiorLight, ambient, outline,
-      material, requestRender, fit, size,
+      material, requestRender, fit, size, ext,
     };
+    // --- immersive extensions: publish the studio, dress every build ---
+    const bridgeApi = {
+      renderer, scene, camera, controls, cabin, parts, size, interiorLight, shadow, requestRender, fit, ext,
+      view: () => ({ exploded: live.current.exploded, inside: live.current.inside, xray: live.current.xray }),
+      assemble: () => {
+        setExploded(false);
+        setInside(false);
+      },
+      design: () => builtDesign.current,
+      realism: () => realism,
+      background: SNAPSHOT_BACKGROUND,
+    };
+    const realism = installRealism(bridgeApi);
+    const detachBridge = attachStudio(bridgeApi);
+    // --- end immersive extensions ---
 
     let lastSize = "";
     const resize = new ResizeObserver(() => {
@@ -883,6 +923,11 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
 
     return () => {
       disposed = true;
+      // --- immersive extensions ---
+      detachBridge();
+      realism.dispose();
+      releaseSurfaceTextures();
+      // --- end immersive extensions ---
       cancelAnimationFrame(frame);
       cancelAnimationFrame(hoverFrame);
       resize.disconnect();
@@ -919,6 +964,10 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     const s = studio.current;
     if (!s) return;
     buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout);
+    // --- immersive extensions: realism pass and anything else dressing the build ---
+    builtDesign.current = { dimensions, doors, elevatorType, layout };
+    s.ext.afterBuild.forEach((hook) => hook(builtDesign.current!));
+    // --- end immersive extensions ---
     const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
     if (key !== lastDims.current) {
       s.fit(lastDims.current !== "");
@@ -1104,7 +1153,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
               )}
             </p>
           )}
-          {compact && toolbar}
+          {/* immersive extension: walk-in mode has its own controls */}
+          {compact && !walkIn && toolbar}
         </div>
       )}
       {!compact && (
@@ -1133,8 +1183,8 @@ export default Cabin3DView;
 
 /* ================================================================ builder */
 
-function buildCabin(
-  s: Studio,
+export function buildCabin(
+  s: CabinBuildTarget,
   dimensions: Dimensions,
   doors: DoorPlacement[],
   catalog: CabinCatalog | null,
@@ -1181,6 +1231,8 @@ function buildCabin(
           for (const target of [m, ...(m.userData.fades as THREE.Material[])]) {
             (target as THREE.MeshStandardMaterial).map = texture;
             target.needsUpdate = true;
+            // immersive extension: normal + roughness relief from the photo.
+            decoratePhoto(target as THREE.MeshStandardMaterial, texture, look.finish, s.requestRender);
           }
           s.requestRender();
         });
@@ -1204,6 +1256,8 @@ function buildCabin(
               t.depthWrite = false;
             }
             t.needsUpdate = true;
+            // immersive extension: generated normal + roughness relief at the same tile scale.
+            decorateProcedural(t, spec, generated, tweak?.roughness ?? generated.roughness, s.requestRender);
           }
           s.requestRender();
         });
@@ -1351,9 +1405,11 @@ function buildCabin(
   s.interiorLight.distance = Math.max(w, d, h) * 1.6;
   s.interiorLight.color.set(lighting ? LIGHT_COLOR[temperature] : "#fff1d6");
   // The ambient leans toward the light's colour, so the whole car reads warm or cool.
-  s.ambient.color.set("#ffffff");
-  if (lighting) s.ambient.color.lerp(new THREE.Color(LIGHT_COLOR[temperature]), 0.6);
-  s.ambient.intensity = 0.7 * (lighting ? 0.75 + 0.25 * level : 1);
+  if (s.ambient) {
+    s.ambient.color.set("#ffffff");
+    if (lighting) s.ambient.color.lerp(new THREE.Color(LIGHT_COLOR[temperature]), 0.6);
+    s.ambient.intensity = 0.7 * (lighting ? 0.75 + 0.25 * level : 1);
+  }
   /** The cove's soft wash down the top of each wall (additive, so only light is added). */
   const wash = lighting?.cove ? coveWash(plain, temperature, glowEmissive, level) : null;
 
@@ -1472,6 +1528,8 @@ function buildCabin(
       if (!leaves) continue;
 
       // Leaves parked open inside the cabin, so the opening stays clear.
+      // (`leaf` lets walk-in mode shut them: lib/cabin/three/realism.)
+      const leafTag = { ...tag, leaf: true };
       const opening: DoorOpening =
         o.door.opening ?? (doorOption?.code === "TELESCOPIC_SIDE" ? "SIDE_2" : "CENTER");
       const leafZ = -0.018;
@@ -1486,15 +1544,15 @@ function buildCabin(
         hinge.rotation.y = flip ? -1.4 : 1.4;
         holder.add(hinge);
         const along = flip ? -1 : 1;
-        solid(box(hinge, [o.width, o.height, 0.03], [(along * o.width) / 2, o.height / 2, -0.015], doorLeaf, tag));
-        solid(box(hinge, [0.02, 0.14, 0.03], [along * (o.width - 0.07), Math.min(1.0, o.height * 0.5), -0.045], trim, tag));
+        solid(box(hinge, [o.width, o.height, 0.03], [(along * o.width) / 2, o.height / 2, -0.015], doorLeaf, leafTag));
+        solid(box(hinge, [0.02, 0.14, 0.03], [along * (o.width - 0.07), Math.min(1.0, o.height * 0.5), -0.045], trim, leafTag));
       } else if (opening === "VERTICAL_BIPARTING") {
         // Both panels parked in the header zone above the opening; the lower
         // panel's top edge shows as a seam bar across the sill.
         const parked = Math.min(0.25, h - o.height - 0.02);
         if (parked > 0.01)
-          solid(box(holder, [o.width, parked, 0.02], [o.start + o.width / 2, o.height + 0.01 + parked / 2, leafZ], doorLeaf, tag));
-        solid(box(holder, [o.width, 0.02, 0.03], [o.start + o.width / 2, 0.022, leafZ], trim, tag));
+          solid(box(holder, [o.width, parked, 0.02], [o.start + o.width / 2, o.height + 0.01 + parked / 2, leafZ], doorLeaf, leafTag));
+        solid(box(holder, [o.width, 0.02, 0.03], [o.start + o.width / 2, 0.022, leafZ], trim, leafTag));
       } else {
         const count = opening === "SIDE_3" ? 3 : 2;
         const leafW = o.width / count;
@@ -1516,7 +1574,7 @@ function buildCabin(
               : stackAt(side, i);
           const z = opening === "CENTER" ? leafZ : leafZ - i * 0.022;
           if (!clear(x)) continue;
-          solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, z], doorLeaf, tag));
+          solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, z], doorLeaf, leafTag));
         }
       }
     }
@@ -1597,7 +1655,9 @@ function buildCabin(
     const { holder, from, width } = onWall(m.wall, m.offsetMm, m.widthMm);
     const bottom = m.bottomMm / 1000;
     const height = Math.min(m.heightMm / 1000, h - bottom - 0.02);
-    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat, { surface: "MIRROR" }), glassMat);
+    // `mirror` marks the panel the realism pass puts a true reflection on;
+    // `surface` makes a click on it open the mirror's controls.
+    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat, { surface: "MIRROR", mirror: true }), glassMat);
   }
 
   s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);

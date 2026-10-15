@@ -30,6 +30,11 @@ export interface BrandSnapshotOptions {
 
 /** The finished, branded PNG data URL of a transparent-backdrop render. */
 export function brandedSnapshot(render: HTMLCanvasElement, opts: BrandSnapshotOptions): string | null {
+  return brandedCanvas(render, opts)?.toDataURL("image/png") ?? null;
+}
+
+/** The branded composite as a canvas (photo mode encodes large ones with toBlob). */
+export function brandedCanvas(render: HTMLCanvasElement, opts: BrandSnapshotOptions): HTMLCanvasElement | null {
   const width = render.width;
   const height = render.height;
   const canvas = document.createElement("canvas");
@@ -43,7 +48,7 @@ export function brandedSnapshot(render: HTMLCanvasElement, opts: BrandSnapshotOp
   drawSceneWordmark(ctx, width, height);
   ctx.drawImage(render, 0, 0);
   drawCornerLockup(ctx, width, height, opts);
-  return canvas.toDataURL("image/png");
+  return canvas;
 }
 
 /** MONTRA across the backdrop, centred a little above the middle like a wall sign behind the car. */

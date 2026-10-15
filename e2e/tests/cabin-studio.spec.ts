@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import elevatorTypes from "../fixtures/elevator-types.json";
 
@@ -729,4 +730,143 @@ test("first visit: a short tour follows the start screen, never blocks the studi
   await page.reload();
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+});
+
+/* ------------------------------------------------------------------ immersive */
+
+/** A signed-in customer, so exports open without the account gate (registered last, so it wins). */
+async function signedIn(page: Page) {
+  await page.route("**/auth/me", (route) =>
+    route.fulfill({ json: { id: "u-1", name: "Mona", email: "mona@example.com", role: "CUSTOMER" } }),
+  );
+}
+
+async function sharedDesign(page: Page) {
+  await page.route("**/cabin/shared/*", (route) =>
+    route.fulfill({
+      json: {
+        name: "Lobby car",
+        elevatorType: "PASSENGER",
+        ratedLoadKg: 630,
+        widthMm: 1100,
+        depthMm: 1400,
+        heightMm: 2300,
+        doorPlacements: frontDoor(800, "CENTER"),
+        copPlacement: null,
+        modelId: null,
+        optionIds: ["STAINLESS_304_BRUSHED", "CARRARA_MARBLE", "STAINLESS_LED_FRAME", "CENTRE_OPENING_STAINLESS"],
+        updatedAt: "2026-09-28T10:00:00.000Z",
+      },
+    }),
+  );
+}
+
+test("walk-in: step inside the cabin, then out with Esc or the button", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  const tools = page.getByRole("group", { name: "Immersive views" });
+  await tools.getByRole("button", { name: "Walk in" }).click();
+  const stepOut = page.getByRole("button", { name: "Step out" });
+  await expect(stepOut).toBeVisible();
+  await expect(page.getByText(/W A S D or the arrow keys to walk/)).toBeVisible();
+  // The view tabs and the entry pill step aside while inside.
+  await expect(page.getByRole("tablist", { name: "Views" })).toBeHidden();
+  await expect(tools).toHaveCount(0);
+
+  // Look around and take a step: nothing breaks.
+  const box = (await page.locator("canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(300);
+  await page.keyboard.up("KeyW");
+
+  await page.keyboard.press("Escape");
+  await expect(stepOut).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "Views" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Walk in" })).toBeVisible();
+
+  await tools.getByRole("button", { name: "Walk in" }).click();
+  await stepOut.click();
+  await expect(stepOut).toHaveCount(0);
+  await expect(page).toHaveURL(/\/studio$/);
+  expect(errors).toEqual([]);
+});
+
+test("photo mode downloads a branded PNG at twice the view's size", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signedIn(page);
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  const view = await page.locator("canvas").evaluate((c) => ({ width: c.clientWidth, height: c.clientHeight }));
+
+  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: /Professional photo/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Professional photo" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "2× screen" }).click();
+  await expect(dialog.getByRole("radio", { name: "2× screen" })).toHaveAttribute("aria-checked", "true");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 120_000 }),
+    dialog.getByRole("button", { name: "Render & download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^montra-cabin-.+-2x\.png$/);
+  const png = await readFile((await download.path())!);
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect(png.readUInt32BE(16)).toBe(view.width * 2);
+  expect(png.readUInt32BE(20)).toBe(view.height * 2);
+  await expect(dialog).toBeHidden();
+});
+
+test("GLB export downloads a real glTF 2 model", async ({ page }) => {
+  await signedIn(page);
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Export" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: /3D file \(GLB\)/ }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^montra-cabin-.+\.glb$/);
+  const glb = await readFile((await download.path())!);
+  expect(glb.subarray(0, 4).toString()).toBe("glTF");
+  expect(glb.readUInt32LE(4)).toBe(2);
+  expect(glb.readUInt32LE(8)).toBe(glb.length);
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  expect(json.meshes.length).toBeGreaterThan(10);
+});
+
+test("AR on a desktop hands over to a phone with a QR code of the ?ar=1 link", async ({ page }) => {
+  await sharedDesign(page);
+  await page.goto("/studio/shared/tok-ar");
+  await expect(page.locator("canvas")).toBeVisible();
+
+  await page.getByRole("button", { name: "See it in your space" }).click();
+  const dialog = page.getByRole("dialog", { name: "See it in your space" });
+  await expect(dialog.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await expect(dialog.locator("[data-ar-link]")).toHaveAttribute("data-ar-link", /\/studio\/shared\/tok-ar\?ar=1$/);
+  await expect(dialog.getByRole("button", { name: "Copy link" })).toBeVisible();
+
+  // The phone opens that link: AR is offered straight away.
+  await page.goto("/studio/shared/tok-ar?ar=1");
+  await expect(page.getByRole("dialog", { name: "See it in your space" })).toBeVisible();
+});
+
+test("AR from your own design needs a share link, behind the account gate", async ({ page }) => {
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "See it in your space" }).click();
+  await page.getByRole("button", { name: "Create a phone link" }).click();
+  await expect(page.getByRole("heading", { name: "Create a free account to share" })).toBeVisible();
 });

@@ -27,6 +27,16 @@ export function downloadText(filename: string, text: string, mime: string): void
   }
 }
 
+/** Download a binary payload (a GLB model, a large PNG) as a file. */
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  try {
+    triggerDownload(url, filename);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+}
+
 /** Download a data: URL (e.g. a canvas PNG export) as a file. */
 export function downloadDataUrl(filename: string, dataUrl: string): void {
   triggerDownload(dataUrl, filename);
