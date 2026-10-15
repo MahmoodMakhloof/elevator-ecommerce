@@ -31,6 +31,7 @@ import {
   useLocalizedName,
 } from "./shared";
 import { SwatchSkeleton } from "./SwatchSkeleton";
+import { CornersSection, WallProSections } from "./WallProSection";
 
 /** What a glass wall looks like as a chip. */
 const GLASS_CHIP: CSSProperties = {
@@ -70,6 +71,8 @@ export function WallsPanel() {
           <MaterialBrowser group={group} variant={pro ? "compact" : "large"} detail={pro} />
         </PanelSection>
       )}
+      {/* v2: the corners' trim (all walls) */}
+      {!wall && pro && <CornersSection />}
     </div>
   );
 }
@@ -155,7 +158,7 @@ function WallSelector({ group }: { group: CabinOptionGroup }) {
             );
           }
           const tr = wallTreatment(layout, w);
-          const own = !!(tr.optionId || tr.split || tr.glass);
+          const own = !!(tr.optionId || tr.split || tr.glass || tr.panels || tr.rail);
           const door = doors.some((d) => d.wall === w);
           const vertical = w === "LEFT" || w === "RIGHT";
           return (
@@ -210,7 +213,7 @@ function WallEditor({ wall, group, pro }: { wall: WallId; group: CabinOptionGrou
   const main = pickBySlot(catalog, selections, "WALL");
   const blocker = glassBlocker(wall, store.layoutContext());
   const issues = store.layoutIssues().filter((i) => i.wall === wall);
-  const plain = !tr.optionId && !tr.split && !tr.glass;
+  const plain = !tr.optionId && !tr.split && !tr.glass && !tr.panels && !tr.rail;
   const maxSplit = dims.heightMm - SPLIT_MARGIN_MM;
 
   const moveSplit = (heightMm: number) => {
@@ -309,6 +312,9 @@ function WallEditor({ wall, group, pro }: { wall: WallId; group: CabinOptionGrou
           </section>
         </>
       )}
+
+      {/* v2: panels & joints, mid-rail */}
+      {pro && <WallProSections wall={wall} />}
 
       {pro && (
         <section className="rounded-lg border border-border p-3">

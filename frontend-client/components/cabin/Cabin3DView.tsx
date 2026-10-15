@@ -16,11 +16,25 @@ import { ceilingMaskCanvas, whenProceduralReady } from "@/lib/cabin/materials-ge
 import { specHash } from "@/lib/cabin/materials-gen";
 import { groupForSlot, pickBySlot } from "@/lib/cabin/slots";
 import {
-  handrailRuns,
   type CabinLayout,
   type CopDetails,
   type LightTemperature,
 } from "@/lib/cabin/layout";
+/* ── design control v2: element builders (lib/cabin/elements) ── */
+import {
+  featurePanelsOf,
+  handrailSegments,
+  LANDING_DEFAULT,
+  ledEdgesOf,
+  mirrorsOf,
+  panelBand,
+  wrappedEnds,
+} from "@/lib/cabin/layout-pro";
+import type { ElementKit } from "@/lib/cabin/elements/kit";
+import { buildWallPanelling } from "@/lib/cabin/elements/wall-panels";
+import { buildFeaturePanel, buildHandrailRun, buildMirror } from "@/lib/cabin/elements/fixtures";
+import { buildCeilingFrame, buildCeilingLights, buildCorners, buildFloorInlay, dropCeiling } from "@/lib/cabin/elements/surfaces";
+import { buildLanding, decorateLeaf } from "@/lib/cabin/elements/doors";
 import {
   cabinCarriesDoorLeaves,
   COP_WIDTH_MM,
@@ -351,6 +365,8 @@ export interface Cabin3DViewProps {
   compact?: boolean;
   /** Called once when WebGL is missing or its context is lost, so the host can switch to a 2D view. */
   onUnavailable?: () => void;
+  /** Show the landing outside each entrance (the Landing tool is open) and look at it from the lobby. */
+  landing?: boolean;
 }
 
 interface Studio {
@@ -372,7 +388,7 @@ interface Studio {
 }
 
 const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3DView(
-  { addMode = false, highlight = null, hover = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable },
+  { addMode = false, highlight = null, hover = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable, landing = false },
   ref,
 ) {
   const host = useRef<HTMLDivElement>(null);
@@ -412,9 +428,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   }, [locale]);
 
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover };
+    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing };
   });
 
   useImperativeHandle(ref, () => ({
@@ -668,7 +684,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
       const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
       // The studio floats its view tabs and camera pill over the frame: leave them room.
-      const snug = live.current.compact ? 1.08 : 0.92;
+      // v2: the lobby slice outside the entrance is wider than the car — step back to show it whole.
+      const snug = (live.current.compact ? 1.08 : 0.92) * (live.current.landing ? 1.45 : 1);
       const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * snug;
       const direction = keepDirection
         ? camera.position.clone().sub(controls.target).normalize()
@@ -918,14 +935,36 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
-    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout);
+    buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout, landing && !inside);
     const key = `${dimensions.widthMm}x${dimensions.depthMm}x${dimensions.heightMm}`;
     if (key !== lastDims.current) {
       s.fit(lastDims.current !== "");
       lastDims.current = key;
     }
     s.requestRender();
-  }, [dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout]);
+  }, [dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout, landing, inside]);
+
+  /* ── v2: opening the Landing tool turns the camera to face the entrance from the lobby ── */
+  const landingShown = useRef(false);
+  useEffect(() => {
+    const s = studio.current;
+    const wall = doors[0]?.wall;
+    live.current.landing = landing;
+    if (!s || inside) return;
+    if (!landing || !wall) {
+      // Leaving the Landing tool: back to the car's own framing, same direction.
+      if (landingShown.current) s.fit(true);
+      landingShown.current = false;
+      return;
+    }
+    landingShown.current = true;
+    const out = OUTWARD[wall];
+    s.camera.position.copy(s.controls.target).add(new THREE.Vector3(out.x * 5 + out.z * 1.2, 0.9, out.z * 5 - out.x * 1.2));
+    // fit() steps back further while the landing shows (see `snug`).
+    s.fit(true);
+    // Only when the tool opens: later door edits keep whatever view the customer turned to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landing, inside]);
 
   /* ------------------------------------------------------ exploded view */
   useEffect(() => {
@@ -1143,6 +1182,7 @@ function buildCabin(
   cop: CopPlacement | null,
   elevatorType: ElevatorType,
   layout: CabinLayout,
+  showLanding = false,
 ) {
   const w = dimensions.widthMm / 1000,
     d = dimensions.depthMm / 1000,
@@ -1255,7 +1295,8 @@ function buildCabin(
   const doorLeaf = glass
     ? plain("glass-leaf", { color: "#c7e3e6", metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.35, depthWrite: false })
     : finish(doorFace ?? doorOption);
-  const frameMaterial = glass ? trim : finish(doorFace ?? doorOption, { roughness: 0.3 });
+  const jambOption = wallFinish(layout.carDoor?.frameOptionId);
+  const frameMaterial = jambOption ? finish(jambOption, { roughness: 0.3 }) : glass ? trim : finish(doorFace ?? doorOption, { roughness: 0.3 });
   const skirtingOption = wallFinish(layout.skirtingOptionId);
   const skirtingMaterial = skirtingOption ? finish(skirtingOption, { roughness: 0.35 }) : trim;
   const glassWall = plain("glass-wall", {
@@ -1272,10 +1313,34 @@ function buildCabin(
   const glow = plain(`glow:${temperature}`, { color: glowColor, emissive: glowEmissive, emissiveIntensity: 2.2 });
   glow.emissiveIntensity = 2.2 * Math.min(1.25, Math.max(0.45, level));
 
+  /* ── v2 elements: the kit the builders share, and the finishes they name ── */
+  const allOptions = (catalog?.groups ?? []).flatMap((g) => g.options);
+  const kit: ElementKit = {
+    box,
+    finish,
+    plain,
+    fixture: (mesh, mat, opacity) => {
+      mesh.userData.solid = mat;
+      mesh.userData.faded = fadedOf(mat, opacity);
+      return mesh;
+    },
+    option: (id) => (id ? allOptions.find((o) => o.id === id) : undefined),
+    trim,
+    glow,
+  };
+  const sillOption = kit.option(layout.floor?.sillOptionId);
+  const sillMaterial = sillOption ? finish(sillOption, { roughness: 0.3 }) : trim;
+
   /* floor */
   const floorGroup = s.parts.get("FLOOR")!.group;
   box(floorGroup, [w + WALL_T * 2, FLOOR_T, d + WALL_T * 2], [0, -FLOOR_T / 2, 0], shell);
   box(floorGroup, [w, 0.01, d], [0, 0.005, 0], floor);
+  /* ── v2 elements: floor border and pattern ── */
+  if (layout.floor && (layout.floor.borderMm > 0 || layout.floor.pattern !== "PLAIN")) {
+    const accentOption = kit.option(layout.floor.borderOptionId);
+    const accent = accentOption ? finish(accentOption) : plain("floor-accent", { color: "#2b2e33", metalness: 0.1, roughness: 0.4 });
+    floorGroup.add(buildFloorInlay(kit, { widthMm: dimensions.widthMm, depthMm: dimensions.depthMm, spec: layout.floor, accent }));
+  }
   floorGroup.traverse((obj) => (obj.userData.surface = "FLOOR"));
 
   /* ceiling — always complete; its design shows on the underside */
@@ -1313,18 +1378,20 @@ function buildCabin(
     ceilingGroup.add(light);
   }
   const lightCode = pick("LIGHTING")?.code ?? "";
+  /* ── v2: a chosen light layout replaces the ceiling option's own lights ── */
+  const v2Lights = layout.ceiling?.lights ?? null;
   if (ceilingCode === "WOODEN_SLAT")
     for (let i = 0, n = Math.max(5, Math.round(w / 0.16)); i < n; i++)
       box(ceilingGroup, [(w / n) * 0.6, 0.03, d * 0.92], [-w / 2 + (w / n) * (i + 0.5), h - 0.027, 0], ceiling);
-  if (ceilingCode === "BACKLIT_ACRYLIC")
+  if (!v2Lights && ceilingCode === "BACKLIT_ACRYLIC")
     box(ceilingGroup, [w * 0.8, 0.012, d * 0.8], [0, underside, 0], glow);
-  if (/FRAME|STRIP/.test(`${ceilingCode} ${lightCode}`)) {
+  if (!v2Lights && /FRAME|STRIP/.test(`${ceilingCode} ${lightCode}`)) {
     for (const sign of [-1, 1]) {
       box(ceilingGroup, [w * 0.86, 0.012, 0.03], [0, underside, (sign * d * 0.43)], glow);
       box(ceilingGroup, [0.03, 0.012, d * 0.86], [(sign * w * 0.43), underside, 0], glow);
     }
   }
-  if (/SPOT/.test(`${ceilingCode} ${lightCode}`)) {
+  if (!v2Lights && /SPOT/.test(`${ceilingCode} ${lightCode}`)) {
     const geometry = new THREE.CylinderGeometry(0.04, 0.04, 0.012, 20);
     const cols = w > 1.2 ? 3 : 2,
       rows = d > 1.2 ? 3 : 2;
@@ -1344,9 +1411,16 @@ function buildCabin(
       box(ceilingGroup, [0.02, 0.012, d - inset * 2], [sign * (w / 2 - inset), y, 0], glow);
     }
   }
+  /* ── v2 elements: light layout, perimeter frame, suspended ceiling ── */
+  if (v2Lights) ceilingGroup.add(buildCeilingLights(kit, { w, d, y: underside, lights: v2Lights }));
+  const frameOption = wallFinish(layout.ceiling?.frameOptionId);
+  if (frameOption) ceilingGroup.add(buildCeilingFrame(kit, { w, d, y: h - 0.014, material: finish(frameOption, { roughness: 0.3 }) }));
+  const drop = (layout.ceiling?.dropMm ?? 0) / 1000;
+  // Everything under the roof (child 0) hangs `drop` lower.
+  dropCeiling(ceilingGroup, 1, drop);
   ceilingGroup.traverse((obj) => (obj.userData.surface = "CEILING"));
-  const lit = !!perforation?.lit || /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
-  s.interiorLight.position.set(0, h - 0.15, 0);
+  const lit = !!v2Lights || !!perforation?.lit || /SPOT|FRAME|STRIP|BACKLIT/.test(`${ceilingCode} ${lightCode}`);
+  s.interiorLight.position.set(0, h - 0.15 - drop, 0);
   s.interiorLight.intensity = (lit ? 4 : 2) * level + (lighting?.cove ? 1.2 * level : 0);
   s.interiorLight.distance = Math.max(w, d, h) * 1.6;
   s.interiorLight.color.set(lighting ? LIGHT_COLOR[temperature] : "#fff1d6");
@@ -1464,7 +1538,7 @@ function buildCabin(
         outline(box(holder, [jamb, o.height + jamb, WALL_T + 0.03], [x, (o.height + jamb) / 2, WALL_T / 2], frameMat, tag));
       outline(box(holder, [o.width, jamb, WALL_T + 0.03], [o.start + o.width / 2, o.height + jamb / 2, WALL_T / 2], frameMat, tag));
       // Sill: the steel threshold that reads as "a way through" from any angle.
-      box(holder, [o.width + jamb * 2, 0.012, WALL_T + 0.1], [o.start + o.width / 2, 0.006, WALL_T / 2], selected ? selectedFrame : trim, tag);
+      box(holder, [o.width + jamb * 2, 0.012, WALL_T + 0.1], [o.start + o.width / 2, 0.006, WALL_T / 2], selected ? selectedFrame : sillMaterial, tag);
 
       // Only a HOME car carries its own leaves. Passenger, bed and freight cars
       // are an opening — jamb frame + sill — and their leaves are the landing
@@ -1486,7 +1560,8 @@ function buildCabin(
         hinge.rotation.y = flip ? -1.4 : 1.4;
         holder.add(hinge);
         const along = flip ? -1 : 1;
-        solid(box(hinge, [o.width, o.height, 0.03], [(along * o.width) / 2, o.height / 2, -0.015], doorLeaf, tag));
+        const swingLeaf = solid(box(hinge, [o.width, o.height, 0.03], [(along * o.width) / 2, o.height / 2, -0.015], doorLeaf, tag));
+        if (layout.carDoor && !glass) decorateLeaf(kit, swingLeaf, { w: o.width, h: o.height, depth: 0.03, spec: layout.carDoor });
         solid(box(hinge, [0.02, 0.14, 0.03], [along * (o.width - 0.07), Math.min(1.0, o.height * 0.5), -0.045], trim, tag));
       } else if (opening === "VERTICAL_BIPARTING") {
         // Both panels parked in the header zone above the opening; the lower
@@ -1516,7 +1591,8 @@ function buildCabin(
               : stackAt(side, i);
           const z = opening === "CENTER" ? leafZ : leafZ - i * 0.022;
           if (!clear(x)) continue;
-          solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, z], doorLeaf, tag));
+          const slidingLeaf = solid(box(holder, [leafW, o.height, 0.02], [x, o.height / 2, z], doorLeaf, tag));
+          if (layout.carDoor && !glass) decorateLeaf(kit, slidingLeaf, { w: leafW, h: o.height, depth: 0.02, spec: layout.carDoor });
         }
       }
     }
@@ -1524,6 +1600,41 @@ function buildCabin(
     if (isGlass)
       // Slim end posts: the glass frame meets the corners.
       for (const x of [0.015, length - 0.015]) solid(box(holder, [0.03, h, WALL_T + 0.004], [x, h / 2, WALL_T / 2], trim, tag));
+
+    /* ── v2 elements: panel seams and mid-rail on this wall; the landing outside its doors ── */
+    if ((treatment?.panels && !isGlass) || treatment?.rail)
+      holder.add(
+        buildWallPanelling(kit, {
+          lengthM: length,
+          heightM: h,
+          flip: frame.flip,
+          skirtM: layout.skirtingMm / 1000,
+          openings,
+          panels: isGlass ? null : treatment?.panels,
+          rail: treatment?.rail,
+          tag,
+        }),
+      );
+    if (showLanding) {
+      const spec = layout.landing ?? LANDING_DEFAULT;
+      const landingFrame = wallFinish(spec.frameOptionId);
+      const landingWall = wallFinish(spec.wallOptionId);
+      for (const o of openings)
+        holder.add(
+          buildLanding(kit, {
+            start: o.start,
+            width: o.width,
+            height: o.height,
+            lengthM: length,
+            heightM: h,
+            wallT: WALL_T,
+            spec,
+            frame: landingFrame ? finish(landingFrame, { roughness: 0.3 }) : trim,
+            wall: landingWall ? finish(landingWall) : plain("landing-plaster", { color: "#ebe7e1", metalness: 0, roughness: 0.9 }),
+            door: glass ? trim : finish(doorOption ?? ({ code: "STAINLESS" } as CabinOption), { roughness: 0.3 }),
+          }),
+        );
+    }
   }
 
   /* control panel — where the customer put it, in the type they picked */
@@ -1555,49 +1666,48 @@ function buildCabin(
     const from = s.parts.get(wall)!.group.userData.flip ? length - start - width : start;
     return { holder: s.parts.get(wall)!.group.userData.frame as THREE.Group, from, width };
   };
-  const fixture = (mesh: THREE.Mesh, mat: THREE.MeshStandardMaterial, opacity?: number) => {
-    mesh.userData.solid = mat;
-    mesh.userData.faded = fadedOf(mat, opacity);
-    return mesh;
-  };
-
+  /* ── v2 elements: handrail profile / ends / wrapped corners, feature panels, shaped mirrors, corners ── */
   if (handrail) {
-    const mat = finish(handrail, { roughness: 0.25 });
-    const flat = handrail.code === "FLAT_STAINLESS";
+    const style = layout.handrailStyle ?? null;
+    const styled = kit.option(style?.optionId);
+    const mat = finish(styled ?? handrail, { roughness: 0.25 });
     const y = layout.handrail.heightMm / 1000;
     for (const wall of layout.handrail.walls) {
-      for (const [a, b] of handrailRuns(wall, layout, layoutCtx)) {
+      const ends = wrappedEnds(wall, layout, layoutCtx);
+      const len = wallLengthMm(wall, dimensions);
+      const flip = !!s.parts.get(wall)!.group.userData.flip;
+      for (const [a, b] of handrailSegments(wall, layout, layoutCtx)) {
         const { holder, from, width } = onWall(wall, a, b - a);
-        const pick = { surface: "HANDRAIL" };
-        fixture(box(holder, [width, flat ? 0.06 : 0.035, flat ? 0.012 : 0.035], [from + width / 2, y, -0.06], mat, pick), mat);
-        for (const x of [from + width * 0.05, from + width * 0.95])
-          fixture(box(holder, [0.02, 0.02, 0.05], [x, y, -0.03], trim, pick), trim);
+        // A wrapped plan end, in the wall frame (which runs the other way on BACK / RIGHT).
+        const atStart = ends.start && a <= 61;
+        const atEnd = ends.end && b >= len - 61;
+        const wrapped = flip ? { start: atEnd, end: atStart } : { start: atStart, end: atEnd };
+        holder.add(buildHandrailRun(kit, { from, width, y, style, wrapped, material: mat, legacyFlat: handrail.code === "FLAT_STAINLESS" }));
       }
     }
   }
 
-  const panel = layout.featurePanel;
-  if (panel) {
-    const wallGroup = groupForSlot(catalog, "WALL");
-    const panelOption = panel.optionId ? wallGroup?.options.find((o) => o.id === panel.optionId) : undefined;
+  for (const panel of featurePanelsOf(layout)) {
+    const panelOption = wallFinish(panel.optionId);
     // Without a chosen finish the panel is a darker tone of the wall, so it still reads as an accent.
     const mat = panelOption ? finish(panelOption) : plain("feature-contrast", { color: "#3a3d42", metalness: 0.2, roughness: 0.45 });
-    const skirt = layout.skirtingMm / 1000;
-    const top = h - 0.02;
+    const [bottomMm, topMm] = panelBand(panel, layout, dimensions.heightMm);
     const { holder, from, width } = onWall(panel.wall, panel.offsetMm, panel.widthMm);
-    fixture(box(holder, [width, top - skirt, 0.016], [from + width / 2, skirt + (top - skirt) / 2, -0.014], mat, { surface: "FEATURE_PANEL" }), mat);
-    if (panel.led)
-      for (const x of [from + 0.008, from + width - 0.008])
-        box(holder, [0.012, top - skirt - 0.04, 0.02], [x, skirt + (top - skirt) / 2, -0.02], glow);
+    holder.add(buildFeaturePanel(kit, { from, width, bottom: bottomMm / 1000, top: Math.min(topMm / 1000, h - 0.02), material: mat, edges: ledEdgesOf(panel) }));
   }
 
-  if (mirror && layout.mirror) {
-    const m = layout.mirror;
-    const glassMat = plain("mirror", { color: "#dfe7ee", metalness: 1, roughness: 0.04, envMapIntensity: 1.4 });
-    const { holder, from, width } = onWall(m.wall, m.offsetMm, m.widthMm);
-    const bottom = m.bottomMm / 1000;
-    const height = Math.min(m.heightMm / 1000, h - bottom - 0.02);
-    fixture(box(holder, [width, height, 0.008], [from + width / 2, bottom + height / 2, -0.024], glassMat, { surface: "MIRROR" }), glassMat);
+  if (mirror)
+    for (const m of mirrorsOf(layout)) {
+      const { holder, from, width } = onWall(m.wall, m.offsetMm, m.widthMm);
+      const bottom = m.bottomMm / 1000;
+      const height = Math.min(m.heightMm / 1000, h - bottom - 0.02);
+      holder.add(buildMirror(kit, { from, width, bottom, height, style: layout.mirrorStyle }));
+    }
+
+  if (layout.corners && layout.corners.profile !== "SQUARE") {
+    const { front, back } = buildCorners(kit, { w, d, h, skirt: layout.skirtingMm / 1000, spec: layout.corners });
+    s.parts.get("FRONT")!.group.add(front);
+    s.parts.get("BACK")!.group.add(back);
   }
 
   s.shadow.scale.set((w + 0.6) * 1.6, (d + 0.6) * 1.6, 1);

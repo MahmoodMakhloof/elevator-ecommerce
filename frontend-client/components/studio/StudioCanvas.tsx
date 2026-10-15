@@ -193,6 +193,7 @@ export function StudioCanvas({ viewRef, readOnly = false, className, defer3D = f
       onPlaceDoor={(wall, offset) => placeDoor(wall, offset + DEFAULT_DOOR_WIDTH / 2 - doorWidth / 2)}
       onSelect={onSelect3D}
       onUnavailable={onUnavailable}
+      landing={!readOnly && tool === "landing"}
     />
   );
 

@@ -1,6 +1,7 @@
 import {
   BedDouble,
   BrickWall,
+  DoorClosed,
   DoorOpen,
   DraftingCompass,
   Gem,
@@ -39,6 +40,7 @@ export const TOOLS: ToolDef[] = [
   { id: "cop", icon: PanelsTopLeft, label: "tool.cop", hint: "hint.cop" },
   { id: "accessories", icon: Gem, label: "tool.accessories", hint: "hint.accessories" },
   { id: "layout", icon: Move3d, label: "tool.layout", hint: "hint.layout" },
+  { id: "landing", icon: DoorClosed, label: "tool.landing", hint: "hint.landing" },
   { id: "engineering", icon: DraftingCompass, label: "tool.engineering", hint: "hint.engineering", pro: true },
 ];
 

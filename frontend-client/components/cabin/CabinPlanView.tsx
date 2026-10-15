@@ -18,6 +18,7 @@ import {
 import { doorSymbol, type Prim } from "@/lib/cabin/drawings";
 import type { ElevatorType } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { dragTarget, reanchor, type DragAnchor } from "@/lib/cabin/precision";
 
 const VB = 400; // viewBox size
 const MARGIN = 60;
@@ -107,6 +108,8 @@ export function CabinPlanView({
   const { locale } = useI18n();
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  /** v2: where the drag (or its Shift = fine mode) started, so the door never jumps. */
+  const anchor = useRef<DragAnchor | null>(null);
   const g = fitScale(dimensions.widthMm, dimensions.depthMm, VB, VB, MARGIN);
   const leaves = cabinCarriesDoorLeaves(elevatorType);
 
@@ -126,6 +129,8 @@ export function CabinPlanView({
     (evt.target as Element).setPointerCapture?.(evt.pointerId);
     // One undo step per drag: moveDoor never checkpoints on its own.
     useCabinDesignStore.getState().checkpoint();
+    const p = svgRef.current && svgPoint(evt, svgRef.current);
+    anchor.current = p ? { pointerMm: pointerToOffsetMm(door.wall, p.x, p.y, g), offsetMm: door.offsetMm, fine: evt.shiftKey } : null;
     setDragId(door.id);
   };
 
@@ -135,11 +140,20 @@ export function CabinPlanView({
     if (!p) return;
     const door = doors.find((d) => d.id === dragId);
     if (!door) return;
-    const raw = pointerToOffsetMm(door.wall, p.x, p.y, g) - door.widthMm / 2;
-    onMoveDoor(dragId, raw);
+    const pointer = pointerToOffsetMm(door.wall, p.x, p.y, g);
+    if (!anchor.current) {
+      onMoveDoor(dragId, pointer - door.widthMm / 2);
+      return;
+    }
+    // Plain drag: 10 mm steps. Shift: a fifth of the pointer's travel, to the millimetre.
+    anchor.current = reanchor(anchor.current, pointer, door.offsetMm, evt.shiftKey);
+    onMoveDoor(dragId, dragTarget(anchor.current, pointer, evt.shiftKey));
   };
 
-  const endDrag = () => setDragId(null);
+  const endDrag = () => {
+    anchor.current = null;
+    setDragId(null);
+  };
 
   return (
     <svg

@@ -19,6 +19,7 @@ export type StudioTool =
   | "cop"
   | "accessories"
   | "layout"
+  | "landing"
   | "engineering";
 export type StudioView = "3d" | "plan" | "front" | "side" | "split";
 export type StudioMode = "simple" | "pro";

@@ -21,6 +21,7 @@ import { COP_WIDTH_MM, type CopPlacement, type DoorOpening, type WallId } from "
 import { doorOpeningLabel, type StudioKey } from "../studio-i18n";
 import type { CabinCatalog, CabinQuote, ElevatorType, ElevatorTypeProfile } from "../types";
 import type { DrawingInput } from "../drawings";
+import { proDesignRows, proOptionIds } from "./pro-rows";
 
 export const PRINT_STORAGE_KEY = "montra-studio-print";
 
@@ -156,6 +157,12 @@ export function buildPrintPayload(
     }
     nameOf(l.doorFinishOptionId);
     nameOf(l.skirtingOptionId);
+    // v2: finishes from any group (the floor border is a floor finish).
+    const all = (src.catalog?.groups ?? []).flatMap((g) => g.options);
+    for (const id of proOptionIds(l)) {
+      const o = all.find((x) => x.id === id);
+      if (o) finishNames[o.id] = pick(locale, o.name, o.nameAr);
+    }
   }
   const mainId = wallGroup && src.selections[wallGroup.id]?.[0];
   const main = mainId ? wallGroup?.options.find((o) => o.id === mainId) : undefined;
@@ -385,5 +392,6 @@ export function designRows(p: PrintPayload, t: T): SpecRow[] {
       label: t("sheet.skirtingFinish"),
       value: [`${nameOf(l.skirtingOptionId)} · `, { n: mm(l.skirtingMm) }, ` ${t("unit.mm")}`],
     });
+  rows.push(...proDesignRows(l, p.dimensions, names, t));
   return rows;
 }

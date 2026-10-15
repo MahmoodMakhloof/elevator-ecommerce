@@ -13,6 +13,8 @@ import { LightingSection } from "./panels/LightingSection";
 import { ReferencesPanel } from "./panels/ReferencesPanel";
 import { SizePanel } from "./panels/SizePanel";
 import { WallsPanel } from "./panels/WallsPanel";
+import { LandingPanel } from "./panels/LandingPanel";
+import { CeilingProSection, FloorProSection } from "./panels/SurfaceProSections";
 import { toolDef } from "./tools";
 
 /** The panel for one tool. */
@@ -31,16 +33,24 @@ function ToolPanel({ tool }: { tool: StudioTool }) {
         <div className="space-y-6">
           <FinishPanel slot="CEILING" />
           <LightingSection />
+          <CeilingProSection />
         </div>
       );
     case "floor":
-      return <FinishPanel slot="FLOOR" />;
+      return (
+        <div className="space-y-6">
+          <FinishPanel slot="FLOOR" />
+          <FloorProSection />
+        </div>
+      );
     case "cop":
       return <CopPanel />;
     case "accessories":
       return <AccessoriesPanel />;
     case "layout":
       return <LayoutPanel />;
+    case "landing":
+      return <LandingPanel />;
     case "engineering":
       return <EngineeringPanel />;
     default: {

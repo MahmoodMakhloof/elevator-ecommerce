@@ -24,6 +24,7 @@ import {
   rovingTabIndex,
   useLocalizedName,
 } from "./shared";
+import { CarDoorProSection } from "./CarDoorProSection";
 
 export function DoorsPanel() {
   const pro = useStudioUiStore((s) => s.mode === "pro");
@@ -32,6 +33,8 @@ export function DoorsPanel() {
       {pro ? <ProDoors /> : <SimpleDoors />}
       <DoorFinish />
       {pro && <DoorInsideFinish />}
+      {/* v2: panel style, vision window, jamb finish */}
+      {pro && <CarDoorProSection />}
     </div>
   );
 }
