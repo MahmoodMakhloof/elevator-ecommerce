@@ -362,16 +362,19 @@ async function main() {
 
   if (want("lighting"))
     await cinema(browser, "lighting", 6, async (page, o) => {
+      // Opening the ceiling panel selects the ceiling (a highlight box in 3D):
+      // set the light, then go back to References so the view is clean.
+      const jsClick = (l: import("@playwright/test").Locator) => l.evaluate((e: HTMLElement) => e.click());
+      const light = async (name: string) => {
+        await jsClick(page.getByRole("button", { name: "Ceiling", exact: true }));
+        await jsClick(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name }));
+        await jsClick(page.getByRole("button", { name: "References", exact: true }));
+      };
       await o.pause(async () => {
         await applyStyle(page, "Marble & cove light");
-        await page.getByRole("button", { name: "Ceiling", exact: true }).evaluate((e: HTMLElement) => e.click());
-        await page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" }).evaluate((e: HTMLElement) => e.click());
+        await light("Warm");
       });
-      const colour = page.getByRole("radiogroup", { name: "Light colour" });
-      return cues([
-        [2.6, () => o.pause(() => colour.getByRole("radio", { name: "Cool" }).evaluate((e: HTMLElement) => e.click()))],
-        [4.4, () => o.pause(() => colour.getByRole("radio", { name: "Neutral" }).evaluate((e: HTMLElement) => e.click()).catch(() => {}))],
-      ]);
+      return cues([[2.6, () => o.pause(() => light("Cool"))]]);
     }, { speed: 1.2 });
 
   if (want("beauty"))
@@ -385,24 +388,46 @@ async function main() {
     const page = await studio(ctx);
     await applyStyle(page, "Grand hotel");
     await page.waitForTimeout(1500);
-    await page.getByRole("group", { name: "Immersive views" }).getByRole("button", { name: "Walk in" }).click();
-    await page.getByRole("button", { name: "Step out" }).waitFor();
-    const rect = await canvasOnly(page);
-    await page.clock.install();
-    await settle(page, 1500);
+    let rect = await canvasOnly(page);
     const mid = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    await page.mouse.move(mid.x, mid.y);
-    await page.mouse.down();
+    // The clock is frozen before stepping in, so the fly-in is filmed too
+    // (an animation already under way when the clock is swapped never ends).
+    await page.clock.install();
+    await zoom(page, mid, -450);
+    await settle(page);
     let x = mid.x;
+    let y = mid.y;
+    let looking = false;
     const tick = cues([
-      [0.2, () => page.keyboard.down("w")],
-      [1.6, () => page.keyboard.up("w")],
+      [0.3, async () => {
+        const ok = await page.evaluate(() => {
+          const b = document.querySelector<HTMLElement>("[data-immersive-tools] button");
+          b?.click();
+          return !!b;
+        });
+        if (!ok) throw new Error("walk-in button missing");
+        await page.clock.runFor(50);
+        rect = await canvasOnly(page);
+      }],
+      // Widen the view once inside (the wheel steps the field of view up to its 95° cap).
+      ...[1.0, 1.08, 1.16, 1.24, 1.32, 1.4].map((at) => [at, async () => {
+        await page.mouse.move(mid.x, mid.y);
+        await page.mouse.wheel(0, 100);
+      }] as [number, () => Promise<unknown>]),
+      [1.0, async () => { rect = await canvasOnly(page); }],
+      [1.6, async () => {
+        await page.mouse.move(x, mid.y);
+        await page.mouse.down();
+        looking = true;
+      }],
     ]);
     await record(page, "walkin", 6, rect, async (t) => {
       await tick(t);
-      // Look around slowly: left, then back towards the mirror.
-      x += t < 3.5 ? -2.2 : 1.6;
-      await page.mouse.move(x, mid.y + Math.sin(t) * 6);
+      if (!looking) return;
+      // Look around: slowly to one side, then back across the cabin.
+      x += t < 3.8 ? -1.3 : 1.1;
+      y += t < 2.4 ? 1.2 : 0;
+      await page.mouse.move(x, y);
     });
     await page.mouse.up();
     await ctx.close();
