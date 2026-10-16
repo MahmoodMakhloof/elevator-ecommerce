@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { useForm, useWatch } from "react-hook-form";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import {
   EMPTY_QUOTE_FORM,
   PAYMENT_PREFERENCE_LABEL,
-  QUOTE_PAYMENT_PREFERENCES,
+  offeredPaymentPreferences,
   mapsLink,
   quoteLink,
   quoteRequestSchema,
@@ -42,6 +42,18 @@ export function QuoteRequestForm({ lines }: { lines: CartItem[] }) {
   const clearCart = useCartStore((s) => s.clearCart);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const [locating, setLocating] = useState(false);
+  // Hidden until the settings say deposits are on; the server refuses it otherwise.
+  const [depositEnabled, setDepositEnabled] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .getPaymentOptions()
+      .then((o) => !cancelled && setDepositEnabled(!!o.depositEnabled))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   const {
@@ -206,7 +218,7 @@ export function QuoteRequestForm({ lines }: { lines: CartItem[] }) {
       <fieldset className="space-y-2">
         <legend className="mb-1 text-sm font-medium">{L("هتدفع إزاي؟", "How would you like to pay?")}</legend>
         <div role="radiogroup" aria-label={L("طريقة الدفع", "Payment method")} className="grid gap-2">
-          {QUOTE_PAYMENT_PREFERENCES.map((value) => {
+          {offeredPaymentPreferences(depositEnabled).map((value) => {
             const label = PAYMENT_PREFERENCE_LABEL[value];
             const checked = payment === value;
             return (

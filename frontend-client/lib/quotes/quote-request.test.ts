@@ -3,6 +3,7 @@ import {
   EMPTY_QUOTE_FORM,
   cartNeedsQuote,
   mapsLink,
+  offeredPaymentPreferences,
   quoteLink,
   quoteRequestSchema,
   readSavedQuotes,
@@ -82,5 +83,10 @@ describe("quote requests", () => {
     expect(readSavedQuotes(storage).map((q) => q.reference)).toEqual(["QR-A", "QR-B"]);
     expect(readSavedQuotes({ getItem: () => "not json" })).toEqual([]);
     expect(readSavedQuotes(undefined)).toEqual([]);
+  });
+
+  it("offers a deposit only while deposits are switched on", () => {
+    expect(offeredPaymentPreferences(false)).toEqual(["BANK_TRANSFER", "INSTAPAY"]);
+    expect(offeredPaymentPreferences(true)).toEqual(["BANK_TRANSFER", "INSTAPAY", "DEPOSIT"]);
   });
 });

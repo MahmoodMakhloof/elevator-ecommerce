@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { WhatsAppOutboxService } from '../whatsapp/whatsapp-outbox.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { MIN_MARGIN_SETTING_KEY } from '../projects/project-quotes.service';
+import { PaymentOptionsService } from '../settings/payment-options.service';
 import {
   CreateQuoteRequestDto,
   QuoteAccessDto,
@@ -56,6 +57,7 @@ export class QuoteRequestsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly outbox: WhatsAppOutboxService,
+    private readonly paymentOptions: PaymentOptionsService,
     @Inject(WHATSAPP_ENV) private readonly whatsapp: WhatsAppEnv,
   ) {}
 
@@ -73,6 +75,11 @@ export class QuoteRequestsService {
       // A bot filled the hidden field: answer like a success, store nothing.
       this.logger.warn('Quote request honeypot filled; dropped');
       return { reference: newQuoteReference(), token: newAccessToken() };
+    }
+
+    // A deposit is only on offer while the team has deposits switched on.
+    if (dto.paymentPreference === 'DEPOSIT' && !(await this.paymentOptions.getPaymentOptions()).depositEnabled) {
+      throw new BadRequestException('الدفع بعربون مش متاح دلوقتي — اختار تحويل بنكي أو إنستاباي');
     }
 
     // The same item twice (two cart lines) becomes one line.

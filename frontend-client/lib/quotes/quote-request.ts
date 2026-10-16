@@ -10,6 +10,11 @@ import { isEgyptianMobile, normalizeEgyptianPhone } from "@/lib/join/digits";
 export type QuotePaymentPreference = "BANK_TRANSFER" | "INSTAPAY" | "DEPOSIT";
 export const QUOTE_PAYMENT_PREFERENCES: QuotePaymentPreference[] = ["BANK_TRANSFER", "INSTAPAY", "DEPOSIT"];
 
+/** The deposit choice is shown only while the team has deposits switched on (admin settings). */
+export function offeredPaymentPreferences(depositEnabled: boolean): QuotePaymentPreference[] {
+  return QUOTE_PAYMENT_PREFERENCES.filter((p) => p !== "DEPOSIT" || depositEnabled);
+}
+
 export type QuoteStatus =
   | "NEW"
   | "QUOTED"

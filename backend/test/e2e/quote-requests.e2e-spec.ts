@@ -36,7 +36,7 @@ describe('Quote requests (e2e)', () => {
     address: '12 شارع عباس العقاد، الدور الثالث',
     locationUrl: 'https://maps.google.com/?q=30.05,31.33',
     notes: 'برج سكني 10 أدوار',
-    paymentPreference: 'DEPOSIT',
+    paymentPreference: 'BANK_TRANSFER',
     website: '',
     ...over,
   });
@@ -92,7 +92,7 @@ describe('Quote requests (e2e)', () => {
         status: 'NEW',
         userId: null,
         phone: '01012345678',
-        paymentPreference: 'DEPOSIT',
+        paymentPreference: 'BANK_TRANSFER',
       });
       // Only the hash is stored.
       expect(row.accessTokenHash).not.toBe(token);
@@ -130,6 +130,19 @@ describe('Quote requests (e2e)', () => {
       await http().post(`${P}/quote-requests`).send(valid({ phone: '0223456789' })).expect(400);
       await http().post(`${P}/quote-requests`).send(valid({ items: [{ itemId: itemA, quantity: 0 }] })).expect(400);
       await http().post(`${P}/quote-requests`).send(valid({ locationUrl: 'javascript:alert(1)' })).expect(400);
+    });
+
+    it('offers a deposit only while the team has deposits switched on', async () => {
+      const key = 'order_deposit_enabled';
+      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: '0' }, update: { value: '0' } });
+      try {
+        await http().post(`${P}/quote-requests`).send(valid({ paymentPreference: 'DEPOSIT' })).expect(400);
+        await prisma.systemSetting.update({ where: { key }, data: { value: '1' } });
+        const { row } = await submit({ paymentPreference: 'DEPOSIT' });
+        expect(row.paymentPreference).toBe('DEPOSIT');
+      } finally {
+        await prisma.systemSetting.deleteMany({ where: { key: 'order_deposit_enabled' } });
+      }
     });
 
     it('drops a bot that fills the honeypot without storing anything', async () => {
