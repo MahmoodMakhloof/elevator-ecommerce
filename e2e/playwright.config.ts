@@ -45,7 +45,7 @@ const adminHttpCredentials =
 export const isolatedStack = process.env.MONTRA_ISOLATED_STACK === "1";
 
 /** Write-heavy specs (money flows, quick edit) run twice: desktop and phone, both in Arabic (RTL). */
-const CRITICAL_SPEC = /(critical-money-flows|trader-quick-edit)\.spec\.ts$/;
+const CRITICAL_SPEC = /(critical-money-flows|trader-quick-edit|quote-requests)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests",

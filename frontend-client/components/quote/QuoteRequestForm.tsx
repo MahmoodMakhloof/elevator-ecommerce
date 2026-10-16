@@ -243,12 +243,11 @@ export function QuoteRequestForm({ lines }: { lines: CartItem[] }) {
         {fieldError("email")}
       </div>
 
-      {/* Honeypot: hidden from people, irresistible to bots. */}
-      <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label>
-          Website
-          <input tabIndex={-1} autoComplete="off" {...register("website")} />
-        </label>
+      {/* Honeypot: hidden from people and assistive tech; bots fill it. (sr-only, not an
+          off-screen offset: in RTL a far-left box widens the page on phones.) */}
+      <div aria-hidden="true" className="sr-only">
+        <label htmlFor="quote-website">Website</label>
+        <input id="quote-website" type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
       </div>
 
       {submitError ? (
