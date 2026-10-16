@@ -19,6 +19,7 @@ import {
   Upload,
   PauseCircle,
   SearchX,
+  Zap,
 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
@@ -205,6 +206,24 @@ function ListingsContent() {
         .some((v) => String(v).toLowerCase().includes(q));
     });
   }, [listings, search, statusFilter, categoryFilter, brandFilter, stockFilter]);
+
+  // Category, then its products (categories and products in name order).
+  const grouped = React.useMemo(() => {
+    const map = new Map<string, { id: string; name: string; rows: Listing[] }>();
+    for (const l of filtered) {
+      const id = l.item.category?.id ?? "";
+      const g = map.get(id) ?? { id, name: localizedName(l.item.category, locale), rows: [] };
+      g.rows.push(l);
+      map.set(id, g);
+    }
+    const byName = (a: string, b: string) => a.localeCompare(b, locale);
+    return [...map.values()]
+      .sort((a, b) => byName(a.name, b.name))
+      .map((g) => ({
+        ...g,
+        rows: g.rows.sort((a, b) => byName(localizedName(a.item, locale), localizedName(b.item, locale))),
+      }));
+  }, [filtered, locale]);
 
   const clearFilters = () => {
     setSearch("");
@@ -470,11 +489,6 @@ function ListingsContent() {
   const columns: ResponsiveColumn<Listing>[] = [
     { key: "item", header: t.listings.colItem, cell: itemCell, className: "min-w-56" },
     {
-      key: "category",
-      header: t.listings.colCategory,
-      cell: (l) => <span className="text-muted-foreground">{localizedName(l.item.category, locale)}</span>,
-    },
-    {
       key: "price",
       header: t.listings.colPrice,
       cell: (l) => <Money amount={l.supplierPrice} className="font-semibold" />,
@@ -516,10 +530,6 @@ function ListingsContent() {
           <dt className="text-xs text-muted-foreground">{t.listings.colLeadTime}</dt>
           <dd className="font-medium">{leadTimeText(listing.leadTimeDays)}</dd>
         </div>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">{t.listings.colCategory}</dt>
-          <dd className="truncate font-medium">{localizedName(listing.item.category, locale)}</dd>
-        </div>
       </dl>
       <div className="border-t border-border pt-3">{rowActions(listing, true)}</div>
     </div>
@@ -528,6 +538,12 @@ function ListingsContent() {
   // ---- page ---------------------------------------------------------------
   const headerActions = (
     <>
+      <Button variant="default" asChild title={t.listings.quickEdit.openHint}>
+        <Link href="/dashboard/listings/quick-edit">
+          <Zap aria-hidden="true" />
+          {t.listings.quickEdit.open}
+        </Link>
+      </Button>
       <input
         ref={fileInputRef}
         type="file"
@@ -605,26 +621,42 @@ function ListingsContent() {
       />
     );
   } else {
-    body = (
-      <ResponsiveTable
-        data={filtered}
-        columns={columns}
-        getRowKey={(l) => l.id}
-        renderMobileCard={renderMobileCard}
-        empty={
-          <EmptyState
-            icon={<SearchX />}
-            title={t.listings.noMatches}
-            description={t.listings.noMatchesDescription}
-            action={
-              <Button variant="outline" onClick={clearFilters}>
-                {t.listings.clearFilters}
-              </Button>
-            }
-          />
+    const noMatches = (
+      <EmptyState
+        icon={<SearchX />}
+        title={t.listings.noMatches}
+        description={t.listings.noMatchesDescription}
+        action={
+          <Button variant="outline" onClick={clearFilters}>
+            {t.listings.clearFilters}
+          </Button>
         }
       />
     );
+    body =
+      grouped.length === 0 ? (
+        noMatches
+      ) : (
+        <div className="flex flex-col gap-6">
+          {grouped.map((g) => (
+            <section key={g.id} aria-labelledby={`cat-${g.id}`} className="flex flex-col gap-2">
+              <h2 id={`cat-${g.id}`} className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <span className="truncate">{g.name}</span>
+                <Badge variant="neutral">
+                  {interpolate(t.listings.categoryCount, { n: formatNumber(g.rows.length, locale) })}
+                </Badge>
+              </h2>
+              <ResponsiveTable
+                data={g.rows}
+                columns={columns}
+                getRowKey={(l) => l.id}
+                renderMobileCard={renderMobileCard}
+                empty={noMatches}
+              />
+            </section>
+          ))}
+        </div>
+      );
   }
 
   const showStatsAndFilters = !loadError && (listings.length > 0 || loading);

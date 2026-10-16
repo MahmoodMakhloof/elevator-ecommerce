@@ -74,6 +74,7 @@ describe('Supplier Listings (e2e)', () => {
       ['DELETE /supplier/listings/:id', (r) => r.delete(`${P}/supplier/listings/${NIL}`)],
       ['GET /supplier/listings/export/excel', (r) => r.get(`${P}/supplier/listings/export/excel`)],
       ['POST /supplier/listings/upload/excel', (r) => r.post(`${P}/supplier/listings/upload/excel`)],
+      ['POST /supplier/listings/bulk', (r) => r.post(`${P}/supplier/listings/bulk`).send({ rows: [] })],
     ];
 
     it.each(routes)('%s -> 401 without token', async (_n, mk) => {
@@ -175,6 +176,16 @@ describe('Supplier Listings (e2e)', () => {
       const ids = res.body.map((i: any) => i.id);
       expect(ids).toContain(item1Id); // B never listed item1
       expect(ids).not.toContain(item2Id); // B already listed item2
+    });
+
+    it('200: leaves out items hidden from the store', async () => {
+      const hidden = await createItem(getPrisma(app), { categoryId });
+      await getPrisma(app).item.update({ where: { id: hidden.id }, data: { isActive: false } });
+      const res = await http()
+        .get(`${P}/supplier/listings/available-items`)
+        .set(auth(traderB))
+        .expect(200);
+      expect(res.body.map((i: any) => i.id)).not.toContain(hidden.id);
     });
   });
 
@@ -400,6 +411,60 @@ describe('Supplier Listings (e2e)', () => {
         where: { itemId_supplierId: { itemId: fresh.id, supplierId: traderB.traderProfileId! } },
       });
       expect(Number(listing!.supplierPrice)).toBe(150);
+    });
+  });
+
+  describe('quick edit (POST bulk)', () => {
+    it('400: a malformed row', async () => {
+      await http()
+        .post(`${P}/supplier/listings/bulk?dryRun=true`)
+        .set(auth(traderA))
+        .send({ rows: [{ itemId: item3Id, supplierPrice: 'ten' }] })
+        .expect(400);
+    });
+
+    it('previews without writing, then saves: new rows created, no-price rows skipped, own listings only', async () => {
+      const prisma = getPrisma(app);
+      const fresh = await createItem(prisma, { categoryId });
+      const unpriced = await createItem(prisma, { categoryId });
+      const before = await prisma.supplierListing.count({ where: { supplierId: traderA.traderProfileId! } });
+      const rows = [
+        { itemId: fresh.id, supplierPrice: 250, stock: null },
+        { itemId: unpriced.id, supplierPrice: null, stock: 5 },
+        { itemId: NIL, supplierPrice: 10, stock: 1 },
+      ];
+
+      const preview = await http()
+        .post(`${P}/supplier/listings/bulk?dryRun=true`)
+        .set(auth(traderA))
+        .send({ rows })
+        .expect(201);
+      expect(preview.body.dryRun).toBe(true);
+      expect(preview.body.summary.skipped).toBe(1);
+      expect(preview.body.rows.map((r: any) => [r.item_id, r.change ?? r.errorCode])).toEqual([
+        [fresh.id, 'NEW'],
+        [NIL, 'ITEM_NOT_FOUND'],
+      ]);
+      expect(await prisma.supplierListing.count({ where: { supplierId: traderA.traderProfileId! } })).toBe(before);
+
+      const saved = await http().post(`${P}/supplier/listings/bulk`).set(auth(traderA)).send({ rows }).expect(201);
+      expect(saved.body).toEqual(expect.objectContaining({ created: 1, updated: 0, skipped: 1 }));
+      expect(saved.body.rowErrors.map((e: any) => e.code)).toEqual(['ITEM_NOT_FOUND']);
+
+      const listing = await prisma.supplierListing.findUnique({
+        where: { itemId_supplierId: { itemId: fresh.id, supplierId: traderA.traderProfileId! } },
+      });
+      expect(listing).toEqual(expect.objectContaining({ stock: 0, status: 'ACTIVE' }));
+      expect(Number(listing!.supplierPrice)).toBe(250);
+      expect(
+        await prisma.listingPriceHistory.findFirst({ where: { listingId: listing!.id, source: 'QUICK_EDIT' } }),
+      ).not.toBeNull();
+      // The row with stock but no price is not listed.
+      expect(
+        await prisma.supplierListing.findUnique({
+          where: { itemId_supplierId: { itemId: unpriced.id, supplierId: traderA.traderProfileId! } },
+        }),
+      ).toBeNull();
     });
   });
 

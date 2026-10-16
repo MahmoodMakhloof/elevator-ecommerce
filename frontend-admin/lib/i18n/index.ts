@@ -4,7 +4,7 @@ export const ADMIN_DIRECTION = "rtl";
 
 const labels: Record<string, string> = {
   EGP: "ج.م", USD: "دولار أمريكي", EUR: "يورو", SAR: "ريال سعودي", AED: "درهم إماراتي",
-  ADMIN_REVIEW: "مراجعة الإدارة", EXCEL_IMPORT: "استيراد إكسل", enable: "تفعيل", disable: "إلغاء التفعيل", recategorize: "تغيير التصنيف",
+  ADMIN_REVIEW: "مراجعة الإدارة", EXCEL_IMPORT: "استيراد إكسل", EXCEL: "استيراد إكسل", QUICK_EDIT: "التعديل السريع", enable: "تفعيل", disable: "إلغاء التفعيل", recategorize: "تغيير التصنيف",
   ADMIN: "مسؤول النظام", TRADER: "تاجر", CUSTOMER: "عميل",
   CABIN_MANUFACTURER: "مصنع كبائن", FINANCE: "مسؤول مالي",
   PENDING: "قيد الانتظار", CONFIRMED: "مؤكد", PROCESSING: "قيد المعالجة",

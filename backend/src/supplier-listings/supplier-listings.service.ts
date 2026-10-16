@@ -9,7 +9,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma, SubOrderStatus, OrderStatus } from "@prisma/client";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
-import { BulkUpdateListingDto } from "./dto/bulk-update-listing.dto";
+import { QuickEditRowDto } from "./dto/quick-edit-listings.dto";
 import { CatalogSheetRow, ExcelService, ListingRow } from "../excel/excel.service";
 import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -82,6 +82,9 @@ export interface ImportPreview {
   };
 }
 
+/** Where a price change came from (ListingPriceHistory.source). */
+export type ListingPriceSource = "MANUAL" | "EXCEL" | "QUICK_EDIT" | "ADMIN_REVIEW";
+
 /** Changes the supplier made in the preview, applied on top of the file. */
 export interface ImportOptions {
   /** Row numbers to leave out. */
@@ -121,7 +124,7 @@ export class SupplierListingsService {
     itemId: string;
     supplierId: string;
     changedById: string;
-    source: "MANUAL" | "EXCEL" | "ADMIN_REVIEW";
+    source: ListingPriceSource;
     oldPrice: DecimalLike | null;
     newPrice: DecimalLike;
     guard: PriceGuardResult;
@@ -292,9 +295,11 @@ export class SupplierListingsService {
       throw new ForbiddenException("Only suppliers can view available items");
     }
 
-    // Items that have NO listing by this supplier yet
+    // Items that have NO listing by this supplier yet, hidden ones left out
+    // (as on the all-products sheet).
     return this.prisma.item.findMany({
       where: {
+        isActive: true,
         supplierListings: {
           none: { supplierId: user.traderProfile.id },
         },
@@ -606,6 +611,58 @@ export class SupplierListingsService {
       return this.previewImport(plan);
     }
 
+    return this.applyPlan(userId, supplierId, plan, "EXCEL");
+  }
+
+  /**
+   * Quick edit: the same plan, checks and writes as an Excel import, from the
+   * rows of the on-page price/stock grid instead of a file. A row with no
+   * price is an item the supplier does not sell (skipped); no stock means 0.
+   * Row numbers are positions in `rows`, 1-based.
+   */
+  async quickEdit(userId: string, rows: QuickEditRowDto[], dryRun: true): Promise<ImportPreview>;
+  async quickEdit(userId: string, rows: QuickEditRowDto[], dryRun?: false): Promise<ImportResults>;
+  async quickEdit(
+    userId: string,
+    rows: QuickEditRowDto[],
+    dryRun = false
+  ): Promise<ImportPreview | ImportResults> {
+    const supplierId = await this.requireSupplierId(userId, "Only suppliers can edit listings");
+
+    const ids = [...new Set(rows.map((r) => r.itemId))];
+    const items = ids.length
+      ? await this.prisma.item.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, name: true, nameAr: true },
+        })
+      : [];
+    const names = new Map(items.map((i) => [i.id, i.nameAr?.trim() || i.name]));
+
+    const parsed: ListingRow[] = rows.map((r) => {
+      const blankPrice = r.supplierPrice === null || r.supplierPrice === undefined;
+      return {
+        item_id: r.itemId,
+        item_name: names.get(r.itemId) ?? r.itemId,
+        supplier_price: blankPrice ? 0 : (r.supplierPrice as number),
+        stock: r.stock === null || r.stock === undefined ? 0 : r.stock,
+        ...(blankPrice ? { price_blank: true as const } : {}),
+      };
+    });
+    const plan = await this.planImport(parsed, supplierId, {});
+
+    if (dryRun) {
+      return this.previewImport(plan);
+    }
+    return this.applyPlan(userId, supplierId, plan, "QUICK_EDIT");
+  }
+
+  /** Writes a checked plan: creates, guarded updates, price history, one notification pair. */
+  private async applyPlan(
+    userId: string,
+    supplierId: string,
+    plan: ImportPlan,
+    source: "EXCEL" | "QUICK_EDIT"
+  ): Promise<ImportResults> {
     const results: ImportResults = {
       created: 0,
       updated: 0,
@@ -692,7 +749,7 @@ export class SupplierListingsService {
             itemId: row.item_id,
             supplierId,
             changedById: userId,
-            source: "EXCEL",
+            source,
             oldPrice: existing?.supplierPrice ?? null,
             newPrice: row.supplier_price,
             guard,
@@ -705,20 +762,21 @@ export class SupplierListingsService {
 
     // One aggregate notification pair per import, not one per flagged row
     if (results.flagged > 0) {
+      const excel = source === "EXCEL";
       await this.notifications.create({
         type: "LISTING_PRICE_FLAGGED",
-        title: "أسعار من ملف Excel محتاجة مراجعة",
-        message: `${results.flagged} سعر من ملف Excel بعيد جدًا عن سعر السوق ومتوقف لحد المراجعة.`,
+        title: excel ? "أسعار من ملف Excel محتاجة مراجعة" : "أسعار من التعديل السريع محتاجة مراجعة",
+        message: `${results.flagged} سعر من ${excel ? "ملف Excel" : "التعديل السريع"} بعيد جدًا عن سعر السوق ومتوقف لحد المراجعة.`,
         link: "/dashboard/listings/pending-review",
-        metadata: { supplierId, flagged: results.flagged, source: "EXCEL" },
+        metadata: { supplierId, flagged: results.flagged, source },
       });
       await this.notifications.create({
         traderId: supplierId,
         type: "LISTING_PRICE_FLAGGED",
-        title: "بعض أسعار ملفك تحت المراجعة",
-        message: `${results.flagged} سعر من ملف Excel اللي رفعته بعيد جدًا عن سعر السوق. المنتجات دي متوقفة لحد ما فريق المنصة يراجعها.`,
+        title: excel ? "بعض أسعار ملفك تحت المراجعة" : "بعض أسعارك تحت المراجعة",
+        message: `${results.flagged} سعر ${excel ? "من ملف Excel اللي رفعته" : "من التعديل السريع"} بعيد جدًا عن سعر السوق. المنتجات دي متوقفة لحد ما فريق المنصة يراجعها.`,
         link: "/dashboard/listings",
-        metadata: { flagged: results.flagged, source: "EXCEL" },
+        metadata: { flagged: results.flagged, source },
       });
     }
 
