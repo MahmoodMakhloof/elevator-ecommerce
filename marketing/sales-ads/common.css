@@ -1,0 +1,33 @@
+/* Shared stage styles for the "ليه تبيع على مونترا" sales reels (1080×1920). */
+@font-face{font-family:Tajawal;font-weight:400;src:url(../studio-ad/assets/fonts/tajawal-400-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:400;src:url(../studio-ad/assets/fonts/tajawal-400-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:500;src:url(../studio-ad/assets/fonts/tajawal-500-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:500;src:url(../studio-ad/assets/fonts/tajawal-500-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:700;src:url(../studio-ad/assets/fonts/tajawal-700-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:700;src:url(../studio-ad/assets/fonts/tajawal-700-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+:root{--electric:#0A84F0;--deep:#0050B0;--glow:#2E9BFF;--ink:#0F1B33;--night:#060D1C;--slate:#98A6BB;--danger:#FF4D3D;--ok:#22C55E;--wa:#25D366;--paper:#F4F1EA}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);font-family:Tajawal,sans-serif;color:#fff}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden}
+.layer{position:absolute;inset:0;opacity:0;display:none}
+.headline{position:absolute;left:60px;right:60px;text-align:center;font-weight:700;line-height:1.25;text-shadow:0 8px 40px rgba(0,0,0,.45)}
+.sub{position:absolute;left:80px;right:80px;text-align:center;font-weight:500;font-size:40px;line-height:1.45;color:#c9d7ea}
+.word{display:inline-block;margin:0 .12em}
+.accent{background:linear-gradient(180deg,#7cc4ff,#2E9BFF 45%,#0A84F0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.danger{color:var(--danger)}
+.okc{color:var(--ok)}
+.chip{position:absolute;left:50%;white-space:nowrap;display:inline-flex;align-items:center;gap:14px;padding:16px 32px;border-radius:999px;background:rgba(10,132,240,.16);border:2px solid rgba(46,155,255,.55);font-size:38px;font-weight:700}
+.num{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--electric);font-size:36px;font-weight:700;direction:ltr}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.bar{position:absolute;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--deep),var(--electric),var(--glow))}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(3,8,18,.75) 100%);pointer-events:none}
+.notif{position:absolute;left:70px;right:70px;height:150px;border-radius:34px;background:rgba(245,248,252,.96);color:#0F1B33;display:flex;align-items:center;gap:24px;padding:0 30px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.notif .ic{flex:none;width:88px;height:88px;border-radius:22px;background:#0F1B33;display:grid;place-items:center}
+.notif .ic img{width:56px}
+.notif .tx{flex:1;min-width:0}
+.notif .tt{font-size:30px;font-weight:700;display:flex;justify-content:space-between;gap:12px}
+.notif .tt small{font-size:24px;font-weight:500;color:#6b7a90}
+.notif .bd{font-size:28px;color:#3d4b61;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bub{position:absolute;max-width:640px;border-radius:30px;padding:22px 30px;font-size:42px;font-weight:500;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.bub.cust{right:80px;background:#253445;border-top-right-radius:8px}
+.bub .tm{display:block;text-align:left;font-size:24px;color:#8fa3b0;margin-top:6px;direction:ltr}

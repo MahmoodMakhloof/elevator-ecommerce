@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ليه تبيع على مونترا — مصنع كبائن</title>
+<link rel="stylesheet" href="common.css">
+<style>
+#stage{background:#0a1f3f}
+#bp{position:absolute;inset:-100px;background-color:#0b2a55;background-image:linear-gradient(rgba(170,210,255,.10) 2px,transparent 2px),linear-gradient(90deg,rgba(170,210,255,.10) 2px,transparent 2px),linear-gradient(rgba(170,210,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(170,210,255,.05) 1px,transparent 1px);background-size:200px 200px,200px 200px,40px 40px,40px 40px}
+#desk{position:absolute;inset:0;background:radial-gradient(900px 1100px at 50% 40%,#3a3127 0%,#14110d 75%)}
+.mono{font-family:"Courier New",monospace;direction:ltr}
+
+/* paper quote */
+.paper{position:absolute;background:var(--paper);color:#2a261f;border-radius:6px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+#q47{left:150px;top:420px;width:780px;height:1000px;padding:60px 60px}
+#q47 h3{font-size:56px;font-weight:700;border-bottom:4px solid #2a261f;padding-bottom:20px;margin-bottom:30px;display:flex;justify-content:space-between}
+#q47 .ln{font-size:36px;line-height:1.9;min-height:68px;border-bottom:2px dotted #c9c1b1}
+#q47 .tot{margin-top:40px;font-size:52px;font-weight:700;display:flex;justify-content:space-between}
+.mini{width:380px;height:480px;padding:30px}
+.mini b{display:block;font-size:30px;border-bottom:3px solid #2a261f;padding-bottom:10px;margin-bottom:18px}
+.mini i{display:block;height:14px;margin:18px 0;border-radius:4px;background:#d8d0c0}
+#wa{position:absolute;left:180px;top:760px;width:720px;border-radius:30px;background:#005c4b;padding:24px;font-size:40px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#wa .file{display:flex;align-items:center;gap:22px;background:rgba(0,0,0,.18);border-radius:18px;padding:22px}
+#wa .pdf{width:80px;height:96px;border-radius:10px;background:#e14b3b;display:grid;place-items:center;font-size:24px;font-weight:700;direction:ltr}
+#wa .tm{text-align:left;font-size:26px;color:#9fd8ff;margin-top:10px;direction:ltr}
+#stamp{position:absolute;left:110px;top:1180px;width:860px;height:190px;border:12px solid var(--danger);border-radius:26px;color:var(--danger);font-size:84px;white-space:nowrap;font-weight:700;display:flex;align-items:center;justify-content:center;background:rgba(255,77,61,.08)}
+
+/* blueprint drawing */
+#cab{position:absolute;left:90px;top:470px}
+#cab .dl{fill:none;stroke:#dbeaff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#cab .fill{opacity:0}
+#cab text{font-family:Tajawal;font-weight:700;fill:#dbeaff}
+.calc{position:absolute;left:90px;right:90px;top:1270px;border-radius:26px;background:rgba(5,20,45,.85);border:2px solid rgba(170,210,255,.35);padding:26px 34px}
+.calc .r{display:flex;justify-content:space-between;font-size:32px;padding:10px 0;color:#c9dbf3}
+.calc .r b{direction:ltr;color:#fff}
+.calc .t{display:flex;justify-content:space-between;align-items:center;border-top:2px solid rgba(170,210,255,.35);margin-top:10px;padding-top:16px;font-size:40px;font-weight:700}
+.calc .t b{direction:ltr;font-size:58px;color:#7cc4ff}
+.tag{position:absolute;white-space:nowrap;padding:10px 22px;border-radius:999px;background:var(--electric);font-size:30px;font-weight:700}
+
+/* order card */
+.ocard{position:absolute;left:90px;right:90px;top:560px;border-radius:30px;background:linear-gradient(180deg,#13223f,#0d1830);border:2px solid rgba(46,155,255,.35);padding:40px 44px;box-shadow:0 40px 100px rgba(0,0,0,.55)}
+.ocard .hd{display:flex;align-items:center;gap:22px;margin-bottom:24px}
+.ocard .ic{width:86px;height:86px;border-radius:22px;background:#0F1B33;display:grid;place-items:center;border:2px solid rgba(46,155,255,.4)}
+.ocard .kv{display:flex;justify-content:space-between;font-size:32px;padding:14px 0;border-top:2px solid rgba(255,255,255,.07);color:#b7c6dc}
+.ocard .kv b{color:#fff}
+.cd{margin:24px 0;padding:20px;border-radius:20px;background:rgba(255,176,32,.12);border:2px solid rgba(255,176,32,.5);text-align:center;font-size:30px;color:#ffd27a}
+.cd b{display:block;font-size:64px;direction:ltr;color:#ffb020;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:20px}
+.btns div{flex:1;height:100px;border-radius:22px;display:grid;place-items:center;font-size:40px;font-weight:700}
+
+/* vault + track */
+#vault{position:absolute;left:340px;top:560px;width:400px;height:400px;border-radius:60px;background:linear-gradient(180deg,#1b2d52,#0f1b33);border:6px solid #2E9BFF;display:grid;place-items:center;box-shadow:0 0 80px rgba(46,155,255,.35)}
+.coin{position:absolute;width:120px;height:44px;border-radius:50%;background:radial-gradient(ellipse at 40% 35%,#ffe9a8,#e0a72a 60%,#9a6b10);box-shadow:0 6px 0 #7a520a}
+.track{position:absolute;left:110px;right:110px;top:1210px;height:12px;border-radius:6px;background:rgba(255,255,255,.12)}
+.track .fillb{height:100%;border-radius:6px;background:linear-gradient(90deg,#2E9BFF,var(--ok));width:0}
+.node{position:absolute;top:-34px;width:80px;height:80px;margin-left:-40px;border-radius:50%;background:#13223f;border:5px solid rgba(255,255,255,.2);display:grid;place-items:center;font-size:36px;font-weight:700}
+.nlab{position:absolute;top:66px;width:240px;margin-left:-120px;text-align:center;font-size:32px;font-weight:700;color:#c9d7ea}
+
+/* settlement */
+.sett{position:absolute;left:110px;right:110px;top:600px}
+.sbar{height:110px;border-radius:22px;margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;font-size:38px;font-weight:700;transform-origin:right}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bp"></div>
+  <div id="desk"></div>
+
+  <!-- S1: quote #47 -->
+  <div class="layer" id="s1">
+    <div class="headline" id="s1t" style="top:180px;font-size:84px"></div>
+    <div class="paper" id="q47">
+      <h3><span>عرض سعر</span><span class="mono" style="font-family:Tajawal">رقم ٤٧</span></h3>
+      <div class="ln" id="ql1"></div>
+      <div class="ln" id="ql2"></div>
+      <div class="ln" id="ql3"></div>
+      <div class="ln" id="ql4"></div>
+      <div class="tot"><span>الإجمالي</span><span id="qtot" style="direction:ltr"></span></div>
+    </div>
+    <div id="wa"><div class="file"><div class="pdf">PDF</div><div><b>عرض سعر رقم ٤٧</b><div style="font-size:28px;color:#bfe3d6">ملف PDF · صفحة واحدة</div></div></div><div class="tm" id="watm">14:32 ✓</div></div>
+    <div id="stamp">اتشاف… ومردّش</div>
+  </div>
+
+  <!-- S2: the pile of quotes -->
+  <div class="layer" id="s2">
+    <div id="papers"></div>
+    <div class="headline" id="s2t" style="top:130px;font-size:76px;line-height:1.3;background:rgba(20,16,12,.94);border-radius:30px;padding:20px 10px"></div>
+    <div class="chip" id="s2c" style="top:440px;background:rgba(255,77,61,.18);border-color:rgba(255,77,61,.6)">عروض أسعار الشهر ده: <b id="qcnt" style="direction:ltr">٤٧</b></div>
+  </div>
+
+  <!-- S3: what if -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3a" style="top:640px;font-size:100px;color:#c9d7ea"></div>
+    <div class="headline" id="s3b" style="top:820px;font-size:118px;line-height:1.25"></div>
+  </div>
+
+  <!-- S4: the customer designs, your price computes -->
+  <div class="layer" id="s4">
+    <div class="headline" id="s4t" style="top:150px;font-size:80px;line-height:1.3"></div>
+    <svg id="cab" width="900" height="760" viewBox="0 0 900 760">
+      <g id="cabFill">
+        <path class="fill" id="fw" d="M250 160 L650 160 L650 560 L250 560 Z" fill="url(#steel)"/>
+        <path class="fill" id="ff" d="M250 560 L650 560 L800 680 L100 680 Z" fill="url(#marble)"/>
+        <path class="fill" id="fc" d="M250 160 L650 160 L800 60 L100 60 Z" fill="#26344d"/>
+        <rect class="fill" id="led" x="330" y="96" width="240" height="18" rx="9" fill="#e8f4ff"/>
+      </g>
+      <defs>
+        <linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#7f8a99"/><stop offset=".5" stop-color="#dfe5ec"/><stop offset="1" stop-color="#7f8a99"/></linearGradient>
+        <linearGradient id="marble" x1="0" x2="1"><stop offset="0" stop-color="#d8d2c4"/><stop offset=".5" stop-color="#f2eee6"/><stop offset="1" stop-color="#cfc8b8"/></linearGradient>
+      </defs>
+      <g id="lines"></g>
+      <g id="dims" opacity="0">
+        <path class="dl" d="M250 610 L650 610" style="stroke:#7cc4ff;stroke-width:3"/>
+        <text x="450" y="600" text-anchor="middle" font-size="30" style="fill:#7cc4ff" direction="ltr">1400 mm</text>
+        <path class="dl" d="M210 160 L210 560" style="stroke:#7cc4ff;stroke-width:3"/>
+        <text x="190" y="370" text-anchor="middle" font-size="30" style="fill:#7cc4ff" direction="ltr" transform="rotate(-90 190 370)">2200 mm</text>
+      </g>
+    </svg>
+    <div class="tag" id="tg1" style="left:640px;top:560px">حوائط: استانلس مصنفر</div>
+    <div class="tag" id="tg2" style="left:120px;top:1100px">أرضية: رخام كرارة</div>
+    <div class="tag" id="tg3" style="left:600px;top:470px">سقف: إطار LED</div>
+    <div class="calc" id="calc">
+      <div style="font-size:28px;color:#7cc4ff;font-weight:700;margin-bottom:6px">بيتحسب من قايمة أسعارك إنت</div>
+      <div class="r" id="c1"><span>السعر الأساسي</span><b>38,000</b></div>
+      <div class="r" id="c2"><span>حوائط ٩٫٢ م² × سعرك</span><b>+ 21,160</b></div>
+      <div class="r" id="c3"><span>أرضية ١٫٥ م² × سعرك</span><b>+ 2,700</b></div>
+      <div class="r" id="c4"><span>سقف + باب</span><b>+ 9,800</b></div>
+      <div class="t"><span>سعر الكابينة</span><b id="ctot">0</b></div>
+    </div>
+    <div class="sub" id="s4s" style="top:1800px;font-size:28px;color:#7f93b3">* أرقام توضيحية</div>
+  </div>
+
+  <!-- S5: the order arrives priced -->
+  <div class="layer" id="s5">
+    <div class="headline" id="s5t" style="top:170px;font-size:80px;line-height:1.3"></div>
+    <div class="ocard" id="ocard">
+      <div class="hd"><div class="ic"><img src="../studio-ad/assets/brand/montra-mark.svg" style="width:52px" alt=""></div><div><div style="font-size:36px;font-weight:700">طلب تصنيع كابينة جديد</div><div style="font-size:28px;color:#9fb0c8;direction:ltr;text-align:right">CB-1042 · واتساب</div></div></div>
+      <div class="kv"><span>المقاسات</span><b style="direction:ltr">1400 × 1100 × 2200</b></div>
+      <div class="kv"><span>الخامات</span><b>استانلس · رخام · LED</b></div>
+      <div class="kv"><span>سعرك (من قايمة أسعارك)</span><b style="direction:ltr">71,660 EGP</b></div>
+      <div class="cd" id="cd">الوقت المتبقي للموافقة<b id="cdv">23:59:59</b></div>
+      <div class="btns"><div id="acc" style="background:linear-gradient(180deg,#2fd06b,#1ea653)">اقبل العرض</div><div style="background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2)">اعتذر</div></div>
+    </div>
+    <div class="sub" id="s5s" style="top:1500px"></div>
+  </div>
+
+  <!-- S6: deposit held, work guaranteed -->
+  <div class="layer" id="s6">
+    <div class="headline" id="s6t" style="top:180px;font-size:84px;line-height:1.3"></div>
+    <div id="coins"></div>
+    <div id="vault">
+      <svg width="200" height="200" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path id="shackle" d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6" fill="#7cc4ff"/></svg>
+    </div>
+    <div class="headline" id="vlab" style="top:990px;font-size:46px;color:#7cc4ff">العربون محجوز عند مونترا</div>
+    <div class="track" id="track"><div class="fillb" id="fillb"></div>
+      <div class="node" id="nd0" style="left:100%">١</div><div class="nlab" style="left:100%">بتتصنّع</div>
+      <div class="node" id="nd1" style="left:50%">٢</div><div class="nlab" style="left:50%">اتشحنت</div>
+      <div class="node" id="nd2" style="left:0%">✓</div><div class="nlab" style="left:0%">اتسلّمت</div>
+    </div>
+    <div class="sub" id="s6s" style="top:1480px"></div>
+  </div>
+
+  <!-- S7: secrecy -->
+  <div class="layer" id="s7">
+    <div class="headline" id="s7t" style="top:300px;font-size:92px;line-height:1.3"></div>
+    <div class="ocard" style="top:700px" id="s7card">
+      <div class="kv" style="border:0"><span>الكابينة اتصنّعت بواسطة</span><b>مونترا</b></div>
+      <div class="kv"><span>اسم المصنع</span><span id="rd1" style="display:inline-block;height:40px;background:#000;border-radius:6px;width:0"></span></div>
+      <div class="kv"><span>سعر المصنع</span><span id="rd2" style="display:inline-block;height:40px;background:#000;border-radius:6px;width:0"></span></div>
+    </div>
+    <div class="sub" id="s7s" style="top:1240px"></div>
+  </div>
+
+  <!-- S8: settlement -->
+  <div class="layer" id="s8">
+    <div class="headline" id="s8t" style="top:200px;font-size:84px;line-height:1.3"></div>
+    <div class="sett" id="sett">
+      <div class="sbar" id="b1" style="background:rgba(46,155,255,.25);border:2px solid rgba(46,155,255,.6)"><span>العربون المحجوز</span><span>✓</span></div>
+      <div class="sbar" id="b2" style="background:rgba(46,155,255,.25);border:2px solid rgba(46,155,255,.6)"><span>باقي الحساب</span><span>✓</span></div>
+      <div class="sbar" id="b3" style="background:rgba(255,255,255,.06);border:2px dashed rgba(255,255,255,.3);color:#9fb0c8"><span>عمولة المنصة (متفق عليها)</span><span>−</span></div>
+      <div class="sbar" id="b4" style="background:linear-gradient(90deg,#1ea653,#2fd06b);height:140px;font-size:50px;color:#04210f"><span>صافي ليك</span><span>✓ اتحوّل</span></div>
+    </div>
+    <div class="sub" id="s8s" style="top:1360px"></div>
+  </div>
+
+  <!-- S9: CTA -->
+  <div class="layer" id="s9">
+    <div class="bar" style="top:0"></div>
+    <div class="headline" id="s9a" style="top:250px;font-size:96px;line-height:1.25"></div>
+    <img id="s9logo" src="../studio-ad/assets/brand/montra-lockup-vertical-reversed.svg" style="position:absolute;width:380px;left:350px;top:640px" alt="">
+    <div class="headline" id="s9b" style="top:1070px;font-size:46px;color:#cfe6ff"></div>
+    <div class="chip" id="s9c" style="top:1180px">التقديم مجاني · من غير اشتراك</div>
+    <div id="cta" style="position:absolute;left:50%;top:1340px;white-space:nowrap;padding:30px 58px;border-radius:999px;background:linear-gradient(180deg,#2E9BFF,#0A84F0);font-size:56px;font-weight:700;box-shadow:0 20px 60px rgba(10,132,240,.5)">سجّل مصنعك دلوقتي ←</div>
+    <div class="headline" id="s9u" style="top:1520px;font-size:58px;direction:ltr;color:#cfe6ff">montralift.com/join</div>
+    <div class="headline" id="s9n" style="top:1610px;font-size:42px;direction:ltr;color:var(--slate);font-weight:500">WhatsApp 0101 618 0477</div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="vignette"></div>
+  <div class="flash" id="flash"></div>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  // wireframe cabin lines, drawn in order
+  const L = [
+    'M100 60 L800 60 L800 680 L100 680 Z',
+    'M250 160 L650 160 L650 560 L250 560 Z',
+    'M100 60 L250 160', 'M800 60 L650 160', 'M800 680 L650 560', 'M100 680 L250 560',
+    'M270 420 L630 420', 'M330 96 L570 96',
+  ];
+  $('lines').innerHTML = L.map((d) => `<path class="dl" d="${d}"/>`).join('');
+  document.querySelectorAll('#lines path').forEach((p) => { const l = p.getTotalLength(); p.style.strokeDasharray = l; p.style.strokeDashoffset = l; p.dataset.len = l; });
+  // paper pile
+  let h = '';
+  for (let i = 0; i < 16; i++) {
+    const x = 60 + ((i * 197) % 640), r = ((i * 47) % 30) - 15;
+    h += `<div class="paper mini" id="pp${i}" style="left:${x}px"><b>عرض سعر رقم ${arDigits(48 + i)}</b><i style="width:90%"></i><i style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i style="width:75%"></i></div>`;
+  }
+  $('papers').innerHTML = h;
+  $('coins').innerHTML = [0, 1, 2, 3, 4].map((i) => `<div class="coin" id="co${i}"></div>`).join('');
+  for (const id of ['s2c', 'cta', 's9c']) $(id).dataset.base = 'translateX(-50%)';
+})();
+
+window.renderAt = function (t) {
+  $('desk').style.opacity = t < 7 ? 1 : 1 - seg(t, 7, 7.6);
+  $('bp').style.transform = `translate(${(t * 10) % 40}px, ${(t * 18) % 40}px)`;
+
+  // S1 0–4: quote #47, seen, no reply
+  if (show('s1', t, 0, 4.05, 0.1)) {
+    words('s1t', [['عرض', ''], ['السعر', ''], ['رقم', ''], ['٤٧', 'accent']], t, 0.1, 0.1);
+    type('ql1', 'كابينة ١٤٠٠ × ١١٠٠ × ٢٢٠٠ مم', t, 0.3, 40);
+    type('ql2', 'حوائط استانلس مصنفر ٣٠٤', t, 0.75, 40);
+    type('ql3', 'أرضية رخام كرارة', t, 1.1, 40);
+    type('ql4', 'سقف بإطار LED + باب فتح مركزي', t, 1.35, 40);
+    $('qtot').textContent = t > 1.75 ? `${money(lerp(0, 71660, easeOut(seg(t, 1.75, 2.0))))} ج.م` : '';
+    const fold = easeIn(seg(t, 2.0, 2.3));
+    $('q47').style.transform = `scale(${1 - fold * 0.7}) translateY(${fold * 300}px) rotate(${fold * 8}deg)`;
+    $('q47').style.opacity = 1 - fold;
+    pop('wa', t, 2.25, 0.25, 40, 0.8);
+    $('watm').textContent = t > 2.75 ? '14:32 ✓✓ اتشاف' : '14:32 ✓';
+    $('watm').style.color = t > 2.75 ? '#53bdeb' : '#9fd8ff';
+    const s = seg(t, 3.0, 3.2);
+    $('stamp').style.opacity = s;
+    $('stamp').style.transform = `rotate(-8deg) scale(${lerp(2.2, 1, easeIn(s))})`;
+    $('s1').style.transform = t > 3.0 && t < 3.4 ? `translate(${Math.sin(t * 90) * 10}px,${Math.cos(t * 80) * 8}px)` : '';
+  }
+
+  // S2 4–7: the pile of quotes nobody answered
+  if (show('s2', t, 4.0, 7.05, 0.1)) {
+    for (let i = 0; i < 16; i++) {
+      const a = 4.05 + i * 0.13;
+      const x = seg(t, a, a + 0.35);
+      const target = 1500 - Math.floor(i / 2) * 105;
+      const y = lerp(-600, target, easeIn(Math.min(1, x * 1.1)));
+      const el = $('pp' + i);
+      el.style.top = `${y}px`;
+      el.style.opacity = t < a ? 0 : 1;
+      el.style.transform = `rotate(${((i * 47) % 30) - 15}deg)`;
+    }
+    words('s2t', [['كام', ''], ['ساعة', ''], ['ضاعت', 'danger'], ['\n'], ['في', ''], ['عروض', ''], ['محدش', ''], ['ردّ', ''], ['عليها؟', '']], t, 4.2, 0.08);
+    pop('s2c', t, 4.4, 0.3, 30, 0.8);
+    $('qcnt').textContent = arDigits(Math.min(63, 47 + Math.floor(Math.max(0, t - 4.05) / 0.13)));
+    // wind blows the papers away at the end
+    if (t > 6.5) $('papers').style.transform = `translateX(${-easeIn(seg(t, 6.5, 7.0)) * 1400}px) rotate(${-seg(t, 6.5, 7) * 10}deg)`;
+    else $('papers').style.transform = '';
+  }
+
+  // S3 7–9: wait… what if the customer priced it?
+  if (show('s3', t, 7.0, 9.05, 0.1)) {
+    words('s3a', [['استنى…', '']], t, 7.05, 0.1);
+    words('s3b', [['لو', ''], ['العميل', ''], ['هو', ''], ['\n'], ['اللي', ''], ['سعّر؟', 'accent']], t, 7.5, 0.11);
+    $('s3b').style.transform = `scale(${1 + seg(t, 8.5, 9) * 0.12})`;
+  }
+
+  // S4 9–16: the customer designs, your price list prices it
+  if (show('s4', t, 9.0, 16.05, 0.05)) {
+    words('s4t', [['العميل', ''], ['بيصمّم…', ''], ['\n'], ['وسعرك', ''], ['بيتحسب', 'accent'], ['لوحده', 'accent']], t, 9.1, 0.1);
+    document.querySelectorAll('#lines path').forEach((p, i) => {
+      const a = 9.3 + i * 0.12;
+      p.style.strokeDashoffset = +p.dataset.len * (1 - easeOut(seg(t, a, a + 0.5)));
+    });
+    $('fw').style.opacity = seg(t, 10.6, 11.0) * 0.9;
+    $('ff').style.opacity = seg(t, 11.2, 11.6) * 0.9;
+    $('fc').style.opacity = seg(t, 11.7, 12.0);
+    $('led').style.opacity = seg(t, 11.8, 12.1) * (0.7 + 0.3 * Math.sin(t * 8));
+    $('dims').setAttribute('opacity', seg(t, 12.1, 12.4));
+    pop('tg1', t, 10.7, 0.25, 20, 0.7);
+    pop('tg2', t, 11.3, 0.25, 20, 0.7);
+    pop('tg3', t, 11.8, 0.25, 20, 0.7);
+    pop('calc', t, 12.2, 0.35, 60, 0.92);
+    const vals = [38000, 21160, 2700, 9800];
+    let tot = 0;
+    vals.forEach((v, i) => {
+      const a = 12.6 + i * 0.4;
+      pop('c' + (i + 1), t, a, 0.25, 15, 0.95);
+      tot += v * easeOut(seg(t, a, a + 0.35));
+    });
+    $('ctot').textContent = `${Math.round(tot).toLocaleString('en-US')} EGP`;
+    $('s4s').style.opacity = seg(t, 13, 13.3);
+  }
+
+  // S5 16–21: the order arrives on WhatsApp, already priced
+  if (show('s5', t, 16.0, 21.05, 0.15)) {
+    words('s5t', [['الطلب', ''], ['يوصلك', ''], ['\n'], ['جاهز', 'accent'], ['ومتسعّر', 'accent']], t, 16.1, 0.1);
+    pop('ocard', t, 16.3, 0.4, 120, 0.9);
+    const left = Math.max(0, 24 * 3600 - 1 - Math.floor(Math.max(0, t - 16.5) * 3));
+    const hh = Math.floor(left / 3600), mm = Math.floor((left % 3600) / 60), ss = left % 60;
+    $('cdv').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    const press = Math.exp(-Math.pow((t - 18.7) * 12, 2));
+    const accepted = t > 18.8;
+    $('acc').style.transform = `scale(${1 - press * 0.08})`;
+    $('acc').textContent = accepted ? '✓ اتقبل' : 'اقبل العرض';
+    $('cd').style.opacity = accepted ? 1 - seg(t, 18.8, 19.1) * 0.6 : 1;
+    $('s5s').textContent = 'اقبل أو اعتذر بلمسة — ولو اعتذرت، مفيش أي غرامة.';
+    pop('s5s', t, 19.2, 0.3, 30, 0.9);
+  }
+
+  // S6 21–27: deposit held by the platform before you start
+  if (show('s6', t, 21.0, 27.05, 0.15)) {
+    words('s6t', [['العربون', ''], ['محجوز', 'accent'], ['\n'], ['قبل', ''], ['ما', ''], ['تبدأ', '']], t, 21.1, 0.1);
+    pop('vault', t, 21.3, 0.35, 60, 0.8);
+    for (let i = 0; i < 5; i++) {
+      const a = 21.7 + i * 0.16, x = seg(t, a, a + 0.35);
+      const el = $('co' + i);
+      el.style.left = `${480 + ((i * 37) % 60) - 30}px`;
+      el.style.top = `${lerp(-80, 740 - i * 10, easeIn(x))}px`;
+      el.style.opacity = x > 0 && x < 1 ? 1 : 0;
+    }
+    const lock = easeOut(seg(t, 22.7, 22.95));
+    $('shackle').setAttribute('transform', `translate(0 ${(1 - lock) * -2.5})`);
+    $('vault').style.boxShadow = `0 0 ${80 + lock * 60}px rgba(46,155,255,${0.35 + lock * 0.3})`;
+    pop('vlab', t, 22.9, 0.3, 20, 0.9);
+    $('track').style.opacity = seg(t, 23.4, 23.7);
+    const prog = easeInOut(seg(t, 23.8, 25.8));
+    $('fillb').style.width = `${prog * 100}%`;
+    $('fillb').style.marginInlineStart = 'auto';
+    [0, 1, 2].forEach((i) => {
+      const on = prog >= i * 0.5 - 0.001;
+      const n = $('nd' + i);
+      n.style.borderColor = on ? (i === 2 ? 'var(--ok)' : '#2E9BFF') : 'rgba(255,255,255,.2)';
+      n.style.background = on ? (i === 2 ? 'var(--ok)' : '#0A84F0') : '#13223f';
+    });
+    $('s6s').textContent = 'العميل بيدفع عربون قبل التصنيع، ومحجوز لحد التسليم — شغلك مضمون.';
+    pop('s6s', t, 25.2, 0.3, 30, 0.9);
+  }
+
+  // S7 27–31: your name and prices stay secret
+  if (show('s7', t, 27.0, 31.05, 0.15)) {
+    words('s7t', [['اسم', ''], ['مصنعك', ''], ['\n'], ['وأسعارك', ''], ['سرّ', 'accent']], t, 27.1, 0.1);
+    pop('s7card', t, 27.4, 0.35, 80, 0.92);
+    $('rd1').style.width = `${easeInOut(seg(t, 28.1, 28.5)) * 300}px`;
+    $('rd2').style.width = `${easeInOut(seg(t, 28.4, 28.8)) * 220}px`;
+    $('s7s').textContent = 'العميل بيتعامل مع مونترا بس.';
+    pop('s7s', t, 29.0, 0.3, 30, 0.9);
+  }
+
+  // S8 31–35: delivered → settled
+  if (show('s8', t, 31.0, 35.05, 0.15)) {
+    words('s8t', [['اتسلّمت؟', ''], ['\n'], ['مستحقك', ''], ['بيتسوّى', 'accent']], t, 31.1, 0.1);
+    ['b1', 'b2', 'b3', 'b4'].forEach((b, i) => {
+      const x = seg(t, 31.5 + i * 0.35, 31.85 + i * 0.35);
+      $(b).style.opacity = x;
+      $(b).style.transform = `scaleX(${lerp(0.2, 1, easeOut(x))})`;
+    });
+    $('s8s').textContent = 'كشف حساب واضح · تحويل بنكي أو إنستاباي بعد تأكيد التسليم';
+    pop('s8s', t, 33.1, 0.3, 30, 0.9);
+  }
+
+  // S9 35–43: the last quote you'll write by hand
+  if (show('s9', t, 35.0, 43.0, 0.05)) {
+    words('s9a', [['آخر', ''], ['عرض', ''], ['سعر', ''], ['\n'], ['هتعمله', ''], ['بإيدك.', 'accent']], t, 35.1, 0.12);
+    pop('s9logo', t, 36.3, 0.4, 30, 0.8);
+    $('s9b').textContent = 'مصنعك يستقبل طلبات جاهزة ومتسعّرة';
+    pop('s9b', t, 36.9, 0.3, 30, 0.9);
+    pop('s9c', t, 37.4, 0.3, 30, 0.8);
+    pop('cta', t, 38.0, 0.35, 40, 0.7);
+    const pulse = t > 39 ? 1 + Math.max(0, Math.sin((t - 39) * Math.PI * 1.25)) * 0.04 : 1;
+    $('cta').style.transform += ` scale(${pulse})`;
+    pop('s9u', t, 38.5, 0.3, 30, 0.9);
+    pop('s9n', t, 38.8, 0.3, 30, 0.9);
+  }
+
+  flashes(t, [[3.0, '#ff2a1f', 0.35], [9.0, '#fff', 0.85], [35.0, '#fff', 0.8]]);
+  $('stage').style.filter = t > 42.3 ? `brightness(${1 - seg(t, 42.3, 43)})` : '';
+};
+window.renderAt(0);
+</script>
+</body>
+</html>
