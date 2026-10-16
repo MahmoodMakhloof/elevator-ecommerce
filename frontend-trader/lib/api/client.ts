@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance, type AxiosRequestConfig } from "axios";
+import type { SaveRow } from "@/lib/quick-edit";
 import type {
   ApiError,
   AppNotification,
@@ -571,6 +572,18 @@ class ApiClient {
       }
     );
     return response.data as ImportPreview;
+  }
+
+  // Quick edit: the on-page price/stock grid, checked like an Excel import.
+  // One request per batch (see QUICK_EDIT_BATCH); row numbers are per batch.
+  async previewQuickEdit(rows: SaveRow[]) {
+    const response = await this.client.post("/supplier/listings/bulk?dryRun=true", { rows });
+    return response.data as ImportPreview;
+  }
+
+  async saveQuickEdit(rows: SaveRow[]) {
+    const response = await this.client.post("/supplier/listings/bulk", { rows });
+    return response.data as ImportResult;
   }
 
   // Price audit trail for one of the supplier's own listings

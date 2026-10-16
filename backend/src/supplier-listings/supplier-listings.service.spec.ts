@@ -416,6 +416,98 @@ describe('SupplierListingsService', () => {
     });
   });
 
+  describe('quickEdit', () => {
+    // Both item lookups (names, then photos) go through item.findMany.
+    const mockCatalog = ({
+      items,
+      own = [],
+      market = [],
+    }: {
+      items: Array<{ id: string; name: string; nameAr?: string | null }>;
+      own?: Array<{ id: string; itemId: string; supplierPrice: number; stock: number }>;
+      market?: Array<{ itemId: string; supplierPrice: number }>;
+    }) => {
+      prisma.item.findMany.mockResolvedValue(items.map((i) => ({ ...i, images: null })));
+      prisma.supplierListing.findMany.mockImplementation(async (args: any) =>
+        typeof args?.where?.supplierId === 'string' ? own : market,
+      );
+    };
+
+    beforeEach(() => {
+      prisma.user.findUnique.mockResolvedValue(TRADER_USER);
+    });
+
+    it('forbids non-traders', async () => {
+      prisma.user.findUnique.mockResolvedValue(CUSTOMER_USER);
+      await expect(service.quickEdit('u2', [], true)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('previews like an import: Arabic names, NEW vs UPDATE, empty price skipped, empty stock is 0', async () => {
+      mockCatalog({
+        items: [
+          { id: 'i-new', name: 'Rope', nameAr: 'حبل' },
+          { id: 'i-upd', name: 'Door', nameAr: null },
+          { id: 'i-skip', name: 'Skip' },
+        ],
+        own: [{ id: 'l-upd', itemId: 'i-upd', supplierPrice: 100, stock: 3 }],
+      });
+
+      const res = await service.quickEdit(
+        'u1',
+        [
+          { itemId: 'i-new', supplierPrice: 50, stock: null },
+          { itemId: 'i-upd', supplierPrice: 110, stock: 4 },
+          { itemId: 'i-skip', supplierPrice: null, stock: 9 },
+        ],
+        true,
+      );
+
+      expect(res.summary.skipped).toBe(1);
+      expect(res.rows).toEqual([
+        expect.objectContaining({ row: 1, item_id: 'i-new', item_name: 'حبل', stock: 0, change: 'NEW' }),
+        expect.objectContaining({ row: 2, item_id: 'i-upd', item_name: 'Door', change: 'UPDATE', current_stock: 3 }),
+      ]);
+      expect(prisma.supplierListing.create).not.toHaveBeenCalled();
+      expect(prisma.supplierListing.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('reports unknown items and bad values with the import error codes', async () => {
+      mockCatalog({ items: [{ id: 'i1', name: 'One' }] });
+
+      const res = await service.quickEdit(
+        'u1',
+        [
+          { itemId: 'gone', supplierPrice: 10, stock: 1 },
+          { itemId: 'i1', supplierPrice: 10, stock: 1.5 },
+        ],
+        true,
+      );
+
+      expect(res.rows.map((r) => r.errorCode)).toEqual(['ITEM_NOT_FOUND', 'INVALID_STOCK']);
+    });
+
+    it('commit writes through the import path, audited as QUICK_EDIT', async () => {
+      mockCatalog({
+        items: [{ id: 'i-dev', name: 'Deviant' }],
+        market: [{ itemId: 'i-dev', supplierPrice: 100 }],
+      });
+      prisma.supplierListing.create.mockResolvedValue({ id: 'l-dev' });
+
+      const res = await service.quickEdit('u1', [{ itemId: 'i-dev', supplierPrice: 500, stock: 2 }]);
+
+      expect(res).toEqual(expect.objectContaining({ created: 1, updated: 0, flagged: 1, errors: [] }));
+      expect(prisma.supplierListing.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ supplierId: 'tp1', status: 'PENDING_REVIEW', supplierPrice: 500, stock: 2 }),
+      });
+      expect(prisma.listingPriceHistory.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ source: 'QUICK_EDIT', verdict: 'REVIEW', newPrice: 500 }),
+      });
+      const calls = notifications.create.mock.calls.map((c) => c[0]);
+      expect(calls).toHaveLength(2);
+      expect(calls.every((c) => c.metadata.source === 'QUICK_EDIT')).toBe(true);
+    });
+  });
+
   describe('exportCatalogToExcel', () => {
     it('lists every active item (plus hidden ones the supplier lists) with Arabic names, own price/stock pre-filled', async () => {
       prisma.user.findUnique.mockResolvedValue(TRADER_USER);

@@ -27,6 +27,7 @@ import {
   SupplierListingsService,
 } from "./supplier-listings.service";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
+import { QuickEditListingsDto } from "./dto/quick-edit-listings.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -183,6 +184,25 @@ export class SupplierListingsController {
   @ApiOperation({ summary: "Delete listing" })
   remove(@CurrentUser("id") userId: string, @Param("id") id: string) {
     return this.listingsService.remove(userId, id);
+  }
+
+  @Post("bulk")
+  @Roles("TRADER")
+  // Same budget as the Excel upload: a check per edit round, then the save.
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({
+    summary:
+      "Quick edit: set price and stock for many items at once (dryRun=true returns the same preview as an Excel import, without writing)",
+  })
+  quickEdit(
+    @CurrentUser("id") userId: string,
+    @Body() dto: QuickEditListingsDto,
+    @Query("dryRun") dryRun?: string
+  ) {
+    if (dryRun === "true") {
+      return this.listingsService.quickEdit(userId, dto.rows, true);
+    }
+    return this.listingsService.quickEdit(userId, dto.rows, false);
   }
 
   @Get("export/excel")
