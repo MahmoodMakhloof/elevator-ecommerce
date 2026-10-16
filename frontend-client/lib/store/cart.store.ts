@@ -6,6 +6,7 @@ import { apiClient } from "@/lib/api/client";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type { Item } from "@/lib/types";
+import { lineNeedsQuote } from "@/lib/quotes/quote-request";
 
 export interface CartItem {
   item: Item;
@@ -271,6 +272,9 @@ export const useCartStore = create<CartState>()(
         for (const ci of items) {
           const known = stock[ci.item.id];
           if (!known) continue; // never checked — not an issue we can claim
+          // An unpriced line is sourced by the Montra team on a quote, not
+          // from stock: only a product gone from the catalogue is an issue.
+          if (lineNeedsQuote(ci) && known.exists) continue;
           if (known.exists && known.available >= ci.quantity) continue;
           issues.push({
             itemId: ci.item.id,
@@ -287,7 +291,7 @@ export const useCartStore = create<CartState>()(
         const next: CartItem[] = [];
         for (const ci of items) {
           const known = stock[ci.item.id];
-          if (!known) {
+          if (!known || (lineNeedsQuote(ci) && known.exists)) {
             next.push(ci);
             continue;
           }

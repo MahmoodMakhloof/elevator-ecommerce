@@ -165,6 +165,46 @@ describe("cart stock revalidation", () => {
   });
 });
 
+describe("unpriced lines (quote requests)", () => {
+  beforeEach(() => {
+    checkCartAvailability.mockReset();
+  });
+
+  it("never flags or drops a line the Montra team will price", async () => {
+    seed([
+      { id: "i1", quantity: 2 },
+      { id: "q1", quantity: 3 },
+    ]);
+    useCartStore.setState({
+      items: useCartStore.getState().items.map((ci) =>
+        ci.item.id === "q1" ? { ...ci, price: 0, item: { ...ci.item, finalPrice: 0 } } : ci
+      ),
+    });
+    checkCartAvailability.mockResolvedValue({
+      items: [
+        { itemId: "i1", available: 0, exists: true },
+        { itemId: "q1", available: 0, exists: true },
+      ],
+    });
+
+    const issues = await useCartStore.getState().checkAvailability();
+    expect(issues.map((i) => i.itemId)).toEqual(["i1"]);
+
+    useCartStore.getState().resolveStockIssues();
+    expect(useCartStore.getState().items.map((ci) => ci.item.id)).toEqual(["q1"]);
+  });
+
+  it("still drops an unpriced line whose product left the catalogue", async () => {
+    seed([{ id: "q1", quantity: 1 }]);
+    useCartStore.setState({ items: useCartStore.getState().items.map((ci) => ({ ...ci, price: 0 })) });
+    checkCartAvailability.mockResolvedValue({ items: [{ itemId: "q1", available: 0, exists: false }] });
+    const issues = await useCartStore.getState().checkAvailability();
+    expect(issues).toEqual([{ itemId: "q1", requested: 1, available: 0, exists: false }]);
+    useCartStore.getState().resolveStockIssues();
+    expect(useCartStore.getState().items).toEqual([]);
+  });
+});
+
 describe("cart price revalidation", () => {
   beforeEach(() => {
     checkCartAvailability.mockReset();

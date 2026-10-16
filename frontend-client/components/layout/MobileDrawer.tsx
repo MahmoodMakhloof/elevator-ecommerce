@@ -25,6 +25,7 @@ import {
   X,
   type LucideIcon,
   LayoutDashboard,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraMark } from "@/components/brand/MontraLogo";
@@ -147,12 +148,16 @@ export function MobileDrawer({
     { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
     ...(user
       ? []
-      : [{ href: "/favorites", label: t.nav.favorites, icon: Heart }]),
+      : [
+          { href: "/favorites", label: t.nav.favorites, icon: Heart },
+          { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
+        ]),
   ];
 
   const myWork: NavLink[] = user
     ? [
         { href: "/orders", label: t.nav.orders, icon: Package },
+        { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
         { href: "/projects", label: t.nav.projects, icon: FileText },
         {
           href: "/service-requests",

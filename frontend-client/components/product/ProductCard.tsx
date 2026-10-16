@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Heart, ShoppingCart, Check } from "lucide-react";
+import { Heart, ShoppingCart, Check, FileText } from "lucide-react";
 import { Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,7 +44,12 @@ export function ProductCard({
   const [imageError, setImageError] = useState(false);
 
   const handleAddToCart = () => {
-    if (isUnpriced(item)) return; // no supplier listing => nothing to sell
+    if (isUnpriced(item)) {
+      // No supplier price: it rides in the cart and the cart becomes a quote request.
+      addItem(item, 1, undefined, 0);
+      toast.success(locale === 'ar' ? 'اتضاف للسلة — هنسعّره لك في عرض سعر' : 'Added — we will price it in a quote');
+      return;
+    }
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
     toast.success(t.items.addedToCart);
@@ -128,10 +133,15 @@ export function ProductCard({
           {/* Stock status */}
           <div className="absolute bottom-3 z-10 start-3">
             <Badge
-              variant={stockAvailable ? "success" : "destructive"}
+              variant={unpriced ? "secondary" : stockAvailable ? "success" : "destructive"}
               className="shadow-xs backdrop-blur-md [&_svg]:size-3"
             >
-              {stockAvailable ? (
+              {unpriced ? (
+                <>
+                  <FileText />
+                  {locale === 'ar' ? 'بعرض سعر' : 'On quote'}
+                </>
+              ) : stockAvailable ? (
                 <>
                   <Check />
                   {`${totalStock} ${locale === 'ar' ? 'متوفر' : 'In Stock'}`}
@@ -165,9 +175,14 @@ export function ProductCard({
           <div className="flex flex-col">
             {/* No supplier listing => no price to show at all */}
             {unpriced ? (
-              <span className="text-sm font-semibold tracking-tight text-muted-foreground">
-                {locale === 'ar' ? 'غير متاح حاليًا' : 'Currently unavailable'}
-              </span>
+              <>
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {locale === 'ar' ? 'السعر' : 'Price'}
+                </span>
+                <span className="text-sm font-semibold tracking-tight text-foreground">
+                  {locale === 'ar' ? 'بعرض سعر' : 'On request'}
+                </span>
+              </>
             ) : (
               <>
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -180,7 +195,18 @@ export function ProductCard({
             )}
           </div>
 
-          {!unpriced && (
+          {unpriced ? (
+            <Button
+              variant="outline"
+              size="default"
+              onClick={handleAddToCart}
+              className="gap-1.5"
+              aria-label={locale === 'ar' ? 'ضيف لطلب عرض السعر' : 'Add to quote request'}
+            >
+              <FileText className="h-4 w-4" />
+              <span className="hidden sm:inline">{locale === 'ar' ? 'اطلب سعر' : 'Get price'}</span>
+            </Button>
+          ) : (
             <Button
               variant="electric"
               size="default"
