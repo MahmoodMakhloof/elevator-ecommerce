@@ -20,6 +20,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { MontraMark } from "@/components/brand/MontraLogo";
+import { StudioWordmark } from "@/components/studio/StudioWordmark";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -317,13 +318,12 @@ export function StudioTopBar({
       <Link
         href="/"
         aria-label={t("studio.home")}
+        dir="ltr"
         className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <MontraMark className="h-6" />
-        <span className="hidden items-baseline gap-1 text-[15px] tracking-tight lg:flex">
-          <span className="font-bold">Montra</span>
-          <span className="font-medium text-muted-foreground">{t("studio.name")}</span>
-        </span>
+        <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
+        <span className="sr-only">Montra {t("studio.name")}</span>
       </Link>
 
       <Divider className="max-lg:hidden" />
