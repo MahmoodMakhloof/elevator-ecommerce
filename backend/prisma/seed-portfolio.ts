@@ -10,9 +10,13 @@
  * (the same static root admin uploads are served from), so the storefront no
  * longer depends on the old host. A file already on disk is reused.
  *
- * Idempotent: projects are matched by title, clients by name; existing rows are
- * left alone (so admin edits are never overwritten) unless PORTFOLIO_FORCE=1.
- * A record whose image can't be fetched is skipped, never created image-less.
+ * Runs on every deploy but does its work ONCE: after a run that imported
+ * everything, uploads/portfolio/.seeded is written and later runs exit early,
+ * so a project or client the admin deleted is never brought back. Within a
+ * run, projects are matched by title and clients by name; existing rows are
+ * left alone (admin edits are kept) unless PORTFOLIO_FORCE=1. A record whose
+ * image can't be fetched is skipped (never created image-less) and the marker
+ * is not written, so the next deploy retries it.
  *
  * Env:
  *   BACKEND_URL           public API origin used in the stored image URLs
@@ -131,7 +135,14 @@ async function localCopy(key: string, src: string): Promise<string | null> {
   }
 }
 
+const MARKER = join(DIR, ".seeded");
+
 export async function seedPortfolio(prisma: PrismaClient) {
+  if (existsSync(MARKER) && !FORCE) {
+    console.log("🏗️  Portfolio already imported — nothing to do");
+    return;
+  }
+  let failed = 0;
   if (!process.env.BACKEND_URL) console.warn(`⚠️  BACKEND_URL not set — image URLs will use ${BACKEND}`);
 
   console.log("🏗️  Completed projects");
@@ -142,7 +153,10 @@ export async function seedPortfolio(prisma: PrismaClient) {
       continue;
     }
     const url = await localCopy(`project-${key}`, src);
-    if (!url) continue;
+    if (!url) {
+      failed++;
+      continue;
+    }
     const data = { ...p, images: [url], isPublished: true };
     if (existing) await prisma.completedProject.update({ where: { id: existing.id }, data });
     else await prisma.completedProject.create({ data });
@@ -157,11 +171,21 @@ export async function seedPortfolio(prisma: PrismaClient) {
       continue;
     }
     const url = await localCopy(`client-${key}`, src);
-    if (!url) continue;
+    if (!url) {
+      failed++;
+      continue;
+    }
     const data = { ...c, logo: url, isPublished: true };
     if (existing) await prisma.showcaseClient.update({ where: { id: existing.id }, data });
     else await prisma.showcaseClient.create({ data });
     console.log(`  ✅ ${c.nameAr}`);
+  }
+
+  if (failed === 0) {
+    await mkdir(DIR, { recursive: true });
+    await writeFile(MARKER, new Date().toISOString());
+  } else {
+    console.warn(`⚠️  ${failed} image(s) could not be fetched — will retry on the next run`);
   }
 }
 

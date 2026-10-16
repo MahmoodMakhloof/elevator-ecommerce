@@ -160,6 +160,10 @@ EOF
     || warn "slug backfill skipped/failed (non-fatal)"
   compose exec -T backend node dist/src/scripts/seed-seo-blog.js \
     || warn "blog seed skipped/failed (non-fatal)"
+  # Old-site projects + client logos: only creates rows that don't exist yet
+  # (admin edits are kept) and copies their images into the uploads volume once.
+  compose exec -T backend node dist/prisma/seed-portfolio.js \
+    || warn "portfolio seed skipped/failed (non-fatal)"
   # Without the standard cabin catalog no cabin can be quoted or ordered. It
   # stays non-fatal (migrations already ran; failing here would not undo
   # anything) but readiness reports it as "degraded" so it is visible.
