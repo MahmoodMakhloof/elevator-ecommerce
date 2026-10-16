@@ -21,7 +21,7 @@ CREATE TABLE `quote_requests` (
     `address` TEXT NOT NULL,
     `locationUrl` VARCHAR(500) NULL,
     `notes` TEXT NULL,
-    `paymentPreference` ENUM('CASH_ON_DELIVERY', 'BANK_TRANSFER', 'MOBILE_WALLET') NOT NULL,
+    `paymentPreference` ENUM('BANK_TRANSFER', 'INSTAPAY', 'DEPOSIT') NOT NULL,
     `status` ENUM('NEW', 'QUOTED', 'ACCEPTED', 'DECLINED', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED') NOT NULL DEFAULT 'NEW',
     `shippingFee` DECIMAL(12, 2) NULL,
     `deliveryDays` INTEGER NULL,

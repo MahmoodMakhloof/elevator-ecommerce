@@ -3341,10 +3341,12 @@ enum QuoteRequestStatus {
   CANCELLED
 }
 
+/// How the customer would like to pay a quote (no cash on delivery: a deposit
+/// with the balance at the door is the only "on delivery" option).
 enum QuotePaymentPreference {
-  CASH_ON_DELIVERY
   BANK_TRANSFER
-  MOBILE_WALLET
+  INSTAPAY
+  DEPOSIT
 }
 
 model QuoteRequest {

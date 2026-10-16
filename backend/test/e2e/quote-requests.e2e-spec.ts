@@ -36,7 +36,7 @@ describe('Quote requests (e2e)', () => {
     address: '12 شارع عباس العقاد، الدور الثالث',
     locationUrl: 'https://maps.google.com/?q=30.05,31.33',
     notes: 'برج سكني 10 أدوار',
-    paymentPreference: 'CASH_ON_DELIVERY',
+    paymentPreference: 'DEPOSIT',
     website: '',
     ...over,
   });
@@ -92,7 +92,7 @@ describe('Quote requests (e2e)', () => {
         status: 'NEW',
         userId: null,
         phone: '01012345678',
-        paymentPreference: 'CASH_ON_DELIVERY',
+        paymentPreference: 'DEPOSIT',
       });
       // Only the hash is stored.
       expect(row.accessTokenHash).not.toBe(token);
