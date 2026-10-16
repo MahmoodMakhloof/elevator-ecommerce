@@ -32,8 +32,9 @@ interface HomeContentProps {
 
 /**
  * Home page composer, in the order of the customer journey: arrive (hero +
- * trust), browse categories, get a price, browse featured parts, install,
- * design a cabin, maintain, then proof (our work, brands and numbers). The
+ * trust), shop (categories, then the most requested parts), design a cabin,
+ * get a price, install, maintain, then proof (clients, our work, brands and
+ * numbers). Re-ordered on 2026-10-16 at the owner's request. The
  * reviews and the closing help band are rendered by app/page.tsx after this.
  *
  * "Trusted suppliers" was removed along with the `/traders` fetch: customers
@@ -54,13 +55,13 @@ export function HomeContent({
       <HomeHero banner={banner} />
       <TrustStrip />
       <CategoriesSection initialCategories={categories} />
-      <PriceToolsSection />
       <FeaturedProductsSection featuredItems={featuredItems} />
-      <InstallationSection />
       <CabinShowcaseSection />
+      <PriceToolsSection />
+      <InstallationSection />
       <MaintenanceSection />
-      <CompletedProjectsSection projects={projects} />
       <ClientsSection clients={clients} />
+      <CompletedProjectsSection projects={projects} />
       <BrandsStatsSection stats={stats} brands={brands} />
     </div>
   );

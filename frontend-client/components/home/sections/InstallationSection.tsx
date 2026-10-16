@@ -82,7 +82,7 @@ export function InstallationSection() {
   return (
     <section
       aria-labelledby="installation-title"
-      className="border-y border-border bg-surface py-12 md:py-20"
+      className="py-9 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-12 max-w-2xl text-center">

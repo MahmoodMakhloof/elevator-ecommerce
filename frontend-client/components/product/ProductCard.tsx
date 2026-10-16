@@ -130,18 +130,14 @@ export function ProductCard({
             </div>
           )}
 
-          {/* Stock status */}
+          {/* Stock status — not for a quote-only product: its button below says it once. */}
+          {!unpriced && (
           <div className="absolute bottom-3 z-10 start-3">
             <Badge
-              variant={unpriced ? "secondary" : stockAvailable ? "success" : "destructive"}
+              variant={stockAvailable ? "success" : "destructive"}
               className="shadow-xs backdrop-blur-md [&_svg]:size-3"
             >
-              {unpriced ? (
-                <>
-                  <FileText />
-                  {locale === 'ar' ? 'بعرض سعر' : 'On quote'}
-                </>
-              ) : stockAvailable ? (
+              {stockAvailable ? (
                 <>
                   <Check />
                   {`${totalStock} ${locale === 'ar' ? 'متوفر' : 'In Stock'}`}
@@ -151,6 +147,7 @@ export function ProductCard({
               )}
             </Badge>
           </div>
+          )}
         </div>
       </Link>
 
@@ -170,43 +167,30 @@ export function ProductCard({
           </Link>
         </div>
 
-        {/* Price + Add */}
-        <div className="flex items-end justify-between border-t border-border pt-4">
-          <div className="flex flex-col">
-            {/* No supplier listing => no price to show at all */}
-            {unpriced ? (
-              <>
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {locale === 'ar' ? 'السعر' : 'Price'}
-                </span>
-                <span className="text-sm font-semibold tracking-tight text-foreground">
-                  {locale === 'ar' ? 'بعرض سعر' : 'On request'}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {locale === 'ar' ? 'السعر' : 'Price'}
-                </span>
-                <span className="text-xl font-bold tracking-tight text-electric">
-                  {formatCurrency(price, locale)}
-                </span>
-              </>
-            )}
-          </div>
-
-          {unpriced ? (
+        {/* Price + Add. A product with no supplier price has one clear action
+            instead: it goes in the cart and the cart becomes a quote request. */}
+        {unpriced ? (
+          <div className="border-t border-border pt-4">
             <Button
               variant="outline"
-              size="default"
               onClick={handleAddToCart}
-              className="gap-1.5"
+              className="h-12 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
               aria-label={locale === 'ar' ? 'ضيف لطلب عرض السعر' : 'Add to quote request'}
             >
-              <FileText className="h-4 w-4" />
-              <span className="hidden sm:inline">{locale === 'ar' ? 'اطلب سعر' : 'Get price'}</span>
+              <FileText className="h-4 w-4 shrink-0" />
+              <span className="truncate">{locale === 'ar' ? 'اطلب عرض سعر' : 'Request a price'}</span>
             </Button>
-          ) : (
+          </div>
+        ) : (
+          <div className="flex items-end justify-between border-t border-border pt-4">
+            <div className="flex flex-col">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {locale === 'ar' ? 'السعر' : 'Price'}
+              </span>
+              <span className="text-xl font-bold tracking-tight text-electric">
+                {formatCurrency(price, locale)}
+              </span>
+            </div>
             <Button
               variant="electric"
               size="default"
@@ -218,8 +202,8 @@ export function ProductCard({
               <ShoppingCart className="h-4 w-4" />
               <span className="hidden sm:inline">{locale === 'ar' ? 'أضف' : 'Add'}</span>
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </Card>
   );

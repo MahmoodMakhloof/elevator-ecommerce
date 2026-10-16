@@ -50,7 +50,7 @@ export function PriceToolsSection() {
 
   return (
     <section
-      className="border-y border-border bg-surface py-12 md:py-20"
+      className="border-y border-border bg-surface py-9 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader
@@ -62,24 +62,25 @@ export function PriceToolsSection() {
             "تقدير فوري دلوقتي، أو عرض سعر دقيق من مونترا لمشروعك كله.",
             "An instant estimate now, or one exact quote from Montra for your whole project.",
           )}
-          className="mx-auto mb-8 max-w-2xl md:mb-10"
+          className="mx-auto mb-5 max-w-2xl md:mb-10"
         />
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6">
           {tools.map((tool) => {
             const Art = tool.art;
             return (
-              <Card key={tool.href} className="flex flex-col gap-4 p-5 sm:p-8">
-                <div className="flex items-start gap-4">
-                  <Art className="h-20 w-auto shrink-0 text-foreground sm:h-24" />
+              <Card key={tool.href} className="flex flex-col gap-3 p-4 sm:gap-4 sm:p-8">
+                <div className="flex items-center gap-3 sm:items-start sm:gap-4">
+                  <Art className="h-14 w-auto shrink-0 text-foreground sm:h-24" />
                   <div className="min-w-0">
-                    <h3 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                    <h3 className="text-lg font-bold tracking-tight text-foreground sm:text-2xl">
                       {tool.title}
                     </h3>
-                    <p className="mt-1 text-sm text-muted-foreground sm:text-base">{tool.lead}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground sm:mt-1 sm:text-base">{tool.lead}</p>
                   </div>
                 </div>
-                <ul className="flex flex-col gap-2">
+                {/* The steps are detail: on a phone the title, the promise and the button say enough. */}
+                <ul className="hidden flex-col gap-2 sm:flex">
                   {tool.points.map((point) => (
                     <li key={point} className="flex items-center gap-2.5 text-sm text-foreground/85">
                       <span className="grid size-5 shrink-0 place-items-center rounded-full bg-electric/15 text-electric">

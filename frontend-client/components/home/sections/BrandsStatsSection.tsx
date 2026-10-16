@@ -33,7 +33,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
   if (numbers.length === 0 && !showBrands) return null;
 
   return (
-    <section aria-labelledby="brands-title" className="border-y border-border bg-surface py-12 md:py-20">
+    <section aria-labelledby="brands-title" className="border-y border-border bg-surface py-9 md:py-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <h2 id="brands-title" className="sr-only">
           {L("أرقامنا وماركاتنا", "Our numbers and brands")}

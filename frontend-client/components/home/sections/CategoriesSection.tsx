@@ -52,7 +52,7 @@ export function CategoriesSection({ initialCategories = [] }: { initialCategorie
   }, []);
 
   return (
-    <section className="py-12 md:py-20">
+    <section className="py-9 md:py-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader
           align="center"

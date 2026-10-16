@@ -40,15 +40,24 @@ function ServiceCard({ service }: { service: Service }) {
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,box-shadow] hover:border-electric/40 hover:shadow-md">
-      <div className="border-b border-border bg-background/60 px-8 pb-2 pt-6">
+      {/* From md up the picture is a band on top; on a phone it is a small
+          tile beside the title, so three cards do not fill three screens. */}
+      <div className="hidden border-b border-border bg-background/60 px-8 pb-2 pt-6 md:block">
         <Art className="mx-auto max-w-[12rem] transition-transform duration-300 motion-safe:group-hover:-translate-y-1" />
       </div>
 
-      <div className="flex flex-1 flex-col p-6">
-        <h3 className="text-xl font-bold text-foreground">{service.title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{service.when}</p>
+      <div className="flex flex-1 flex-col p-4 md:p-6">
+        <div className="flex items-center gap-3">
+          <div className="grid size-16 shrink-0 place-items-center rounded-xl border border-border bg-background/60 p-1.5 md:hidden">
+            <Art className="size-full" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold text-foreground md:text-xl">{service.title}</h3>
+            <p className="mt-0.5 text-sm text-muted-foreground md:mt-1">{service.when}</p>
+          </div>
+        </div>
 
-        <ul className="mt-4 flex flex-1 flex-col gap-2">
+        <ul className="mt-3 flex flex-1 flex-col gap-1.5 md:mt-4 md:gap-2">
           {service.points.map((point) => (
             <li
               key={point}
@@ -63,7 +72,7 @@ function ServiceCard({ service }: { service: Service }) {
           ))}
         </ul>
 
-        <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-5">
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-3 md:mt-6 md:pt-5">
           {minFee != null ? (
             <p className="flex flex-col">
               <span className="text-xs text-muted-foreground">
@@ -142,18 +151,18 @@ export function MaintenanceSection() {
   return (
     <section
       aria-labelledby="maintenance-title"
-      className="border-y border-border bg-surface py-12 md:py-20"
+      className="border-y border-border bg-surface py-9 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="mb-6 flex flex-col gap-3 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-4">
           <div className="max-w-2xl">
             <h2
               id="maintenance-title"
-              className="text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl"
+              className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl md:text-4xl"
             >
               {L("صيانة وإصلاح", "Maintenance and repair")}
             </h2>
-            <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:mt-3 md:text-base">
               {L(
                 "اختار اللي محتاجه — مهندس بيعاين وبتعرف التكلفة قبل أي تنفيذ.",
                 "Pick what you need — an engineer inspects and you know the cost before any work.",
@@ -168,7 +177,7 @@ export function MaintenanceSection() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-5">
           {services.map((service) => (
             <ServiceCard key={service.type} service={service} />
           ))}
