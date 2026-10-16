@@ -8,8 +8,8 @@ const MIN_PER_TRACK = 8;
 
 /**
  * "أهم عملائنا": client logos managed from the admin dashboard, scrolling in
- * an endless strip (paused on hover; static for reduced motion). Logos sit on
- * light tiles so dark marks (e.g. a black wordmark) stay legible in dark mode.
+ * an endless strip (paused on hover; static for reduced motion). The logos
+ * stand on their own: no tile, border or background (owner's call, 2026-10-16).
  * Renders nothing until at least one logo is published.
  */
 export function ClientsSection({ clients }: { clients: ShowcaseClient[] }) {
@@ -24,24 +24,24 @@ export function ClientsSection({ clients }: { clients: ShowcaseClient[] }) {
   const tile = (c: ShowcaseClient, i: number, hidden: boolean) => {
     const name = clientName(c, locale);
     const logo = (
-      <img src={c.logo} alt={hidden ? "" : name} loading="lazy" className="max-h-12 w-auto max-w-full object-contain sm:max-h-24" />
+      <img src={c.logo} alt={hidden ? "" : name} loading="lazy" className="max-h-14 w-auto max-w-[8rem] object-contain sm:max-h-20 sm:max-w-[11rem]" />
     );
     return (
-      <li key={`${c.id}-${i}`} aria-hidden={hidden || undefined} className="shrink-0 pe-3 sm:pe-6">
+      <li key={`${c.id}-${i}`} aria-hidden={hidden || undefined} className="shrink-0 pe-10 sm:pe-16">
         {c.website && !hidden ? (
           <a
             href={c.website}
             target="_blank"
             rel="noopener noreferrer"
             title={name}
-            className="flex h-20 w-28 items-center justify-center rounded-xl border border-border bg-card p-3 sm:p-4 shadow-xs transition-shadow hover:shadow-md dark:bg-scrim-foreground sm:h-36 sm:w-52"
+            className="flex h-16 items-center transition-opacity hover:opacity-80 sm:h-24"
           >
             {logo}
           </a>
         ) : (
           <div
             title={name}
-            className="flex h-20 w-28 items-center justify-center rounded-xl border border-border bg-card p-3 sm:p-4 shadow-xs dark:bg-scrim-foreground sm:h-36 sm:w-52"
+            className="flex h-16 items-center sm:h-24"
           >
             {logo}
           </div>
