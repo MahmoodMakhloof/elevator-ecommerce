@@ -224,7 +224,7 @@ export default function ShowcaseClientsPage() {
                 className: "max-w-[24rem]",
                 cell: (c) => (
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-white p-1">
+                    <span className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-scrim-foreground p-1">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={c.logo} alt="" className="max-h-full max-w-full object-contain" />
                     </span>
@@ -320,7 +320,7 @@ export default function ShowcaseClientsPage() {
             <div className="space-y-2">
               <Label>اللوجو *</Label>
               <div className="flex items-center gap-4">
-                <div className="relative flex h-28 w-40 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white p-3">
+                <div className="relative flex h-28 w-40 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-scrim-foreground p-3">
                   {form.logo ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
