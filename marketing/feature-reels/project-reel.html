@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مشروع كامل بعرض سعر واحد — reel stage</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#stage{--accent:#36D1FF;--accent2:#B6F0FF;background:radial-gradient(900px 1100px at 50% 35%,#0b2a4a 0%,#041124 65%)}
+.bp{position:absolute;inset:-200px;background-image:linear-gradient(rgba(54,209,255,.16) 2px,transparent 2px),linear-gradient(90deg,rgba(54,209,255,.16) 2px,transparent 2px),linear-gradient(rgba(54,209,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(54,209,255,.07) 1px,transparent 1px);background-size:200px 200px,200px 200px,40px 40px,40px 40px}
+.tally{position:absolute;left:110px;right:110px;display:flex;align-items:baseline;justify-content:space-between;border-bottom:3px dashed rgba(54,209,255,.45);padding-bottom:18px;will-change:transform,opacity}
+.tally .v{font-size:130px;font-weight:700;color:var(--accent);direction:ltr}
+.tally .k{font-size:64px;font-weight:700}
+.row{position:absolute;left:110px;right:110px;height:120px;border-radius:24px;background:rgba(255,255,255,.06);border:2px solid rgba(54,209,255,.35);display:flex;align-items:center;justify-content:space-between;padding:0 36px;font-size:44px;font-weight:700;will-change:transform,opacity}
+.row span:last-child{color:var(--accent);direction:ltr}
+.quote{position:absolute;left:110px;right:110px;top:760px;height:520px;border-radius:44px;background:linear-gradient(160deg,#0f3a63,#0a2443);border:3px solid var(--accent);box-shadow:0 0 90px rgba(54,209,255,.35);text-align:center;padding-top:70px;will-change:transform,opacity}
+.quote .h{font-size:92px;font-weight:700}
+.quote .s{font-size:52px;font-weight:500;color:#cfefff;margin-top:24px}
+.quote .badge{display:inline-block;margin-top:44px;padding:20px 40px;border-radius:999px;background:var(--accent);color:#03121f;font-size:50px;font-weight:700}
+#s2l .view{aspect-ratio:1/1}
+#s2l .view img{width:215%}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bp" id="grid"></div>
+
+  <!-- S0 0-5: the headache -->
+  <div class="layer" id="s0">
+    <div class="headline" id="s0t" style="top:230px;font-size:96px"></div>
+    <div class="tally" id="s0a" style="top:640px"><span class="k">قطعة غيار</span><span class="v counter" id="s0av">0</span></div>
+    <div class="tally" id="s0b" style="top:860px"><span class="k">مورد</span><span class="v counter" id="s0bv">0</span></div>
+    <div class="tally" id="s0c" style="top:1080px"><span class="k">مكالمة تليفون</span><span class="v counter" id="s0cv">0</span></div>
+    <div class="headline" id="s0u" style="top:1380px;font-size:110px"></div>
+  </div>
+
+  <!-- S1 5-8: one project -->
+  <div class="layer" id="s1" style="background:#030c19">
+    <div class="headline" id="s1a" style="top:640px;font-size:120px"></div>
+    <div class="headline" id="s1b" style="top:900px;font-size:96px"></div>
+  </div>
+
+  <!-- S2 8-17: on a laptop -->
+  <div class="layer" id="s2">
+    <div class="headline" id="s2t" style="top:180px;font-size:84px"></div>
+    <div class="laptop" id="s2l" style="top:500px;width:1000px;left:40px"><div class="screen"><div class="view"><img id="s2img" alt=""></div></div><div class="base"></div></div>
+    <div class="callout" id="s2c" style="right:60px;top:1560px">قائمة المواد بتطلع لوحدها</div>
+  </div>
+
+  <!-- S3 17-23: many lines → one quote -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3t" style="top:200px;font-size:96px"></div>
+    <div class="row" id="r0" style="top:600px"><span>ماكينة جيرليس</span><span>× 6</span></div>
+    <div class="row" id="r1" style="top:740px"><span>كنترول PLC</span><span>× 6</span></div>
+    <div class="row" id="r2" style="top:880px"><span>أبواب أوتوماتيك</span><span>× 72</span></div>
+    <div class="row" id="r3" style="top:1020px"><span>قضبان دليلية</span><span>× 864 m</span></div>
+    <div class="row" id="r4" style="top:1160px"><span>حبال جر</span><span>× 1,200 m</span></div>
+    <div class="quote" id="s3q"><div class="h">عرض سعر واحد</div><div class="s">لمشروعك كله — من مونترا</div><div class="badge">خلال ٢٤ ساعة</div></div>
+  </div>
+
+  <div class="layer end" id="end">
+    <div class="bar" style="top:0"></div>
+    <img class="logo" id="endLogo" src="../studio-ad/assets/brand/montra-lockup-vertical-reversed.svg" alt="">
+    <div class="headline" id="endT" style="top:820px;font-size:100px;line-height:1.3"></div>
+    <div class="cta" id="endCta" style="top:1240px"></div>
+    <div class="url" id="endUrl" style="top:1420px"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="progress"><i></i></div>
+  <div class="tint" id="tint"></div>
+  <div class="flash" id="flash"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { seg, easeOut, easeInOut, back, lerp, $, show, words, frame, hit, hitTint, shake, pulse } = K;
+const TOTAL = 28;
+const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+window.renderAt = async function (t) {
+  K.background(t);
+  $('grid').style.transform = `translate(${(t * 18) % 200}px, ${(t * 10) % 200}px)`;
+
+  if (show('s0', t, 0, 5.02, 0.08)) {
+    words('s0t', [['٣'], ['عماير'], ['و'], ['٦'], ['أسانسيرات؟', 'accent']], t, 0.1, 0.12, 'slam');
+    [['s0a', 's0av', 1.0, 312], ['s0b', 's0bv', 2.0, 14], ['s0c', 's0cv', 3.0, 60]].forEach(([id, vid, a, n]) => {
+      const x = seg(t, a - 0.2, a + 0.1);
+      $(id).style.opacity = x;
+      $(id).style.transform = `translateX(${(1 - easeOut(x)) * -300}px)`;
+      const c = Math.round(n * easeOut(seg(t, a, a + 0.7)));
+      $(vid).textContent = '+' + ar(c);
+      hit(a + 0.2, t, 0.12, 0.12);
+    });
+    words('s0u', [['وجع'], ['دماغ', 'accent']], t, 4.0, 0.15, 'slam');
+    const [dx, dy] = shake(t, 4.1, 0.5, 20);
+    $('s0').style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+  if (show('s1', t, 5, 8.02, 0.05)) {
+    words('s1a', [['مونترا'], ['تختصرها', 'grad']], t, 5.1, 0.2, 'slam');
+    words('s1b', [['في'], ['مشروع'], ['واحد']], t, 5.9, 0.16);
+    hit(5, t, 0.9, 0.3);
+    hitTint(5.9, t, 0.25, 0.3);
+  }
+  if (show('s2', t, 8, 17.02)) {
+    const local = t - 8;
+    const clipT = Math.min(15.9, local * 1.7);
+    frame('s2img', 'project', clipT);
+    const x = easeOut(seg(t, 8, 8.6));
+    $('s2l').style.transform = `translateY(${(1 - x) * 700}px) scale(${lerp(0.8, 1, x)})`;
+    words('s2t', [['اكتب'], ['مواصفات'], ['مشروعك'], ['\n'], ['والباقي'], ['علينا', 'accent']], t, 8.15, 0.12);
+    // zoom into the bill of materials once the project exists (clip ≈ 12.4 s)
+    // Always zoomed in so the site reads at phone size: on the form while it
+    // is filled in, then on the bill of materials once the project exists.
+    const z = easeInOut(seg(t, 14.9, 15.8));
+    // A square window on the right (Arabic) side of the page: on the form
+    // while it is filled in, then on the bill of materials.
+    $('s2img').style.transform = `translate(${lerp(-1060, -1000, z)}px, ${lerp(-190, -250, z)}px)`;
+    const c = seg(t, 15.6, 15.95);
+    $('s2c').style.opacity = c;
+    $('s2c').style.transform = `scale(${lerp(0.5, 1, back(c))}) rotate(-3deg)`;
+    hit(8, t, 0.7);
+    hit(15.4, t, 0.2, 0.2);
+  }
+  if (show('s3', t, 17, 23.02)) {
+    words('s3t', [['كل'], ['ده…']], t, 17.05, 0.15, 'slam');
+    const merge = easeInOut(seg(t, 19.2, 20.0));
+    for (let i = 0; i < 5; i++) {
+      const x = seg(t, 17.3 + i * 0.22, 17.6 + i * 0.22);
+      const el = $('r' + i);
+      el.style.opacity = x * (1 - merge);
+      const ty = merge * (1020 - (600 + i * 140)) * 0.8;
+      el.style.transform = `translateX(${(1 - easeOut(x)) * 400}px) translateY(${ty}px) scale(${lerp(1, 0.6, merge)})`;
+    }
+    const q = seg(t, 19.9, 20.3);
+    $('s3q').style.opacity = q;
+    $('s3q').style.transform = `scale(${lerp(0.4, 1, back(q)) * pulse(t, 20.4, 23, 0.508, 0.02)})`;
+    hit(17, t, 0.7);
+    hit(19.9, t, 0.5, 0.25);
+    hitTint(19.9, t, 0.3, 0.4);
+  }
+  K.endCard(t, 23, 28.2, [['مشروعك'], ['كله'], ['\n'], ['في'], ['عرض', 'grad'], ['سعر', 'grad'], ['واحد.', 'grad']], 'ابدأ مشروعك', 'montralift.com');
+  hit(23, t, 0.85, 0.3);
+
+  await K.done(t, TOTAL);
+};
+</script>
+</body>
+</html>

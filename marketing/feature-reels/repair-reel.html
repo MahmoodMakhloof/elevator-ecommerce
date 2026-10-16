@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأسانسير وقف؟ — reel stage</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#stage{--accent:#FF3B3B;--accent2:#FF9A8A}
+.doors{position:absolute;inset:0}
+.door{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(90deg,#6d7581,#b9c0ca 18%,#8c949f 40%,#c8cdd4 60%,#7f8792 82%,#a9b0b9);box-shadow:inset 0 0 80px rgba(0,0,0,.45)}
+.door::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 7px)}
+.door.l{left:0;border-right:5px solid #3f4650}
+.door.r{right:0;border-left:5px solid #3f4650}
+.dark{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(10,0,0,.25),rgba(5,0,0,.85))}
+.led{position:absolute;left:50%;top:150px;transform:translateX(-50%);display:flex;align-items:center;gap:26px;padding:22px 50px;border-radius:28px;background:#050505;border:4px solid #262626;box-shadow:0 0 0 10px rgba(0,0,0,.4),0 30px 70px rgba(0,0,0,.7)}
+.led .num{font-family:"Courier New",monospace;font-weight:700;font-size:130px;line-height:1;color:#ff2a2a;text-shadow:0 0 22px #ff2a2a,0 0 50px rgba(255,42,42,.6);min-width:260px;text-align:center;direction:ltr}
+.beacon{position:absolute;left:50%;top:0;width:900px;height:900px;margin-left:-450px;margin-top:-450px;border-radius:50%;background:radial-gradient(circle,rgba(255,40,40,.7),transparent 65%);mix-blend-mode:screen}
+.card{position:absolute;left:80px;right:80px;height:220px;border-radius:40px;background:rgba(255,255,255,.06);border:2px solid rgba(255,90,90,.45);display:flex;align-items:center;gap:40px;padding:0 50px;will-change:transform,opacity}
+.card .big{flex:none;width:120px;height:120px;border-radius:32px;background:var(--accent);display:grid;place-items:center;font-size:66px;font-weight:700;color:#1a0505}
+.card .tx{font-size:58px;font-weight:700;line-height:1.25}
+.card .tx small{display:block;font-size:36px;font-weight:500;color:#e6c9c9;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#FF3B3B;opacity:.18;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <!-- S0 0-5.2: stuck -->
+  <div class="layer" id="s0">
+    <div class="doors" id="s0doors"><div class="door l"></div><div class="door r"></div></div>
+    <div class="dark"></div>
+    <div class="beacon" id="s0beacon"></div>
+    <div class="led"><div class="num" id="s0num">--</div></div>
+    <div class="headline" id="s0t" style="top:760px;font-size:150px"></div>
+    <div class="headline" id="s0u" style="top:1180px;font-size:84px"></div>
+  </div>
+
+  <!-- S1 5.2-13: book an engineer -->
+  <div class="layer" id="s1">
+    <div class="headline" id="s1t" style="top:110px;font-size:82px"></div>
+    <div class="phone" id="s1p" style="left:260px;top:430px"><div class="notch"></div><div class="scr"><img id="s1img" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top"></div></div>
+    <div class="callout" id="s1c" style="left:50px;top:1500px">اكتب المشكلة بكلامك</div>
+  </div>
+
+  <!-- S2 13-21.5: no surprises -->
+  <div class="layer" id="s2">
+    <div class="headline" id="s2t" style="top:250px;font-size:100px"></div>
+    <div class="card" id="s2a" style="top:720px"><div class="big">١</div><div class="tx">مهندس يعاين<small>ويحدد العطل بالظبط</small></div></div>
+    <div class="card" id="s2b" style="top:980px"><div class="big">٢</div><div class="tx">تعرف التكلفة<small>قبل أي إصلاح</small></div></div>
+    <div class="card" id="s2c" style="top:1240px"><div class="big">٣</div><div class="tx">توافق وبعدها نبدأ<small>من غير مفاجآت</small></div></div>
+  </div>
+
+  <div class="layer end" id="end">
+    <div class="bar" style="top:0"></div>
+    <img class="logo" id="endLogo" src="../studio-ad/assets/brand/montra-lockup-vertical-reversed.svg" alt="">
+    <div class="headline" id="endT" style="top:820px;font-size:100px;line-height:1.3"></div>
+    <div class="cta" id="endCta" style="top:1240px"></div>
+    <div class="url" id="endUrl" style="top:1420px"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="progress"><i></i></div>
+  <div class="tint" id="tint"></div>
+  <div class="flash" id="flash"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { seg, easeOut, back, lerp, $, show, words, frame, hit, hitTint, shake } = K;
+const TOTAL = 26;
+
+window.renderAt = async function (t) {
+  K.background(t);
+
+  // S0 0-5.2: alarm, the jolt at 3.0
+  if (show('s0', t, 0, 5.22, 0.08)) {
+    const blink = Math.floor(t * 4) % 2 === 0;
+    $('s0num').textContent = t < 3 ? (blink ? 'ERR' : '') : (Math.floor(t * 3) % 2 ? '3' : '4');
+    $('s0beacon').style.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * Math.PI * 2 * 1.6));
+    $('s0beacon').style.transform = `translateY(${200 + Math.sin(t * 6) * 40}px)`;
+    words('s0t', [['الأسانسير', ''], ['\n'], ['وقف؟', 'accent']], t, 0.5, 0.35, 'slam');
+    words('s0u', [['ومحدش'], ['عارف'], ['\n'], ['العطل'], ['فين؟', 'accent'], ['ولا'], ['بكام؟', 'accent']], t, 3.4, 0.12);
+    const [dx, dy] = shake(t, 3.0, 0.8, 46);
+    const [ex, ey] = shake(t, 0.85, 0.35, 16);
+    $('s0').style.transform = `translate(${dx + ex}px, ${dy + ey}px)`;
+    hit(3.0, t, 0.9, 0.25);
+    for (let k = 0; k < 6; k++) hitTint(0.1 + k * 0.5, t, 0.22, 0.2);
+  }
+  // S1 5.2-13: the booking form on a phone
+  if (show('s1', t, 5.2, 13.02)) {
+    frame('s1img', 'repair', (t - 5.2) * 1.38);
+    const x = easeOut(seg(t, 5.2, 5.8));
+    $('s1p').style.transform = `translateY(${(1 - x) * 900}px) rotate(${lerp(-12, -3, x) + Math.sin((t - 5.2) * 0.8) * 1.2}deg)`;
+    words('s1t', [['احجز'], ['مهندس', 'accent'], ['\n'], ['من'], ['موبايلك']], t, 5.4, 0.13);
+    const c = seg(t, 8.3, 8.62);
+    $('s1c').style.opacity = c * (1 - seg(t, 11.8, 12.1));
+    $('s1c').style.transform = `scale(${lerp(0.5, 1, back(c))}) rotate(-3deg)`;
+    hit(5.2, t, 0.8);
+  }
+  // S2 13-21.5: three promises
+  if (show('s2', t, 13, 21.52)) {
+    words('s2t', [['من'], ['غير'], ['\n'], ['مفاجآت', 'grad']], t, 13.05, 0.16, 'slam');
+    [['s2a', 13.9], ['s2b', 14.6], ['s2c', 15.3]].forEach(([id, a]) => {
+      const x = seg(t, a, a + 0.35);
+      $(id).style.opacity = x;
+      $(id).style.transform = `translateX(${(1 - easeOut(x)) * -260}px) scale(${lerp(0.85, 1, back(x))})`;
+      hit(a, t, 0.18, 0.15);
+    });
+    hit(13, t, 0.7);
+  }
+  K.endCard(t, 21.5, 26.2, [['وقف؟'], ['\n'], ['نرجّعه', 'grad'], ['يطلع', 'grad'], ['تاني.', 'grad']], 'احجز مهندس دلوقتي', 'montralift.com');
+  hit(21.5, t, 0.85, 0.3);
+
+  await K.done(t, TOTAL);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>القطعة الشبح — reel stage</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#stage{--accent:#FFB020;--accent2:#FFD98A}
+.search{position:absolute;left:90px;right:90px;top:560px;height:150px;border-radius:40px;background:#fff;display:flex;align-items:center;gap:30px;padding:0 44px;box-shadow:0 30px 90px rgba(0,0,0,.5);color:#0F1B33;font-size:52px;font-weight:700}
+.search .lens{width:70px;height:70px;border-radius:50%;border:9px solid #0A84F0;position:relative;flex:none}
+.search .lens::after{content:"";position:absolute;width:12px;height:36px;background:#0A84F0;border-radius:6px;left:52px;top:52px;transform:rotate(-45deg)}
+.result{position:absolute;left:90px;right:90px;height:150px;border-radius:30px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;padding:0 40px;font-size:42px;font-weight:500;color:#c9d6ea}
+.stamp{padding:12px 26px;border:5px solid #ff4d4d;color:#ff4d4d;border-radius:16px;font-size:44px;font-weight:700;transform:rotate(-8deg)}
+.wa{position:absolute;left:110px;right:110px;border-radius:40px;background:#0b141a;box-shadow:0 40px 120px rgba(0,0,0,.6);overflow:hidden}
+.wa .top{display:flex;align-items:center;gap:24px;padding:30px 36px;background:#1f2c34}
+.wa .av{width:88px;height:88px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.wa .av img{width:62px}
+.wa .nm{font-size:42px;font-weight:700}
+.wa .st{font-size:28px;color:#8696a0}
+.wa .body{padding:36px;min-height:620px;background:#0b141a}
+.bubble{background:#005c4b;border-radius:30px 6px 30px 30px;padding:30px 34px;font-size:38px;line-height:1.55;color:#e9edef;max-width:92%;will-change:transform,opacity}
+.bubble b{color:#fff}
+.bubble .tm{display:block;text-align:left;font-size:24px;color:#9fd8cc;margin-top:10px;direction:ltr}
+.typing{display:inline-flex;gap:12px;padding:26px 34px;border-radius:30px;background:#1f2c34}
+.typing i{width:18px;height:18px;border-radius:50%;background:#8696a0;display:block}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#FFB020;opacity:.18;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <!-- S0 0-3: searched everywhere -->
+  <div class="layer" id="s0">
+    <div class="search" id="s0search"><div class="lens"></div><span id="s0q"></span></div>
+    <div class="result" id="s0r1" style="top:780px"><span>محل ١ — وسط البلد</span><span class="stamp">مش متوفر</span></div>
+    <div class="result" id="s0r2" style="top:960px"><span>محل ٢ — شبرا</span><span class="stamp">مش متوفر</span></div>
+    <div class="result" id="s0r3" style="top:1140px"><span>تاجر ٣ — اسكندرية</span><span class="stamp">مش متوفر</span></div>
+    <div class="headline" id="s0t" style="top:1400px;font-size:84px"></div>
+  </div>
+
+  <!-- S1 3-5: on Montra -->
+  <div class="layer" id="s1" style="background:#05080f">
+    <div class="headline" id="s1a" style="top:640px;font-size:110px"></div>
+    <div class="headline" id="s1b" style="top:860px;font-size:96px"></div>
+  </div>
+
+  <!-- S2 5-9: no price? add it anyway -->
+  <div class="layer" id="s2">
+    <div class="headline" id="s2t" style="top:110px;font-size:80px"></div>
+    <div class="phone" id="s2p" style="left:260px;top:430px"><div class="notch"></div><div class="scr"><img id="s2img" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top"></div></div>
+    <div class="callout" id="s2c" style="right:60px;top:1500px">ضيفها للسلة</div>
+  </div>
+
+  <!-- S3 9-15: send the cart as a quote request -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3t" style="top:110px;font-size:78px"></div>
+    <div class="phone" id="s3p" style="left:260px;top:430px"><div class="notch"></div><div class="scr"><img id="s3img" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top"></div></div>
+    <div class="callout dark" id="s3c" style="left:60px;top:1560px">بالاسم والموبايل بس</div>
+  </div>
+
+  <!-- S4 15-19: the quote arrives on WhatsApp -->
+  <div class="layer" id="s4">
+    <div class="headline" id="s4t" style="top:150px;font-size:80px"></div>
+    <div class="wa" id="s4wa" style="top:560px">
+      <div class="top"><div class="av"><img src="../studio-ad/assets/brand/montra-mark.svg" alt=""></div><div><div class="nm">مونترا</div><div class="st">حساب أعمال</div></div></div>
+      <div class="body">
+        <div class="typing" id="s4typing"><i></i><i></i><i></i></div>
+        <div class="bubble" id="s4b">عرض سعر طلبك <b>QR-ZLEH67</b> جاهز ✅<br>• كارت كنترول NICE 3000 × 1<br><b>الإجمالي: 3,850 ج.م</b> — الشحن مجاني<br>التوصيل خلال يومين<span class="tm">11:42</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S5 19-23: accept with one tap -->
+  <div class="layer" id="s5">
+    <div class="headline" id="s5t" style="top:110px;font-size:80px"></div>
+    <div class="phone" id="s5p" style="left:260px;top:430px"><div class="notch"></div><div class="scr"><img id="s5img" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top"></div></div>
+    <div class="callout" id="s5c" style="right:50px;top:1530px">مونترا بتوصّلها لحد عندك</div>
+  </div>
+
+  <!-- S6 23-28: end card -->
+  <div class="layer end" id="end">
+    <div class="bar" style="top:0"></div>
+    <img class="logo" id="endLogo" src="../studio-ad/assets/brand/montra-lockup-vertical-reversed.svg" alt="">
+    <div class="headline" id="endT" style="top:820px;font-size:100px;line-height:1.3"></div>
+    <div class="cta" id="endCta" style="top:1240px"></div>
+    <div class="url" id="endUrl" style="top:1420px"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="progress"><i></i></div>
+  <div class="tint" id="tint"></div>
+  <div class="flash" id="flash"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { seg, easeOut, back, lerp, $, show, words, frame, hit, hitTint, shake, pulse, type } = K;
+const TOTAL = 28;
+
+/** A phone that rises in, with a slow drift. */
+function phoneIn(id, t, a, tilt = -3) {
+  const x = easeOut(seg(t, a, a + 0.6));
+  $(id).style.transform = `translateY(${(1 - x) * 900}px) rotate(${lerp(-12, tilt, x) + Math.sin((t - a) * 0.8) * 1.2}deg)`;
+}
+function callout(id, t, a, base = '') {
+  const x = seg(t, a, a + 0.32);
+  $(id).style.opacity = x;
+  $(id).style.transform = `${base} scale(${lerp(0.5, 1, back(x))}) rotate(${lerp(-10, -3, x)}deg)`;
+}
+
+window.renderAt = async function (t) {
+  K.background(t);
+
+  // S0 0-3: three shops, three "not available"
+  if (show('s0', t, 0, 3.02, 0.1)) {
+    type('s0q', 'كارت كنترول NICE 3000', t, 0.15, 18);
+    const stamps = [1.4, 1.75, 2.1];
+    ['s0r1', 's0r2', 's0r3'].forEach((id, i) => {
+      const x = seg(t, stamps[i] - 0.25, stamps[i]);
+      const st = $(id).querySelector('.stamp');
+      $(id).style.opacity = x;
+      $(id).style.transform = `translateY(${(1 - easeOut(x)) * 60}px)`;
+      const s = seg(t, stamps[i], stamps[i] + 0.12);
+      st.style.opacity = s;
+      st.style.transform = `rotate(-8deg) scale(${lerp(2.4, 1, easeOut(s))})`;
+      hit(stamps[i], t, 0.12, 0.12);
+    });
+    const [dx, dy] = shake(t, 2.1, 0.5, 18);
+    $('s0').style.transform = `translate(${dx}px, ${dy}px)`;
+    words('s0t', [['دوّرت'], ['عليها'], ['في'], ['كل'], ['حتة؟', 'accent']], t, 2.25, 0.09);
+  }
+  // S1 3-5
+  if (show('s1', t, 3, 5.02, 0.05)) {
+    words('s1a', [['على'], ['مونترا…', 'grad']], t, 3.1, 0.2, 'slam');
+    words('s1b', [['مفيش'], ['حاجة'], ['\n'], ['اسمها'], ['مش', 'accent'], ['موجودة', 'accent']], t, 3.7, 0.14, 'slam');
+    hit(3, t, 0.9, 0.3);
+    hitTint(3.7, t, 0.3, 0.3);
+  }
+  // S2 5-9: product page, add to quote
+  if (show('s2', t, 5, 9.02)) {
+    frame('s2img', 'quote-a', t - 5.2);
+    phoneIn('s2p', t, 5);
+    words('s2t', [['حتى'], ['لو'], ['مالهاش'], ['سعر', 'accent'], ['\n'], ['على'], ['الموقع…']], t, 5.2, 0.12);
+    callout('s2c', t, 6.9);
+    hit(5, t, 0.7);
+  }
+  // S3 9-15: the cart → the quote request
+  if (show('s3', t, 9, 15.02)) {
+    const local = t - 9;
+    // 1.6 → 10.3 of the clip over 6 s, then hold on the "sent" page
+    const clipT = local < 5.2 ? 1.6 + local * 1.65 : 12.4 + (local - 5.2) * 0.8;
+    frame('s3img', 'quote-b', clipT);
+    phoneIn('s3p', t, 9, 3);
+    words('s3t', [['ابعتها'], ['طلب'], ['عرض'], ['سعر', 'accent'], ['\n'], ['في'], ['دقيقة']], t, 9.2, 0.12);
+    callout('s3c', t, 10.6);
+    hit(9, t, 0.6);
+    hit(14.2, t, 0.25, 0.2);
+  }
+  // S4 15-19: WhatsApp
+  if (show('s4', t, 15, 19.02)) {
+    words('s4t', [['فريق'], ['مونترا'], ['يدوّر', 'accent'], ['عليها'], ['\n'], ['ويبعتلك'], ['السعر'], ['على'], ['واتساب', 'accent']], t, 15.15, 0.1);
+    const w = easeOut(seg(t, 15.1, 15.7));
+    $('s4wa').style.transform = `translateY(${(1 - w) * 260}px) scale(${lerp(0.9, 1, w)})`;
+    $('s4wa').style.opacity = w;
+    const typing = t < 16.6;
+    $('s4typing').style.display = typing ? 'inline-flex' : 'none';
+    [...$('s4typing').children].forEach((d, i) => (d.style.opacity = 0.35 + 0.65 * Math.max(0, Math.sin((t * 8) - i * 0.9))));
+    const b = seg(t, 16.6, 16.95);
+    $('s4b').style.display = typing ? 'none' : 'block';
+    $('s4b').style.opacity = b;
+    $('s4b').style.transform = `translateY(${(1 - easeOut(b)) * 50}px) scale(${lerp(0.85, 1, back(b))})`;
+    hit(16.6, t, 0.25, 0.2);
+    hitTint(16.6, t, 0.25, 0.4);
+  }
+  // S5 19-23: accept
+  if (show('s5', t, 19, 23.02)) {
+    frame('s5img', 'quote-accept', 0.2 + (t - 19) * 1.35);
+    phoneIn('s5p', t, 19, -2);
+    words('s5t', [['توافق'], ['بضغطة', 'accent'], ['\n'], ['وتدفع'], ['بعدها']], t, 19.2, 0.13);
+    callout('s5c', t, 21.4);
+    hit(19, t, 0.6);
+  }
+  // S6 23-28: end card
+  K.endCard(t, 23, 28.2, [['أي'], ['قطعة'], ['أسانسير؟'], ['\n'], ['إحنا', 'grad'], ['نجيبها.', 'grad']], 'اطلب عرض سعر مجانًا', 'montralift.com');
+  hit(23, t, 0.85, 0.3);
+
+  await K.done(t, TOTAL);
+};
+</script>
+</body>
+</html>
