@@ -34,7 +34,7 @@ export function CabinShowcaseSection() {
     <section
       id="cabin-studio"
       aria-labelledby="cabin-studio-title"
-      className="py-12 md:py-20"
+      className="py-9 md:py-20"
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative isolate overflow-hidden rounded-3xl bg-[#0B1226] text-white">
@@ -52,9 +52,13 @@ export function CabinShowcaseSection() {
               </p>
               <h2
                 id="cabin-studio-title"
-                className="mt-1.5 text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl md:text-4xl"
+                className="mt-1.5 text-[1.6rem] font-bold leading-snug tracking-tight sm:text-balance sm:text-3xl md:text-4xl"
               >
-                {L("صمّم كابينة أسانسيرك بنفسك", "Design your elevator cabin yourself")}
+                {/* A phone gets the short form, so the headline fits one line. */}
+                <span className="sm:hidden">{L("صمّم كابينتك بنفسك", "Design your cabin yourself")}</span>
+                <span className="hidden sm:inline">
+                  {L("صمّم كابينة أسانسيرك بنفسك", "Design your elevator cabin yourself")}
+                </span>
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70 md:text-base">
                 {L(
@@ -68,34 +72,36 @@ export function CabinShowcaseSection() {
               </div>
             </div>
 
-            {/* Photo, with the style chips laid over its foot. */}
-            <div className="relative aspect-[16/11] overflow-hidden rounded-2xl bg-[#101a36] lg:col-span-7 lg:aspect-[4/3]">
-              {CABIN_SHOTS.map((shot, index) => {
-                const active = shot.id === activeId;
-                return (
-                  <Image
-                    key={shot.id}
-                    src={shot.src}
-                    alt={active ? shot.alt[lang] : ""}
-                    fill
-                    sizes="(min-width: 1024px) 55vw, 100vw"
-                    priority={false}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    aria-hidden={!active}
-                    className={cn(
-                      "object-cover transition-opacity duration-500 ease-out",
-                      active ? "opacity-100" : "opacity-0",
-                    )}
-                  />
-                );
-              })}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent"
-              />
+            {/* Photo; the style chips sit under it on a phone and over its foot from sm up. */}
+            <div className="relative flex flex-col gap-3 lg:col-span-7">
+              <div className="relative aspect-[16/11] overflow-hidden rounded-2xl bg-[#101a36] lg:aspect-[4/3]">
+                {CABIN_SHOTS.map((shot, index) => {
+                  const active = shot.id === activeId;
+                  return (
+                    <Image
+                      key={shot.id}
+                      src={shot.src}
+                      alt={active ? shot.alt[lang] : ""}
+                      fill
+                      sizes="(min-width: 1024px) 55vw, 100vw"
+                      priority={false}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      aria-hidden={!active}
+                      className={cn(
+                        "object-cover transition-opacity duration-500 ease-out",
+                        active ? "opacity-100" : "opacity-0",
+                      )}
+                    />
+                  );
+                })}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-black/50 to-transparent sm:block"
+                />
+              </div>
 
               <div
-                className="absolute inset-x-3 bottom-3 flex gap-1 overflow-x-auto rounded-full bg-black/40 p-1 backdrop-blur-md [scrollbar-width:none] sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 rtl:sm:translate-x-1/2"
+                className="flex gap-1 overflow-x-auto rounded-full bg-white/10 p-1 [scrollbar-width:none] sm:absolute sm:bottom-3 sm:start-1/2 sm:-translate-x-1/2 sm:bg-black/40 sm:backdrop-blur-md rtl:sm:translate-x-1/2"
                 role="group"
                 aria-label={L("جرّب ستايل", "Try a style")}
               >

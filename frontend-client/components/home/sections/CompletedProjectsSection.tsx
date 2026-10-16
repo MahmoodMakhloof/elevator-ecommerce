@@ -23,7 +23,7 @@ export function CompletedProjectsSection({ projects }: { projects: CompletedProj
   if (projects.length === 0) return null;
 
   return (
-    <section aria-labelledby="latest-works-title" className="relative overflow-hidden bg-scrim py-14 text-scrim-foreground md:py-20">
+    <section aria-labelledby="latest-works-title" className="relative overflow-hidden bg-scrim py-9 text-scrim-foreground md:py-20">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 max-w-4xl rounded-full bg-electric/15 blur-3xl" />
       <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-8 max-w-2xl text-center md:mb-12">
