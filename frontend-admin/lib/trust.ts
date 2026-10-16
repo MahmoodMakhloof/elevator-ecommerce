@@ -47,3 +47,25 @@ export interface CompletedProjectInput {
   isPublished?: boolean;
   sortOrder?: number;
 }
+
+/** "أهم عملائنا" — client logos on the storefront home page. */
+export interface AdminShowcaseClient {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  logo: string;
+  website: string | null;
+  isPublished: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShowcaseClientInput {
+  name: string;
+  nameAr?: string;
+  logo: string;
+  website?: string;
+  isPublished?: boolean;
+  sortOrder?: number;
+}

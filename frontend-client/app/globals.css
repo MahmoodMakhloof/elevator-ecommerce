@@ -513,3 +513,17 @@ h1, h2, h3, h4 {
   border-top: 1px solid hsl(var(--border));
   margin-block: 2em;
 }
+
+/* ==========================================================================
+   Clients logo strip — endless scroll. The track holds the list twice, so
+   moving it by half its width loops seamlessly; RTL scrolls the other way.
+   ========================================================================== */
+@keyframes montra-marquee {
+  to { transform: translateX(calc(-50% * var(--marquee-dir, 1))); }
+}
+.clients-marquee-track { animation: montra-marquee 40s linear infinite; }
+[dir="rtl"] .clients-marquee-track { --marquee-dir: -1; }
+@media (prefers-reduced-motion: reduce) {
+  .clients-marquee-track { animation: none !important; flex-wrap: wrap; justify-content: center; width: auto; }
+  .clients-marquee-track > [aria-hidden="true"] { display: none; }
+}

@@ -34,3 +34,16 @@ export interface CompletedProject {
 export function projectTitle(p: Pick<CompletedProject, "title" | "titleAr">): string {
   return p.titleAr || p.title;
 }
+
+/** "أهم عملائنا" logo (published by the admin). */
+export interface ShowcaseClient {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  logo: string;
+  website: string | null;
+}
+
+export function clientName(c: Pick<ShowcaseClient, "name" | "nameAr">, locale: string): string {
+  return locale === "ar" ? c.nameAr || c.name : c.name;
+}

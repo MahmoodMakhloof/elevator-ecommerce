@@ -1114,6 +1114,23 @@ model CompletedProject {
   @@map("completed_projects")
 }
 
+// "أهم عملائنا" — client logos shown on the storefront home page. Managed
+// from the admin dashboard; only published rows with a logo are public.
+model ShowcaseClient {
+  id          String   @id @default(uuid())
+  name        String
+  nameAr      String?
+  logo        String   @db.VarChar(500)
+  website     String?  @db.VarChar(500)
+  isPublished Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+  @@map("showcase_clients")
+}
+
 // Favorite Model (Wishlist)
 model Favorite {
   id        String   @id @default(uuid())

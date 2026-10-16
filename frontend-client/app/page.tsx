@@ -7,7 +7,7 @@ import { absoluteUploadUrl, buildHomeStats, publicApiBase, showcaseProjects, top
 import { fetchBrands, fetchCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
-import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
+import { fetchCompletedProjects, fetchReviewSummary, fetchShowcaseClients } from "@/lib/trust/server";
 import { MontraReviewsSection } from "@/components/trust/MontraReviewsSection";
 
 /**
@@ -52,7 +52,7 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getData() {
-  const [bannersResponse, featuredItemsResponse, itemsTotalResponse, categories, allBrands, allProjects] =
+  const [bannersResponse, featuredItemsResponse, itemsTotalResponse, categories, allBrands, allProjects, allClients] =
     await Promise.all([
       safeFetch<unknown>("/banners?activeOnly=true", []),
       safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
@@ -64,6 +64,7 @@ async function getData() {
       fetchCategories().catch(() => []),
       fetchBrands(),
       fetchCompletedProjects(),
+      fetchShowcaseClients(),
     ]);
 
   const apiBase = publicApiBase({
@@ -80,7 +81,11 @@ async function getData() {
     categories,
     stats: buildHomeStats({ itemsTotal: itemsTotalResponse.total, categories, brands: allBrands }),
     brands: topBrands(allBrands, 12, apiBase),
-    projects: showcaseProjects(allProjects),
+    // Up to two rows of four tall cards (the "latest works" band).
+    projects: showcaseProjects(allProjects, 3, 8),
+    clients: allClients
+      .map((c) => ({ ...c, logo: absoluteUploadUrl(c.logo, apiBase) ?? "" }))
+      .filter((c) => c.logo),
   };
 }
 
@@ -96,6 +101,7 @@ export default async function HomePage() {
         stats={data.stats}
         brands={data.brands}
         projects={data.projects}
+        clients={data.clients}
       />
       <MontraReviewsSection summary={reviewSummary} />
       <HelpSection />
