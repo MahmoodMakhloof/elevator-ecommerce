@@ -15,7 +15,8 @@ export interface CoreService {
 export const CORE_SERVICES: CoreService[] = [
   {
     id: "parts",
-    href: "/items",
+    // The customer picks a category first (owner's call, 2026-10-16).
+    href: "/categories",
     title: { ar: "توريد قطع غيار", en: "Spare parts supply" },
     hint: { ar: "قطع أصلية بأسعار واضحة", en: "Genuine parts, clear prices" },
   },

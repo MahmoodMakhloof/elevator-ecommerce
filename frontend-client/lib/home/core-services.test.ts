@@ -12,4 +12,8 @@ describe("CORE_SERVICES", () => {
       expect(s.hint.en.trim()).not.toBe("");
     }
   });
+
+  it("sends spare parts to the category picker first", () => {
+    expect(CORE_SERVICES.find((s) => s.id === "parts")?.href).toBe("/categories");
+  });
 });
