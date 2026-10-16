@@ -7,7 +7,8 @@
  *
  * Clips: quote (product → cart → request sent), quote-accept (the priced
  * quote, accepted), repair, install, maint (service pages and booking), project
- * (laptop: a three-building project and its bill of materials).
+ * (laptop: a three-building project and its bill of materials), calc (the
+ * price calculator, figures blurred; run calc-setup.ts first).
  */
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import * as fs from "fs";
@@ -245,6 +246,39 @@ async function main() {
     await record(page, out("repair"), 11, undefined, async (t) => {
       await tick(t);
       await typer.step();
+      await scroll.step();
+    });
+    await ctx.close();
+  }
+
+  // The price calculator on a phone. The rate card on the test stack is a
+  // placeholder (calc-setup.ts), so every figure it prints is blurred.
+  if (want("calc")) {
+    const ctx = await context(browser, PHONE);
+    const page = await ctx.newPage();
+    await freeze(page, `${CLIENT}/elevator-price-calculator`, page.getByText("نوع المبنى"), "touch");
+    await page.addStyleTag({
+      content:
+        "html{scroll-behavior:auto!important}[aria-live='polite'] p.text-electric,[aria-live='polite'] td{filter:blur(11px)}",
+    });
+    const scroll = new WindowScroll(page);
+    const plus = page.getByRole("button", { name: "أكتر" });
+    const result = page.locator("[aria-live='polite']");
+    const tick = cues([
+      [0.3, () => scroll.toElement(page.locator("legend", { hasText: "نوع المبنى" }), 90, 0.6)],
+      [1.0, () => tapOn(page, page.getByRole("button", { name: "عمارة سكنية" }))],
+      [1.6, () => tapOn(page, plus)],
+      [1.95, () => tapOn(page, plus)],
+      [2.3, () => tapOn(page, plus)],
+      [2.65, () => tapOn(page, plus)],
+      [3.1, () => scroll.toElement(page.locator("legend", { hasText: "الحمولة" }), 90, 0.5)],
+      [3.7, () => tapOn(page, page.getByRole("button", { name: /1000/ }))],
+      [4.3, () => scroll.toElement(page.locator("legend", { hasText: "الفئة" }), 90, 0.5)],
+      [4.9, () => tapOn(page, page.getByRole("button", { name: /فاخر/ }))],
+      [5.6, () => scroll.toElement(result, 70, 0.8)],
+    ]);
+    await record(page, out("calc"), 9, undefined, async (t) => {
+      await tick(t);
       await scroll.step();
     });
     await ctx.close();

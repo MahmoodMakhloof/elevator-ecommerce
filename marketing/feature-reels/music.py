@@ -4,7 +4,7 @@ synthesised instruments (no samples). One function per reel, all on the same
 skeleton: an intro, a build into a drop on the reel's first big cut, a groove
 under the demo, hits on the scene cuts, and a final hit for the end card.
 
-Usage: python3 music.py <reel> out.wav     (reel: quote | repair | install | project | maint)
+Usage: python3 music.py <reel> out.wav     (reel: quote | repair | install | project | maint | calc)
 """
 import os
 import sys
@@ -278,6 +278,29 @@ def maint(out):
     x.write(out)
 
 
+def calc(out):
+    """الأسانسير بكام؟ — 25 s, 122 BPM, A minor → playful. Three bubbles, a slam, then the calculator."""
+    setup(25, 122)
+    x = Mix(MINOR)
+    x.pads(0, 4.5, 0.4)
+    for at in (0.9, 1.7, 2.5):  # the three non-answers
+        m.place(x.fx, tone(880, 0.09, "square"), at, 0.3)
+        m.place(x.drums, x.K, at, 0.6)
+    x.build(3.4, 4.5, 0.6)
+    x.hit(4.5, 1.0)
+    m.place(x.bass, m.bass_note("A1", 1.4), 4.5, 0.7)
+    x.build(5.6, 6.5, 0.5)
+    x.hit(6.5, 0.9)
+    x.groove(6.5, 20.5, hats="sixteenths")
+    x.harmony(6.5, 20.5, bright=1.1)
+    for k, at in enumerate((15.8, 16.4, 17.0, 17.6)):  # the four answers
+        ding(x.fx, at, 0.45, (["A5", "C6", "E6", "A6"][k], ["E6", "G6", "B6", "E7"][k]))
+    x.build(19.0, 20.5, 0.55)
+    x.outro(20.5)
+    x.whooshes([4.5, 6.5, 15.5, 20.5])
+    x.write(out)
+
+
 if __name__ == "__main__":
     reel, out = sys.argv[1], sys.argv[2]
-    {"quote": quote, "repair": repair, "install": install, "project": project, "maint": maint}[reel](out)
+    {"quote": quote, "repair": repair, "install": install, "project": project, "maint": maint, "calc": calc}[reel](out)

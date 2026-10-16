@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأسانسير بكام؟ — reel stage</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#stage{--accent:#A57BFF;--accent2:#D9C8FF}
+.bub{position:absolute;max-width:760px;padding:34px 46px;border-radius:44px;background:#f2f4f8;color:#111a2e;font-size:56px;font-weight:700;box-shadow:0 30px 80px rgba(0,0,0,.5);will-change:transform,opacity}
+.bub.l{left:80px;border-bottom-left-radius:10px}
+.bub.r{right:80px;border-bottom-right-radius:10px}
+.bub small{display:block;font-size:30px;font-weight:500;color:#6b7590;margin-bottom:8px}
+.ask{position:absolute;right:80px;top:330px;padding:30px 46px;border-radius:44px;border-bottom-right-radius:10px;background:var(--accent);color:#14062e;font-size:64px;font-weight:700;will-change:transform,opacity}
+.qm{position:absolute;font-size:220px;font-weight:700;color:var(--accent);opacity:.18;will-change:transform}
+.steps{position:absolute;left:90px;right:90px;top:560px;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.st{height:210px;border-radius:34px;background:rgba(255,255,255,.06);border:2px solid rgba(165,123,255,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:50px;font-weight:700;will-change:transform,opacity}
+.st b{width:76px;height:76px;border-radius:50%;background:var(--accent);color:#14062e;display:grid;place-items:center;font-size:44px}
+.res{position:absolute;left:110px;right:110px;top:1110px;height:360px;border-radius:44px;background:linear-gradient(160deg,#2a1858,#160c33);border:3px solid var(--accent);box-shadow:0 0 90px rgba(165,123,255,.35);text-align:center;padding-top:50px;will-change:transform,opacity}
+.res .k{font-size:46px;font-weight:600;color:#d9c8ff}
+.res .v{margin-top:20px;font-size:110px;font-weight:700;color:#fff;filter:blur(34px);direction:ltr;letter-spacing:4px}
+.res .try{position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);padding:18px 40px;border-radius:999px;background:var(--accent);color:#14062e;font-size:46px;font-weight:700;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#7B4DFF;opacity:.22;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <!-- S0 0-4.5: "how much?" and three non-answers -->
+  <div class="layer" id="s0">
+    <div class="qm" id="q0" style="left:60px;top:1350px">؟</div>
+    <div class="qm" id="q1" style="right:120px;top:1500px">؟</div>
+    <div class="qm" id="q2" style="left:420px;top:1640px">؟</div>
+    <div class="ask" id="s0ask">الأسانسير بكام؟</div>
+    <div class="bub l" id="b0" style="top:560px"><small>شركة ١</small>تعالى المكتب ونتكلم</div>
+    <div class="bub l" id="b1" style="top:800px"><small>شركة ٢</small>والله حسب…</div>
+    <div class="bub l" id="b2" style="top:1040px"><small>شركة ٣</small>هبعتلك السعر بكرة</div>
+  </div>
+
+  <!-- S1 4.5-6.5: still no idea -->
+  <div class="layer" id="s1" style="background:#05030c">
+    <div class="headline" id="s1t" style="top:700px;font-size:124px"></div>
+  </div>
+
+  <!-- S2 6.5-15.5: the calculator -->
+  <div class="layer" id="s2">
+    <div class="headline" id="s2t" style="top:110px;font-size:84px"></div>
+    <div class="phone" id="s2p" style="left:260px;top:430px"><div class="notch"></div><div class="scr"><img id="s2img" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top"></div></div>
+    <div class="callout" id="s2c1" style="left:50px;top:1500px">٤ أسئلة بس</div>
+    <div class="callout" id="s2c2" style="left:50px;top:1500px">السعر بند بند</div>
+  </div>
+
+  <!-- S3 15.5-20.5: four answers → your price -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3t" style="top:220px;font-size:96px"></div>
+    <div class="steps">
+      <div class="st" id="t0"><b>١</b>نوع المبنى</div>
+      <div class="st" id="t1"><b>٢</b>عدد الأدوار</div>
+      <div class="st" id="t2"><b>٣</b>الحمولة</div>
+      <div class="st" id="t3"><b>٤</b>الفئة</div>
+    </div>
+    <div class="res" id="s3r"><div class="k">سعرك التقريبي بالتركيب</div><div class="v" id="s3v">000,000</div><div class="try">جرّب بنفسك</div></div>
+  </div>
+
+  <div class="layer end" id="end">
+    <div class="bar" style="top:0"></div>
+    <img class="logo" id="endLogo" src="../studio-ad/assets/brand/montra-lockup-vertical-reversed.svg" alt="">
+    <div class="headline" id="endT" style="top:820px;font-size:96px;line-height:1.3"></div>
+    <div class="cta" id="endCta" style="top:1240px"></div>
+    <div class="url" id="endUrl" style="top:1420px"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="progress"><i></i></div>
+  <div class="tint" id="tint"></div>
+  <div class="flash" id="flash"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { seg, easeOut, back, lerp, $, show, words, frame, hit, hitTint, shake, pulse } = K;
+const TOTAL = 25;
+
+window.renderAt = async function (t) {
+  K.background(t);
+
+  if (show('s0', t, 0, 4.52, 0.08)) {
+    const a = seg(t, 0.1, 0.4);
+    $('s0ask').style.opacity = a;
+    $('s0ask').style.transform = `scale(${lerp(0.5, 1, back(a))})`;
+    [['b0', 0.9], ['b1', 1.7], ['b2', 2.5]].forEach(([id, at], i) => {
+      const x = seg(t, at, at + 0.25);
+      $(id).style.opacity = x;
+      $(id).style.transform = `translateX(${(1 - easeOut(x)) * -200}px) scale(${lerp(0.7, 1, back(x))}) rotate(${(i - 1) * 1.5}deg)`;
+    });
+    ['q0', 'q1', 'q2'].forEach((id, i) => {
+      $(id).style.transform = `translateY(${Math.sin(t * 2 + i * 2) * 30}px) rotate(${Math.sin(t * 1.5 + i) * 14}deg)`;
+    });
+    const [dx, dy] = shake(t, 3.4, 0.9, 10);
+    $('s0').style.transform = `translate(${dx}px, ${dy}px)`;
+    [0.9, 1.7, 2.5].forEach((at) => hit(at, t, 0.12, 0.12));
+  }
+  if (show('s1', t, 4.5, 6.52, 0.04)) {
+    words('s1t', [['ولسه'], ['\n'], ['مش'], ['عارف', 'accent'], ['السعر؟', 'accent']], t, 4.55, 0.16, 'slam');
+    const [dx, dy] = shake(t, 4.5, 0.6, 28);
+    $('s1t').style.transform = `translate(${dx}px, ${dy}px)`;
+    hit(4.5, t, 0.9, 0.25);
+  }
+  if (show('s2', t, 6.5, 15.52)) {
+    frame('s2img', 'calc', Math.min(8.9, (t - 6.5) * 1.05));
+    const x = easeOut(seg(t, 6.5, 7.1));
+    $('s2p').style.transform = `translateY(${(1 - x) * 900}px) rotate(${lerp(-12, -3, x) + Math.sin((t - 6.5) * 0.8) * 1.2}deg)`;
+    words('s2t', [['احسب'], ['سعر'], ['أسانسيرك', 'accent'], ['\n'], ['في'], ['أقل'], ['من'], ['دقيقة', 'grad']], t, 6.7, 0.11);
+    const c1 = seg(t, 7.6, 7.9) * (1 - seg(t, 12.0, 12.3));
+    $('s2c1').style.opacity = c1;
+    $('s2c1').style.transform = `scale(${lerp(0.5, 1, back(seg(t, 7.6, 7.9)))}) rotate(-3deg)`;
+    const c2 = seg(t, 12.6, 12.9);
+    $('s2c2').style.opacity = c2;
+    $('s2c2').style.transform = `scale(${lerp(0.5, 1, back(c2)) * pulse(t, 13, 15.5, 0.49, 0.03)}) rotate(-3deg)`;
+    hit(6.5, t, 0.8);
+    hit(12.6, t, 0.2, 0.2);
+  }
+  if (show('s3', t, 15.5, 20.52)) {
+    words('s3t', [['٤'], ['إجابات', 'accent'], ['…'], ['وخلاص']], t, 15.55, 0.14, 'slam');
+    [15.8, 16.4, 17.0, 17.6].forEach((at, i) => {
+      const x = seg(t, at, at + 0.25);
+      $('t' + i).style.opacity = x;
+      $('t' + i).style.transform = `scale(${lerp(0.5, 1, back(x))})`;
+      $('t' + i).style.borderColor = x > 0.9 ? 'var(--accent)' : 'rgba(165,123,255,.4)';
+    });
+    const r = seg(t, 18.2, 18.6);
+    $('s3r').style.opacity = r;
+    $('s3r').style.transform = `translateY(${(1 - easeOut(r)) * 200}px) scale(${lerp(0.8, 1, back(r)) * pulse(t, 18.8, 20.5, 0.49, 0.02)})`;
+    // the figure rolls but stays blurred: the reel never shows a price
+    const roll = Math.floor(t * 20);
+    $('s3v').textContent = String(100 + (roll * 7919) % 900) + ',' + String(100 + (roll * 104729) % 900);
+    hit(15.5, t, 0.7);
+    hit(18.2, t, 0.5, 0.25);
+    hitTint(18.2, t, 0.3, 0.35);
+  }
+  K.endCard(t, 20.5, 25.2, [['اعرف'], ['سعر'], ['أسانسيرك'], ['\n'], ['قبل', 'grad'], ['ما', 'grad'], ['تكلّم', 'grad'], ['حد.', 'grad']], 'احسب السعر مجانًا', 'montralift.com');
+  hit(20.5, t, 0.85, 0.3);
+
+  await K.done(t, TOTAL);
+};
+</script>
+</body>
+</html>
