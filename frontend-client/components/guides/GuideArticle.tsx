@@ -107,11 +107,11 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
         </div>
       </header>
       <div className="container mx-auto max-w-6xl px-5 pt-8 lg:px-8">
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_290px]">
-          <article className="min-w-0 space-y-8">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+          <article className="min-w-0 space-y-5">
             <section
               id="for-owner"
-              className="scroll-mt-28 rounded-2xl border border-primary/20 bg-accent/40 p-6"
+              className="scroll-mt-28 rounded-2xl border border-primary/20 bg-accent/40 p-4"
             >
               <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
                 <Users className="size-5 text-primary" />
@@ -153,7 +153,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
               </section>
             )}
             <GuideConceptDiagram category={guide.category} />
-            <section className="rounded-2xl border border-border bg-card p-6">
+            <section className="rounded-2xl border border-border bg-card p-4">
               <h2 className="mb-3 flex items-center gap-2 font-bold">
                 <BookOpen className="size-5 text-primary" />
                 معلومة تستحق التصحيح
@@ -180,7 +180,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
             <GuideFaq faq={guide.faq} />
             <section
               id="guide-sources"
-              className="scroll-mt-28 rounded-2xl border border-border bg-card p-6"
+              className="scroll-mt-28 rounded-2xl border border-border bg-card p-4"
             >
               <h2 className="mb-3 text-xl font-bold">
                 المراجع وحدود هذا الدليل

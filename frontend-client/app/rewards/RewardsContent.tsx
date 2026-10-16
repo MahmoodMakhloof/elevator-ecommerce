@@ -44,13 +44,13 @@ export function RewardsContent() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <div className="container mx-auto px-3 py-7 sm:px-5 lg:px-8 lg:py-14">
       {/* Hero */}
       <motion.section
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-lg bg-ink px-6 py-14 text-center text-ink-foreground md:py-20"
+        className="relative overflow-hidden rounded-lg bg-ink px-6 py-9 text-center text-ink-foreground md:py-14"
       >
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--electric)/0.16),transparent_60%)]" />
         <div className="relative mx-auto max-w-2xl">
@@ -81,7 +81,7 @@ export function RewardsContent() {
 
       {/* Tiers */}
       <section className="mt-14 md:mt-16">
-        <div className="mx-auto mb-10 max-w-2xl text-center">
+        <div className="mx-auto mb-6 max-w-2xl text-center">
           <Badge variant="outline" className="mb-3">
             {t.loyalty.heroBadge}
           </Badge>
@@ -118,10 +118,10 @@ export function RewardsContent() {
                       : undefined
                   }
                 >
-                  <CardContent className="flex h-full flex-col p-6">
+                  <CardContent className="flex h-full flex-col p-4">
                     {isCurrent && (
                       <span
-                        className="absolute -top-3 start-5 rounded-full px-3 py-0.5 text-xs font-bold shadow-sm"
+                        className="absolute -top-3 start-5 rounded-md px-3 py-0.5 text-xs font-bold shadow-sm"
                         style={{
                           backgroundColor: style.color,
                           color: style.contrast,

@@ -175,7 +175,7 @@ function ProSize() {
                 tabIndex={rovingTabIndex(i, activeIndex)}
                 onClick={() => sizeChange(() => applySizePreset(p))}
                 className={cn(
-                  "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-8 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted",
                 )}
               >

@@ -234,7 +234,7 @@ export function WalletTopUpCard({ onDone }: Props) {
                 type="button"
                 onClick={() => setMethod(m)}
                 className={
-                  "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors " +
+                  "rounded-md border px-4 py-1.5 text-sm font-medium transition-colors " +
                   (method === m
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground")

@@ -119,8 +119,8 @@ export function WarrantyContent() {
       {/* HERO */}
       <section className="relative overflow-hidden bg-ink pb-20 pt-20 text-ink-foreground md:pb-24 md:pt-24">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
+        <div className="container relative z-10 mx-auto px-3 md:px-6">
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <Badge variant="electric" className="bg-electric/15">
               <ShieldCheck className="size-3.5" />
               {t.guarantee.badge}
@@ -150,10 +150,10 @@ export function WarrantyContent() {
         </div>
       </section>
 
-      <div className="container mx-auto mt-16 space-y-20 px-4 md:px-6">
+      <div className="container mx-auto mt-16 space-y-20 px-3 md:px-6">
         {/* WHAT'S COVERED */}
         <section>
-          <motion.div {...fadeUp} className="mb-10">
+          <motion.div {...fadeUp} className="mb-6">
             <SectionHeader
               align="center"
               className="mx-auto max-w-2xl"
@@ -165,7 +165,7 @@ export function WarrantyContent() {
               )}
             />
           </motion.div>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {covered.map((item, idx) => (
               <motion.div
                 key={idx}
@@ -173,7 +173,7 @@ export function WarrantyContent() {
                 transition={{ delay: idx * 0.04, duration: 0.4, ease: "easeOut" }}
               >
                 <Card className="hover-lift h-full">
-                  <CardContent className="space-y-4 p-6">
+                  <CardContent className="space-y-4 p-4">
                     <div className="flex size-11 items-center justify-center rounded-lg bg-success-soft">
                       <item.icon className="size-5 text-success" />
                     </div>
@@ -192,7 +192,7 @@ export function WarrantyContent() {
         <section className="mx-auto max-w-4xl">
           <motion.div {...fadeUp}>
             <Card className="border-destructive/30">
-              <CardContent className="p-6 sm:p-8">
+              <CardContent className="p-4 sm:p-5">
                 <div className="mb-6 flex items-start gap-4">
                   <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-destructive-soft">
                     <AlertTriangle className="size-5 text-destructive" />
@@ -239,7 +239,7 @@ export function WarrantyContent() {
 
         {/* HOW TO OPEN A RETURN / DISPUTE */}
         <section>
-          <motion.div {...fadeUp} className="mb-10">
+          <motion.div {...fadeUp} className="mb-6">
             <SectionHeader
               align="center"
               className="mx-auto max-w-2xl"
@@ -254,7 +254,7 @@ export function WarrantyContent() {
               )}
             />
           </motion.div>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {steps.map((step, idx) => (
               <motion.div
                 key={idx}
@@ -262,7 +262,7 @@ export function WarrantyContent() {
                 transition={{ delay: idx * 0.04, duration: 0.4, ease: "easeOut" }}
               >
                 <Card className="hover-lift h-full">
-                  <CardContent className="p-6">
+                  <CardContent className="p-4">
                     <div className="mb-4 flex items-center justify-between">
                       <div className="flex size-11 items-center justify-center rounded-lg bg-accent">
                         <step.icon className="size-5 text-primary" />
@@ -280,7 +280,7 @@ export function WarrantyContent() {
               </motion.div>
             ))}
           </div>
-          <motion.div {...fadeUp} className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
+          <motion.div {...fadeUp} className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <Button size="lg" variant="electric" asChild>
               <Link href="/orders">
                 {L("روح لطلباتي", "Go to my orders")}
@@ -300,10 +300,10 @@ export function WarrantyContent() {
         <section className="mx-auto max-w-6xl">
           <motion.div
             {...fadeUp}
-            className="relative overflow-hidden rounded-xl border border-primary/20 bg-accent px-6 py-14 text-center"
+            className="relative overflow-hidden rounded-xl border border-primary/20 bg-accent px-6 py-9 text-center"
           >
             <div className="bg-dot-field absolute inset-0" />
-            <div className="relative mx-auto max-w-2xl space-y-6">
+            <div className="relative mx-auto max-w-2xl space-y-4">
               <div className="flex justify-center">
                 <div className="flex size-12 items-center justify-center rounded-lg border border-border bg-card">
                   <ShieldCheck className="size-6 text-primary" />

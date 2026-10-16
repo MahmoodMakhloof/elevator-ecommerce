@@ -321,7 +321,7 @@ export default function ReturnsPage() {
 
 function ReturnsSkeleton({ headerless }: { headerless?: boolean }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {!headerless && (
         <div className="space-y-3 border-b border-border pb-6">
           <Skeleton className="h-5 w-24 rounded-full" />

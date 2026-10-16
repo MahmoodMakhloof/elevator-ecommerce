@@ -216,7 +216,7 @@ export default function HowItWorksPage() {
     title: string;
     description?: string;
   }) => (
-    <motion.div {...fadeUp} className="mb-12">
+    <motion.div {...fadeUp} className="mb-8">
       <SectionHeader
         align="center"
         className="mx-auto max-w-2xl"
@@ -240,7 +240,7 @@ export default function HowItWorksPage() {
           className="pointer-events-none absolute -top-32 left-1/2 size-[36rem] -translate-x-1/2 rounded-full bg-electric/15 blur-3xl"
           aria-hidden
         />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
+        <div className="container relative z-10 mx-auto px-3 md:px-6">
           <motion.div
             initial="hidden"
             animate="visible"
@@ -299,14 +299,14 @@ export default function HowItWorksPage() {
 
       {/* --- IN-PAGE JOURNEY NAV --- */}
       <div className="sticky top-[var(--header-h)] z-30 border-b border-border bg-background/80 backdrop-blur-xl">
-        <nav className="container mx-auto flex items-center gap-1 overflow-x-auto px-4 py-2 md:px-6">
+        <nav className="container mx-auto flex items-center gap-1 overflow-x-auto px-3 py-2 md:px-6">
           {journeys.map((j) => {
             const Icon = j.icon;
             return (
               <a
                 key={j.id}
                 href={`#${j.id}`}
-                className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <Icon className="h-4 w-4" />
                 {j.label}
@@ -316,7 +316,7 @@ export default function HowItWorksPage() {
         </nav>
       </div>
 
-      <div className="container mx-auto mt-16 space-y-20 px-4 md:px-6">
+      <div className="container mx-auto mt-16 space-y-20 px-3 md:px-6">
         {/* --- OVERVIEW: the big picture --- */}
         <section id="overview" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
           <ExplainerHeader
@@ -332,14 +332,14 @@ export default function HowItWorksPage() {
           />
           <motion.div
             {...fadeUp}
-            className="rounded-xl border border-primary/20 bg-accent p-6 md:p-10"
+            className="rounded-xl border border-primary/20 bg-accent p-4 md:p-7"
           >
             <FlowDiagram steps={overviewSteps} isRTL={isRTL} />
           </motion.div>
         </section>
 
         {/* --- METHOD 1: SHOPPING --- */}
-        <section id="buy" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40 space-y-10">
+        <section id="buy" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40 space-y-4">
           <motion.div {...fadeUp}>
             <SectionHeader
               align="center"
@@ -364,8 +364,8 @@ export default function HowItWorksPage() {
 
         {/* --- SEO 1: Shopping detail --- */}
         <section>
-          <motion.div {...fadeUp} className="grid grid-cols-1 items-start gap-10 md:grid-cols-2">
-            <div className="space-y-6">
+          <motion.div {...fadeUp} className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+            <div className="space-y-4">
               <div className="space-y-3">
                 <Badge variant="outline">
                   {L("التسوق المباشر", "Direct Shopping")}
@@ -453,8 +453,8 @@ export default function HowItWorksPage() {
         {/* --- METHOD 2: AUTO BOM --- */}
         <section id="projects" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40">
           <div className="overflow-hidden rounded-xl border border-primary/20 bg-accent">
-            <div className="bg-dot-field px-6 py-16 md:px-12">
-              <motion.div {...fadeUp} className="mx-auto mb-12 max-w-2xl space-y-4 text-center">
+            <div className="bg-dot-field px-6 py-7 md:px-12">
+              <motion.div {...fadeUp} className="mx-auto mb-8 max-w-2xl space-y-4 text-center">
                 <Badge variant="default">
                   <Sparkles className="size-3.5" />
                   {t.howItWorks.option2.whenToUse}
@@ -471,7 +471,7 @@ export default function HowItWorksPage() {
                 <FlowDiagram steps={projectSteps} isRTL={isRTL} />
               </motion.div>
 
-              <motion.div {...fadeUp} className="mt-12 text-center">
+              <motion.div {...fadeUp} className="mt-8 text-center">
                 <Button size="lg" variant="electric" asChild>
                   <Link href="/projects/new">
                     {t.howItWorks.createProject}
@@ -485,9 +485,9 @@ export default function HowItWorksPage() {
 
         {/* --- SEO 2: Auto BOM detail --- */}
         <section>
-          <motion.div {...fadeUp} className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
+          <motion.div {...fadeUp} className="grid grid-cols-1 items-center gap-4 md:grid-cols-2">
             <Card className={isRTL ? "md:order-2" : "md:order-1"}>
-              <CardContent className="space-y-4 p-6 sm:p-8">
+              <CardContent className="space-y-4 p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <div className="flex size-10 items-center justify-center rounded-lg bg-accent">
                     <Cpu className="size-5 text-primary" />
@@ -525,7 +525,7 @@ export default function HowItWorksPage() {
               </CardContent>
             </Card>
 
-            <div className={`space-y-6 ${isRTL ? "md:order-1" : "md:order-2"}`}>
+            <div className={`space-y-4 ${isRTL ? "md:order-1" : "md:order-2"}`}>
               <div className="space-y-3">
                 <Badge variant="outline">
                   {L("مشاريع المصاعد", "Elevator Projects")}
@@ -568,7 +568,7 @@ export default function HowItWorksPage() {
         </section>
 
         {/* --- METHOD 3: CABIN CONFIGURATOR --- */}
-        <section id="cabin" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40 space-y-10">
+        <section id="cabin" className="mx-auto max-w-6xl scroll-mt-32 md:scroll-mt-40 space-y-4">
           <motion.div {...fadeUp}>
             <SectionHeader
               align="center"
@@ -583,8 +583,8 @@ export default function HowItWorksPage() {
             <FlowDiagram steps={cabinSteps} isRTL={isRTL} />
           </motion.div>
 
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
-            <motion.div {...fadeUp} className="space-y-6">
+          <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-2">
+            <motion.div {...fadeUp} className="space-y-4">
               <h3 className="text-xl font-semibold leading-tight tracking-tight md:text-2xl">
                 {L(
                   "كل تفصيلة في كابينتك باختيارك — وبسعر واضح من أول لحظة",
@@ -644,7 +644,7 @@ export default function HowItWorksPage() {
                     {L("خطوة 2 من 4", "Step 2 of 4")}
                   </Badge>
                 </div>
-                <CardContent className="space-y-5 p-6">
+                <CardContent className="space-y-5 p-4">
                   {/* Wall material */}
                   <div className="space-y-3">
                     <Label
@@ -770,7 +770,7 @@ export default function HowItWorksPage() {
               "Interactive design tool that lets you choose all elevator cabin components - from wall materials and flooring to lighting and control buttons. Get instant cost estimates and detailed material lists."
             )}
           />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
               {
                 icon: Settings,
@@ -800,7 +800,7 @@ export default function HowItWorksPage() {
                 transition={{ delay: idx * 0.04, duration: 0.4, ease: "easeOut" }}
               >
                 <Card className="hover-lift h-full">
-                  <CardContent className="p-6">
+                  <CardContent className="p-4">
                     <div className="mb-4 flex size-11 items-center justify-center rounded-lg bg-accent">
                       <option.icon className="size-5 text-primary" />
                     </div>
@@ -824,11 +824,11 @@ export default function HowItWorksPage() {
             ))}
           </div>
 
-          <motion.div {...fadeUp} className="mt-12 text-center">
+          <motion.div {...fadeUp} className="mt-8 text-center">
             <p className="mb-4 text-sm text-muted-foreground">
               {L("متوافق مع جميع الماركات العالمية:", "Compatible with all major brands:")}
             </p>
-            <div className="flex flex-wrap justify-center gap-6 text-muted-foreground/70">
+            <div className="flex flex-wrap justify-center gap-4 text-muted-foreground/70">
               {["OTIS", "Schindler", "KONE", "Mitsubishi", "ThyssenKrupp", "Fujitec"].map(
                 (brand, idx) => (
                   <span key={idx} className="text-sm font-semibold">
@@ -855,7 +855,7 @@ export default function HowItWorksPage() {
               "Discover why thousands choose us for spare parts sourcing"
             )}
           />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {benefits.map((benefit, index) => (
               <motion.div
                 key={index}
@@ -863,7 +863,7 @@ export default function HowItWorksPage() {
                 transition={{ delay: index * 0.04, duration: 0.4, ease: "easeOut" }}
               >
                 <Card className="hover-lift h-full">
-                  <CardContent className="space-y-4 p-6">
+                  <CardContent className="space-y-4 p-4">
                     <div className="flex size-11 items-center justify-center rounded-lg bg-accent">
                       <benefit.icon className="size-5 text-primary" />
                     </div>
@@ -893,10 +893,10 @@ export default function HowItWorksPage() {
               "Montra brings you parts and service from a vetted network, for the best elevator maintenance and installation service in Egypt. Guaranteed quality, competitive prices, and excellent customer service."
             )}
           />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <motion.div {...fadeUp}>
               <Card className="h-full">
-                <CardContent className="space-y-4 p-6 sm:p-8">
+                <CardContent className="space-y-4 p-4 sm:p-5">
                   <div className="flex items-center gap-3">
                     <div className="flex size-11 items-center justify-center rounded-lg bg-accent">
                       <Shield className="size-5 text-primary" />
@@ -928,7 +928,7 @@ export default function HowItWorksPage() {
 
             <motion.div {...fadeUp}>
               <Card className="h-full">
-                <CardContent className="space-y-4 p-6 sm:p-8">
+                <CardContent className="space-y-4 p-4 sm:p-5">
                   <div className="flex items-center gap-3">
                     <div className="flex size-11 items-center justify-center rounded-lg bg-accent">
                       <Package className="size-5 text-primary" />
@@ -985,7 +985,7 @@ export default function HowItWorksPage() {
                 transition={{ delay: (i % 2) * 0.04, duration: 0.4, ease: "easeOut" }}
               >
                 <Card className="h-full">
-                  <CardContent className="space-y-2.5 p-6">
+                  <CardContent className="space-y-2.5 p-4">
                     <div className="flex items-start gap-3">
                       <HelpCircle className="mt-0.5 size-5 shrink-0 text-primary" />
                       <h4 className="font-semibold leading-snug tracking-tight">
@@ -1006,7 +1006,7 @@ export default function HowItWorksPage() {
         <section className="mx-auto max-w-6xl">
           <motion.div
             {...fadeUp}
-            className="relative overflow-hidden rounded-xl border border-primary/20 bg-accent px-6 py-16 text-center"
+            className="relative overflow-hidden rounded-xl border border-primary/20 bg-accent px-6 py-7 text-center"
           >
             <div className="bg-dot-field absolute inset-0" />
             <div className="relative mx-auto max-w-3xl space-y-7">
@@ -1040,7 +1040,7 @@ export default function HowItWorksPage() {
                   </Link>
                 </Button>
               </div>
-              <div className="flex flex-wrap justify-center gap-8 pt-6 text-muted-foreground">
+              <div className="flex flex-wrap justify-center gap-5 pt-6 text-muted-foreground">
                 {[
                   { icon: BadgeCheck, text: L("مصادر معتمدة", "Vetted sources") },
                   { icon: ShieldCheck, text: L("دفع آمن", "Secure payment") },

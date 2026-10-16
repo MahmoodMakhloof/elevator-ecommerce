@@ -45,8 +45,8 @@ export function ProductGrid({ items, priorityCount = 0, columns = "default" }: P
     <div
       className={
         columns === "dense"
-          ? "mt-6 grid grid-cols-2 gap-3 max-sm:[&>*:nth-child(n+7)]:hidden sm:grid-cols-3 sm:gap-5 lg:grid-cols-4"
-          : "mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 2xl:grid-cols-4"
+          ? "mt-4 grid grid-cols-2 gap-2 max-sm:[&>*:nth-child(n+7)]:hidden sm:grid-cols-3 sm:gap-3 lg:grid-cols-4"
+          : "mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4"
       }
     >
       {items.map((item, index) => (

@@ -281,7 +281,7 @@ export function Header() {
         )}
       >
         {/* main bar */}
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-8">
           {/* Phones: the mark at the inline start (as in the Cabin Studio
               bar), the search box filling the middle, then the actions and
               the menu. Tablets and up show the full lockup. */}

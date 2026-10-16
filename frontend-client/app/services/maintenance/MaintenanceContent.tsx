@@ -40,8 +40,8 @@ export function MaintenanceContent() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-ink/40 to-ink"
           aria-hidden
         />
-        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
+        <div className="container relative z-10 mx-auto px-3 sm:px-5 lg:px-8">
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <div className="flex justify-center">
               <Badge variant="electric" className="bg-electric/15">
                 <Wrench className="size-3.5" />
@@ -61,7 +61,7 @@ export function MaintenanceContent() {
         </div>
       </section>
 
-      <div className="container relative z-10 mx-auto -mt-10 space-y-16 px-4 sm:px-6 lg:px-8">
+      <div className="container relative z-10 mx-auto -mt-10 space-y-16 px-3 sm:px-5 lg:px-8">
         {/* ── SERVICE TYPES ──────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -78,10 +78,10 @@ export function MaintenanceContent() {
 
         {/* ── GUIDES CTA ─────────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-primary/5 via-card to-card p-8 md:p-10">
+          <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-primary/5 via-card to-card p-5 md:p-7">
             <div className="relative z-10 flex flex-col items-center gap-5 text-center md:flex-row md:items-center md:justify-between md:text-start">
               <div>
-                <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <span className="inline-flex items-center gap-2 rounded-md bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                   <BookOpen className="size-3.5" />
                   {L("دليل الصيانة", "Maintenance guides")}
                 </span>
@@ -108,9 +108,9 @@ export function MaintenanceContent() {
 
         {/* ── FOR MAINTENANCE COMPANIES ──────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <div className="flex flex-col items-start gap-5 rounded-xl bg-scrim p-6 text-scrim-foreground md:flex-row md:items-center md:justify-between md:p-8">
+          <div className="flex flex-col items-start gap-5 rounded-xl bg-scrim p-4 text-scrim-foreground md:flex-row md:items-center md:justify-between md:p-6">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-electric/15 px-3 py-1 text-xs font-semibold text-scrim-foreground">
+              <span className="inline-flex items-center gap-2 rounded-md bg-electric/15 px-3 py-1 text-xs font-semibold text-scrim-foreground">
                 <LayoutDashboard className="size-3.5" />
                 Montra ERP
               </span>

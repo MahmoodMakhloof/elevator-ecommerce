@@ -101,8 +101,8 @@ export default function NewTicketPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-8">
+      <div className="container mx-auto max-w-2xl px-3 sm:px-5 lg:px-8 py-8 lg:py-16">
+        <div className="space-y-5">
           {/* Header */}
           <div className="space-y-5">
             <Button
@@ -140,7 +140,7 @@ export default function NewTicketPage() {
               <CardTitle>{L("تفاصيل التذكرة", "Ticket details")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="title" className="flex items-center gap-1.5">
                     <Type className="size-3.5 text-muted-foreground" />

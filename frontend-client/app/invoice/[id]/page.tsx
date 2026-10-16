@@ -128,8 +128,8 @@ export default function PublicInvoicePage() {
 
   if (loading) {
     return (
-      <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div className="mx-auto max-w-4xl space-y-6">
+      <div className="container px-3 py-8 sm:px-5 lg:px-8 lg:py-10">
+        <div className="mx-auto max-w-4xl space-y-4">
           <Skeleton className="h-4 w-32" />
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
             <div className="space-y-3">
@@ -149,7 +149,7 @@ export default function PublicInvoicePage() {
 
   if (error) {
     return (
-      <div className="container px-4 py-16 sm:px-6 lg:px-8">
+      <div className="container px-3 py-7 sm:px-5 lg:px-8">
         <div className="mx-auto max-w-md">
           <ErrorState
             title={isAr ? "تعذّر تحميل الفاتورة" : "Couldn't load invoice"}
@@ -177,7 +177,7 @@ export default function PublicInvoicePage() {
   const backHref = invoice?.orderId ? `/orders/${invoice.orderId}` : "/orders";
 
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="container px-3 py-8 sm:px-5 lg:px-8 lg:py-10">
       <div className="mx-auto max-w-4xl">
         {/* Header — hidden when printing; the document carries its own letterhead */}
         <div className="print:hidden">

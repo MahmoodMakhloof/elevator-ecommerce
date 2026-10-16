@@ -135,7 +135,7 @@ export function ProjectForm({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Stepper */}
       <div className="rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex items-center gap-2 sm:gap-3">
@@ -190,7 +190,7 @@ export function ProjectForm({
       {/* Step 1 — Project basics */}
       {step === 1 && (
         <Card>
-          <CardContent className="space-y-5 p-6">
+          <CardContent className="space-y-5 p-4">
             <div className="flex items-center gap-3 border-b border-border pb-4">
               <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
                 <Building2 className="size-5" />
@@ -281,7 +281,7 @@ export function ProjectForm({
       {/* Step 2 — Specifications */}
       {step === 2 && (
         <Card>
-          <CardContent className="space-y-5 p-6">
+          <CardContent className="space-y-5 p-4">
             <div className="flex items-center gap-3 border-b border-border pb-4">
               <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
                 <SlidersHorizontal className="size-5" />
@@ -554,7 +554,7 @@ export function ProjectForm({
       {/* Step 3 — Review */}
       {step === 3 && (
         <Card>
-          <CardContent className="space-y-5 p-6">
+          <CardContent className="space-y-5 p-4">
             <div className="flex items-center gap-3 border-b border-border pb-4">
               <div className="flex size-10 items-center justify-center rounded-lg bg-accent text-primary">
                 <ClipboardCheck className="size-5" />

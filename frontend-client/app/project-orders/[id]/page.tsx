@@ -170,8 +170,8 @@ export default function ProjectOrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="space-y-6">
+      <div className="container mx-auto max-w-7xl px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Skeleton className="h-10 w-32 rounded-md" />
             <Skeleton className="h-10 w-28 rounded-md" />
@@ -203,7 +203,7 @@ export default function ProjectOrderDetailsPage() {
     : [];
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+    <div className="container mx-auto max-w-7xl px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
       {/* Hidden Print Template */}
       <div id="print-order-content" className="hidden">
         <PrintProjectTemplate project={order.project || {}} order={order} />
@@ -249,11 +249,11 @@ export default function ProjectOrderDetailsPage() {
         }
       />
 
-      <div className="space-y-10">
+      <div className="space-y-4">
         {/* Project context */}
         {order.project && (
           <Card className="bg-accent/30">
-            <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:justify-between">
+            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
                 <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                   <FileText className="size-5" />
@@ -300,8 +300,8 @@ export default function ProjectOrderDetailsPage() {
             </div>
 
             <Card>
-              <CardContent className="space-y-6 p-6 sm:p-8">
-                <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-surface p-6">
+              <CardContent className="space-y-4 p-4 sm:p-5">
+                <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-surface p-4">
                   <div>
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">
                       {t.projectDetails.projectOrder?.totalAmount || "Total Amount"}
@@ -375,7 +375,7 @@ export default function ProjectOrderDetailsPage() {
               {t.projectDetails.specification || "Specification"}
             </h2>
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4">
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
                   {specRows.map((row) => (
                     <div key={row.label} className="space-y-1">

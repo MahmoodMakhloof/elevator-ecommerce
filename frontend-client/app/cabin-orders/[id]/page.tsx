@@ -70,7 +70,7 @@ export default function CabinOrderPage() {
     : null;
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+    <div className="container mx-auto max-w-4xl px-3 sm:px-5 lg:px-8 py-7 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
           <Boxes className="size-6 text-primary" />
@@ -91,7 +91,7 @@ export default function CabinOrderPage() {
       {!order && !error && <Skeleton className="h-80 w-full rounded-xl" />}
 
       {order && summary && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Card>
             <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
               <div>

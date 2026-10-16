@@ -33,8 +33,8 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
   if (numbers.length === 0 && !showBrands) return null;
 
   return (
-    <section aria-labelledby="brands-title" className="border-y border-border bg-surface py-9 md:py-20">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section aria-labelledby="brands-title" className="border-y border-border bg-surface py-9 md:py-14">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <h2 id="brands-title" className="sr-only">
           {L("أرقامنا وماركاتنا", "Our numbers and brands")}
         </h2>
@@ -57,7 +57,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
         )}
 
         {showBrands && (
-          <div className={numbers.length > 0 ? "mt-10 md:mt-14" : ""}>
+          <div className={numbers.length > 0 ? "mt-6 md:mt-14" : ""}>
             <p className="mb-4 text-center text-sm font-semibold text-muted-foreground">
               {L("ماركات بنورّدها", "Brands we supply")}
             </p>
@@ -66,7 +66,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
                 <li key={brand.id}>
                   <Link
                     href={brandPath(brand)}
-                    className="flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-electric/60 hover:text-electric"
+                    className="flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-electric/60 hover:text-electric"
                   >
                     {brand.logo ? (
                       <Image

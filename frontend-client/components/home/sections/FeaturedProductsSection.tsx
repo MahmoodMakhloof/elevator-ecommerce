@@ -18,8 +18,8 @@ export function FeaturedProductsSection({ featuredItems }: { featuredItems: Item
   if (featuredItems.length === 0) return null;
 
   return (
-    <section className="border-y border-border bg-surface py-9 md:py-20">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="border-y border-border bg-surface py-9 md:py-14">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <SectionHeader
           align="center"
           eyebrow={t.home.featured.badge}

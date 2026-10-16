@@ -76,7 +76,7 @@ function Chip({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-border-strong hover:bg-muted'} disabled:pointer-events-none disabled:opacity-45`}
+      className={`inline-flex shrink-0 items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-border-strong hover:bg-muted'} disabled:pointer-events-none disabled:opacity-45`}
     >
       {children}
     </button>
@@ -228,7 +228,7 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
       </div>
 
       {filtered.length === 0 && (
-        <div className="rounded-xl border border-dashed border-border-strong p-10 text-center">
+        <div className="rounded-xl border border-dashed border-border-strong p-7 text-center">
           <h3 className="font-bold">لم نجد دليلاً بهذا الوصف</h3>
           <p className="mt-2 text-muted-foreground">
             جرّب اسم القطعة أو كلمة أقصر، أو اعرض المكتبة كاملة.
@@ -243,7 +243,7 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
         </div>
       )}
 
-      <div className="space-y-8">
+      <div className="space-y-5">
         {GROUPS.map((group) => {
           const list = filtered.filter((g) => g.category === group.cat)
           if (!list.length) return null

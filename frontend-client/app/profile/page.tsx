@@ -121,11 +121,11 @@ export default function ProfilePage() {
 
   return (
     <PageContainer>
-      <div className="space-y-8">
+      <div className="space-y-5">
         {/* Identity header — avatar, name, contact + account meta */}
         <Card className="overflow-hidden">
           <div className="h-24 bg-engineered-grid bg-accent" />
-          <CardContent className="p-6">
+          <CardContent className="p-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
               <div className="-mt-16 flex size-24 shrink-0 items-center justify-center rounded-full border-4 border-card bg-primary text-3xl font-semibold text-primary-foreground shadow-md">
                 {initials || <UserIcon className="size-9" />}
@@ -289,7 +289,7 @@ function WalletSummaryCard() {
           : "border-primary/30 bg-primary/5"
       )}
     >
-      <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+      <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div
             className={cn(
@@ -332,7 +332,7 @@ function WalletSummaryCard() {
 
 function ProfileSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Skeleton className="h-48 rounded-md" />
       <Skeleton className="h-32 rounded-md" />
       <Skeleton className="h-24 rounded-md" />

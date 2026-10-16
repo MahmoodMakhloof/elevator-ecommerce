@@ -20,7 +20,7 @@ function Tabs({ children, defaultValue }: { children: React.ReactNode; defaultVa
 }
 
 function TabsList({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("inline-flex h-12 items-center justify-center rounded-full border border-border bg-muted p-1", className)}>{children}</div>;
+  return <div className={cn("inline-flex h-12 items-center justify-center rounded-md border border-border bg-muted p-1", className)}>{children}</div>;
 }
 
 function TabsTrigger({ value, children, className }: { value: string; children: React.ReactNode; className?: string }) {
@@ -47,7 +47,7 @@ function TabsContent({ value, children, className }: { value: string; children: 
   const ctx = React.useContext(TabsContext);
   if (!ctx) return null;
   if (ctx.value !== value) return null;
-  return <div className={cn("mt-4 rounded-md border border-border bg-card p-6", className)}>{children}</div>;
+  return <div className={cn("mt-4 rounded-md border border-border bg-card p-4", className)}>{children}</div>;
 }
 
 export { Tabs, TabsList, TabsTrigger, TabsContent };

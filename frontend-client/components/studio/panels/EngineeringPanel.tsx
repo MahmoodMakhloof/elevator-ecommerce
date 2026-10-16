@@ -115,7 +115,7 @@ export function EngineeringPill() {
         <button
           type="button"
           className={cn(
-            "flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex w-full items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             ok
               ? "border-success/30 bg-success-soft text-success hover:border-success/50"
               : worst === "error"

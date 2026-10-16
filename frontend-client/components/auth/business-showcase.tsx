@@ -195,7 +195,7 @@ export function BusinessShowcase() {
   ];
 
   return (
-    <div className="relative hidden overflow-hidden border-e border-border bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-center lg:gap-8 lg:px-12 lg:py-10 xl:px-14">
+    <div className="relative hidden overflow-hidden border-e border-border bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-center lg:gap-5 lg:px-12 lg:py-10 xl:px-14">
       <div className="bg-engineered-grid pointer-events-none absolute inset-0" />
       <div
         className="pointer-events-none absolute -top-32 size-[30rem] rounded-full bg-electric/15 blur-3xl ltr:-right-32 rtl:-left-32"
@@ -221,7 +221,7 @@ export function BusinessShowcase() {
       </div>
 
       {/* Blueprint + the component the marker is on */}
-      <div className="relative mx-auto grid w-full max-w-[36rem] grid-cols-[minmax(0,200px)_1fr] items-center gap-8">
+      <div className="relative mx-auto grid w-full max-w-[36rem] grid-cols-[minmax(0,200px)_1fr] items-center gap-5">
         <div className="h-[290px] xl:h-[330px]">
           <HoistwayBlueprint
             parts={parts}
@@ -290,8 +290,8 @@ export function BusinessSummaryMobile() {
   const parts = useParts();
 
   return (
-    <section className="mt-10 lg:hidden">
-      <div className="rounded-lg border border-border bg-ink p-6 text-ink-foreground">
+    <section className="mt-6 lg:hidden">
+      <div className="rounded-lg border border-border bg-ink p-4 text-ink-foreground">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-electric">
           {L("توريد قطع غيار المصاعد", "Elevator parts supply")}
         </p>

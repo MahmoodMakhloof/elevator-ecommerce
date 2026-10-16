@@ -174,7 +174,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
       )}
 
       {(body.length > 0 || faq.length > 0) && (
-        <article className="mx-auto mt-16 max-w-3xl space-y-10 border-t pt-12 leading-relaxed">
+        <article className="mx-auto mt-16 max-w-3xl space-y-4 border-t pt-12 leading-relaxed">
           {body.length > 0 && (
             <section className="space-y-4">
               <h2 className="text-xl font-bold md:text-2xl">كيف تختار من منتجات {arabicName(brand)}</h2>

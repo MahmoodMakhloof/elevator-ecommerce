@@ -70,8 +70,8 @@ export function InstallationContent({
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-ink/40 to-ink"
           aria-hidden
         />
-        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
+        <div className="container relative z-10 mx-auto px-3 sm:px-5 lg:px-8">
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <div className="flex justify-center">
               <Badge variant="electric" className="bg-electric/15">
                 <Building2 className="size-3.5" />
@@ -99,9 +99,9 @@ export function InstallationContent({
         </div>
       </section>
 
-      <div className="container relative z-10 mx-auto -mt-10 space-y-16 px-4 sm:px-6 lg:px-8">
+      <div className="container relative z-10 mx-auto -mt-10 space-y-16 px-3 sm:px-5 lg:px-8">
         {/* ── STEPS ──────────────────────────────────────── */}
-        <section className="mx-auto max-w-6xl rounded-xl border border-border bg-card p-6 shadow-sm md:p-8">
+        <section className="mx-auto max-w-6xl rounded-xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-6 text-center">
             <h2 className="text-xl font-bold md:text-2xl">{L("رحلة التركيب", "The installation journey")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -112,9 +112,9 @@ export function InstallationContent({
         </section>
 
         {/* ── INCLUDES + FEE ─────────────────────────────── */}
-        <section className="mx-auto grid grid-cols-1 max-w-6xl gap-6 lg:grid-cols-5">
+        <section className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-3">
-            <CardContent className="p-6 md:p-8">
+            <CardContent className="p-4 md:p-6">
               <h2 className="text-lg font-bold text-foreground">{L("المعاينة بتشمل", "The survey covers")}</h2>
               <ul className="mt-4 space-y-3">
                 {includes.map((item) => (
@@ -128,7 +128,7 @@ export function InstallationContent({
           </Card>
 
           <Card className="flex flex-col justify-between lg:col-span-2">
-            <CardContent className="flex flex-1 flex-col p-6 md:p-8">
+            <CardContent className="flex flex-1 flex-col p-4 md:p-6">
               <h2 className="text-lg font-bold text-foreground">{L("رسوم المعاينة", "Survey fee")}</h2>
               <p className="mt-3 text-3xl font-bold text-electric">
                 {minFee != null

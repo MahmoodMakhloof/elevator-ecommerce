@@ -28,7 +28,7 @@ const PAGE = 24;
 
 const chip = (active: boolean) =>
   cn(
-    "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+    "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
     active
       ? "border-primary bg-primary text-primary-foreground"
       : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground",

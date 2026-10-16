@@ -27,7 +27,7 @@ function Loading3D() {
   const t = useStudioText();
   return (
     <div className="flex h-full items-center justify-center" aria-busy="true">
-      <span className="flex items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs font-medium text-muted-foreground">
+      <span className="flex items-center gap-2 rounded-md border border-border bg-card/80 px-3 py-1.5 text-xs font-medium text-muted-foreground">
         <span className="size-2 animate-pulse rounded-full bg-electric" aria-hidden />
         {t("canvas.loading3d")}
       </span>
@@ -294,7 +294,7 @@ export function StudioCanvas({
 
       {/* The 3D view shows its own placement hint; the plan needs one too. */}
       {placing && active === "plan" && (
-        <p className="pointer-events-none absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground/85 px-3 py-1 text-center text-xs font-medium text-background">
+        <p className="pointer-events-none absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-md bg-foreground/85 px-3 py-1 text-center text-xs font-medium text-background">
           {t("doors.placing")}
         </p>
       )}

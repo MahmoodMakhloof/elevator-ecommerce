@@ -228,8 +228,8 @@ export function JoinContent() {
       {/* HERO */}
       <section className="relative overflow-hidden bg-ink pb-16 pt-16 text-ink-foreground md:pb-24 md:pt-24">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
+        <div className="container relative z-10 mx-auto px-3 md:px-6">
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <Badge variant="electric" className="bg-electric/15">
               <BadgeCheck className="size-3.5" />
               {L("للموردين ومصانع الكبائن", "For parts suppliers & cabin factories")}
@@ -274,7 +274,7 @@ export function JoinContent() {
         </div>
       </section>
 
-      <div className="container mx-auto mt-14 space-y-20 px-4 md:mt-16 md:px-6">
+      <div className="container mx-auto mt-14 space-y-20 px-3 md:mt-16 md:px-6">
         {/* WHY */}
         <section aria-labelledby="why-title">
           <motion.div {...fadeUp} className="mb-8 flex flex-col items-center gap-5">

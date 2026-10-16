@@ -15,7 +15,7 @@ export function MontraReviewsSection({ summary }: { summary?: ReviewSummary | nu
 
   return (
     <section className="border-t border-border" aria-label={isAr ? "تقييمات عملاء مونترا" : "Montra customer reviews"}>
-      <div className="container mx-auto px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <div className="container mx-auto px-3 py-8 sm:px-5 md:py-11 lg:px-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <SectionHeader
             eyebrow={isAr ? "آراء حقيقية" : "Real feedback"}

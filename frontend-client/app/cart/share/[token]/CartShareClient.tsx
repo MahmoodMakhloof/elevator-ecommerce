@@ -72,7 +72,7 @@ export default function CartShareClient({ token }: { token: string }) {
 
   return (
     <PageContainer>
-      <div className="mx-auto max-w-3xl space-y-6" dir="rtl">
+      <div className="mx-auto max-w-3xl space-y-4" dir="rtl">
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">سلتك الجاهزة</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -90,7 +90,7 @@ export default function CartShareClient({ token }: { token: string }) {
 
         {(state.kind === "expired" || state.kind === "missing" || state.kind === "error") && (
           <Card>
-            <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+            <CardContent className="flex flex-col items-center gap-3 p-5 text-center">
               {state.kind === "error" ? (
                 <AlertTriangle className="size-10 text-muted-foreground" />
               ) : (
@@ -145,7 +145,7 @@ function ShareBody({
 
       {share.items.length === 0 ? (
         <Card>
-          <CardContent className="p-8 text-center text-sm text-muted-foreground">
+          <CardContent className="p-5 text-center text-sm text-muted-foreground">
             ولا قطعة في الرابط ده متاحة دلوقتي. ابعتلنا على واتساب نشوفلك بديل.
           </CardContent>
         </Card>
@@ -190,7 +190,7 @@ function ShareBody({
 
       {share.items.length > 0 && (
         <Card>
-          <CardContent className="space-y-4 p-6">
+          <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between text-lg font-bold">
               <span>الإجمالي</span>
               <span className="tabular-nums" dir="ltr">

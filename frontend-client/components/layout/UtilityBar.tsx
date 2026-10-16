@@ -58,7 +58,7 @@ export function UtilityBar({ className }: UtilityBarProps) {
 
   return (
     <div className={cn("border-b border-border bg-surface text-muted-foreground", className)}>
-      <div className="container mx-auto flex h-9 items-center gap-2 px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto flex h-9 items-center gap-2 px-3 sm:px-5 lg:px-8">
         {phone ? (
           <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={link}>
             <Phone className="h-3.5 w-3.5" />

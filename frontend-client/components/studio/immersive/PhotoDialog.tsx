@@ -46,7 +46,7 @@ function Choice<T extends string>({
               aria-checked={on}
               onClick={() => onChange(option)}
               className={cn(
-                "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                "h-8 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                 on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted",
               )}
             >

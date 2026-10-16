@@ -68,7 +68,7 @@ export function TrackSwitch({
             aria-pressed={active}
             onClick={() => onChange(kind)}
             className={cn(
-              "inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : tone === "ink"

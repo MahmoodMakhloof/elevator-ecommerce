@@ -180,7 +180,7 @@ export function CategoriesClient({
                         <Link
                           key={child.id}
                           href={categoryPath(child)}
-                          className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                          className="rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                         >
                           {name(child)}
                         </Link>

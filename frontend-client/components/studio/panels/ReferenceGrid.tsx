@@ -161,7 +161,7 @@ function StyleChips({
             tabIndex={rovingTabIndex(i, current)}
             onClick={() => onChange(chip.code)}
             className={cn(
-              "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted",
             )}
           >

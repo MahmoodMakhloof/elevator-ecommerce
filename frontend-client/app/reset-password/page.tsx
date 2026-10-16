@@ -74,7 +74,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="container flex min-h-[calc(100vh-7rem)] items-center justify-center px-4 py-10">
+    <div className="container flex min-h-[calc(100vh-7rem)] items-center justify-center px-3 py-7">
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-7 shadow-sm sm:p-9">
         <div className="mb-6">
           <Button variant="ghost" size="sm" asChild className="-ms-2">

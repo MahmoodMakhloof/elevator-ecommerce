@@ -59,7 +59,7 @@ export default async function BlogHubPage({
   };
 
   return (
-    <main dir={dir} className="mx-auto max-w-6xl px-4 py-10">
+    <main dir={dir} className="mx-auto max-w-6xl px-4 py-7">
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">{t.hubTitle}</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">{t.hubSubtitle}</p>
@@ -70,7 +70,7 @@ export default async function BlogHubPage({
         <nav className="mb-8 flex flex-wrap gap-2">
           <Link
             href="/blog"
-            className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${
+            className={`rounded-md border px-4 py-1.5 text-sm transition-colors ${
               !categorySlug
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border text-muted-foreground hover:border-primary hover:text-primary"
@@ -82,7 +82,7 @@ export default async function BlogHubPage({
             <Link
               key={c.id}
               href={`/blog?categorySlug=${encodeURIComponent(c.slug)}`}
-              className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${
+              className={`rounded-md border px-4 py-1.5 text-sm transition-colors ${
                 categorySlug === c.slug
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border text-muted-foreground hover:border-primary hover:text-primary"
@@ -112,7 +112,7 @@ export default async function BlogHubPage({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {gridPosts.map((post) => (
               <BlogCard key={post.id} post={post} locale={locale} />
             ))}
@@ -120,7 +120,7 @@ export default async function BlogHubPage({
 
           {/* Pagination */}
           {list.pages > 1 && (
-            <div className="mt-10 flex items-center justify-center gap-4">
+            <div className="mt-6 flex items-center justify-center gap-4">
               {page > 1 ? (
                 <Link href={pageHref(page - 1)} className="rounded-lg border border-border px-4 py-2 text-sm hover:border-primary">
                   {t.previous}

@@ -260,7 +260,7 @@ export default function OrdersPage() {
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                      "inline-flex items-center gap-2 rounded-md border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                       isActive
                         ? "border-primary bg-primary text-primary-foreground shadow-sm"
                         : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
@@ -275,7 +275,7 @@ export default function OrdersPage() {
                     </span>
                     <span
                       className={cn(
-                        "rounded-full px-1.5 text-xs tabular-nums",
+                        "rounded-md px-1.5 text-xs tabular-nums",
                         isActive
                           ? "bg-primary-foreground/20 text-primary-foreground"
                           : "bg-muted text-muted-foreground"
@@ -415,7 +415,7 @@ export default function OrdersPage() {
 
 function OrdersSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div className="space-y-3 border-b border-border pb-6">
         <Skeleton className="h-5 w-24 rounded-full" />
         <Skeleton className="h-9 w-56" />

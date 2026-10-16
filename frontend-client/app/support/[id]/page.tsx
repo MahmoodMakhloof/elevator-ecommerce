@@ -74,8 +74,8 @@ export default function TicketDetailPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-6">
+      <div className="container mx-auto max-w-3xl px-3 sm:px-5 lg:px-8 py-8 lg:py-16">
+        <div className="space-y-4">
           <Skeleton className="h-9 w-40 rounded-md" />
           <Skeleton className="h-20 rounded-md" />
           <Skeleton className="h-32 rounded-md" />
@@ -88,7 +88,7 @@ export default function TicketDetailPage() {
 
   if (!ticket) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-16">
+      <div className="container mx-auto max-w-3xl px-3 sm:px-5 lg:px-8 py-7">
         <EmptyState
           icon={<LifeBuoy />}
           title={L("التذكرة غير موجودة", "Ticket not found")}
@@ -135,8 +135,8 @@ export default function TicketDetailPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-6">
+      <div className="container mx-auto max-w-3xl px-3 sm:px-5 lg:px-8 py-8 lg:py-16">
+        <div className="space-y-4">
           {/* Back */}
           <Button
             variant="ghost"
@@ -152,7 +152,7 @@ export default function TicketDetailPage() {
 
           {/* Conversation header card */}
           <Card>
-            <CardContent className="p-5 sm:p-6">
+            <CardContent className="p-5 sm:p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1.5">
                   <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">

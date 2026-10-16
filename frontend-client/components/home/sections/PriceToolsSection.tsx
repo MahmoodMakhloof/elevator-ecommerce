@@ -50,9 +50,9 @@ export function PriceToolsSection() {
 
   return (
     <section
-      className="border-y border-border bg-surface py-9 md:py-20"
+      className="border-y border-border bg-surface py-9 md:py-14"
     >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <SectionHeader
           align="center"
           eyebrow={L("الأسعار", "Prices")}
@@ -62,14 +62,14 @@ export function PriceToolsSection() {
             "تقدير فوري دلوقتي، أو عرض سعر دقيق من مونترا لمشروعك كله.",
             "An instant estimate now, or one exact quote from Montra for your whole project.",
           )}
-          className="mx-auto mb-5 max-w-2xl md:mb-10"
+          className="mx-auto mb-5 max-w-2xl md:mb-7"
         />
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6">
           {tools.map((tool) => {
             const Art = tool.art;
             return (
-              <Card key={tool.href} className="flex flex-col gap-3 p-4 sm:gap-4 sm:p-8">
+              <Card key={tool.href} className="flex flex-col gap-3 p-4 sm:gap-4 sm:p-5">
                 <div className="flex items-center gap-3 sm:items-start sm:gap-4">
                   <Art className="h-14 w-auto shrink-0 text-foreground sm:h-24" />
                   <div className="min-w-0">

@@ -270,7 +270,7 @@ function ItemsContent({
 
   /* ---------- Filter rail (shared between desktop sidebar + mobile sheet) ---------- */
   const FilterRail = (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Categories */}
       <div className="space-y-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
@@ -432,7 +432,7 @@ function ItemsContent({
                   type="button"
                   onClick={() => setSelectedBrand(active ? "" : brand)}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    "rounded-md border px-3 py-1 text-xs font-medium transition-colors",
                     active
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border bg-surface text-muted-foreground hover:border-border-strong hover:text-foreground"
@@ -463,7 +463,7 @@ function ItemsContent({
   );
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="space-y-3 md:space-y-4">
       {/* Header */}
       <div className="flex flex-col gap-1">
         {/* On a category page the page itself owns the <h1> and already names
@@ -606,7 +606,7 @@ function ItemsContent({
             <button
               type="button"
               onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
-              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+              className="group inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <Search className="h-3 w-3" />
               <span>
@@ -621,7 +621,7 @@ function ItemsContent({
             <button
               type="button"
               onClick={() => setFilters((prev) => ({ ...prev, categoryId: "" }))}
-              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+              className="group inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <span>
                 {locale === "ar"
@@ -636,7 +636,7 @@ function ItemsContent({
             <button
               type="button"
               onClick={() => setSelectedBrand("")}
-              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+              className="group inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <span>{selectedBrand}</span>
               <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
@@ -647,7 +647,7 @@ function ItemsContent({
             <button
               type="button"
               onClick={() => setInStockOnly(false)}
-              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+              className="group inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <span>{locale === "ar" ? "المتوفر فقط" : "In stock only"}</span>
               <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
@@ -658,7 +658,7 @@ function ItemsContent({
             <button
               type="button"
               onClick={() => setPriceRange(null)}
-              className="group inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+              className="group inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <span className="tabular-nums">
                 {formatCurrency(activePrice[0], locale)} – {formatCurrency(activePrice[1], locale)}
@@ -687,7 +687,7 @@ function ItemsContent({
       )}
 
       {/* Body: rail + results */}
-      <div className="flex flex-col gap-8 lg:flex-row">
+      <div className="flex flex-col gap-5 lg:flex-row">
         {/* Desktop filter rail */}
         <aside className="hidden w-64 shrink-0 lg:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-sm">
@@ -698,7 +698,7 @@ function ItemsContent({
         {/* Results */}
         <div className="min-w-0 flex-1">
           {loading ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 9 }).map((_, idx) => (
                 <div
                   key={idx}
@@ -736,7 +736,7 @@ function ItemsContent({
           {/* Load more — reveals the rest of the catalogue/category beyond the
               first page. Hidden once every item for the current view is loaded. */}
           {!loading && !error && items.length < total && (
-            <div className="mt-10 flex flex-col items-center gap-3">
+            <div className="mt-6 flex flex-col items-center gap-3">
               <p className="text-xs text-muted-foreground tabular-nums">
                 {locale === "ar"
                   ? `عرض ${items.length.toLocaleString("ar-EG")} من ${total.toLocaleString("ar-EG")}`
@@ -866,12 +866,12 @@ export function CatalogBrowser({
     <>
       <Suspense
         fallback={
-          <div className="space-y-6">
+          <div className="space-y-4">
             <Skeleton className="h-10 w-48" />
             <Skeleton className="h-16 w-full rounded-lg" />
-            <div className="flex flex-col gap-8 lg:flex-row">
+            <div className="flex flex-col gap-5 lg:flex-row">
               <Skeleton className="hidden h-96 w-64 shrink-0 rounded-lg lg:block" />
-              <div className="grid grid-cols-1 flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              <div className="grid grid-cols-1 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Skeleton key={i} className="h-80 rounded-lg" />
                 ))}

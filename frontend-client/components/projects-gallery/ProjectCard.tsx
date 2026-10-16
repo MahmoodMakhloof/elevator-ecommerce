@@ -42,7 +42,7 @@ export function ProjectCard({
           aria-hidden
           className="absolute inset-x-0 bottom-0 h-1 scale-x-0 ltr:origin-left rtl:origin-right bg-electric transition-transform duration-500 group-hover:scale-x-100"
         />
-        <div className="absolute inset-x-0 bottom-0 p-5 text-scrim-foreground sm:p-6">
+        <div className="absolute inset-x-0 bottom-0 p-5 text-scrim-foreground sm:p-4">
           <Heading className="text-lg font-bold leading-snug sm:text-xl">{title}</Heading>
           <p className="mt-1.5 flex items-center gap-1.5 text-sm text-scrim-foreground/80">
             <MapPin className="size-4 shrink-0 text-electric" aria-hidden />
@@ -50,7 +50,7 @@ export function ProjectCard({
               {project.governorate} · {project.buildingType}
             </span>
           </p>
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-scrim-foreground/20 bg-scrim/50 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+          <p className="mt-3 inline-flex items-center gap-2 rounded-md border border-scrim-foreground/20 bg-scrim/50 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
             <Layers className="size-3.5 text-electric" aria-hidden />
             {project.elevatorsCount ? `${project.elevatorsCount} ${project.elevatorsCount === 1 ? "مصعد" : "مصاعد"} – ` : ""}
             {project.floors} دور

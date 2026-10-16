@@ -182,10 +182,10 @@ export function ElevatorCalculator({
   return (
     <section
       aria-label={isMaintenance ? "حاسبة تكلفة الصيانة الشهرية" : "حاسبة سعر الأسانسير"}
-      className="grid grid-cols-1 gap-6 rounded-xl border bg-card p-4 shadow-sm sm:p-6 lg:grid-cols-5 lg:p-8"
+      className="grid grid-cols-1 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-4 lg:grid-cols-5 lg:p-8"
     >
       {/* ── Questions ─────────────────────────────── */}
-      <div className="space-y-6 lg:col-span-3">
+      <div className="space-y-4 lg:col-span-3">
         <Question n={1} title="نوع المبنى">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {BUILDING_TYPES.map((b) => (

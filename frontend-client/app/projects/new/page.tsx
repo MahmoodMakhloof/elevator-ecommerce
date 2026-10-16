@@ -20,8 +20,8 @@ export default function NewProjectPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-        <div className="space-y-8">
+      <div className="container mx-auto max-w-5xl px-3 sm:px-5 lg:px-8 py-8 lg:py-16">
+        <div className="space-y-5">
           {/* Header */}
           <PageHeader
             className="mb-0"
@@ -70,7 +70,7 @@ export default function NewProjectPage() {
 
           {/* Help */}
           <Card className="border-dashed">
-            <CardContent className="flex items-start gap-4 p-6">
+            <CardContent className="flex items-start gap-4 p-4">
               <div className="shrink-0 rounded-lg bg-accent p-2.5">
                 <LifeBuoy className="size-5 text-primary" />
               </div>

@@ -21,7 +21,7 @@ const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
       <div
         ref={ref}
         className={cn(
-          "flex flex-col items-center justify-center gap-4 rounded-md border border-dashed border-border bg-card px-6 py-14 text-center",
+          "flex flex-col items-center justify-center gap-4 rounded-md border border-dashed border-border bg-card px-6 py-9 text-center",
           className
         )}
         {...props}

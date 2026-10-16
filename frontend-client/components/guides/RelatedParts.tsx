@@ -37,7 +37,7 @@ export async function RelatedParts({ keywords }: { keywords: string[] }) {
   return (
     <section
       dir="rtl"
-      className="mt-10 rounded-xl border border-border bg-muted/30 p-5"
+      className="mt-6 rounded-xl border border-border bg-muted/30 p-5"
     >
       <h2 className="mb-4 text-xl font-bold">قطع مرتبطة بموضوع الدليل</h2>
       <p className="mb-4 text-sm leading-7 text-muted-foreground">

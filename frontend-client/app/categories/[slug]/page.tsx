@@ -151,7 +151,7 @@ export default async function CategoryPage({
           the snapshot above the products. */}
       <div className="flex flex-col">
         {items.length > 0 && (
-          <div className="order-2 mt-10 md:order-1 md:mb-10 md:mt-0">
+          <div className="order-2 mt-6 md:order-1 md:mb-7 md:mt-0">
             <CategoryMarketSnapshot items={items} total={total} name={name} />
           </div>
         )}

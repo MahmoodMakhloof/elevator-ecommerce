@@ -60,8 +60,8 @@ export function ServicesContent() {
           className="pointer-events-none absolute -top-32 left-1/2 size-[34rem] -translate-x-1/2 rounded-full bg-electric/15 blur-3xl"
           aria-hidden
         />
-        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
+        <div className="container relative z-10 mx-auto px-3 sm:px-5 lg:px-8">
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <div className="flex justify-center">
               <Badge variant="electric" className="bg-electric/15">
                 <Wrench className="size-3.5" />
@@ -84,7 +84,7 @@ export function ServicesContent() {
         </div>
       </section>
 
-      <div className="container relative z-10 mx-auto -mt-12 space-y-16 px-4 sm:px-6 lg:px-8">
+      <div className="container relative z-10 mx-auto -mt-12 space-y-16 px-3 sm:px-5 lg:px-8">
         {/* ── THREE PILLARS ──────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -92,7 +92,7 @@ export function ServicesContent() {
               const Icon = pillar.icon;
               return (
                 <Card key={pillar.href} className="flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md">
-                  <CardContent className="flex flex-1 flex-col p-6">
+                  <CardContent className="flex flex-1 flex-col p-4">
                     <span className="mb-4 flex size-11 items-center justify-center rounded-lg bg-electric/10 text-electric">
                       <Icon className="size-5" />
                     </span>
@@ -116,10 +116,10 @@ export function ServicesContent() {
 
         {/* ── DESIGN-CABIN CTA ──────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-primary/5 via-card to-card p-8 md:p-10">
+          <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-primary/5 via-card to-card p-5 md:p-7">
             <div className="relative z-10 flex flex-col items-center gap-5 text-center md:flex-row md:items-center md:justify-between md:text-start">
               <div>
-                <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <span className="inline-flex items-center gap-2 rounded-md bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                   <Boxes className="size-3.5" />
                   {L("صمّم كابينتك", "Design your cabin")}
                 </span>

@@ -64,7 +64,7 @@ export function NextSteps({ className }: { className?: string }) {
                 aria-current={here ? "step" : undefined}
                 aria-label={`${t(step.label)} — ${t(ok ? "next.done" : "next.todo")}`}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   here ? "border-primary bg-accent text-primary" : ok ? "border-success/30 bg-success-soft text-success" : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -80,7 +80,7 @@ export function NextSteps({ className }: { className?: string }) {
             onClick={() => worst !== "error" && router.push("/design-cabin/review")}
             aria-disabled={worst === "error" || undefined}
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               ready && worst !== "error" ? "bg-electric text-white" : "border border-dashed border-border-strong text-muted-foreground",
             )}
           >

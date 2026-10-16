@@ -62,7 +62,7 @@ export default async function CompletedProjectPage({ params }: { params: Promise
           { name: title, url },
         ]}
       />
-      <div className="container mx-auto max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
+      <div className="container mx-auto max-w-4xl px-3 pt-8 sm:px-5 lg:px-8">
         <Link
           href="/projects-gallery"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

@@ -22,8 +22,8 @@ export function HelpSection() {
 
   return (
     <section aria-labelledby="help-title" className="border-t border-border">
-      <div className="container mx-auto px-4 py-12 sm:px-6 md:py-16 lg:px-8">
-        <div className="relative overflow-hidden rounded-xl border border-border bg-ink px-5 py-10 text-center text-ink-foreground sm:px-8 md:px-12 md:py-12">
+      <div className="container mx-auto px-3 py-8 sm:px-5 md:py-11 lg:px-8">
+        <div className="relative overflow-hidden rounded-xl border border-border bg-ink px-5 py-7 text-center text-ink-foreground sm:px-8 md:px-12 md:py-12">
           <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-50" />
           <div className="pointer-events-none absolute -top-20 mx-auto h-64 w-64 rounded-full bg-electric/20 blur-3xl start-0 end-0" />
           <div className="relative z-10 mx-auto max-w-2xl">
