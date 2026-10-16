@@ -37,7 +37,7 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
 
   if (!quote) {
     return (
-      <Card className="p-6 sm:p-8">
+      <Card className="p-4 sm:p-5">
         <div className="flex items-start gap-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent">
             <Clock3 className="size-5 text-primary" />
@@ -55,8 +55,8 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
 
   if (quote.status === "ACCEPTED") {
     return (
-      <Card className="border-success/30 bg-success-soft/40 p-6 sm:p-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="border-success/30 bg-success-soft/40 p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-success-soft ring-1 ring-success/30">
               <CheckCircle2 className="size-6 text-success" />
@@ -82,7 +82,7 @@ export function QuoteCard({ quote, t, formatPrice, onAccept, onReject, orderHref
   }
 
   return (
-    <Card className="p-6 sm:p-8">
+    <Card className="p-4 sm:p-5">
       <Badge variant="electric">{t.offeredBadge}</Badge>
       <h3 className="mt-3 text-lg font-semibold tracking-tight">{t.offeredTitle}</h3>
 

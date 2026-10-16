@@ -36,7 +36,7 @@ export function ServiceTypeCard({ type, className }: { type: ServiceType; classN
 
   return (
     <Card className={cn("flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md", className)}>
-      <CardContent className="flex flex-1 flex-col p-6">
+      <CardContent className="flex flex-1 flex-col p-4">
         <span className="mb-4 flex size-11 items-center justify-center rounded-lg bg-electric/10 text-electric">
           <Icon className="size-5" />
         </span>

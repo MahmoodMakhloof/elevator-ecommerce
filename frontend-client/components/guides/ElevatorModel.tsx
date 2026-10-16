@@ -220,7 +220,7 @@ export default function ElevatorModel({
       <HoistwayDrawing
         active={zone}
         showCallouts={false}
-        className={`absolute inset-0 size-full p-6 transition-opacity ${ready ? 'opacity-0' : 'opacity-100'}`}
+        className={`absolute inset-0 size-full p-4 transition-opacity ${ready ? 'opacity-0' : 'opacity-100'}`}
       />
       <div
         ref={mount}

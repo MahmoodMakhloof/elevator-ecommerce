@@ -36,7 +36,7 @@ export default function MaterialLabClient() {
 
   if (!option || !look) {
     return (
-      <main className="container mx-auto max-w-3xl px-4 py-16 text-center text-sm text-muted-foreground">
+      <main className="container mx-auto max-w-3xl px-3 py-7 text-center text-sm text-muted-foreground">
         This link does not describe a material.
       </main>
     );
@@ -46,12 +46,12 @@ export default function MaterialLabClient() {
   const tile = look.tileMm ?? 1000;
 
   return (
-    <main className="container mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
+    <main className="container mx-auto max-w-5xl space-y-5 px-3 py-7 sm:px-5">
       <header className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Material lab</p>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{option.name}</h1>
       </header>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <figure className="space-y-2">
           <div className="aspect-square overflow-hidden rounded-lg border border-border" style={style} />
           <figcaption className="text-xs text-muted-foreground">Swatch</figcaption>

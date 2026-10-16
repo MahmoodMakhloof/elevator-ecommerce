@@ -130,7 +130,7 @@ export function CategoriesMenu() {
         {/* Nine parents and their children run past a laptop viewport: the
             grid scrolls, the footer strip stays put. */}
         <div className="max-h-[calc(100dvh-var(--header-h)-3.5rem)] overflow-y-auto">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-8">
           {status === "error" ? (
             <div className="flex items-center justify-between gap-4 py-6 text-sm">
               <p className="text-muted-foreground">
@@ -229,7 +229,7 @@ export function CategoriesMenu() {
         </div>
 
         <div className="border-t border-border bg-surface">
-          <div className="container mx-auto flex items-center justify-between gap-4 px-4 py-3 text-[13px] sm:px-6 lg:px-8">
+          <div className="container mx-auto flex items-center justify-between gap-4 px-3 py-3 text-[13px] sm:px-5 lg:px-8">
             <Link
               href="/categories"
               className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-electric"

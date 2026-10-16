@@ -107,7 +107,7 @@ export function ProductCard({
               e.preventDefault();
               handleFavorite();
             }}
-            className="absolute top-3 z-20 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/85 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-3"
+            className="absolute top-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/85 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-2"
             aria-label="Toggle favorite"
           >
             <Heart
@@ -123,7 +123,7 @@ export function ProductCard({
           {/* Brand */}
           {/* Only a linked manufacturer: unlinked brand text may be a source shop */}
           {item.brandRef && (
-            <div className="absolute top-3 z-10 start-3">
+            <div className="absolute top-2 z-10 start-2">
               <Badge variant="secondary" className="bg-card/85 text-foreground shadow-xs backdrop-blur-md">
                 {locale === "ar" ? item.brandRef.nameAr || item.brandRef.name : item.brandRef.name}
               </Badge>
@@ -152,9 +152,9 @@ export function ProductCard({
       </Link>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3 sm:p-5">
+      <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-2.5 sm:p-4">
         {item.category && (
-          <Badge variant="outline" className="w-fit text-xs font-medium text-muted-foreground">
+          <Badge variant="outline" className="w-fit px-2 py-0 text-[11px] font-medium text-muted-foreground">
             {categoryName}
           </Badge>
         )}
@@ -170,11 +170,11 @@ export function ProductCard({
         {/* Price + Add. A product with no supplier price has one clear action
             instead: it goes in the cart and the cart becomes a quote request. */}
         {unpriced ? (
-          <div className="border-t border-border pt-4">
+          <div className="border-t border-border pt-2.5">
             <Button
               variant="outline"
               onClick={handleAddToCart}
-              className="h-12 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
+              className="h-10 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
               aria-label={locale === 'ar' ? 'ضيف لطلب عرض السعر' : 'Add to quote request'}
             >
               <FileText className="h-4 w-4 shrink-0" />
@@ -182,7 +182,7 @@ export function ProductCard({
             </Button>
           </div>
         ) : (
-          <div className="flex items-end justify-between border-t border-border pt-4">
+          <div className="flex items-end justify-between border-t border-border pt-2.5">
             <div className="flex flex-col">
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {locale === 'ar' ? 'السعر' : 'Price'}

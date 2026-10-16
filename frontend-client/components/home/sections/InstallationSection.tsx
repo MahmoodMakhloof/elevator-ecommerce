@@ -82,10 +82,10 @@ export function InstallationSection() {
   return (
     <section
       aria-labelledby="installation-title"
-      className="py-9 md:py-20"
+      className="py-9 md:py-14"
     >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-2xl text-center">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
+        <div className="mx-auto mb-8 max-w-2xl text-center">
           <h2
             id="installation-title"
             className="text-balance text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl"
@@ -125,7 +125,7 @@ export function InstallationSection() {
           ))}
         </ol>
 
-        <ul className="mx-auto mt-12 flex max-w-3xl flex-wrap items-center justify-center gap-x-8 gap-y-3">
+        <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-center gap-x-8 gap-y-3">
           {promises.map(({ icon: Icon, text }) => (
             <li
               key={text}
@@ -137,7 +137,7 @@ export function InstallationSection() {
           ))}
         </ul>
 
-        <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Button
             size="lg"
             variant="electric"

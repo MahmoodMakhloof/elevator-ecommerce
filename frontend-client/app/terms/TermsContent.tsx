@@ -154,8 +154,8 @@ export function TermsContent() {
       {/* HERO */}
       <section className="relative overflow-hidden bg-ink pb-20 pt-20 text-ink-foreground md:pb-24 md:pt-24">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 md:px-6">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
+        <div className="container relative z-10 mx-auto px-3 md:px-6">
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <Badge variant="electric" className="bg-electric/15">
               <FileText className="size-3.5" />
               {L("قانوني", "Legal")}
@@ -179,8 +179,8 @@ export function TermsContent() {
         </div>
       </section>
 
-      <div className="container mx-auto mt-12 px-4 md:px-6">
-        <div className="mx-auto max-w-3xl space-y-6">
+      <div className="container mx-auto mt-8 px-3 md:px-6">
+        <div className="mx-auto max-w-3xl space-y-4">
           {/* Acceptance note */}
           <motion.div {...fadeUp}>
             <div className="flex items-start gap-3 rounded-xl bg-info-soft px-4 py-3.5 text-sm text-info">
@@ -202,7 +202,7 @@ export function TermsContent() {
               transition={{ delay: 0.02 * idx, duration: 0.4, ease: "easeOut" }}
             >
               <Card>
-                <CardContent className="p-6 sm:p-8">
+                <CardContent className="p-4 sm:p-5">
                   <div className="mb-4 flex items-center gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent">
                       <section.icon className="size-5 text-primary" />

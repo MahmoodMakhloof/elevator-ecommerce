@@ -136,8 +136,8 @@ function ServiceRequestDetailContent() {
 
   if (!authReady || loading) {
     return (
-      <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="space-y-6">
+      <div className="container mx-auto px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
+        <div className="space-y-4">
           <div className="space-y-4 border-b border-border pb-6">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-9 w-64" />
@@ -161,7 +161,7 @@ function ServiceRequestDetailContent() {
   const slotLabel = request.preferredSlot ? SLOT_LABEL[request.preferredSlot] : null;
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+    <div className="container mx-auto px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -188,7 +188,7 @@ function ServiceRequestDetailContent() {
           description={ar ? typeMeta.ar : typeMeta.en}
         />
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           {isNew && (
             <Alert variant="success">
               <CheckCircle2 className="size-4" />
@@ -307,7 +307,7 @@ function ServiceRequestDetailContent() {
               </span>
               <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
-            <div className="space-y-6 border-t border-border px-5 py-5">
+            <div className="space-y-4 border-t border-border px-5 py-5">
               <div>
                 <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {ar ? "الأسانسير" : "Elevator"}

@@ -98,8 +98,8 @@ export function MontraErpContent() {
       {/* ── HERO ───────────────────────────────────────────── */}
       <section className="relative overflow-hidden bg-scrim pb-16 pt-14 text-scrim-foreground md:pb-24 md:pt-20">
         <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
-        <div className="container relative z-10 mx-auto grid gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:px-8">
-          <div className="space-y-6">
+        <div className="container relative z-10 mx-auto grid gap-12 px-3 sm:px-5 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:px-8">
+          <div className="space-y-4">
             <Badge variant="electric" className="bg-electric/15">
               <Wrench className="size-3.5" />
               {L("برنامج من مونترا لشركات الصيانة", "Software by Montra for maintenance companies")}
@@ -139,7 +139,7 @@ export function MontraErpContent() {
         </div>
       </section>
 
-      <div className="container mx-auto space-y-20 px-4 pt-16 sm:px-6 lg:px-8">
+      <div className="container mx-auto space-y-20 px-3 pt-16 sm:px-5 lg:px-8">
         {/* ── WHO IT'S FOR ─────────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
           <h2 className="text-2xl font-bold md:text-3xl">{L("لمن صُمّم؟", "Who it is for")}</h2>
@@ -151,7 +151,7 @@ export function MontraErpContent() {
           </p>
           <ul className="mt-6 flex flex-wrap gap-2">
             {audiences.map((a) => (
-              <li key={a} className="rounded-full border border-border-strong bg-card px-4 py-2 text-sm">
+              <li key={a} className="rounded-md border border-border-strong bg-card px-4 py-2 text-sm">
                 {a}
               </li>
             ))}
@@ -173,8 +173,8 @@ export function MontraErpContent() {
         </section>
 
         {/* ── STORE + ERP ──────────────────────────────────── */}
-        <section className="mx-auto max-w-6xl rounded-2xl border border-border bg-surface p-6 md:p-10">
-          <div className="grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-center">
+        <section className="mx-auto max-w-6xl rounded-2xl border border-border bg-surface p-4 md:p-7">
+          <div className="grid gap-5 md:grid-cols-[1.2fr_1fr] md:items-center">
             <div>
               <h2 className="text-2xl font-bold">{L("جزء من منصة مونترا لتطوير المصاعد", "Part of Montra, the elevator industry platform")}</h2>
               <p className="mt-3 leading-relaxed text-muted-foreground">
@@ -231,7 +231,7 @@ export function MontraErpContent() {
         </section>
 
         {/* ── FINAL ────────────────────────────────────────── */}
-        <section className="mx-auto flex max-w-6xl flex-col items-start gap-5 rounded-2xl bg-scrim p-6 text-scrim-foreground md:flex-row md:items-center md:justify-between md:p-10">
+        <section className="mx-auto flex max-w-6xl flex-col items-start gap-5 rounded-2xl bg-scrim p-4 text-scrim-foreground md:flex-row md:items-center md:justify-between md:p-7">
           <div>
             <h2 className="text-2xl font-bold">{L("هل تريد رؤيته يعمل في شركتك؟", "Want to see it on your own company?")}</h2>
             <p className="mt-2 text-scrim-foreground/75">
@@ -291,7 +291,7 @@ function ProductMock({ ar }: { ar: boolean }) {
                 <p className="truncate text-sm font-medium">{r.t}</p>
                 <p className="truncate text-xs text-scrim-foreground/60">{r.p}</p>
               </div>
-              <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", r.tone)}>{r.s}</span>
+              <span className={cn("shrink-0 rounded-md px-2.5 py-0.5 text-xs font-medium", r.tone)}>{r.s}</span>
             </li>
           ))}
         </ul>

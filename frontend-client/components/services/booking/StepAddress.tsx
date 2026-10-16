@@ -52,7 +52,7 @@ function Chip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+        "rounded-md border px-4 py-2 text-sm font-medium transition-colors",
         selected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-card text-foreground hover:border-border-strong",
@@ -137,7 +137,7 @@ export function StepAddress({
   const sameAsContact = !!value.contactPhone && value.whatsapp === value.contactPhone;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-foreground">
           {L("العنوان وبيانات التواصل", "Address and contact details")}

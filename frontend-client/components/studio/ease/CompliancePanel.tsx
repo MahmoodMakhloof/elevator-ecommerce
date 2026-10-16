@@ -25,7 +25,7 @@ export function StatusChip({ status, className }: { status: ComplianceStatus; cl
   const t = useStudioText();
   const { icon: Icon, chip, key } = STATUS_STYLE[status];
   return (
-    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-[10px] font-semibold", chip, className)}>
+    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-semibold", chip, className)}>
       <Icon className="size-3" aria-hidden />
       {t(key)}
     </span>

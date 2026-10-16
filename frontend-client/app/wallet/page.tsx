@@ -118,7 +118,7 @@ export default function WalletPage() {
           onRetry={load}
         />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-5">
           {/* Balance card */}
           {wallet && (
             <motion.div
@@ -134,7 +134,7 @@ export default function WalletPage() {
                     : "border-primary/30 bg-primary/5"
                 )}
               >
-                <CardContent className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+                <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <div
                       className={cn(
@@ -261,7 +261,7 @@ export default function WalletPage() {
 
 function WalletSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div className="space-y-3 border-b border-border pb-6">
         <Skeleton className="h-5 w-24 rounded-full" />
         <Skeleton className="h-9 w-40" />

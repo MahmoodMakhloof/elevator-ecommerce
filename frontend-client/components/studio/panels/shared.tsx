@@ -163,7 +163,7 @@ export function WallPicker({
             title={ok ? undefined : noRoom}
             onClick={() => onChange(wall)}
             className={cn(
-              "h-7 flex-1 rounded-[7px] px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+              "h-7 flex-1 rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -456,7 +456,7 @@ export function Segmented<T extends string>({
             tabIndex={rovingTabIndex(i, current)}
             onClick={() => onChange(o.value)}
             className={cn(
-              "flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >

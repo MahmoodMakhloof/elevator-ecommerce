@@ -85,7 +85,7 @@ export default function GuidesHubPage() {
                 'radial-gradient(ellipse at 30% 50%, black 30%, transparent 75%)',
             }}
           />
-          <div className="container relative mx-auto grid grid-cols-1 max-w-7xl items-center gap-12 px-5 py-12 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-8 lg:py-20">
+          <div className="container relative mx-auto grid grid-cols-1 max-w-7xl items-center gap-12 px-5 py-8 md:py-11 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-8 lg:py-14">
             <div>
               <nav
                 aria-label="مسار التنقل"
@@ -116,7 +116,7 @@ export default function GuidesHubPage() {
                     <li key={slug}>
                       <Link
                         href={guideHref(slug)}
-                        className="inline-flex items-center rounded-full border border-scrim-foreground/20 px-4 py-2 text-sm transition-colors hover:border-electric hover:text-electric focus-visible:outline-2 focus-visible:outline-electric"
+                        className="inline-flex items-center rounded-md border border-scrim-foreground/20 px-4 py-2 text-sm transition-colors hover:border-electric hover:text-electric focus-visible:outline-2 focus-visible:outline-electric"
                       >
                         {label}
                       </Link>
@@ -124,7 +124,7 @@ export default function GuidesHubPage() {
                   ))}
                 </ul>
               </div>
-              <p className="mt-10 border-t border-scrim-foreground/15 pt-5 text-sm text-scrim-foreground/60">
+              <p className="mt-6 border-t border-scrim-foreground/15 pt-5 text-sm text-scrim-foreground/60">
                 {ar(ALL_GUIDES.length)} دليلاً مراجَعاً، آخر تحديث{' '}
                 <time dateTime={lastUpdated}>
                   {new Date(lastUpdated).toLocaleDateString('ar-EG', {
@@ -175,7 +175,7 @@ export default function GuidesHubPage() {
                 return (
                   <div
                     key={path.audience}
-                    className="rounded-xl border border-border bg-card p-6"
+                    className="rounded-xl border border-border bg-card p-4"
                   >
                     <div className="flex items-center gap-3">
                       <div className="grid size-10 place-items-center rounded-lg bg-accent text-primary">
@@ -226,7 +226,7 @@ export default function GuidesHubPage() {
 
           <GuideExplorer />
 
-          <section className="flex flex-col gap-4 border-t border-border pt-8 md:flex-row md:gap-8">
+          <section className="flex flex-col gap-4 border-t border-border pt-8 md:flex-row md:gap-5">
             <div className="flex shrink-0 items-center gap-2 md:w-56 md:items-start">
               <ShieldCheck className="size-5 text-primary md:mt-1" />
               <h2 className="text-lg font-bold">عن هذا المرجع</h2>

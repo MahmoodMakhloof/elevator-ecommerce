@@ -35,7 +35,7 @@ export default function ReviewCabinPage() {
 
 function ReviewSkeleton() {
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" aria-busy="true">
+    <div className="container mx-auto max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14" aria-busy="true">
       <Skeleton className="mb-2 h-4 w-28" />
       <Skeleton className="mb-6 h-8 w-56" />
       <Skeleton className="h-72 w-full rounded-xl" />
@@ -156,7 +156,7 @@ function ReviewCabin() {
   };
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <div className="container mx-auto max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -214,7 +214,7 @@ function ReviewCabin() {
       {!quote && !quoteError && <Skeleton className="h-72 w-full rounded-xl" />}
 
       {summary && quote && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <DesignFacts
             name={designName.trim() || t("design.untitled")}
             type={elevatorType}

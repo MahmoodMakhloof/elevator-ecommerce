@@ -111,20 +111,20 @@ export default function OrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="space-y-6">
+      <div className="container mx-auto px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
+        <div className="space-y-4">
           <div className="space-y-4 border-b border-border pb-6">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-9 w-64" />
             <Skeleton className="h-4 w-40" />
           </div>
           <Skeleton className="h-28 rounded-md" />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
-            <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_360px]">
+            <div className="space-y-4">
               <Skeleton className="h-72 rounded-md" />
               <Skeleton className="h-72 rounded-md" />
             </div>
-            <div className="space-y-6">
+            <div className="space-y-4">
               <Skeleton className="h-56 rounded-md" />
               <Skeleton className="h-40 rounded-md" />
             </div>
@@ -329,7 +329,7 @@ export default function OrderDetailsPage() {
     typeof order.shippingAddress === "string" ? null : order.shippingAddress;
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+    <div className="container mx-auto px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -408,11 +408,11 @@ export default function OrderDetailsPage() {
           }
         />
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Progress */}
           {!isCancelled ? (
             <Card>
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-5 sm:p-4">
                 <ol className="flex items-start">
                   {timelineSteps.map((step, idx) => {
                     const completed = idx < currentStepIndex;
@@ -483,9 +483,9 @@ export default function OrderDetailsPage() {
           {/* Bank-transfer receipt: where to send the money and how to upload proof */}
           <OrderPaymentReceiptCard order={order} onDone={loadOrder} />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
             {/* min-w-0 so the 1fr track can shrink on narrow screens */}
-            <div className="min-w-0 space-y-6">
+            <div className="min-w-0 space-y-4">
               {/* Items */}
               <Card className="overflow-hidden">
                 <CardHeader className="flex flex-row items-baseline justify-between gap-3 space-y-0 border-b border-border">
@@ -772,7 +772,7 @@ export default function OrderDetailsPage() {
             </div>
 
             {/* Sidebar */}
-            <div className="space-y-6 lg:sticky lg:top-24">
+            <div className="space-y-4 lg:sticky lg:top-24">
               {/* Summary + payment */}
               <Card>
                 <CardHeader className="border-b border-border">

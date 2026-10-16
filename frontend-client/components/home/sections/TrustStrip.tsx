@@ -30,7 +30,7 @@ export function TrustStrip() {
 
   return (
     <section aria-label={L("لماذا مونترا", "Why Montra")} className="border-b border-border bg-surface">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <div className="flex items-center gap-x-5 overflow-x-auto py-3 scrollbar-hide sm:flex-wrap sm:justify-center sm:gap-y-2 sm:py-3.5">
           {trust.map(({ icon: Icon, label }) => (
             <span
@@ -47,7 +47,7 @@ export function TrustStrip() {
             <Link
               key={p.q}
               href={`/items?search=${encodeURIComponent(p.q)}`}
-              className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-electric/60 hover:text-electric"
+              className="shrink-0 whitespace-nowrap rounded-md border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-electric/60 hover:text-electric"
             >
               {L(p.ar, p.en)}
             </Link>

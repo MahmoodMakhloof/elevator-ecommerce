@@ -140,7 +140,7 @@ export default function MaintenancePage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-4">
           {subs.map((sub) => (
             <SubscriptionCard key={sub.id} sub={sub} paymentDetails={paymentDetails} onChange={replace} />
           ))}
@@ -185,7 +185,7 @@ function SubscriptionCard({
 
   return (
     <Card className="overflow-hidden">
-      <CardContent className="space-y-6 p-5">
+      <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">

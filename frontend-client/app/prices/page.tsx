@@ -104,7 +104,7 @@ export default async function PricesPage() {
         </p>
       </header>
 
-      <div className="space-y-8">
+      <div className="space-y-5">
         {groups.map((g) => (
           <section key={g.parent.id} aria-labelledby={`g-${g.parent.slug}`} className="rounded-xl border bg-card p-5 md:p-6">
             <h2 id={`g-${g.parent.slug}`} className="text-xl font-bold">
@@ -152,7 +152,7 @@ export default async function PricesPage() {
       </div>
 
       {priced.length > 0 && (
-        <section aria-labelledby="priced-heading" className="mt-10 rounded-xl border bg-card p-5 md:p-6">
+        <section aria-labelledby="priced-heading" className="mt-6 rounded-xl border bg-card p-5 md:p-6">
           <h2 id="priced-heading" className="text-xl font-bold">منتجات بأسعار معروضة</h2>
           <ul className="mt-4 divide-y text-sm">
             {priced.map((i) => (

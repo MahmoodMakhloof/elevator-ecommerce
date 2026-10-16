@@ -28,7 +28,7 @@ export function CategoryGuide({
   const siblings = content.relatedCategories.filter((s) => siblingNames[s]);
 
   return (
-    <article className="mx-auto max-w-3xl space-y-10 leading-relaxed">
+    <article className="mx-auto max-w-3xl space-y-4 leading-relaxed">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -100,7 +100,7 @@ export function CategoryGuide({
       </section>
 
       {(guides.length > 0 || siblings.length > 0) && (
-        <nav aria-label="روابط ذات صلة" className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <nav aria-label="روابط ذات صلة" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {guides.length > 0 && (
             <div>
               <h2 className="mb-2 text-base font-bold">أدلة الأعطال والصيانة</h2>

@@ -116,7 +116,7 @@ export function StepReview({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-foreground">
           {L("المراجعة والدفع", "Review and payment")}

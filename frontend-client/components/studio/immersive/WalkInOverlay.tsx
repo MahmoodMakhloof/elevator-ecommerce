@@ -88,7 +88,7 @@ export function WalkInOverlay({ controller, onExit }: { controller: RefObject<Wa
       <button
         type="button"
         onClick={onExit}
-        className="pointer-events-auto absolute start-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground/85 px-3.5 text-xs font-semibold text-background shadow-sm backdrop-blur hover:bg-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="pointer-events-auto absolute start-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-md bg-foreground/85 px-3.5 text-xs font-semibold text-background shadow-sm backdrop-blur hover:bg-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <LogOut className="size-4 rtl:-scale-x-100" aria-hidden />
         {t("imm.exit")}
@@ -97,7 +97,7 @@ export function WalkInOverlay({ controller, onExit }: { controller: RefObject<Wa
       <p
         role="status"
         className={cn(
-          "absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-black/60 px-3.5 py-1.5 text-center text-xs font-medium text-white backdrop-blur transition-opacity duration-700 sm:top-3",
+          "absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-md bg-black/60 px-3.5 py-1.5 text-center text-xs font-medium text-white backdrop-blur transition-opacity duration-700 sm:top-3",
           hint ? "opacity-100" : "opacity-0",
         )}
       >
@@ -110,7 +110,7 @@ export function WalkInOverlay({ controller, onExit }: { controller: RefObject<Wa
           onClick={() => void toggleMotion()}
           aria-pressed={motion}
           className={cn(
-            "pointer-events-auto absolute end-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shadow-sm backdrop-blur",
+            "pointer-events-auto absolute end-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-semibold shadow-sm backdrop-blur",
             motion ? "bg-electric text-electric-foreground" : "bg-black/45 text-white",
           )}
         >

@@ -240,19 +240,19 @@ export default function ProjectDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-12 lg:py-16">
-        <div className="space-y-10">
+      <div className="container mx-auto max-w-7xl px-3 py-8 lg:py-16">
+        <div className="space-y-4">
           <div className="flex justify-end">
             <Skeleton className="h-10 w-28 rounded-md" />
           </div>
           <Card className="overflow-hidden">
-            <CardContent className="space-y-6 p-6 sm:p-8">
-              <div className="flex flex-col gap-8 lg:flex-row lg:justify-between">
+            <CardContent className="space-y-4 p-4 sm:p-5">
+              <div className="flex flex-col gap-5 lg:flex-row lg:justify-between">
                 <div className="flex-1 space-y-4">
                   <Skeleton className="h-8 w-2/3 rounded-lg" />
                   <Skeleton className="h-4 w-full rounded" />
                   <Skeleton className="h-4 w-4/5 rounded" />
-                  <div className="flex flex-wrap gap-6 pt-2">
+                  <div className="flex flex-wrap gap-4 pt-2">
                     {Array.from({ length: 3 }).map((_, i) => (
                       <Skeleton key={i} className="h-12 w-28 rounded-lg" />
                     ))}
@@ -271,7 +271,7 @@ export default function ProjectDetailsPage() {
 
   if (error || !project) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-16">
+      <div className="container mx-auto max-w-3xl px-3 py-7">
         <ErrorState
           description={t.projectDetails.errors.loadFailed}
           onRetry={loadProject}
@@ -324,7 +324,7 @@ export default function ProjectDetailsPage() {
         />
       </div>
 
-      <div className="container mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="container mx-auto max-w-7xl space-y-5 px-3 py-8 sm:px-5 lg:px-8 lg:py-10">
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <Link
@@ -352,15 +352,15 @@ export default function ProjectDetailsPage() {
 
         {/* Lifecycle */}
         <Card>
-          <CardContent className="p-5 sm:p-6">
+          <CardContent className="p-5 sm:p-4">
             <p className="mb-5 text-sm font-semibold text-muted-foreground">{copy.progress}</p>
             <ProjectLifecycle project={project} locale={loc} />
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* ── Main column ───────────────────────────────────── */}
-          <div className="min-w-0 space-y-8">
+          <div className="min-w-0 space-y-5">
             {/* Montra quotation — the customer's single view of pricing. Which
                 supplier sits behind it is Montra's decision and is never shown.
                 The card itself carries the right heading for each state
@@ -575,7 +575,7 @@ export default function ProjectDetailsPage() {
           </div>
 
           {/* ── Aside ─────────────────────────────────────────── */}
-          <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
             <Card className="overflow-hidden">
               <div className="flex items-center gap-2.5 border-b border-border bg-surface/60 px-5 py-3.5">
                 <Settings2 className="size-4 text-electric" />

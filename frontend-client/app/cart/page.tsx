@@ -137,12 +137,12 @@ export default function CartPage() {
   // Loading skeleton — prevents hydration mismatch & matches final layout
   if (!mounted) {
     return (
-      <div className="container px-4 py-10 sm:px-6 lg:px-8">
+      <div className="container px-3 py-7 sm:px-5 lg:px-8">
         <div className="space-y-2">
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-4 w-32" />
         </div>
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
+        <div className="mt-8 grid grid-cols-1 gap-4 lg:gap-5 xl:grid-cols-[1fr_380px]">
           <div className="space-y-px overflow-hidden rounded-md border border-border">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-36 w-full rounded-none" />
@@ -157,7 +157,7 @@ export default function CartPage() {
   // Empty state
   if (items.length === 0) {
     return (
-      <div className="container px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+      <div className="container px-3 py-7 sm:px-5 lg:px-8 lg:py-16">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -187,7 +187,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="container px-3 py-8 sm:px-5 lg:px-8 lg:py-10">
       {/* Header */}
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div className="flex flex-col gap-2">
@@ -284,7 +284,7 @@ export default function CartPage() {
         </motion.div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:gap-5 xl:grid-cols-[1fr_380px]">
         {/* Line items */}
         <div className="min-w-0">
           <Card className="overflow-hidden">
@@ -503,7 +503,7 @@ export default function CartPage() {
                     : "No account needed — just your name and mobile"}
                 </p>
               </div>
-              <CardContent className="p-6 pt-6">
+              <CardContent className="p-4 pt-6">
                 <ol className="mb-6 space-y-2 border-b border-border pb-6 text-xs text-muted-foreground">
                   {(locale === "ar"
                     ? [
@@ -555,7 +555,7 @@ export default function CartPage() {
               </p>
             </div>
 
-            <CardContent className="p-6 pt-6">
+            <CardContent className="p-4 pt-6">
               <dl className="space-y-3 text-sm">
                 <div className="flex items-center justify-between">
                   <dt className="text-muted-foreground">{t.cart.subtotal}</dt>

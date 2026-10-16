@@ -106,8 +106,8 @@ export default function ReviewOrderPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="space-y-6">
+      <div className="container mx-auto max-w-2xl px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
+        <div className="space-y-4">
           <div className="space-y-3 border-b border-border pb-6">
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-9 w-52" />
@@ -121,7 +121,7 @@ export default function ReviewOrderPage() {
 
   if (!order) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="container mx-auto max-w-2xl px-3 py-7 sm:px-5 lg:px-8">
         <EmptyState
           icon={<PackageX />}
           title={locale === "ar" ? "الطلب غير موجود" : "Order not found"}
@@ -145,7 +145,7 @@ export default function ReviewOrderPage() {
   const orderRef = order.orderNumber || `#${String(order.id).slice(-6).toUpperCase()}`;
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+    <div className="container mx-auto max-w-2xl px-3 py-6 sm:px-5 sm:py-8 lg:px-8 lg:py-10">
       <PageHeader
         breadcrumb={
           <Link
@@ -170,7 +170,7 @@ export default function ReviewOrderPage() {
           <CardTitle>{locale === "ar" ? "تقييمك يهمنا" : "Your feedback matters"}</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {/* Rating */}
             <div className="space-y-3 rounded-md border border-border bg-surface/40 p-5 text-center">
               <Label className="block">

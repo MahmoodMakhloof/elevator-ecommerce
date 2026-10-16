@@ -200,7 +200,7 @@ export function QuoteTrackClient() {
   const statusLabel = QUOTE_STATUS_LABEL[quote.status];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-4">
       {isNew ? (
         <Alert className="border-success/30 bg-success-soft/40">
           <CheckCircle2 className="size-4 text-success" />
@@ -222,7 +222,7 @@ export function QuoteTrackClient() {
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">{formatDate(quote.createdAt, locale)}</p>
         </div>
-        <span className={cn("rounded-full px-3 py-1 text-sm font-semibold", STATUS_TONE[quote.status])} data-testid="quote-status">
+        <span className={cn("rounded-md px-3 py-1 text-sm font-semibold", STATUS_TONE[quote.status])} data-testid="quote-status">
           {L(statusLabel.ar, statusLabel.en)}
         </span>
       </div>

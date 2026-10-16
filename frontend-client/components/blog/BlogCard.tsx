@@ -43,7 +43,7 @@ export function BlogCard({
           </div>
         )}
         {cat && (
-          <span className="absolute start-3 top-3 inline-block rounded-full bg-primary/90 px-3 py-1 text-xs font-semibold text-primary-foreground">
+          <span className="absolute start-3 top-3 inline-block rounded-md bg-primary/90 px-3 py-1 text-xs font-semibold text-primary-foreground">
             {cat}
           </span>
         )}

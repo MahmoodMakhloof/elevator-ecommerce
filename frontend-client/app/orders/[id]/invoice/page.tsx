@@ -57,7 +57,7 @@ export default function OrderInvoiceRedirectPage() {
 
   if (notFound) {
     return (
-      <div className="container px-4 py-16 sm:px-6 lg:px-8">
+      <div className="container px-3 py-7 sm:px-5 lg:px-8">
         <div className="mx-auto max-w-md">
           <ErrorState
             title={t.orders.invoiceNotFound}
@@ -77,8 +77,8 @@ export default function OrderInvoiceRedirectPage() {
   }
 
   return (
-    <div className="container px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-2xl space-y-6">
+    <div className="container px-3 py-7 sm:px-5 lg:px-8">
+      <div className="mx-auto max-w-2xl space-y-4">
         <div className="space-y-3">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-4 w-64 max-w-full" />

@@ -404,7 +404,7 @@ export function BookServiceContent() {
 
   if (!hydrated || !initialized) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-16 text-center text-sm text-muted-foreground">
+      <div className="container mx-auto max-w-3xl px-3 py-7 text-center text-sm text-muted-foreground">
         {L("جارٍ التحميل…", "Loading…")}
       </div>
     );
@@ -413,7 +413,7 @@ export function BookServiceContent() {
   return (
     <div
       dir={locale === "ar" ? "rtl" : "ltr"}
-      className="container mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8"
+      className="container mx-auto max-w-3xl px-3 py-7 sm:px-5 lg:px-8"
     >
       <div className="border-b border-border pb-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">

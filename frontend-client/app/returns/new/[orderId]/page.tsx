@@ -239,11 +239,11 @@ export default function CreateReturnPage() {
   if (loading) {
     return (
       <PageContainer>
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-9 w-64" />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
-            <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
+            <div className="space-y-4">
               <Skeleton className="h-40 rounded-md" />
               <Skeleton className="h-96 rounded-md" />
               <Skeleton className="h-48 rounded-md" />
@@ -269,7 +269,7 @@ export default function CreateReturnPage() {
           {L("العودة للطلب", "Back to order")}
         </Link>
         <Card className="border-destructive/40 bg-destructive-soft">
-          <CardContent className="flex items-start gap-3 p-6">
+          <CardContent className="flex items-start gap-3 p-4">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
               <AlertCircle className="size-5" />
             </div>
@@ -296,7 +296,7 @@ export default function CreateReturnPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* Header */}
         <div className="space-y-3">
           <Link
@@ -324,9 +324,9 @@ export default function CreateReturnPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px] lg:items-start">
           {/* Left: kind + items + reason */}
-          <div className="space-y-6">
+          <div className="space-y-4">
             {/* Step 1 — What do you want? */}
             <Card>
               <CardHeader>

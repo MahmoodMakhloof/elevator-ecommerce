@@ -177,7 +177,7 @@ export default function ServiceRequestsPage() {
 
 function RequestsSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div className="space-y-3 border-b border-border pb-6">
         <Skeleton className="h-5 w-24 rounded-full" />
         <Skeleton className="h-9 w-56" />

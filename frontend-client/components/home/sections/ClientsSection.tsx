@@ -53,9 +53,9 @@ export function ClientsSection({ clients }: { clients: ShowcaseClient[] }) {
   };
 
   return (
-    <section aria-labelledby="clients-title" className="py-9 md:py-20">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-6 max-w-2xl text-center md:mb-12">
+    <section aria-labelledby="clients-title" className="py-9 md:py-14">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
+        <div className="mx-auto mb-6 max-w-2xl text-center md:mb-8">
           <p className="text-sm font-semibold text-electric md:text-base">
             {L("ثقتهم دليل تميّزنا", "Their trust is our proof")}
           </p>

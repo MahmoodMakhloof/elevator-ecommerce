@@ -195,7 +195,7 @@ export function MobileDrawer({
           {/* Same bar as the site header: the mark at the inline start, close
               where the menu button was. */}
           <div className="shrink-0 border-b border-border">
-            <div className="container mx-auto flex h-14 items-center justify-between px-4 sm:px-6">
+            <div className="container mx-auto flex h-14 items-center justify-between px-3 sm:px-5">
               {/* The brand lockup (mark + outlined MONTRA wordmark), as in the header. */}
               <MontraLogo size="sm" />
               <button
@@ -211,7 +211,7 @@ export function MobileDrawer({
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="container mx-auto max-w-xl px-4 pb-8 pt-5 sm:px-6">
+            <div className="container mx-auto max-w-xl px-3 pb-8 pt-5 sm:px-5">
               {/* account */}
               {sessionState === "unknown" ? (
                 <div className="h-14 rounded-xl bg-muted/60" aria-hidden />
@@ -278,7 +278,7 @@ export function MobileDrawer({
 
           {/* footer: call sales, language, theme */}
           <div className="shrink-0 border-t border-border bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-            <div className="container mx-auto flex max-w-xl items-center gap-2 px-4 sm:px-6">
+            <div className="container mx-auto flex max-w-xl items-center gap-2 px-3 sm:px-5">
               {salesPhone ? (
                 <a
                   href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}

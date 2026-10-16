@@ -126,14 +126,14 @@ export default function ReturnDetailsPage() {
   if (loading) {
     return (
       <PageContainer>
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Skeleton className="h-4 w-40" />
           <div className="flex flex-wrap items-center gap-3">
             <Skeleton className="h-9 w-56" />
             <Skeleton className="h-6 w-24 rounded-full" />
           </div>
           <Skeleton className="h-28 rounded-md" />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Skeleton className="h-44 rounded-md" />
             <Skeleton className="h-44 rounded-md" />
           </div>
@@ -217,7 +217,7 @@ export default function ReturnDetailsPage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: "easeOut" }}
-        className="space-y-6"
+        className="space-y-4"
       >
         {/* Header */}
         <div className="space-y-4">
@@ -515,7 +515,7 @@ export default function ReturnDetailsPage() {
         )}
 
         {/* Reason & Notes */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row items-center gap-2 space-y-0">
               <FileText className="size-5 text-muted-foreground" />

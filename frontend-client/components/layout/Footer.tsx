@@ -93,12 +93,12 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   ];
 
   return (
-    <footer className="relative mt-12 overflow-hidden border-t border-border bg-surface md:mt-20">
+    <footer className="relative mt-8 overflow-hidden border-t border-border bg-surface md:mt-20">
       {/* subtle top accent hairline */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/40 to-transparent" />
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-6 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-8 lg:py-16">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
+        <div className="grid grid-cols-1 gap-4 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-5 lg:py-16">
           {/* brand */}
           <div className="space-y-3 sm:col-span-2 lg:col-span-2 lg:space-y-4">
             <MontraLogo size="md" />
@@ -241,7 +241,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       </div>
 
       <div className="border-t border-border bg-background/40">
-        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-3 py-4 text-xs text-muted-foreground sm:flex-row sm:px-5 lg:px-8">
           <p>
             © {new Date().getFullYear()} Montra Marketplace. {t.footer.allRightsReserved}
           </p>

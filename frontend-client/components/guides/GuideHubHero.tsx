@@ -127,7 +127,7 @@ export function GuideHoistwayIndex({
           onClick={() => pick('system')}
           onMouseEnter={() => setPreview('system')}
           onMouseLeave={() => setPreview(null)}
-          className={`rounded-full border px-3 py-1.5 font-semibold transition-colors ${zone === 'system' ? 'border-electric text-electric' : 'border-scrim-foreground/25 text-scrim-foreground hover:border-electric'}`}
+          className={`rounded-md border px-3 py-1.5 font-semibold transition-colors ${zone === 'system' ? 'border-electric text-electric' : 'border-scrim-foreground/25 text-scrim-foreground hover:border-electric'}`}
         >
           أعراض تخص {MAP_LABELS.system}: {guidesWord(counts.system)}
         </button>

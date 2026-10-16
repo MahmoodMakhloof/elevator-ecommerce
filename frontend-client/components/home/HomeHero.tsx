@@ -94,7 +94,7 @@ export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
       )}
       <div className="pointer-events-none absolute inset-0 blueprint-grid opacity-40" />
 
-      <div className="container relative z-10 mx-auto px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+      <div className="container relative z-10 mx-auto px-3 py-8 sm:px-5 sm:py-12 lg:px-8 lg:py-14">
         <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
           {copy.eyebrow && (
             <Badge

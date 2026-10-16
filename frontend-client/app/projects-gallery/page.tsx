@@ -66,16 +66,16 @@ export default async function ProjectsGalleryPage() {
           { name: "مشاريع نفذناها", url: URL },
         ]}
       />
-      <section className="relative overflow-hidden bg-ink py-14 text-ink-foreground md:py-20">
+      <section className="relative overflow-hidden bg-ink py-9 text-ink-foreground md:py-14">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
-        <div className="container relative z-10 mx-auto px-4 text-center md:px-6">
+        <div className="container relative z-10 mx-auto px-3 text-center md:px-6">
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">مشاريع نفذناها</h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-ink-foreground/80 md:text-base">
             {DESCRIPTION}
           </p>
         </div>
       </section>
-      <div className="container mx-auto px-4 pt-10 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-3 pt-10 sm:px-5 lg:px-8">
         <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {projects.map((p) => (
             <li key={p.id}>

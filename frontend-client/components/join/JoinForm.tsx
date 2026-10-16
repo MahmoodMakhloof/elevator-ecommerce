@@ -107,7 +107,7 @@ export function JoinForm({
 
   if (result) {
     return (
-      <div className="space-y-5 rounded-xl border border-success/30 bg-card p-5 shadow-sm sm:p-8" role="status">
+      <div className="space-y-5 rounded-xl border border-success/30 bg-card p-5 shadow-sm sm:p-5" role="status">
         <div className="flex items-start gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success-soft text-success">
             <CheckCircle2 className="size-6" aria-hidden />
@@ -184,7 +184,7 @@ export function JoinForm({
   ];
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-8">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
       <fieldset>
         <legend className="mb-3 text-sm font-medium">{L("إنت مين؟", "What's your business?")}</legend>
         <div role="radiogroup" aria-label={L("نوع النشاط", "Business type")} className="grid gap-3 sm:grid-cols-2">

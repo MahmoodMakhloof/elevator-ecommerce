@@ -43,7 +43,7 @@ const Stat = React.forwardRef<HTMLDivElement, StatProps>(
           {delta != null ? (
             <span
               className={cn(
-                "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold [&_svg]:size-3",
+                "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold [&_svg]:size-3",
                 deltaPositive
                   ? "bg-success-soft text-success"
                   : "bg-destructive-soft text-destructive"

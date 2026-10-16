@@ -52,14 +52,14 @@ export function CategoriesSection({ initialCategories = [] }: { initialCategorie
   }, []);
 
   return (
-    <section className="py-9 md:py-20">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="py-9 md:py-14">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <SectionHeader
           align="center"
           eyebrow={t.home.categories.badge}
           title={t.home.categories.title}
           description={t.home.categories.description}
-          className="mx-auto mb-10 max-w-2xl"
+          className="mx-auto mb-6 max-w-2xl"
         />
 
         {loadingCategories ? (

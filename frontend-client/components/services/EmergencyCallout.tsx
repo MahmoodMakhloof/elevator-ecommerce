@@ -28,7 +28,7 @@ export function EmergencyCallout({ className }: { className?: string }) {
     <div
       dir={locale === "ar" ? "rtl" : "ltr"}
       className={cn(
-        "flex flex-col gap-5 rounded-2xl border border-s-4 border-destructive/25 border-s-destructive bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6",
+        "flex flex-col gap-5 rounded-2xl border border-s-4 border-destructive/25 border-s-destructive bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4",
         className
       )}
     >

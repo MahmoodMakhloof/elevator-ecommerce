@@ -34,9 +34,9 @@ export function CabinShowcaseSection() {
     <section
       id="cabin-studio"
       aria-labelledby="cabin-studio-title"
-      className="py-9 md:py-20"
+      className="py-9 md:py-14"
     >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <div className="relative isolate overflow-hidden rounded-3xl bg-[#0B1226] text-white">
           {/* One soft pool of showroom light behind the photo. */}
           <div
@@ -44,7 +44,7 @@ export function CabinShowcaseSection() {
             className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_70%_50%,rgba(26,143,255,0.22),transparent_70%)] rtl:bg-[radial-gradient(60%_60%_at_30%_50%,rgba(26,143,255,0.22),transparent_70%)]"
           />
 
-          <div className="grid grid-cols-1 items-center gap-5 p-5 sm:p-8 lg:grid-cols-12 lg:gap-10 lg:p-12">
+          <div className="grid grid-cols-1 items-center gap-5 p-5 sm:p-5 lg:grid-cols-12 lg:gap-6 lg:p-8">
             {/* Copy */}
             <div className="lg:col-span-5">
               <p className="text-sm font-semibold text-[#6FB6FF]">
@@ -114,7 +114,7 @@ export function CabinShowcaseSection() {
                       aria-pressed={active}
                       onClick={() => setActiveId(shot.id)}
                       className={cn(
-                        "flex min-h-9 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6FB6FF] sm:px-4 sm:text-sm",
+                        "flex min-h-9 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6FB6FF] sm:px-4 sm:text-sm",
                         active ? "bg-white text-[#0B1226]" : "text-white/80 hover:text-white",
                       )}
                     >

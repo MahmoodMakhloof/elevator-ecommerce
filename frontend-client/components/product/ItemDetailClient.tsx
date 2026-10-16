@@ -204,7 +204,7 @@ export function ItemDetailClient({
   return (
     <div
       className={cn(
-        "container mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:pb-12",
+        "container mx-auto px-3 py-6 sm:px-5 lg:px-8 lg:pb-12",
         "pb-28"
       )}
     >
@@ -235,7 +235,7 @@ export function ItemDetailClient({
 
       {/* grid-cols-1 (minmax(0,1fr)) on phones: an auto column would grow to
           its widest child and push the page past the screen edge. */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
         {/* Gallery */}
         <div className="min-w-0 space-y-3 lg:sticky lg:top-24 lg:self-start">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-card">
@@ -295,7 +295,7 @@ export function ItemDetailClient({
         </div>
 
         {/* Info */}
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           {/* Title block */}
           <div className="space-y-3">
             {(brandLabel || categoryName) && (
@@ -488,7 +488,7 @@ export function ItemDetailClient({
       {/* Details — description, plus a specs table only when real specs exist */}
       <section
         className={cn(
-          "mt-14 grid grid-cols-1 gap-10 border-t border-border pt-10",
+          "mt-14 grid grid-cols-1 gap-4 border-t border-border pt-10",
           specRows.length > 0 && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14"
         )}
       >

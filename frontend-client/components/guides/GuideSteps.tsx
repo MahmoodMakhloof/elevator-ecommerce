@@ -4,7 +4,7 @@ import { toArabicDigits } from '@/lib/utils'
 
 export function GuideSteps({ steps }: { steps: GuideStep[] }) {
   return (
-    <ol dir="rtl" className="space-y-6">
+    <ol dir="rtl" className="space-y-4">
       {steps.map((step, i) => (
         <li
           key={step.key}

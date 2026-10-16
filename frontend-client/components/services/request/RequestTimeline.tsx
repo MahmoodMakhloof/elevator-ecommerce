@@ -59,7 +59,7 @@ export function RequestTimeline({ status }: Props) {
 
   return (
     <Card>
-      <CardContent className="p-6">
+      <CardContent className="p-4">
         <div className="flex items-center overflow-x-auto">
           {JOURNEY.map((step, idx) => {
             const reached = idx <= currentIndex;

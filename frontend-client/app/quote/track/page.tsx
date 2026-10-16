@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function QuoteTrackPage() {
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+    <div className="container px-3 py-8 sm:px-5 lg:px-8 lg:py-12">
       <Suspense fallback={null}>
         <QuoteTrackClient />
       </Suspense>

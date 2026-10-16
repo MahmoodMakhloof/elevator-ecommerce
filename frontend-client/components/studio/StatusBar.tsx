@@ -91,7 +91,7 @@ export function StatusBar({ className }: { className?: string }) {
         onClick={() => setTool("engineering")}
         title={first ? first.message[locale] : undefined}
         className={cn(
-          "flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2.5 font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           tone,
         )}
       >

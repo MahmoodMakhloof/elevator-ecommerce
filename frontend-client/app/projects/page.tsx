@@ -94,7 +94,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="container mx-auto max-w-7xl space-y-4 px-3 py-8 sm:px-5 lg:px-8">
         <h1 className="sr-only">{t.projects.myProjects}</h1>
 
         <GuidancePanel
@@ -123,7 +123,7 @@ export default function ProjectsPage() {
                     onClick={() => setFilter(key)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+                      "inline-flex shrink-0 items-center gap-2 rounded-md border px-4 py-1.5 text-sm font-medium transition-colors",
                       active
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-card text-muted-foreground hover:border-electric/40 hover:text-foreground",
@@ -132,7 +132,7 @@ export default function ProjectsPage() {
                     {label}
                     <span
                       className={cn(
-                        "rounded-full px-1.5 text-xs tabular-nums",
+                        "rounded-md px-1.5 text-xs tabular-nums",
                         active ? "bg-primary-foreground/20" : "bg-muted",
                       )}
                     >
@@ -165,7 +165,7 @@ export default function ProjectsPage() {
 
         {/* Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, idx) => (
               <Card key={idx} className="overflow-hidden">
                 <div className="flex justify-between border-b border-border px-5 py-3">
@@ -186,7 +186,7 @@ export default function ProjectsPage() {
           <ErrorState description={t.projectDetails.errors.loadFailed} onRetry={load} />
         ) : projects.length === 0 ? (
           <EmptyState
-            className="py-20"
+            className="py-8"
             icon={<FileText />}
             title={t.projects.noProjects}
             description={t.projects.noProjectsDescription}
@@ -206,13 +206,13 @@ export default function ProjectsPage() {
           />
         ) : visible.length === 0 ? (
           <EmptyState
-            className="py-16"
+            className="py-7"
             icon={<Search />}
             title={copy.noMatches}
             description={copy.noMatchesHint}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((project, i) => (
               <motion.div
                 key={project.id}

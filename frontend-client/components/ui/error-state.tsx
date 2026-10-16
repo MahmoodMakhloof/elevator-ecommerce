@@ -36,7 +36,7 @@ const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
         ref={ref}
         role="alert"
         className={cn(
-          "flex flex-col items-center justify-center gap-4 rounded-md bg-destructive-soft p-6 text-center",
+          "flex flex-col items-center justify-center gap-4 rounded-md bg-destructive-soft p-4 text-center",
           className
         )}
         {...props}

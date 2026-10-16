@@ -228,13 +228,13 @@ export default function CheckoutPage() {
   // Loading skeleton while hydrating / checking auth / empty cart
   if (!mounted || !user || items.length === 0) {
     return (
-      <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="container px-3 py-8 sm:px-5 lg:px-8 lg:py-10">
         <div className="space-y-2 border-b border-border pb-6">
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-4 w-72" />
         </div>
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:gap-8 xl:grid-cols-[1fr_380px]">
-          <div className="space-y-6">
+        <div className="mt-8 grid grid-cols-1 gap-4 lg:gap-5 xl:grid-cols-[1fr_380px]">
+          <div className="space-y-4">
             <Skeleton className="h-[640px] w-full rounded-md" />
           </div>
           <Skeleton className="h-96 w-full rounded-md" />
@@ -413,7 +413,7 @@ export default function CheckoutPage() {
   );
 
   return (
-    <div className="container px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="container px-3 py-8 sm:px-5 lg:px-8 lg:py-10">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-6">
         <div>
@@ -439,12 +439,12 @@ export default function CheckoutPage() {
       />
 
       <form onSubmit={handleSubmit} className="mt-8">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8 xl:grid-cols-[1fr_380px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_340px] lg:gap-5 xl:grid-cols-[1fr_380px]">
           {/* Left column — one surface, three steps */}
           <Card className="min-w-0">
             <CardContent className="divide-y divide-border p-0">
               {/* 1. Contact */}
-              <section className="p-6">
+              <section className="p-4">
                 {sectionHeader(
                   1,
                   locale === "ar" ? "بيانات التواصل" : "Contact details"
@@ -495,7 +495,7 @@ export default function CheckoutPage() {
               </section>
 
               {/* 2. Shipping */}
-              <section className="p-6">
+              <section className="p-4">
                 {sectionHeader(
                   2,
                   locale === "ar" ? "عنوان التوصيل" : "Delivery address"
@@ -682,7 +682,7 @@ export default function CheckoutPage() {
               </section>
 
               {/* 3. Payment — transfer to the platform, full or deposit */}
-              <section className="p-6">
+              <section className="p-4">
                 {sectionHeader(
                   3,
                   ar ? "طريقة الدفع" : "Payment method",
@@ -757,7 +757,7 @@ export default function CheckoutPage() {
           {/* Right column — sticky summary */}
           <div className="min-w-0 space-y-4 lg:sticky lg:top-24">
             <Card className="overflow-hidden">
-              <CardContent className="p-6">
+              <CardContent className="p-4">
                 <div className="flex items-baseline justify-between">
                   <h2 className="text-base font-semibold tracking-tight">
                     {locale === "ar" ? "ملخص الطلب" : "Order summary"}

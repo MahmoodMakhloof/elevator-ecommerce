@@ -91,7 +91,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
       </motion.div>
 
       {/* Payment methods */}
-      <motion.div {...fadeUp} className="space-y-6">
+      <motion.div {...fadeUp} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {payments.map((p, i) => (
             <Card key={i} className="hover-lift h-full">
@@ -140,7 +140,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
       {/* Returns */}
       <motion.div {...fadeUp}>
         <Card>
-          <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center">
+          <CardContent className="flex flex-col items-start gap-4 p-4 sm:flex-row sm:items-center">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent">
               <RotateCcw className="size-6 text-primary" />
             </div>

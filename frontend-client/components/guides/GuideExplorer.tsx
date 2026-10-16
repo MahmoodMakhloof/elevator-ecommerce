@@ -75,7 +75,7 @@ export function GuideExplorer() {
   return (
     <section
       id="explore-elevator"
-      className="scroll-mt-28 rounded-xl border border-border bg-card p-5 md:p-8"
+      className="scroll-mt-28 rounded-xl border border-border bg-card p-5 md:p-6"
     >
       <div className="mb-6 max-w-2xl">
         <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
@@ -98,7 +98,7 @@ export function GuideExplorer() {
               <HoistwayDrawing
                 active={part.zone}
                 showCallouts={false}
-                className="absolute inset-0 size-full p-6"
+                className="absolute inset-0 size-full p-4"
               />
               <span className="absolute bottom-6 inset-x-8 rounded-lg border border-scrim-foreground/25 bg-scrim/90 px-5 py-3 font-semibold text-scrim-foreground transition-colors group-hover:border-electric group-hover:bg-electric group-hover:text-electric-foreground">
                 استكشف النموذج ثلاثي الأبعاد

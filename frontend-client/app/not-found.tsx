@@ -9,7 +9,7 @@ export default function NotFound() {
   const { t } = useI18n();
 
   return (
-    <div className="flex min-h-[70vh] items-center justify-center bg-background px-4 py-16">
+    <div className="flex min-h-[70vh] items-center justify-center bg-background px-4 py-7">
       <div className="mx-auto flex max-w-md flex-col items-center text-center">
         <p
           className="text-[7rem] font-bold leading-none tracking-tight text-border-strong sm:text-[9rem]"

@@ -16,9 +16,9 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
   const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
-    <article dir={dir} className="mx-auto max-w-3xl px-4 py-10">
+    <article dir={dir} className="mx-auto max-w-3xl px-4 py-7">
       {cat && (
-        <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+        <span className="inline-block rounded-md bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           {cat}
         </span>
       )}

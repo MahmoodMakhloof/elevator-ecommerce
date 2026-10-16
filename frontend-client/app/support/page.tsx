@@ -73,7 +73,7 @@ export default function SupportPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <div className="container mx-auto max-w-5xl px-3 sm:px-5 lg:px-8 py-8 lg:py-16">
         <PageHeader
           breadcrumb={
             <Badge variant="outline">
@@ -173,7 +173,7 @@ export default function SupportPage() {
                 >
                   <Link href={`/support/${ticket.id}`} className="group block">
                     <Card className="hover-lift">
-                      <CardContent className="p-5 sm:p-6">
+                      <CardContent className="p-5 sm:p-4">
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0 flex-1 space-y-2.5">
                             <div className="flex flex-wrap items-center gap-3">

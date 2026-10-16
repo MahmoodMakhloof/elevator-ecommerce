@@ -1182,7 +1182,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
           {addMode && (
             <p
               className={cn(
-                "pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full px-3 py-1 text-xs font-medium",
+                "pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-md px-3 py-1 text-xs font-medium",
                 compact ? "bg-foreground/85 text-background" : "bg-slate-900/85 text-white",
               )}
             >

@@ -88,7 +88,7 @@ export function MontraGuarantee({ variant = "full", className }: MontraGuarantee
 
   return (
     <Card className={cn("overflow-hidden", className)}>
-      <CardContent className="p-6">
+      <CardContent className="p-4">
         {/* Header */}
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
