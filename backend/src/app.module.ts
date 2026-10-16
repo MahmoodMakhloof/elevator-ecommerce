@@ -18,6 +18,7 @@ import { OrdersModule } from "./orders/orders.module";
 import { LoyaltyModule } from "./loyalty/loyalty.module";
 import { ReviewsModule } from "./reviews/reviews.module";
 import { CompletedProjectsModule } from "./completed-projects/completed-projects.module";
+import { ShowcaseClientsModule } from "./showcase-clients/showcase-clients.module";
 import { FavoritesModule } from "./favorites/favorites.module";
 import { UploadModule } from "./upload/upload.module";
 import { SupportModule } from "./support/support.module";
@@ -82,6 +83,7 @@ import { CalculatorModule } from "./calculator/calculator.module";
     LoyaltyModule,
     ReviewsModule,
     CompletedProjectsModule,
+    ShowcaseClientsModule,
     FavoritesModule,
     UploadModule,
     SupportModule,

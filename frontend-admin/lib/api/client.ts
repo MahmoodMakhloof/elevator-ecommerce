@@ -26,7 +26,13 @@ import {
   UpsertCoverageEntry,
   UpsertServiceQuoteInput,
 } from "../service-requests";
-import type { AdminCompletedProject, AdminOrderReviewPage, CompletedProjectInput } from "../trust";
+import type {
+  AdminCompletedProject,
+  AdminOrderReviewPage,
+  AdminShowcaseClient,
+  CompletedProjectInput,
+  ShowcaseClientInput,
+} from "../trust";
 import type {
   MaintenanceListParams,
   MaintenanceSubscription,
@@ -949,6 +955,23 @@ class ApiClient {
 
   async deleteCompletedProject(id: string) {
     return (await this.client.delete(`/admin/completed-projects/${id}`)).data;
+  }
+
+  // Showcase clients ("أهم عملائنا")
+  async getShowcaseClients() {
+    return (await this.client.get("/admin/showcase-clients")).data as AdminShowcaseClient[];
+  }
+
+  async createShowcaseClient(data: ShowcaseClientInput) {
+    return (await this.client.post("/admin/showcase-clients", data)).data as AdminShowcaseClient;
+  }
+
+  async updateShowcaseClient(id: string, data: Partial<ShowcaseClientInput>) {
+    return (await this.client.patch(`/admin/showcase-clients/${id}`, data)).data as AdminShowcaseClient;
+  }
+
+  async deleteShowcaseClient(id: string) {
+    return (await this.client.delete(`/admin/showcase-clients/${id}`)).data;
   }
 
   // Banner methods

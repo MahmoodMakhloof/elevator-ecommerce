@@ -9,10 +9,11 @@ import { InstallationSection } from "@/components/home/sections/InstallationSect
 import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSection";
 import { MaintenanceSection } from "@/components/home/sections/MaintenanceSection";
 import { CompletedProjectsSection } from "@/components/home/sections/CompletedProjectsSection";
+import { ClientsSection } from "@/components/home/sections/ClientsSection";
 import { BrandsStatsSection } from "@/components/home/sections/BrandsStatsSection";
 import type { HeroBanner } from "@/lib/home/hero-banner";
 import type { HomeStats } from "@/lib/home/home-data";
-import type { CompletedProject } from "@/lib/trust/types";
+import type { CompletedProject, ShowcaseClient } from "@/lib/trust/types";
 import type { Brand, Category, Item } from "@/lib/types";
 
 interface HomeContentProps {
@@ -25,6 +26,8 @@ interface HomeContentProps {
   brands?: Brand[];
   /** Already reduced to showcase-worthy projects (≥ 3 with a cover) or empty. */
   projects?: CompletedProject[];
+  /** Published client logos ("أهم عملائنا"), URLs already absolute. */
+  clients?: ShowcaseClient[];
 }
 
 /**
@@ -44,6 +47,7 @@ export function HomeContent({
   stats,
   brands = [],
   projects = [],
+  clients = [],
 }: HomeContentProps) {
   return (
     <div className="bg-background">
@@ -56,6 +60,7 @@ export function HomeContent({
       <CabinShowcaseSection />
       <MaintenanceSection />
       <CompletedProjectsSection projects={projects} />
+      <ClientsSection clients={clients} />
       <BrandsStatsSection stats={stats} brands={brands} />
     </div>
   );

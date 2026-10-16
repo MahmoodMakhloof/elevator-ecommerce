@@ -76,10 +76,10 @@ export default async function ProjectsGalleryPage() {
         </div>
       </section>
       <div className="container mx-auto px-4 pt-10 sm:px-6 lg:px-8">
-        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {projects.map((p) => (
             <li key={p.id}>
-              <ProjectCard project={p} />
+              <ProjectCard project={p} variant="poster" />
             </li>
           ))}
         </ul>

@@ -2,10 +2,64 @@ import Link from "next/link";
 import { Building2, Layers, MapPin } from "lucide-react";
 import { projectTitle, type CompletedProject } from "@/lib/trust/types";
 
-/** Gallery tile — server component, Arabic (the indexable version). */
-export function ProjectCard({ project }: { project: CompletedProject }) {
+/**
+ * Gallery tile — server component, Arabic (the indexable version).
+ * `poster` is the old-site "latest works" look: a tall full-bleed photo with
+ * the title and facts on a dark gradient at the bottom.
+ */
+export function ProjectCard({
+  project,
+  variant = "card",
+  headingLevel = "h2",
+}: {
+  project: CompletedProject;
+  variant?: "card" | "poster";
+  headingLevel?: "h2" | "h3";
+}) {
   const title = projectTitle(project);
   const cover = project.images[0];
+  const Heading = headingLevel;
+
+  if (variant === "poster") {
+    return (
+      <Link
+        href={`/projects-gallery/${encodeURIComponent(project.id)}`}
+        className="group relative block aspect-[18/25] w-full overflow-hidden rounded-xl bg-scrim shadow-sm outline-none transition-shadow hover:shadow-lg focus-visible:ring-4 focus-visible:ring-ring"
+      >
+        {cover ? (
+          <img
+            src={cover}
+            alt={title}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          />
+        ) : null}
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-gradient-to-t from-scrim via-scrim/45 to-transparent transition-opacity duration-500 group-hover:opacity-90"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-1 scale-x-0 ltr:origin-left rtl:origin-right bg-electric transition-transform duration-500 group-hover:scale-x-100"
+        />
+        <div className="absolute inset-x-0 bottom-0 p-5 text-scrim-foreground sm:p-6">
+          <Heading className="text-lg font-bold leading-snug sm:text-xl">{title}</Heading>
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-scrim-foreground/80">
+            <MapPin className="size-4 shrink-0 text-electric" aria-hidden />
+            <span className="truncate">
+              {project.governorate} · {project.buildingType}
+            </span>
+          </p>
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-scrim-foreground/20 bg-scrim/50 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+            <Layers className="size-3.5 text-electric" aria-hidden />
+            {project.elevatorsCount ? `${project.elevatorsCount} ${project.elevatorsCount === 1 ? "مصعد" : "مصاعد"} – ` : ""}
+            {project.floors} دور
+          </p>
+        </div>
+      </Link>
+    );
+  }
+
   return (
     <Link
       href={`/projects-gallery/${encodeURIComponent(project.id)}`}

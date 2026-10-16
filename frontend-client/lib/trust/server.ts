@@ -1,6 +1,6 @@
 import "server-only";
 import { fetchFromApi } from "@/lib/api/server";
-import type { CompletedProject, ReviewSummary } from "./types";
+import type { CompletedProject, ReviewSummary, ShowcaseClient } from "./types";
 
 /**
  * Server reads for the trust signals (Montra rating, projects gallery). They
@@ -33,5 +33,16 @@ export async function fetchCompletedProject(id: string): Promise<CompletedProjec
     });
   } catch {
     return null;
+  }
+}
+
+export async function fetchShowcaseClients(): Promise<ShowcaseClient[]> {
+  try {
+    const res = await fetchFromApi<{ items: ShowcaseClient[] }>("/client/showcase-clients", undefined, {
+      revalidate: 300,
+    });
+    return Array.isArray(res.items) ? res.items.filter((c) => typeof c.logo === "string" && c.logo) : [];
+  } catch {
+    return [];
   }
 }

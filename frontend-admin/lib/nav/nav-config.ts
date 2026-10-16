@@ -99,6 +99,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("blog-categories", "تصنيفات المقالات", "/blog-categories", FolderTree, "content"),
   page("reviews", "تقييمات العملاء", "/reviews", Star, "content"),
   page("completed-projects", "مشاريع نفذناها", "/completed-projects", Building, "content", { keywords: ["أعمالنا"] }),
+  page("showcase-clients", "أهم عملائنا", "/showcase-clients", BadgeCheck, "content", { keywords: ["عملاء", "شركاء", "لوجو"] }),
   page("sections", "المناطق", "/sections", MapPinned, "content"),
   // النظام
   page("whatsapp", "واتساب", "/whatsapp", MessageCircle, "system"),
