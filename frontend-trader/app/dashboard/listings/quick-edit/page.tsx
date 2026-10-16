@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import { toast } from "react-hot-toast";
-import { AlertTriangle, ChevronDown, Library, RefreshCw, Save, SearchX } from "lucide-react";
+import { AlertTriangle, ChevronDown, Info, Library, RefreshCw, Save, SearchX } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { CatalogPickerDialog } from "@/components/listings/quick-edit/catalog-picker-dialog";
+import { ItemDetailsDialog } from "@/components/listings/quick-edit/item-details-dialog";
 import { ItemThumb } from "@/components/listings/item-thumb";
 import {
   EmptyState,
@@ -22,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient, type ImportPreviewRow, type ImportResult } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
-import { localizedName, secondaryName } from "@/lib/catalog";
+import { localizedBrand, localizedDescription, localizedName, secondaryDescription, secondaryName } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { toLatinDigits } from "@/lib/latin-digits";
 import {
@@ -47,15 +48,25 @@ const CATEGORY_PAGE = 60;
 const DRAFT_KEY = (userId: string) => `trader-quick-edit:v1:${userId}`;
 
 type Named = { name?: string | null; nameAr?: string | null };
+type ItemFields = Named & {
+  id: string;
+  images?: unknown;
+  description?: string | null;
+  descriptionAr?: string | null;
+  brand?: string | null;
+  brandAr?: string | null;
+  brandRef?: Named | null;
+  category?: (Named & { id: string }) | null;
+};
 type ListingResponse = {
   id: string;
   itemId: string;
   supplierPrice: number | string;
   stock: number;
   status: "ACTIVE" | "INACTIVE" | "PENDING_REVIEW";
-  item: Named & { id: string; images?: unknown; category?: (Named & { id: string }) | null };
+  item: ItemFields;
 };
-type CatalogItem = Named & { id: string; images?: unknown; category?: (Named & { id: string }) | null };
+type CatalogItem = ItemFields;
 
 const INCOMPLETE: RowState[] = ["noPrice", "noStock", "cleared"];
 const hasError = (v?: ImportPreviewRow) => Boolean(v && (v.error || v.errorCode));
@@ -91,6 +102,7 @@ function QuickEdit() {
   const [checking, setChecking] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [restored, setRestored] = React.useState(false);
+  const [details, setDetails] = React.useState<QuickRow | null>(null);
   const draftReady = React.useRef(false);
 
   const listingRow = React.useCallback(
@@ -98,6 +110,9 @@ function QuickEdit() {
       itemId: l.itemId,
       name: localizedName(l.item, locale) || l.itemId,
       secondary: secondaryName(l.item, locale),
+      description: localizedDescription(l.item, locale),
+      descriptionOther: secondaryDescription(l.item, locale),
+      brand: localizedBrand(l.item, locale),
       images: l.item.images,
       categoryId: l.item.category?.id ?? "",
       categoryName: localizedName(l.item.category, locale),
@@ -110,6 +125,9 @@ function QuickEdit() {
       itemId: i.id,
       name: localizedName(i, locale) || i.id,
       secondary: secondaryName(i, locale),
+      description: localizedDescription(i, locale),
+      descriptionOther: secondaryDescription(i, locale),
+      brand: localizedBrand(i, locale),
       images: i.images,
       categoryId: i.category?.id ?? "",
       categoryName: localizedName(i.category, locale),
@@ -440,11 +458,37 @@ function QuickEdit() {
           ev.changed && "bg-primary/[0.03]",
         )}
       >
-        <ItemThumb images={row.images} className="size-12" />
+        <button
+          type="button"
+          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => setDetails(row)}
+          aria-label={interpolate(q.detailsAria, { name: row.name })}
+          tabIndex={-1}
+        >
+          <ItemThumb images={row.images} className="size-12" />
+        </button>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <bdi className="truncate font-medium" title={row.name}>
-            {row.name}
-          </bdi>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <bdi className="truncate font-medium" title={row.name}>
+              {row.name}
+            </bdi>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 shrink-0 gap-1 px-2 text-xs text-primary"
+              onClick={() => setDetails(row)}
+              aria-label={interpolate(q.detailsAria, { name: row.name })}
+            >
+              <Info className="size-3.5" aria-hidden="true" />
+              {q.details}
+            </Button>
+          </span>
+          {row.description ? (
+            <bdi dir="auto" className="line-clamp-1 text-xs text-foreground/75" title={row.description}>
+              {row.description}
+            </bdi>
+          ) : null}
           <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {row.secondary ? <bdi className="truncate">{row.secondary}</bdi> : null}
             {!row.listing ? <span className="font-medium text-electric">{q.newFromCatalog}</span> : null}
@@ -679,6 +723,8 @@ function QuickEdit() {
           </div>
         </div>
       ) : null}
+
+      <ItemDetailsDialog row={details} onClose={() => setDetails(null)} />
 
       <CatalogPickerDialog
         open={pickerOpen && !catalogLoading}

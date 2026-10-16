@@ -231,6 +231,13 @@ export const listings: typeof Ar = {
     pickerAddNone: "Pick one or more categories",
     pickerCancel: "Cancel",
     added: "{n} items added. Type your price and stock next to the ones you sell.",
+    details: "Details",
+    detailsAria: "Show details of {name}",
+    detailsTitle: "Item details",
+    detailsHint: "Make sure this is the item you sell before you price it.",
+    detailsNoDescription: "This item has no description yet.",
+    detailsOtherLanguage: "Arabic description",
+    detailsClose: "Got it",
     keyboardHint: "Enter moves to the next box.",
   },
 

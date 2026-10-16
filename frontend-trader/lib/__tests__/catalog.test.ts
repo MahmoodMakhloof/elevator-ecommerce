@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  localizedDescription,
+  secondaryDescription,
   apiOrigin,
   collectLeafCategories,
   firstImageUrl,
@@ -134,4 +136,15 @@ test('collectLeafCategories keeps the top-level group for deeper nesting', () =>
     collectLeafCategories(tree, 'ar').map((l) => [l.category.id, l.group]),
     [['c', 'رئيسي']],
   )
+})
+
+test('localizedDescription prefers the active language and falls back; secondaryDescription only when different', () => {
+  const item = { description: '12V adapter for car displays', descriptionAr: '  أدابتور ١٢ فولت لشاشات الكابينة ' }
+  assert.equal(localizedDescription(item, 'ar'), 'أدابتور ١٢ فولت لشاشات الكابينة')
+  assert.equal(localizedDescription(item, 'en'), '12V adapter for car displays')
+  assert.equal(secondaryDescription(item, 'ar'), '12V adapter for car displays')
+  assert.equal(localizedDescription({ description: 'Only English' }, 'ar'), 'Only English')
+  assert.equal(secondaryDescription({ description: 'Only English' }, 'ar'), '')
+  assert.equal(localizedDescription({ descriptionAr: '   ' }, 'ar'), '')
+  assert.equal(localizedDescription(null, 'ar'), '')
 })

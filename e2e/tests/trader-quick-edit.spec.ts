@@ -46,6 +46,15 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   // Every added row starts blank: not set, not available.
   await expect(page.getByText("غير محدد · مش متاح").first()).toBeVisible();
 
+  // «التفاصيل» shows the item's photo, names and Arabic description, to check it is the right one.
+  await page.getByRole("button", { name: /^اعرض تفاصيل / }).nth(1).click();
+  const details = page.getByRole("dialog", { name: "تفاصيل الصنف" });
+  await expect(details).toBeVisible();
+  await expect(details.getByText("مفيش وصف للصنف ده لسه.")).toHaveCount(0);
+  await expect(details.locator("bdi[dir=auto]").first()).not.toBeEmpty();
+  await details.getByRole("button", { name: "تمام" }).click();
+  await expect(details).toBeHidden();
+
   // Row 1 complete (Enter moves price → stock), row 2 stock only, row 3 price only.
   await prices.nth(0).fill("150");
   await prices.nth(0).press("Enter");
@@ -84,4 +93,16 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await expect(page.getByRole("link", { name: "وضع التعديل السريع" })).toBeVisible();
   const section = page.getByRole("region").filter({ has: page.getByRole("heading", { level: 2 }) }).first();
   await expect(section.getByRole("heading", { level: 2 })).toContainText(`${n(2)} منتج`);
+
+  // Adding a single product: the Arabic description shows under the chosen item's name.
+  const available = await ok<any[]>(me.api.get("supplier/listings/available-items"), "available items");
+  const pick = available.find((i) => i.descriptionAr?.trim());
+  expect(pick, "a catalog item with an Arabic description").toBeTruthy();
+  await page.goto(`${TRADER_URL}/dashboard/listings/new`);
+  const itemSearch = page.getByRole("combobox", { name: "الصنف" });
+  await itemSearch.fill(pick.nameAr || pick.name);
+  const option = page.getByRole("option").first();
+  await expect(option).toContainText(pick.descriptionAr.trim().slice(0, 20));
+  await option.click();
+  await expect(page.getByText(pick.descriptionAr.trim()).first()).toBeVisible();
 });

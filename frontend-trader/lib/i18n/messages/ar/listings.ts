@@ -235,6 +235,13 @@ export const listings = {
     pickerAddNone: "اختار قسم أو أكتر",
     pickerCancel: "إلغاء",
     added: "اتضاف {n} صنف. اكتب سعرك ومخزونك قدام اللي بتبيعه.",
+    details: "التفاصيل",
+    detailsAria: "اعرض تفاصيل {name}",
+    detailsTitle: "تفاصيل الصنف",
+    detailsHint: "اتأكد إن ده الصنف اللي بتبيعه قبل ما تكتب سعره.",
+    detailsNoDescription: "مفيش وصف للصنف ده لسه.",
+    detailsOtherLanguage: "الوصف بالإنجليزي",
+    detailsClose: "تمام",
     keyboardHint: "Enter ينقلك للخانة اللي بعدها.",
   },
 
