@@ -412,45 +412,45 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  traderProfile     TraderProfile?
-  orders            Order[]
-  reviews           Review[]
-  favorites         Favorite[]
-  addresses         Address[]
-  supportTickets    SupportTicket[]
-  notifications     Notification[]
-  activityLogs      ActivityLog[]
+  traderProfile            TraderProfile?
+  orders                   Order[]
+  reviews                  Review[]
+  favorites                Favorite[]
+  addresses                Address[]
+  supportTickets           SupportTicket[]
+  notifications            Notification[]
+  activityLogs             ActivityLog[]
   // RFQ projects owned by this installer/customer
-  projects          Project[]
-  projectOrders     ProjectOrder[]     @relation("ProjectOrders")
+  projects                 Project[]
+  projectOrders            ProjectOrder[]            @relation("ProjectOrders")
   // Financial relations
-  invoices          Invoice[]
+  invoices                 Invoice[]
   // Returns relations
-  returnRequests    ReturnRequest[]
+  returnRequests           ReturnRequest[]
   // Design-Your-Cabin relations
-  cabinDesigns      CabinDesign[]      @relation("UserCabinDesigns")
-  cabinOrders       CabinOrder[]       @relation("UserCabinOrders")
+  cabinDesigns             CabinDesign[]             @relation("UserCabinDesigns")
+  cabinOrders              CabinOrder[]              @relation("UserCabinOrders")
   // AI chatbot conversation history
-  chatConversations ChatConversation[]
+  chatConversations        ChatConversation[]
   // Wallet relation
-  wallet            CustomerWallet?
+  wallet                   CustomerWallet?
   // Service requests
-  serviceRequests   ServiceRequest[]   @relation("ServiceRequestCustomer")
+  serviceRequests          ServiceRequest[]          @relation("ServiceRequestCustomer")
   maintenanceSubscriptions MaintenanceSubscription[] @relation("MaintenanceSubscriptionCustomer")
   // Purges this user performed (SetNull, so the audit outlives the performer)
-  purgesPerformed   PurgeAudit[]       @relation("PurgesPerformed")
+  purgesPerformed          PurgeAudit[]              @relation("PurgesPerformed")
   // Admin-published quotations (supplier anonymity)
-  publishedQuotes   ProjectQuote[]     @relation("ProjectQuotePublisher")
+  publishedQuotes          ProjectQuote[]            @relation("ProjectQuotePublisher")
 
   @@map("users")
 }
 
 // Trader Profile Model
 model TraderProfile {
-  id               String   @id @default(uuid())
-  userId           String   @unique
+  id               String    @id @default(uuid())
+  userId           String    @unique
   companyName      String
-  companySlug      String   @unique
+  companySlug      String    @unique
   description      String?
   descriptionAr    String? // Arabic description
   commercialRecord String? // CR number
@@ -461,21 +461,21 @@ model TraderProfile {
   address          String?
   city             String? // DEPRECATED: Will be migrated to sections
   governorate      String? // DEPRECATED: Will be migrated to sections
-  country          String   @default("Egypt") // DEPRECATED: Will be migrated to sections
+  country          String    @default("Egypt") // DEPRECATED: Will be migrated to sections
   pickupSectionId  String? // Primary pickup/warehouse location section for shipping calculations
-  isVerified       Boolean  @default(false)
-  isActive         Boolean  @default(true)
-  rating           Float    @default(0)
-  totalSales       Int      @default(0)
-  totalOrders      Int      @default(0)
+  isVerified       Boolean   @default(false)
+  isActive         Boolean   @default(true)
+  rating           Float     @default(0)
+  totalSales       Int       @default(0)
+  totalOrders      Int       @default(0)
   // Set when a superadmin ANONYMIZEs this trader. The row is kept rather than
   // deleted because CommissionRecord.traderId, CommissionInvoice.traderId,
   // TraderLedger.traderId and CommissionLedgerEntry.traderId are all non-null:
   // there is nothing to point them at once the profile is gone.
   anonymizedAt     DateTime?
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Cabin Manufacturer flag (a CABIN_MANUFACTURER reuses this profile)
   isCabinManufacturer Boolean @default(false)
@@ -500,38 +500,38 @@ model TraderProfile {
   brandAuthorizations Json? // [{brand, docUrl?, verifiedAt?}] for sensitive parts (traction, brakes, safety gear)
 
   // Relations
-  user                User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviews             Review[]
-  orders              Order[]
-  notifications       Notification[]
-  activityLogs        ActivityLog[]
-  supplierOffers      SupplierOffer[]
-  supplierOfferItems  SupplierOfferItem[]            @relation("SupplierOfferItemSupplier")
-  returnRequests      ReturnRequest[]
-  supplierListings    SupplierListing[]              @relation("SupplierListings")
-  assignments         OrderAssignment[]              @relation("SupplierAssignments")
-  subOrders           SubOrder[]                     @relation("SubOrderAssignments")
-  subOrderAssignments SubOrderAssignment[]           @relation("SubOrderAssignmentHistory")
-  deliveryNotes       DeliveryNote[]
-  sections            TraderSection[] // New: Sections the trader serves
-  pickupSection       Section?                       @relation("TraderPickupSection", fields: [pickupSectionId], references: [id])
-  projectAssignments  Project[]                      @relation("ProjectAssignments") // Projects assigned to this trader
-  projectOrders       ProjectOrder[]                 @relation("TraderProjectOrders") // Project orders for this trader
+  user                  User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews               Review[]
+  orders                Order[]
+  notifications         Notification[]
+  activityLogs          ActivityLog[]
+  supplierOffers        SupplierOffer[]
+  supplierOfferItems    SupplierOfferItem[]            @relation("SupplierOfferItemSupplier")
+  returnRequests        ReturnRequest[]
+  supplierListings      SupplierListing[]              @relation("SupplierListings")
+  assignments           OrderAssignment[]              @relation("SupplierAssignments")
+  subOrders             SubOrder[]                     @relation("SubOrderAssignments")
+  subOrderAssignments   SubOrderAssignment[]           @relation("SubOrderAssignmentHistory")
+  deliveryNotes         DeliveryNote[]
+  sections              TraderSection[] // New: Sections the trader serves
+  pickupSection         Section?                       @relation("TraderPickupSection", fields: [pickupSectionId], references: [id])
+  projectAssignments    Project[]                      @relation("ProjectAssignments") // Projects assigned to this trader
+  projectOrders         ProjectOrder[]                 @relation("TraderProjectOrders") // Project orders for this trader
   // Commission relations
-  commissionRecords   CommissionRecord[]
-  commissionInvoices  CommissionInvoice[]
-  traderLedgers       TraderLedger[]
-  ledgerEntries       CommissionLedgerEntry[]
+  commissionRecords     CommissionRecord[]
+  commissionInvoices    CommissionInvoice[]
+  traderLedgers         TraderLedger[]
+  ledgerEntries         CommissionLedgerEntry[]
   // Design-Your-Cabin relations (manufacturer-owned catalog + orders)
-  cabinMaterials      CabinMaterial[] // DEPRECATED, see CabinMaterial
-  cabinFloorOptions   CabinFloorOption[] // DEPRECATED
-  cabinDoorStyles     CabinDoorStyle[] // DEPRECATED
-  cabinOptionPrices   CabinManufacturerOptionPrice[]
-  cabinAssignments    CabinOrderAssignment[]         @relation("CabinOrderAssignments")
-  cabinPricingProfile CabinPricingProfile?
-  cabinDesigns        CabinDesign[]                  @relation("ManufacturerCabinDesigns")
-  cabinOrders         CabinOrder[]                   @relation("ManufacturerCabinOrders")
-  itemRequests        ItemRequest[]                  @relation("ItemRequests")
+  cabinMaterials        CabinMaterial[] // DEPRECATED, see CabinMaterial
+  cabinFloorOptions     CabinFloorOption[] // DEPRECATED
+  cabinDoorStyles       CabinDoorStyle[] // DEPRECATED
+  cabinOptionPrices     CabinManufacturerOptionPrice[]
+  cabinAssignments      CabinOrderAssignment[]         @relation("CabinOrderAssignments")
+  cabinPricingProfile   CabinPricingProfile?
+  cabinDesigns          CabinDesign[]                  @relation("ManufacturerCabinDesigns")
+  cabinOrders           CabinOrder[]                   @relation("ManufacturerCabinOrders")
+  itemRequests          ItemRequest[]                  @relation("ItemRequests")
   whatsappConversations WhatsAppConversation[]
 
   // WhatsApp notifications (opt-in via a link code the trader sends from their own phone)
@@ -581,13 +581,13 @@ model Category {
 /// CABIN_MANUFACTURER plus a TraderProfile — an account that logs in and quotes.
 /// A Brand never logs in; it only labels who made a part.
 model Brand {
-  id            String   @id @default(uuid())
-  name          String   @unique
-  nameAr        String?
-  slug          String   @unique
-  logo          String?
-  description   String?  @db.Text
-  descriptionAr String?  @db.Text
+  id             String   @id @default(uuid())
+  name           String   @unique
+  nameAr         String?
+  slug           String   @unique
+  logo           String?
+  description    String?  @db.Text
+  descriptionAr  String?  @db.Text
   // Brand landing page (/brands/{slug}): search snippet, the spellings buyers
   // type (مونتنارى، مونتانارى…), origin country and visible FAQ.
   seoTitle       String?  @db.VarChar(255)
@@ -595,10 +595,10 @@ model Brand {
   aliases        Json?
   country        String?
   faq            Json?
-  isActive      Boolean  @default(true)
-  order         Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isActive       Boolean  @default(true)
+  order          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   // Relations
   items Item[]
@@ -644,15 +644,15 @@ model Project {
 }
 
 model BomPattern {
-  id          String   @id @default(uuid())
-  name        String
-  description String?
-  isActive    Boolean  @default(true)
-  priority    Int      @default(0)
+  id                 String   @id @default(uuid())
+  name               String
+  description        String?
+  isActive           Boolean  @default(true)
+  priority           Int      @default(0)
   /// Coverage report exclusions: { categoryIds: string[], itemIds: string[] }
   coverageExclusions Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   // Relations
   items    BomPatternItem[]
@@ -861,23 +861,23 @@ model ProjectQuote {
 
 // Order Model
 model Order {
-  id            String         @id @default(uuid())
-  orderNumber   String         @unique
-  userId        String
+  id                  String         @id @default(uuid())
+  orderNumber         String         @unique
+  userId              String
   /// Client-generated key for one checkout attempt; a retried request with the
   /// same key returns this order instead of placing (and reserving) another.
-  checkoutKey         String?   @db.VarChar(100)
+  checkoutKey         String?        @db.VarChar(100)
   /// SHA-256 of the canonical request the key was first used with; the same
   /// key with a different cart is refused rather than replayed.
-  checkoutFingerprint String?   @db.Char(64)
-  traderId      String? // Selected supplier (hidden from client API)
-  status        OrderStatus    @default(PENDING)
-  paymentStatus PaymentStatus  @default(PENDING)
-  paymentMethod PaymentMethod?
-  total         Decimal        @db.Decimal(19, 4) // Final price shown to client
-  currency      String         @default("EGP")
-  shippingCost  Decimal        @default(0) @db.Decimal(19, 4)
-  tax           Decimal        @default(0) @db.Decimal(19, 4)
+  checkoutFingerprint String?        @db.Char(64)
+  traderId            String? // Selected supplier (hidden from client API)
+  status              OrderStatus    @default(PENDING)
+  paymentStatus       PaymentStatus  @default(PENDING)
+  paymentMethod       PaymentMethod?
+  total               Decimal        @db.Decimal(19, 4) // Final price shown to client
+  currency            String         @default("EGP")
+  shippingCost        Decimal        @default(0) @db.Decimal(19, 4)
+  tax                 Decimal        @default(0) @db.Decimal(19, 4)
 
   // Fake-order protection: orders that push the customer's COD exposure over
   // their tiered cap require a deposit; suppliers are only assigned after the
@@ -894,7 +894,7 @@ model Order {
   paymentReceiptUrl            String?
   paymentReceiptRef            String? // bank / InstaPay transfer reference
   paymentReceiptAt             DateTime?
-  paymentReceiptRejectedReason String? @db.Text
+  paymentReceiptRejectedReason String?   @db.Text
 
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
@@ -914,9 +914,9 @@ model Order {
   updatedAt DateTime @updatedAt
 
   // Relations
-  trader                 TraderProfile?       @relation(fields: [traderId], references: [id])
-  user                   User                 @relation(fields: [userId], references: [id])
-  destinationSection     Section?             @relation("OrderDestinationSections", fields: [destinationSectionId], references: [id])
+  trader                 TraderProfile?        @relation(fields: [traderId], references: [id])
+  user                   User                  @relation(fields: [userId], references: [id])
+  destinationSection     Section?              @relation("OrderDestinationSections", fields: [destinationSectionId], references: [id])
   orderItems             OrderItem[]
   assignments            OrderAssignment[]
   subOrders              SubOrder[] // SubOrder-level groupings
@@ -926,11 +926,12 @@ model Order {
   invoices               Invoice[]
   // Returns relations
   returnRequests         ReturnRequest[]
-  exchangeReturnRequests ReturnRequest[]      @relation("ExchangeOrders")
+  exchangeReturnRequests ReturnRequest[]       @relation("ExchangeOrders")
   paymentTransactions    PaymentTransaction[]
   reviewRequest          ReviewRequest?
   whatsappNotices        WhatsAppOrderNotice[]
 
+  @@unique([userId, checkoutKey])
   @@index([userId])
   @@index([status])
   @@index([orderNumber])
@@ -940,7 +941,6 @@ model Order {
   @@index([userId, createdAt])
   @@index([depositStatus])
   @@index([paymentStatus])
-  @@unique([userId, checkoutKey])
   @@map("orders")
 }
 
@@ -1212,6 +1212,8 @@ enum NotificationType {
   SERVICE_REQUEST_CREATED
   SERVICE_REQUEST_UPDATED
   PARTNER_APPLICATION_SUBMITTED
+  QUOTE_REQUEST_SUBMITTED
+  QUOTE_REQUEST_ANSWERED
 }
 
 model Notification {
@@ -1522,38 +1524,38 @@ enum SubOrderStatus {
 
 // SubOrder Model - Groups items by trader for assignment
 model SubOrder {
-  id                    String         @id @default(uuid())
-  orderId               String
-  traderId              String? // Assigned trader (null until assigned)
-  status                SubOrderStatus @default(PENDING)
-  total                 Decimal        @db.Decimal(19, 4) // Total price for this SubOrder
-  internalPrice         Decimal?       @db.Decimal(19, 4) // Internal supplier price
-  adminMargin           Decimal?       @db.Decimal(19, 4) // Admin margin
-  shippingCost          Decimal        @default(0) @db.Decimal(19, 4) // Calculated shipping cost for this suborder
-  shippingClass         String? @db.VarChar(20)
+  id                      String         @id @default(uuid())
+  orderId                 String
+  traderId                String? // Assigned trader (null until assigned)
+  status                  SubOrderStatus @default(PENDING)
+  total                   Decimal        @db.Decimal(19, 4) // Total price for this SubOrder
+  internalPrice           Decimal?       @db.Decimal(19, 4) // Internal supplier price
+  adminMargin             Decimal?       @db.Decimal(19, 4) // Admin margin
+  shippingCost            Decimal        @default(0) @db.Decimal(19, 4) // Calculated shipping cost for this suborder
+  shippingClass           String?        @db.VarChar(20)
   // Supplier-collected shipping fee, priced from the platform rate table when
   // the supplier picks a shipment size. Paid to the courier at delivery on a
   // separate SHIPPING invoice; never part of the order total or platform dues.
-  deliveryFee      Decimal?  @db.Decimal(19, 4)
-  deliveryFeeSetAt DateTime?
+  deliveryFee             Decimal?       @db.Decimal(19, 4)
+  deliveryFeeSetAt        DateTime?
   /// Set when an admin overrides the fee; the supplier can no longer re-pick.
   deliveryFeeOverriddenAt DateTime?
-  sourceSectionId       String? // Trader's section (where shipment originates)
-  destinationSectionId  String? // Customer's section (where shipment goes)
-  assignedAt            DateTime? // When assigned to trader
-  acceptedAt            DateTime? // DEPRECATED: When trader accepted (kept for backward compatibility)
-  shippedAt             DateTime? // When trader shipped items
-  deliveredAt           DateTime? // When items were delivered to customer
-  deliveryFailedAt      DateTime? // When delivery failed
-  deliveryFailureReason Json? // Reason for delivery failure (CLIENT_NOT_AVAILABLE, CLIENT_REFUSED, etc.)
-  reScheduledAt         DateTime? // When delivery was rescheduled
-  cashReceivedAt        DateTime? // DEPRECATED: When cash payment was received (kept for backward compatibility)
-  rejectedAt            DateTime? // When trader rejected
-  rejectionCount        Int            @default(0) // Count of rejections for reassignment logic
-  rejectionReason       String?        @db.Text // Last rejection reason
-  cancellationReason    String?        @db.Text // Reason for cancellation (separate from rejectionReason)
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  sourceSectionId         String? // Trader's section (where shipment originates)
+  destinationSectionId    String? // Customer's section (where shipment goes)
+  assignedAt              DateTime? // When assigned to trader
+  acceptedAt              DateTime? // DEPRECATED: When trader accepted (kept for backward compatibility)
+  shippedAt               DateTime? // When trader shipped items
+  deliveredAt             DateTime? // When items were delivered to customer
+  deliveryFailedAt        DateTime? // When delivery failed
+  deliveryFailureReason   Json? // Reason for delivery failure (CLIENT_NOT_AVAILABLE, CLIENT_REFUSED, etc.)
+  reScheduledAt           DateTime? // When delivery was rescheduled
+  cashReceivedAt          DateTime? // DEPRECATED: When cash payment was received (kept for backward compatibility)
+  rejectedAt              DateTime? // When trader rejected
+  rejectionCount          Int            @default(0) // Count of rejections for reassignment logic
+  rejectionReason         String?        @db.Text // Last rejection reason
+  cancellationReason      String?        @db.Text // Reason for cancellation (separate from rejectionReason)
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
 
   // Commission Fields
   commissionRate    Float? // % rate applied to this SubOrder
@@ -1688,17 +1690,17 @@ model DeliveryNote {
 // ═══════════════════════════════════════════════════════════════════════
 
 model ReturnRequest {
-  id                   String       @id @default(uuid())
-  returnNumber         String       @unique // RET-2025-000001
+  id                   String              @id @default(uuid())
+  returnNumber         String              @unique // RET-2025-000001
   orderId              String
   traderId             String // المورد المسؤول
   userId               String // العميل
-  returnType           ReturnType   @default(EXCHANGE)
-  status               ReturnStatus @default(REQUESTED)
-  reason               String       @db.Text // سبب المرتجع
-  isShippingError      Boolean      @default(false) // شحن خاطئ
-  notes                String?      @db.Text // ملاحظات المورد
-  requestedAt          DateTime     @default(now())
+  returnType           ReturnType          @default(EXCHANGE)
+  status               ReturnStatus        @default(REQUESTED)
+  reason               String              @db.Text // سبب المرتجع
+  isShippingError      Boolean             @default(false) // شحن خاطئ
+  notes                String?             @db.Text // ملاحظات المورد
+  requestedAt          DateTime            @default(now())
   reviewedAt           DateTime? // تاريخ مراجعة المورد
   approvedAt           DateTime? // تاريخ الموافقة
   completedAt          DateTime? // تاريخ الإكمال
@@ -1707,7 +1709,7 @@ model ReturnRequest {
   commissionReversedAt DateTime? // تاريخ عكس العمولة (للإرجاع المالي) — يضمن عدم التكرار
   refundMethod         ReturnRefundMethod? // how the customer was refunded (set by admin on completion)
   refundReference      String? // wallet transaction id, or bank/cash reference
-  refundAmount         Decimal? @db.Decimal(19, 4) // customer-price value refunded
+  refundAmount         Decimal?            @db.Decimal(19, 4) // customer-price value refunded
   refundedAt           DateTime?
   escalatedAt          DateTime? // stuck-in-REQUESTED escalation sent to admins (once)
 
@@ -2048,19 +2050,19 @@ model Country {
 
 // Section Model (Governorates/Regions)
 model Section {
-  id        String   @id @default(uuid())
-  name      String
-  nameAr    String?
-  countryId String
-  latitude  Float // Coordinates for distance calculation
-  longitude Float
-  isActive  Boolean  @default(true)
+  id            String   @id @default(uuid())
+  name          String
+  nameAr        String?
+  countryId     String
+  latitude      Float // Coordinates for distance calculation
+  longitude     Float
+  isActive      Boolean  @default(true)
   /// Whether Montra ships parts orders to this governorate. Distinct from
   /// `isActive` (which means the section exists at all) — a governorate can
   /// stay active for services coverage while being closed for orders.
-  ordersEnabled Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  ordersEnabled Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relations
   country              Country           @relation(fields: [countryId], references: [id], onDelete: Cascade)
@@ -2294,12 +2296,12 @@ model CabinOption {
 // A standard cabin preset the customer can start from instead of a blank
 // configurator. Its price is derived from its options — it is never priced directly.
 model CabinModel {
-  id                    String   @id @default(uuid())
-  code                  String   @unique
+  id                    String       @id @default(uuid())
+  code                  String       @unique
   name                  String
   nameAr                String?
-  description           String?  @db.Text
-  descriptionAr         String?  @db.Text
+  description           String?      @db.Text
+  descriptionAr         String?      @db.Text
   heroImage             String?
   images                Json? // string[]
   widthMm               Int
@@ -2949,23 +2951,23 @@ enum WhatsAppMessageStatus {
 }
 
 model WhatsAppConversation {
-  id            String                   @id @default(uuid())
-  chatId        String                   @unique // 2012xxxxxxx@c.us or xxx@lid
-  phone         String? // E.164 digits, resolved via provider when @lid
-  displayName   String? // pushName
-  traderId      String? // set when the chat is a linked trader
-  mode          WhatsAppConversationMode @default(BOT)
-  humanUntil    DateTime? // HUMAN mode auto-reverts to BOT after this
-  unread        Int                      @default(0)
-  lastInboundAt DateTime?
-  lastMessageAt DateTime?
-  summary          String?   @db.Text // rolling bot memory; never phone numbers or addresses
+  id               String                   @id @default(uuid())
+  chatId           String                   @unique // 2012xxxxxxx@c.us or xxx@lid
+  phone            String? // E.164 digits, resolved via provider when @lid
+  displayName      String? // pushName
+  traderId         String? // set when the chat is a linked trader
+  mode             WhatsAppConversationMode @default(BOT)
+  humanUntil       DateTime? // HUMAN mode auto-reverts to BOT after this
+  unread           Int                      @default(0)
+  lastInboundAt    DateTime?
+  lastMessageAt    DateTime?
+  summary          String?                  @db.Text // rolling bot memory; never phone numbers or addresses
   summaryUpdatedAt DateTime? // createdAt of the newest message folded into `summary`
   recentProducts   Json? // [{ name, slug }] last products the bot showed, max 5
-  createdAt     DateTime                 @default(now())
-  updatedAt     DateTime                 @updatedAt
-  messages      WhatsAppMessage[]
-  trader        TraderProfile?           @relation(fields: [traderId], references: [id], onDelete: SetNull)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  messages         WhatsAppMessage[]
+  trader           TraderProfile?           @relation(fields: [traderId], references: [id], onDelete: SetNull)
 
   @@index([lastMessageAt])
   @@index([traderId])
@@ -3093,7 +3095,7 @@ model ServiceRequest {
   city        String
   street      String
   landmark    String?
-  mapUrl      String? @db.VarChar(500)
+  mapUrl      String?  @db.VarChar(500)
   sectionId   String?
   section     Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
 
@@ -3140,7 +3142,7 @@ model ServiceRequest {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  quote ServiceQuote?
+  quote                   ServiceQuote?
   maintenanceSubscription MaintenanceSubscription?
 
   @@index([customerId])
@@ -3320,4 +3322,94 @@ model PartnerApplication {
   @@index([status, createdAt])
   @@index([phone, kind, status])
   @@map("partner_applications")
+}
+
+// ─── Quote requests (platform-fulfilled) ───────────────────────────────────
+// A cart that holds an item no supplier prices right now goes to Montra as a
+// quote request instead of a checkout. The team prices it by phone, sends a
+// quote, and on acceptance Montra itself sources and delivers it (no
+// supplier assignment). Guests send it with a name and a mobile number.
+
+enum QuoteRequestStatus {
+  NEW
+  QUOTED
+  ACCEPTED
+  DECLINED
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum QuotePaymentPreference {
+  CASH_ON_DELIVERY
+  BANK_TRANSFER
+  MOBILE_WALLET
+}
+
+model QuoteRequest {
+  id                String                 @id @default(uuid())
+  /// Short code shown to the customer and read out on the phone (QR-XXXXXX).
+  reference         String                 @unique
+  /// SHA-256 of the private link token (the customer's access without an account).
+  accessTokenHash   String                 @unique
+  /// Set when a signed-in customer sent it (no relation: guests have none).
+  userId            String?
+  contactName       String
+  /// Normalised Egyptian mobile (01xxxxxxxxx).
+  phone             String
+  email             String?
+  governorate       String
+  city              String?
+  address           String                 @db.Text
+  /// A maps link (shared location or "use my location").
+  locationUrl       String?                @db.VarChar(500)
+  notes             String?                @db.Text
+  paymentPreference QuotePaymentPreference
+  status            QuoteRequestStatus     @default(NEW)
+  /// Quote terms, set by the team.
+  shippingFee       Decimal?               @db.Decimal(12, 2)
+  deliveryDays      Int?
+  validUntil        DateTime?
+  /// Shown to the customer with the quote.
+  customerNote      String?                @db.Text
+  /// Internal only.
+  adminNotes        String?                @db.Text
+  quotedAt          DateTime?
+  quotedById        String?
+  respondedAt       DateTime?
+  declineReason     String?                @db.Text
+  paidAt            DateTime?
+  cancelReason      String?                @db.Text
+  statusChangedAt   DateTime               @default(now())
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  items             QuoteRequestItem[]
+
+  @@index([status, createdAt])
+  @@index([phone])
+  @@index([userId])
+  @@map("quote_requests")
+}
+
+model QuoteRequestItem {
+  id             String       @id @default(uuid())
+  quoteRequestId String
+  quoteRequest   QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+  /// The catalog item (no relation: the request keeps its snapshot if the item goes).
+  itemId         String?
+  itemName       String
+  itemNameAr     String?
+  images         Json?
+  quantity       Int
+  /// What the team pays its source (internal).
+  unitCost       Decimal?     @db.Decimal(12, 2)
+  /// What the customer pays.
+  unitPrice      Decimal?     @db.Decimal(12, 2)
+  /// Who it is sourced from (internal).
+  sourceNote     String?      @db.Text
+  sortOrder      Int          @default(0)
+
+  @@index([quoteRequestId])
+  @@map("quote_request_items")
 }
