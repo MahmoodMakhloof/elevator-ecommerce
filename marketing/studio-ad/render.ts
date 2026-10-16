@@ -1,7 +1,8 @@
 /**
- * Renders stage.html (16:9) or stage-reel.html (9:16, AD_STAGE=stage-reel.html)
- * frame by frame (deterministic, 30 fps) and
- * muxes it with the music into an MP4.
+ * Renders a stage page frame by frame (deterministic, 30 fps) and muxes it
+ * with the music into an MP4: stage.html (16:9), stage-reel.html (9:16), or
+ * any other stage via AD_STAGE (a path from here; portrait when its file name
+ * contains "reel"). The stage's clips/ folder is linked next to the stage.
  *
  *   npx tsx render.ts <workDir> [from=0] [to=78] [--preview]
  *
@@ -22,7 +23,8 @@ const to = Number(toArg ?? 78);
 const WORKERS = Number(process.env.AD_WORKERS || 4);
 /** stage.html = 16:9 (1920×1080); stage-reel.html = 9:16 reels (1080×1920). */
 const STAGE = process.env.AD_STAGE || "stage.html";
-const [W, H] = STAGE.includes("reel") ? [1080, 1920] : [1920, 1080];
+const STAGE_PATH = path.resolve(here, STAGE);
+const [W, H] = path.basename(STAGE).includes("reel") ? [1080, 1920] : [1920, 1080];
 
 async function main() {
   const clipsDir = path.join(workDir, "clips");
@@ -34,7 +36,7 @@ async function main() {
     }
   }
   // The stage loads clips/ next to itself: link the work dir's clips there.
-  const link = path.join(here, "clips");
+  const link = path.join(path.dirname(STAGE_PATH), "clips");
   try {
     fs.rmSync(link, { recursive: true, force: true });
   } catch {}
@@ -53,11 +55,18 @@ async function main() {
   const started = Date.now();
   async function worker() {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-    await ctx.addInitScript((c) => {
-      (window as any).CLIPS = c;
-    }, clips);
+    // setup.json (when the work dir has one) carries real demo data, e.g. order numbers.
+    const setupFile = path.join(workDir, "setup.json");
+    const setup = fs.existsSync(setupFile) ? JSON.parse(fs.readFileSync(setupFile, "utf8")) : null;
+    await ctx.addInitScript(
+      ([c, st]) => {
+        (window as any).CLIPS = c;
+        (window as any).SETUP = st;
+      },
+      [clips, setup] as const,
+    );
     const page = await ctx.newPage();
-    await page.goto("file://" + path.join(here, STAGE));
+    await page.goto("file://" + STAGE_PATH);
     await page.evaluate(() => document.fonts.ready);
     for (;;) {
       const i = next++;
@@ -76,7 +85,8 @@ async function main() {
   await Promise.all(Array.from({ length: WORKERS }, worker));
   await browser.close();
 
-  const base = STAGE.includes("reel") ? "montra-studio-reel" : "montra-studio-ad";
+  const base =
+    STAGE === "stage-reel.html" ? "montra-studio-reel" : STAGE === "stage.html" ? "montra-studio-ad" : path.basename(STAGE, ".html");
   const out = path.join(workDir, preview ? `${base}-preview.mp4` : `${base}.mp4`);
   const music = path.join(workDir, "music.wav");
   const args = ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(framesDir, "f%05d.jpg")];
