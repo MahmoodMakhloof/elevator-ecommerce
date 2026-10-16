@@ -1,0 +1,43 @@
+/* Shared look of the Montra feature reels (9:16, 1080×1920). Each reel sets
+   --accent / --accent2 on #stage for its own colour. */
+@font-face{font-family:Tajawal;font-weight:400;src:url(../studio-ad/assets/fonts/tajawal-400-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:400;src:url(../studio-ad/assets/fonts/tajawal-400-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:500;src:url(../studio-ad/assets/fonts/tajawal-500-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:500;src:url(../studio-ad/assets/fonts/tajawal-500-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:700;src:url(../studio-ad/assets/fonts/tajawal-700-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:700;src:url(../studio-ad/assets/fonts/tajawal-700-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+:root{--electric:#0A84F0;--deep:#0050B0;--glow:#2E9BFF;--night:#060D1C;--slate:#98A6BB}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);font-family:Tajawal,sans-serif;color:#fff}
+#stage{--accent:#0A84F0;--accent2:#5cb6ff;position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(900px 1100px at 60% 30%,#10264d 0%,var(--night) 62%)}
+.layer{position:absolute;inset:0;opacity:0;display:none;will-change:opacity,transform}
+.grid{position:absolute;inset:-200px;background-image:linear-gradient(rgba(46,155,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(46,155,255,.07) 1px,transparent 1px);background-size:80px 80px}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5}
+.headline{position:absolute;left:70px;right:70px;text-align:center;font-weight:700;line-height:1.25;text-shadow:0 8px 40px rgba(0,0,0,.45)}
+.word{display:inline-block;margin:0 .13em;will-change:transform,opacity}
+.accent{color:var(--accent)}
+.grad{background:linear-gradient(180deg,var(--accent2),var(--accent) 75%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{position:absolute;left:90px;right:90px;text-align:center;font-weight:500;color:#c9d6ea;line-height:1.45}
+.chip{display:inline-flex;align-items:center;gap:16px;padding:20px 34px;border-radius:999px;background:rgba(255,255,255,.07);border:2px solid color-mix(in srgb,var(--accent) 60%,transparent);font-size:44px;font-weight:700;color:#fff;white-space:nowrap;will-change:transform,opacity}
+.chip .ic{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#06101f;font-size:32px;font-weight:700}
+.stack{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:26px}
+.phone{position:absolute;width:560px;height:1212px;border-radius:70px;background:#0b0f18;padding:16px;box-shadow:0 50px 140px rgba(0,0,0,.65),0 0 0 3px #2a3448 inset,0 0 0 9px #111826;will-change:transform}
+.phone .scr{position:relative;width:100%;height:100%;overflow:hidden;border-radius:56px;background:#fff}
+.phone .scr img{position:absolute;left:0;top:0;width:100%;height:auto;transform-origin:50% 0}
+.phone .notch{position:absolute;top:30px;left:50%;width:130px;height:34px;margin-left:-65px;border-radius:20px;background:#05080f;z-index:2}
+.laptop{position:absolute;width:980px;left:50px;will-change:transform}
+.laptop .screen{position:relative;border-radius:22px 22px 6px 6px;background:#0b1222;padding:18px 18px 22px;box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 2px #26324a inset}
+.laptop .view{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:6px;background:#fff}
+.laptop .view img{position:absolute;left:0;top:0;width:100%;transform-origin:0 0}
+.laptop .base{height:20px;margin:0 -36px;border-radius:0 0 28px 28px;background:linear-gradient(#cfd6e2,#8a94a6);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.callout{position:absolute;padding:22px 34px;border-radius:26px;background:var(--accent);color:#06101f;font-size:46px;font-weight:700;box-shadow:0 24px 60px rgba(0,0,0,.45);white-space:nowrap;will-change:transform,opacity}
+.callout.dark{background:#0d1830;color:#fff;border:2px solid var(--accent)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
+.tint{position:absolute;inset:0;background:var(--accent);opacity:0;pointer-events:none;mix-blend-mode:screen;z-index:49}
+.bar{position:absolute;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--deep),var(--accent),var(--accent2))}
+.counter{font-variant-numeric:tabular-nums;direction:ltr;display:inline-block}
+.end .logo{position:absolute;width:440px;left:320px;top:330px}
+.end .url{position:absolute;left:0;right:0;text-align:center;font-size:66px;font-weight:700;direction:ltr;color:#fff}
+.end .cta{position:absolute;left:50%;transform:translateX(-50%);padding:30px 56px;border-radius:999px;background:var(--accent);color:#06101f;font-size:50px;font-weight:700;white-space:nowrap}
+.progress{position:absolute;left:70px;right:70px;bottom:70px;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;z-index:40}
+.progress i{display:block;height:100%;width:0;background:var(--accent)}

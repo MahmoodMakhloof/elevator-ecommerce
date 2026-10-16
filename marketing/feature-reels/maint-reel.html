@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ميعطلش فجأة — reel stage</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#stage{--accent:#21C68B;--accent2:#A8F2D2}
+.cal{position:absolute;left:240px;width:600px;top:560px;height:620px;border-radius:44px;background:#f4f7fb;color:#0F1B33;box-shadow:0 40px 120px rgba(0,0,0,.6);overflow:hidden}
+.cal .hd{height:170px;background:var(--accent);color:#03170f;display:grid;place-items:center;font-size:84px;font-weight:700}
+.cal .bd{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;padding:34px}
+.cal .bd i{display:block;height:52px;border-radius:12px;background:#dde5ef}
+.cal .ring{position:absolute;top:-24px;width:30px;height:70px;border-radius:15px;background:#c3ccd8}
+.months{position:absolute;left:90px;right:90px;top:520px;display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+.month{height:190px;border-radius:30px;background:rgba(255,255,255,.06);border:2px solid rgba(33,198,139,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:44px;font-weight:700}
+.month .ck{width:70px;height:70px;border-radius:50%;background:var(--accent);color:#03170f;display:grid;place-items:center;font-size:44px;font-weight:700;opacity:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#21C68B;opacity:.2;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <!-- S0 0-4.3: when did anyone last look at it? -->
+  <div class="layer" id="s0">
+    <div class="headline" id="s0t" style="top:200px;font-size:92px"></div>
+    <div class="cal" id="s0cal"><div class="ring" style="left:150px"></div><div class="ring" style="right:150px"></div><div class="hd" id="s0m">يناير</div><div class="bd" id="s0bd"></div></div>
+    <div class="headline" id="s0u" style="top:1330px;font-size:84px"></div>
+  </div>
+
+  <!-- S1 4.3-6.4: breakdowns don't knock -->
+  <div class="layer" id="s1" style="background:#020509">
+    <div class="headline" id="s1t" style="top:720px;font-size:130px"></div>
+  </div>
+
+  <!-- S2 6.4-14: the page -->
+  <div class="layer" id="s2">
+    <div class="headline" id="s2t" style="top:110px;font-size:84px"></div>
+    <div class="phone" id="s2p" style="left:260px;top:430px"><div class="notch"></div><div class="scr"><img id="s2img" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top"></div></div>
+    <div class="callout" id="s2c" style="left:60px;top:1520px">زيارة كل شهر</div>
+  </div>
+
+  <!-- S3 14-21.5: twelve months, twelve visits -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3t" style="top:200px;font-size:96px"></div>
+    <div class="months" id="s3m"></div>
+    <div class="stack" id="s3chips" style="top:1430px;flex-direction:row;justify-content:center"></div>
+  </div>
+
+  <div class="layer end" id="end">
+    <div class="bar" style="top:0"></div>
+    <img class="logo" id="endLogo" src="../studio-ad/assets/brand/montra-lockup-vertical-reversed.svg" alt="">
+    <div class="headline" id="endT" style="top:820px;font-size:100px;line-height:1.3"></div>
+    <div class="cta" id="endCta" style="top:1240px"></div>
+    <div class="url" id="endUrl" style="top:1420px"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="progress"><i></i></div>
+  <div class="tint" id="tint"></div>
+  <div class="flash" id="flash"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { seg, easeOut, back, lerp, $, show, words, chips, frame, hit, hitTint, shake, pulse } = K;
+const TOTAL = 26;
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+(function build() {
+  $('s0bd').innerHTML = Array.from({ length: 28 }, () => '<i></i>').join('');
+  $('s3m').innerHTML = MONTHS.map((m) => `<div class="month"><span class="ck">✓</span>${m}</div>`).join('');
+})();
+
+window.renderAt = async function (t) {
+  K.background(t);
+
+  if (show('s0', t, 0, 4.32, 0.08)) {
+    words('s0t', [['آخر'], ['مرة'], ['حد'], ['بص'], ['\n'], ['على'], ['الأسانسير؟', 'accent']], t, 0.2, 0.13);
+    // months flip, faster and faster
+    const k = Math.min(11, Math.floor(Math.pow(Math.max(0, t - 0.6) / 3.2, 0.6) * 12));
+    $('s0m').textContent = MONTHS[k];
+    const since = (t * 12) % 1;
+    $('s0cal').style.transform = `rotate(${Math.sin(t * 2) * 2}deg) scale(${1 + 0.02 * Math.exp(-since * 5)})`;
+    words('s0u', [['من'], ['شهور…', 'accent']], t, 2.4, 0.2);
+  }
+  if (show('s1', t, 4.3, 6.42, 0.04)) {
+    words('s1t', [['الأعطال'], ['\n'], ['مش'], ['بتستأذن.', 'accent']], t, 4.4, 0.18, 'slam');
+    const flick = (t > 5.2 && t < 5.32) || (t > 5.45 && t < 5.52);
+    $('s1').style.background = flick ? '#ffffff' : '#020509';
+    const [dx, dy] = shake(t, 4.3, 0.6, 30);
+    $('s1t').style.transform = `translate(${dx}px, ${dy}px)`;
+    hit(4.3, t, 0.9, 0.25);
+  }
+  if (show('s2', t, 6.4, 14.02)) {
+    frame('s2img', 'maint', (t - 6.4) * 1.15);
+    const x = easeOut(seg(t, 6.4, 7.0));
+    $('s2p').style.transform = `translateY(${(1 - x) * 900}px) rotate(${lerp(-12, -3, x) + Math.sin((t - 6.4) * 0.8) * 1.2}deg)`;
+    words('s2t', [['عقد'], ['صيانة', 'accent'], ['دورية', 'accent'], ['\n'], ['من'], ['مونترا']], t, 6.6, 0.13);
+    const c = seg(t, 8.6, 8.92);
+    $('s2c').style.opacity = c;
+    $('s2c').style.transform = `scale(${lerp(0.5, 1, back(c)) * pulse(t, 9, 14, 0.536, 0.03)}) rotate(-3deg)`;
+    hit(6.4, t, 0.8);
+  }
+  if (show('s3', t, 14, 21.52)) {
+    words('s3t', [['مهندس'], ['كل'], ['شهر', 'grad']], t, 14.05, 0.15, 'slam');
+    [...$('s3m').children].forEach((el, i) => {
+      const a = 14.0 + i * 0.25;
+      const x = seg(t, a, a + 0.22);
+      const ck = el.querySelector('.ck');
+      ck.style.opacity = x;
+      ck.style.transform = `scale(${lerp(0.3, 1, back(x))})`;
+      el.style.borderColor = x > 0.5 ? 'var(--accent)' : 'rgba(33,198,139,.35)';
+      el.style.background = x > 0.5 ? 'rgba(33,198,139,.14)' : 'rgba(255,255,255,.06)';
+    });
+    chips('s3chips', [['✓', 'أمان أعلى'], ['✓', 'أعطال أقل']], t, 17.6, 0.5);
+    hit(14, t, 0.7);
+    hitTint(17.0, t, 0.25, 0.4);
+  }
+  K.endCard(t, 21.5, 26.2, [['خليه'], ['يشتغل'], ['\n'], ['ميعطلش', 'grad'], ['فجأة.', 'grad']], 'اشترك في عقد صيانة', 'montralift.com');
+  hit(21.5, t, 0.85, 0.3);
+
+  await K.done(t, TOTAL);
+};
+</script>
+</body>
+</html>
