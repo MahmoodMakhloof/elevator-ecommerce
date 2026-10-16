@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Montra — brand reel stage</title>
+<style>
+@font-face{font-family:Tajawal;font-weight:400;src:url(assets/fonts/tajawal-400-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:400;src:url(assets/fonts/tajawal-400-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:500;src:url(assets/fonts/tajawal-500-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:500;src:url(assets/fonts/tajawal-500-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:700;src:url(assets/fonts/tajawal-700-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:700;src:url(assets/fonts/tajawal-700-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+:root{--electric:#0A84F0;--deep:#0050B0;--glow:#2E9BFF;--ink:#0F1B33;--night:#060D1C;--slate:#98A6BB;--danger:#FF4D3D;--ok:#22C55E}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);font-family:Tajawal,sans-serif;color:#fff}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(900px 1100px at 60% 30%,#10264d 0%,var(--night) 62%)}
+#redbg{position:absolute;inset:0;background:radial-gradient(900px 1100px at 50% 40%,#3a0d10 0%,#07070b 65%);opacity:0}
+.layer{position:absolute;inset:0;opacity:0;display:none;will-change:opacity,transform}
+.grid{position:absolute;inset:-200px;background-image:linear-gradient(rgba(46,155,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(46,155,255,.07) 1px,transparent 1px);background-size:80px 80px}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5}
+.headline{position:absolute;left:60px;right:60px;text-align:center;font-weight:700;line-height:1.25;text-shadow:0 8px 40px rgba(0,0,0,.45)}
+.word{display:inline-block;margin:0 .12em;will-change:transform,opacity}
+.accent{background:linear-gradient(180deg,#7cc4ff,#2E9BFF 45%,#0A84F0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.danger{color:var(--danger);text-shadow:0 0 40px rgba(255,77,61,.45)}
+.eyebrow{position:absolute;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:rgba(10,132,240,.14);border:2px solid rgba(46,155,255,.5);font-size:32px;font-weight:700;color:#cfe6ff;white-space:nowrap}
+.eyebrow b{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--electric);color:#fff;font-size:26px;direction:ltr}
+.pill{position:absolute;left:50%;white-space:nowrap;display:inline-flex;align-items:center;gap:14px;padding:18px 36px;border-radius:999px;background:rgba(10,132,240,.16);border:2px solid rgba(46,155,255,.55);font-size:42px;font-weight:700}
+.pill .dot{width:14px;height:14px;border-radius:50%;background:var(--glow);box-shadow:0 0 18px var(--glow)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.bar{position:absolute;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--deep),var(--electric),var(--glow))}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(3,8,18,.8) 100%);pointer-events:none}
+
+/* S1 floor indicator */
+#panel{position:absolute;left:240px;top:520px;width:600px;height:380px;border-radius:36px;background:linear-gradient(#1a1f2b,#0b0e15);box-shadow:0 40px 120px rgba(0,0,0,.7),inset 0 0 0 3px #2b3242,inset 0 0 0 14px #11151e}
+#panel .scr{position:absolute;inset:40px;border-radius:18px;background:#050608;box-shadow:inset 0 0 40px #000;display:flex;align-items:center;justify-content:center;gap:40px;direction:ltr}
+#arrow{font-size:120px;color:#ffb020;text-shadow:0 0 30px #ffb020}
+#digit{font-size:230px;font-weight:700;color:#ffb020;text-shadow:0 0 40px rgba(255,176,32,.8);font-variant-numeric:tabular-nums;min-width:280px;text-align:center;line-height:1}
+
+/* S2 building */
+#bld{position:absolute;left:300px;top:470px;width:480px;height:960px;background:linear-gradient(#1a2235,#0e1424);border-radius:8px 8px 0 0;box-shadow:0 0 0 3px #232c42 inset;padding:40px 40px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:22px 26px;align-content:start}
+#bld i{display:block;height:64px;border-radius:4px;background:#ffcc66;box-shadow:0 0 22px rgba(255,204,102,.55)}
+#bldShaft{position:absolute;left:520px;top:470px;width:40px;height:960px;background:rgba(255,77,61,.0)}
+
+/* S3 doubts */
+.q{position:absolute;white-space:nowrap;padding:16px 30px;border-radius:999px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);font-size:40px;font-weight:700;color:#dfe5ee}
+
+/* S4 doors */
+#doorL,#doorR{position:absolute;top:0;bottom:0;width:540px;background:repeating-linear-gradient(90deg,#c9d0da 0 2px,#b6bdc8 2px 4px,#d3d9e2 4px 7px,#aeb5c0 7px 9px);box-shadow:inset 0 0 120px rgba(0,0,0,.35)}
+#doorL{left:0;border-right:3px solid #6b7280}
+#doorR{right:0;border-left:3px solid #6b7280}
+#doorTxt{position:absolute;left:0;right:0;top:820px;text-align:center;font-size:110px;font-weight:700;color:#0F1B33;text-shadow:0 2px 0 rgba(255,255,255,.4)}
+
+/* phone */
+.phone{position:absolute;width:600px;height:1060px;border-radius:70px;background:#0b0f18;padding:16px;box-shadow:0 50px 140px rgba(0,0,0,.65),0 0 0 3px #2a3448 inset,0 0 0 9px #111826}
+.phone .in{position:relative;width:100%;height:100%;border-radius:56px;overflow:hidden;background:#0b141a}
+.phone .notch{position:absolute;top:28px;left:50%;width:140px;height:36px;margin-left:-70px;border-radius:20px;background:#05080f;z-index:3}
+.chathead{position:absolute;top:0;left:0;right:0;height:180px;background:#1f2c34;display:flex;align-items:flex-end;gap:18px;padding:0 30px 24px}
+.chathead .av{width:76px;height:76px;border-radius:50%;background:#0F1B33;display:grid;place-items:center;flex:none}
+.chathead .av img{width:46px}
+.chathead .nm{font-size:32px;font-weight:700}
+.chathead .st{font-size:24px;color:#8fa3b0}
+.chatbody{position:absolute;top:180px;left:0;right:0;bottom:110px;padding:30px 24px;background:radial-gradient(circle at 20% 20%,rgba(255,255,255,.025) 0 2px,transparent 3px) 0 0/40px 40px,#0b141a}
+.chatfoot{position:absolute;left:0;right:0;bottom:0;height:110px;background:#1f2c34;display:flex;align-items:center;gap:16px;padding:0 24px}
+.chatfoot .box{flex:1;height:64px;border-radius:32px;background:#2a3942;color:#8fa3b0;font-size:26px;display:flex;align-items:center;padding:0 26px}
+.chatfoot .mic{width:64px;height:64px;border-radius:50%;background:#00a884;display:grid;place-items:center}
+.bub{position:absolute;max-width:440px;border-radius:22px;padding:16px 20px;font-size:30px;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.bub.out{left:24px;background:#005c4b;border-top-left-radius:6px}
+.bub.inn{right:24px;background:#1f2c34;border-top-right-radius:6px}
+.bub .tm{display:block;text-align:left;font-size:20px;color:#9fb6ae;margin-top:6px;direction:ltr}
+
+/* cards */
+.card{position:absolute;background:linear-gradient(180deg,#13223f,#0d1830);border:2px solid rgba(46,155,255,.28);border-radius:28px;box-shadow:0 40px 100px rgba(0,0,0,.55)}
+.row{display:flex;align-items:center;gap:20px;font-size:38px;font-weight:500;padding:22px 0;border-top:2px solid rgba(255,255,255,.07)}
+.ck{flex:none;width:52px;height:52px;border-radius:50%;background:rgba(34,197,94,.18);border:2px solid var(--ok);display:grid;place-items:center;color:var(--ok);font-size:30px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;height:110px;border-radius:22px;background:linear-gradient(180deg,#2E9BFF,#0A84F0);font-size:44px;font-weight:700;box-shadow:0 14px 40px rgba(10,132,240,.45)}
+.offer{position:absolute;left:90px;right:90px;height:250px;padding:30px 36px}
+.offer h4{font-size:40px;font-weight:700}
+.offer .meta{display:flex;gap:34px;margin-top:18px;font-size:30px;color:#b7c6dc}
+.offer .meta span b{color:#fff}
+.stars{color:#ffc53d;font-size:30px;letter-spacing:4px;direction:ltr}
+.best{position:absolute;top:-26px;left:36px;background:var(--ok);color:#04210f;font-size:28px;font-weight:700;padding:8px 22px;border-radius:999px}
+
+/* tiles */
+.tile{position:absolute;width:450px;height:330px;padding:36px;border-radius:30px;background:linear-gradient(180deg,#132443,#0c172d);border:2px solid rgba(46,155,255,.3)}
+.tile .ic{width:96px;height:96px;border-radius:24px;background:rgba(10,132,240,.16);display:grid;place-items:center;margin-bottom:26px}
+.tile h5{font-size:48px;font-weight:700}
+.tile p{font-size:30px;color:#a9b8cf;margin-top:8px}
+
+/* trust */
+.trow{position:absolute;left:110px;right:110px;display:flex;align-items:center;gap:28px;font-size:46px;font-weight:700}
+.trow .ck{width:76px;height:76px;font-size:42px;background:rgba(10,132,240,.18);border-color:var(--glow);color:#fff}
+#shine{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);mix-blend-mode:overlay}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="redbg"></div>
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#0A84F0;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <!-- S1: elevator stops -->
+  <div class="layer" id="s1">
+    <div id="panel"><div class="scr"><span id="arrow">▲</span><span id="digit">1</span></div></div>
+    <div class="headline" id="s1t" style="top:1110px;font-size:120px"></div>
+  </div>
+
+  <!-- S2: one part stops a whole building -->
+  <div class="layer" id="s2">
+    <div class="headline" id="s2a" style="top:250px;font-size:96px"></div>
+    <div id="bld"></div>
+    <div class="headline" id="s2b" style="top:1470px;font-size:88px;line-height:1.3"></div>
+  </div>
+
+  <!-- S3: doubts -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3a" style="top:700px;font-size:130px"></div>
+    <div class="headline" id="s3b" style="top:880px;font-size:130px"></div>
+    <div id="s3q"></div>
+  </div>
+
+  <!-- S4: doors -->
+  <div class="layer" id="s4">
+    <div id="s4glow" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#5cb6ff 0%,#0A84F0 25%,#0a2a5c 55%,var(--night) 80%)"></div>
+    <img id="s4mark" src="assets/brand/montra-mark.svg" style="position:absolute;width:380px;left:350px;top:700px" alt="">
+    <div id="doorL"></div><div id="doorR"></div>
+    <div id="doorTxt"></div>
+  </div>
+
+  <!-- S5: logo drop -->
+  <div class="layer" id="s5">
+    <div id="rays" style="position:absolute;left:-460px;top:-60px;width:2000px;height:2000px;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(46,155,255,.13) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 62%);mask:radial-gradient(circle,#000 0,transparent 62%)"></div>
+    <img id="s5logo" src="assets/brand/montra-lockup-vertical-reversed.svg" style="position:absolute;width:620px;left:230px;top:440px" alt="">
+    <div class="headline" id="s5t" style="top:1120px;font-size:80px;line-height:1.35"></div>
+  </div>
+
+  <!-- small brand bug during features -->
+  <img id="bug" src="assets/brand/montra-lockup-horizontal-reversed.svg" style="position:absolute;width:250px;left:415px;top:110px;opacity:0" alt="">
+
+  <!-- S6: WhatsApp -->
+  <div class="layer" id="s6">
+    <div class="eyebrow" style="top:220px"><b>01</b>بحث بالصورة</div>
+    <div class="headline" id="s6t" style="top:310px;font-size:84px;line-height:1.3"></div>
+    <div class="phone" id="s6phone" style="left:240px;top:560px">
+      <div class="in">
+        <div class="notch"></div>
+        <div class="chathead">
+          <div class="av"><img src="assets/brand/montra-mark.svg" alt=""></div>
+          <div><div class="nm">مونترا ✓</div><div class="st">متصل الآن</div></div>
+        </div>
+        <div class="chatbody">
+          <div class="bub out" id="b1" style="top:30px;width:400px;padding:10px">
+            <svg viewBox="0 0 380 260" width="380" height="260" style="display:block;border-radius:14px">
+              <rect width="380" height="260" fill="#2a2f38"/>
+              <rect x="40" y="30" width="300" height="200" rx="10" fill="#0f6b3a"/>
+              <g fill="none" stroke="#d6b45a" stroke-width="3" opacity=".8"><path d="M60 60h80v40h60M60 200h120v-50h80M330 70h-60v90M90 120h50v60"/></g>
+              <rect x="150" y="80" width="90" height="70" rx="6" fill="#111"/><text x="195" y="122" fill="#888" font-size="16" text-anchor="middle" font-family="monospace">CPU</text>
+              <rect x="70" y="150" width="60" height="40" rx="4" fill="#1b1b1b"/><rect x="260" y="160" width="55" height="45" rx="4" fill="#1b1b1b"/>
+              <g fill="#e9e3d0"><rect x="270" y="45" width="50" height="22" rx="3"/><rect x="60" y="40" width="22" height="22" rx="11" fill="#c0392b"/></g>
+              <g fill="#bbb"><rect x="45" y="210" width="290" height="14" rx="2" fill="#2b2b2b"/></g>
+              <circle cx="300" cy="125" r="14" fill="#3b82f6"/>
+            </svg>
+            <div style="padding:8px 8px 0">دي متوفرة عندكم؟</div><span class="tm">10:42 ✓✓</span>
+          </div>
+          <div class="bub inn" id="b2" style="top:420px;width:140px;text-align:center;letter-spacing:6px;color:#8fa3b0">• • •</div>
+          <div class="bub inn" id="b3" style="top:420px"><b>أيوه متوفرة ✅</b><span class="tm">10:43</span></div>
+          <div class="bub inn" id="b4" style="top:540px;width:440px">
+            <b>كارت كنترول باب · أصلي</b><br>
+            <span style="color:#a7c0b8">متاح عند 3 موردين موثّقين</span><br>
+            <span style="color:#a7c0b8">توصيل لحد موقعك</span>
+            <span class="tm">10:43</span>
+          </div>
+        </div>
+        <div class="chatfoot"><div class="box">اكتب رسالة</div><div class="mic"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9z"/></svg></div></div>
+      </div>
+    </div>
+    <div class="pill" id="s6p1" style="top:1660px"><span class="dot"></span>مش عارف اسم القطعة؟ صوّرها بس</div>
+    <div class="pill" id="s6p2" style="top:1660px"><span class="dot"></span>ونقولك موجودة ولا لأ</div>
+  </div>
+
+  <!-- S7: project + quote -->
+  <div class="layer" id="s7">
+    <div class="eyebrow" style="top:220px"><b>02</b>مشاريع وعروض أسعار</div>
+    <div class="headline" id="s7t" style="top:310px;font-size:84px;line-height:1.3"></div>
+    <div class="card" id="s7card" style="left:90px;right:90px;top:600px;padding:44px 50px">
+      <div style="font-size:30px;color:#7cc4ff;font-weight:700">مشروع جديد</div>
+      <div style="font-size:50px;font-weight:700;margin:8px 0 6px">برج سكني · 12 دور</div>
+      <div style="font-size:30px;color:#9fb0c8;margin-bottom:20px">القاهرة الجديدة</div>
+      <div class="row" id="r1"><span class="ck">✓</span>2 مصعد ركاب · 8 أشخاص</div>
+      <div class="row" id="r2"><span class="ck">✓</span>ماكينة جيرليس + كنترول</div>
+      <div class="row" id="r3"><span class="ck">✓</span>كبائن ستانلس</div>
+      <div class="row" id="r4"><span class="ck">✓</span>توريد + تركيب + تشغيل</div>
+      <div class="btn" id="s7btn" style="margin-top:30px;position:relative;overflow:hidden">اطلب عرض سعر<span id="ripple" style="position:absolute;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.5);left:50%;top:50%;margin:-20px 0 0 -20px"></span></div>
+    </div>
+    <div class="headline" id="s7o" style="top:600px;font-size:50px;color:#cfe6ff;font-weight:700">وصلك 3 عروض أسعار</div>
+    <div class="card offer" id="o1" style="top:720px"><h4>شركة النور للمصاعد</h4><div class="stars">★★★★☆</div><div class="meta"><span>التنفيذ <b>60 يوم</b></span><span>الضمان <b>سنة</b></span></div></div>
+    <div class="card offer" id="o2" style="top:1010px;border-color:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.2),0 40px 100px rgba(0,0,0,.55)"><span class="best">الأنسب ليك</span><h4>المتحدة للأنظمة الرأسية</h4><div class="stars">★★★★★</div><div class="meta"><span>التنفيذ <b>45 يوم</b></span><span>الضمان <b>سنتين</b></span></div></div>
+    <div class="card offer" id="o3" style="top:1300px"><h4>إيليت للمصاعد</h4><div class="stars">★★★★☆</div><div class="meta"><span>التنفيذ <b>50 يوم</b></span><span>الضمان <b>سنة ونص</b></span></div></div>
+    <div class="pill" id="s7p" style="top:1640px"><span class="dot"></span>قارن واختار وانت مرتاح</div>
+  </div>
+
+  <!-- S8: cabin designer -->
+  <div class="layer" id="s8">
+    <div class="eyebrow" style="top:220px"><b>03</b>استوديو تصميم الكبائن</div>
+    <div class="headline" id="s8t" style="top:310px;font-size:84px;line-height:1.3"></div>
+    <svg id="cabin" viewBox="0 0 800 900" width="800" height="900" style="position:absolute;left:140px;top:560px">
+      <defs>
+        <pattern id="hair" width="6" height="900" patternUnits="userSpaceOnUse"><rect width="6" height="900" fill="#fff" opacity="0"/><rect width="1" height="900" fill="#fff" opacity=".18"/><rect x="3" width="1" height="900" fill="#000" opacity=".1"/></pattern>
+        <pattern id="grain" width="120" height="40" patternUnits="userSpaceOnUse"><path d="M0 10 Q30 4 60 12 T120 10 M0 28 Q40 22 70 30 T120 27" stroke="#000" stroke-opacity=".22" fill="none" stroke-width="2"/></pattern>
+        <pattern id="vein" width="300" height="300" patternUnits="userSpaceOnUse"><path d="M0 60 Q80 90 140 40 T300 80 M20 300 Q90 200 180 230 T300 160 M60 0 Q100 120 40 200" stroke="#fff" stroke-opacity=".28" fill="none" stroke-width="2.5"/></pattern>
+        <linearGradient id="gS" x1="0" x2="1"><stop offset="0" stop-color="#8b95a3"/><stop offset=".5" stop-color="#e3e8ef"/><stop offset="1" stop-color="#8b95a3"/></linearGradient>
+        <linearGradient id="gG" x1="0" x2="1"><stop offset="0" stop-color="#8a6420"/><stop offset=".5" stop-color="#f3d58a"/><stop offset="1" stop-color="#8a6420"/></linearGradient>
+        <linearGradient id="gW" x1="0" x2="1"><stop offset="0" stop-color="#5a3620"/><stop offset=".5" stop-color="#a86f45"/><stop offset="1" stop-color="#5a3620"/></linearGradient>
+        <linearGradient id="gM" x1="0" x2="1"><stop offset="0" stop-color="#121417"/><stop offset=".5" stop-color="#3a3f47"/><stop offset="1" stop-color="#121417"/></linearGradient>
+        <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2232"/><stop offset="1" stop-color="#2b3448"/></linearGradient>
+        <radialGradient id="light" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <!-- frame -->
+      <rect x="0" y="0" width="800" height="900" rx="26" fill="#0a111f" stroke="#2a3a58" stroke-width="4"/>
+      <!-- ceiling -->
+      <path d="M20 20 H780 L580 220 H220 Z" fill="url(#ceil)"/>
+      <g id="leds"><rect x="300" y="110" width="200" height="16" rx="8" fill="#e8f4ff"/><rect x="300" y="110" width="200" height="16" rx="8" fill="#9fd3ff" filter="blur(6px)"/></g>
+      <!-- floor -->
+      <g id="floors">
+        <path d="M220 700 H580 L780 880 H20 Z" fill="#20252e"/>
+        <path class="fl" d="M220 700 H580 L780 880 H20 Z" fill="#c9b79a" opacity="0"/>
+        <path class="fl" d="M220 700 H580 L780 880 H20 Z" fill="#111" opacity="0"/>
+        <path class="fl" d="M220 700 H580 L780 880 H20 Z" fill="#6d4a30" opacity="0"/>
+        <path class="fl" d="M220 700 H580 L780 880 H20 Z" fill="#e6e1d8" opacity="0"/>
+      </g>
+      <!-- walls per finish -->
+      <g class="fin" data-g="gS" data-p="hair"></g>
+      <g class="fin" data-g="gG" data-p="hair"></g>
+      <g class="fin" data-g="gW" data-p="grain"></g>
+      <g class="fin" data-g="gM" data-p="vein"></g>
+      <!-- light wash -->
+      <path d="M220 220 H580 V700 H220 Z" fill="url(#light)"/>
+      <!-- handrail -->
+      <rect x="240" y="470" width="320" height="14" rx="7" fill="#dfe5ec" opacity=".9"/>
+      <rect x="250" y="484" width="10" height="26" fill="#aab3bf"/><rect x="540" y="484" width="10" height="26" fill="#aab3bf"/>
+      <!-- COP panel -->
+      <rect x="600" y="360" width="44" height="200" rx="8" fill="#0d1117" opacity=".85" transform="skewY(18) translate(0,-195)"/>
+      <!-- dims -->
+      <g id="dims" opacity="0" fill="#7cc4ff" stroke="#7cc4ff" font-family="Tajawal" font-size="28" font-weight="700">
+        <path d="M220 735 H580" stroke-width="3"/><path d="M220 722v26M580 722v26" stroke-width="3"/>
+        <text x="400" y="785" text-anchor="middle" stroke="none" direction="ltr">1100 mm</text>
+        <path d="M195 220 V700" stroke-width="3"/><path d="M182 220h26M182 700h26" stroke-width="3"/>
+        <text x="150" y="470" text-anchor="middle" stroke="none" direction="ltr" transform="rotate(-90 150 470)">2200 mm</text>
+      </g>
+    </svg>
+    <div id="swatches" style="position:absolute;left:0;right:0;top:1490px;display:flex;justify-content:center;gap:34px">
+      <i style="background:linear-gradient(90deg,#8b95a3,#e3e8ef,#8b95a3)"></i>
+      <i style="background:linear-gradient(90deg,#8a6420,#f3d58a,#8a6420)"></i>
+      <i style="background:linear-gradient(90deg,#5a3620,#a86f45,#5a3620)"></i>
+      <i style="background:linear-gradient(90deg,#121417,#3a3f47,#121417)"></i>
+    </div>
+    <div class="headline" id="s8name" style="top:1620px;font-size:52px;color:#cfe6ff"></div>
+  </div>
+
+  <!-- S9: services -->
+  <div class="layer" id="s9">
+    <div class="headline" id="s9t" style="top:250px;font-size:88px;line-height:1.3"></div>
+    <div id="tiles"></div>
+  </div>
+
+  <!-- S10: trust -->
+  <div class="layer" id="s10">
+    <div class="headline" id="s10t" style="top:330px;font-size:110px"></div>
+    <div id="trows"></div>
+    <div id="s10big" style="position:absolute;left:0;right:0;top:640px;text-align:center">
+      <svg id="shield" viewBox="0 0 120 140" width="200" height="233" style="display:block;margin:0 auto 40px"><path d="M60 4 L112 24 V66 C112 102 88 126 60 136 C32 126 8 102 8 66 V24 Z" fill="none" stroke="#2E9BFF" stroke-width="6"/><path d="M36 70 L54 88 L86 52" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" id="shieldCk"/></svg>
+      <div style="position:relative;display:inline-block;overflow:hidden;padding:0 20px">
+        <div style="font-size:190px;font-weight:700;line-height:1.1" class="accent">مونترا</div>
+        <div style="font-size:120px;font-weight:700;line-height:1.2">يعني الثقة</div>
+        <div id="shine"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S11: outro -->
+  <div class="layer" id="s11">
+    <div class="bar" style="top:0"></div>
+    <img id="s11logo" src="assets/brand/montra-lockup-vertical-reversed.svg" style="position:absolute;width:520px;left:280px;top:330px" alt="">
+    <div class="headline" id="s11t" style="top:880px;font-size:96px"></div>
+    <div id="cta" style="position:absolute;left:50%;top:1080px;transform:translateX(-50%);display:flex;align-items:center;gap:20px;padding:30px 56px;border-radius:999px;background:linear-gradient(180deg,#2E9BFF,#0A84F0);font-size:54px;font-weight:700;white-space:nowrap;box-shadow:0 20px 60px rgba(10,132,240,.5)">
+      <svg width="58" height="58" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.7-.8s-.4-.1-.5.1-.6.8-.7.9-.3.2-.5 0a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.2a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.6.3 2.7 2.7 0 0 0-.8 2 4.7 4.7 0 0 0 1 2.5 10.7 10.7 0 0 0 4.1 3.6c1.5.7 2.1.7 2.9.6a2.4 2.4 0 0 0 1.6-1.1 2 2 0 0 0 .1-1.1c0-.1-.2-.2-.4-.3z"/></svg>
+      ابعتلنا على واتساب
+    </div>
+    <div class="headline" id="s11n" style="top:1250px;font-size:64px;direction:ltr;font-weight:700;letter-spacing:2px">0101 618 0477</div>
+    <div class="headline" id="s11u" style="top:1350px;font-size:50px;font-weight:500;direction:ltr;color:#cfe6ff">montralift.com</div>
+    <div class="headline" id="s11s" style="top:1460px;font-size:36px;font-weight:500;color:var(--slate)">توريد · تركيب · صيانة · قطع غيار · تصميم كبائن</div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="vignette"></div>
+  <div class="flash" id="flash"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeIn = (x) => x * x * x;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const back = (x) => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const $ = (id) => document.getElementById(id);
+
+function show(id, t, a, b, fade = 0.2) {
+  const el = $(id);
+  const o = t < a || t > b ? 0 : Math.min(seg(t, a, a + fade), 1 - seg(t, b - fade, b));
+  el.style.opacity = o;
+  el.style.display = o <= 0 ? 'none' : 'block';
+  return o > 0;
+}
+/** pop-in for an element: fade + rise + slight scale-back */
+function pop(el, t, a, d = 0.35, dy = 50, s0 = 0.85, out = null) {
+  if (typeof el === 'string') el = $(el);
+  let x = seg(t, a, a + d);
+  if (out !== null) x = Math.min(x, 1 - seg(t, out, out + 0.25));
+  el.style.opacity = x;
+  const base = el.dataset.base || '';
+  el.style.transform = `${base} translateY(${(1 - easeOut(x)) * dy}px) scale(${lerp(s0, 1, back(x))})`;
+  return x;
+}
+/** word-by-word kinetic headline. list: [text, cls] ; '\n' breaks */
+function words(id, list, t, start, step = 0.14) {
+  const el = $(id);
+  if (!el.dataset.built) {
+    el.innerHTML = list.map(([w, c]) => (w === '\n' ? '<br>' : `<span class="word ${c || ''}">${w}</span>`)).join(' ');
+    el.dataset.built = '1';
+  }
+  [...el.querySelectorAll('.word')].forEach((s, i) => {
+    const x = seg(t, start + i * step, start + i * step + 0.32);
+    s.style.opacity = x;
+    s.style.transform = `translateY(${(1 - easeOut(x)) * 60}px) scale(${lerp(0.88, 1, back(x))})`;
+    s.style.filter = `blur(${(1 - x) * 8}px)`;
+  });
+}
+
+// ── one-time builds ─────────────────────────────────────────────────────
+(function build() {
+  // building windows
+  const bld = $('bld');
+  for (let i = 0; i < 40; i++) bld.appendChild(document.createElement('i'));
+  // doubts
+  const qs = [['السعر مظبوط؟', 120, 360], ['القطعة أصلية؟', 560, 470], ['الفني هييجي إمتى؟', 90, 1170], ['هتوصل إمتى؟', 600, 1290], ['مين يضمنلي؟', 330, 1460]];
+  $('s3q').innerHTML = qs.map(([q, x, y]) => `<span class="q" style="left:${x}px;top:${y}px">${q}</span>`).join('');
+  // cabin walls per finish
+  document.querySelectorAll('.fin').forEach((g) => {
+    const grad = g.dataset.g, pat = g.dataset.p;
+    const walls = ['M220 220 H580 V700 H220 Z', 'M20 20 L220 220 V700 L20 880 Z', 'M780 20 L580 220 V700 L780 880 Z'];
+    g.innerHTML = walls.map((d, i) => `<path d="${d}" fill="url(#${grad})" ${i ? `opacity=".78"` : ''}/><path d="${d}" fill="url(#${pat})"/>` + (i ? `<path d="${d}" fill="#000" opacity=".25"/>` : '')).join('');
+    g.style.opacity = 0;
+  });
+  document.querySelectorAll('#swatches i').forEach((i) => Object.assign(i.style, { display: 'block', width: '110px', height: '110px', borderRadius: '24px', border: '4px solid rgba(255,255,255,.15)' }));
+  // tiles
+  const ic = {
+    supply: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 2v20M9 9l-2-2 2-2M15 15l2 2-2 2"/></svg>',
+    install: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
+    maint: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    parts: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg>',
+    cabin: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3zM3 3l5 5h8l5-5M8 8v13M16 8v13M3 21l5-5h8l5 5"/></svg>',
+  };
+  const tiles = [
+    ['supply', 'توريد مصاعد', 'ركاب وبضائع', 70, 520],
+    ['install', 'تركيب', 'فنيين متخصصين', 560, 520],
+    ['maint', 'صيانة', 'دورية وأعطال طارئة', 70, 890],
+    ['parts', 'قطع غيار', 'أصلية ولكل الماركات', 560, 890],
+    ['cabin', 'تصميم كبائن', 'على ذوقك وبمقاسك', 70, 1260],
+  ];
+  $('tiles').innerHTML = tiles.map(([k, h, p, x, y], i) => `<div class="tile" id="tile${i}" style="left:${x}px;top:${y}px;${i === 4 ? 'width:940px' : ''}"><div class="ic">${ic[k]}</div><h5>${h}</h5><p>${p}</p></div>`).join('');
+  // trust rows
+  const rows = ['موردين ومصانع موثّقة', 'أسعار واضحة تقدر تقارنها', 'فنيين متخصصين ومعتمدين', 'متابعة لحد التسليم والتشغيل'];
+  $('trows').innerHTML = rows.map((r, i) => `<div class="trow" id="tr${i}" style="top:${620 + i * 210}px"><span class="ck">✓</span>${r}</div>`).join('');
+  document.querySelectorAll('.pill').forEach((p) => (p.dataset.base = 'translateX(-50%)'));
+})();
+
+// ── frame ───────────────────────────────────────────────────────────────
+window.renderAt = function (t) {
+  // background mood: red for the hook, blue after the doors open
+  $('redbg').style.opacity = t < 6.6 ? 1 - seg(t, 6.0, 6.6) : 0;
+  $('grid').style.transform = `translateY(${(t * 22) % 80}px)`;
+  $('grid').style.opacity = t < 6.5 ? 0.35 : 1;
+  $('blobA').style.transform = `translate(${Math.sin(t * 0.4) * 120}px,${Math.cos(t * 0.3) * 160}px)`;
+  $('blobB').style.transform = `translate(${Math.cos(t * 0.35) * 140}px,${Math.sin(t * 0.45) * 120}px)`;
+  $('blobA').style.opacity = $('blobB').style.opacity = t < 7 ? 0.12 : 0.5;
+
+  // S1 0–2: elevator indicator climbs, then ERR
+  if (show('s1', t, 0, 2.05, 0.12)) {
+    const err = t >= 1.15;
+    const fl = Math.min(9, 1 + Math.floor(t / 0.13));
+    const d = $('digit'), a = $('arrow');
+    if (!err) { d.textContent = fl; d.style.color = '#ffb020'; a.style.opacity = Math.floor(t * 8) % 2 ? 1 : 0.35; a.textContent = '▲'; }
+    else {
+      d.textContent = 'ERR';
+      const blink = Math.floor((t - 1.15) * 10) % 2 === 0;
+      d.style.color = blink ? '#ff3b2f' : '#5a1410';
+      d.style.textShadow = blink ? '0 0 50px rgba(255,59,47,.9)' : 'none';
+      d.style.fontSize = '170px';
+      a.textContent = '■'; a.style.color = '#ff3b2f'; a.style.textShadow = '0 0 30px #ff3b2f'; a.style.opacity = blink ? 1 : 0.3;
+    }
+    const shake = err ? Math.sin(t * 110) * 18 * (1 - seg(t, 1.15, 1.8)) : 0;
+    $('panel').style.transform = `translateX(${shake}px) scale(${lerp(0.92, 1, easeOut(seg(t, 0, 0.5)))})`;
+    words('s1t', [['الأسانسير', ''], ['وقف.', 'danger']], t, 1.25, 0.18);
+  }
+
+  // S2 2–4: one part can stop a whole building
+  if (show('s2', t, 2.0, 4.05, 0.12)) {
+    words('s2a', [['قطعة', ''], ['غيار', ''], ['واحدة…', '']], t, 2.05, 0.12);
+    words('s2b', [['ممكن', ''], ['توقّف', ''], ['\n'], ['عمارة', 'danger'], ['كاملة.', 'danger']], t, 2.75, 0.13);
+    const wins = $('bld').children;
+    for (let i = 0; i < wins.length; i++) {
+      const floor = Math.floor(i / 4);
+      const off = t > 2.35 + floor * 0.11 + (i % 4) * 0.02;
+      wins[i].style.background = off ? '#151b29' : '#ffcc66';
+      wins[i].style.boxShadow = off ? 'none' : '0 0 22px rgba(255,204,102,.55)';
+    }
+    $('bld').style.transform = `scale(${lerp(1.08, 1, easeOut(seg(t, 2, 4)))})`;
+  }
+
+  // S3 4–6: who do I trust?
+  if (show('s3', t, 4.0, 6.05, 0.12)) {
+    words('s3a', [['أجيبها', ''], ['منين؟', '']], t, 4.02, 0.14);
+    words('s3b', [['وأثق', ''], ['في', ''], ['مين؟', 'danger']], t, 4.45, 0.14);
+    [...$('s3q').children].forEach((q, i) => {
+      const x = pop(q, t, 4.7 + i * 0.16, 0.3, 30, 0.6);
+      q.style.transform += ` translate(${Math.sin(t * 7 + i) * 6}px,${Math.cos(t * 6 + i * 2) * 6}px) rotate(${(i % 2 ? -1 : 1) * 4}deg)`;
+      q.style.opacity = x * (1 - seg(t, 5.75, 6));
+    });
+  }
+
+  // S4 6–8: doors close, then open on Montra
+  if (show('s4', t, 5.95, 8.1, 0.08)) {
+    const close = easeOut(seg(t, 5.95, 6.35));
+    const open = easeInOut(seg(t, 7.15, 7.85));
+    const shut = close * (1 - open);
+    $('doorL').style.transform = `translateX(${(shut - 1) * 560}px)`;
+    $('doorR').style.transform = `translateX(${(1 - shut) * 560}px)`;
+    const txt = $('doorTxt');
+    if (!txt.dataset.b) { txt.textContent = 'خلّيها على…'; txt.dataset.b = 1; }
+    txt.style.opacity = seg(t, 6.4, 6.6) * (1 - seg(t, 7.0, 7.15));
+    txt.style.transform = `scale(${lerp(0.9, 1, easeOut(seg(t, 6.4, 6.8)))})`;
+    const m = easeOut(seg(t, 7.2, 8.0));
+    $('s4mark').style.transform = `scale(${lerp(0.6, 1.15, m)})`;
+    $('s4glow').style.opacity = lerp(0.3, 1, m);
+  }
+
+  // S5 8–10: logo drop
+  if (show('s5', t, 8.0, 10.1, 0.05)) {
+    const x = seg(t, 8.0, 8.5);
+    $('s5logo').style.transform = `scale(${lerp(1.5, 1, back(x))})`;
+    $('s5logo').style.opacity = clamp(x * 2);
+    $('rays').style.transform = `rotate(${t * 14}deg)`;
+    words('s5t', [['كل', ''], ['اللي', ''], ['يخص', ''], ['المصاعد', 'accent'], ['\n'], ['في', ''], ['مكان', ''], ['واحد', '']], t, 8.55, 0.1);
+  }
+
+  // brand bug during features
+  $('bug').style.opacity = t > 10.2 && t < 33.8 ? Math.min(seg(t, 10.2, 10.6), 1 - seg(t, 33.4, 33.8)) * 0.9 : 0;
+
+  // S6 10–16: WhatsApp photo search
+  if (show('s6', t, 10.0, 16.1, 0.15)) {
+    words('s6t', [['صوّر', ''], ['أي', ''], ['قطعة', ''], ['\n'], ['وابعتها', ''], ['واتساب', 'accent']], t, 10.1, 0.1);
+    const ph = $('s6phone');
+    ph.style.transform = `translateY(${(1 - easeOut(seg(t, 10.2, 10.9))) * 500 + Math.sin(t * 1.4) * 10}px) rotate(${Math.sin(t * 1.1) * 1.2}deg)`;
+    pop('b1', t, 11.0, 0.35, 40, 0.7);
+    const typing = seg(t, 11.8, 11.95) * (1 - seg(t, 12.45, 12.55));
+    $('b2').style.opacity = typing;
+    $('b2').style.letterSpacing = `${6 + Math.sin(t * 12) * 2}px`;
+    pop('b3', t, 12.55, 0.3, 30, 0.7);
+    pop('b4', t, 13.1, 0.35, 30, 0.7);
+    pop('s6p1', t, 13.7, 0.3, 30, 0.7, 14.9);
+    pop('s6p2', t, 15.0, 0.3, 30, 0.7);
+  }
+
+  // S7 16–22: project → quotation → offers
+  if (show('s7', t, 16.0, 22.1, 0.15)) {
+    words('s7t', [['عندك', ''], ['مشروع؟', ''], ['\n'], ['اطلب', ''], ['عرض', 'accent'], ['سعر', 'accent']], t, 16.1, 0.1);
+    const card = $('s7card');
+    const out = easeIn(seg(t, 19.2, 19.6));
+    card.style.opacity = seg(t, 16.3, 16.6) * (1 - out);
+    card.style.transform = `translateY(${(1 - easeOut(seg(t, 16.3, 16.8))) * 120 - out * 200}px) scale(${1 - out * 0.1})`;
+    ['r1', 'r2', 'r3', 'r4'].forEach((r, i) => pop(r, t, 16.9 + i * 0.32, 0.3, 20, 0.95));
+    pop('s7btn', t, 18.2, 0.3, 20, 0.9);
+    const press = seg(t, 18.75, 18.85) * (1 - seg(t, 18.85, 19.0));
+    $('s7btn').style.transform += ` scale(${1 - press * 0.05})`;
+    const rp = seg(t, 18.8, 19.3);
+    $('ripple').style.transform = `scale(${rp * 30})`;
+    $('ripple').style.opacity = rp > 0 ? 1 - rp : 0;
+    pop('s7o', t, 19.55, 0.3, 30, 0.9);
+    ['o1', 'o2', 'o3'].forEach((o, i) => {
+      const el = $(o);
+      const x = seg(t, 19.7 + i * 0.28, 20.15 + i * 0.28);
+      el.style.opacity = x;
+      el.style.transform = `translateX(${(1 - easeOut(x)) * (i % 2 ? -700 : 700)}px)`;
+    });
+    const hi = easeOut(seg(t, 20.8, 21.2));
+    $('o2').style.transform += ` scale(${1 + hi * 0.04})`;
+    $('o1').style.filter = $('o3').style.filter = `brightness(${1 - hi * 0.35})`;
+    pop('s7p', t, 20.9, 0.3, 30, 0.7);
+  }
+
+  // S8 22–28: cabin designer
+  if (show('s8', t, 22.0, 28.1, 0.15)) {
+    words('s8t', [['صمّم', ''], ['كابينتك', 'accent'], ['\n'], ['وشوفها', ''], ['قبل', ''], ['ما', ''], ['تتصنع', '']], t, 22.1, 0.1);
+    const cab = $('cabin');
+    cab.style.transform = `translateY(${(1 - easeOut(seg(t, 22.2, 22.9))) * 300}px) scale(${lerp(0.9, 1, easeOut(seg(t, 22.2, 23)))}) perspective(1200px) rotateY(${Math.sin(t * 0.8) * 4}deg)`;
+    cab.style.opacity = seg(t, 22.2, 22.6);
+    const names = ['ستانلس هيرلاين', 'ذهبي مرايا', 'خشب طبيعي', 'رخام أسود'];
+    const starts = [22.4, 23.6, 24.8, 26.0];
+    let cur = 0;
+    starts.forEach((s, i) => { if (t >= s) cur = i; });
+    const fins = document.querySelectorAll('.fin');
+    const fls = document.querySelectorAll('.fl');
+    fins.forEach((g, i) => {
+      // finishes are stacked in order, so each simply fades in over the last
+      const inn = seg(t, starts[i], starts[i] + 0.3);
+      g.style.opacity = inn;
+      fls[i].setAttribute('opacity', inn);
+    });
+    document.querySelectorAll('#swatches i').forEach((s, i) => {
+      pop(s, t, 22.6 + i * 0.1, 0.3, 30, 0.6);
+      const on = i === cur;
+      s.style.border = on ? '5px solid #2E9BFF' : '4px solid rgba(255,255,255,.15)';
+      s.style.boxShadow = on ? '0 0 30px rgba(46,155,255,.7)' : 'none';
+      s.style.transform += on ? ' scale(1.12)' : '';
+    });
+    const nm = $('s8name');
+    nm.textContent = names[cur];
+    const since = t - starts[cur];
+    nm.style.opacity = seg(since, 0, 0.25);
+    nm.style.transform = `translateY(${(1 - easeOut(seg(since, 0, 0.3))) * 20}px)`;
+    $('dims').setAttribute('opacity', seg(t, 26.6, 27.0));
+    const glow = 0.6 + 0.4 * Math.sin(t * 6);
+    $('leds').style.opacity = glow;
+  }
+
+  // S9 28–34: services for every customer
+  if (show('s9', t, 28.0, 34.05, 0.15)) {
+    words('s9t', [['مهما', ''], ['كان', ''], ['اللي', ''], ['محتاجه', ''], ['\n'], ['مونترا', 'accent'], ['معاك', '']], t, 28.1, 0.1);
+    for (let i = 0; i < 5; i++) {
+      const el = $('tile' + i);
+      pop(el, t, 29.0 + i * 0.5, 0.35, 60, 0.7);
+      const sweep = Math.exp(-Math.pow((t - (32.2 + i * 0.18)) * 6, 2));
+      el.style.borderColor = `rgba(46,155,255,${0.3 + sweep * 0.7})`;
+      el.style.boxShadow = `0 0 ${sweep * 50}px rgba(46,155,255,${sweep * 0.6})`;
+    }
+  }
+
+  // S10 34–40: why Montra → Montra means trust
+  if (show('s10', t, 34.0, 40.05, 0.2)) {
+    const listOut = seg(t, 37.7, 38.0);
+    words('s10t', [['ليه', ''], ['مونترا؟', 'accent']], t, 34.2, 0.16);
+    $('s10t').style.opacity = 1 - listOut;
+    for (let i = 0; i < 4; i++) {
+      const el = $('tr' + i);
+      const x = seg(t, 34.8 + i * 0.6, 35.2 + i * 0.6);
+      el.style.opacity = x * (1 - listOut);
+      el.style.transform = `translateX(${(1 - easeOut(x)) * -120}px)`;
+      const ck = el.querySelector('.ck');
+      const c = seg(t, 35.0 + i * 0.6, 35.3 + i * 0.6);
+      ck.style.background = `rgba(10,132,240,${0.18 + c * 0.8})`;
+      ck.style.transform = `scale(${lerp(0.5, 1, back(c))})`;
+    }
+    const big = $('s10big');
+    const b = seg(t, 38.0, 38.5);
+    big.style.opacity = b;
+    big.style.transform = `scale(${lerp(0.85, 1, back(b))})`;
+    const ckp = $('shieldCk');
+    ckp.style.strokeDasharray = 90;
+    ckp.style.strokeDashoffset = 90 * (1 - easeOut(seg(t, 38.3, 38.8)));
+    $('shine').style.transform = `translateX(${lerp(-120, 120, easeInOut(seg(t, 38.8, 39.7)))}%)`;
+  }
+
+  // S11 40–46: outro + CTA
+  if (show('s11', t, 40.0, 46.0, 0.05)) {
+    const x = seg(t, 40.0, 40.5);
+    $('s11logo').style.transform = `scale(${lerp(1.3, 1, back(x))})`;
+    $('s11logo').style.opacity = clamp(x * 2);
+    words('s11t', [['مونترا…', 'accent'], ['يعني', ''], ['الثقة', '']], t, 40.5, 0.16);
+    const c = $('cta');
+    c.dataset.base = 'translateX(-50%)';
+    pop(c, t, 41.3, 0.35, 40, 0.7);
+    const pulse = t > 42 ? 1 + Math.max(0, Math.sin((t - 42) * Math.PI)) * 0.04 : 1;
+    c.style.transform += ` scale(${pulse})`;
+    pop('s11n', t, 41.8, 0.3, 30, 0.9);
+    pop('s11u', t, 42.1, 0.3, 30, 0.9);
+    pop('s11s', t, 42.4, 0.3, 30, 0.9);
+  }
+
+  // flashes: white on drops, red on the ERR hit
+  let f = 0;
+  for (const a of [8, 40]) if (t >= a && t < a + 0.35) f = Math.max(f, 1 - (t - a) / 0.35);
+  $('flash').style.background = '#fff';
+  if (t >= 1.15 && t < 1.45) { f = 0.55 * (1 - (t - 1.15) / 0.3); $('flash').style.background = '#ff2a1f'; }
+  $('flash').style.opacity = f * 0.85;
+  // final fade to black
+  $('stage').style.filter = t > 45.3 ? `brightness(${1 - seg(t, 45.3, 46)})` : '';
+};
+window.renderAt(0);
+</script>
+</body>
+</html>
