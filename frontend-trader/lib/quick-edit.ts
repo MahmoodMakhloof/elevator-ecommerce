@@ -18,6 +18,10 @@ export interface QuickRow {
   name: string;
   /** The other-language name, when it differs. */
   secondary: string;
+  /** Description in the active language, and in the other one when it differs (for the details popup). */
+  description?: string;
+  descriptionOther?: string;
+  brand?: string;
   images: unknown;
   categoryId: string;
   categoryName: string;

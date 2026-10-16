@@ -21,7 +21,7 @@ export const STATUS_TONES: Record<string, Tone> = {
   UNPAID: "warning", WARNING: "warning", RE_SCHEDULED: "warning", ACCRUED: "warning",
   AWAITING_REVIEW: "warning", REFUND_DUE: "warning", NEW: "warning",
   // info — in progress
-  PROCESSING: "info", SHIPPED: "info", ASSIGNED: "info", IN_PROGRESS: "info",
+  PROCESSING: "info", PREPARING: "info", SHIPPED: "info", ASSIGNED: "info", IN_PROGRESS: "info",
   SCHEDULED: "info", INSPECTED: "info", QUOTED: "info", ISSUED: "info", INVOICED: "info",
   QUEUED: "info", RECEIVED: "info", PAUSED: "info", CONTACTED: "info",
   // danger

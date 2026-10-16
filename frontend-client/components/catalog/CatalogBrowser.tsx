@@ -815,8 +815,12 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
               <h3 className="line-clamp-1 text-sm font-semibold tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-base">
                 {name}
               </h3>
-              <Badge variant={inStock ? "success" : "destructive"} className="text-[11px]">
-                {inStock
+              <Badge variant={isUnpriced(item) ? "secondary" : inStock ? "success" : "destructive"} className="text-[11px]">
+                {isUnpriced(item)
+                  ? locale === "ar"
+                    ? "بعرض سعر"
+                    : "On quote"
+                  : inStock
                   ? locale === "ar"
                     ? "متوفر"
                     : "In stock"
@@ -828,8 +832,8 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
             <div className="shrink-0 text-end">
               {/* No supplier listing => no price to show at all */}
               {isUnpriced(item) ? (
-                <p className="text-sm font-semibold tracking-tight text-muted-foreground">
-                  {locale === "ar" ? "غير متاح حاليًا" : "Currently unavailable"}
+                <p className="text-sm font-semibold tracking-tight text-foreground">
+                  {locale === "ar" ? "بعرض سعر" : "On request"}
                 </p>
               ) : (
                 <>

@@ -32,6 +32,13 @@ import type {
   CreateServiceRequestInput,
 } from "@/lib/services/types";
 import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/join/application";
+import type {
+  MyQuoteRequest,
+  QuoteAccess,
+  QuoteRequestCreated,
+  QuoteRequestInput,
+  QuoteView,
+} from "@/lib/quotes/quote-request";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -892,6 +899,30 @@ class ApiClient {
   async submitPartnerApplication(input: PartnerApplicationInput): Promise<PartnerApplicationResult> {
     const response = await this.client.post("/partner-applications", input);
     return response.data;
+  }
+
+  // Quote requests: a cart with unpriced items goes to the Montra team — public, guests welcome.
+  /** 201 { reference, token }. 400 when an item is gone; 429 when rate-limited. */
+  async submitQuoteRequest(input: QuoteRequestInput): Promise<QuoteRequestCreated> {
+    return (await this.client.post("/quote-requests", input)).data;
+  }
+
+  /** 404 for any wrong token / reference + mobile / id. */
+  async getQuoteRequest(access: QuoteAccess): Promise<QuoteView> {
+    return (await this.client.post("/quote-requests/access", access)).data;
+  }
+
+  async acceptQuote(access: QuoteAccess): Promise<QuoteView> {
+    return (await this.client.post("/quote-requests/access/accept", access)).data;
+  }
+
+  /** Declines a quote, or withdraws a request not priced yet. */
+  async declineQuote(access: QuoteAccess, reason?: string): Promise<QuoteView> {
+    return (await this.client.post("/quote-requests/access/decline", { ...access, reason })).data;
+  }
+
+  async getMyQuoteRequests(): Promise<MyQuoteRequest[]> {
+    return (await this.client.get("/quote-requests/mine")).data;
   }
 }
 

@@ -22,7 +22,7 @@ import {
   Truck,
   ChevronRight,
   RotateCcw,
-  PackageX,
+  FileText,
   Tag,
   BadgeCheck,
   Handshake,
@@ -116,7 +116,13 @@ export function ItemDetailClient({
   }, [initialItem]);
 
   const handleAddToCart = () => {
-    if (!item || isUnpriced(item)) return; // no supplier listing => nothing to sell
+    if (!item) return;
+    if (isUnpriced(item)) {
+      // No supplier price: it rides in the cart and the cart becomes a quote request.
+      addItem(item, quantity, undefined, 0);
+      toast.success(locale === 'ar' ? 'اتضاف للسلة — هنسعّره لك في عرض سعر' : 'Added — we will price it in a quote');
+      return;
+    }
     const price = item.finalPrice || 0;
     addItem(item, quantity, undefined, price);
     toast.success(t.items.addedToCart);
@@ -199,7 +205,7 @@ export function ItemDetailClient({
     <div
       className={cn(
         "container mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:pb-12",
-        unpriced ? "pb-12" : "pb-28"
+        "pb-28"
       )}
     >
       {/* Breadcrumb */}
@@ -335,17 +341,34 @@ export function ItemDetailClient({
           {unpriced ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-5">
               <div className="flex items-start gap-3">
-                <PackageX className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">
-                    {isAr ? "غير متاح حاليًا" : "Currently unavailable"}
+                    {isAr ? "متاح بعرض سعر" : "Available on quote"}
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {isAr
-                      ? "المنتج ده مش متوفر عندنا دلوقتي، فمش هنقدر نعرض سعره ولا تقدر تطلبه."
-                      : "This item isn't available from Montra right now, so it has no price and cannot be ordered."}
+                      ? "سعره مش معروض أونلاين. ضيفه للسلة وابعتها كطلب عرض سعر — فريق مونترا هيوفّره ويكلّمك بالسعر، من غير ما تدفع حاجة دلوقتي."
+                      : "It has no online price. Add it to your cart and send it as a quote request — the Montra team will source it and call you with a price. Nothing to pay now."}
                   </p>
                 </div>
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <QuantityStepper
+                  value={quantity}
+                  onChange={setQuantity}
+                  isAr={isAr}
+                  className="h-12 shrink-0"
+                />
+                <Button
+                  variant="electric"
+                  size="xl"
+                  className="min-w-0 flex-1 gap-2 px-4"
+                  onClick={handleAddToCart}
+                >
+                  <FileText className="h-5 w-5 shrink-0" />
+                  <span className="truncate">{isAr ? "ضيف لطلب عرض السعر" : "Add to quote request"}</span>
+                </Button>
               </div>
               {item.category?.id && (
                 <Button
@@ -541,8 +564,24 @@ export function ItemDetailClient({
         </section>
       )}
 
-      {/* Sticky mobile buy bar — only when there is something to buy */}
-      {!unpriced && (
+      {/* Sticky mobile buy bar */}
+      {unpriced ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+          <div className="container mx-auto flex items-center gap-3 px-1">
+            <QuantityStepper
+              value={quantity}
+              onChange={setQuantity}
+              isAr={isAr}
+              compact
+              className="h-11 shrink-0"
+            />
+            <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2" onClick={handleAddToCart}>
+              <FileText className="h-5 w-5" />
+              <span className="truncate">{isAr ? "ضيف لطلب عرض السعر" : "Add to quote request"}</span>
+            </Button>
+          </div>
+        </div>
+      ) : (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <div className="min-w-0">

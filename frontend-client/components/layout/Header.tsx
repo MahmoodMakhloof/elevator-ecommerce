@@ -219,6 +219,9 @@ export function Header() {
           <Link href="/orders">{t.nav.orders}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
+          <Link href="/quotes">{ar ? "طلبات عرض السعر" : "Quote requests"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
           <Link href="/projects">{t.nav.projects}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

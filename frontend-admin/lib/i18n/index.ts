@@ -13,7 +13,7 @@ const labels: Record<string, string> = {
   PAID: "مدفوع", FAILED: "فشل", REFUNDED: "تم رد المبلغ",
   CARD: "بطاقة بنكية", MOBILE_WALLET: "محفظة إلكترونية",
   CASH_ON_DELIVERY: "الدفع عند الاستلام", BANK_TRANSFER: "تحويل بنكي",
-  MANUAL: "يدوي", INSTAPAY: "إنستاباي", WALLET: "محفظة العميل", CASH: "نقدًا",
+  MANUAL: "يدوي", INSTAPAY: "إنستاباي", DEPOSIT: "عربون والباقي عند الاستلام", WALLET: "محفظة العميل", CASH: "نقدًا",
   REQUESTED: "تم الطلب", UNDER_REVIEW: "قيد المراجعة", APPROVED: "مقبول",
   REJECTED: "مرفوض", COMPLETED: "مكتمل", EXCHANGE: "استبدال",
   REFUND_ONLY: "إرجاع واسترداد المبلغ", ACCRUED: "مستحقة", INVOICED: "تمت فوترتها",
@@ -67,6 +67,7 @@ const labels: Record<string, string> = {
   RETURN_REQUESTED: "طلب إرجاع", RETURN_STATUS_UPDATED: "تحديث حالة الإرجاع",
   ITEM_REQUEST_SUBMITTED: "طلب إضافة صنف", ITEM_REQUEST_REVIEWED: "مراجعة طلب صنف",
   PARTNER_APPLICATION_SUBMITTED: "طلب انضمام جديد",
+  QUOTE_REQUEST_SUBMITTED: "طلب عرض سعر جديد", QUOTE_REQUEST_ANSWERED: "رد على عرض سعر",
   LISTING_PRICE_FLAGGED: "عرض يحتاج مراجعة السعر", LOGIN: "تسجيل الدخول", LOGOUT: "تسجيل الخروج",
   SERVICE_REQUEST_CREATED: "طلب خدمة جديد", SERVICE_REQUEST_UPDATED: "تحديث طلب خدمة",
   credit: "الائتمان", payment: "الدفع", returns: "المرتجعات", loyalty: "الولاء", notifications: "الإشعارات", security: "الأمان",
@@ -83,7 +84,7 @@ const labels: Record<string, string> = {
   // Services platform
   NEW_INSTALLATION: "تركيب جديد", REPAIR: "إصلاح", MAINTENANCE_CONTRACT: "عقد صيانة", MODERNIZATION: "تحديث",
   PENDING_PAYMENT: "بانتظار الدفع", SCHEDULED: "تم تحديد الموعد", INSPECTED: "تمت المعاينة",
-  DECLINED: "مرفوض", IN_PROGRESS: "جاري التنفيذ", NOT_DUE: "غير مستحق",
+  DECLINED: "مرفوض", IN_PROGRESS: "جاري التنفيذ", PREPARING: "جاري التجهيز", NOT_DUE: "غير مستحق",
   // Project quotations
   SUPERSEDED: "تم استبداله",
   // Superadmin purge

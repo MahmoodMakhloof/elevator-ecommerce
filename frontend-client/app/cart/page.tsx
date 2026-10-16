@@ -19,6 +19,8 @@ import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
 import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
 import { productPath } from "@/lib/seo/site";
+import { cartNeedsQuote, lineNeedsQuote } from "@/lib/quotes/quote-request";
+import { QuoteRequestForm } from "@/components/quote/QuoteRequestForm";
 import {
   Trash2,
   ShoppingBag,
@@ -32,6 +34,8 @@ import {
   AlertTriangle,
   Loader2,
   Wand2,
+  FileText,
+  PhoneCall,
 } from "lucide-react";
 
 export default function CartPage() {
@@ -77,6 +81,8 @@ export default function CartPage() {
       const known = stock[ci.item.id];
       if (!known) continue;
       if (known.exists && known.available >= ci.quantity) continue;
+      // Priced by the Montra team on a quote: only a vanished product is an issue.
+      if (lineNeedsQuote(ci) && known.exists) continue;
       map.set(ci.item.id, {
         available: known.exists ? known.available : 0,
         exists: known.exists,
@@ -87,6 +93,8 @@ export default function CartPage() {
   }, [items, stock]);
 
   const hasStockIssues = stockIssues.size > 0;
+  // One product without a price turns the whole cart into a quote request.
+  const needsQuote = cartNeedsQuote(items);
 
   const handleFixCart = () => {
     resolveStockIssues();
@@ -223,6 +231,27 @@ export default function CartPage() {
         onDismiss={dismissPriceChanges}
         className="mb-6"
       />
+
+      {needsQuote && (
+        <div
+          role="note"
+          className="mb-6 flex items-start gap-3 rounded-lg border border-primary/30 bg-accent/40 p-4 sm:p-5"
+        >
+          <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <div className="min-w-0 text-sm leading-relaxed">
+            <p className="font-semibold text-foreground">
+              {locale === "ar"
+                ? "سلتك هتتبعت كطلب عرض سعر"
+                : "Your cart will be sent as a quote request"}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              {locale === "ar"
+                ? "فيها منتجات سعرها مش متاح أونلاين. ابعت الطلب وفريق مونترا هيدوّر عليها ويكلّمك بعرض سعر للسلة كلها — من غير ما تدفع حاجة دلوقتي."
+                : "Some products have no online price. Send the request and the Montra team will source them and call you with a quote for the whole cart — nothing to pay now."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Stock revalidation banner — the cart is stale, say so and offer the fix */}
       {hasStockIssues && (
@@ -411,6 +440,14 @@ export default function CartPage() {
                         )}
                       </div>
 
+                      {lineNeedsQuote(cartItem) ? (
+                        <div className="text-end">
+                          <Badge variant="secondary" className="gap-1">
+                            <FileText className="h-3 w-3" />
+                            {locale === "ar" ? "بعرض سعر" : "Priced on quote"}
+                          </Badge>
+                        </div>
+                      ) : (
                       <div className="text-end">
                         <p className="text-lg font-bold tabular-nums text-foreground">
                           {formatCurrency(cartItem.price * cartItem.quantity)}
@@ -433,6 +470,7 @@ export default function CartPage() {
                           </p>
                         )}
                       </div>
+                      )}
                     </div>
                   </div>
                 </motion.li>
@@ -451,8 +489,59 @@ export default function CartPage() {
           </div>
         </div>
 
-        {/* Order summary */}
+        {/* Order summary — or, with unpriced products, the quote request */}
         <div className="xl:min-w-0">
+          {needsQuote ? (
+            <Card className="overflow-hidden">
+              <div className="bg-ink px-6 py-5 text-ink-foreground">
+                <h2 className="text-base font-semibold tracking-tight">
+                  {locale === "ar" ? "طلب عرض سعر" : "Request a quote"}
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-foreground/70">
+                  {locale === "ar"
+                    ? "من غير حساب — بالاسم والموبايل بس"
+                    : "No account needed — just your name and mobile"}
+                </p>
+              </div>
+              <CardContent className="p-6 pt-6">
+                <ol className="mb-6 space-y-2 border-b border-border pb-6 text-xs text-muted-foreground">
+                  {(locale === "ar"
+                    ? [
+                        "بتبعت السلة وبياناتك.",
+                        "فريق مونترا بيسعّر كل المنتجات ويكلّمك.",
+                        "بيوصلك عرض السعر على واتساب ولينك الطلب — توافق وبعدها تدفع.",
+                      ]
+                    : [
+                        "You send the cart and your details.",
+                        "The Montra team prices every product and calls you.",
+                        "You get the quote on WhatsApp and your request link — accept, then pay.",
+                      ]
+                  ).map((step, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-bold text-primary">
+                        {i + 1}
+                      </span>
+                      <span className="pt-0.5">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+                {hasStockIssues ? (
+                  <div className="mb-4 flex items-start gap-2 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{t.cart.checkoutBlocked}</span>
+                  </div>
+                ) : (
+                  <QuoteRequestForm lines={items} />
+                )}
+                <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
+                  <PhoneCall className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  {locale === "ar"
+                    ? "بنكلّمك عادةً في نفس اليوم في مواعيد العمل."
+                    : "We usually call back the same working day."}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
           <Card className="overflow-hidden lg:sticky lg:top-24">
             {/* Ink summary header */}
             <div className="bg-ink px-6 py-5 text-ink-foreground">
@@ -548,6 +637,8 @@ export default function CartPage() {
               </ul>
             </CardContent>
           </Card>
+
+          )}
 
           {/* Loyalty status / upsell strip (renders null for guests) */}
           <LoyaltyCard variant="strip" className="mt-4" />

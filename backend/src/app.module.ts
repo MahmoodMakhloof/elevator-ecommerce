@@ -31,6 +31,7 @@ import { ProjectsModule } from "./projects/projects.module";
 import { ItemsModule } from "./items/items.module";
 import { ItemRequestsModule } from "./item-requests/item-requests.module";
 import { PartnerApplicationsModule } from "./partner-applications/partner-applications.module";
+import { QuoteRequestsModule } from "./quote-requests/quote-requests.module";
 import { SupplierListingsModule } from "./supplier-listings/supplier-listings.module";
 import { PricingEngineModule } from "./pricing-engine/pricing-engine.module";
 import { ExcelModule } from "./excel/excel.module";
@@ -96,6 +97,7 @@ import { CalculatorModule } from "./calculator/calculator.module";
     ItemsModule,
     ItemRequestsModule,
     PartnerApplicationsModule,
+    QuoteRequestsModule,
     SupplierListingsModule,
     PricingEngineModule,
     ExcelModule,

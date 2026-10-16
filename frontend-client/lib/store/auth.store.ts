@@ -107,7 +107,16 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // customers out "on their own".
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       if (status === 401) {
-        void get().logout();
+        // A session that ended on this page logs out (and clears that
+        // account's cart). A visitor who was never signed in is simply
+        // anonymous: wiping their cart here emptied every guest cart on
+        // each page load.
+        if (get().user) {
+          void get().logout();
+        } else {
+          set({ sessionState: "anonymous" });
+          void endServerSession(); // still drop a dead session cookie
+        }
         return null;
       }
       set({ sessionState: "unreachable" });

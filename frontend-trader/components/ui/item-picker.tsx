@@ -5,7 +5,7 @@ import { Check, Loader2, Search, X } from "lucide-react";
 
 import { ItemThumb } from "@/components/listings/item-thumb";
 import { Input } from "@/components/ui/input";
-import { localizedBrand, localizedName, secondaryName } from "@/lib/catalog";
+import { localizedBrand, localizedDescription, localizedName, secondaryName } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
 import { cn, formatNumber } from "@/lib/utils";
@@ -83,6 +83,9 @@ export function ItemPicker({
             item.brandRef?.nameAr,
             item.category?.name,
             item.category?.nameAr,
+            // Last, so a search by spec ("12 فولت") also finds the item.
+            item.descriptionAr,
+            item.description,
           ]
             .filter(Boolean)
             .join(" "),
@@ -201,6 +204,7 @@ export function ItemPicker({
                     const active = idx === activeIndex;
                     const name = localizedName(item, locale);
                     const meta = describe(item);
+                    const about = localizedDescription(item, locale);
                     return (
                       <li
                         key={item.id}
@@ -221,6 +225,11 @@ export function ItemPicker({
                         <ItemThumb images={item.images} className="size-10" />
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-medium">{name}</span>
+                          {about ? (
+                            <bdi dir="auto" className="line-clamp-2 text-xs text-foreground/80">
+                              {about}
+                            </bdi>
+                          ) : null}
                           {meta ? <span className="truncate text-xs text-muted-foreground">{meta}</span> : null}
                         </span>
                         {selected ? <Check className="size-4 shrink-0 text-primary" aria-hidden="true" /> : null}
@@ -252,6 +261,11 @@ export function ItemPicker({
           />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-semibold text-foreground">{localizedName(selectedItem, locale)}</span>
+            {localizedDescription(selectedItem, locale) ? (
+              <bdi dir="auto" className="line-clamp-4 whitespace-pre-line text-sm text-foreground/85">
+                {localizedDescription(selectedItem, locale)}
+              </bdi>
+            ) : null}
             {secondaryName(selectedItem, locale) ? (
               <span className="text-sm text-muted-foreground">{secondaryName(selectedItem, locale)}</span>
             ) : null}

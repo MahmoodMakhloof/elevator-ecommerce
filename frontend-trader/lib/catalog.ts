@@ -30,6 +30,31 @@ export function secondaryName(entity: Named | null | undefined, locale: AppLocal
   return other && other !== primary ? other : "";
 }
 
+/** Anything with an English description and an optional Arabic one (catalog items). */
+export interface Described {
+  description?: string | null;
+  descriptionAr?: string | null;
+}
+
+/**
+ * The item's description in the active locale (Arabic UI prefers
+ * `descriptionAr`), falling back to the other language; "" when it has none.
+ */
+export function localizedDescription(entity: Described | null | undefined, locale: AppLocale): string {
+  if (!entity) return "";
+  const ar = entity.descriptionAr?.trim() || "";
+  const en = entity.description?.trim() || "";
+  return locale === "ar" ? ar || en : en || ar;
+}
+
+/** The description in the other language, only when it differs from the primary one. */
+export function secondaryDescription(entity: Described | null | undefined, locale: AppLocale): string {
+  if (!entity) return "";
+  const primary = localizedDescription(entity, locale);
+  const other = (locale === "ar" ? entity.description : entity.descriptionAr)?.trim() || "";
+  return other && other !== primary ? other : "";
+}
+
 /** A category node as the categories endpoint returns it (mains carry `children`). */
 export interface CategoryNode extends Named {
   id: string;

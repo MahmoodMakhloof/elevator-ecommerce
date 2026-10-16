@@ -310,6 +310,16 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
       data: { paidConfirmedById: null, depositConfirmedById: null },
     })).count,
   );
+  // Quote requests are the platform's own order records (with their own
+  // contact snapshot): unlinked from the customer or the pricing admin, kept.
+  add(
+    'quoteRequestsUnlinked',
+    (await tx.quoteRequest.updateMany({ where: { userId: o.userId }, data: { userId: null } })).count,
+  );
+  add(
+    'quoteRequestPricerCleared',
+    (await tx.quoteRequest.updateMany({ where: { quotedById: o.userId }, data: { quotedById: null } })).count,
+  );
 
   // Cascades handle addresses, favorites, support tickets, notifications and
   // chat conversations; counted here so the preview reports them.

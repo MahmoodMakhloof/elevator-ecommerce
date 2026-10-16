@@ -30,7 +30,7 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
-import { localizedBrand, localizedName, secondaryName } from "@/lib/catalog";
+import { localizedBrand, localizedDescription, localizedName, secondaryName } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
 import { notifyPriceGuard } from "@/lib/price-guard";
 import type { SupplierListing } from "@/lib/types";
@@ -312,6 +312,11 @@ function EditListingContent() {
                 {otherName ? <span className="text-sm text-muted-foreground">{otherName}</span> : null}
               </div>
             </div>
+            {localizedDescription(listing.item, locale) ? (
+              <bdi dir="auto" className="whitespace-pre-line text-sm leading-relaxed text-foreground/85">
+                {localizedDescription(listing.item, locale)}
+              </bdi>
+            ) : null}
             <InfoList>
               <InfoRow label={t.listings.category} value={category} />
               <InfoRow label={t.listings.brand} value={brand} />
