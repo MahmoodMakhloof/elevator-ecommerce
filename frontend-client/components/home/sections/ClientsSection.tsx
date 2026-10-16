@@ -3,13 +3,15 @@
 import { useI18n } from "@/lib/i18n";
 import { clientName, type ShowcaseClient } from "@/lib/trust/types";
 
-/** Logos per half-track: short lists are repeated so the strip never looks sparse. */
-const MIN_PER_TRACK = 8;
+/** Logos per half-track: short lists are repeated so the strip fills even a 2560px screen (18 × 9rem slots). */
+const MIN_PER_TRACK = 18;
 
 /**
  * "أهم عملائنا": client logos managed from the admin dashboard, scrolling in
  * an endless strip (paused on hover; static for reduced motion). The logos
  * stand on their own: no tile, border or background (owner's call, 2026-10-16).
+ * Each slot is 16vw wide (capped at 9rem), so at least five whole logos are on
+ * screen at any width, with small gaps between them.
  * Renders nothing until at least one logo is published.
  */
 export function ClientsSection({ clients }: { clients: ShowcaseClient[] }) {
@@ -24,24 +26,24 @@ export function ClientsSection({ clients }: { clients: ShowcaseClient[] }) {
   const tile = (c: ShowcaseClient, i: number, hidden: boolean) => {
     const name = clientName(c, locale);
     const logo = (
-      <img src={c.logo} alt={hidden ? "" : name} loading="lazy" className="max-h-14 w-auto max-w-[8rem] object-contain sm:max-h-20 sm:max-w-[11rem]" />
+      <img src={c.logo} alt={hidden ? "" : name} loading="lazy" className="max-h-12 w-auto max-w-full object-contain sm:max-h-20" />
     );
     return (
-      <li key={`${c.id}-${i}`} aria-hidden={hidden || undefined} className="shrink-0 pe-10 sm:pe-16">
+      <li key={`${c.id}-${i}`} aria-hidden={hidden || undefined} className="w-[16vw] max-w-[9rem] shrink-0 px-1 sm:px-2">
         {c.website && !hidden ? (
           <a
             href={c.website}
             target="_blank"
             rel="noopener noreferrer"
             title={name}
-            className="flex h-16 items-center transition-opacity hover:opacity-80 sm:h-24"
+            className="flex h-14 items-center justify-center transition-opacity hover:opacity-80 sm:h-24"
           >
             {logo}
           </a>
         ) : (
           <div
             title={name}
-            className="flex h-16 items-center sm:h-24"
+            className="flex h-14 items-center justify-center sm:h-24"
           >
             {logo}
           </div>
