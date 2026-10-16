@@ -37,6 +37,13 @@ import type {
   PartnerApplicationPage,
   UpdatePartnerApplicationInput,
 } from "../partner-applications";
+import type {
+  QuoteRequestDetail,
+  QuoteRequestListParams,
+  QuoteRequestPage,
+  QuoteRequestStatus,
+  SendQuoteInput,
+} from "../quote-requests";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -1179,6 +1186,40 @@ class ApiClient {
       body,
     );
     return response.data;
+  }
+
+  // Quote requests (storefront carts with unpriced products; Montra supplies them)
+  async getQuoteRequests(params: QuoteRequestListParams = {}): Promise<QuoteRequestPage> {
+    const query: Record<string, string | number> = {};
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") query[key] = value;
+    });
+    return (await this.client.get("/admin/quote-requests", { params: query })).data;
+  }
+
+  async getQuoteRequest(id: string): Promise<QuoteRequestDetail> {
+    return (await this.client.get(`/admin/quote-requests/${id}`)).data;
+  }
+
+  /** 400 { code: "QUOTE_MARGIN_BELOW_FLOOR" } when the margin is under the floor and not confirmed. */
+  async sendQuote(id: string, body: SendQuoteInput): Promise<QuoteRequestDetail> {
+    return (await this.client.put(`/admin/quote-requests/${id}/quote`, body)).data;
+  }
+
+  async updateQuoteRequestStatus(
+    id: string,
+    status: QuoteRequestStatus,
+    reason?: string,
+  ): Promise<QuoteRequestDetail> {
+    return (await this.client.patch(`/admin/quote-requests/${id}/status`, { status, reason })).data;
+  }
+
+  async setQuoteRequestPaid(id: string, paid: boolean): Promise<QuoteRequestDetail> {
+    return (await this.client.patch(`/admin/quote-requests/${id}/payment`, { paid })).data;
+  }
+
+  async updateQuoteRequestNotes(id: string, adminNotes: string): Promise<QuoteRequestDetail> {
+    return (await this.client.patch(`/admin/quote-requests/${id}/notes`, { adminNotes })).data;
   }
 
   // Supplier-listing price review (price deviation guard)
