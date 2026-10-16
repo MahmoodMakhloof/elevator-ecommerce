@@ -133,6 +133,23 @@ async function cinema(browser: Browser, name: string, seconds: number, setup: (p
   await ctx.close();
 }
 
+/** The ride's floors: [ride time (s), style]. Slow floors behind closing doors, then one per half beat. */
+const RIDE_FLOORS: [number, string][] = [
+  [3.0, "Grand hotel"],
+  [4.5, "Industrial black"],
+  [6.0, "Classic wood"],
+  [7.5, "Marble & cove light"],
+  [9.0, "Royal gold"],
+  [10.0, "Modern white"],
+  [10.5, "Warm villa"],
+  [11.0, "Executive office"],
+  [11.5, "Industrial black"],
+  [12.0, "Classic wood"],
+  [12.5, "Royal gold"],
+  [13.0, "Marble & cove light"],
+  [13.5, "Grand hotel"],
+];
+
 const applyStyle = (page: Page, en: string) => page.getByRole("button", { name: `Apply style: ${en}` }).evaluate((e: HTMLElement) => e.click());
 
 async function main() {
@@ -257,6 +274,63 @@ async function main() {
     await page.mouse.up();
     await ctx.close();
   }
+
+  // «الأسانسير المجنون»: standing inside, the cabin turns into another world on every floor.
+  // RIDE_FLOORS is shared with the stage (stage time = ride time + 3 s).
+  if (want("ride")) {
+    const ctx = await open(browser, TALL);
+    const page = await studio(ctx);
+    await applyStyle(page, "Smart economy");
+    await page.waitForTimeout(1500);
+    let rect = await canvasOnly(page);
+    const mid = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    await page.clock.install();
+    await zoom(page, mid, -450);
+    await settle(page);
+    let x = mid.x;
+    let looking = false;
+    const tick = cues([
+      [0.3, async () => {
+        const ok = await page.evaluate(() => {
+          const b = document.querySelector<HTMLElement>("[data-immersive-tools] button");
+          b?.click();
+          return !!b;
+        });
+        if (!ok) throw new Error("walk-in button missing");
+        await page.clock.runFor(50);
+        rect = await canvasOnly(page);
+      }],
+      ...[1.0, 1.08, 1.16, 1.24, 1.32, 1.4].map((at) => [at, async () => {
+        await page.mouse.move(mid.x, mid.y);
+        await page.mouse.wheel(0, 100);
+      }] as [number, () => Promise<unknown>]),
+      [1.0, async () => { rect = await canvasOnly(page); }],
+      [1.6, async () => {
+        await page.mouse.move(x, mid.y);
+        await page.mouse.down();
+        looking = true;
+      }],
+      ...RIDE_FLOORS.map(([at, theme]) => [at, () => applyStyle(page, theme)] as [number, () => Promise<unknown>]),
+    ]);
+    await record(page, "ride", 15, rect, async (t) => {
+      await tick(t);
+      if (!looking) return;
+      // A slow look from wall to wall.
+      x += 1.4 * Math.cos((2 * Math.PI * (t - 1.6)) / 6);
+      await page.mouse.move(x, mid.y + 40);
+    });
+    await page.mouse.up();
+    await ctx.close();
+  }
+
+  // Outside, a new style on every beat while the camera circles.
+  if (want("strobe"))
+    await cinema(browser, "strobe", 8, async (page, o) => {
+      const order = ["Grand hotel", "Industrial black", "Modern white", "Royal gold", "Classic wood", "Marble & cove light", "Warm villa", "Executive office", "Clean clinic"];
+      return cues(
+        Array.from({ length: 16 }, (_, k) => [0.5 + k * 0.5, () => o.pause(() => applyStyle(page, order[k % order.length]))] as [number, () => Promise<unknown>]),
+      );
+    }, { speed: 3.2 });
 
   // ─── the phone (real mobile UI, Arabic) ───────────────────────────────────
   if (want("phone")) {

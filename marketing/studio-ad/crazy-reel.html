@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأسانسير المجنون — reel stage</title>
+<style>
+@font-face{font-family:Tajawal;font-weight:400;src:url(assets/fonts/tajawal-400-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:400;src:url(assets/fonts/tajawal-400-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:500;src:url(assets/fonts/tajawal-500-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:500;src:url(assets/fonts/tajawal-500-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Tajawal;font-weight:700;src:url(assets/fonts/tajawal-700-arabic.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+870-8FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;font-weight:700;src:url(assets/fonts/tajawal-700-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+:root{--electric:#0A84F0;--deep:#0050B0;--glow:#2E9BFF;--ink:#0F1B33;--night:#060D1C;--slate:#98A6BB}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);font-family:Tajawal,sans-serif;color:#fff}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(900px 1100px at 60% 30%,#10264d 0%,var(--night) 62%)}
+.layer{position:absolute;inset:0;opacity:0;will-change:opacity,transform}
+.grid{position:absolute;inset:-200px;background-image:linear-gradient(rgba(46,155,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(46,155,255,.07) 1px,transparent 1px);background-size:80px 80px}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55}
+.headline{position:absolute;left:70px;right:110px;text-align:center;font-weight:700;letter-spacing:0;line-height:1.25;text-shadow:0 8px 40px rgba(0,0,0,.45)}
+.word{display:inline-block;margin:0 .14em;will-change:transform,opacity}
+.accent{background:linear-gradient(180deg,#5cb6ff,#0A84F0 70%,#0a6fe0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chip{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;background:rgba(10,132,240,.16);border:2px solid rgba(46,155,255,.55);font-size:36px;font-weight:700;color:#fff;backdrop-filter:blur(6px);will-change:transform,opacity}
+.chip .dot{width:14px;height:14px;border-radius:50%;background:var(--glow);box-shadow:0 0 18px var(--glow)}
+.laptop{position:absolute;width:940px;left:70px;top:620px;will-change:transform}
+.laptop .screen{position:relative;border-radius:22px 22px 6px 6px;background:#0b1222;padding:22px 22px 26px;box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 2px #26324a inset}
+.laptop .screen img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top center;border-radius:6px;background:#111}
+.laptop .base{height:22px;margin:0 -40px;border-radius:0 0 28px 28px;background:linear-gradient(#cfd6e2,#8a94a6);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.phone{position:absolute;width:560px;height:1170px;border-radius:66px;background:#0b0f18;padding:16px;box-shadow:0 50px 140px rgba(0,0,0,.65),0 0 0 3px #2a3448 inset,0 0 0 9px #111826;will-change:transform}
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top center;border-radius:52px;background:#fff}
+.phone .notch{position:absolute;top:30px;left:50%;width:130px;height:34px;margin-left:-65px;border-radius:20px;background:#05080f;z-index:2}
+.full img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(3,8,18,.85) 100%)}
+.label{position:absolute;font-size:30px;font-weight:500;color:var(--slate)}
+.counter{font-variant-numeric:tabular-nums;direction:ltr;font-weight:700}
+.scrim{position:absolute;left:0;right:0;pointer-events:none}
+.scrim.top{top:0;height:720px;background:linear-gradient(180deg,rgba(6,13,28,.92) 0%,rgba(6,13,28,.7) 45%,transparent 100%)}
+.scrim.bottom{bottom:0;height:820px;background:linear-gradient(0deg,rgba(6,13,28,.95) 0%,rgba(6,13,28,.75) 45%,transparent 100%)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.bar{position:absolute;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--deep),var(--electric),var(--glow))}
+
+/* the lift: floor indicator, doors, call button */
+.led{position:absolute;left:50%;top:70px;transform:translateX(-50%);display:flex;align-items:center;gap:22px;padding:18px 40px;border-radius:26px;background:#05070b;border:3px solid #1e2533;box-shadow:0 0 0 8px rgba(0,0,0,.35),0 20px 60px rgba(0,0,0,.6);z-index:6}
+.led .arrow{width:0;height:0;border-left:26px solid transparent;border-right:26px solid transparent;border-bottom:40px solid #ff8a1f;filter:drop-shadow(0 0 12px #ff8a1f)}
+.led .num{font-family:"Courier New",monospace;font-weight:700;font-size:110px;line-height:1;color:#ff8a1f;text-shadow:0 0 18px #ff8a1f,0 0 40px rgba(255,138,31,.6);min-width:150px;text-align:center;direction:ltr}
+.door{position:absolute;top:0;bottom:0;width:50%;z-index:4;background:linear-gradient(90deg,#8d96a3,#d9dee5 18%,#a7afba 40%,#e6eaef 60%,#9aa3ae 82%,#c7cdd5);box-shadow:inset 0 0 60px rgba(0,0,0,.35)}
+.door::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 2px,transparent 2px 7px)}
+.door.l{left:0;border-right:4px solid #5c6470}
+.door.r{right:0;border-left:4px solid #5c6470}
+.floorname{position:absolute;left:60px;right:60px;bottom:250px;text-align:center;font-size:92px;font-weight:700;z-index:5;text-shadow:0 8px 40px rgba(0,0,0,.7)}
+.callbtn{position:absolute;left:50%;top:1100px;width:210px;height:210px;margin-left:-105px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a414d,#151a22 70%);border:8px solid #9aa3ae;display:flex;align-items:center;justify-content:center}
+.callbtn .tri{width:0;height:0;border-left:44px solid transparent;border-right:44px solid transparent;border-bottom:70px solid #4b5563}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="blob" id="blobA" style="width:900px;height:900px;background:#0A84F0;left:-300px;top:-200px"></div>
+  <div class="blob" id="blobB" style="width:800px;height:800px;background:#0050B0;right:-300px;bottom:-200px"></div>
+
+  <!-- S0 0-3: "get in" -->
+  <div class="layer" id="s0" style="background:#03070f">
+    <div class="headline" id="s0t" style="top:760px;font-size:190px"></div>
+    <div class="callbtn" id="s0btn"><div class="tri" id="s0tri"></div></div>
+  </div>
+
+  <!-- S1 3-18: the ride -->
+  <div class="layer full" id="s1">
+    <img id="s1img" alt="">
+    <div class="scrim bottom" style="height:560px"></div>
+    <div class="led" id="s1led"><div class="arrow"></div><div class="num" id="s1num">1</div></div>
+    <div class="door l" id="s1dl"></div>
+    <div class="door r" id="s1dr"></div>
+    <div class="floorname" id="s1name"></div>
+    <div class="headline" id="s1t" style="top:1380px;font-size:96px;z-index:5"></div>
+  </div>
+
+  <!-- S2 18-20: hold on -->
+  <div class="layer full" id="s2">
+    <img id="s2img" alt="" style="filter:brightness(.3) blur(6px);transform:scale(1.06)">
+    <div class="headline" id="s2a" style="top:700px;font-size:150px"></div>
+    <div class="headline" id="s2b" style="top:960px;font-size:120px"></div>
+  </div>
+
+  <!-- S3 20-27: it's the studio, on your phone -->
+  <div class="layer" id="s3">
+    <div class="headline" id="s3t" style="top:130px;font-size:82px"></div>
+    <div class="phone" id="s3phone" style="left:290px;top:420px;width:500px;height:1040px"><div class="notch"></div><img id="s3img" alt=""></div>
+    <div id="s3chips" data-mode="cycle" style="position:absolute;left:70px;right:110px;top:1540px;height:90px"></div>
+  </div>
+
+  <!-- S4 27-35: a new cabin every beat -->
+  <div class="layer full" id="s4">
+    <img id="s4img" alt="">
+    <div class="scrim top"></div><div class="scrim bottom" style="height:600px"></div>
+    <div class="headline" id="s4t" style="top:180px;font-size:96px"></div>
+    <div class="floorname" id="s4name" style="bottom:300px;font-size:104px"></div>
+  </div>
+
+  <!-- S5 35-42: the last floor is yours -->
+  <div class="layer" id="s5">
+    <div class="bar" style="top:0"></div>
+    <img id="s5logo" src="assets/brand/montra-lockup-vertical-reversed.svg" style="position:absolute;width:480px;left:300px;top:300px" alt="">
+    <div class="headline" id="s5t" style="top:800px;font-size:112px;line-height:1.35"></div>
+    <div class="headline" id="s5u" style="top:1170px;font-size:60px;font-weight:500;direction:ltr;color:#cfe6ff">montralift.com/studio</div>
+    <div class="headline" id="s5s" style="top:1280px;font-size:44px;font-weight:500;color:var(--slate)"></div>
+    <div class="bar" style="bottom:0"></div>
+  </div>
+
+  <div class="flash" id="flash"></div>
+</div>
+
+<script>
+// ── timing helpers ───────────────────────────────────────────────────────
+const BEAT = 0.5;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeIn = (x) => x * x * x;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const back = (x) => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const $ = (id) => document.getElementById(id);
+const lerp = (a, b, x) => a + (b - a) * x;
+
+/** Scene visibility with quick fades at the edges. */
+function show(id, t, a, b, fade = 0.18) {
+  const el = $(id);
+  const o = t < a || t > b ? 0 : Math.min(seg(t, a, a + fade), 1 - seg(t, b - fade, b));
+  el.style.opacity = o;
+  el.style.display = o <= 0 ? 'none' : 'block';
+  return o > 0;
+}
+
+/** Word-by-word kinetic headline. words: [text, accent?]. */
+function words(id, list, t, start, step = 0.18, html = false) {
+  const el = $(id);
+  if (!el.dataset.built) {
+    el.innerHTML = list.map(([w, acc]) => (w === '\n' ? '<br>' : `<span class="word${acc ? ' accent' : ''}">${w}</span>`)).join(' ');
+    el.dataset.built = '1';
+  }
+  [...el.children].forEach((s, i) => {
+    const x = seg(t, start + i * step, start + i * step + 0.35);
+    s.style.opacity = x;
+    s.style.transform = `translateY(${(1 - easeOut(x)) * 60}px) scale(${lerp(0.9, 1, back(x))})`;
+    s.style.filter = `blur(${(1 - x) * 8}px)`;
+  });
+}
+
+function chips(id, list, t, start, step = BEAT) {
+  const el = $(id);
+  if (!el.dataset.built) {
+    el.innerHTML = list.map((c) => `<span class="chip"><span class="dot"></span>${c}</span>`).join('');
+    el.dataset.built = '1';
+  }
+  const cycle = el.dataset.mode === 'cycle';
+  [...el.children].forEach((s, i) => {
+    const a = start + i * step;
+    let x = seg(t, a, a + 0.3);
+    if (cycle) {
+      const last = i === el.children.length - 1;
+      if (!last) x = Math.min(x, 1 - seg(t, a + step - 0.2, a + step));
+      s.style.position = 'absolute';
+      s.style.left = '50%';
+      s.style.top = '0';
+      s.style.whiteSpace = 'nowrap';
+      s.style.fontSize = '44px';
+      s.style.padding = '18px 34px';
+      s.style.opacity = x;
+      s.style.transform = `translateX(-50%) translateY(${(1 - easeOut(x)) * 40}px) scale(${lerp(0.7, 1, back(x))})`;
+      return;
+    }
+    s.style.opacity = x;
+    s.style.transform = `translateY(${(1 - easeOut(x)) * 40}px) scale(${lerp(0.7, 1, back(x))})`;
+  });
+}
+
+// ── clips: image sequences rendered at 30 fps ───────────────────────────
+window.CLIPS = window.CLIPS || {};
+const FPS = 30;
+const pending = [];
+function frame(imgId, clip, localT, opts = {}) {
+  const c = window.CLIPS[clip];
+  const img = $(imgId);
+  if (!c || !c.count) return;
+  const speed = opts.speed || 1;
+  let f = Math.floor((localT * speed + (opts.offset || 0)) * FPS);
+  f = opts.loop ? ((f % c.count) + c.count) % c.count : clamp(f, 0, c.count - 1);
+  const src = `clips/${clip}/f${String(f + 1).padStart(5, '0')}.jpg`;
+  if (img.getAttribute('src') !== src) {
+    img.setAttribute('src', src);
+    pending.push(img.decode().catch(() => {}));
+  }
+}
+
+function beatPulse(t, a, b, amount = 0.02) {
+  if (t < a || t > b) return 1;
+  const p = ((t - a) % BEAT) / BEAT;
+  return 1 + amount * Math.exp(-p * 6);
+}
+
+// ── «الأسانسير المجنون» ──────────────────────────────────────────────────
+const AR = {
+  'Grand hotel': 'فندقي فاخر', 'Industrial black': 'صناعي أسود', 'Classic wood': 'كلاسيك خشب',
+  'Marble & cove light': 'رخام وإضاءة مخفية', 'Royal gold': 'ذهبي ملكي', 'Modern white': 'مودرن أبيض',
+  'Warm villa': 'فيلا دافية', 'Executive office': 'إداري أنيق', 'Clean clinic': 'مستشفى نظيف',
+};
+// Must match RIDE_FLOORS in capture.ts (ride time); stage time = ride time + 3.
+const RIDE = [[3.0,'Grand hotel'],[4.5,'Industrial black'],[6.0,'Classic wood'],[7.5,'Marble & cove light'],[9.0,'Royal gold'],
+  [10.0,'Modern white'],[10.5,'Warm villa'],[11.0,'Executive office'],[11.5,'Industrial black'],[12.0,'Classic wood'],
+  [12.5,'Royal gold'],[13.0,'Marble & cove light'],[13.5,'Grand hotel']].map(([t, n]) => [t + 3, n]);
+const SLOW = RIDE.filter(([t]) => t <= 12.01).map(([t]) => t);
+const STROBE = ['Grand hotel','Industrial black','Modern white','Royal gold','Classic wood','Marble & cove light','Warm villa','Executive office','Clean clinic'];
+
+/** 0 = open, 1 = shut. Doors shut just before each slow floor and open just after. */
+function doorsAt(t) {
+  let d = 1 - easeOut(seg(t, 3.0, 3.9)); // opening at the start of the ride
+  for (const c of SLOW) {
+    const close = easeInOut(seg(t, c - 0.42, c - 0.1));
+    const open = easeInOut(seg(t, c + 0.1, c + 0.5));
+    d = Math.max(d, Math.min(close, 1 - open));
+  }
+  return d;
+}
+
+window.renderAt = async function (t) {
+  pending.length = 0;
+  $('grid').style.transform = `translate(${(t * 22) % 80}px, ${(t * 14) % 80}px)`;
+  $('blobA').style.transform = `translate(${Math.sin(t * 0.4) * 120}px, ${Math.cos(t * 0.3) * 80}px)`;
+  $('blobB').style.transform = `translate(${Math.cos(t * 0.35) * 140}px, ${Math.sin(t * 0.45) * 90}px)`;
+  let flash = 0;
+
+  // S0 0-3
+  if (show('s0', t, 0, 3.02, 0.15)) {
+    words('s0t', [['اركب.', 1]], t, 1.4, 0.2);
+    const lit = seg(t, 0.9, 1.0);
+    $('s0tri').style.borderBottomColor = lit ? '#2E9BFF' : '#4b5563';
+    $('s0tri').style.filter = lit ? 'drop-shadow(0 0 22px #2E9BFF)' : 'none';
+    $('s0btn').style.transform = `scale(${t > 0.9 && t < 1.05 ? 0.92 : 1})`;
+    $('s0btn').style.opacity = 1 - seg(t, 2.3, 2.9);
+  }
+  // S1 3-18: the ride
+  if (show('s1', t, 3, 18.05, 0.05)) {
+    frame('s1img', 'ride', t - 3);
+    const d = doorsAt(t);
+    $('s1dl').style.transform = `translateX(${-(1 - d) * 100}%)`;
+    $('s1dr').style.transform = `translateX(${(1 - d) * 100}%)`;
+    // floor number: 1, then +1 on every floor; the last floor is a star
+    let floor = 1, current = null;
+    for (const [at, name] of RIDE) if (t >= at) { floor++; current = name; }
+    $('s1num').textContent = t >= RIDE[RIDE.length - 1][0] ? '★' : String(floor);
+    $('s1num').style.transform = `scale(${beatPulse(t, 13, 16.6, 0.12)})`;
+    // caption: the style of this floor
+    if (current) {
+      const since = t - RIDE.filter(([at]) => t >= at).pop()[0];
+      $('s1name').textContent = AR[current];
+      $('s1name').style.opacity = clamp(since / 0.12) * (t > 16 ? 1 : 1 - seg(since, 1.0, 1.3));
+      $('s1name').style.transform = `scale(${lerp(1.25, 1, easeOut(clamp(since / 0.2)))})`;
+    } else {
+      $('s1name').style.opacity = 0;
+    }
+    words('s1t', [['أسانسير'], ['عادي…'], ['صح؟', 1]], t, 3.9, 0.3);
+    $('s1t').style.opacity = 1 - seg(t, 5.3, 5.6);
+    // fast floors: a white hit on each
+    for (const [at] of RIDE) if (at >= 13 && t >= at && t < at + 0.18) flash = Math.max(flash, 0.55 * (1 - (t - at) / 0.18));
+    $('s1img').style.transform = `scale(${1.02 * beatPulse(t, 13, 16.6, 0.025)})`;
+  }
+  // S2 18-20
+  if (show('s2', t, 18, 20.02, 0.08)) {
+    frame('s2img', 'ride', 14.9);
+    words('s2a', [['استنى…']], t, 18.2, 0.2);
+    words('s2b', [['ده'], ['مش', 1], ['فيلم.', 1]], t, 18.9, 0.2);
+  }
+  // S3 20-27
+  if (show('s3', t, 20, 27.05)) {
+    frame('s3img', 'phone', (t - 20) * 1.35);
+    const x = easeOut(seg(t, 20, 20.9));
+    const tilt = Math.sin((t - 20) * 0.6) * 2;
+    $('s3phone').style.transform = `translateY(${(1 - x) * 900}px) rotate(${lerp(-10, -2, x) + tilt}deg)`;
+    words('s3t', [['ده'], ['مصمم'], ['مونترا…'], ['\n'], ['على', 1], ['موبايلك', 1]], t, 20.3, 0.2);
+    chips('s3chips', ['ستايلات جاهزة بضغطة', 'كل حيطة على مزاجك', 'ادخل كابينتك قبل ما تتصنع'], t, 21.6, 1.8);
+  }
+  // S4 27-35
+  if (show('s4', t, 27, 35.05)) {
+    frame('s4img', 'strobe', t - 27);
+    $('s4img').style.transform = `scale(${1.04 * beatPulse(t, 27.5, 35, 0.02)})`;
+    words('s4t', [['كل'], ['ضغطة…'], ['\n'], ['كابينة', 1], ['جديدة', 1]], t, 27.2, 0.2);
+    const k = Math.floor((t - 27.5) / 0.5);
+    if (k >= 0 && k < 16) {
+      $('s4name').textContent = AR[STROBE[k % STROBE.length]];
+      const since = t - (27.5 + k * 0.5);
+      $('s4name').style.opacity = 1;
+      $('s4name').style.transform = `scale(${lerp(1.3, 1, easeOut(clamp(since / 0.15)))})`;
+      if (since < 0.1) flash = Math.max(flash, 0.25 * (1 - since / 0.1));
+    } else {
+      $('s4name').style.opacity = 0;
+    }
+  }
+  // S5 35-42
+  if (show('s5', t, 35, 42.5, 0.05)) {
+    const x = seg(t, 35, 35.7);
+    $('s5logo').style.transform = `scale(${lerp(0.6, 1, back(x))})`;
+    $('s5logo').style.opacity = x;
+    words('s5t', [['الدور'], ['الأخير؟'], ['\n'], ['انت', 1], ['اللي', 1], ['تصممه.', 1]], t, 35.5, 0.22);
+    $('s5u').style.opacity = seg(t, 37.4, 37.9);
+    $('s5u').style.transform = `scale(${beatPulse(t, 38, 42, 0.03)})`;
+    $('s5s').textContent = 'جرّب Montra Studio مجانًا — من الموبايل أو الكمبيوتر';
+    $('s5s').style.opacity = seg(t, 38.2, 38.7);
+  }
+
+  for (const a of [3, 18, 20, 35]) if (t >= a && t < a + 0.3) flash = Math.max(flash, 0.85 * (1 - (t - a) / 0.3));
+  $('flash').style.opacity = flash;
+
+  await Promise.all(pending);
+  await document.fonts.ready;
+};
+</script>
+</body>
+</html>
