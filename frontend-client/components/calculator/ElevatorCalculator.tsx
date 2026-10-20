@@ -7,14 +7,15 @@ import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
+import { apiClient } from "@/lib/api/client";
 import {
   MAINTENANCE_BAND_LABELS,
   MAX_FLOORS,
   bookingHref,
   clampFloors,
-  computeElevatorEstimate,
-  computeMaintenanceEstimate,
-  firstPricedCell,
+  effectiveChoice,
+  estimateSearch,
+  initialEstimateQuery,
   isCellPriced,
   pricedOptions,
   minFloors,
@@ -29,8 +30,10 @@ import {
   TIER_LABELS,
   type CalculatorBuildingType,
   type CalculatorConfig,
+  type CalculatorEstimate,
   type Capacity,
   type DoorType,
+  type EstimateQuery,
   type MachineType,
   type Tier,
 } from "@/lib/calculator/types";
@@ -85,26 +88,30 @@ function Question({ n, title, children }: { n: number; title: string; children: 
 }
 
 /**
- * The price calculator. Every number comes from the admin's rate card
- * (`config`); with no card, or a combination the card does not price, the
- * result panel asks for a quote instead of showing a partial number.
- * Server-rendered with the page's preset so the first estimate is in the HTML.
+ * The price calculator. Prices are worked out on the server from the admin's
+ * rate card, which never reaches the browser: `config` only says which
+ * choices are priced, and each set of choices is sent to the estimate
+ * endpoint, which answers with a total range. With no card, or a combination
+ * the card does not price, the result panel asks for a quote instead.
+ * Server-rendered with the preset's estimate (`initial`) so the first price
+ * is in the HTML.
  */
 export function ElevatorCalculator({
   config,
   preset,
+  initial,
 }: {
   config: CalculatorConfig;
   preset: CalculatorPreset;
+  initial: CalculatorEstimate | null;
 }) {
-  const rates = config.enabled ? config.rates : null;
   const isMaintenance = preset.mode === "maintenance";
   const modeEnabled = config.enabled && (isMaintenance ? config.maintenanceEnabled : config.elevatorEnabled);
 
-  const start = isMaintenance ? preset : { ...preset, ...firstPricedCell(rates, preset) };
+  const start = initialEstimateQuery(config, preset);
   const [buildingType, setBuildingType] = useState<CalculatorBuildingType>(preset.buildingType);
   const [floors, setFloors] = useState<number>(preset.floors);
-  const [capacity, setCapacity] = useState<Capacity>(start.capacity);
+  const [capacity, setCapacity] = useState<Capacity>(start.mode === "installation" ? start.capacity : preset.capacity);
   const [tier, setTier] = useState<Tier>(start.tier);
   const [doorType, setDoorType] = useState<DoorType>("SEMI_AUTOMATIC");
   const [machineType, setMachineType] = useState<MachineType>("GEARED");
@@ -112,37 +119,51 @@ export function ElevatorCalculator({
 
   // Which door and machine choices the owner's items price for this tier ×
   // capacity; an unpriced choice is disabled and falls back to a priced one.
-  const options = useMemo(() => pricedOptions(rates, tier, capacity), [rates, tier, capacity]);
+  const options = useMemo(() => pricedOptions(config, tier, capacity), [config, tier, capacity]);
   const automaticAvailable = options.doors.includes("AUTOMATIC");
   const gearlessAvailable = options.machines.includes("GEARLESS");
-  const effectiveDoor: DoorType = options.doors.includes(doorType) ? doorType : (options.doors[0] ?? "SEMI_AUTOMATIC");
-  const effectiveMachine: MachineType = options.machines.includes(machineType)
-    ? machineType
-    : (options.machines[0] ?? "GEARED");
+  const { doorType: effectiveDoor, machineType: effectiveMachine } = effectiveChoice(options, doorType, machineType);
 
   const safeFloors = clampFloors(floors, buildingType);
   const stops = stopsForFloors(safeFloors, buildingType);
 
-  const estimate = useMemo(
-    () =>
-      isMaintenance
-        ? null
-        : computeElevatorEstimate(
-            { buildingType, floors: safeFloors, capacity, tier, doorType: effectiveDoor, machineType: effectiveMachine },
-            rates,
-          ),
-    [isMaintenance, buildingType, safeFloors, capacity, tier, effectiveDoor, effectiveMachine, rates],
-  );
-  const maintenance = useMemo(
-    () => (isMaintenance ? computeMaintenanceEstimate({ buildingType, floors: safeFloors, tier }, rates) : null),
-    [isMaintenance, buildingType, safeFloors, tier, rates],
-  );
+  const query: EstimateQuery = isMaintenance
+    ? { mode: "maintenance", buildingType, floors: safeFloors, tier }
+    : { mode: "installation", buildingType, floors: safeFloors, capacity, tier, doorType: effectiveDoor, machineType: effectiveMachine };
+  const search = estimateSearch(query);
+
+  // The estimate for `search`; while a newer one is on its way the last one
+  // stays up, dimmed.
+  const [result, setResult] = useState<{ search: string; estimate: CalculatorEstimate | null }>(() => ({
+    search: estimateSearch(start),
+    estimate: initial,
+  }));
+  useEffect(() => {
+    if (!modeEnabled || search === result.search) return;
+    const ctrl = new AbortController();
+    const t = window.setTimeout(() => {
+      apiClient
+        .getCalculatorEstimate(search, ctrl.signal)
+        .then((r) => setResult({ search, estimate: r.priced ? r : null }))
+        .catch(() => {
+          if (!ctrl.signal.aborted) setResult({ search, estimate: null });
+        });
+    }, 200);
+    return () => {
+      window.clearTimeout(t);
+      ctrl.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, modeEnabled]);
+  const pending = modeEnabled && result.search !== search;
+  const estimate = isMaintenance ? null : result.estimate;
+  const maintenance = isMaintenance ? result.estimate : null;
 
   // One event per settled estimate, not per keystroke, and not for the preset.
-  const firstRender = useRef(true);
+  const firstResult = useRef(true);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
+    if (firstResult.current) {
+      firstResult.current = false;
       return;
     }
     const t = window.setTimeout(() => {
@@ -156,10 +177,10 @@ export function ElevatorCalculator({
         value: estimate?.low ?? maintenance?.low,
         currency: estimate || maintenance ? "EGP" : undefined,
       });
-    }, 1200);
+    }, 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildingType, safeFloors, capacity, tier, effectiveDoor, effectiveMachine]);
+  }, [result]);
 
   const href = bookingHref(isMaintenance ? "maintenance" : "installation", {
     buildingType,
@@ -249,7 +270,7 @@ export function ElevatorCalculator({
                 <Chip
                   key={c}
                   selected={capacity === c}
-                  muted={Boolean(rates) && !isCellPriced(rates, tier, c)}
+                  muted={config.enabled && !isCellPriced(config, tier, c)}
                   onClick={() => setCapacity(c)}
                 >
                   <span className="block tabular-nums">{c} كجم</span>
@@ -266,7 +287,7 @@ export function ElevatorCalculator({
               <Chip
                 key={t}
                 selected={tier === t}
-                muted={Boolean(rates) && !isMaintenance && !isCellPriced(rates, t, capacity)}
+                muted={config.enabled && !isMaintenance && !isCellPriced(config, t, capacity)}
                 onClick={() => setTier(t)}
               >
                 <span className="block">{TIER_LABELS[t].title}</span>
@@ -294,14 +315,14 @@ export function ElevatorCalculator({
                   <div className="grid grid-cols-2 gap-2">
                     <Chip
                       selected={effectiveDoor === "SEMI_AUTOMATIC"}
-                      disabled={Boolean(rates) && !options.doors.includes("SEMI_AUTOMATIC")}
+                      disabled={config.enabled && !options.doors.includes("SEMI_AUTOMATIC")}
                       onClick={() => setDoorType("SEMI_AUTOMATIC")}
                     >
                       نصف أوتوماتيك
                     </Chip>
                     <Chip
                       selected={effectiveDoor === "AUTOMATIC"}
-                      disabled={Boolean(rates) && !automaticAvailable}
+                      disabled={config.enabled && !automaticAvailable}
                       onClick={() => setDoorType("AUTOMATIC")}
                     >
                       أوتوماتيك
@@ -313,14 +334,14 @@ export function ElevatorCalculator({
                   <div className="grid grid-cols-2 gap-2">
                     <Chip
                       selected={effectiveMachine === "GEARED"}
-                      disabled={Boolean(rates) && !options.machines.includes("GEARED")}
+                      disabled={config.enabled && !options.machines.includes("GEARED")}
                       onClick={() => setMachineType("GEARED")}
                     >
                       جير
                     </Chip>
                     <Chip
                       selected={effectiveMachine === "GEARLESS"}
-                      disabled={Boolean(rates) && !gearlessAvailable}
+                      disabled={config.enabled && !gearlessAvailable}
                       onClick={() => setMachineType("GEARLESS")}
                     >
                       جيرلس
@@ -335,39 +356,38 @@ export function ElevatorCalculator({
 
       {/* ── Result ────────────────────────────────── */}
       <div className="lg:col-span-2">
-        <div className="sticky top-24 space-y-4 rounded-lg bg-ink p-5 text-ink-foreground" aria-live="polite">
+        <div
+          className="sticky top-24 space-y-4 rounded-lg bg-ink p-5 text-ink-foreground"
+          aria-live="polite"
+          aria-busy={pending}
+        >
           <p className="flex items-center gap-2 text-sm text-ink-foreground/70">
             <Calculator className="size-4" />
             {isMaintenance ? "تكلفة الصيانة الشهرية التقريبية" : "السعر التقريبي بالتركيب"}
           </p>
 
           {estimate ? (
-            <>
-              <p className="text-2xl font-bold tabular-nums text-electric sm:text-3xl">
-                {egp(estimate.low)} – {egp(estimate.high)}
-              </p>
-              <table className="w-full text-sm">
-                <caption className="sr-only">تفاصيل السعر</caption>
-                <tbody>
-                  {estimate.lines.map((l) => (
-                    <tr key={l.key} className="border-b border-ink-foreground/10 last:border-0">
-                      <th scope="row" className="py-2 pe-2 text-start font-normal text-ink-foreground/80">
-                        {l.labelAr}
-                      </th>
-                      <td className="py-2 text-end tabular-nums">{egp(l.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
+            <p
+              className={cn(
+                "text-2xl font-bold tabular-nums text-electric transition-opacity sm:text-3xl",
+                pending && "opacity-50",
+              )}
+            >
+              {egp(estimate.low)} – {egp(estimate.high)}
+            </p>
           ) : maintenance ? (
             <>
-              <p className="text-2xl font-bold tabular-nums text-electric sm:text-3xl">
+              <p
+                className={cn(
+                  "text-2xl font-bold tabular-nums text-electric transition-opacity sm:text-3xl",
+                  pending && "opacity-50",
+                )}
+              >
                 {egp(maintenance.low)} – {egp(maintenance.high)}
                 <span className="text-base font-medium text-ink-foreground/70"> / شهريًا</span>
               </p>
               <p className="text-sm text-ink-foreground/80">
-                شريحة {MAINTENANCE_BAND_LABELS[maintenance.band]} · فئة {TIER_LABELS[tier].title}
+                {maintenance.band && <>شريحة {MAINTENANCE_BAND_LABELS[maintenance.band]} · </>}فئة {TIER_LABELS[tier].title}
               </p>
             </>
           ) : (

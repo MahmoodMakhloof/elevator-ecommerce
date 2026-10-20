@@ -1,9 +1,9 @@
 /**
- * Storefront mirror of the admin's elevator rate card, served by
- * GET /client/calculator/config (backend/src/calculator/elevator-rates.ts):
- * line items with one price each (per elevator or per stop), multiplied by
- * a tier and/or capacity factor. Every amount is EGP or null ("not priced
- * yet").
+ * The price calculator's public contract (backend/src/calculator/
+ * elevator-estimate.ts). The admin's rate card never leaves the server:
+ * GET /client/calculator/config says which choices are priced, and
+ * GET /client/calculator/estimate turns one set of choices into a total
+ * range — no item, factor or breakdown.
  */
 
 export const TIERS = ["ECONOMY", "STANDARD", "PREMIUM"] as const;
@@ -21,41 +21,13 @@ export type CalculatorBuildingType = (typeof BUILDING_TYPES)[number];
 export type DoorType = "SEMI_AUTOMATIC" | "AUTOMATIC";
 export type MachineType = "GEARED" | "GEARLESS";
 
-type Amount = number | null;
-
-/** How an item's amount is counted. */
-export type ItemBasis = "FIXED" | "PER_STOP";
-
-/** When an item is part of the elevator at all. */
-export type ItemCondition = "ALWAYS" | "SEMI_AUTOMATIC_DOORS" | "AUTOMATIC_DOORS" | "GEARED" | "GEARLESS";
-
-/**
- * One line of the owner's price list (machine, cabin, doors, labour…): one
- * price, per elevator or per stop, optionally multiplied by the tier and/or
- * capacity factor.
- */
-export interface PriceItem {
-  id: string;
-  labelAr: string;
-  basis: ItemBasis;
-  appliesWhen: ItemCondition;
-  price: Amount;
-  byTier: boolean;
-  byCapacity: boolean;
+/** The door/machine choices priced for one tier × capacity (empty = not priced). */
+export interface PricedOptions {
+  doors: DoorType[];
+  machines: MachineType[];
 }
 
-export interface TierRates {
-  maintenance: Record<MaintenanceBand, Amount>;
-}
-
-export interface ElevatorRateCard {
-  version: 2;
-  spreadPercent: number;
-  tierFactors: Record<Tier, Amount>;
-  capacityFactors: Record<`${Capacity}`, Amount>;
-  items: PriceItem[];
-  tiers: Record<Tier, TierRates>;
-}
+export type CalculatorOptions = Record<Tier, Record<`${Capacity}`, PricedOptions>>;
 
 export type CalculatorConfig =
   | { enabled: false }
@@ -63,8 +35,31 @@ export type CalculatorConfig =
       enabled: true;
       elevatorEnabled: boolean;
       maintenanceEnabled: boolean;
-      rates: ElevatorRateCard;
+      options: CalculatorOptions;
     };
+
+export type EstimateQuery =
+  | {
+      mode: "installation";
+      buildingType: CalculatorBuildingType;
+      floors: number;
+      capacity: Capacity;
+      tier: Tier;
+      doorType: DoorType;
+      machineType: MachineType;
+    }
+  | { mode: "maintenance"; buildingType: CalculatorBuildingType; floors: number; tier: Tier };
+
+/** A total range — the only price the storefront ever sees. */
+export interface CalculatorEstimate {
+  stops: number;
+  low: number;
+  high: number;
+  /** Maintenance only. */
+  band?: MaintenanceBand;
+}
+
+export type EstimateResponse = { priced: false } | ({ priced: true } & CalculatorEstimate);
 
 export const TIER_LABELS: Record<Tier, { title: string; hint: string }> = {
   ECONOMY: { title: "اقتصادي", hint: "مكونات صيني ومحلي" },

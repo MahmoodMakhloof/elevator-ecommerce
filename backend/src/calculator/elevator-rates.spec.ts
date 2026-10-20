@@ -6,7 +6,6 @@ import {
   itemAmount,
   normalizeElevatorRateCard,
   parseStoredElevatorRates,
-  publicCalculatorConfig,
   rateCardStatus,
   validateElevatorRatesValue,
   type ElevatorRateCard,
@@ -181,20 +180,6 @@ describe("elevator rate card", () => {
       expect(parseStoredElevatorRates("{bad")).toBeNull();
       expect(parseStoredElevatorRates(null)).toBeNull();
       expect(parseStoredElevatorRates('{"items": [{"id": "x"}]}')).toBeNull();
-    });
-  });
-
-  describe("public config", () => {
-    it("is disabled with no card, an empty card, or garbage", () => {
-      expect(publicCalculatorConfig(null)).toEqual({ enabled: false });
-      expect(publicCalculatorConfig(JSON.stringify(emptyElevatorRateCard()))).toEqual({ enabled: false });
-      expect(publicCalculatorConfig("not json")).toEqual({ enabled: false });
-    });
-
-    it("serves the normalized card once something is priced, without the old card", () => {
-      const card = { ...priced(), legacyV1: { baseStops: 4 } };
-      const cfg = publicCalculatorConfig(JSON.stringify(card));
-      expect(cfg).toEqual({ enabled: true, elevatorEnabled: true, maintenanceEnabled: false, rates: priced() });
     });
   });
 });
