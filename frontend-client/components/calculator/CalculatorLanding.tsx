@@ -8,6 +8,8 @@ import { PRICE_SCENARIOS, calculatorPage, scenarioPath } from "@/content/calcula
 import type { CalculatorPageContent } from "@/content/calculator/types";
 import { SITE_URL } from "@/lib/seo/site";
 import type { CalculatorConfig } from "@/lib/calculator/types";
+import { initialEstimateQuery } from "@/lib/calculator/estimate";
+import { fetchCalculatorEstimate } from "@/lib/calculator/server";
 
 export const CALCULATOR_PATH = "/elevator-price-calculator";
 
@@ -16,7 +18,7 @@ export const CALCULATOR_PATH = "/elevator-price-calculator";
  * lead, the (client) calculator prefilled with the page's preset, the
  * authored explainer + FAQ, and links across the scenario set.
  */
-export function CalculatorLanding({
+export async function CalculatorLanding({
   content,
   path,
   config,
@@ -28,6 +30,7 @@ export function CalculatorLanding({
   siblingNames: Record<string, string>;
 }) {
   const url = `${SITE_URL}${path}`;
+  const initial = config.enabled ? await fetchCalculatorEstimate(initialEstimateQuery(config, content.preset)) : null;
   const isHub = content.slug === calculatorPage.slug;
   const year = new Date().getFullYear();
   const trail = [
@@ -86,7 +89,7 @@ export function CalculatorLanding({
         <p className="mt-3 max-w-3xl text-muted-foreground">{content.leadAr}</p>
       </header>
 
-      <ElevatorCalculator config={config} preset={content.preset} />
+      <ElevatorCalculator config={config} preset={content.preset} initial={initial} />
 
       <div className="mt-14 border-t pt-10">
         <CategoryGuide content={content} url={url} siblingNames={siblingNames} />

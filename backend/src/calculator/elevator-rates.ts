@@ -14,10 +14,10 @@
  *
  * Stored as one JSON `system_settings` row (`elevator_calculator_rates`),
  * written through the existing PATCH /admin/settings like the platform bank
- * details, and served read-only to the storefront through
- * GET /client/calculator/config. The storefront does the arithmetic
- * (frontend-client/lib/calculator/estimate.ts); this file only decides what a
- * valid card is and whether it is complete enough to publish.
+ * details. The card itself never reaches the storefront: the arithmetic runs
+ * server-side (./elevator-estimate.ts) and visitors get only total ranges.
+ * This file decides what a valid card is and whether it is complete enough
+ * to publish.
  *
  * Nothing here ships a price: every amount defaults to null, and a card that
  * cannot price any choice is reported as disabled so the page shows
@@ -396,19 +396,4 @@ export function parseStoredElevatorRates(raw: string | null | undefined): Elevat
   } catch {
     return null;
   }
-}
-
-export type PublicCalculatorConfig =
-  | { enabled: false }
-  | ({ enabled: true; rates: Omit<ElevatorRateCard, "legacyV1"> } & RateCardStatus);
-
-/** What GET /client/calculator/config returns for a stored value. */
-export function publicCalculatorConfig(raw: string | null | undefined): PublicCalculatorConfig {
-  const card = parseStoredElevatorRates(raw);
-  if (!card) return { enabled: false };
-  const status = rateCardStatus(card);
-  if (!status.elevatorEnabled && !status.maintenanceEnabled) return { enabled: false };
-  // The old card stays in the database for the owner, not on the storefront.
-  const { legacyV1: _legacy, ...rates } = card;
-  return { enabled: true, ...status, rates };
 }

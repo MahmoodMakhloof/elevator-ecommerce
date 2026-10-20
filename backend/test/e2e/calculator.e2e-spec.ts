@@ -8,8 +8,9 @@ const P = '/api/v1';
 const KEY = 'elevator_calculator_rates';
 
 /**
- * The elevator price calculator's rate card. Anonymous visitors read it
- * (no phone, no login to see a price); only an admin writes it, through the
+ * The elevator price calculator's rate card. Anonymous visitors get a total
+ * range from it (no phone, no login to see a price) but never the card
+ * itself; only an admin writes it, through the
  * same PATCH /admin/settings every other JSON setting uses. Until a cell is
  * priced the storefront gets `{ enabled: false }` and shows "اطلب عرض سعر".
  */
@@ -81,17 +82,45 @@ describe('Elevator price calculator config (e2e)', () => {
     expect(res.body).toEqual({ enabled: false });
   });
 
-  it('an admin fills the card and anonymous visitors get it back normalized', async () => {
+  it('an admin fills the card and anonymous visitors get only what is priced, never a price', async () => {
     await save(admin, card).expect(200);
     const row = await prisma.systemSetting.findUnique({ where: { key: KEY } });
     expect(row?.category).toBe('calculator');
 
     const res = await http().get(`${P}/client/calculator/config`).expect(200);
     expect(res.body).toMatchObject({ enabled: true, elevatorEnabled: true, maintenanceEnabled: true });
-    expect(res.body.rates.items.map((i: { id: string }) => i.id)).toEqual(['machine', 'doors', 'labor']);
-    expect(res.body.rates.tierFactors).toEqual({ ECONOMY: null, STANDARD: 1.5, PREMIUM: null });
-    expect(res.body.rates.capacityFactors).toEqual({ '320': null, '450': null, '630': 1.2, '1000': null });
-    expect(res.body.rates.tiers.STANDARD.maintenance).toEqual({ upTo5: 700, from6To10: null, from11: null });
+    expect(res.body.rates).toBeUndefined();
+    expect(res.body.options.STANDARD['630']).toEqual({ doors: ['SEMI_AUTOMATIC'], machines: ['GEARED'] });
+    expect(res.body.options.ECONOMY['630']).toEqual({ doors: [], machines: [] });
+    // No number as a value (capacity keys like "1000" are fine), no item.
+    expect(JSON.stringify(res.body)).not.toMatch(/:-?\d|labor|"machine"|price|Factor/);
+  });
+
+  it('anonymous visitors get a total range for their choices, with no breakdown', async () => {
+    await save(admin, card).expect(200);
+    const q = { mode: 'installation', buildingType: 'RESIDENTIAL', floors: '4', capacity: '630', tier: 'STANDARD', doorType: 'SEMI_AUTOMATIC', machineType: 'GEARED' };
+    // 50000×1.5×1.2 = 90000 + 5 stops × (3000×1.5 + 1000) = 117500 → 117000 – 130000
+    const res = await http().get(`${P}/client/calculator/estimate`).query(q).expect(200);
+    expect(res.body).toEqual({ priced: true, stops: 5, low: 117000, high: 130000 });
+
+    const unpriced = await http().get(`${P}/client/calculator/estimate`).query({ ...q, tier: 'PREMIUM' }).expect(200);
+    expect(unpriced.body).toEqual({ priced: false });
+
+    const m = await http()
+      .get(`${P}/client/calculator/estimate`)
+      .query({ mode: 'maintenance', buildingType: 'RESIDENTIAL', floors: '3', tier: 'STANDARD' })
+      .expect(200);
+    expect(m.body).toEqual({ priced: true, stops: 4, band: 'upTo5', low: 700, high: 770 });
+
+    await http().get(`${P}/client/calculator/estimate`).query({ ...q, capacity: '999' }).expect(400);
+  });
+
+  it('estimates are unpriced while no card is stored', async () => {
+    const res = await http()
+      .get(`${P}/client/calculator/estimate`)
+      .query({ mode: 'maintenance', buildingType: 'RESIDENTIAL', floors: '3', tier: 'STANDARD' })
+      .expect(200);
+    expect(res.body).toEqual({ priced: false });
   });
 
   it('logged-in customers read the same config', async () => {
