@@ -1,16 +1,119 @@
 /**
  * OWNER: agent "customer-market" — My open-market requests list (status, offers count, best price).
- * Stub from the foundation: replace the body, keep the default export.
+ * Paginated, pull-to-refresh, refreshed silently when the tab regains focus
+ * (offers may have arrived while the user was elsewhere).
  */
 
-import { ComingSoon, Screen, useSession } from '@montra/core';
+import { useCallback, useRef } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { router, Tabs, useFocusEffect } from 'expo-router';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Loading,
+  Screen,
+  Text,
+  marketApi,
+  useI18n,
+  useSession,
+  useTheme,
+  type PartRequestSummary,
+} from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
+import { RequestCard } from '../../src/features/market/RequestCard';
+import { usePagedList } from '../../src/features/market/usePagedList';
 
 export default function TabsRequestsScreen() {
+  const theme = useTheme();
+  const { t } = useI18n();
   const signedIn = useSession((st) => st.status === 'signedIn');
+  const list = usePagedList<PartRequestSummary>((page, limit) => marketApi.listMyRequests({ page, limit }), signedIn);
+  const focusedOnce = useRef(false);
+  const refreshRef = useRef(list.refresh);
+  refreshRef.current = list.refresh;
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
+
+  useFocusEffect(
+    useCallback(() => {
+      // Skip the first focus: the initial load already runs.
+      if (focusedOnce.current && signedInRef.current) void refreshRef.current();
+      focusedOnce.current = true;
+    }, []),
+  );
+
+  const newRequest = () => router.push('/request/new');
+  const headerAction = (
+    <Tabs.Screen
+      options={{
+        headerRight: () => (
+          <Pressable onPress={newRequest} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('market.list.newRequest')} style={styles.headerBtn}>
+            <Icon name="add-circle" size={28} color={theme.colors.electric} />
+          </Pressable>
+        ),
+      }}
+    />
+  );
+
+  if (!signedIn) {
+    return (
+      <Screen padded={false}>
+        <SignInPrompt />
+      </Screen>
+    );
+  }
+
   return (
     <Screen padded={false}>
-      {signedIn ? <ComingSoon /> : <SignInPrompt />}
+      {headerAction}
+      {list.loading ? (
+        <Loading />
+      ) : list.error && list.items.length === 0 ? (
+        <ErrorState error={list.error} onRetry={() => void list.reload()} />
+      ) : (
+        <FlatList
+          data={list.items}
+          keyExtractor={(r: PartRequestSummary) => r.id}
+          contentContainerStyle={[styles.content, { padding: theme.spacing.lg }, list.items.length === 0 && styles.grow]}
+          ItemSeparatorComponent={() => <View style={{ height: theme.spacing.md }} />}
+          renderItem={({ item }: { item: PartRequestSummary }) => (
+            <RequestCard item={item} onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.id } })} />
+          )}
+          refreshing={list.refreshing}
+          onRefresh={() => void list.refresh()}
+          onEndReached={() => void list.loadMore()}
+          onEndReachedThreshold={0.4}
+          ListEmptyComponent={
+            <EmptyState
+              icon="camera-outline"
+              title={t('market.list.emptyTitle')}
+              message={t('market.list.emptyMessage')}
+              action={{ label: t('market.list.emptyAction'), onPress: () => router.push({ pathname: '/request/new', params: { mode: 'camera' } }), icon: 'camera' }}
+            />
+          }
+          ListFooterComponent={
+            list.loadingMore ? (
+              <Loading inline />
+            ) : list.moreError ? (
+              <View style={styles.more}>
+                <Text variant="caption" tone="danger">
+                  {t('market.list.loadMoreFailed')}
+                </Text>
+                <Button label={t('common.retry')} size="sm" variant="outline" icon="refresh" onPress={() => void list.loadMore()} />
+              </View>
+            ) : null
+          }
+        />
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: {},
+  grow: { flexGrow: 1 },
+  more: { alignItems: 'center', gap: 8, paddingVertical: 12 },
+  headerBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+});

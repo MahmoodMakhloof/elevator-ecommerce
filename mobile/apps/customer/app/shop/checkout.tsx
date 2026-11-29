@@ -1,17 +1,339 @@
 /**
- * OWNER: agent "customer-store" — Checkout: address, shipping, payment method, confirm (requireAuth).
- * Stub from the foundation: replace the body, keep the default export.
+ * OWNER: agent "customer-store" — Checkout: address, delivery, payment, confirm (requireAuth).
+ *
+ * What the backend supports, and therefore all this screen offers:
+ *  - Address: recipient, phone, governorate (shipping section, Egypt), city,
+ *    street (+ landmark). Saved addresses fill it; "save this address" stores it.
+ *  - Delivery: no options at checkout — the fee is priced per shipment after
+ *    the order and paid to the courier (the API ignores shippingCost).
+ *  - Payment: BANK_TRANSFER only (cash on delivery is closed; the wallet is
+ *    not a checkout method). FULL total, or a DEPOSIT when the admin enabled
+ *    it (balance cash on delivery). The transfer details and receipt upload
+ *    follow on the order screen, which opens right after placing.
+ *
+ * Safety nets copied from the web checkout: a last live stock/price check
+ * before submitting, `expectedPrice` per line (server answers 409
+ * PRICE_CHANGED instead of charging another price), INSUFFICIENT_STOCK sends
+ * the buyer back to the cart, and one idempotency key per attempt so a retry
+ * after a timeout cannot place the order twice.
  */
 
-import { Stack } from 'expo-router';
-import { ComingSoon, Screen, useI18n } from '@montra/core';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import {
+  apiErrorMessage,
+  Button,
+  Card,
+  Chip,
+  Divider,
+  EmptyState,
+  Input,
+  isApiError,
+  Loading,
+  Screen,
+  SectionHeader,
+  storeApi,
+  Text,
+  toast,
+  useApi,
+  useI18n,
+  useSession,
+  useTheme,
+} from '@montra/core';
+import { SignInPrompt } from '../../src/components/SignInPrompt';
+import { cartNeedsQuote, cartSubtotal, useCart } from '../../src/features/store/cart/cartStore';
+import { EMPTY_ADDRESS, fromSaved, toOrderAddress, validateAddress, type AddressErrors, type AddressFormValue } from '../../src/features/store/checkout/addressForm';
+import { SavedAddresses } from '../../src/features/store/checkout/SavedAddresses';
+import { GovernoratePicker } from '../../src/features/store/components/GovernoratePicker';
+import { OptionCard } from '../../src/features/store/components/OptionCard';
+import { checkoutSignature, keyForAttempt, type CheckoutAttempt } from '../../src/features/store/lib/checkoutKey';
+import { productName, useMoney } from '../../src/features/store/lib/format';
+import { estimatedLoyaltyDiscount, transferAmounts } from '../../src/features/store/lib/payment';
 
 export default function ShopCheckoutScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const theme = useTheme();
+  const money = useMoney();
+  const user = useSession((s) => s.user);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const lines = useCart((s) => s.lines);
+  const notes = useCart((s) => s.notes);
+  const hydrated = useCart((s) => s.hydrated);
+
+  const options = useApi((signal) => storeApi.paymentOptions(signal), []);
+  const sections = useApi((signal) => storeApi.shippingSections(signal), []);
+  const saved = useApi((signal) => storeApi.savedAddresses(signal), [signedIn], { enabled: signedIn });
+  const loyalty = useApi((signal) => storeApi.loyalty(signal), [signedIn], { enabled: signedIn });
+
+  const [address, setAddress] = useState<AddressFormValue>(EMPTY_ADDRESS);
+  const [errors, setErrors] = useState<AddressErrors>({});
+  const [saveIt, setSaveIt] = useState(false);
+  const [amount, setAmount] = useState<storeApi.BankTransferAmount>('FULL');
+  const [submitting, setSubmitting] = useState(false);
+  const attempt = useRef<CheckoutAttempt | null>(null);
+
+  useEffect(() => {
+    void useCart.getState().hydrate();
+  }, []);
+
+  // Prefill the recipient from the account once.
+  useEffect(() => {
+    if (!user) return;
+    setAddress((a) => ({ ...a, fullName: a.fullName || user.name || '', phone: a.phone || user.loginPhone || user.phone || '' }));
+  }, [user]);
+
+  // Use the default saved address when the form is still empty.
+  useEffect(() => {
+    const list = saved.data ?? [];
+    const def = list.find((a) => a.isDefault) ?? list[0];
+    if (def && sections.data && !address.street) setAddress((a) => fromSaved(def, sections.data ?? [], a));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved.data, sections.data]);
+
+  const depositEnabled = !!options.data?.depositEnabled;
+  useEffect(() => {
+    if (!depositEnabled) setAmount('FULL');
+  }, [depositEnabled]);
+
+  if (!signedIn) {
+    return (
+      <Screen padded={false}>
+        <Stack.Screen options={{ title: t('store.screens.checkout') }} />
+        <SignInPrompt message={t('store.checkout.signInHint')} />
+      </Screen>
+    );
+  }
+  if (!hydrated || options.loading || sections.loading) {
+    return (
+      <Screen padded={false}>
+        <Stack.Screen options={{ title: t('store.screens.checkout') }} />
+        <Loading />
+      </Screen>
+    );
+  }
+  if (lines.length === 0 || cartNeedsQuote(lines)) {
+    // Empty after placing (cart cleared) or a quote cart: nothing to pay here.
+    return (
+      <Screen padded={false}>
+        <Stack.Screen options={{ title: t('store.screens.checkout') }} />
+        <EmptyState icon="cart-outline" title={t('store.cart.emptyTitle')} action={{ label: t('store.screens.cart'), onPress: () => router.replace('/shop/cart') }} />
+      </Screen>
+    );
+  }
+
+  const subtotal = cartSubtotal(lines);
+  const discount = estimatedLoyaltyDiscount(subtotal, loyalty.data);
+  const total = Math.max(0, subtotal - discount);
+  const percent = options.data?.depositPercent ?? 0;
+  const amounts = transferAmounts(total, percent);
+  const chosen: storeApi.BankTransferAmount = depositEnabled ? amount : 'FULL';
+  const sectionList = sections.data ?? [];
+
+  const set = (patch: Partial<AddressFormValue>) => {
+    setAddress((a) => ({ ...a, ...patch }));
+    setErrors((e) => {
+      const next = { ...e };
+      for (const k of Object.keys(patch)) delete next[k as keyof AddressErrors];
+      if (patch.sectionId) delete next.governorate;
+      return next;
+    });
+  };
+
+  const placeOrder = async () => {
+    const found = validateAddress(address);
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      toast.error(t('store.checkout.errors.fixForm'));
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // Last live look: another buyer may have taken the last unit, or a
+      // supplier repriced, while this screen was open.
+      const before = cartSubtotal(useCart.getState().lines);
+      const issues = await useCart.getState().checkAvailability();
+      if (cartSubtotal(useCart.getState().lines) !== before) {
+        toast.error(t('store.cart.priceChanged'));
+        return;
+      }
+      if (issues.length > 0) {
+        toast.error(t('store.cart.stockIssues', { count: issues.length }));
+        router.replace('/shop/cart');
+        return;
+      }
+
+      const current = useCart.getState();
+      const shipping = toOrderAddress(address);
+      const request = {
+        items: current.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, expectedPrice: l.price })),
+        paymentMethod: 'BANK_TRANSFER' as const,
+        bankTransferAmount: chosen,
+        shippingAddress: shipping,
+        billingAddress: shipping,
+        destinationSectionId: shipping.destinationSectionId,
+        notes: current.notes.trim() || undefined,
+      };
+      attempt.current = keyForAttempt(attempt.current, checkoutSignature(request));
+      const result = await storeApi.createOrder({ ...request, idempotencyKey: attempt.current.key });
+      attempt.current = null;
+
+      if (saveIt) {
+        // Best effort: the order is placed whatever happens here.
+        storeApi
+          .saveAddress({
+            label: t('store.checkout.defaultLabel'),
+            street: shipping.street,
+            city: shipping.city,
+            governorate: shipping.governorate ?? '',
+            phone: shipping.phone,
+            isDefault: (saved.data ?? []).length === 0,
+          })
+          .catch(() => undefined);
+      }
+      useCart.getState().clear();
+      toast.success(t('store.checkout.placed'));
+      router.replace({ pathname: '/shop/orders/[id]', params: { id: result.order.id, placed: '1' } });
+    } catch (err) {
+      void options.refresh(); // payment rules may have changed (e.g. deposits closed)
+      const code = isApiError(err) ? storeApi.orderErrorCode(err.body) : null;
+      if (code === 'PRICE_CHANGED') {
+        await useCart.getState().checkAvailability();
+        toast.error(t('store.cart.priceChanged'));
+      } else if (code === 'INSUFFICIENT_STOCK') {
+        useCart.getState().applyServerShortfalls(storeApi.unavailableItems(isApiError(err) ? err.body : null));
+        toast.error(t('store.cart.stockIssues', { count: 1 }));
+        router.replace('/shop/cart');
+      } else if (code === 'IDEMPOTENCY_KEY_REUSED') {
+        attempt.current = null;
+        toast.error(t('store.checkout.errors.retry'));
+      } else {
+        toast.error(apiErrorMessage(err, t('store.checkout.errors.failed')));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <Screen padded={false}>
+    <Screen
+      scroll
+      footer={
+        <View style={styles.footer}>
+          <View style={styles.row}>
+            <Text variant="bodyStrong">{t('store.checkout.payNow')}</Text>
+            <Text variant="heading">{money(chosen === 'DEPOSIT' ? amounts.deposit : amounts.full)}</Text>
+          </View>
+          <Button label={t('store.checkout.placeOrder')} variant="electric" size="lg" icon="checkmark-circle-outline" loading={submitting} onPress={placeOrder} fullWidth />
+        </View>
+      }
+    >
       <Stack.Screen options={{ title: t('store.screens.checkout') }} />
-      <ComingSoon />
+
+      <SectionHeader title={t('store.checkout.addressTitle')} />
+      <SavedAddresses
+        addresses={saved.data ?? []}
+        onPick={(a) => {
+          setAddress((prev) => fromSaved(a, sectionList, prev));
+          setErrors({});
+        }}
+        onDelete={(a) => {
+          saved.setData((list) => (list ?? []).filter((x) => x.id !== a.id));
+          storeApi.deleteAddress(a.id).catch(() => {
+            toast.error(t('store.checkout.deleteAddressFailed'));
+            void saved.refresh();
+          });
+        }}
+      />
+      <Input label={t('store.checkout.fullName')} value={address.fullName} onChangeText={(v) => set({ fullName: v })} error={errors.fullName ? t(errors.fullName) : null} autoComplete="name" maxLength={120} />
+      <Input
+        label={t('store.checkout.phone')}
+        value={address.phone}
+        onChangeText={(v) => set({ phone: v })}
+        error={errors.phone ? t(errors.phone) : null}
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        ltr
+        maxLength={20}
+      />
+      <GovernoratePicker
+        sections={sectionList}
+        value={address.sectionId}
+        onChange={(s) => set({ sectionId: s.id, governorate: s.name })}
+        error={errors.governorate ? t(errors.governorate) : null}
+      />
+      <Input label={t('store.checkout.city')} value={address.city} onChangeText={(v) => set({ city: v })} error={errors.city ? t(errors.city) : null} maxLength={120} />
+      <Input label={t('store.checkout.street')} value={address.street} onChangeText={(v) => set({ street: v })} error={errors.street ? t(errors.street) : null} hint={t('store.checkout.streetHint')} maxLength={300} />
+      <Input label={`${t('store.checkout.landmark')} (${t('common.optional')})`} value={address.landmark} onChangeText={(v) => set({ landmark: v })} maxLength={200} />
+      <Chip label={t('store.checkout.saveAddress')} selected={saveIt} onPress={() => setSaveIt((v) => !v)} icon="bookmark-outline" />
+
+      <SectionHeader title={t('store.checkout.deliveryTitle')} />
+      <Card style={styles.info}>
+        <Text variant="body">{t('store.checkout.deliveryInfo')}</Text>
+      </Card>
+
+      <SectionHeader title={t('store.checkout.paymentTitle')} />
+      <Text variant="caption">{t('store.checkout.paymentInfo')}</Text>
+      <OptionCard title={t('store.checkout.payFull')} subtitle={money(amounts.full)} selected={chosen === 'FULL'} onPress={() => setAmount('FULL')} />
+      {depositEnabled ? (
+        <OptionCard
+          title={t('store.checkout.payDeposit', { percent: Math.round(percent * 100) })}
+          subtitle={t('store.checkout.depositSplit', { deposit: money(amounts.deposit), balance: money(amounts.balance) })}
+          selected={chosen === 'DEPOSIT'}
+          onPress={() => setAmount('DEPOSIT')}
+        />
+      ) : null}
+      <Text variant="caption">{t('store.checkout.noCod')}</Text>
+
+      <SectionHeader title={t('store.checkout.summaryTitle')} />
+      <Card style={styles.summary}>
+        {lines.map((l) => (
+          <View key={l.itemId} style={styles.row}>
+            <Text variant="caption" numberOfLines={1} style={styles.flex}>
+              {`${l.quantity} × ${productName(l, locale)}`}
+            </Text>
+            <Text variant="label">{money(l.price * l.quantity)}</Text>
+          </View>
+        ))}
+        <Divider />
+        <View style={styles.row}>
+          <Text variant="body">{t('store.cart.subtotal')}</Text>
+          <Text variant="bodyStrong">{money(subtotal)}</Text>
+        </View>
+        {discount > 0 ? (
+          <View style={styles.row}>
+            <Text variant="body" tone="success">
+              {t('store.checkout.loyaltyDiscount', { percent: loyalty.data?.discountPercent ?? 0 })}
+            </Text>
+            <Text variant="bodyStrong" tone="success">
+              {`− ${money(discount)}`}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.row}>
+          <Text variant="body">{t('store.checkout.shipping')}</Text>
+          <Text variant="caption">{t('store.checkout.shippingLater')}</Text>
+        </View>
+        <Divider />
+        <View style={styles.row}>
+          <Text variant="bodyStrong">{t('store.checkout.total')}</Text>
+          <Text variant="heading">{money(total)}</Text>
+        </View>
+        {discount > 0 ? <Text variant="small">{t('store.checkout.discountEstimate')}</Text> : null}
+        {notes ? (
+          <Text variant="caption" style={{ color: theme.colors.textMuted }}>
+            {t('store.checkout.notesLine', { notes })}
+          </Text>
+        ) : null}
+      </Card>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  footer: { gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  flex: { flex: 1 },
+  info: { gap: 4 },
+  summary: { gap: 8 },
+});

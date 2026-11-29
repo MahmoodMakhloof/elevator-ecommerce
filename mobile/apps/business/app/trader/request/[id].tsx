@@ -1,18 +1,165 @@
 /**
  * OWNER: agent "business-trader" — One market request (marks seen) with the offer form: prices/options, agent, origin, warranty, delivery, note; withdraw; decline.
- * Params: `id` part request id (also opened from push 'trader-request')
- * Stub from the foundation: replace the body, keep the default export.
+ * Params: `id` part request id (also opened from push 'trader-request' via src/lib/notificationRoutes.ts)
+ *
+ * Opening the request (GET /trader/market/requests/:id) marks it seen server-side.
+ * Send/update = PUT …/offer, withdraw = DELETE …/offer, «غير متوفر» = POST …/decline.
  */
 
-import { Stack } from 'expo-router';
-import { ComingSoon, Screen, useI18n } from '@montra/core';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Button, ErrorState, Loading, Screen, Text, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
+import { OfferForm } from '../../../src/features/trader/market/OfferForm';
+import { buildOffer, initialState, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerForm';
+import { confirmAction } from '../../../src/features/trader/shared/confirm';
+import { actionErrorMessage, isConflict } from '../../../src/features/trader/shared/errors';
 
-export default function TraderRequestIdScreen() {
+export default function TraderRequestScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
+  const theme = useTheme();
+  const { data: request, error, loading, refreshing, refresh, reload } = useApi(() => marketApi.traderGetRequest(String(id)), [id], {
+    enabled: !!id,
+  });
+  const [form, setForm] = useState<OfferFormState | null>(null);
+  const [errors, setErrors] = useState<OfferErrors>({});
+  const [busy, setBusy] = useState<'send' | 'withdraw' | 'decline' | null>(null);
+
+  // Fill the form for a new request or when my offer changed server-side —
+  // not on every pull-to-refresh, which would wipe what the trader is typing.
+  const offerKey = `${request?.id}:${request?.myOffer?.id ?? ''}:${request?.myOffer?.status ?? ''}`;
+  useEffect(() => {
+    if (request) {
+      setForm(initialState(request));
+      setErrors({});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offerKey]);
+
+  const title = <Stack.Screen options={{ title: t('trader.screens.request') }} />;
+  if (loading) return <Screen padded={false}>{title}<Loading /></Screen>;
+  if (error || !request || !form) {
+    return (
+      <Screen padded={false}>
+        {title}
+        <ErrorState error={error} onRetry={reload} />
+      </Screen>
+    );
+  }
+
+  const open = request.status === 'OPEN' && new Date(request.expiresAt).getTime() > Date.now();
+  const hasOffer = request.myOffer?.status === 'ACTIVE';
+
+  const backToInbox = () => (router.canGoBack() ? router.back() : router.replace('/(trader)/market'));
+
+  const send = async () => {
+    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t);
+    if (!built.ok) {
+      setErrors(built.errors);
+      return;
+    }
+    setErrors({});
+    setBusy('send');
+    try {
+      await marketApi.submitOffer(request.id, built.input);
+      toast.success(hasOffer ? t('trader.offer.updated') : t('trader.offer.sent'));
+      backToInbox();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t));
+      if (isConflict(err)) void reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const withdraw = async () => {
+    const ok = await confirmAction({
+      title: t('trader.offer.withdrawConfirm'),
+      message: t('trader.offer.withdrawConfirmBody'),
+      confirmLabel: t('trader.offer.withdraw'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy('withdraw');
+    try {
+      await marketApi.withdrawOffer(request.id);
+      toast.success(t('trader.offer.withdrawn'));
+      backToInbox();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const decline = async () => {
+    const ok = await confirmAction({
+      title: t('trader.offer.declineConfirm'),
+      message: t('trader.offer.declineConfirmBody'),
+      confirmLabel: t('trader.offer.decline'),
+    });
+    if (!ok) return;
+    setBusy('decline');
+    try {
+      await marketApi.declineRequest(request.id);
+      toast.success(t('trader.offer.declined'));
+      backToInbox();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const footer = open ? (
+    <View style={{ gap: theme.spacing.sm }}>
+      <Button
+        label={hasOffer ? t('trader.offer.updateOffer') : t('trader.offer.sendOffer')}
+        icon="send"
+        variant="electric"
+        size="lg"
+        fullWidth
+        loading={busy === 'send'}
+        disabled={busy !== null && busy !== 'send'}
+        onPress={() => void send()}
+      />
+      {hasOffer ? (
+        <Button
+          label={t('trader.offer.withdraw')}
+          icon="trash-outline"
+          variant="ghost"
+          fullWidth
+          loading={busy === 'withdraw'}
+          disabled={busy !== null && busy !== 'withdraw'}
+          onPress={() => void withdraw()}
+        />
+      ) : (
+        <Button
+          label={t('trader.offer.decline')}
+          icon="eye-off-outline"
+          variant="ghost"
+          fullWidth
+          loading={busy === 'decline'}
+          disabled={busy !== null && busy !== 'decline'}
+          onPress={() => void decline()}
+        />
+      )}
+    </View>
+  ) : undefined;
+
   return (
-    <Screen padded={false}>
-      <Stack.Screen options={{ title: t('trader.screens.request') }} />
-      <ComingSoon />
+    <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()} footer={footer}>
+      <Stack.Screen options={{ title: request.title || t('trader.screens.request') }} />
+      <RequestDetails request={request} />
+      {open ? (
+        <OfferForm request={request} state={form} onChange={setForm} errors={errors} />
+      ) : (
+        <View style={{ padding: theme.spacing.lg, borderRadius: theme.radius.lg, backgroundColor: theme.colors.muted }}>
+          <Text variant="body">{t('trader.request.closed')}</Text>
+        </View>
+      )}
     </Screen>
   );
 }

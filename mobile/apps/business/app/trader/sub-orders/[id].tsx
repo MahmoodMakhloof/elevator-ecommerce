@@ -1,18 +1,14 @@
 /**
  * OWNER: agent "business-trader" — Sub-order detail: accept, prepare, ship, delivery note.
  * Params: `id`
- * Stub from the foundation: replace the body, keep the default export.
+ *
+ * A trader's order IS their sub-order, so the detail lives at /trader/orders/[id].
+ * This route stays for old links / future pushes and simply forwards.
  */
 
-import { Stack } from 'expo-router';
-import { ComingSoon, Screen, useI18n } from '@montra/core';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
-export default function TraderSubOrdersIdScreen() {
-  const { t } = useI18n();
-  return (
-    <Screen padded={false}>
-      <Stack.Screen options={{ title: t('trader.screens.subOrder') }} />
-      <ComingSoon />
-    </Screen>
-  );
+export default function TraderSubOrderRedirect() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <Redirect href={{ pathname: '/trader/orders/[id]', params: { id: String(id ?? '') } }} />;
 }

@@ -1,0 +1,47 @@
+/**
+ * OWNER: agent "customer-store".
+ * expo-image with memory+disk caching, so scrolling back up a long catalogue
+ * never re-downloads pictures on a metered connection. Falls back to a
+ * neutral icon when the product has no photo.
+ */
+
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import { Icon, useTheme } from '@montra/core';
+
+export interface ProductImageProps {
+  uri: string | null | undefined;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+  contentFit?: 'cover' | 'contain';
+  accessibilityLabel?: string;
+}
+
+export function ProductImage({ uri, size, style, contentFit = 'contain', accessibilityLabel }: ProductImageProps) {
+  const theme = useTheme();
+  const box: ViewStyle = {
+    width: size ?? '100%',
+    height: size ?? '100%',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.muted,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  };
+  return (
+    <View style={[box, style]} accessible={!!accessibilityLabel} accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+      {uri ? (
+        <Image
+          source={{ uri }}
+          style={{ width: '100%', height: '100%' }}
+          contentFit={contentFit}
+          cachePolicy="memory-disk"
+          recyclingKey={uri}
+          transition={150}
+        />
+      ) : (
+        <Icon name="cube-outline" size={size ? Math.max(18, size / 2.5) : 36} color={theme.colors.textMuted} />
+      )}
+    </View>
+  );
+}

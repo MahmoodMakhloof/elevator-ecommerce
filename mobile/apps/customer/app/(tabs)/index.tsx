@@ -1,14 +1,71 @@
 /**
  * OWNER: agent "customer-market" — Home tab: camera-first "اطلب قطعة" entry (photo/voice/chips) + shortcuts.
- * Stub from the foundation: replace the body, keep the default export.
+ * Order matters on a small screen: the camera button is reachable without
+ * scrolling; then the user's open requests (signed in), a pending draft,
+ * the 3-step explanation, and the verification invitation.
+ * Guests see everything; sign-in is only asked when sending a request.
  */
 
-import { ComingSoon, Screen } from '@montra/core';
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { Screen, Text, isCustomer, marketApi, useApi, useI18n, useSession } from '@montra/core';
+import { hasContent, loadDraft } from '../../src/features/market/draft';
+import { DraftBanner, VerifyBanner } from '../../src/features/home/HomeBanners';
+import { HowItWorks } from '../../src/features/home/HowItWorks';
+import { LatestRequests } from '../../src/features/home/LatestRequests';
+import { RequestActions } from '../../src/features/home/RequestActions';
 
-export default function TabsScreen() {
+export default function HomeScreen() {
+  const { t } = useI18n();
+  const user = useSession((s) => s.user);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const latest = useApi(() => marketApi.listMyRequests({ page: 1, limit: 10 }), [], { enabled: signedIn });
+  const [hasDraft, setHasDraft] = useState(false);
+  const focusedOnce = useRef(false);
+  const latestRef = useRef(latest);
+  latestRef.current = latest;
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
+
+  // Coming back from a request or the form: refresh counts and the draft hint.
+  useFocusEffect(
+    useCallback(() => {
+      loadDraft()
+        .then((d) => setHasDraft(hasContent(d)))
+        .catch(() => undefined);
+      if (focusedOnce.current && signedInRef.current) void latestRef.current.refresh();
+      focusedOnce.current = true;
+    }, []),
+  );
+
+  // Guests and unverified customers (TRADER accounts cannot apply).
+  const showVerify = !signedIn || (isCustomer(user) && !user?.proType);
+
   return (
-    <Screen padded={false}>
-      <ComingSoon />
+    <Screen scroll refreshing={latest.refreshing} onRefresh={signedIn ? () => void latest.refresh() : undefined}>
+      <View style={styles.hero}>
+        <Text variant="title" accessibilityRole="header">
+          {t('home.heroTitle')}
+        </Text>
+        <Text variant="caption">{t('home.heroSubtitle')}</Text>
+      </View>
+      <RequestActions />
+      {hasDraft ? <DraftBanner /> : null}
+      {signedIn ? (
+        <LatestRequests
+          items={latest.data?.items}
+          loading={latest.loading}
+          error={latest.error}
+          onRetry={() => void latest.reload()}
+        />
+      ) : null}
+      <HowItWorks />
+      {showVerify ? <VerifyBanner /> : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { gap: 4 },
+});

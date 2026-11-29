@@ -40,3 +40,175 @@ Format:
 - Change: for Bearer callers with `X-Montra-Client: *-app`, return a renewed token in a response header
   (e.g. `X-Session-Token`) when past half-life; core's http client would store it.
 - Why: app tokens are never renewed (only cookies are), so app users are signed out when `JWT_EXPIRE` (default 30d) elapses; the app then shows sign-in again.
+
+## customer-market — `marketApi.categories()` for the request form
+- File(s): packages/core/src/api/market.ts (+ re-export the type from index.ts)
+- Change:
+  ```ts
+  export interface MarketCategory { id: string; name: string; nameAr: string | null; parentId: string | null; children?: MarketCategory[] }
+  /** Active parents with their active children (public). backend/src/categories/categories.controller.ts GET /categories */
+  export function categories(): Promise<MarketCategory[]> { return http.get('/categories', undefined, { auth: false }); }
+  ```
+- Why: the request form's optional category picker needs it and customer-market owns no API file. Until it lands,
+  `apps/customer/src/features/market/categories.ts` calls `http.get('/categories')` itself (cached per session);
+  swap its `getCategories()` body for `marketApi.categories()` afterwards. Note category rows use `name`/`nameAr`
+  (no `nameEn`) and `translations` is `{ fr: { name } }`, so `localizedName()` does not fit them — the feature has `categoryName()`.
+
+## customer-market — support WhatsApp number in config
+- File(s): packages/core/src/config.ts, apps/customer/eas.json (env)
+- Change: `supportWhatsapp: process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP || null` (E.164 digits) in `config`.
+- Why: the Account tab shows «المساعدة عبر واتساب» only when a number exists. `src/features/account/links.ts`
+  already reads `config.supportWhatsapp` defensively, so the entry appears with no further change once the field exists.
+
+## customer-market — unread badge on the Account tab (optional)
+- File(s): apps/customer/app/(tabs)/_layout.tsx
+- Change: `tabBarBadge` on the `account` tab from `notificationsApi.unreadCount()` (refresh on app foreground / push received).
+- Why: the unread count is shown inside the Account tab, but a badge on the tab itself would surface new offers
+  for users who do not have push enabled.
+
+## business-trader — More tab: links to the trader screens that have no tab
+- File(s): apps/business/src/features/shared/MoreScreen.tsx (agent business-factory-shared)
+- Change: in trader mode (`businessModeFor(user) === 'trader'`) add list items:
+  `router.push('/trader/projects')` («طلبات المشاريع»), `router.push('/trader/returns')` («المرتجعات»),
+  `router.push('/trader/item-requests')` («طلبات إضافة الأصناف»), `router.push('/trader/market-settings')` («إعدادات الطلبات»).
+  Labels can reuse `t('trader.screens.projects')`, `t('trader.screens.returns')`, `t('trader.screens.itemRequests')`, `t('trader.screens.marketSettings')`.
+- Why: today these are reachable only from shortcuts inside the Orders / Products / Market tabs; the portal lists them in its sidebar.
+
+## business-trader — push routes for orders and returns (when the backend sends them)
+- File(s): apps/business/src/lib/notificationRoutes.ts; backend push senders (sub-orders assignment, returns.service)
+- Change: map `data.screen` `'trader-order'` → `{ pathname: '/trader/orders/[id]', params: { id: data.id } }` (id = sub-order id),
+  `'trader-return'` → `{ pathname: '/trader/returns/[id]', params: { id: data.id } }`,
+  `'trader-project-order'` → `{ pathname: '/trader/projects/[id]', params: { id: data.projectId } }`.
+  `/trader/sub-orders/[id]` already forwards to `/trader/orders/[id]`.
+- Why: the backend only pushes `trader-request` today (open market). Assigned orders and new returns are time-critical
+  for suppliers; once the backend pushes them these routes exist and work.
+
+## business-trader — backend: pagination on trader lists
+- File(s): backend/src/sub-orders/sub-orders.controller.ts (`GET /sub-orders/trader`), supplier-listings.controller.ts
+  (`GET /supplier/listings`, `GET /supplier/listings/available-items`), returns.controller.ts (`GET /returns/trader`)
+- Change: optional `page`/`limit` (+ `q` for available-items) returning `{ items, total, page, limit }` when given.
+- Why: these return whole lists; `available-items` is the entire catalog, a heavy download on weak mobile networks.
+  The app filters locally and caps rendering at 200 catalog rows until this lands.
+
+## business-trader — printing delivery notes / invoices in the app
+- File(s): apps/business/package.json
+- Change: add `expo-print` (SDK 58) so the app can print `GET /sub-orders/:id/delivery-note/html` and
+  `GET /trader/project-orders/:id/{invoice,delivery-note}-html` with `Print.printAsync({ html })`.
+- Why: without it the order screens link to the trader portal page (expo-web-browser) for printing.
+
+## business-factory-shared — push for cabin offers and support replies (backend + notificationRoutes)
+- File(s): backend cabin-assignment.service.ts (offer created), support.service.ts (`addMessage` by admin);
+  `apps/business/src/lib/notificationRoutes.ts`
+- Change: send an app push with `data: { screen: 'cabin-order', id: <cabinOrderId> }` when an order is offered to
+  a factory (offers expire, so the in-app inbox alone is too slow), and `{ screen: 'support-ticket', id }` on a
+  support reply. Then map in `resolveNotification`:
+  ```ts
+  case 'cabin-order':
+    return (data.id ? { pathname: '/factory/cabin-orders/[id]', params: { id: data.id } } : '/(factory)/cabin-orders') as Href;
+  case 'support-ticket':
+    return (data.id ? { pathname: '/account/support/[id]', params: { id: data.id } } : '/account/support') as Href;
+  ```
+- Why: today no push carries a cabin or support screen (only `request`, `rate-offer`, `trader-request`,
+  `verification`), so a factory learns about an offer only by opening the app. The in-app notifications list already
+  maps the web links (`/dashboard/cabin-orders/<id>`, `/dashboard/support/<id>`) via
+  `src/features/shared/notificationTarget.ts`.
+
+## business-factory-shared — AGENTS.md route list
+- File(s): `mobile/AGENTS.md` §2 (business routes)
+- Change: replace `account/{notifications,support,settings,settlements}` with
+  `account/{notifications,settings,settlements,whatsapp,link-phone}  account/support/{index,new,[id]}  account/invoices/[id]`
+  and add `factory/catalog/pricing` next to `factory/catalog/[id]`.
+- Why: new screens inside my owned folders (`app/account/support.tsx` became the folder `app/account/support/`).
+
+## business-factory-shared — optional: expo-clipboard
+- File(s): `apps/business/package.json`
+- Change: add `expo-clipboard` (~58.0.0) if you want "copy" buttons.
+- Why: the WhatsApp link code and the platform bank account are currently shared with the system share sheet
+  (`Share.share`) because no clipboard module ships. Not blocking.
+
+## business-factory-shared — backend: expose a design preview to factories (optional)
+- File(s): backend/src/cabin/cabin-manufacturer-view.ts (`toManufacturerOrderView`)
+- Change: add a manufacturer-safe preview (e.g. `design.previewImage` / a signed read-only studio share link) to the view.
+- Why: the factory order screen can only show the frozen spec as text; the view exposes no image or 3D link, so the
+  app tells the factory to build from the spec. The screen will render an image as soon as one is sent.
+
+## customer-store — push taps for store orders, returns and wallet
+- File(s): apps/customer/src/lib/notificationRoutes.ts (+ backend push payloads in backend/src/notifications)
+- Change: route `data.screen` values `store-order` → `/shop/orders/[id]` (param `orderId`), `store-return` →
+  `/shop/returns/[id]` (param `returnId`), `wallet` → `/shop/wallet`. The backend currently stores only
+  `metadata: { orderId }` on order notifications (e.g. "receipt received", deposit required) and sends no
+  `screen` for them; it would need to add `screen: 'store-order', orderId` to those pushes.
+- Why: a "transfer confirmed / order shipped" push should open the order, not the home tab.
+
+## customer-store — open montralift.com product links in the app
+- File(s): apps/customer/app.config.ts (iOS associatedDomains, Android intentFilters), web `/.well-known` files
+- Change: universal/app links for `https://montralift.com/items/*` mapped to `/shop/item/[id]` (the screen
+  already accepts a slug as `id` and resolves it with `GET /client/items/slug/:slug`).
+- Why: the item screen shares `${webUrl}/items/<slug>` on WhatsApp; with app links, a technician who
+  receives it opens the product straight in the app.
+
+## customer-store — copy buttons for bank details (optional dependency)
+- File(s): apps/customer/package.json
+- Change: add `expo-clipboard` (~58.0.0) so BankDetailsCard can show "copy" buttons next to the account
+  number / IBAN / InstaPay handle.
+- Why: today the values are `selectable` (long-press to copy) because no clipboard module is installed.
+
+## customer-store → customer-market — store links on the Account tab
+- File(s): apps/customer/app/(tabs)/account.tsx (owned by customer-market)
+- Change: list items linking to `/shop/orders`, `/shop/returns`, `/shop/wallet`, `/shop/loyalty`
+  (the Store tab already has them under "مشترياتي"; the account tab is where users look for orders/wallet).
+- Why: discoverability; the screens require sign-in and show a sign-in prompt for guests.
+
+## customer-store → customer-projects — quote requests created from the cart
+- File(s): apps/customer/app/project/quotes/* (owned by customer-projects)
+- Change: none required; FYI `shop/quote.tsx` posts the cart to `POST /quote-requests` via
+  `storeApi.submitCartQuote` and, on success, links signed-in users to `/project/quotes`. If `projectsApi`
+  also wraps `POST /quote-requests`, keep the payload identical (`CartQuoteInput` in core api/store.ts).
+- Why: one quote-request flow from two entry points.
+
+## customer-projects — frontend-client: Cabin Studio app bridge (`window.__MONTRA_APP__`)
+- File(s): frontend-client `components/studio/useStudioActions.ts`, `components/studio/AuthGateDialog.tsx`,
+  `components/studio/StudioTopBar.tsx` (+ `ease/Guidance.tsx`, the two `router.push("/design-cabin/review")` calls),
+  `app/design-cabin/review/page.tsx`, `components/studio/ExportMenu.tsx`, site header/footer on `/studio`.
+- Change: when `typeof window !== "undefined" && window.__MONTRA_APP__` (injected by the customer app before the page loads;
+  shape `{ app, platform, version, locale, signedIn, bridgeVersion: 1, postMessage(type, payload) }`):
+  - Auth gate: instead of linking to `/login`/`/register`, call `__MONTRA_APP__.postMessage('auth-required')`
+    (the app opens its native sign-in and reloads the studio with the session; the design stays in local storage).
+  - Order button: save the design (existing `save()`), then `postMessage('order-request', { designId })` instead of
+    navigating to `/design-cabin/review`; the app shows its own confirm sheet and calls `POST /cabin/designs/:id/submit`.
+  - After a successful save: `postMessage('design-saved', { designId })`. If the review page is still used in the app,
+    after `submitCabinDesign` succeed: `postMessage('order-created', { orderId })` (the app also intercepts `/cabin-orders/:id`).
+  - Hide the storefront header/footer and the logo link to `/` (the app has its own header and close button), and in
+    ExportMenu avoid `window.open("", "_blank")` (blank windows do not exist in the WebView): download directly or
+    fall back to same-tab navigation.
+  - Messages are `{ source: 'montra-studio', type, payload }` JSON strings (helper already provided by the app's `postMessage`).
+- Why: today the studio works in the app (signed-in API calls get a Bearer header from the injected script, and
+  `/login` / `/cabin-orders/:id` navigations are intercepted natively), but ordering goes through the web review page
+  and the auth gate links are web-only. The bridge makes ordering and sign-in fully native. Contract lives in
+  `mobile/apps/customer/src/features/projects/cabin/studioBridge.ts` (`parseStudioMessage`).
+
+## customer-projects — backend: short-lived, studio-scoped token for the WebView
+- File(s): backend/src/auth (new `POST /auth/webview-token`), common/auth/session-cookie.ts / jwt strategy.
+- Change: return a token valid ~30 min with a claim limiting it to the cabin + auth/me routes (or at least a short TTL),
+  for Bearer callers with `X-Montra-Client: customer-app`. The app would inject that token into the studio instead of
+  the 30-day session token.
+- Why: the studio page holds the injected token in its JS context while open (third-party scripts on the storefront
+  could in theory read it). Scoping/shortening it limits the blast radius. Until then the app injects the session
+  token only on the storefront origin and only attaches it to requests for `config.apiUrl`.
+
+## customer-projects — backend + notificationRoutes: push taps for projects, quotes, services, cabin orders
+- File(s): backend notifications for project quotes (projects/project-quotes.service.ts publish), quote requests
+  (quote-requests.service.ts sendQuote), service requests (service-requests-admin.service.ts schedule/quote/confirm),
+  cabin orders (cabin-orders/deposit-escrow), maintenance invoices (maintenance-cron); and
+  `apps/customer/src/lib/notificationRoutes.ts`.
+- Change: send `data.screen` + id and map in the customer resolver:
+  `project` → `{ pathname: '/project/[id]', params: { id } }`, `project-quote` → `/project/[id]/offers`,
+  `quote-request` → `/project/quotes/[id]` (id), `service-request` → `/project/services/[id]`,
+  `cabin-order` → `/project/cabin-orders/[id]`, `maintenance` → `/project/maintenance/[id]`.
+- Why: these flows wait on Montra (quotation ready, visit scheduled, receipt rejected, invoice due); today no push opens them.
+
+## customer-projects — new routes inside `apps/customer/app/project/` (FYI for AGENTS.md route list)
+- File(s): mobile/AGENTS.md §2 (customer routes).
+- Change: add `project/list`, `project/services/[id]`, `project/maintenance/[id]`.
+  Part suggestion cards in the assistant open `/shop/item/[id]` (customer-store route from AGENTS.md).
+- Why: keep the route map complete for other agents (e.g. notifications, deep links).
