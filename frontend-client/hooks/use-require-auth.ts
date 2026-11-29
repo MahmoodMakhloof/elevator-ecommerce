@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { isInMontraApp, postToApp } from "@/lib/studio/app-bridge";
 
 /**
  * Client-side auth gate. Returns { ready, user }: render nothing (or a
@@ -25,6 +26,12 @@ export function useRequireAuth() {
     if (user) return;
 
     if (sessionState === "anonymous") {
+      // Inside the Montra app (the studio's WebView) the sign-in is native: a
+      // client-side route change to /login is not something the app can catch.
+      if (isInMontraApp()) {
+        postToApp({ type: "auth-required" });
+        return;
+      }
       // Preserve the query string (e.g. prefill params for a quote request) so
       // intent survives a mid-flow session expiry. Read from window rather than
       // useSearchParams to avoid a Suspense boundary requirement, matching the

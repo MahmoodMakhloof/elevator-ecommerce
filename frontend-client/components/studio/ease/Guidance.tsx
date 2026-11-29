@@ -10,6 +10,7 @@ import { useStudioUiStore, type StudioTool } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { fill } from "../tools";
 import { useEngineering } from "../useEngineering";
+import { useStudioAppOrder } from "../useStudioActions";
 
 /** The five steps of a cabin, in order, and the tool that does each. */
 export const STEPS: Array<{ tool: StudioTool; label: StudioKey }> = [
@@ -36,6 +37,8 @@ export function useStepsDone(): Record<StudioTool, boolean> {
 export function NextSteps({ className }: { className?: string }) {
   const t = useStudioText();
   const router = useRouter();
+  // Inside the Montra app the order is confirmed natively (save, then `order-request`).
+  const appOrder = useStudioAppOrder();
   const tool = useStudioUiStore((s) => s.tool);
   const setTool = useStudioUiStore((s) => s.setTool);
   const done = useStepsDone();
@@ -77,7 +80,11 @@ export function NextSteps({ className }: { className?: string }) {
         <li className="shrink-0">
           <button
             type="button"
-            onClick={() => worst !== "error" && router.push("/design-cabin/review")}
+            onClick={() => {
+              if (worst === "error") return;
+              if (appOrder) appOrder();
+              else router.push("/design-cabin/review");
+            }}
             aria-disabled={worst === "error" || undefined}
             className={cn(
               "inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",

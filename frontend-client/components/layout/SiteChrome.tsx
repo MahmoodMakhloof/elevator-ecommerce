@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useInMontraApp } from "@/lib/studio/app-bridge";
 
 /** Routes that are full-screen apps and draw their own chrome. */
 export function isAppShellRoute(pathname: string | null): boolean {
@@ -11,8 +12,15 @@ export function isAppShellRoute(pathname: string | null): boolean {
 /**
  * Site chrome (header, footer, floating contact buttons) that steps aside on
  * the studio's full-screen routes. Everywhere else it renders its children.
+ *
+ * Inside the Montra customer app (the studio hosted in a WebView, see
+ * lib/studio/app-bridge.ts) the app draws its own header and close button, so
+ * the chrome steps aside on every page the studio flow reaches (saved designs,
+ * order review). That is decided after hydration, so the server markup is the
+ * website's.
  */
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  return isAppShellRoute(pathname) ? null : <>{children}</>;
+  const inApp = useInMontraApp();
+  return isAppShellRoute(pathname) || inApp ? null : <>{children}</>;
 }

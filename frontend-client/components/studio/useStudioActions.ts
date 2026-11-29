@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { authDecision, designHash, errorStatus, isStaleDesignError, shareUrl } from "@/lib/cabin/saved-designs";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { isInMontraApp, postToApp } from "@/lib/studio/app-bridge";
 
 /** What a signed-out visitor was trying to do when the gate opened. */
 export type GateReason = "save" | "share" | "export";
@@ -32,6 +33,24 @@ export interface StudioActions {
   saving: boolean;
   /** A share (save + link) is in flight. */
   sharing: boolean;
+  /**
+   * Montra app only (lib/studio/app-bridge.ts): saves the design when it was
+   * never saved or changed since, then posts `order-request` so the app
+   * confirms and submits it natively. Does nothing on the website.
+   */
+  orderInApp(): Promise<void>;
+}
+
+/**
+ * Inside the Montra app, what the studio's Order buttons run instead of
+ * opening /design-cabin/review (StudioWorkspace provides it there). Null on
+ * the website: the buttons keep navigating.
+ */
+export const StudioAppOrderContext = createContext<(() => void) | null>(null);
+
+/** The app's order action, or null on the website. */
+export function useStudioAppOrder(): (() => void) | null {
+  return useContext(StudioAppOrderContext);
 }
 
 /** A design's public link, and which saved design it belongs to (for Stop sharing). */
@@ -60,6 +79,7 @@ export function useStudioActions(): StudioActions {
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
   const sharingRef = useRef(false);
+  const orderingRef = useRef(false);
   const inflight = useRef<Promise<void> | null>(null);
 
   // Know who is here before the first click, so the gate never flashes for a
@@ -69,6 +89,12 @@ export function useStudioActions(): StudioActions {
   }, []);
 
   const openGate = useCallback((r: GateReason) => {
+    // In the Montra app the sign-in is native: the app opens it and reloads the
+    // studio with the session (the design stays in local storage).
+    if (isInMontraApp()) {
+      postToApp({ type: "auth-required" });
+      return;
+    }
     setReason(r);
     setGateOpen(true);
   }, []);
@@ -141,7 +167,13 @@ export function useStudioActions(): StudioActions {
       const now = useCabinDesignStore.getState();
       if (now.designEpoch !== startEpoch || now.savedDesignId !== startId) return;
       useCabinDesignStore.getState().markSaved(id, hash);
-      toast.success(t(recreated ? "save.newCopy" : "save.done"), AT);
+      if (isInMontraApp()) {
+        postToApp({ type: "design-saved", designId: id });
+        // The app confirms a plain save natively; only the "kept as a new copy" news is the page's to tell.
+        if (recreated) toast.success(t("save.newCopy"), AT);
+      } else {
+        toast.success(t(recreated ? "save.newCopy" : "save.done"), AT);
+      }
     } catch (err) {
       const status = errorStatus(err);
       if (status === 401) {
@@ -170,6 +202,30 @@ export function useStudioActions(): StudioActions {
     return run;
   }, [runSave]);
 
+  /**
+   * The saved design's id once what is on screen is saved: saves first when it
+   * was never saved or changed since. Null when that save failed (its toast
+   * already said why) or another design took over meanwhile. Call after the
+   * auth check.
+   */
+  const ensureSaved = useCallback(async (): Promise<string | null> => {
+    const before = useCabinDesignStore.getState();
+    const hash = currentDesignHash();
+    if (!before.savedDesignId || before.savedHash !== hash) {
+      const epoch = before.designEpoch;
+      await save();
+      // A save already in flight when this was asked sent an older state: save once more.
+      const mid = useCabinDesignStore.getState();
+      const savedSomething = mid.savedHash !== before.savedHash; // false: that save failed
+      if (mid.designEpoch === epoch && savedSomething && mid.savedHash !== hash) await save();
+      const after = useCabinDesignStore.getState();
+      // The save failed (its toast already said why), or another design took over meanwhile.
+      const upToDate = after.savedHash === hash || after.savedHash === currentDesignHash();
+      if (after.designEpoch !== epoch || !after.savedDesignId || !upToDate) return null;
+    }
+    return useCabinDesignStore.getState().savedDesignId;
+  }, [save]);
+
   const share = useCallback(async (): Promise<SharedLink | null> => {
     if (sharingRef.current) return null;
     sharingRef.current = true;
@@ -178,22 +234,8 @@ export function useStudioActions(): StudioActions {
       if (!(await ensureAuth("share"))) return null;
 
       // The link shows what is saved, so save first when that isn't what's on screen.
-      const before = useCabinDesignStore.getState();
-      const hash = currentDesignHash();
-      if (!before.savedDesignId || before.savedHash !== hash) {
-        const epoch = before.designEpoch;
-        await save();
-        // A save already in flight when Share was pressed sent an older state: save once more.
-        const mid = useCabinDesignStore.getState();
-        const savedSomething = mid.savedHash !== before.savedHash; // false: that save failed
-        if (mid.designEpoch === epoch && savedSomething && mid.savedHash !== hash) await save();
-        const after = useCabinDesignStore.getState();
-        // The save failed (its toast already said why), or another design took over meanwhile.
-        const upToDate = after.savedHash === hash || after.savedHash === currentDesignHash();
-        if (after.designEpoch !== epoch || !after.savedDesignId || !upToDate) return null;
-      }
-
-      const designId = useCabinDesignStore.getState().savedDesignId!;
+      const designId = await ensureSaved();
+      if (!designId) return null;
       try {
         const { token } = await apiClient.shareCabinDesign(designId);
         return { url: shareUrl(window.location.origin, token), designId };
@@ -211,9 +253,23 @@ export function useStudioActions(): StudioActions {
       sharingRef.current = false;
       setSharing(false);
     }
-  }, [ensureAuth, openGate, save, t]);
+  }, [ensureAuth, ensureSaved, openGate, t]);
+
+  const orderInApp = useCallback(async () => {
+    if (!isInMontraApp() || orderingRef.current) return;
+    orderingRef.current = true;
+    try {
+      // Signed out: the gate posts `auth-required` and the app takes over.
+      if (!(await ensureAuth("save"))) return;
+      // The app orders what is saved, so save first when that isn't what's on screen.
+      const designId = await ensureSaved();
+      if (designId) postToApp({ type: "order-request", designId });
+    } finally {
+      orderingRef.current = false;
+    }
+  }, [ensureAuth, ensureSaved]);
 
   const close = useCallback(() => setGateOpen(false), []);
 
-  return { save, share, requireAuth, gate: { open: gateOpen, reason, close }, saving, sharing };
+  return { save, share, requireAuth, gate: { open: gateOpen, reason, close }, saving, sharing, orderInApp };
 }

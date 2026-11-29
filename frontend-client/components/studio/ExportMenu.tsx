@@ -36,6 +36,7 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { Tip } from "./Tip";
 import { ensureStudio } from "./immersive/ensure3d";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
+import { isInMontraApp } from "@/lib/studio/app-bridge";
 
 export type ExportKind = "pdf" | "dxf" | "svg" | "png" | "photo" | "glb";
 
@@ -116,6 +117,8 @@ function currentPayload(locale: "ar" | "en", snapshot: string | null, interior: 
  * from this tab's sessionStorage through `opener`.
  */
 export function openSheetTab(preparing: string): Window | null {
+  // The Montra app's WebView has no blank windows: the sheet opens in the same tab there.
+  if (isInMontraApp()) return null;
   try {
     const win = window.open("", "_blank");
     if (win) {
@@ -221,6 +224,13 @@ export function useStudioExport(viewRef: RefObject<Cabin3DHandle | null>) {
         }
         // Without a stored payload the sheet falls back to the saved design (own designs only).
         const href = stored ? printHref(stored.createdAt) : "/studio/print";
+        if (isInMontraApp()) {
+          // No popups in the app's WebView: open the sheet in this tab (it reads
+          // the payload from this tab's sessionStorage; /studio/print stays in the WebView).
+          router.push(href);
+          done();
+          return;
+        }
         if (sheetTab && !sheetTab.closed) {
           sheetTab.location.href = href;
           done();

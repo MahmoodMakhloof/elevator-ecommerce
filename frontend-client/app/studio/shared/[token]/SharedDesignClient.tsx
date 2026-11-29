@@ -22,6 +22,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { apiClient } from "@/lib/api/client";
 import { errorStatus, hasUnsavedWork, sharedCopyName } from "@/lib/cabin/saved-designs";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
+import { useInMontraApp } from "@/lib/studio/app-bridge";
 import type { SharedCabinDesign } from "@/lib/cabin/types";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
@@ -31,20 +32,31 @@ type Phase = "loading" | "ready" | "missing" | "failed";
 /** The page around a message: the studio has no site header, so it brings its own mark. */
 function Frame({ children }: { children: React.ReactNode }) {
   const t = useStudioText();
+  // In the Montra app the mark is not a way out: the app's own header has the close button.
+  const inApp = useInMontraApp();
+  const mark = (
+    <>
+      <MontraMark className="h-6" />
+      <span className="flex items-baseline gap-1 text-[15px] tracking-tight">
+        <span className="font-bold">Montra</span>
+        <span className="font-medium text-muted-foreground">{t("studio.name")}</span>
+      </span>
+    </>
+  );
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center border-b border-border bg-card px-3 lg:px-4">
-        <Link
-          href="/"
-          aria-label={t("studio.home")}
-          className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <MontraMark className="h-6" />
-          <span className="flex items-baseline gap-1 text-[15px] tracking-tight">
-            <span className="font-bold">Montra</span>
-            <span className="font-medium text-muted-foreground">{t("studio.name")}</span>
-          </span>
-        </Link>
+        {inApp ? (
+          <span className="flex items-center gap-2">{mark}</span>
+        ) : (
+          <Link
+            href="/"
+            aria-label={t("studio.home")}
+            className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {mark}
+          </Link>
+        )}
       </header>
       <main className="flex flex-1 items-center justify-center overflow-y-auto p-4">
         <div className="w-full max-w-lg">{children}</div>

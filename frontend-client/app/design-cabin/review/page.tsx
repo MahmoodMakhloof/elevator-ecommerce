@@ -21,6 +21,7 @@ import { useStoresHydrated } from "@/components/studio/useStoresHydrated";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { cabinCarriesDoorLeaves } from "@/lib/cabin/geometry";
 import type { DoorOpening } from "@/lib/cabin/types";
+import { isInMontraApp, postToApp } from "@/lib/studio/app-bridge";
 import { formatCurrency } from "@/lib/utils";
 
 /** Where "Fix in Studio" lands: Pro, with the engineering checks open. */
@@ -121,7 +122,9 @@ function ReviewCabin() {
   const handleSubmit = async () => {
     if (blocked) return;
     if (!user) {
-      router.push("/login?redirect=/design-cabin/review");
+      // Inside the Montra app the sign-in is native (lib/studio/app-bridge.ts).
+      if (isInMontraApp()) postToApp({ type: "auth-required" });
+      else router.push("/login?redirect=/design-cabin/review");
       return;
     }
     setSubmitting(true);
@@ -146,7 +149,9 @@ function ReviewCabin() {
       const order = await apiClient.submitCabinDesign(designId, { notes: notes || undefined });
       reset();
       toast.success(L("طلبك اتسجّل", "Your order is placed"));
-      router.push(`/cabin-orders/${order.id}`);
+      // Inside the Montra app the app opens its own cabin order screen.
+      if (isInMontraApp()) postToApp({ type: "order-created", orderId: order.id });
+      else router.push(`/cabin-orders/${order.id}`);
     } catch (e: any) {
       toast.error(
         e?.response?.data?.message || L("مانفعش نسجّل الطلب", "We could not place your order"),

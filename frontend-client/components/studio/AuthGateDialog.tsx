@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
+import { postToApp, useInMontraApp } from "@/lib/studio/app-bridge";
 import type { GateReason } from "./useStudioActions";
 
 const BENEFITS: Array<{ reason: GateReason; icon: typeof Check; key: StudioKey }> = [
@@ -39,6 +40,12 @@ export function AuthGateDialog({
 }) {
   const t = useStudioText();
   const BACK_TO = encodeURIComponent(backTo);
+  // In the Montra app the sign-in is native (lib/studio/app-bridge.ts).
+  const inApp = useInMontraApp();
+  const askApp = () => {
+    onClose();
+    postToApp({ type: "auth-required" });
+  };
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-md">
@@ -67,18 +74,29 @@ export function AuthGateDialog({
 
         <p className="text-xs text-muted-foreground">{t("gate.keep")}</p>
 
-        <DialogFooter>
-          <Button variant="outline" asChild>
-            <Link href={`/login?redirect=${BACK_TO}`} onClick={onClose}>
+        {inApp ? (
+          <DialogFooter>
+            <Button variant="outline" onClick={askApp}>
               {t("gate.signIn")}
-            </Link>
-          </Button>
-          <Button variant="electric" asChild>
-            <Link href={`/register?redirect=${BACK_TO}`} onClick={onClose}>
+            </Button>
+            <Button variant="electric" onClick={askApp}>
               {t("gate.register")}
-            </Link>
-          </Button>
-        </DialogFooter>
+            </Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            <Button variant="outline" asChild>
+              <Link href={`/login?redirect=${BACK_TO}`} onClick={onClose}>
+                {t("gate.signIn")}
+              </Link>
+            </Button>
+            <Button variant="electric" asChild>
+              <Link href={`/register?redirect=${BACK_TO}`} onClick={onClose}>
+                {t("gate.register")}
+              </Link>
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

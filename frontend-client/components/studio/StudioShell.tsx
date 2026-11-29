@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { Cabin3DHandle } from "@/components/cabin/Cabin3DView";
@@ -20,7 +20,8 @@ import { ShareDialog } from "./ShareDialog";
 import { openSheetTab, useStudioExport } from "./ExportMenu";
 import { authDecision } from "@/lib/cabin/saved-designs";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { useStudioActions, type SharedLink } from "./useStudioActions";
+import { StudioAppOrderContext, useStudioActions, type SharedLink } from "./useStudioActions";
+import { useInMontraApp } from "@/lib/studio/app-bridge";
 import { EaseLayer } from "./ease/EaseLayer";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 
@@ -136,7 +137,10 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
     startWasShown.current = showStart;
   }, [showStart]);
   const actions = useStudioActions();
-  const { save, requireAuth } = actions;
+  const { save, requireAuth, orderInApp } = actions;
+  const inApp = useInMontraApp();
+  // Inside the Montra app, Order saves and hands the design to the app; on the website it stays null.
+  const appOrder = useMemo(() => (inApp && !readOnly ? () => void orderInApp() : null), [inApp, readOnly, orderInApp]);
   const exporter = useStudioExport(view3d);
   const saveRef = useRef(save);
   useEffect(() => {
@@ -177,74 +181,77 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   }, [readOnly, showStart]);
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-background text-foreground">
-      <StudioTopBar
-        readOnly={readOnly}
-        onSave={() => void save()}
-        saving={actions.saving}
-        sharing={actions.sharing}
-        onShare={() => void actions.share().then((link) => link && setShareLink(link))}
-        onOpenCopy={onOpenCopy}
-        // The continuation runs once signed in, even after a pending session check.
-        onExport={(kind) => {
-          // The spec sheet's tab must open inside this click (Safari blocks a
-          // popup opened after an await), so open it now when export is allowed.
-          const auth = useAuthStore.getState();
-          const tab =
-            kind === "pdf" && authDecision(auth.sessionState, !!auth.user) === "allow"
-              ? openSheetTab(t("export.preparing"))
-              : null;
-          requireAuth("export", () => void exporter.run(kind, tab));
-        }}
-        exportBusy={exporter.busy}
-      />
+    <StudioAppOrderContext.Provider value={appOrder}>
+      <div className="fixed inset-0 flex flex-col bg-background text-foreground">
+        <StudioTopBar
+          readOnly={readOnly}
+          onSave={() => void save()}
+          saving={actions.saving}
+          sharing={actions.sharing}
+          onShare={() => void actions.share().then((link) => link && setShareLink(link))}
+          onOpenCopy={onOpenCopy}
+          // The continuation runs once signed in, even after a pending session check.
+          onExport={(kind) => {
+            // The spec sheet's tab must open inside this click (Safari blocks a
+            // popup opened after an await), so open it now when export is allowed.
+            const auth = useAuthStore.getState();
+            // The Montra app's WebView has no blank tabs: there the sheet opens in this tab instead.
+            const tab =
+              kind === "pdf" && !inApp && authDecision(auth.sessionState, !!auth.user) === "allow"
+                ? openSheetTab(t("export.preparing"))
+                : null;
+            requireAuth("export", () => void exporter.run(kind, tab));
+          }}
+          exportBusy={exporter.busy}
+        />
 
-      {readOnly && <SharedBanner />}
+        {readOnly && <SharedBanner />}
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          ref={workspace}
-          // The start screen covers the workspace; nothing behind it is reachable until it closes.
-          inert={showStart || undefined}
-          className={cn(
-            // Phones: the 3D view stays on screen and only the panel under it scrolls,
-            // so every change is seen as it is made.
-            "flex min-h-0 flex-1 flex-col overflow-hidden",
-            "lg:grid",
-            readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
-          )}
-        >
-          {!readOnly && <ToolRail className="order-2 shrink-0 lg:order-none" />}
-          <StudioCanvas
-            viewRef={view3d}
-            readOnly={readOnly}
-            defer3D={showStart}
-            onPhoto={() => requireAuth("export", () => useImmersiveStore.getState().setPhotoOpen(true))}
-            onRequestShareLink={readOnly ? undefined : async () => (await actions.share())?.url ?? null}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={workspace}
+            // The start screen covers the workspace; nothing behind it is reachable until it closes.
+            inert={showStart || undefined}
             className={cn(
-              "order-1 lg:order-none lg:h-auto lg:min-h-0",
-              // Nothing follows the canvas in a shared view: let it fill the screen.
-              readOnly ? "min-h-[320px] flex-1" : "h-[46dvh] min-h-[260px] shrink-0",
+              // Phones: the 3D view stays on screen and only the panel under it scrolls,
+              // so every change is seen as it is made.
+              "flex min-h-0 flex-1 flex-col overflow-hidden",
+              "lg:grid",
+              readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
             )}
-          />
-          {!readOnly && (
-            <Inspector className="order-3 min-h-0 flex-1 overflow-y-auto overscroll-contain lg:order-none lg:border-s lg:border-border" />
-          )}
+          >
+            {!readOnly && <ToolRail className="order-2 shrink-0 lg:order-none" />}
+            <StudioCanvas
+              viewRef={view3d}
+              readOnly={readOnly}
+              defer3D={showStart}
+              onPhoto={() => requireAuth("export", () => useImmersiveStore.getState().setPhotoOpen(true))}
+              onRequestShareLink={readOnly ? undefined : async () => (await actions.share())?.url ?? null}
+              className={cn(
+                "order-1 lg:order-none lg:h-auto lg:min-h-0",
+                // Nothing follows the canvas in a shared view: let it fill the screen.
+                readOnly ? "min-h-[320px] flex-1" : "h-[46dvh] min-h-[260px] shrink-0",
+              )}
+            />
+            {!readOnly && (
+              <Inspector className="order-3 min-h-0 flex-1 overflow-y-auto overscroll-contain lg:order-none lg:border-s lg:border-border" />
+            )}
+          </div>
+          {showStart && <StartScreen />}
         </div>
-        {showStart && <StartScreen />}
+
+        {pro && !readOnly && <StatusBar />}
+
+        <AuthGateDialog
+          open={actions.gate.open}
+          reason={actions.gate.reason}
+          onClose={actions.gate.close}
+          backTo={gateBackTo}
+        />
+        {!readOnly && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}
+        {/* Shortcuts, command palette, tour, compare, canvas toolbar (components/studio/ease). */}
+        {!readOnly && <EaseLayer onSave={() => void save()} />}
       </div>
-
-      {pro && !readOnly && <StatusBar />}
-
-      <AuthGateDialog
-        open={actions.gate.open}
-        reason={actions.gate.reason}
-        onClose={actions.gate.close}
-        backTo={gateBackTo}
-      />
-      {!readOnly && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}
-      {/* Shortcuts, command palette, tour, compare, canvas toolbar (components/studio/ease). */}
-      {!readOnly && <EaseLayer onSave={() => void save()} />}
-    </div>
+    </StudioAppOrderContext.Provider>
   );
 }
