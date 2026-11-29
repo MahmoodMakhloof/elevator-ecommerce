@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { FilesController } from "./files.controller";
 import { PrismaService } from "../prisma/prisma.service";
 import { createMockPrisma, MockPrisma } from "../../test/helpers/prisma.mock";
+import { StorageService } from "../storage/storage.service";
 
 describe("FilesController", () => {
   let controller: FilesController;
@@ -22,7 +23,7 @@ describe("FilesController", () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [FilesController],
-      providers: [{ provide: PrismaService, useValue: prisma }],
+      providers: [{ provide: PrismaService, useValue: prisma }, StorageService],
     }).compile();
     controller = module.get(FilesController);
   });
@@ -174,5 +175,58 @@ describe("FilesController", () => {
       // The ownership filter is in the query, so a stranger matches nothing.
       expect(await mayView({ id: "u2", role: "CUSTOMER" })).toBe(false);
     });
+  });
+});
+
+describe("FilesController with object storage", () => {
+  const OLD_ENV = { ...process.env };
+  afterEach(() => {
+    process.env = { ...OLD_ENV };
+  });
+
+  it("redirects an authorised viewer to a short-lived signed link", async () => {
+    Object.assign(process.env, {
+      STORAGE_DRIVER: "s3",
+      S3_ENDPOINT: "https://acc.r2.cloudflarestorage.com",
+      S3_ACCESS_KEY_ID: "AK",
+      S3_SECRET_ACCESS_KEY: "SK",
+      S3_PUBLIC_BUCKET: "montra-public",
+      S3_PRIVATE_BUCKET: "montra-private",
+      STORAGE_PUBLIC_URL: "https://media.montralift.com",
+    });
+    const prisma = createMockPrisma(["uploadedAsset"]);
+    prisma.uploadedAsset.findUnique.mockResolvedValue({ kind: "VERIFICATION_DOC", uploaderId: "u1", deletedAt: null });
+    const controller = new FilesController(prisma as any, new StorageService());
+    const res = { setHeader: jest.fn(), redirect: jest.fn(), sendFile: jest.fn() } as any;
+
+    await controller.getVerificationDoc("1752900000000-a1b2c3d4e5f6.jpg", { id: "u1", role: "CUSTOMER" }, res);
+
+    expect(res.sendFile).not.toHaveBeenCalled();
+    const [status, url] = res.redirect.mock.calls[0];
+    expect(status).toBe(302);
+    expect(url).toMatch(/^https:\/\/acc\.r2\.cloudflarestorage\.com\/montra-private\/verification\/1752900000000-a1b2c3d4e5f6\.jpg\?/);
+    expect(url).toContain("X-Amz-Expires=300");
+    expect(url).toContain("X-Amz-Signature=");
+    expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store");
+  });
+
+  it("never redirects someone else to another customer's document", async () => {
+    Object.assign(process.env, {
+      STORAGE_DRIVER: "s3",
+      S3_ENDPOINT: "https://acc.r2.cloudflarestorage.com",
+      S3_ACCESS_KEY_ID: "AK",
+      S3_SECRET_ACCESS_KEY: "SK",
+      S3_PUBLIC_BUCKET: "p",
+      S3_PRIVATE_BUCKET: "q",
+      STORAGE_PUBLIC_URL: "https://media.montralift.com",
+    });
+    const prisma = createMockPrisma(["uploadedAsset"]);
+    prisma.uploadedAsset.findUnique.mockResolvedValue({ kind: "VERIFICATION_DOC", uploaderId: "u1", deletedAt: null });
+    const controller = new FilesController(prisma as any, new StorageService());
+    const res = { setHeader: jest.fn(), redirect: jest.fn(), sendFile: jest.fn() } as any;
+    await expect(
+      controller.getVerificationDoc("1752900000000-a1b2c3d4e5f6.jpg", { id: "intruder", role: "CUSTOMER" }, res),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(res.redirect).not.toHaveBeenCalled();
   });
 });

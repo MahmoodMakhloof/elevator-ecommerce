@@ -9,12 +9,10 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Response } from "express";
-import { existsSync } from "fs";
-import { join } from "path";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
-import { VERIFICATION_DIR } from "./uploaded-asset.service";
+import { StorageService } from "../storage/storage.service";
 import {
   RECEIPT_FILENAME_PATTERN as FILENAME_PATTERN,
   isReceiptUrlFor,
@@ -41,7 +39,30 @@ const CONTENT_TYPES: Record<string, string> = {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class FilesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
+
+  /**
+   * Sends an authorised private file: streamed from disk (local driver) or
+   * via a 302 to a signed link valid for a few minutes (object storage).
+   * Callers check permission before calling this.
+   */
+  private async sendPrivate(res: Response, key: string, filename: string, cacheControl: string, notFound: string) {
+    const ext = filename.slice(filename.lastIndexOf(".") + 1);
+    const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";
+    const file = await this.storage.privateFile(key, contentType);
+    if (file.kind === "redirect") {
+      // The link itself is the secret: never cache the redirect.
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, file.url);
+    }
+    if (!(await this.storage.exists(key, "private"))) throw new NotFoundException(notFound);
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", cacheControl);
+    res.sendFile(file.path);
+  }
 
   @Get("receipts/:filename")
   @ApiOperation({ summary: "Serve a payment receipt image (owner or finance/admin only)" })
@@ -61,15 +82,7 @@ export class FilesController {
       throw new NotFoundException("Receipt not found");
     }
 
-    const filePath = join(process.cwd(), "private-uploads", "receipts", filename);
-    if (!existsSync(filePath)) {
-      throw new NotFoundException("Receipt not found");
-    }
-
-    const ext = filename.slice(filename.lastIndexOf(".") + 1);
-    res.setHeader("Content-Type", CONTENT_TYPES[ext] ?? "application/octet-stream");
-    res.setHeader("Cache-Control", "private, max-age=300");
-    res.sendFile(filePath);
+    await this.sendPrivate(res, `receipts/${filename}`, filename, "private, max-age=300", "Receipt not found");
   }
 
   @Get("verification/:filename")
@@ -92,13 +105,8 @@ export class FilesController {
       (user.role === "ADMIN" || asset.uploaderId === user.id);
     if (!allowed) throw new NotFoundException("Document not found");
 
-    const filePath = join(VERIFICATION_DIR(), filename);
-    if (!existsSync(filePath)) throw new NotFoundException("Document not found");
-    const ext = filename.slice(filename.lastIndexOf(".") + 1);
-    res.setHeader("Content-Type", CONTENT_TYPES[ext] ?? "application/octet-stream");
     // Identity documents: never cached by shared caches or kept by the browser.
-    res.setHeader("Cache-Control", "private, no-store");
-    res.sendFile(filePath);
+    await this.sendPrivate(res, `verification/${filename}`, filename, "private, no-store", "Document not found");
   }
 
   private async mayViewReceipt(

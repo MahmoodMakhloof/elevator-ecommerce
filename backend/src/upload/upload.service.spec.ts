@@ -1,5 +1,6 @@
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { UploadService } from './upload.service';
+import { StorageService } from '../storage/storage.service';
 
 jest.mock('fs/promises', () => ({
   writeFile: jest.fn(),
@@ -41,7 +42,7 @@ describe('UploadService', () => {
     fs.writeFile.mockResolvedValue(undefined);
     fs.unlink.mockResolvedValue(undefined);
     assets = { assertWithinQuota: jest.fn(async () => undefined), record: jest.fn(async () => ({})) };
-    service = new UploadService(assets as any);
+    service = new UploadService(assets as any, new StorageService());
   });
 
   afterEach(() => {

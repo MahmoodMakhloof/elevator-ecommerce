@@ -34,6 +34,11 @@ const nextConfig: NextConfig = {
         hostname: "api.montralift.com",
         pathname: "/uploads/**",
       },
+      {
+        protocol: "https",
+        hostname: "media.montralift.com",
+        pathname: "/uploads/**",
+      },
     ],
     /**
      * Optimisation ON. It was disabled, so 1,282 supplier-scraped photos were

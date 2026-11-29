@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
+import { compressImage } from "@/lib/market/compress";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Country, MyVerification, ProType } from "@/lib/market/types";
 import { DOC_LABELS, apiError, flag, useMarket } from "@/components/market/shared";
@@ -51,7 +52,7 @@ export function VerificationClient() {
     if (!file) return;
     setUploading(kind);
     try {
-      const { url } = await apiClient.uploadVerificationDoc(file);
+      const { url } = await apiClient.uploadVerificationDoc(await compressImage(file, { maxSide: 2200, quality: 0.85 }));
       setDocs((d) => ({ ...d, [kind]: url }));
     } catch (err) {
       toast.error(apiError(err, L("تعذّر رفع المستند", "Could not upload the document")));

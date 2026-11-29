@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
+import { compressImage } from "@/lib/market/compress";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Category } from "@/lib/types";
 import { CountryRegionPicker, type PlaceValue } from "./CountryRegionPicker";
@@ -96,7 +97,7 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
     for (const file of Array.from(files).slice(0, room)) {
       setUploading((n) => n + 1);
       try {
-        const { url } = await apiClient.uploadImage(file);
+        const { url } = await apiClient.uploadImage(await compressImage(file));
         setD((x) => ({ ...x, images: [...x.images, url].slice(0, MAX_IMAGES) }));
       } catch (err) {
         toast.error(apiError(err, L("تعذّر رفع الصورة", "Could not upload the photo")));

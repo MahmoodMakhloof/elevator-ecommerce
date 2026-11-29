@@ -1,9 +1,8 @@
 import { Injectable, InternalServerErrorException, BadRequestException, HttpException } from "@nestjs/common";
 import { UploadedAssetKind } from "@prisma/client";
-import { writeFile, mkdir, unlink } from "fs/promises";
-import { join } from "path";
 import { createHash, randomBytes } from "crypto";
-import { RECEIPT_DIR, VERIFICATION_DIR, UploadedAssetService, backendHost, canonicalReceiptUrl } from "./uploaded-asset.service";
+import { UploadedAssetService, canonicalReceiptUrl } from "./uploaded-asset.service";
+import { StorageService, type Visibility } from "../storage/storage.service";
 import { verificationDocPathFor } from "./files-receipt-url";
 
 /** Who is uploading: the asset row records them and the quota is theirs. */
@@ -14,7 +13,10 @@ export interface Uploader {
 
 @Injectable()
 export class UploadService {
-  constructor(private readonly assets: UploadedAssetService) {}
+  constructor(
+    private readonly assets: UploadedAssetService,
+    private readonly storage: StorageService,
+  ) {}
 
   // Allow-list of raster image types only. Extensions are derived from this map
   // (NEVER from the attacker-controlled originalname), which prevents both
@@ -41,11 +43,9 @@ export class UploadService {
   async uploadReceipt(file: Express.Multer.File, uploader: Uploader) {
     return this.saveValidatedImage(file, uploader, {
       kind: "RECEIPT",
-      dir: RECEIPT_DIR(),
-      // Built the same way attach rebuilds it, so the URL a customer gets back
-      // is exactly the one they submit (API_PREFIX="/api/v1" used to yield
-      // "host//api/v1/…", which the receipt DTOs then refused).
-      url: canonicalReceiptUrl,
+      prefix: "receipts",
+      visibility: "private",
+      url: (filename) => canonicalReceiptUrl(filename),
     });
   }
 
@@ -57,7 +57,8 @@ export class UploadService {
   async uploadVerificationDoc(file: Express.Multer.File, uploader: Uploader) {
     return this.saveValidatedImage(file, uploader, {
       kind: "VERIFICATION_DOC",
-      dir: VERIFICATION_DIR(),
+      prefix: "verification",
+      visibility: "private",
       url: verificationDocPathFor,
     });
   }
@@ -75,11 +76,9 @@ export class UploadService {
     const detected = detectAudio(file.buffer);
     if (!detected) throw new BadRequestException("Unsupported audio. Allowed: WebM, Ogg, M4A/MP4, MP3.");
     await this.assets.assertWithinQuota(uploader, "AUDIO", file.buffer.length);
-    const dir = join(process.cwd(), "uploads", "voice");
-    await mkdir(dir, { recursive: true });
     const filename = `${Date.now()}-${randomBytes(6).toString("hex")}.${detected.ext}`;
-    const filePath = join(dir, filename);
-    await writeFile(filePath, file.buffer);
+    const key = `uploads/voice/${filename}`;
+    const url = (await this.storage.put(key, file.buffer, detected.mime, "public"))!;
     try {
       await this.assets.record({
         kind: "AUDIO",
@@ -90,24 +89,30 @@ export class UploadService {
         sha256: createHash("sha256").update(file.buffer).digest("hex"),
       });
     } catch (err) {
-      await unlink(filePath).catch(() => undefined);
+      await this.storage.delete(key, "public").catch(() => undefined);
       throw err;
     }
-    return `${backendHost()}/uploads/voice/${filename}`;
+    return url;
   }
 
   async uploadImage(file: Express.Multer.File, uploader: Uploader) {
     return this.saveValidatedImage(file, uploader, {
       kind: "IMAGE",
-      dir: join(process.cwd(), "uploads"),
-      url: (filename) => `${backendHost()}/uploads/${filename}`,
+      prefix: "uploads",
+      visibility: "public",
     });
   }
 
   private async saveValidatedImage(
     file: Express.Multer.File,
     uploader: Uploader,
-    target: { kind: UploadedAssetKind; dir: string; url: (filename: string) => string },
+    target: {
+      kind: UploadedAssetKind;
+      prefix: "uploads" | "receipts" | "verification";
+      visibility: Visibility;
+      /** The URL handed back; public files default to their storage URL. */
+      url?: (filename: string) => string;
+    },
   ) {
     try {
       // Validate file exists
@@ -142,15 +147,10 @@ export class UploadService {
 
       await this.assets.assertWithinQuota(uploader, target.kind, file.buffer.length);
 
-      // ensure target directory exists
-      await mkdir(target.dir, { recursive: true });
-
       // Random filename + extension derived from the validated MIME type.
       const filename = `${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
-      const filePath = join(target.dir, filename);
-
-      // write file buffer to disk
-      await writeFile(filePath, file.buffer);
+      const key = `${target.prefix}/${filename}`;
+      const storedUrl = await this.storage.put(key, file.buffer, detectedMime, target.visibility);
       try {
         await this.assets.record({
           kind: target.kind,
@@ -162,11 +162,11 @@ export class UploadService {
         });
       } catch (err) {
         // A file with no row could never be attached or cleaned up.
-        await unlink(filePath).catch(() => undefined);
+        await this.storage.delete(key, target.visibility).catch(() => undefined);
         throw err;
       }
 
-      return target.url(filename);
+      return target.url ? target.url(filename) : storedUrl!;
     } catch (err) {
       // Preserve client errors (e.g. unsupported file type) instead of masking
       // them as a 500.

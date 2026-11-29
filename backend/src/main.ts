@@ -5,6 +5,7 @@ import { existsSync } from "fs";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { StorageService } from "./storage/storage.service";
 import { configureApp } from "./common/configure-app";
 import { originCheckMiddleware } from "./common/origin-check.middleware";
 
@@ -202,6 +203,20 @@ async function bootstrap() {
       "⚠️ No uploads directory found. Static /uploads will return 404 until an uploads folder exists at one of: " +
         candidates.join(", ")
     );
+  }
+
+  // Files moved to object storage (STORAGE_DRIVER=s3): an old /uploads/... URL
+  // still stored in the database (product images, blog posts) that is not on
+  // this disk any more is sent to the same path on the CDN domain.
+  const storage = app.get(StorageService);
+  if (storage.driver === "s3") {
+    app.use("/uploads", (req: { method: string; path: string }, res: { redirect: (status: number, url: string) => void }, next: () => void) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      const target = storage.legacyPublicUrl(req.path);
+      if (!target) return next();
+      res.redirect(301, target);
+    });
+    console.log(`✅ Uploads in object storage, served from ${storage.config.publicBaseUrl}`);
   }
 
   await app.listen(port, '0.0.0.0');

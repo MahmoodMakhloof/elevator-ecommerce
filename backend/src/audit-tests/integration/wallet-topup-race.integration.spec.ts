@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import { WalletService } from "../../wallet/wallet.service";
 import { WalletTopupService } from "../../wallet/wallet-topup.service";
 import { UploadedAssetService, RECEIPT_DIR } from "../../upload/uploaded-asset.service";
+import { StorageService } from "../../storage/storage.service";
 import { receiptPathFor } from "../../upload/files-receipt-url";
 import { assertDisposableTestDatabase } from "../../../test/helpers/test-db-guard";
 
@@ -40,7 +41,7 @@ maybeDescribe("WalletTopupService integration: confirmTopup race", () => {
     prisma = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
     await prisma.$connect();
     const wallet = new WalletService(prisma as any);
-    topupService = new WalletTopupService(prisma as any, wallet, new UploadedAssetService(prisma as any));
+    topupService = new WalletTopupService(prisma as any, wallet, new UploadedAssetService(prisma as any, new StorageService()));
     const user = await prisma.user.create({
       data: { email, password: "not-used", name: "Race Test", role: "CUSTOMER" },
     });
