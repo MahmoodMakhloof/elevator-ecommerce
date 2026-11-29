@@ -2,7 +2,8 @@
  * OWNER: agent "customer-market" (sign-in polish: branding, illustration).
  * Phone + WhatsApp code via core's PhoneOtpForm, then finishSignIn, which
  * returns to the screen that asked (the request form keeps its draft).
- * Params: `returnTo` — where to go after signing in when there is no screen to go back to.
+ * Params: `returnTo` — where to continue after signing in; `from` — the screen under the modal
+ * (set by requireAuth). Same screen → the modal closes; another screen → it replaces the modal.
  */
 
 import { StyleSheet, View } from 'react-native';
@@ -21,7 +22,7 @@ export default function SignInScreen() {
   const theme = useTheme();
   const { t } = useI18n();
   const c = theme.colors;
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const { returnTo, from } = useLocalSearchParams<{ returnTo?: string; from?: string }>();
 
   return (
     <Screen scroll edges={['top', 'bottom']}>
@@ -62,7 +63,7 @@ export default function SignInScreen() {
         askName
         onSignedIn={(session) => {
           if (session.isNewUser && session.user.name) toast.success(t('common.auth.welcome', { name: session.user.name }));
-          finishSignIn(returnTo);
+          finishSignIn(returnTo, from);
         }}
       />
 

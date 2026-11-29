@@ -11,6 +11,7 @@
   "peerDependencies": {
     "@expo/vector-icons": "*",
     "expo-audio": "*",
+    "expo-clipboard": "*",
     "expo-constants": "*",
     "expo-device": "*",
     "expo-image": "*",

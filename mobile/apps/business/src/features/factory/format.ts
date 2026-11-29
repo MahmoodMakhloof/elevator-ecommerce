@@ -5,7 +5,7 @@
  * Latin digits (formatNumber) like every price and size in the app.
  */
 
-import { formatNumber, type cabinApi, type Locale, type TFunction } from '@montra/core';
+import { formatNumber, type cabinApi, type Locale, type TFunction, listSeparator } from '@montra/core';
 
 type Design = cabinApi.CabinOrderDesign;
 
@@ -64,14 +64,14 @@ export function deliveryAreaText(order: Pick<cabinApi.CabinOrder, 'deliveryArea'
   const area = order.deliveryArea;
   if (!area) return null;
   const parts = [area.city, area.governorate].filter((p): p is string => !!p && !!p.trim());
-  return parts.length ? parts.join(locale === 'ar' ? '، ' : ', ') : null;
+  return parts.length ? parts.join(listSeparator(locale)) : null;
 }
 
 /** Shipping address as display lines (object from toSupplierAddress, or a legacy string). */
 export function addressLines(address: cabinApi.CabinOrder['shippingAddress'], locale: Locale): string[] {
   if (!address) return [];
   if (typeof address === 'string') return [address];
-  const sep = locale === 'ar' ? '، ' : ', ';
+  const sep = listSeparator(locale);
   const join = (...xs: Array<unknown>) => xs.filter((x): x is string => typeof x === 'string' && !!x.trim()).join(sep);
   return [
     join(address.fullName ?? address.name),

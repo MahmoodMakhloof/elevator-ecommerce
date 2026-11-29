@@ -1,6 +1,6 @@
 /** OWNER: foundation. Shared tab-bar styling for the trader and factory groups. */
 
-import { Icon, useTheme, type IconName } from '@montra/core';
+import { Icon, unreadBadgeLabel, useTheme, useUnreadNotifications, type IconName } from '@montra/core';
 
 export function tabIcon(outline: IconName, filled: IconName) {
   return ({ color, size, focused }: { color: string; size: number; focused: boolean }) => (
@@ -21,4 +21,11 @@ export function useTabScreenOptions() {
     headerShadowVisible: false,
     sceneStyle: { backgroundColor: c.background },
   };
+}
+
+/** Options for the More tab: carries the unread-notifications badge (count kept by the root layout). */
+export function useMoreTabBadge() {
+  const { colors: c } = useTheme();
+  const count = useUnreadNotifications((s) => s.count);
+  return { tabBarBadge: unreadBadgeLabel(count), tabBarBadgeStyle: { backgroundColor: c.danger, color: c.onDanger } };
 }

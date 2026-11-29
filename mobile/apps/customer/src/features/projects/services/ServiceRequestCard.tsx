@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { Card, Text, formatDate, useI18n, useTheme, type projectsApi } from '@montra/core';
+import { Card, Text, formatDate, useI18n, useTheme, type projectsApi, joinList } from '@montra/core';
 import { StatusBadge } from '../shared/StatusBadge';
 
 /** One installation / maintenance / repair request in a list. */
@@ -17,7 +17,7 @@ export function ServiceRequestCard({ request, onPress }: { request: projectsApi.
           <StatusBadge kind="service" status={request.status} />
         </View>
         <Text variant="caption">
-          {request.referenceCode} · {request.city}، {request.governorate} · {formatDate(request.createdAt, locale)}
+          {request.referenceCode} · {joinList([request.city, request.governorate])} · {formatDate(request.createdAt, locale)}
         </Text>
         {request.status === 'PENDING_PAYMENT' || (request.status === 'ACCEPTED' && request.depositStatus === 'PENDING') ? (
           <Text variant="label" tone="warning">

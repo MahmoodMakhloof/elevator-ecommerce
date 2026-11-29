@@ -6,7 +6,7 @@
 
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { Badge, Card, EmptyState, ErrorState, formatDate, Screen, storeApi, Text, useApi, useI18n, useSession, useTheme } from '@montra/core';
+import { Badge, Card, EmptyState, ErrorState, formatDate, Screen, storeApi, Text, useApi, useI18n, useSession, useTheme, listSeparator } from '@montra/core';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
 import { ListSkeleton } from '../../../src/features/store/components/Skeleton';
 import { returnTone } from '../../../src/features/store/lib/status';
@@ -19,7 +19,7 @@ function ReturnRow({ r }: { r: storeApi.StoreReturn }) {
   return (
     <Card
       onPress={() => router.push({ pathname: '/shop/returns/[id]', params: { id: r.id } })}
-      accessibilityLabel={`${t('store.returns.number', { ref: r.returnNumber })}، ${t(`store.returnStatus.${status}`)}`}
+      accessibilityLabel={`${t('store.returns.number', { ref: r.returnNumber })}${listSeparator()}${t(`store.returnStatus.${status}`)}`}
       style={styles.card}
     >
       <View style={styles.row}>

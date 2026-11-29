@@ -36,8 +36,10 @@ export const trader = {
     changedMeanwhile: 'تغيّرت الحالة من مكان آخر، فحدّثنا الصفحة. راجعها وحاول مرة أخرى.',
     actionFailed: 'تعذّر تنفيذ العملية. حاول مرة أخرى.',
     confirmIrreversible: 'لا يمكن التراجع عن هذه الخطوة.',
-    openPortal: 'فتح في بوابة التجار للطباعة',
-    printHint: 'لطباعة إذن التسليم أو الفاتورة افتح الطلب في بوابة التجار.',
+    openPortal: 'فتح الطلب في بوابة التجار',
+    printDeliveryNote: 'طباعة إذن التسليم',
+    printInvoice: 'طباعة الفاتورة',
+    printFailed: 'تعذّر تجهيز المستند للطباعة.',
     loadMore: 'عرض المزيد',
     search: 'بحث',
     clearSearch: 'مسح البحث',
@@ -149,8 +151,6 @@ export const trader = {
     withInstallation: 'مع التركيب',
     horsepower: '{value} حصان',
     closed: 'هذا الطلب لم يعد يستقبل عروضاً.',
-    photoA11y: 'الصورة {index} من {total}',
-    closeViewer: 'إغلاق عرض الصور',
   },
 
   offer: {

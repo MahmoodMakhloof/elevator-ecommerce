@@ -26,6 +26,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import {
   canCancel,
@@ -73,7 +74,7 @@ export default function TraderProjectScreen() {
   const currency = detail?.currency || summary?.currency || traderApi.STORE_CURRENCY;
   const lines = detail?.items ?? summary?.items ?? [];
   const next = summary ? nextAction(status) : null;
-  const address = formatAddress(detail?.shippingAddress, locale === 'ar' ? '، ' : ', ');
+  const address = formatAddress(detail?.shippingAddress, listSeparator(locale));
   const customerName = address?.recipientName || detail?.user?.name || t('trader.common.customer');
   const customerPhone = address?.recipientPhone || detail?.user?.phone || null;
 
@@ -227,7 +228,17 @@ export default function TraderProjectScreen() {
         </Section>
       ) : null}
 
-      {summary ? <PortalLink path={`/dashboard/project-orders/${encodeURIComponent(summary.id)}`} /> : null}
+      {summary ? (
+        <PortalLink
+          path={`/dashboard/project-orders/${encodeURIComponent(summary.id)}`}
+          docs={[
+            { key: 'invoice', label: t('trader.common.printInvoice'), load: () => traderApi.projectOrderInvoiceHtml(summary.id) },
+            ...(status === 'SHIPPED' || status === 'DELIVERED'
+              ? [{ key: 'note', label: t('trader.common.printDeliveryNote'), load: () => traderApi.projectOrderDeliveryNoteHtml(summary.id) }]
+              : []),
+          ]}
+        />
+      ) : null}
 
       <ReasonSheet
         visible={sheet === 'cancel'}

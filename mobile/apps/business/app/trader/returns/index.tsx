@@ -1,7 +1,7 @@
 /**
  * OWNER: agent "business-trader" — Returns on my orders.
  *
- * GET /returns/trader (whole list; only my lines at my prices). Buckets match
+ * GET /returns/trader (page by page, whole list kept for the buckets; only my lines at my prices). Buckets match
  * the portal: needs my reply → awaiting my receipt → with the platform → closed.
  * Lands on "needs reply" when something is waiting.
  */
@@ -9,7 +9,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Badge, Chip, EmptyState, ErrorState, Loading, Screen, Text, formatDate, formatMoney, traderApi, useApi, useI18n, useTheme } from '@montra/core';
+import { Badge, Chip, EmptyState, ErrorState, Loading, Screen, Text, formatDate, formatMoney, traderApi, useI18n, useProgressiveList, useTheme, listSeparator } from '@montra/core';
 import { RETURN_BUCKETS, bucketOf, countBuckets, piecesCount, returnValue, type ReturnBucket } from '../../../src/features/trader/returns/returnLogic';
 import { StatusBadge } from '../../../src/features/trader/shared/StatusBadge';
 import { useErrorToast } from '../../../src/features/trader/shared/useErrorToast';
@@ -19,7 +19,7 @@ type Filter = ReturnBucket | 'all';
 export default function TraderReturnsScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { data, error, loading, refreshing, refresh, reload } = useApi(() => traderApi.listReturns(), []);
+  const { data, error, loading, refreshing, refresh, reload } = useProgressiveList((q, signal) => traderApi.listReturnsPage(q, signal), []);
   const [filter, setFilter] = useState<Filter | null>(null);
   useErrorToast(error, !!data);
 
@@ -48,7 +48,7 @@ export default function TraderReturnsScreen() {
       <Pressable
         onPress={() => router.push({ pathname: '/trader/returns/[id]', params: { id: r.id } })}
         accessibilityRole="button"
-        accessibilityLabel={`${t('trader.returns.orderRef', { number: r.order?.orderNumber ?? '' })}، ${t(`trader.status.return.${r.status}`)}`}
+        accessibilityLabel={`${t('trader.returns.orderRef', { number: r.order?.orderNumber ?? '' })}${listSeparator()}${t(`trader.status.return.${r.status}`)}`}
         style={({ pressed }) => ({
           gap: 6,
           padding: theme.spacing.md,

@@ -230,7 +230,6 @@ export const store = {
     accountNumber: 'Account number',
     iban: 'IBAN',
     instapay: 'InstaPay',
-    copyHint: 'Long-press any number to copy it.',
     payInstapay: 'Pay with InstaPay',
     missing: 'Account details are not available right now. Contact customer service.',
   },

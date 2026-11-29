@@ -1,11 +1,20 @@
 /**
  * OWNER: foundation — feature agents must not edit (use mobile/CHANGE_REQUESTS.md).
  * Five tabs; the row mirrors automatically in RTL (Home sits on the right in Arabic).
+ * The Account tab carries the unread-notifications badge (shared store in core).
  * A tab screen can still tweak its own header with <Tabs.Screen options={…} /> inside its file.
  */
 
 import { Tabs } from 'expo-router';
-import { Icon, useI18n, useTheme, type IconName } from '@montra/core';
+import {
+  Icon,
+  unreadBadgeLabel,
+  useI18n,
+  useTheme,
+  useUnreadNotifications,
+  useUnreadNotificationsSync,
+  type IconName,
+} from '@montra/core';
 
 function tabIcon(outline: IconName, filled: IconName) {
   return ({ color, size, focused }: { color: string; size: number; focused: boolean }) => (
@@ -17,6 +26,9 @@ export default function TabsLayout() {
   const { t } = useI18n();
   const theme = useTheme();
   const c = theme.colors;
+  // Unread notifications (new offers…) surface on the Account tab for users without push.
+  useUnreadNotificationsSync();
+  const unread = useUnreadNotifications((s) => s.count);
 
   return (
     <Tabs
@@ -36,7 +48,15 @@ export default function TabsLayout() {
       <Tabs.Screen name="requests" options={{ title: t('nav.tabs.requests'), tabBarIcon: tabIcon('chatbubbles-outline', 'chatbubbles') }} />
       <Tabs.Screen name="store" options={{ title: t('nav.tabs.store'), tabBarIcon: tabIcon('storefront-outline', 'storefront') }} />
       <Tabs.Screen name="projects" options={{ title: t('nav.tabs.projects'), tabBarIcon: tabIcon('business-outline', 'business') }} />
-      <Tabs.Screen name="account" options={{ title: t('nav.tabs.account'), tabBarIcon: tabIcon('person-outline', 'person') }} />
+      <Tabs.Screen
+        name="account"
+        options={{
+          title: t('nav.tabs.account'),
+          tabBarIcon: tabIcon('person-outline', 'person'),
+          tabBarBadge: unreadBadgeLabel(unread),
+          tabBarBadgeStyle: { backgroundColor: c.electric, color: c.onElectric },
+        }}
+      />
     </Tabs>
   );
 }

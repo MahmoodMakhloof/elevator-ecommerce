@@ -42,6 +42,8 @@ export const common = {
   share: 'Share',
   copy: 'Copy',
   copied: 'Copied',
+  copyFailed: 'Could not copy. Try again.',
+  copyLabel: 'Copy {label}',
   pullToRefresh: 'Pull to refresh',
   errors: {
     title: 'Something went wrong',
@@ -65,6 +67,11 @@ export const common = {
     inMinutes: { one: 'in 1 minute', other: 'in {count} minutes' },
     inHours: { one: 'in 1 hour', other: 'in {count} hours' },
     inDays: { one: 'in 1 day', other: 'in {count} days' },
+  },
+  viewer: {
+    photo: 'Photo {index} of {total}',
+    close: 'Close photo viewer',
+    counter: '{index} of {total}',
   },
   a11y: {
     back: 'Back',

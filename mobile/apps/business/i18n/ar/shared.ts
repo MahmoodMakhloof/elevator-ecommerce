@@ -115,7 +115,6 @@ export const shared = {
     accountIban: 'الآيبان',
     accountInstapay: 'إنستاباي',
     accountNotes: 'ملاحظات التحويل',
-    shareAccount: 'مشاركة بيانات التحويل',
     paymentDetailsError: 'تعذّر تحميل بيانات التحويل.',
   },
 
@@ -278,7 +277,7 @@ export const shared = {
     link: 'ربط واتساب',
     codeLabel: 'رمز الربط',
     openWhatsApp: 'فتح واتساب وإرسال الرمز',
-    shareCode: 'مشاركة الرمز',
+    copyCode: 'نسخ الرمز',
     stepsTitle: 'خطوات الربط',
     step1: 'اضغط «فتح واتساب وإرسال الرمز».',
     step2: 'أرسل الرسالة كما هي دون تعديل.',

@@ -1,13 +1,13 @@
 /**
  * OWNER: agent "business-factory-shared".
  * «كيف تسدّد؟» — the platform bank / InstaPay account (GET /platform/payment-details).
- * No clipboard module ships in the app, so the account is shared with the
- * system share sheet (paste into a banking app, send to the accountant…).
+ * Account number, IBAN and InstaPay handle get copy buttons (expo-clipboard +
+ * toast) for pasting into a banking app.
  */
 
-import { Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, cabinApi, SectionHeader, Text, useApi, useI18n } from '@montra/core';
+import { Button, Card, CopyButton, cabinApi, SectionHeader, Text, useApi, useI18n } from '@montra/core';
 import { InfoRow } from './InfoRow';
 
 export function PaymentDetailsCard() {
@@ -26,9 +26,7 @@ export function PaymentDetailsCard() {
       ] as Array<[string, string]>).filter(([, v]) => !!v)
     : [];
 
-  const share = () => {
-    void Share.share({ message: rows.map(([k, v]) => `${k}: ${v}`).join('\n') }).catch(() => undefined);
-  };
+  const copyable = new Set([t('shared.finance.accountNumber'), t('shared.finance.accountIban'), t('shared.finance.accountInstapay')]);
 
   return (
     <Card style={styles.card}>
@@ -41,9 +39,13 @@ export function PaymentDetailsCard() {
       ) : account ? (
         <View>
           {rows.map(([label, value]) => (
-            <InfoRow key={label} label={label} value={value} ltr={label !== t('shared.finance.accountName') && label !== t('shared.finance.accountNotes')} />
+            <View key={label} style={styles.row}>
+              <View style={styles.flex}>
+                <InfoRow label={label} value={value} ltr={label !== t('shared.finance.accountName') && label !== t('shared.finance.accountNotes')} />
+              </View>
+              {copyable.has(label) ? <CopyButton value={value} label={label} /> : null}
+            </View>
           ))}
-          <Button label={t('shared.finance.shareAccount')} variant="outline" icon="share-outline" onPress={share} fullWidth />
         </View>
       ) : null}
       <Button
@@ -58,4 +60,6 @@ export function PaymentDetailsCard() {
 
 const styles = StyleSheet.create({
   card: { gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  flex: { flex: 1 },
 });

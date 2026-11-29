@@ -11,7 +11,7 @@ export const DEFAULT_LOCALE: Locale = 'ar';
 
 const RTL_LANGUAGES = new Set(['ar', 'fa', 'he', 'ur', 'ckb', 'ku', 'ps', 'sd', 'yi']);
 
-/** Native names for the language picker; unknown codes fall back to the code. */
+/** Native names for the language picker (shown in their own script: i18n-ignore-file); unknown codes fall back to the code. */
 const NATIVE_NAMES: Record<string, string> = {
   ar: 'العربية',
   en: 'English',

@@ -6,7 +6,7 @@
 
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Button, formatDate, Icon, Text, useI18n, useTheme, type storeApi } from '@montra/core';
+import { Badge, Button, formatDate, Icon, Text, useI18n, useTheme, type storeApi, listSeparator } from '@montra/core';
 import { useMoney } from '../lib/format';
 import { topupTone } from '../lib/status';
 
@@ -20,7 +20,7 @@ function TransactionRowBase({ tx, currency }: { tx: storeApi.WalletTransaction; 
   const reason = t(`store.wallet.reasons.${tx.reason}`);
   const amount = `${credit ? '+' : '−'} ${money(tx.amount, currency)}`;
   return (
-    <View style={[styles.row, { borderBottomColor: theme.colors.border }]} accessible accessibilityLabel={`${reason}، ${amount}`}>
+    <View style={[styles.row, { borderBottomColor: theme.colors.border }]} accessible accessibilityLabel={`${reason}${listSeparator()}${amount}`}>
       <Icon name={credit ? 'arrow-down-circle' : 'arrow-up-circle'} size={28} color={credit ? theme.colors.success : theme.colors.danger} />
       <View style={styles.flex}>
         <Text variant="label" numberOfLines={1}>

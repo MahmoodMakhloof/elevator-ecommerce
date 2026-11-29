@@ -28,6 +28,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { pickName } from '../../src/features/factory/format';
 
@@ -115,7 +116,7 @@ export default function FactoryCatalogScreen() {
             </View>
             {requiredGaps.length ? (
               <Text variant="caption" tone="danger">
-                {t('factory.catalog.requiredGap', { groups: requiredGaps.join(locale === 'ar' ? '، ' : ', ') })}
+                {t('factory.catalog.requiredGap', { groups: requiredGaps.join(listSeparator(locale)) })}
               </Text>
             ) : (
               <Text variant="caption">{ratio >= 1 ? t('factory.catalog.complete') : t('factory.catalog.incomplete')}</Text>
@@ -131,7 +132,7 @@ export default function FactoryCatalogScreen() {
                   key={g.groupId}
                   title={name}
                   subtitle={g.isRequired ? t('factory.catalog.required') : undefined}
-                  accessibilityLabel={`${t('factory.catalog.openGroupA11y', { name })}، ${t('factory.catalog.groupProgress', { priced: g.pricedCount, total: g.totalCount })}`}
+                  accessibilityLabel={`${t('factory.catalog.openGroupA11y', { name })}${listSeparator()}${t('factory.catalog.groupProgress', { priced: g.pricedCount, total: g.totalCount })}`}
                   trailing={
                     <Badge
                       label={t('factory.catalog.groupProgress', { priced: g.pricedCount, total: g.totalCount })}

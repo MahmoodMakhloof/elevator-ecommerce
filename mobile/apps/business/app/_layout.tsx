@@ -17,6 +17,7 @@ import {
   usePushRegistration,
   useSession,
   useTheme,
+  useUnreadNotificationsSync,
 } from '@montra/core';
 import { catalogs } from '../i18n';
 import { resolveNotification } from '../src/lib/notificationRoutes';
@@ -48,6 +49,8 @@ function AppShell() {
 
   useNotificationRouting(resolveNotification);
   usePushRegistration();
+  // Unread count for the More tab badge and row (both modes).
+  useUnreadNotificationsSync();
 
   return (
     <>

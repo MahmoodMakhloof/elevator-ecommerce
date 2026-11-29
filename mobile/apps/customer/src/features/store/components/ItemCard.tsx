@@ -8,7 +8,7 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, Card, Text, useI18n, type storeApi } from '@montra/core';
+import { Badge, Card, Text, useI18n, type storeApi, listSeparator } from '@montra/core';
 import { productImage, productName, useMoney } from '../lib/format';
 import { ProductImage } from './ProductImage';
 
@@ -26,7 +26,7 @@ function ItemCardBase({ item }: { item: storeApi.StoreItem }) {
       padded={false}
       style={styles.card}
       onPress={() => router.push({ pathname: '/shop/item/[id]', params: { id: item.id } })}
-      accessibilityLabel={`${name}، ${priceLabel}`}
+      accessibilityLabel={`${name}${listSeparator()}${priceLabel}`}
     >
       <View style={styles.imageWrap}>
         <ProductImage uri={productImage(item.images)} />

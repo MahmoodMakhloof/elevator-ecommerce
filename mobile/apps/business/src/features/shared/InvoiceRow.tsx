@@ -5,7 +5,7 @@
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, formatDate, Icon, Text, useI18n, useTheme, type BadgeTone, type cabinApi } from '@montra/core';
+import { Badge, formatDate, Icon, Text, useI18n, useTheme, type BadgeTone, type cabinApi, listSeparator } from '@montra/core';
 import { usePlatformMoney } from './money';
 
 export const INVOICE_TONES: Record<cabinApi.DuesInvoiceStatus, BadgeTone> = {
@@ -40,7 +40,7 @@ export function InvoiceRow({ id, number, amount, status, dueDate }: InvoiceRowPr
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}، ${money(amount)}، ${statusLabel}`}
+      accessibilityLabel={`${title}${listSeparator()}${money(amount)}${listSeparator()}${statusLabel}`}
       onPress={() => router.push({ pathname: '/account/invoices/[id]', params: { id } })}
       style={({ pressed }: { pressed: boolean }) => [styles.row, pressed ? { opacity: 0.7 } : null]}
     >

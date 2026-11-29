@@ -11,6 +11,7 @@ import {
   useI18n,
   useTheme,
   type TraderMarketRequest,
+  listSeparator,
 } from '@montra/core';
 import { Section } from '../shared/Section';
 import { sanitizeDecimalInput, sanitizeWholeInput } from '../shared/format';
@@ -125,7 +126,7 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
         onPress={() => setShowMore((s) => !s)}
         accessibilityRole="button"
         accessibilityState={{ expanded: showMore }}
-        accessibilityLabel={`${t('trader.offer.origin')}، ${t('trader.offer.warranty')}، ${t('trader.offer.delivery')}، ${t('trader.offer.note')}`}
+        accessibilityLabel={`${t('trader.offer.origin')}${listSeparator()}${t('trader.offer.warranty')}${listSeparator()}${t('trader.offer.delivery')}${listSeparator()}${t('trader.offer.note')}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: 48 }}
       >
         <Icon name={showMore ? 'chevron-up' : 'chevron-down'} size={18} color={theme.colors.electric} />

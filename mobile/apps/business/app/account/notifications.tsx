@@ -25,6 +25,8 @@ import {
   useI18n,
   usePolling,
   useTheme,
+  joinList,
+  useUnreadNotifications,
   type AppNotification,
 } from '@montra/core';
 import { useBusinessMode } from '../../src/lib/mode';
@@ -50,7 +52,10 @@ export default function AccountNotificationsScreen() {
     if (!n.read) {
       setData((prev) => prev?.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
       // Best effort: a failed mark-read only means the dot comes back on the next refresh.
-      notificationsApi.markRead(n.id).catch(() => undefined);
+      notificationsApi
+        .markRead(n.id)
+        .then((r) => useUnreadNotifications.getState().decrement(r.count))
+        .catch(() => undefined);
     }
     const target = notificationTarget(n.link, mode);
     if (target) router.push(target);
@@ -60,6 +65,7 @@ export default function AccountNotificationsScreen() {
     setMarkingAll(true);
     try {
       await notificationsApi.markAllRead();
+      useUnreadNotifications.getState().setCount(0);
       setData((prev) => (filter === 'unread' ? [] : prev?.map((x) => ({ ...x, read: true }))));
       toast.success(t('shared.notifications.markedAll'));
     } catch {
@@ -127,7 +133,7 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${item.read ? '' : `${t('shared.notifications.unreadA11y')}، `}${t('shared.notifications.openA11y', { title: item.title })}`}
+      accessibilityLabel={joinList([item.read ? null : t('shared.notifications.unreadA11y'), t('shared.notifications.openA11y', { title: item.title })])}
       style={({ pressed }: { pressed: boolean }) => [
         styles.row,
         { paddingHorizontal: spacing.lg, backgroundColor: item.read ? colors.background : colors.accent },

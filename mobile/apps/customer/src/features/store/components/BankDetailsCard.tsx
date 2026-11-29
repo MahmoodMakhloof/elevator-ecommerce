@@ -1,12 +1,12 @@
 /**
  * OWNER: agent "customer-store".
- * Platform bank / InstaPay details to transfer to. Values are selectable so a
- * long-press copies them (no clipboard dependency in the app); the InstaPay
- * link, when the admin set a valid one, opens the bank app directly.
+ * Platform bank / InstaPay details to transfer to. Account number, IBAN,
+ * InstaPay handle and the transfer reference get copy buttons (expo-clipboard
+ * + toast); the InstaPay link, when the admin set a valid one, opens the bank app directly.
  */
 
 import { Linking, StyleSheet, View } from 'react-native';
-import { Button, Card, Text, useI18n, type storeApi } from '@montra/core';
+import { Button, Card, CopyButton, Text, useI18n, type storeApi } from '@montra/core';
 
 export function BankDetailsCard({ account, amountLabel, reference }: { account: storeApi.CompanyAccount; amountLabel?: string; reference?: string }) {
   const { t } = useI18n();
@@ -35,9 +35,10 @@ export function BankDetailsCard({ account, amountLabel, reference }: { account: 
           <Text variant="label" style={styles.label}>
             {t('store.bank.reference')}
           </Text>
-          <Text variant="bodyStrong" selectable style={styles.ltr}>
+          <Text variant="bodyStrong" selectable style={[styles.value, styles.ltr]}>
             {reference}
           </Text>
+          <CopyButton value={reference} label={t('store.bank.reference')} />
         </View>
       ) : null}
       {rows
@@ -50,10 +51,10 @@ export function BankDetailsCard({ account, amountLabel, reference }: { account: 
             <Text variant="body" selectable style={[styles.value, ltr && styles.ltr]}>
               {value}
             </Text>
+            {ltr && value ? <CopyButton value={value} label={label} /> : null}
           </View>
         ))}
       {account.notes ? <Text variant="caption">{account.notes}</Text> : null}
-      <Text variant="small">{t('store.bank.copyHint')}</Text>
       {account.instapayLink ? (
         <Button label={t('store.bank.payInstapay')} variant="electric" icon="flash-outline" onPress={() => void Linking.openURL(account.instapayLink ?? '')} fullWidth />
       ) : null}

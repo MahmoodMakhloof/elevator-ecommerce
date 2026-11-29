@@ -9,9 +9,10 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Linking, Share, StyleSheet, Switch, View } from 'react-native';
+import { Linking, StyleSheet, Switch, View } from 'react-native';
 import { Stack } from 'expo-router';
 import {
+  copyToClipboard,
   apiErrorMessage,
   Button,
   Card,
@@ -191,10 +192,10 @@ export default function WhatsAppLinkScreen() {
               </Text>
               <Button label={t('shared.whatsapp.openWhatsApp')} variant="whatsapp" icon="logo-whatsapp" onPress={() => void openWhatsApp(code.waLink)} fullWidth />
               <Button
-                label={t('shared.whatsapp.shareCode')}
+                label={t('shared.whatsapp.copyCode')}
                 variant="outline"
-                icon="share-outline"
-                onPress={() => void Share.share({ message: code.code }).catch(() => undefined)}
+                icon="copy-outline"
+                onPress={() => void copyToClipboard(code.code)}
                 fullWidth
               />
               <SectionHeader title={t('shared.whatsapp.stepsTitle')} />

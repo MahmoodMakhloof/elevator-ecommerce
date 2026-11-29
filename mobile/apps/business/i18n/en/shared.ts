@@ -110,7 +110,6 @@ export const shared = {
     accountIban: 'IBAN',
     accountInstapay: 'InstaPay',
     accountNotes: 'Transfer notes',
-    shareAccount: 'Share transfer details',
     paymentDetailsError: 'Could not load the transfer details.',
   },
 
@@ -273,7 +272,7 @@ export const shared = {
     link: 'Link WhatsApp',
     codeLabel: 'Link code',
     openWhatsApp: 'Open WhatsApp and send the code',
-    shareCode: 'Share code',
+    copyCode: 'Copy code',
     stepsTitle: 'How to link',
     step1: 'Tap “Open WhatsApp and send the code”.',
     step2: 'Send the message as it is, without editing it.',

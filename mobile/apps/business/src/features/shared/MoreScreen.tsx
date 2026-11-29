@@ -1,16 +1,18 @@
 /**
  * OWNER: agent "business-factory-shared" — More tab body shared by both modes:
- * profile header, notifications (unread count), support, WhatsApp link status,
- * statement, settings, trader portal, sign out.
+ * profile header, mode-specific shortcuts (trader: projects, returns, item
+ * requests, market settings — screens without a tab; factory: price book),
+ * notifications (unread count), support, WhatsApp link status, statement,
+ * settings, trader portal, sign out.
  *
- * The unread count and WhatsApp status are small calls refreshed whenever the
+ * The unread count (shared core store, also updated by the inbox) and WhatsApp status are small calls refreshed whenever the
  * tab regains focus (coming back from the inbox or the link screen), never on
  * a timer — the tab bar is always mounted and a poll here would run all day.
  */
 
-import { useCallback } from 'react';
+import { Fragment, useCallback } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import {
   assetUrl,
   Avatar,
@@ -20,15 +22,37 @@ import {
   config,
   Divider,
   ListItem,
-  notificationsApi,
   Screen,
   Text,
+  unreadBadgeLabel,
   useApi,
   useI18n,
   useSession,
+  useUnreadNotifications,
+  type BusinessMode,
+  type IconName,
 } from '@montra/core';
 import { useBusinessMode } from '../../lib/mode';
 import { confirmSignOut } from './signOut';
+
+interface Shortcut {
+  href: string;
+  icon: IconName;
+  /** i18n key of the destination screen's title. */
+  label: string;
+}
+
+/** Screens of each mode that have no tab of their own (the portal lists them in its sidebar). */
+const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
+  trader: [
+    { href: '/trader/projects', icon: 'business-outline', label: 'trader.screens.projects' },
+    { href: '/trader/returns', icon: 'return-down-back-outline', label: 'trader.screens.returns' },
+    { href: '/trader/item-requests', icon: 'add-circle-outline', label: 'trader.screens.itemRequests' },
+    { href: '/trader/market-settings', icon: 'options-outline', label: 'trader.screens.marketSettings' },
+  ],
+  factory: [{ href: '/factory/catalog/pricing', icon: 'resize-outline', label: 'factory.screens.pricing' }],
+  unsupported: [],
+};
 
 export default function MoreScreen() {
   const { t } = useI18n();
@@ -36,10 +60,11 @@ export default function MoreScreen() {
   const profile = useSession((s) => s.traderProfile);
   const mode = useBusinessMode();
 
-  const unread = useApi(() => notificationsApi.unreadCount(), []);
+  const unreadCount = useUnreadNotifications((s) => s.count);
   const whatsapp = useApi((signal) => cabinApi.getWhatsAppStatus(signal), []);
-  const refreshUnread = unread.refresh;
+  const refreshUnread = useCallback(() => useUnreadNotifications.getState().refresh(true), []);
   const refreshWhatsApp = whatsapp.refresh;
+  const shortcuts = mode ? MODE_SHORTCUTS[mode] : [];
 
   useFocusEffect(
     useCallback(() => {
@@ -48,13 +73,12 @@ export default function MoreScreen() {
     }, [refreshUnread, refreshWhatsApp]),
   );
 
-  const unreadCount = unread.data?.count ?? 0;
   const linked = whatsapp.data?.linked;
 
   return (
     <Screen
       scroll
-      refreshing={unread.refreshing || whatsapp.refreshing}
+      refreshing={whatsapp.refreshing}
       onRefresh={() => {
         void refreshUnread();
         void refreshWhatsApp();
@@ -80,12 +104,23 @@ export default function MoreScreen() {
         </View>
       </Card>
 
+      {shortcuts.length ? (
+        <Card padded={false}>
+          {shortcuts.map((sc, i) => (
+            <Fragment key={sc.href}>
+              {i > 0 ? <Divider inset={48} /> : null}
+              <ListItem leading={sc.icon} title={t(sc.label)} chevron onPress={() => router.push(sc.href as Href)} />
+            </Fragment>
+          ))}
+        </Card>
+      ) : null}
+
       <Card padded={false}>
         <ListItem
           leading="notifications-outline"
           title={t('shared.more.notifications')}
           subtitle={unreadCount > 0 ? t('shared.more.unread', { count: unreadCount }) : undefined}
-          trailing={unreadCount > 0 ? <Badge label={String(unreadCount > 99 ? '99+' : unreadCount)} tone="danger" /> : undefined}
+          trailing={unreadCount > 0 ? <Badge label={unreadBadgeLabel(unreadCount) ?? ''} tone="danger" /> : undefined}
           chevron
           onPress={() => router.push('/account/notifications')}
         />

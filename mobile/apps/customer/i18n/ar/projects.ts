@@ -363,7 +363,6 @@ export const projects = {
     iban: 'رقم IBAN',
     instapay: 'إنستاباي',
     payInstapay: 'ادفع عبر إنستاباي',
-    shareDetails: 'مشاركة البيانات',
     detailsMissing: 'بيانات الدفع غير متاحة الآن. تواصل مع مونترا.',
     receiptPhoto: 'صورة الإيصال',
     addReceipt: 'أضف صورة إيصال التحويل',
@@ -377,6 +376,7 @@ export const projects = {
     receiptRejected: 'رُفض الإيصال السابق: {reason}',
   },
   cabin: {
+    legacyGroups: { wall: 'خامة الجدران', ceiling: 'السقف', floor: 'الأرضية', doorStyle: 'نمط الباب' },
     tabOrders: 'الطلبات',
     tabDesigns: 'تصميماتي',
     noOrders: 'لا توجد طلبات كبائن بعد',
@@ -418,6 +418,11 @@ export const projects = {
     close: 'إغلاق الاستوديو',
     saved: 'تم حفظ التصميم',
     cannotOpen: 'تعذّر فتح الرابط.',
+    sessionRejected: 'لم يقبل الاستوديو جلستك الآن. يمكنك متابعة التصميم، ولحفظه أو طلبه سجّل الخروج ثم ادخل مجدداً.',
+    downloadFailed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
+    downloadTooLarge: 'الملف أكبر من أن يُحفظ من التطبيق. صدّره من موقع مونترا.',
+    shareUnavailable: 'المشاركة غير متاحة على هذا الجهاز.',
+    printFailed: 'تعذّرت الطباعة. حاول مرة أخرى.',
   },
   services: {
     new: 'طلب جديد',

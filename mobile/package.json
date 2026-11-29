@@ -8,7 +8,12 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "node scripts/check.js",
+    "check": "node scripts/check.js && node scripts/check-routes.js && node scripts/check-i18n.js && node scripts/check-imports.js && node scripts/check-rtl.js",
+    "check:syntax": "node scripts/check.js",
+    "check:routes": "node scripts/check-routes.js",
+    "check:i18n": "node scripts/check-i18n.js",
+    "check:imports": "node scripts/check-imports.js",
+    "check:rtl": "node scripts/check-rtl.js",
     "typecheck-lite": "bash scripts/typecheck-lite.sh all",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "customer": "npm --workspace @montra/customer run start",

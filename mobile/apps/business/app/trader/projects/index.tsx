@@ -11,10 +11,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Text, traderApi, useI18n, useTheme } from '@montra/core';
+import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Text, traderApi, useI18n, useTheme, usePagedList } from '@montra/core';
 import { ProjectRow } from '../../../src/features/trader/projects/ProjectRow';
 import { PROJECT_FILTERS, filterOf, type ProjectFilter } from '../../../src/features/trader/projects/projectLogic';
-import { usePagedList } from '../../../src/features/trader/shared/usePagedList';
 
 export default function TraderProjectsScreen() {
   const { t } = useI18n();

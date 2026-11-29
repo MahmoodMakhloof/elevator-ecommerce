@@ -90,14 +90,15 @@ needs a change to accept it, write a change request.
 Customer (`apps/customer/app`): guests can browse everything.
 
 ```
-(tabs)/index | requests | store | projects | account      tabs (root Stack hides header for the group)
-(auth)/sign-in                                            modal; params: returnTo
+(tabs)/index | requests | store | projects | account      tabs (root Stack hides header for the group); Account carries the unread badge
+(auth)/sign-in                                            modal; params: returnTo, from (set by requireAuth)
 request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=
 notifications   settings/{verification,language,country,profile}
-shop/{search,brands,cart,checkout,wallet,loyalty}  shop/category/[id]  shop/item/[id]  shop/brand/[id]
-shop/orders/{index,[id]}  shop/returns/{index,new}
-project/new  project/[id]/{index,offers}  project/quotes/{index,new,[id]}  project/studio
-project/cabin-orders/{index,[id]}  project/services/{index,new}  project/assistant
+shop/{search,brands,cart,checkout,quote,wallet,loyalty}  shop/category/[id]  shop/item/[id] (id or slug)  shop/brand/[id]
+shop/orders/{index,[id]}  shop/returns/{index,new,[id]}
+project/new  project/list  project/[id]/{index,offers}  project/quotes/{index,new,[id]}  project/studio
+project/cabin-orders/{index,[id]}  project/services/{index,new,[id]}  project/maintenance/[id]  project/assistant
++native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>
 ```
 
 Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/market`,
@@ -105,34 +106,46 @@ CABIN_MANUFACTURER → `/(factory)/cabin-orders`, anything else → `/unsupporte
 
 ```
 (auth)/sign-in   unsupported
-(trader)/market | orders | products | finance | more
+(trader)/market | orders | products | finance | more     More carries the unread badge in both modes
 (factory)/cabin-orders | catalog | finance | more
-trader/request/[id]  trader/market-settings  trader/orders/[id]  trader/sub-orders/[id]
+trader/request/[id]  trader/market-settings  trader/orders/[id]  trader/sub-orders/[id] (→ orders/[id])
 trader/products/{new,[id]}  trader/item-requests/{index,new}  trader/projects/{index,[id]}  trader/returns/{index,[id]}
-factory/cabin-orders/[id]  factory/catalog/[id]
-account/{notifications,support,settings,settlements}
+factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
+account/{notifications,settings,settlements,whatsapp,link-phone}  account/support/{index,new,[id]}  account/invoices/[id]
 ```
 
 `/finance` and `/more` exist in both groups: always link to them group-qualified (`/(trader)/finance`).
 Add new screens only inside folders you own. Navigate with `router.push({ pathname: '/request/[id]', params: { id } })`
-(typed routes are off). Set a stack screen's title from inside it: `<Stack.Screen options={{ title: t('…') }} />`;
-a tab screen can adjust its header with `<Tabs.Screen options={…} />` in its own file.
+(typed routes are off; `node scripts/check-routes.js` verifies every literal target). Set a stack screen's title from inside it:
+`<Stack.Screen options={{ title: t('…') }} />`; a tab screen can adjust its header with `<Tabs.Screen options={…} />` in its own file.
 
-Push taps are routed by `apps/*/src/lib/notificationRoutes.ts` from the backend's `data.screen`:
-customer `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>`, `verification` →
-`/settings/verification`; business `trader-request` → `/trader/request/[id]`. Keep those params working.
+Push taps are routed by `apps/*/src/lib/notificationRoutes.ts` from the backend's `data.screen`
+(contract: `backend/src/notifications/notification-push-route.ts`; `id` is the id the route needs, a push carrying
+`notificationId` is marked read on tap). No screen or an unknown one opens the notifications inbox.
+
+| App | `data.screen` → route |
+| --- | --- |
+| customer | `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>` (`requestId`), `verification` → `/settings/verification`, `store-order` → `/shop/orders/[id]`, `store-return` → `/shop/returns/[id]`, `wallet` → `/shop/wallet`, `project` → `/project/[id]`, `project-quote` → `/project/[id]/offers`, `quote-request` → `/project/quotes/[id]`, `service-request` → `/project/services/[id]`, `maintenance` → `/project/maintenance/[id]`, `cabin-order` → `/project/cabin-orders/[id]`, `support-ticket` → `/notifications` |
+| business (trader) | `trader-request` → `/trader/request/[id]`, `trader-order` → `/trader/orders/[id]` (sub-order id), `trader-return` → `/trader/returns/[id]`, `trader-project-order` → `/trader/projects/[id]` (`projectId`; list when only `projectOrderId`) |
+| business (factory) | `cabin-offer` / `cabin-order` → `/factory/cabin-orders/[id]` |
+| business (both) | `support-ticket` → `/account/support/[id]`; a push for the other mode → `/account/notifications` |
 
 ## 3. Using `@montra/core`
 
 Import only from `'@montra/core'` (never deep paths). Highlights:
 
-- **API**: `marketApi.createRequest(...)`, `marketApi.traderInbox({ tab: 'new' })`, `geoApi.countries(true)`… Each module
+- **Config**: `config.apiUrl`, `config.webUrl`, `config.traderWebUrl`, `config.supportWhatsapp` (E.164 digits or null).
+- **API**: `marketApi.createRequest(...)`, `marketApi.traderInbox({ tab: 'new' })`, `marketApi.categories()` (cached), `geoApi.countries(true)`… Each module
   exports typed functions and its types. Add new endpoints only to the API file you own, using `http.get/post/put/patch/delete`
   and `upload` from `./http`, with types mirroring the backend (read the controller + DTO in `backend/src`).
   Errors are `ApiError` (`status`, `message`, `isNetworkError`, `isTimeout`); a 401 on an authenticated call signs the user out.
 - **Data loading**: `const { data, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => api.x(id, …), [id])`.
   Render `<Loading/>` while `loading`, `<ErrorState error={error} onRetry={reload}/>` on error, `<EmptyState …/>` when empty,
   and pass `refreshing`/`refresh` to `Screen`/`FlatList` pull-to-refresh. `usePolling(refresh, 15000, isOpen)` for live lists.
+  Infinite scroll: `usePagedList((page, signal) => api.list({ page, limit }), deps, { enabled })` (`loadMore`, `moreError`,
+  `silentRefresh` for polling). Lists counted/searched as a whole (trader orders, listings, returns):
+  `useProgressiveList((q, signal) => api.listPage(q, signal), deps)` — page 1 paints first, the rest loads in the background.
+  Unread inbox count: `useUnreadNotifications((s) => s.count)` (kept in sync by the layouts; call `setCount`/`decrement` after marking read).
 - **Session**: `useSession((s) => s.user)`, `s.status`, `s.signOut()`, `s.refreshMe()`; role helpers `isTrader(user)`, `businessModeFor(user)`.
   Customer app: gate actions with `const requireAuth = useRequireAuth(); if (!requireAuth()) return;` (`src/lib/auth.ts`).
 - **i18n**: `const { t, locale, dir, isRTL, setLocale, locales } = useI18n()`; `t('market.offers.title', { count })`.
@@ -140,11 +153,13 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
   Outside components use `getT()`. Shared words live in `common.*` (see `packages/core/src/i18n/common/ar.ts`).
 - **Formatting**: `formatMoney(amount, currency, currencyDecimals, locale)` or `<Price amount currency decimals/>`
   (KWD/BHD/OMR/JOD/LYD/TND 3 decimals, IQD 0, Latin digits); `placeLabel(place, locale)`, `localizedName(row, locale)`,
-  `relativeTime(date, t)`, `formatDate`, `flag('EG')`, `normalizeDigits(input)` on every numeric input.
+  `relativeTime(date, t)`, `formatDate`, `flag('EG')`, `normalizeDigits(input)` on every numeric input,
+  `joinList([city, region])` / `listSeparator()` instead of a hard-coded «، ».
 - **Media**: `takePhoto()`, `pickImages(max)`, `uploadCompressedImage(picked)`, `uploadDocumentImage(picked)`,
   `useVoiceRecorder()` + `uploadVoice(uri)`, `<VoiceNotePlayer uri/>`, `<ImageGrid images onAdd onRemove/>`.
 - **UI kit**: `Screen, Text, Button, Input, Card, Badge, Chip, ListItem, SectionHeader, Divider, EmptyState, ComingSoon,
-  ErrorState, Loading, Stars, Avatar, ImageGrid, Price, SegmentedTabs, Modal (bottom sheet), CountryPicker, Icon, toast`.
+  ErrorState, Loading, Stars, Avatar, ImageGrid, ImageViewer, Price, SegmentedTabs, Modal (bottom sheet), CountryPicker, Icon, toast,
+  CopyButton / copyToClipboard(value)` (expo-clipboard + toast).
   Theme via `useTheme()` (`colors`, `spacing`, `radius`, `fontSize`) — do not hard-code colors.
 - **Sign-in**: `<PhoneOtpForm onSignedIn askName/>` (already wired in both apps).
 
@@ -165,7 +180,12 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
 From `mobile/`:
 
 ```bash
+npm run check                                 # all of the below except typecheck-lite
 node scripts/check.js                         # syntax check of every .ts/.tsx — must print "OK"
+node scripts/check-routes.js                  # every literal router/href/pathname target has a route file
+node scripts/check-i18n.js                    # used keys exist in ar + en, ar/en parity, no hard-coded UI text
+node scripts/check-imports.js                 # @montra/core exports, package.json deps, expo-* pinned ~58.0.0
+node scripts/check-rtl.js                     # no left/right styles, row-reverse or scaleX mirroring
 bash scripts/typecheck-lite.sh customer       # or: business | core | all
 SHOW_NOISE=1 bash scripts/typecheck-lite.sh customer   # also list the filtered diagnostics
 ```

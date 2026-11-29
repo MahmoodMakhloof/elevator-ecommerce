@@ -16,6 +16,8 @@ export interface UseApiResult<T> {
   error: unknown;
   /** First load (no data yet). Show <Loading/>. */
   loading: boolean;
+  /** A request is in flight (also while previous data stays on screen, e.g. after deps changed). */
+  fetching: boolean;
   /** Pull-to-refresh in progress (data stays visible). */
   refreshing: boolean;
   /** Re-runs and shows the full loading state if there is no data. */
@@ -79,5 +81,5 @@ export function useApi<T>(
     );
   }, []);
 
-  return { data, error, loading: loading && data === undefined, refreshing, reload, refresh, setData };
+  return { data, error, loading: loading && data === undefined, fetching: loading || refreshing, refreshing, reload, refresh, setData };
 }

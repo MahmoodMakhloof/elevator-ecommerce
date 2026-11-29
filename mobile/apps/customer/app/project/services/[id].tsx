@@ -28,6 +28,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
@@ -173,7 +174,7 @@ export default function ServiceRequestScreen() {
           {r.preferredDate ? (
             <InfoRow label={t('projects.services.form.day')} value={`${formatDate(r.preferredDate, locale)}${r.preferredSlot ? ` · ${t(`projects.services.slot.${r.preferredSlot}`)}` : ''}`} />
           ) : null}
-          <Text variant="caption">{[r.street, r.landmark, r.city, r.governorate].filter(Boolean).join('، ')}</Text>
+          <Text variant="caption">{[r.street, r.landmark, r.city, r.governorate].filter(Boolean).join(listSeparator())}</Text>
           {r.problemDescription ? <Text variant="body">{r.problemDescription}</Text> : null}
           {r.cancelReason ? <Text variant="caption" tone="danger">{r.cancelReason}</Text> : null}
         </View>

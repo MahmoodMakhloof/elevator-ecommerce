@@ -6,7 +6,7 @@
  */
 
 import { StyleSheet, View } from 'react-native';
-import { formatDate, Text, useI18n, type cabinApi } from '@montra/core';
+import { formatDate, Text, useI18n, type cabinApi, listSeparator } from '@montra/core';
 import { usePlatformMoney } from './money';
 
 const FACTORY_WORDED = new Set<cabinApi.StatementEntryType>(['HELD_MONEY_CREDITED', 'DUES_TAKEN_FROM_HELD']);
@@ -30,7 +30,7 @@ export function StatementEntryRow({ entry, isFactory }: { entry: cabinApi.Statem
   const after = t('shared.statement.balanceAfter', { balance: balanceLabel(entry.balanceAfter, money, t) });
 
   return (
-    <View style={styles.row} accessible accessibilityLabel={[title, amount, detail, formatDate(entry.date, locale), after].filter(Boolean).join('، ')}>
+    <View style={styles.row} accessible accessibilityLabel={[title, amount, detail, formatDate(entry.date, locale), after].filter(Boolean).join(listSeparator())}>
       <View style={styles.body}>
         <Text variant="bodyStrong">{title}</Text>
         {detail ? <Text variant="caption">{detail}</Text> : null}

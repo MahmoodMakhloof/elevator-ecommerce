@@ -1,5 +1,5 @@
 /**
- * OWNER: agent "customer-market" — Account tab: profile, verification, language, country, notifications, support/WhatsApp, sign out (guest: sign-in + language).
+ * OWNER: agent "customer-market" — Account tab: profile, verification, store + project shortcuts, language, country, notifications, support/WhatsApp, sign out (guest: sign-in + language).
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
@@ -18,10 +18,11 @@ import {
   isCustomer,
   localizedName,
   nativeName,
-  notificationsApi,
+  unreadBadgeLabel,
   useCountries,
   useI18n,
   useSession,
+  useUnreadNotifications,
   type IconName,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
@@ -60,7 +61,7 @@ export default function TabsAccountScreen() {
   const user = useSession((st) => st.user);
   const signOut = useSession((st) => st.signOut);
   const countries = useCountries(false);
-  const [unread, setUnread] = useState(0);
+  const unread = useUnreadNotifications((st) => st.count);
   const [countryCode, setCountryCode] = useState<string | null>(null);
 
   // Refresh cheap things whenever the tab is shown (after reading notifications, changing country…).
@@ -68,10 +69,7 @@ export default function TabsAccountScreen() {
     useCallback(() => {
       void getLastCountry().then(setCountryCode);
       if (useSession.getState().status === 'signedIn') {
-        notificationsApi
-          .unreadCount()
-          .then((r) => setUnread(r.count))
-          .catch(() => undefined);
+        void useUnreadNotifications.getState().refresh();
         void useSession.getState().refreshMe().catch(() => undefined);
       }
     }, []),
@@ -117,6 +115,22 @@ export default function TabsAccountScreen() {
     );
   }
 
+  // Shortcuts that duplicate the Store and Projects tabs on purpose: the account
+  // tab is where people look for "my orders" and "my wallet".
+  const purchases: Row[] = [
+    { key: 'orders', icon: 'receipt-outline', title: t('store.links.orders'), onPress: () => router.push('/shop/orders') },
+    { key: 'returns', icon: 'return-down-back-outline', title: t('store.links.returns'), onPress: () => router.push('/shop/returns') },
+    { key: 'wallet', icon: 'wallet-outline', title: t('store.links.wallet'), onPress: () => router.push('/shop/wallet') },
+    { key: 'loyalty', icon: 'ribbon-outline', title: t('store.links.loyalty'), onPress: () => router.push('/shop/loyalty') },
+  ];
+
+  const projects: Row[] = [
+    { key: 'projects', icon: 'business-outline', title: t('projects.hub.projects'), onPress: () => router.push('/project/list') },
+    { key: 'quotes', icon: 'document-text-outline', title: t('projects.hub.quotes'), onPress: () => router.push('/project/quotes') },
+    { key: 'cabin-orders', icon: 'cube-outline', title: t('projects.hub.cabinOrders'), onPress: () => router.push('/project/cabin-orders') },
+    { key: 'services', icon: 'construct-outline', title: t('projects.hub.services'), onPress: () => router.push('/project/services') },
+  ];
+
   const activity: Row[] = [
     { key: 'requests', icon: 'chatbubbles-outline', title: t('account.menu.myRequests'), onPress: () => router.push('/requests') },
     {
@@ -124,7 +138,7 @@ export default function TabsAccountScreen() {
       icon: 'notifications-outline',
       title: t('account.menu.notifications'),
       subtitle: unread > 0 ? t('account.unread', { count: unread }) : undefined,
-      trailing: unread > 0 ? <Badge label={unread > 99 ? '99+' : String(unread)} tone="electric" /> : undefined,
+      trailing: unread > 0 ? <Badge label={unreadBadgeLabel(unread) ?? ''} tone="electric" /> : undefined,
       onPress: () => router.push('/notifications'),
     },
     // Verification applies to customer accounts only (the backend refuses other roles).
@@ -145,6 +159,8 @@ export default function TabsAccountScreen() {
     <Screen scroll>
       <ProfileHeader user={user} />
       <Section title={t('account.sections.activity')} rows={activity} />
+      <Section title={t('account.sections.purchases')} rows={purchases} />
+      <Section title={t('account.sections.projects')} rows={projects} />
       <Section title={t('account.sections.settings')} rows={settings} />
       <Section title={t('account.sections.more')} rows={more} />
       <Card padded={false}>

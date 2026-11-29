@@ -7,7 +7,7 @@
  */
 
 import { StyleSheet, View } from 'react-native';
-import { Card, SectionHeader, Text, useI18n, type cabinApi } from '@montra/core';
+import { Card, SectionHeader, Text, useI18n, type cabinApi, listSeparator } from '@montra/core';
 import { InfoRow } from '../shared/InfoRow';
 import { enumText, mm, optionText, wallText } from './format';
 
@@ -17,7 +17,7 @@ export function BuildSpec({ layout }: { layout: cabinApi.CabinFactoryLayout | nu
   const main = t('factory.spec.mainFinish');
   const steel = t('factory.spec.steel');
   const none = t('factory.spec.none');
-  const sep = locale === 'ar' ? '، ' : ', ';
+  const sep = listSeparator(locale);
 
   if (!layout) {
     return (

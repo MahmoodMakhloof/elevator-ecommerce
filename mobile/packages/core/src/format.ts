@@ -6,6 +6,7 @@
 
 import type { Locale } from './i18n/locales';
 import type { TFunction } from './i18n/translate';
+import { listSeparator } from './i18n/list';
 
 /** Minor units where they differ from 2 (used when the API gives no currencyDecimals). */
 const CURRENCY_DECIMALS: Record<string, number> = {
@@ -18,7 +19,7 @@ const CURRENCY_DECIMALS: Record<string, number> = {
   IQD: 0,
 };
 
-/** Short Arabic currency names as shoppers write them. */
+/** Short Arabic currency names as shoppers write them (data, not UI copy: i18n-ignore-file). */
 const CURRENCY_AR: Record<string, string> = {
   EGP: 'ج.م',
   SAR: 'ر.س',
@@ -132,7 +133,7 @@ export function placeLabel(place: PlaceLike | null | undefined, locale: Locale):
     (p): p is string => !!p,
   );
   const unique = parts.filter((v, i) => parts.indexOf(v) === i);
-  return unique.join(locale === 'ar' ? '، ' : ', ');
+  return unique.join(listSeparator(locale));
 }
 
 /** ISO2 → flag emoji ("EG" → 🇪🇬). Empty for invalid codes. */

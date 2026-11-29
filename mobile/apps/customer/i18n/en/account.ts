@@ -13,6 +13,8 @@ export const account = {
   verifiedBadge: 'Verified',
   sections: {
     activity: 'My activity',
+    purchases: 'My purchases',
+    projects: 'My projects and services',
     settings: 'Settings',
     more: 'More',
   },

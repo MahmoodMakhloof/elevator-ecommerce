@@ -15,15 +15,9 @@ export async function openWebPage(path: string): Promise<void> {
   }
 }
 
-/**
- * Support WhatsApp number (E.164 digits), if the build config provides one.
- * Core's config has no such field yet (see CHANGE_REQUESTS.md); until it does
- * the help entry is simply not shown.
- */
+/** Support WhatsApp number (E.164 digits) from EXPO_PUBLIC_SUPPORT_WHATSAPP, or null: the help entry is then hidden. */
 export function supportWhatsapp(): string | null {
-  const raw = (config as { supportWhatsapp?: string | null }).supportWhatsapp;
-  const digits = typeof raw === 'string' ? raw.replace(/[^0-9]/g, '') : '';
-  return digits.length >= 8 ? digits : null;
+  return config.supportWhatsapp;
 }
 
 export function openSupport(): void {

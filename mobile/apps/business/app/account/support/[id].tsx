@@ -28,6 +28,7 @@ import {
   useI18n,
   usePolling,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { TicketStatusBadge } from '../../../src/features/shared/TicketStatusBadge';
 
@@ -187,7 +188,7 @@ function Bubble({ mine, author, body, date, children }: { mine: boolean; author:
         },
       ]}
       accessible
-      accessibilityLabel={`${author}: ${body}، ${date}`}
+      accessibilityLabel={`${author}: ${body}${listSeparator()}${date}`}
     >
       <Text variant="label">{author}</Text>
       <Text variant="body">{body}</Text>

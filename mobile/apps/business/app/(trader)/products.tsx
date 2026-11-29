@@ -1,15 +1,15 @@
 /**
  * OWNER: agent "business-trader" — My listings with quick price/stock edit.
  *
- * GET /supplier/listings returns the whole list (no pagination), so search and
- * filters run locally and FlatList virtualises. One row's quick editor is open
+ * GET /supplier/listings is fetched page by page (useProgressiveList: page 1 paints
+ * first) and kept whole, so search and filter counts run locally; FlatList virtualises. One row's quick editor is open
  * at a time; saves patch the row in place without refetching the list.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Tabs, router, useFocusEffect } from 'expo-router';
-import { Chip, EmptyState, ErrorState, Icon, Loading, Screen, Text, traderApi, useApi, useI18n, useTheme } from '@montra/core';
+import { Chip, EmptyState, ErrorState, Icon, Loading, Screen, Text, traderApi, useI18n, useProgressiveList, useTheme } from '@montra/core';
 import { ListingRow } from '../../src/features/trader/products/ListingRow';
 import { LISTING_FILTERS, countFilters, filterListings, type ListingFilter } from '../../src/features/trader/products/listingLogic';
 import { SearchBar } from '../../src/features/trader/shared/SearchBar';
@@ -18,7 +18,7 @@ import { useErrorToast } from '../../src/features/trader/shared/useErrorToast';
 export default function TraderProductsScreen() {
   const { t } = useI18n();
   const theme = useTheme();
-  const { data, error, loading, refreshing, refresh, reload, setData } = useApi(() => traderApi.listListings(), []);
+  const { data, error, loading, refreshing, refresh, reload, setData } = useProgressiveList((q, signal) => traderApi.listListingsPage(q, signal), []);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ListingFilter>('all');
   const [expanded, setExpanded] = useState<string | null>(null);

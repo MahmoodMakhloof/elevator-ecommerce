@@ -20,16 +20,19 @@ import {
   useSession,
   useTheme,
   type PartRequestSummary,
+  usePagedList,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { RequestCard } from '../../src/features/market/RequestCard';
-import { usePagedList } from '../../src/features/market/usePagedList';
+
+/** Small pages keep the first paint fast on 3G. */
+const PAGE_SIZE = 15;
 
 export default function TabsRequestsScreen() {
   const theme = useTheme();
   const { t } = useI18n();
   const signedIn = useSession((st) => st.status === 'signedIn');
-  const list = usePagedList<PartRequestSummary>((page, limit) => marketApi.listMyRequests({ page, limit }), signedIn);
+  const list = usePagedList<PartRequestSummary>((page) => marketApi.listMyRequests({ page, limit: PAGE_SIZE }), [], { enabled: signedIn });
   const focusedOnce = useRef(false);
   const refreshRef = useRef(list.refresh);
   refreshRef.current = list.refresh;

@@ -13,10 +13,27 @@
  *      (common/auth/session-cookie.ts extractSession) and CORS allows the
  *      Authorization header. The token lives in a closure, never in a URL,
  *      a cookie, storage or a global.
+ *    - For everyone (guests too): file exports and printing, which do nothing
+ *      in a WebView, are handed to the app. Exports are `<a download>` clicks on
+ *      blob:/data: URLs (frontend-client lib/cabin/export/download.ts): the
+ *      script reads the blob in the page and posts it as base64 (`download`,
+ *      capped at MAX_DOWNLOAD_BYTES); the app saves it to the cache and opens
+ *      the share sheet. `window.print()` (the /studio/print spec sheet) posts the
+ *      page HTML with its same-origin CSS inlined (`print`); the app prints it
+ *      with expo-print.
  * 2. classifyStudioUrl(): which navigations stay in the WebView and which
  *    become native screens (sign-in, cabin orders) or the system browser.
- * 3. parseStudioMessage(): validates messages from the page bridge.
+ *    The studio moves with Next.js client-side routing, which never reaches
+ *    onShouldStartLoadWithRequest, so this is only a fallback for full page
+ *    loads; the flows rely on the messages below.
+ * 3. parseStudioMessage(): validates messages from the page bridge
+ *    (contract: frontend-client/lib/studio/app-bridge.ts).
  */
+
+/** Largest export the page sends over the bridge (base64 adds a third; bigger GLBs stay web-only). */
+export const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
+/** Largest print document accepted from the page. */
+export const MAX_PRINT_CHARS = 8 * 1024 * 1024;
 
 export interface StudioInjectionOptions {
   token: string | null;
@@ -36,6 +53,8 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
     locale: o.locale,
     platform: o.platform,
     version: o.appVersion,
+    maxDownload: MAX_DOWNLOAD_BYTES,
+    maxPrint: MAX_PRINT_CHARS,
   }).replace(/</g, '\\u003c');
   return `(function () {
   var cfg = ${cfg};
@@ -49,6 +68,55 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
     app: 'customer', platform: cfg.platform, version: cfg.version, locale: cfg.locale,
     signedIn: !!token, bridgeVersion: 1, postMessage: post
   });
+  function sendDownload(href, name) {
+    try {
+      fetch(href).then(function (r) { return r.blob(); }).then(function (blob) {
+        if (blob.size > cfg.maxDownload) { post('download-failed', { reason: 'too-large' }); return; }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var s = String(reader.result || '');
+          post('download', { name: String(name || 'download'), mime: blob.type || 'application/octet-stream', data: s.slice(s.indexOf(',') + 1) });
+        };
+        reader.onerror = function () { post('download-failed', { reason: 'read' }); };
+        reader.readAsDataURL(blob);
+      }).catch(function () { post('download-failed', { reason: 'read' }); });
+    } catch (e) { post('download-failed', { reason: 'read' }); }
+  }
+  function isFileHref(href) { return /^(blob:|data:)/i.test(String(href || '')); }
+  var anchorClick = window.HTMLAnchorElement && HTMLAnchorElement.prototype.click;
+  if (anchorClick) {
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download') && isFileHref(this.href)) { sendDownload(this.href, this.getAttribute('download')); return; }
+      return anchorClick.apply(this, arguments);
+    };
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+    if (a && isFileHref(a.href)) { e.preventDefault(); sendDownload(a.href, a.getAttribute('download')); }
+  }, true);
+  window.print = function () {
+    try {
+      var css = '';
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        try {
+          var rules = document.styleSheets[i].cssRules;
+          for (var j = 0; j < rules.length; j++) { css += rules[j].cssText + '\\n'; }
+        } catch (e) {}
+      }
+      var root = document.documentElement.cloneNode(true);
+      var drop = root.querySelectorAll('script, link[rel="stylesheet"], link[rel="preload"], noscript');
+      for (var k = 0; k < drop.length; k++) { drop[k].parentNode.removeChild(drop[k]); }
+      var head = root.querySelector('head');
+      if (head) {
+        var base = document.createElement('base'); base.href = cfg.origin + '/';
+        var style = document.createElement('style'); style.textContent = css;
+        head.insertBefore(style, head.firstChild); head.insertBefore(base, head.firstChild);
+      }
+      var html = '<!DOCTYPE html>' + root.outerHTML;
+      if (html.length > cfg.maxPrint) { post('print-failed', { reason: 'too-large' }); return; }
+      post('print', { html: html });
+    } catch (e) { post('print-failed', { reason: 'read' }); }
+  };
   if (!token) { return; }
   function isApi(url) {
     try {
@@ -123,7 +191,26 @@ export type StudioMessage =
   | { type: 'order-created'; orderId: string }
   | { type: 'design-saved'; designId: string }
   | { type: 'auth-required' }
-  | { type: 'close' };
+  | { type: 'close' }
+  /** Injected by the app's own script (not the web bridge): an export to save/share. */
+  | { type: 'download'; name: string; mime: string; data: string }
+  | { type: 'download-failed'; reason: 'too-large' | 'read' }
+  | { type: 'print'; html: string }
+  | { type: 'print-failed'; reason: 'too-large' | 'read' };
+
+/** Safe cache file name: no path separators or control characters, keeps the extension, ≤ 100 chars. */
+export function safeFileName(name: string): string {
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^\.+/, '').trim();
+  const fallback = cleaned || 'montra-cabin';
+  if (fallback.length <= 100) return fallback;
+  const dot = fallback.lastIndexOf('.');
+  const ext = dot > 0 && fallback.length - dot <= 10 ? fallback.slice(dot) : '';
+  return fallback.slice(0, 100 - ext.length) + ext;
+}
+
+function failReason(v: unknown): 'too-large' | 'read' {
+  return v === 'too-large' ? 'too-large' : 'read';
+}
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -151,6 +238,24 @@ export function parseStudioMessage(raw: string): StudioMessage | null {
       return { type: 'auth-required' };
     case 'close':
       return { type: 'close' };
+    case 'download': {
+      const { name, mime, data } = p as { name?: unknown; mime?: unknown; data?: unknown };
+      if (typeof name !== 'string' || typeof data !== 'string' || !data) return null;
+      // base64 of at most MAX_DOWNLOAD_BYTES (4 chars per 3 bytes, plus padding).
+      if (data.length > Math.ceil(MAX_DOWNLOAD_BYTES / 3) * 4 + 4) return null;
+      return {
+        type: 'download',
+        name: safeFileName(name),
+        mime: typeof mime === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(mime) ? mime : 'application/octet-stream',
+        data,
+      };
+    }
+    case 'download-failed':
+      return { type: 'download-failed', reason: failReason(p.reason) };
+    case 'print':
+      return typeof p.html === 'string' && p.html.length > 0 && p.html.length <= MAX_PRINT_CHARS ? { type: 'print', html: p.html } : null;
+    case 'print-failed':
+      return { type: 'print-failed', reason: failReason(p.reason) };
     default:
       return null;
   }

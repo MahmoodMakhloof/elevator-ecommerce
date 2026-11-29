@@ -21,9 +21,12 @@ export function Icon({ name, size = 22, color, flipRTL = false, style }: IconPro
       name={name}
       size={size}
       color={color ?? theme.colors.text}
-      style={[flipRTL && I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : null, style]}
+      style={[flipRTL && I18nManager.isRTL ? MIRRORED : null, style]}
       accessible={false}
       importantForAccessibility="no"
     />
   );
 }
+
+/** The flipRTL implementation itself (the only allowed mirror). */
+const MIRRORED = { transform: [{ scaleX: -1 }] }; // rtl-ignore

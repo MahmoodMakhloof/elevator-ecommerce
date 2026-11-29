@@ -294,3 +294,35 @@ export function getServedCountries(): Promise<ServedCountries> {
 export function setServedCountries(countryCodes: string[]): Promise<ServedCountries> {
   return http.put('/trader/market/countries', { countryCodes });
 }
+
+// ------------------------------------------------------------ categories
+
+/** A catalog category: `name` is the default (English) name, `nameAr` the Arabic one (no `nameEn`). */
+export interface MarketCategory {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  parentId: string | null;
+  children?: MarketCategory[];
+}
+
+let categoriesCache: Promise<MarketCategory[]> | null = null;
+
+/**
+ * Active parent categories with their active children (public).
+ * backend/src/categories/categories.controller.ts GET /categories.
+ * Cached for the app session (categories change rarely and forms open often);
+ * a failed load is not cached, so the next call retries.
+ */
+export function categories(): Promise<MarketCategory[]> {
+  if (!categoriesCache) {
+    const pending = http
+      .get<MarketCategory[]>('/categories', undefined, { auth: false })
+      .then((list) => (Array.isArray(list) ? list : []));
+    categoriesCache = pending;
+    pending.catch(() => {
+      if (categoriesCache === pending) categoriesCache = null;
+    });
+  }
+  return categoriesCache;
+}

@@ -52,10 +52,12 @@ export function unreadCount(): Promise<{ count: number }> {
   return http.get('/notifications/unread-count');
 }
 
+/** `count` = rows changed (1, or 0 if already read / not yours) — not the unread total. */
 export function markRead(id: string): Promise<{ count: number }> {
   return http.patch(`/notifications/${id}/read`);
 }
 
+/** `count` = rows changed. */
 export function markAllRead(): Promise<{ count: number }> {
   return http.patch('/notifications/mark-all-read');
 }

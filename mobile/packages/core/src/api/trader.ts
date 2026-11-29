@@ -17,7 +17,47 @@
  */
 
 import { http } from './http';
-import type { IsoDate, Money } from './types';
+import type { IsoDate, Money, Paged } from './types';
+
+// ------------------------------------------------------------- pagination
+
+/**
+ * GET /sub-orders/trader, /supplier/listings and /returns/trader accept optional
+ * `page` & `limit`; only when `page` is sent do they answer `{ items, total, page, limit }`,
+ * otherwise (and on older backends) the plain array. Both shapes are accepted everywhere.
+ */
+export interface TraderPageQuery {
+  page?: number;
+  limit?: number;
+}
+
+export const TRADER_PAGE_SIZE = 20;
+
+type ListOrPage<T> = T[] | Partial<Paged<T>> | null | undefined;
+
+/** Normalises either answer shape to Paged<T> (an array means "everything, one page"). */
+export function toPaged<T>(body: ListOrPage<T>, q: TraderPageQuery = {}): Paged<T> {
+  if (Array.isArray(body)) {
+    return { items: body, total: body.length, page: 1, limit: Math.max(body.length, q.limit ?? body.length) };
+  }
+  const items = Array.isArray(body?.items) ? body!.items! : [];
+  return {
+    items,
+    total: typeof body?.total === 'number' ? body.total : items.length,
+    page: typeof body?.page === 'number' ? body.page : q.page ?? 1,
+    limit: typeof body?.limit === 'number' ? body.limit : q.limit ?? TRADER_PAGE_SIZE,
+  };
+}
+
+/** Whole list from either shape (for screens that count and search locally). */
+function toList<T>(body: ListOrPage<T>): T[] {
+  return Array.isArray(body) ? body : Array.isArray(body?.items) ? body!.items! : [];
+}
+
+function pageParams(q: TraderPageQuery) {
+  const page = Math.max(1, Math.floor(q.page ?? 1));
+  return { page, limit: Math.min(100, Math.max(1, Math.floor(q.limit ?? TRADER_PAGE_SIZE))) };
+}
 
 /** Store orders, listings and project orders are priced in EGP (Order.currency default; supplier views omit it). */
 export const STORE_CURRENCY = 'EGP';
@@ -112,9 +152,15 @@ export interface ListingPriceHistoryEntry {
   createdAt: IsoDate;
 }
 
-/** All my listings, most recently updated first (the API does not paginate). */
-export function listListings(): Promise<Listing[]> {
-  return http.get('/supplier/listings');
+/** All my listings, most recently updated first (whole list: the products tab searches locally). */
+export async function listListings(): Promise<Listing[]> {
+  return toList(await http.get<ListOrPage<Listing>>('/supplier/listings'));
+}
+
+/** One page of my listings (`{ items, total, page, limit }`; an older backend's array becomes one page). */
+export async function listListingsPage(q: TraderPageQuery = {}, signal?: AbortSignal): Promise<Paged<Listing>> {
+  const params = pageParams(q);
+  return toPaged(await http.get<ListOrPage<Listing>>('/supplier/listings', params, { signal }), params);
 }
 
 export function getListing(id: string): Promise<Listing> {
@@ -135,9 +181,19 @@ export function deleteListing(id: string): Promise<{ message: string }> {
   return http.delete(`/supplier/listings/${encodeURIComponent(id)}`);
 }
 
-/** Active catalog items I have not listed yet (whole catalog, name order). */
-export function availableItems(): Promise<CatalogItem[]> {
-  return http.get('/supplier/listings/available-items');
+/** Most rows GET /supplier/listings/available-items returns per call. */
+export const AVAILABLE_ITEMS_LIMIT = 200;
+
+/**
+ * Active catalog items I have not listed yet (name order). `search` filters
+ * server-side (name, Arabic name, brand…) and `limit` caps the answer (max 200),
+ * so weak networks never download the whole catalog. An older backend ignores
+ * both and returns everything (callers still filter locally).
+ */
+export function availableItems(q: { search?: string; limit?: number } = {}): Promise<CatalogItem[]> {
+  const search = q.search?.trim() || undefined;
+  const limit = Math.min(AVAILABLE_ITEMS_LIMIT, Math.max(1, Math.floor(q.limit ?? AVAILABLE_ITEMS_LIMIT)));
+  return http.get('/supplier/listings/available-items', { search, limit });
 }
 
 export function listingPriceHistory(id: string): Promise<ListingPriceHistoryEntry[]> {
@@ -267,9 +323,15 @@ export interface ShippingQuotes {
   quotes: Array<{ shippingClass: ShippingClass; cost: number }>;
 }
 
-/** Everything assigned to me (no pagination), optionally one status. */
-export function listSubOrders(status?: SubOrderStatus): Promise<TraderSubOrder[]> {
-  return http.get('/sub-orders/trader', { status });
+/** Everything assigned to me, optionally one status (whole list: the orders tab counts per status). */
+export async function listSubOrders(status?: SubOrderStatus): Promise<TraderSubOrder[]> {
+  return toList(await http.get<ListOrPage<TraderSubOrder>>('/sub-orders/trader', { status }));
+}
+
+/** One page of my sub-orders, optionally one status. */
+export async function listSubOrdersPage(q: TraderPageQuery & { status?: SubOrderStatus } = {}, signal?: AbortSignal): Promise<Paged<TraderSubOrder>> {
+  const params = pageParams(q);
+  return toPaged(await http.get<ListOrPage<TraderSubOrder>>('/sub-orders/trader', { status: q.status, ...params }, { signal }), params);
 }
 
 export function getSubOrder(id: string): Promise<TraderSubOrder> {
@@ -510,8 +572,15 @@ export interface TraderReturn {
   subOrder?: { id: string; status: string } | null;
 }
 
-export function listReturns(status?: ReturnStatus): Promise<TraderReturn[]> {
-  return http.get('/returns/trader', { status });
+/** Whole list, optionally one status. */
+export async function listReturns(status?: ReturnStatus): Promise<TraderReturn[]> {
+  return toList(await http.get<ListOrPage<TraderReturn>>('/returns/trader', { status }));
+}
+
+/** One page of returns on my items, optionally one status. */
+export async function listReturnsPage(q: TraderPageQuery & { status?: ReturnStatus } = {}, signal?: AbortSignal): Promise<Paged<TraderReturn>> {
+  const params = pageParams(q);
+  return toPaged(await http.get<ListOrPage<TraderReturn>>('/returns/trader', { status: q.status, ...params }, { signal }), params);
 }
 
 export function getReturn(id: string): Promise<TraderReturn> {
@@ -572,6 +641,22 @@ export function cancelItemRequest(id: string): Promise<ItemRequest> {
 }
 
 /** Up to 8 existing catalog items that look like `q` (duplicate check). */
+// --------------------------------------------------------------- printing
+
+/** Printable HTML documents (rendered by the backend; print with expo-print). */
+export function subOrderDeliveryNoteHtml(subOrderId: string): Promise<{ html: string }> {
+  return http.get(`/sub-orders/${encodeURIComponent(subOrderId)}/delivery-note/html`);
+}
+
+export function projectOrderInvoiceHtml(projectOrderId: string): Promise<{ html: string }> {
+  return http.get(`/trader/project-orders/${encodeURIComponent(projectOrderId)}/invoice-html`);
+}
+
+/** 400 while the project order is not in a status that has a delivery note. */
+export function projectOrderDeliveryNoteHtml(projectOrderId: string): Promise<{ html: string }> {
+  return http.get(`/trader/project-orders/${encodeURIComponent(projectOrderId)}/delivery-note-html`);
+}
+
 export function similarItems(q: string): Promise<CatalogItem[]> {
   return http.get('/item-requests/similar', { q });
 }

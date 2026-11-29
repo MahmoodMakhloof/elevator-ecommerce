@@ -171,9 +171,6 @@ export const market = {
     doneTitle: 'Thanks for your rating',
     viewRequest: 'View request',
   },
-  viewer: {
-    counter: '{index} of {total}',
-  },
   notifications: {
     markAll: 'Mark all as read',
     markAllDone: 'All marked as read',

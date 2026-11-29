@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { Icon, Text, useTheme } from '@montra/core';
+import { Icon, Text, useTheme, listSeparator } from '@montra/core';
 
 export type StepState = 'done' | 'current' | 'upcoming' | 'failed';
 
@@ -14,7 +14,7 @@ export function Steps({ steps, label }: { steps: Array<{ label: string; state: S
   return (
     <View
       accessible
-      accessibilityLabel={`${label}: ${steps.map((s) => s.label).join('، ')}`}
+      accessibilityLabel={`${label}: ${steps.map((s) => s.label).join(listSeparator())}`}
       style={{ flexDirection: 'row', alignItems: 'flex-start' }}
     >
       {steps.map((s, i) => (

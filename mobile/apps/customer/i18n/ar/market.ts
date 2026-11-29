@@ -177,9 +177,6 @@ export const market = {
     doneTitle: 'شكراً على تقييمك',
     viewRequest: 'عرض الطلب',
   },
-  viewer: {
-    counter: '{index} من {total}',
-  },
   notifications: {
     markAll: 'تحديد الكل كمقروء',
     markAllDone: 'تم تحديد الكل كمقروء',

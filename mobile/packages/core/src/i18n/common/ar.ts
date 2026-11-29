@@ -46,6 +46,8 @@ export const common = {
   share: 'مشاركة',
   copy: 'نسخ',
   copied: 'تم النسخ',
+  copyFailed: 'فشل النسخ. حاول مرة أخرى.',
+  copyLabel: 'نسخ {label}',
   pullToRefresh: 'اسحب للتحديث',
   errors: {
     title: 'حدث خطأ',
@@ -105,6 +107,11 @@ export const common = {
       many: 'خلال {count} يوماً',
       other: 'خلال {count} يوم',
     },
+  },
+  viewer: {
+    photo: 'الصورة {index} من {total}',
+    close: 'إغلاق عرض الصور',
+    counter: '{index} من {total}',
   },
   a11y: {
     back: 'رجوع',

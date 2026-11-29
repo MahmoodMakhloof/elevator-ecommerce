@@ -29,6 +29,7 @@ import {
   useI18n,
   useTheme,
   type PickedImage,
+  listSeparator,
 } from '@montra/core';
 import { CategoryPicker } from '../../../src/features/trader/itemRequests/CategoryPicker';
 import { Section } from '../../../src/features/trader/shared/Section';
@@ -189,7 +190,7 @@ export default function NewItemRequestScreen() {
                 key={item.id}
                 onPress={() => router.push({ pathname: '/trader/products/new', params: { itemId: item.id } })}
                 accessibilityRole="link"
-                accessibilityLabel={`${itemName(item, locale)}، ${t('trader.itemRequests.addListingInstead')}`}
+                accessibilityLabel={`${itemName(item, locale)}${listSeparator()}${t('trader.itemRequests.addListingInstead')}`}
                 style={{ minHeight: 44, justifyContent: 'center' }}
               >
                 <Text variant="label" tone="electric">{itemName(item, locale)}</Text>

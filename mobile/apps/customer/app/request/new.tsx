@@ -26,11 +26,11 @@ import {
   useSession,
   useTheme,
   type PickedImage,
+  ImageViewer,
 } from '@montra/core';
 import { useRequireAuth } from '../../src/lib/auth';
 import { CategoryPicker } from '../../src/features/market/CategoryPicker';
 import { hasContent, newPhotoKey, useRequestDraft } from '../../src/features/market/draft';
-import { ImageViewer } from '../../src/features/market/ImageViewer';
 import { explainDenied } from '../../src/features/market/permissions';
 import { PhotoTiles } from '../../src/features/market/PhotoTiles';
 import { PlacePicker } from '../../src/features/market/PlacePicker';

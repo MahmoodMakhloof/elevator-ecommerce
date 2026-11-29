@@ -27,6 +27,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { ShipSheet } from '../../../src/features/trader/orders/ShipSheet';
 import {
@@ -74,7 +75,7 @@ export default function TraderOrderScreen() {
   const action = primaryAction(order.status);
   const view = order.supplierView;
   const number = order.order?.orderNumber ?? order.orderId.slice(0, 8);
-  const address = formatAddress(order.order?.shippingAddress, locale === 'ar' ? '، ' : ', ');
+  const address = formatAddress(order.order?.shippingAddress, listSeparator(locale));
   const failure = parseFailure(order.deliveryFailureReason);
   const guidance = guidanceKey(order);
   const customerName = address?.recipientName || order.order?.user?.name || t('trader.common.customer');
@@ -254,7 +255,15 @@ export default function TraderOrderScreen() {
           ))}
       </Section>
 
-      <PortalLink path={`/dashboard/orders/${encodeURIComponent(order.id)}`} />
+      <PortalLink
+        path={`/dashboard/orders/${encodeURIComponent(order.id)}`}
+        docs={
+          // The backend creates a delivery note only once the sub-order has shipped.
+          order.status === 'SHIPPED' || order.status === 'DELIVERED'
+            ? [{ key: 'note', label: t('trader.common.printDeliveryNote'), load: () => traderApi.subOrderDeliveryNoteHtml(order.id) }]
+            : []
+        }
+      />
 
       <ShipSheet visible={sheet === 'ship' || sheet === 'repick'} subOrderId={order.id} current={order.shippingClass} mode={sheet === 'repick' ? 'repick' : 'ship'} onClose={() => setSheet(null)} onSubmit={sheet === 'repick' ? repick : ship} />
       <ReasonSheet<traderApi.DeliveryFailureReason>

@@ -21,17 +21,32 @@
  *      never in a URL (no query, no fragment), cookie or web storage; it lives
  *      in a closure. The web's `/auth/me` then sees the user, so save and
  *      ordering on /design-cabin/review work unchanged.
- *   3. When the page navigates to /login or /register (its auth gate, or a 401
- *      redirect) we cancel the navigation and open the NATIVE sign-in; after
- *      sign-in the WebView remounts with the new session (the design survives
- *      in the page's local storage).
- *   4. /cabin-orders/:id (where the web review page lands after ordering) opens
- *      the native cabin order screen; other storefront pages and foreign links
- *      open in the system browser.
- *   5. Bridge for a future web hook (CHANGE_REQUESTS.md): the page may post
- *      `order-request {designId}` so the order is completed natively
- *      (POST /cabin/designs/:id/submit), `order-created`, `design-saved`,
- *      `auth-required`, `close`. Messages are accepted only from the storefront origin.
+ *   3. The page drives the flows with bridge messages
+ *      (frontend-client/lib/studio/app-bridge.ts → parseStudioMessage):
+ *      - `auth-required` → the NATIVE sign-in; after sign-in the WebView
+ *        remounts with the new session (the design survives in local storage).
+ *        Loop guard: if the page asks again within AUTH_RETRY_WINDOW_MS of a
+ *        reload-with-session (API URL mismatch, token the API rejects…), we do
+ *        NOT reload again — we explain with a toast instead.
+ *      - `order-request {designId}` → native confirm sheet (OrderDesignSheet,
+ *        POST /cabin/designs/:id/submit), which opens the cabin order.
+ *      - `design-saved` → a "saved" toast, delayed SAVED_TOAST_DELAY_MS and
+ *        dropped if an `order-request` for the same design follows (an unsaved
+ *        design is saved right before ordering: the user sees only the sheet).
+ *      - `order-created {orderId}` → the native cabin order screen.
+ *      - `close` → leave.
+ *   4. URL interception is only a FALLBACK: Next.js client-side navigation
+ *      never reaches onShouldStartLoadWithRequest. Full loads of /login,
+ *      /register and /cabin-orders/:id still map to the native screens; other
+ *      storefront pages and foreign links open in the system browser.
+ *   5. Exports and printing (they do nothing inside a WebView): our injected
+ *      script turns `<a download>` blob:/data: clicks into a `download` message
+ *      (≤ 15 MB) that we save to the cache (expo-file-system) and open in the
+ *      share sheet (expo-sharing), and `window.print()` into a `print` message
+ *      printed with expo-print. Chosen over hiding the export menu because
+ *      DXF/SVG/PNG exports are what installers send to workshops; only an
+ *      over-size GLB fails, with a toast pointing to the website.
+ *   Messages are accepted only from the storefront origin.
  * - Trade-off: the token exists inside the storefront page's JS context while
  *   the studio is open. It is limited to our own origin and API host; the
  *   CHANGE_REQUESTS entry proposes a short-lived, studio-scoped token to shrink this.
@@ -52,10 +67,15 @@ import Constants from 'expo-constants';
 import { ErrorState, Icon, Loading, Screen, config, toast, useI18n, useSession, useTheme } from '@montra/core';
 import { requireAuth } from '../../src/lib/auth';
 import { buildStudioInjection, classifyStudioUrl, parseStudioMessage } from '../../src/features/projects/cabin/studioBridge';
+import { printStudioHtml, shareStudioFile } from '../../src/features/projects/cabin/studioFiles';
 import { OrderDesignSheet } from '../../src/features/projects/cabin/OrderDesignSheet';
 
 const STUDIO_PATH = '/studio';
 const RETURN_TO = '/project/studio';
+/** A second auth-required this soon after a reload-with-session means the session is not accepted: no more reloads. */
+const AUTH_RETRY_WINDOW_MS = 60_000;
+/** design-saved is followed within this window by order-request when the user ordered an unsaved design. */
+const SAVED_TOAST_DELAY_MS = 800;
 
 export default function ProjectStudioScreen() {
   const { t, locale } = useI18n();
@@ -69,6 +89,22 @@ export default function ProjectStudioScreen() {
   const [failed, setFailed] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [orderDesignId, setOrderDesignId] = useState<string | null>(null);
+  /** When the WebView last (re)loaded with a session: sign-in, token change or an auth-required retry. */
+  const sessionLoadAtRef = useRef(0);
+  const savedToastRef = useRef<{ designId: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const busyFileRef = useRef(false);
+
+  // A new token remounts the WebView (see its key): that is a reload-with-session.
+  useEffect(() => {
+    if (token) sessionLoadAtRef.current = Date.now();
+  }, [token]);
+
+  useEffect(
+    () => () => {
+      if (savedToastRef.current) clearTimeout(savedToastRef.current.timer);
+    },
+    [],
+  );
 
   const webOrigin = useMemo(() => {
     try {
@@ -109,10 +145,47 @@ export default function ProjectStudioScreen() {
 
   const askSignIn = useCallback(() => {
     if (!requireAuth(RETURN_TO)) return;
-    // Already signed in but the page still asked: the session may have just
-    // changed; remount so the fresh token is injected.
+    // Already signed in but the page still asked. Once, remount so the current
+    // token is injected; asking again right after means the API does not accept
+    // it here (reloading again would loop), so explain instead.
+    if (Date.now() - sessionLoadAtRef.current < AUTH_RETRY_WINDOW_MS) {
+      toast.error(t('projects.studio.sessionRejected'));
+      return;
+    }
+    sessionLoadAtRef.current = Date.now();
     setNonce((n) => n + 1);
-  }, []);
+  }, [t]);
+
+  const handleDownload = useCallback(
+    async (name: string, mime: string, data: string) => {
+      if (busyFileRef.current) return;
+      busyFileRef.current = true;
+      try {
+        const result = await shareStudioFile(name, mime, data);
+        if (result === 'unavailable') toast.error(t('projects.studio.shareUnavailable'));
+      } catch {
+        toast.error(t('projects.studio.downloadFailed'));
+      } finally {
+        busyFileRef.current = false;
+      }
+    },
+    [t],
+  );
+
+  const handlePrint = useCallback(
+    async (html: string) => {
+      if (busyFileRef.current) return;
+      busyFileRef.current = true;
+      try {
+        await printStudioHtml(html);
+      } catch {
+        toast.error(t('projects.studio.printFailed'));
+      } finally {
+        busyFileRef.current = false;
+      }
+    },
+    [t],
+  );
 
   const onShouldStart = useCallback(
     (req: { url: string; isTopFrame?: boolean }) => {
@@ -161,14 +234,37 @@ export default function ProjectStudioScreen() {
       if (!msg) return;
       switch (msg.type) {
         case 'order-request':
+          // Save-then-order: the sheet replaces the pending "saved" toast.
+          if (savedToastRef.current?.designId === msg.designId) {
+            clearTimeout(savedToastRef.current.timer);
+            savedToastRef.current = null;
+          }
           if (requireAuth(RETURN_TO)) setOrderDesignId(msg.designId);
           break;
         case 'order-created':
           leavingRef.current = true;
           router.replace({ pathname: '/project/cabin-orders/[id]', params: { id: msg.orderId } });
           break;
-        case 'design-saved':
-          toast.success(t('projects.studio.saved'));
+        case 'design-saved': {
+          if (savedToastRef.current) clearTimeout(savedToastRef.current.timer);
+          const timer = setTimeout(() => {
+            savedToastRef.current = null;
+            toast.success(t('projects.studio.saved'));
+          }, SAVED_TOAST_DELAY_MS);
+          savedToastRef.current = { designId: msg.designId, timer };
+          break;
+        }
+        case 'download':
+          void handleDownload(msg.name, msg.mime, msg.data);
+          break;
+        case 'download-failed':
+          toast.error(t(msg.reason === 'too-large' ? 'projects.studio.downloadTooLarge' : 'projects.studio.downloadFailed'));
+          break;
+        case 'print':
+          void handlePrint(msg.html);
+          break;
+        case 'print-failed':
+          toast.error(t('projects.studio.printFailed'));
           break;
         case 'auth-required':
           askSignIn();
@@ -178,7 +274,7 @@ export default function ProjectStudioScreen() {
           break;
       }
     },
-    [webOrigin, askSignIn, leave, t],
+    [webOrigin, askSignIn, leave, t, handleDownload, handlePrint],
   );
 
   const header = (

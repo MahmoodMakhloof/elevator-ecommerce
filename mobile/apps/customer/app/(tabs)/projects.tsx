@@ -12,7 +12,7 @@ import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { ErrorState, Loading, Screen, Text, formatDate, useI18n, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
-import { useRequireAuth } from '../../src/lib/auth';
+import { hrefToPath, useRequireAuth } from '../../src/lib/auth';
 import { HubSection } from '../../src/features/projects/hub/HubSection';
 import { HubPreviewRow } from '../../src/features/projects/hub/HubPreviewRow';
 import { useHubData } from '../../src/features/projects/hub/useHubData';
@@ -28,9 +28,9 @@ export default function TabsProjectsScreen() {
   const requireAuth = useRequireAuth();
   const { data, error, loading, refreshing, refresh, reload } = useHubData(signedIn);
 
-  /** Account-only destinations open sign-in first and come back here. */
+  /** Account-only destinations open sign-in first, then continue to the destination. */
   const authed = (href: unknown) => () => {
-    if (requireAuth()) go(href);
+    if (requireAuth(hrefToPath(href))) go(href);
   };
 
   return (

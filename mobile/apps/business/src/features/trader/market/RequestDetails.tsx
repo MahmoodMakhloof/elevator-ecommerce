@@ -13,9 +13,9 @@ import {
   useI18n,
   useTheme,
   type TraderMarketRequest,
+  ImageViewer,
 } from '@montra/core';
 import { Section } from '../shared/Section';
-import { ImageViewer } from './ImageViewer';
 import { RequesterBadge } from './RequesterBadge';
 
 /** Everything the customer sent: photos (tap for full screen), voice note, text and specs chips. */

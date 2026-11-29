@@ -3,7 +3,7 @@
  * per-factory catalog carry four fixed `selections`; newer ones carry `lines`
  * covering whatever groups the standard catalog had (same rule as the web).
  */
-import type { Locale, Money, projectsApi } from '@montra/core';
+import { getT, type Locale, type Money, type projectsApi } from '@montra/core';
 
 export interface SnapshotRow {
   group: string;
@@ -11,12 +11,8 @@ export interface SnapshotRow {
   amount: Money | null;
 }
 
-const LEGACY: Array<[key: string, en: string, ar: string]> = [
-  ['wall', 'Wall material', 'خامة الجدران'],
-  ['ceiling', 'Ceiling', 'السقف'],
-  ['floor', 'Floor', 'الأرضية'],
-  ['doorStyle', 'Door style', 'نمط الباب'],
-];
+/** Fixed groups of legacy orders; labels in projects.cabin.legacyGroups. */
+const LEGACY = ['wall', 'ceiling', 'floor', 'doorStyle'] as const;
 
 export function snapshotRows(snap: projectsApi.CabinOrderSnapshot, locale: Locale): SnapshotRow[] {
   const ar = locale === 'ar';
@@ -28,8 +24,9 @@ export function snapshotRows(snap: projectsApi.CabinOrderSnapshot, locale: Local
     }));
   }
   const sel = snap.selections ?? {};
-  return LEGACY.filter(([k]) => !!sel[k]).map(([k, en, arLabel]) => {
+  const t = getT();
+  return LEGACY.filter((k) => !!sel[k]).map((k) => {
     const s = sel[k]!;
-    return { group: ar ? arLabel : en, option: (ar ? s.nameAr || s.name : s.name || s.nameAr) || '', amount: s.price ?? null };
+    return { group: t(`projects.cabin.legacyGroups.${k}`), option: (ar ? s.nameAr || s.name : s.name || s.nameAr) || '', amount: s.price ?? null };
   });
 }

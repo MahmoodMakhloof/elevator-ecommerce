@@ -6,7 +6,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, formatDate, formatMoney, Text, useI18n, type cabinApi } from '@montra/core';
+import { Card, formatDate, formatMoney, Text, useI18n, type cabinApi, listSeparator } from '@montra/core';
 import { deliveryAreaText, dimensionsText, doorsText, elevatorTypeText, modelName } from './format';
 import { OfferCountdown } from './OfferCountdown';
 import { DepositBadge, OrderStatusBadge } from './StatusBadges';
@@ -27,7 +27,7 @@ export function CabinOrderCard({ order, respondBy, yourPrice }: CabinOrderCardPr
   return (
     <Card
       onPress={() => router.push({ pathname: '/factory/cabin-orders/[id]', params: { id: order.id } })}
-      accessibilityLabel={`${t('factory.orders.openOrderA11y', { number: order.orderNumber })}، ${modelName(order.design, t, locale)}، ${price}`}
+      accessibilityLabel={`${t('factory.orders.openOrderA11y', { number: order.orderNumber })}${listSeparator()}${modelName(order.design, t, locale)}${listSeparator()}${price}`}
       style={styles.card}
     >
       <View style={styles.head}>

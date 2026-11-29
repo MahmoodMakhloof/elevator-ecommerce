@@ -2,7 +2,7 @@
  * OWNER: agent "business-trader" — Orders and sub-orders assigned to me.
  *
  * A trader's "order" is their sub-order of a customer order (GET /sub-orders/trader,
- * whole list — the API does not paginate, FlatList virtualises). Status chips
+ * fetched page by page with useProgressiveList — the whole list is kept for the status counts; FlatList virtualises). Status chips
  * with counts, local search, and shortcuts to project orders and returns
  * (the More tab belongs to another agent; see CHANGE_REQUESTS.md).
  * Lands on "to ship" when there is work there, otherwise on "all".
@@ -20,10 +20,11 @@ import {
   Screen,
   Text,
   traderApi,
-  useApi,
+  useProgressiveList,
   useI18n,
   useTheme,
   type IconName,
+  listSeparator,
 } from '@montra/core';
 import { OrderRow } from '../../src/features/trader/orders/OrderRow';
 import { ORDER_TABS, countByTab, filterOrders, type OrderTab } from '../../src/features/trader/orders/orderLogic';
@@ -38,7 +39,7 @@ function Shortcut({ icon, label, hint, onPress, highlight }: { icon: IconName; l
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={hint ? `${label}، ${hint}` : label}
+      accessibilityLabel={hint ? `${label}${listSeparator()}${hint}` : label}
       style={({ pressed }) => ({
         flex: 1,
         minHeight: 56,
@@ -71,9 +72,10 @@ function Shortcut({ icon, label, hint, onPress, highlight }: { icon: IconName; l
 export default function TraderOrdersScreen() {
   const { t } = useI18n();
   const theme = useTheme();
-  const { data, error, loading, refreshing, refresh, reload } = useApi(() => traderApi.listSubOrders(), []);
-  // Returns badge is a nice-to-have: failures stay silent.
-  const returns = useApi(() => traderApi.listReturns().catch(() => [] as traderApi.TraderReturn[]), []);
+  // Paged download (page 1 paints first, the rest follows) but the whole list stays in memory: tabs count per status.
+  const { data, error, loading, refreshing, refresh, reload } = useProgressiveList((q, signal) => traderApi.listSubOrdersPage(q, signal), []);
+  // Returns badge is a nice-to-have: failures stay silent (data stays undefined).
+  const returns = useProgressiveList((q, signal) => traderApi.listReturnsPage(q, signal), []);
   const [tab, setTab] = useState<OrderTab | null>(null);
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());

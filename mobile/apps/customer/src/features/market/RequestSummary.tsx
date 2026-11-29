@@ -12,8 +12,8 @@ import {
   relativeTime,
   useI18n,
   type PartRequestDetail,
+  ImageViewer,
 } from '@montra/core';
-import { ImageViewer } from './ImageViewer';
 import { SpecsChips } from './SpecsChips';
 import { StatusBadge } from './StatusBadge';
 

@@ -7,11 +7,12 @@
 import { Tabs } from 'expo-router';
 import { useI18n } from '@montra/core';
 import { useModeGuard } from '../../src/lib/mode';
-import { tabIcon, useTabScreenOptions } from '../../src/lib/tabs';
+import { tabIcon, useMoreTabBadge, useTabScreenOptions } from '../../src/lib/tabs';
 
 export default function TraderTabsLayout() {
   const { t } = useI18n();
   const screenOptions = useTabScreenOptions();
+  const moreBadge = useMoreTabBadge();
   const redirect = useModeGuard('trader');
   if (redirect) return redirect;
 
@@ -21,7 +22,7 @@ export default function TraderTabsLayout() {
       <Tabs.Screen name="orders" options={{ title: t('nav.tabs.orders'), tabBarIcon: tabIcon('bag-handle-outline', 'bag-handle') }} />
       <Tabs.Screen name="products" options={{ title: t('nav.tabs.products'), tabBarIcon: tabIcon('cube-outline', 'cube') }} />
       <Tabs.Screen name="finance" options={{ title: t('nav.tabs.finance'), tabBarIcon: tabIcon('wallet-outline', 'wallet') }} />
-      <Tabs.Screen name="more" options={{ title: t('nav.tabs.more'), tabBarIcon: tabIcon('menu-outline', 'menu') }} />
+      <Tabs.Screen name="more" options={{ title: t('nav.tabs.more'), tabBarIcon: tabIcon('menu-outline', 'menu'), ...moreBadge }} />
     </Tabs>
   );
 }

@@ -22,6 +22,7 @@ import {
   useI18n,
   useSession,
   useTheme,
+  useUnreadNotifications,
   type AppNotification,
   type IconName,
 } from '@montra/core';
@@ -52,7 +53,10 @@ export default function NotificationsScreen() {
   const open = (n: AppNotification) => {
     if (!n.read) {
       setRead([n.id], true);
-      notificationsApi.markRead(n.id).catch(() => setRead([n.id], false));
+      notificationsApi
+        .markRead(n.id)
+        .then((r) => useUnreadNotifications.getState().decrement(r.count))
+        .catch(() => setRead([n.id], false));
     }
     const target = notificationTarget(n);
     if (target) router.push(target);
@@ -64,6 +68,7 @@ export default function NotificationsScreen() {
     setRead('all', true);
     try {
       await notificationsApi.markAllRead();
+      useUnreadNotifications.getState().setCount(0);
       toast.success(t('market.notifications.markAllDone'));
     } catch (err) {
       setData(() => before);

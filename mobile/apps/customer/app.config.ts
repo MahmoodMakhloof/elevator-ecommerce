@@ -12,6 +12,20 @@ const asset = (p: string): string | undefined => (fs.existsSync(path.join(__dirn
 const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
 const PROJECT_ID = process.env.EAS_PROJECT_ID ?? 'REPLACE_WITH_EAS_PROJECT_ID';
+
+/**
+ * App links: storefront URLs that open in the app (rewritten to app routes by
+ * app/+native-intent.tsx). The host follows EXPO_PUBLIC_WEB_URL so staging
+ * builds claim the staging storefront. The web server must serve
+ * /.well-known/apple-app-site-association and /.well-known/assetlinks.json
+ * (README "App links"), otherwise the OS keeps opening the browser.
+ */
+const WEB_HOST = (() => {
+  const m = /^https?:\/\/([^/:?#]+)/i.exec(process.env.EXPO_PUBLIC_WEB_URL || 'https://montralift.com');
+  return (m?.[1] ?? 'montralift.com').toLowerCase().replace(/^www\./, '');
+})();
+const LINK_HOSTS = [WEB_HOST, `www.${WEB_HOST}`];
+const LINK_PATH_PREFIXES = ['/items/', '/market/requests'];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -28,6 +42,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: 'com.montralift.app',
     supportsTablet: false,
+    associatedDomains: LINK_HOSTS.map((h) => `applinks:${h}`),
     infoPlist: {
       CFBundleDevelopmentRegion: 'ar',
       CFBundleLocalizations: ['ar', 'en'],
@@ -41,6 +56,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#2748A5' }
         : undefined,
     }),
+    intentFilters: [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: LINK_HOSTS.flatMap((host) => LINK_PATH_PREFIXES.map((pathPrefix) => ({ scheme: 'https', host, pathPrefix }))),
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ],
     // Only what the features need: camera/photos/mic come from the plugins below.
     blockedPermissions: ['android.permission.RECORD_AUDIO_BACKGROUND', 'android.permission.SYSTEM_ALERT_WINDOW'],
   },

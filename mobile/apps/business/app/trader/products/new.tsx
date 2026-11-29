@@ -3,8 +3,8 @@
  * Params: optional `itemId` to preselect (from an approved item request or a "similar item").
  *
  * Listings attach the trader's price/stock to an admin-owned catalog item, so
- * "adding a product" = search the catalog (GET /supplier/listings/available-items,
- * items I have not listed yet) and price it (POST /supplier/listings). Items
+ * "adding a product" = search the catalog (GET /supplier/listings/available-items?search=&limit=200,
+ * items I have not listed yet; the search runs on the server, debounced) and price it (POST /supplier/listings). Items
  * missing from the catalog go through an item request (with photos) instead.
  * After a create the screen stays open to add the next item quickly, like the portal.
  */
@@ -38,8 +38,10 @@ import { Section } from '../../../src/features/trader/shared/Section';
 import { actionErrorMessage } from '../../../src/features/trader/shared/errors';
 import { firstImage, itemName, matchesQuery, parseDecimal, parseWhole, sanitizeDecimalInput, sanitizeWholeInput } from '../../../src/features/trader/shared/format';
 
-/** Rendering thousands of rows at once is wasteful; search narrows it down. */
-const MAX_RESULTS = 200;
+/** The server caps each answer at this; search narrows it down. */
+const MAX_RESULTS = traderApi.AVAILABLE_ITEMS_LIMIT;
+/** Wait for a typing pause before asking the server (weak networks). */
+const SEARCH_DEBOUNCE_MS = 400;
 
 function CatalogRow({ item, onPress }: { item: traderApi.CatalogItem; onPress: () => void }) {
   const { locale } = useI18n();
@@ -83,8 +85,16 @@ export default function NewListingScreen() {
   const { itemId: preselect } = useLocalSearchParams<{ itemId?: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { data, error, loading, reload, setData } = useApi(() => traderApi.availableItems(), []);
   const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const { data, error, loading, fetching, reload, setData } = useApi(
+    () => traderApi.availableItems({ search, limit: MAX_RESULTS }),
+    [search],
+  );
   const [picked, setPicked] = useState<traderApi.CatalogItem | null>(null);
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
@@ -112,7 +122,7 @@ export default function NewListingScreen() {
   if (loading) return <Screen padded={false}>{title}<Loading /></Screen>;
   if (!data) return <Screen padded={false}>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 
-  if (!data.length) {
+  if (!data.length && !search && !query.trim()) {
     return (
       <Screen padded={false}>
         {title}
@@ -143,7 +153,7 @@ export default function NewListingScreen() {
               <Text variant="subheading">{t('trader.products.pickItem')}</Text>
               <Text variant="caption">{t('trader.products.pickItemHint')}</Text>
               <SearchBar value={query} onChange={setQuery} placeholder={t('trader.products.searchCatalog')} />
-              <Text variant="small">{t('trader.products.catalogCount', { count: data.length })}</Text>
+              {fetching || query.trim() !== search ? <Loading inline /> : data.length < MAX_RESULTS ? <Text variant="small">{t('trader.products.catalogCount', { count: data.length })}</Text> : null}
             </View>
           }
           ListEmptyComponent={<EmptyState icon="search-outline" title={t('trader.products.noMatchTitle')} message={t('trader.products.noAvailableHint')} />}

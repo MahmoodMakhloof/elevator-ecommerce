@@ -11,6 +11,7 @@
  */
 
 import type { TFunction } from '@montra/core';
+import { listSeparator } from '@montra/core';
 
 export interface SpecRow {
   key: string;
@@ -27,7 +28,7 @@ const KNOWN = new Set([
 
 function valueText(v: unknown): string {
   if (v === null || v === undefined) return '';
-  if (Array.isArray(v)) return v.map(valueText).filter(Boolean).join('، ');
+  if (Array.isArray(v)) return v.map(valueText).filter(Boolean).join(listSeparator());
   if (typeof v === 'object') return '';
   return String(v).trim();
 }

@@ -6,7 +6,7 @@
 
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, Text, useTheme } from '@montra/core';
+import { Icon, Text, useTheme, listSeparator } from '@montra/core';
 
 export interface OptionCardProps {
   title: string;
@@ -23,7 +23,7 @@ export function OptionCard({ title, subtitle, selected, onPress, children }: Opt
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
-      accessibilityLabel={subtitle ? `${title}، ${subtitle}` : title}
+      accessibilityLabel={subtitle ? `${title}${listSeparator()}${subtitle}` : title}
       accessibilityState={{ selected, checked: selected }}
       style={({ pressed }) => [
         styles.card,

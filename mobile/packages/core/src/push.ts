@@ -15,17 +15,43 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import { registerDevice, unregisterDevice } from './api/devices';
+import { markRead } from './api/notifications';
+import { useUnreadNotifications } from './hooks/useUnreadNotifications';
 import { onBeforeSignOut, useSession } from './auth/session';
 import { getItem, setItem, StorageKeys } from './storage';
 
-/** Screen names the backend puts in `data.screen`. */
-export type PushScreen = 'request' | 'trader-request' | 'rate-offer' | 'verification';
+/**
+ * Screen names the backend puts in `data.screen`
+ * (backend/src/notifications/notification-push-route.ts + open-market/verification pushes).
+ */
+export type PushScreen =
+  // customer app
+  | 'request'
+  | 'rate-offer'
+  | 'verification'
+  | 'store-order'
+  | 'store-return'
+  | 'wallet'
+  | 'project'
+  | 'quote-request'
+  | 'service-request'
+  | 'cabin-order'
+  | 'maintenance'
+  // business app
+  | 'trader-request'
+  | 'trader-order'
+  | 'trader-return'
+  | 'trader-project-order'
+  | 'cabin-offer'
+  | 'support-ticket';
 
 export interface PushData {
   screen?: PushScreen | string;
   id?: string;
   /** Present on 'rate-offer' (the offer's request). */
   requestId?: string;
+  /** The in-app notification this push mirrors: marked read when the push is tapped. */
+  notificationId?: string;
   [key: string]: unknown;
 }
 
@@ -124,7 +150,14 @@ export function useNotificationRouting(resolve: NotificationResolver): void {
     const key = response.notification.request.identifier;
     if (handled.current.has(key)) return;
     handled.current.add(key);
-    const href = resolveRef.current(dataOf(response));
+    const data = dataOf(response);
+    // The tap is the read: keep the inbox and the unread badge in step.
+    if (typeof data.notificationId === 'string' && useSession.getState().status === 'signedIn') {
+      markRead(data.notificationId)
+        .then((r) => useUnreadNotifications.getState().decrement(r.count))
+        .catch(() => undefined);
+    }
+    const href = resolveRef.current(data);
     if (href) router.push(href);
   };
 

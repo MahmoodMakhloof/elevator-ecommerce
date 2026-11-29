@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
-import { Badge, Price, Text, formatDate, traderApi, useI18n, useTheme } from '@montra/core';
+import { Badge, Price, Text, formatDate, traderApi, useI18n, useTheme, listSeparator } from '@montra/core';
 import { StatusBadge } from '../shared/StatusBadge';
 import { itemName } from '../shared/format';
 import { isShippingOverdue } from './orderLogic';
@@ -20,7 +20,7 @@ export const OrderRow = memo(function OrderRow({ order, onPress, now }: { order:
     <Pressable
       onPress={() => onPress(order.id)}
       accessibilityRole="button"
-      accessibilityLabel={`${t('trader.orders.orderNumber', { number })}، ${order.order?.user?.name ?? ''}`}
+      accessibilityLabel={`${t('trader.orders.orderNumber', { number })}${listSeparator()}${order.order?.user?.name ?? ''}`}
       style={({ pressed }) => ({
         gap: 6,
         padding: theme.spacing.md,

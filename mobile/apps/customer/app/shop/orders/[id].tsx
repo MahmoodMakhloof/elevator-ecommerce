@@ -32,6 +32,7 @@ import {
   usePolling,
   useSession,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { useState } from 'react';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
@@ -225,7 +226,7 @@ export default function ShopOrdersIdScreen() {
                 {address.phone}
               </Text>
             ) : null}
-            <Text variant="body">{[address.street, address.landmark, address.city, address.governorate].filter(Boolean).join('، ')}</Text>
+            <Text variant="body">{[address.street, address.landmark, address.city, address.governorate].filter(Boolean).join(listSeparator())}</Text>
           </Card>
         </>
       ) : null}

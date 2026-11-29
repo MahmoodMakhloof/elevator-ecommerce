@@ -20,6 +20,7 @@ import {
 } from '@montra/core';
 import { catalogs } from '../i18n';
 import { resolveNotification } from '../src/lib/notificationRoutes';
+import { useTrackCurrentPath } from '../src/lib/auth';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'customer-app' });
@@ -49,6 +50,7 @@ function AppShell() {
 
   useNotificationRouting(resolveNotification);
   usePushRegistration();
+  useTrackCurrentPath();
 
   return (
     <>

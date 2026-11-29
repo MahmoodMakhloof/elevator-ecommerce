@@ -356,7 +356,6 @@ export const projects = {
     iban: 'IBAN',
     instapay: 'InstaPay',
     payInstapay: 'Pay with InstaPay',
-    shareDetails: 'Share details',
     detailsMissing: 'Payment details are not available right now. Contact Montra.',
     receiptPhoto: 'Receipt photo',
     addReceipt: 'Add a photo of the transfer receipt',
@@ -370,6 +369,7 @@ export const projects = {
     receiptRejected: 'The previous receipt was rejected: {reason}',
   },
   cabin: {
+    legacyGroups: { wall: 'Wall material', ceiling: 'Ceiling', floor: 'Floor', doorStyle: 'Door style' },
     tabOrders: 'Orders',
     tabDesigns: 'My designs',
     noOrders: 'No cabin orders yet',
@@ -411,6 +411,11 @@ export const projects = {
     close: 'Close the studio',
     saved: 'Design saved',
     cannotOpen: 'Could not open the link.',
+    sessionRejected: 'The studio did not accept your session. You can keep designing; to save or order, sign out and sign in again.',
+    downloadFailed: 'Could not prepare the file. Try again.',
+    downloadTooLarge: 'This file is too large to save from the app. Export it on the Montra website.',
+    shareUnavailable: 'Sharing is not available on this device.',
+    printFailed: 'Could not print. Try again.',
   },
   services: {
     new: 'New request',

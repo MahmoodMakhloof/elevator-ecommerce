@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Icon, Text, localizedName, useI18n, useTheme, type traderApi } from '@montra/core';
+import { Icon, Text, localizedName, useI18n, useTheme, type traderApi, listSeparator } from '@montra/core';
 import { isCovered } from './categorySelection';
 
 interface RowProps {
@@ -22,7 +22,7 @@ function CheckRow({ label, checked, disabled, hint, indent, bold, onPress }: Row
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="checkbox"
-      accessibilityLabel={hint ? `${label}، ${hint}` : label}
+      accessibilityLabel={hint ? `${label}${listSeparator()}${hint}` : label}
       accessibilityState={{ checked, disabled }}
       style={({ pressed }) => ({
         flex: 1,

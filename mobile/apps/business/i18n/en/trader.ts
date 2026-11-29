@@ -32,8 +32,10 @@ export const trader = {
     changedMeanwhile: 'The status changed elsewhere, so we refreshed it. Check and try again.',
     actionFailed: 'That did not work. Please try again.',
     confirmIrreversible: 'This step cannot be undone.',
-    openPortal: 'Open in the trader portal to print',
-    printHint: 'To print the delivery note or invoice, open the order in the trader portal.',
+    openPortal: 'Open the order in the trader portal',
+    printDeliveryNote: 'Print delivery note',
+    printInvoice: 'Print invoice',
+    printFailed: 'Could not prepare the document for printing.',
     loadMore: 'Show more',
     search: 'Search',
     clearSearch: 'Clear search',
@@ -144,8 +146,6 @@ export const trader = {
     withInstallation: 'With installation',
     horsepower: '{value} HP',
     closed: 'This request no longer accepts offers.',
-    photoA11y: 'Photo {index} of {total}',
-    closeViewer: 'Close photo viewer',
   },
 
   offer: {

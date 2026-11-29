@@ -7,7 +7,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { assetUrl, localizedName, Text, useI18n, useTheme, type storeApi } from '@montra/core';
+import { assetUrl, localizedName, Text, useI18n, useTheme, type storeApi, listSeparator } from '@montra/core';
 import { ProductImage } from './ProductImage';
 
 function CategoryTileBase({ category }: { category: storeApi.StoreCategory }) {
@@ -19,7 +19,7 @@ function CategoryTileBase({ category }: { category: storeApi.StoreCategory }) {
     <Pressable
       onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: category.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${name}، ${t('store.home.productCount', { count })}`}
+      accessibilityLabel={`${name}${listSeparator()}${t('store.home.productCount', { count })}`}
       style={({ pressed }) => [
         styles.tile,
         { backgroundColor: theme.colors.card, borderColor: theme.colors.border, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 },

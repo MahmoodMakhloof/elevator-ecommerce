@@ -25,9 +25,10 @@ import {
   useTheme,
   type InboxItem,
   type InboxTab,
+  listSeparator,
+  usePagedList,
 } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
-import { usePagedList } from '../../src/features/trader/shared/usePagedList';
 
 const POLL_MS = 30_000;
 const PAGE_SIZE = 20;
@@ -81,7 +82,7 @@ export default function TraderMarketScreen() {
     <Tabs.Screen
       options={{
         tabBarBadge: unseen > 0 ? (unseen > 99 ? '99+' : unseen) : undefined,
-        tabBarAccessibilityLabel: unseen > 0 ? `${t('nav.tabs.market')}، ${t('trader.market.newCountA11y', { count: unseen })}` : undefined,
+        tabBarAccessibilityLabel: unseen > 0 ? `${t('nav.tabs.market')}${listSeparator()}${t('trader.market.newCountA11y', { count: unseen })}` : undefined,
         headerRight: () => (
           <Pressable
             onPress={() => router.push('/trader/market-settings')}

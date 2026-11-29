@@ -60,6 +60,7 @@ export type {
   SubmitOfferInput,
   TraderCategory,
   ServedCountries,
+  MarketCategory,
 } from './api/market';
 export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
@@ -85,6 +86,18 @@ export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
 // Hooks
 export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';
 export { usePolling } from './hooks/usePolling';
+export { usePagedList, type PagedList, type PagedListOptions } from './hooks/usePagedList';
+export {
+  useProgressiveList,
+  type ProgressiveListOptions,
+  type ProgressiveListResult,
+} from './hooks/useProgressiveList';
+export {
+  useUnreadNotifications,
+  useUnreadNotificationsSync,
+  unreadBadgeLabel,
+  type UnreadNotificationsState,
+} from './hooks/useUnreadNotifications';
 export { useCountries, useRegions, getCountries, getRegions, detectCountry } from './hooks/useGeo';
 
 // UI kit

@@ -8,7 +8,7 @@
  */
 
 import { StyleSheet, View } from 'react-native';
-import { Card, formatDate, Divider, SectionHeader, Text, useI18n, type cabinApi } from '@montra/core';
+import { Card, formatDate, Divider, SectionHeader, Text, useI18n, type cabinApi, listSeparator } from '@montra/core';
 import { InfoRow } from '../shared/InfoRow';
 import { dimensionsText, doorOpeningText, doorsText, elevatorTypeText, mm, modelName, pickName, ratedLoadText, wallText } from './format';
 
@@ -55,7 +55,7 @@ export function DesignCard({ design }: { design: cabinApi.CabinOrderDesign }) {
       {groups.size === 0 ? (
         <Text variant="caption">{t('factory.detail.noOptions')}</Text>
       ) : (
-        [...groups.values()].map((g) => <InfoRow key={g.name} label={g.name} value={g.options.join(locale === 'ar' ? '، ' : ', ')} />)
+        [...groups.values()].map((g) => <InfoRow key={g.name} label={g.name} value={g.options.join(listSeparator(locale))} />)
       )}
 
       <Divider />

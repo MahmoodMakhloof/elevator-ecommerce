@@ -12,7 +12,7 @@ export function toAmount(value: Money | null | undefined): number {
 }
 
 /**
- * Loose Arabic-aware search key: case, Arabic-Indic digits and the alef / yaa
+ * Loose Arabic-aware search key (the letters below are data: i18n-ignore-file): case, Arabic-Indic digits and the alef / yaa
  * / taa-marbuta spellings people mix when typing part names.
  */
 export function searchKey(value: string | null | undefined): string {

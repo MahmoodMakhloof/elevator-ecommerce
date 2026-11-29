@@ -1,8 +1,8 @@
 /**
  * OWNER: agent "customer-store".
  * Shortcuts to the buyer's own store pages (orders, returns, wallet,
- * rewards). They need an account, so a guest gets the sign-in sheet first;
- * it closes back onto the Store tab with the session ready.
+ * rewards). They need an account, so a guest gets the sign-in sheet first
+ * and then continues to the page they tapped (Back returns to the Store tab).
  */
 
 import { StyleSheet, View } from 'react-native';

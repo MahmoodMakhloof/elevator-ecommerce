@@ -230,7 +230,6 @@ export const store = {
     accountNumber: 'رقم الحساب',
     iban: 'IBAN',
     instapay: 'إنستاباي',
-    copyHint: 'اضغط مطولًا على أي رقم لنسخه.',
     payInstapay: 'ادفع بإنستاباي',
     missing: 'بيانات الحساب غير متاحة الآن. تواصل مع خدمة العملاء.',
   },

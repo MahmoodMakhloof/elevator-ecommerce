@@ -26,6 +26,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
@@ -79,7 +80,7 @@ export default function MaintenanceContractScreen() {
           <InfoRow label={t('projects.maintenance.perMonth')} value={<Price amount={m.monthlyPrice} currency="EGP" />} />
           <InfoRow label={t('projects.maintenance.contractTotal')} value={<Price amount={m.contractTotal} currency="EGP" />} />
           <InfoRow label={t('projects.maintenance.terms')} value={t('projects.maintenance.termsValue', { months: m.contractMonths, visits: m.visitsPerMonth })} />
-          <Text variant="caption">{[m.street, m.landmark, m.city, m.governorate].filter(Boolean).join('، ')}</Text>
+          <Text variant="caption">{[m.street, m.landmark, m.city, m.governorate].filter(Boolean).join(listSeparator())}</Text>
           {m.cancelReason ? <Text variant="caption" tone="danger">{m.cancelReason}</Text> : null}
         </View>
       </Card>

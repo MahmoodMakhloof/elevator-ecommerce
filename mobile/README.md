@@ -36,7 +36,10 @@ Expo Go works for most screens. Push notifications, `expo-updates` reloads and s
 | `EXPO_PUBLIC_API_URL` | `https://api.montralift.com/api/v1` | Include `/api/v1`. Staging: `https://test-api.montralift.com/api/v1`. For a local backend on a phone use your LAN IP, not `localhost`. |
 | `EXPO_PUBLIC_WEB_URL` | `https://montralift.com` | Storefront (Cabin Studio WebView, share links). |
 | `EXPO_PUBLIC_TRADER_WEB_URL` | `https://trader.montralift.com` | Trader portal links. |
+| `EXPO_PUBLIC_SUPPORT_WHATSAPP` | unset | Montra support WhatsApp number, E.164 (`+20 100 123 4567` or `201001234567`; non-digits are stripped). When unset, the customer Account tab hides «المساعدة عبر واتساب». Add it per profile in `eas.json` `env`. |
 | `EAS_PROJECT_ID` | placeholder | Read by `app.config.ts` into `extra.eas.projectId` and the updates URL. |
+
+`EXPO_PUBLIC_WEB_URL` also sets the host the customer app claims for app links (below).
 
 Put local values in `apps/<app>/.env` (git-ignored). `EXPO_PUBLIC_*` values are inlined at build time, so
 restart `expo start` after changing them. Per-profile values for EAS builds are in each `eas.json`.
@@ -60,6 +63,72 @@ eas submit --profile production
 - `runtimeVersion` follows the app version, so OTA updates (`eas update --channel production`) only reach builds with the same native layer.
 - Add the store assets listed in `apps/*/assets/README.md` before a store build.
 
+## App links (customer app)
+
+Storefront links shared on WhatsApp open in the app when it is installed:
+
+| Web URL | App route |
+| --- | --- |
+| `https://montralift.com/items/<slug>` | `/shop/item/<slug>` (the item screen resolves slugs) |
+| `https://montralift.com/market/requests/<id>` | `/request/<id>` |
+| `https://montralift.com/market/requests` | `/requests` |
+
+`apps/customer/app.config.ts` declares `ios.associatedDomains` (`applinks:montralift.com`, `applinks:www.montralift.com`)
+and an Android `intentFilters` entry with `autoVerify` for those path prefixes; `app/+native-intent.tsx` rewrites the
+web path to the app route before expo-router matches it. The OS only hands the link to the app once the **website**
+proves the association — add these two files to the storefront (`frontend-client/public/.well-known/`), served over
+HTTPS from both hosts with `Content-Type: application/json` and **no redirect**:
+
+`/.well-known/apple-app-site-association` (no file extension):
+
+```json
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["<APPLE_TEAM_ID>.com.montralift.app"],
+        "components": [
+          { "/": "/items/*" },
+          { "/": "/market/requests" },
+          { "/": "/market/requests/*" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`/.well-known/assetlinks.json`:
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.montralift.app",
+      "sha256_cert_fingerprints": ["<SHA-256 of the app signing key>"]
+    }
+  }
+]
+```
+
+The Team ID is in the Apple developer account; the Android fingerprint is shown by `eas credentials` (and, with Play
+App Signing, under Play Console → App integrity — list both the upload and the Play signing key). After changing
+the associated domains, rebuild the app (they are native config). Test with
+`npx uri-scheme open "https://montralift.com/items/<slug>" --android` or by tapping a link in Notes/WhatsApp
+(pasting in the browser address bar never opens the app).
+
+## Native modules added during integration
+
+| Package | App | Used for |
+| --- | --- | --- |
+| `expo-clipboard` | both | copy buttons (bank details, WhatsApp link code) via core `CopyButton` / `copyToClipboard` |
+| `expo-print` | both | business: printing delivery notes / invoices (backend HTML); customer: the Cabin Studio spec sheet (`window.print()` in the WebView) |
+| `expo-file-system`, `expo-sharing` | customer | saving Cabin Studio exports (DXF/SVG/PNG/GLB ≤ 15 MB) and opening the share sheet |
+
+All are pinned `~58.0.0`; they are native, so a new development build is needed after `npm install`.
+
 ## RTL and languages
 
 - The saved language (or the device language if supported, else Arabic) is applied at startup. Switching to a
@@ -73,7 +142,7 @@ eas submit --profile production
 ## Checks
 
 ```bash
-npm run check            # syntax check of every .ts/.tsx (works without node_modules)
+npm run check            # syntax + routes + i18n + imports/deps + RTL checks (works without node_modules)
 npm run typecheck-lite   # type check of our own code without node_modules (see AGENTS.md)
 npm run typecheck        # real tsc in each workspace, after npm install
 ```

@@ -26,6 +26,7 @@ import {
   useI18n,
   useSession,
   useTheme,
+  listSeparator,
 } from '@montra/core';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
@@ -128,7 +129,7 @@ export default function ProjectQuotesIdScreen() {
           <Text variant="subheading">{t('projects.quotes.deliveryTo')}</Text>
           <Text variant="body">{q.contactName}</Text>
           <Text variant="caption" style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{q.phone}</Text>
-          <Text variant="caption">{[q.address, q.city, q.governorate].filter(Boolean).join('، ')}</Text>
+          <Text variant="caption">{[q.address, q.city, q.governorate].filter(Boolean).join(listSeparator())}</Text>
           {q.notes ? <Text variant="caption">{q.notes}</Text> : null}
         </View>
       </Card>

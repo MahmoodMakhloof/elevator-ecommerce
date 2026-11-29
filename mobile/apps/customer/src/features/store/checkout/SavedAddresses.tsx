@@ -5,7 +5,7 @@
  */
 
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, Text, useI18n, useTheme, type storeApi } from '@montra/core';
+import { Icon, Text, useI18n, useTheme, type storeApi, listSeparator } from '@montra/core';
 
 export interface SavedAddressesProps {
   addresses: storeApi.SavedAddress[];
@@ -33,7 +33,7 @@ export function SavedAddresses({ addresses, onPick, onDelete }: SavedAddressesPr
                 {a.label}
               </Text>
               <Text variant="caption" numberOfLines={2}>
-                {[a.street, a.city, a.governorate].filter(Boolean).join('، ')}
+                {[a.street, a.city, a.governorate].filter(Boolean).join(listSeparator())}
               </Text>
             </Pressable>
             <Pressable onPress={() => confirmDelete(a)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('store.checkout.deleteAddress', { label: a.label })} style={styles.del}>
