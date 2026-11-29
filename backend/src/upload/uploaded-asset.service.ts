@@ -10,6 +10,9 @@ import { RECEIPT_FILENAME_PATTERN, receiptPathFor } from "./files-receipt-url";
 /** Where uploadReceipt writes; outside the public static root. */
 export const RECEIPT_DIR = () => join(process.cwd(), "private-uploads", "receipts");
 
+/** Customer verification documents (IDs, commercial registers): private, admin and uploader only. */
+export const VERIFICATION_DIR = () => join(process.cwd(), "private-uploads", "verification");
+
 /** The origin our own upload URLs are written with (UploadService uses the same). */
 export function backendHost(): string {
   return process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 4422}`;

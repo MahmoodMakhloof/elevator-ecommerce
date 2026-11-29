@@ -216,6 +216,8 @@ enum FinancialDispositionStatus {
 enum UploadedAssetKind {
   RECEIPT
   IMAGE
+  /// Customer verification documents (IDs, registers): private, admin-only.
+  VERIFICATION_DOC
 }
 
 // DeliveryNote System Enums
@@ -374,10 +376,18 @@ model User {
   password String
   name     String
   phone    String?
-  /// Normalised Egyptian mobile (01xxxxxxxxx) proven by an OTP; the sign-in
+  /// E.164 mobile ("+201012345678") proven by a WhatsApp OTP; the sign-in
   /// identity. Separate from `phone` (free text, not unique, legacy rows).
-  loginPhone         String?   @unique
+  loginPhone         String?   @unique @db.VarChar(20)
   loginPhoneVerifiedAt DateTime?
+  /// UI and message language (ar | en | any added later).
+  locale             String    @default("ar") @db.VarChar(10)
+  /// Last country this user posted a request for: the default next time.
+  countryCode        String?   @db.Char(2)
+  /// Set only when an admin approved the user's documents; null = individual.
+  proType            CustomerProType?
+  proCompanyName     String?   @db.VarChar(200)
+  proVerifiedAt      DateTime?
   role     UserRole @default(CUSTOMER)
   isActive Boolean  @default(true)
 
@@ -451,6 +461,8 @@ model User {
   partRequests             PartRequest[]
   offerContactReveals      PartOfferContactReveal[]
   deviceTokens             DeviceToken[]
+  verifications            CustomerVerification[]    @relation("VerificationApplicant")
+  reviewedVerifications    CustomerVerification[]    @relation("VerificationReviewer")
 
   @@map("users")
 }
@@ -472,6 +484,8 @@ model TraderProfile {
   city             String? // DEPRECATED: Will be migrated to sections
   governorate      String? // DEPRECATED: Will be migrated to sections
   country          String    @default("Egypt") // DEPRECATED: Will be migrated to sections
+  /// Where the trader works (ISO2); requests of this country reach them.
+  countryCode      String    @default("EG") @db.Char(2)
   pickupSectionId  String? // Primary pickup/warehouse location section for shipping calculations
   isVerified       Boolean   @default(false)
   isActive         Boolean   @default(true)
@@ -547,6 +561,8 @@ model TraderProfile {
   interestCategories    TraderCategory[]
   partOffers            PartOffer[]
   partRequestDispatches PartRequestDispatch[]
+  servedCountries       TraderServedCountry[]
+  countryRef            Country                        @relation(fields: [countryCode], references: [code])
 
   // WhatsApp notifications (opt-in via a link code the trader sends from their own phone)
   whatsappChatId          String?   @unique
@@ -570,6 +586,8 @@ model Category {
   slug          String   @unique
   description   String?
   descriptionAr String?
+  /// Languages beyond name/nameAr: { "fr": { "name": "...", "description": "..." } }.
+  translations  Json?
   image         String?
   parentId      String?
   isActive      Boolean  @default(true)
@@ -1254,6 +1272,8 @@ enum NotificationType {
   QUOTE_REQUEST_ANSWERED
   PART_REQUEST_NEW
   PART_OFFER_RECEIVED
+  PRO_VERIFICATION_SUBMITTED
+  PRO_VERIFICATION_REVIEWED
 }
 
 model Notification {
@@ -1383,6 +1403,8 @@ model Item {
   slug           String?  @unique // Arabic-preserving URL slug for SEO product pages
   description    String?  @db.Text
   descriptionAr  String?  @db.Text
+  /// Languages beyond name/nameAr: { "fr": { "name": "...", "description": "..." } }.
+  translations   Json?
   // Search-result overrides. Empty means the storefront derives the title and
   // description from the name, so these are only set where they were written.
   seoTitle       String?  @db.VarChar(255)
@@ -3470,8 +3492,8 @@ model QuoteRequestItem {
 /// A one-time sign-in code sent over WhatsApp. Only a hash is stored.
 model PhoneOtp {
   id         String    @id @default(uuid())
-  /// Normalised Egyptian mobile (01xxxxxxxxx).
-  phone      String
+  /// E.164.
+  phone      String    @db.VarChar(20)
   codeHash   String
   expiresAt  DateTime
   attempts   Int       @default(0)
@@ -3543,7 +3565,10 @@ model PartRequest {
   /// Quick answers: { horsepower?, speed?, agentOnly?, withInstallation? }.
   specs         Json?
   quantity      Int               @default(1)
-  governorate   String            @db.VarChar(100)
+  /// Where the part is delivered (ISO2): chosen by the customer, never inferred
+  /// from their phone. Only traders of this country (or serving it) see it.
+  countryCode   String            @db.Char(2)
+  regionId      String?
   city          String?           @db.VarChar(100)
   source        PartRequestSource @default(APP)
   status        PartRequestStatus @default(OPEN)
@@ -3561,9 +3586,12 @@ model PartRequest {
 
   user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   category   Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  country    Country               @relation(fields: [countryCode], references: [code])
+  region     Region?               @relation(fields: [regionId], references: [id], onDelete: SetNull)
   offers     PartOffer[]
   dispatches PartRequestDispatch[]
 
+  @@index([countryCode, status, createdAt])
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@index([categoryId, status])
@@ -3605,9 +3633,10 @@ model PartOffer {
   traderId       String
   /// One or more prices: [{ label: "سرعة واحدة", price: 85000 }, ...].
   options        Json
-  /// Lowest option price, for sorting.
-  minPrice       Decimal         @db.Decimal(12, 2)
-  currency       String          @default("EGP") @db.VarChar(3)
+  /// Lowest option price, for sorting. Three decimals: KWD/BHD/OMR/JOD use fils.
+  minPrice       Decimal         @db.Decimal(15, 3)
+  /// Always the request country's currency.
+  currency       String          @db.VarChar(3)
   isAgent        Boolean?
   origin         String?         @db.VarChar(100)
   warrantyMonths Int?
@@ -3643,4 +3672,111 @@ model PartOfferContactReveal {
   @@unique([offerId, userId])
   @@index([reviewRequestedAt, createdAt])
   @@map("part_offer_contact_reveals")
+}
+
+// ---------------------------------------------------------------------------
+// Countries (Arab markets) and customer verification
+// ---------------------------------------------------------------------------
+
+/// A country Montra can operate in. Seeded with the Arab countries; only the
+/// enabled ones accept requests. Phone rules live in code (geo/countries.data.ts).
+model Country {
+  /// ISO 3166-1 alpha-2
+  code             String   @id @db.Char(2)
+  nameAr           String   @db.VarChar(100)
+  nameEn           String   @db.VarChar(100)
+  /// Other languages: { "fr": "Égypte" }.
+  translations     Json?
+  dialCode         String   @db.VarChar(5)
+  currency         String   @db.Char(3)
+  currencyDecimals Int      @default(2)
+  timezone         String   @db.VarChar(64)
+  vatRate          Decimal  @default(0) @db.Decimal(5, 2)
+  /// "5,6" = Friday, Saturday (0 = Sunday).
+  weekendDays      String   @default("5,6") @db.VarChar(20)
+  isEnabled        Boolean  @default(false)
+  /// Documents per verification type, overriding the defaults:
+  /// { "TECHNICIAN": ["NATIONAL_ID", "PROFESSION_PROOF"], "COMPANY": [...] }.
+  proDocs          Json?
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  regions         Region[]
+  traders         TraderProfile[]
+  servedBy        TraderServedCountry[]
+  partRequests    PartRequest[]
+  verifications   CustomerVerification[]
+
+  @@map("countries")
+}
+
+/// First-level administrative area (governorate, emirate, region, wilaya).
+model Region {
+  id           String   @id @default(uuid())
+  countryCode  String   @db.Char(2)
+  nameAr       String   @db.VarChar(100)
+  nameEn       String   @db.VarChar(100)
+  translations Json?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+
+  country      Country       @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+  partRequests PartRequest[]
+
+  @@unique([countryCode, nameEn])
+  @@index([countryCode, sortOrder])
+  @@map("regions")
+}
+
+/// A country a trader exports to, in addition to its own.
+model TraderServedCountry {
+  id          String   @id @default(uuid())
+  traderId    String
+  countryCode String   @db.Char(2)
+  createdAt   DateTime @default(now())
+
+  trader  TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  country Country       @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+
+  @@unique([traderId, countryCode])
+  @@index([countryCode])
+  @@map("trader_served_countries")
+}
+
+enum CustomerProType {
+  TECHNICIAN
+  COMPANY
+}
+
+enum CustomerVerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A customer's application to be shown to traders as a verified technician or company.
+model CustomerVerification {
+  id              String                     @id @default(uuid())
+  userId          String
+  type            CustomerProType
+  companyName     String?                    @db.VarChar(200)
+  countryCode     String                     @db.Char(2)
+  /// [{ kind: "NATIONAL_ID", url: "/api/v1/files/verification/<file>" }]
+  documents       Json
+  note            String?                    @db.Text
+  status          CustomerVerificationStatus @default(PENDING)
+  rejectionReason String?                    @db.Text
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  user       User    @relation("VerificationApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User?   @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  country    Country @relation(fields: [countryCode], references: [code])
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("customer_verifications")
 }

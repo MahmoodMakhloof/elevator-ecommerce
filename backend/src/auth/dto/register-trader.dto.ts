@@ -1,4 +1,6 @@
-import { IsEmail, IsString, MinLength, IsOptional, IsObject, IsNotEmpty } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsObject, IsNotEmpty, IsIn } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ARAB_COUNTRIES } from '../../geo/countries.data';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterTraderDto {
@@ -55,5 +57,12 @@ export class RegisterTraderDto {
   @IsOptional()
   @IsString()
   governorate?: string;
+
+  /** Where the business works (ISO2); part requests of this country reach it. Defaults to Egypt. */
+  @ApiProperty({ example: 'EG', required: false })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsIn(ARAB_COUNTRIES.map((c) => c.code))
+  countryCode?: string;
 }
 

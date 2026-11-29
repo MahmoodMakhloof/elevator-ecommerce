@@ -6,6 +6,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { PushService } from './push.service';
+import { placeLabel } from './open-market.service';
+import { t, whatsappLang } from '../i18n/i18n';
 import {
   CUSTOMER_WHATSAPP_BATCH_MS,
   REVIEW_REQUEST_DELAY_MS,
@@ -13,7 +15,14 @@ import {
   TRADER_REMINDER_MS,
   WHATSAPP_FALLBACK_MS,
   chatIdFor,
+  isQuietHours,
 } from './open-market.util';
+
+const PLACE = {
+  city: true,
+  region: { select: { nameAr: true, nameEn: true } },
+  country: { select: { nameAr: true, nameEn: true, timezone: true } },
+} as const;
 
 /** Approved utility templates (see backend/.env.example). */
 export const TEMPLATES = {
@@ -71,10 +80,16 @@ export class OpenMarketScheduler {
     }
   }
 
-  private async template(chatId: string | null, name: string, params: string[], buttonParam?: string): Promise<boolean> {
+  private async template(
+    chatId: string | null,
+    name: string,
+    params: string[],
+    buttonParam: string | undefined,
+    locale: string | null | undefined,
+  ): Promise<boolean> {
     if (!this.env.enabled || !chatId) return false;
     try {
-      await this.whatsapp.sendTemplate(chatId, { name, params, buttonParam });
+      await this.whatsapp.sendTemplate(chatId, { name, params, buttonParam, lang: whatsappLang(locale) });
       return true;
     } catch (err) {
       this.logger.warn(`WhatsApp template ${name} failed: ${(err as Error).message}`);
@@ -123,17 +138,28 @@ export class OpenMarketScheduler {
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
-        request: { select: { id: true, title: true, governorate: true } },
-        trader: { select: { whatsappPhone: true, phone: true, user: { select: { loginPhone: true, phone: true } } } },
+        request: { select: { id: true, title: true, ...PLACE } },
+        trader: {
+          select: {
+            whatsappPhone: true,
+            phone: true,
+            countryRef: { select: { timezone: true } },
+            user: { select: { loginPhone: true, phone: true, locale: true } },
+          },
+        },
       },
     });
     for (const d of due) {
-      const t = d.trader;
+      const tr = d.trader;
+      // Night where the trader is: leave it for the morning (not stamped, retried next tick).
+      if (isQuietHours(tr.countryRef?.timezone, now)) continue;
+      const locale = tr.user?.locale ?? 'ar';
       await this.template(
-        chatIdFor(t.whatsappPhone, t.user?.loginPhone, t.phone, t.user?.phone),
+        chatIdFor(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone),
         TEMPLATES.partRequest,
-        [d.request.title, d.request.governorate],
+        [d.request.title, placeLabel(d.request, locale)],
         d.request.id,
+        locale,
       );
       // Stamped even when there is no number: one attempt per dispatch.
       await this.prisma.partRequestDispatch.update({ where: { id: d.id }, data: { whatsappAt: now } });
@@ -159,11 +185,11 @@ export class OpenMarketScheduler {
     for (const d of due) {
       const offered = d.request.offers.some((o) => o.traderId === d.traderId);
       if (!offered) {
-        await this.push.sendToUsers([d.trader.userId], {
-          title: 'العميل لسه مستني سعرك',
+        await this.push.sendToUsers([d.trader.userId], (locale) => ({
+          title: t(locale, 'market.traderReminder.title'),
           body: d.request.title,
           data: { screen: 'trader-request', id: d.request.id },
-        });
+        }));
       }
       await this.prisma.partRequestDispatch.update({ where: { id: d.id }, data: { remindedAt: now } });
     }
@@ -184,19 +210,22 @@ export class OpenMarketScheduler {
         title: true,
         offersCount: true,
         offersNotified: true,
-        user: { select: { loginPhone: true, phone: true } },
+        country: { select: { timezone: true } },
+        user: { select: { loginPhone: true, phone: true, locale: true } },
       },
     });
     let sent = 0;
     for (const r of candidates) {
       if (sent >= BATCH) break;
       if (r.offersCount <= r.offersNotified) continue;
+      if (isQuietHours(r.country.timezone, now)) continue;
       sent++;
       await this.template(
         chatIdFor(r.user.loginPhone, r.user.phone),
         TEMPLATES.offersReceived,
         [String(r.offersCount), r.title],
         r.id,
+        r.user.locale,
       );
       await this.prisma.partRequest.update({
         where: { id: r.id },
@@ -213,27 +242,30 @@ export class OpenMarketScheduler {
         id: true,
         userId: true,
         offerId: true,
-        user: { select: { loginPhone: true, phone: true } },
+        user: { select: { loginPhone: true, phone: true, locale: true } },
         offer: {
           select: {
             requestId: true,
             reviews: { select: { userId: true } },
             trader: { select: { companyName: true } },
+            request: { select: { country: { select: { timezone: true } } } },
           },
         },
       },
     });
     for (const r of due) {
       const alreadyRated = r.offer.reviews.some((v) => v.userId === r.userId);
+      // A "rate the trader" message is never urgent: wait for daytime.
+      if (!alreadyRated && isQuietHours(r.offer.request.country.timezone, now)) continue;
       if (!alreadyRated) {
         const name = r.offer.trader.companyName;
-        const pushed = await this.push.sendToUsers([r.userId], {
-          title: `اشتريت من ${name}؟`,
-          body: 'قيّم التاجر وساعد غيرك يختار صح',
+        const pushed = await this.push.sendToUsers([r.userId], (locale) => ({
+          title: t(locale, 'market.rate.title', { name }),
+          body: t(locale, 'market.rate.body'),
           data: { screen: 'rate-offer', id: r.offerId, requestId: r.offer.requestId },
-        });
+        }));
         if (!pushed.has(r.userId)) {
-          await this.template(chatIdFor(r.user.loginPhone, r.user.phone), TEMPLATES.rateTrader, [name], r.offerId);
+          await this.template(chatIdFor(r.user.loginPhone, r.user.phone), TEMPLATES.rateTrader, [name], r.offerId, r.user.locale);
         }
       }
       await this.prisma.partOfferContactReveal.update({ where: { id: r.id }, data: { reviewRequestedAt: now } });
@@ -255,8 +287,8 @@ export class OpenMarketScheduler {
       await this.notifications
         .create({
           type: 'SYSTEM_ALERT',
-          title: 'طلب قطعة بدون عروض',
-          message: `${r.reference} — ${r.title} (اتبعت لـ ${r._count.dispatches} تاجر)`,
+          title: t('ar', 'market.stale.title'),
+          message: t('ar', 'market.stale.body', { reference: r.reference, title: r.title, count: r._count.dispatches }),
           link: `/dashboard/part-requests/${r.id}`,
           metadata: { partRequestId: r.id },
         })

@@ -12,6 +12,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -102,12 +103,16 @@ export class CreatePartRequestDto {
   @Max(10000)
   quantity?: number;
 
-  @ApiProperty({ example: 'المنوفية' })
-  @Transform(trim)
-  @IsString()
-  @MinLength(2)
-  @MaxLength(100)
-  governorate!: string;
+  /** Where the part is delivered: chosen by the customer, not taken from their phone. */
+  @ApiProperty({ example: 'EG' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Matches(/^[A-Z]{2}$/)
+  countryCode!: string;
+
+  @ApiPropertyOptional({ description: 'From GET /geo/countries/:code/regions' })
+  @IsOptional()
+  @IsUUID()
+  regionId?: string;
 
   @ApiPropertyOptional({ example: 'منوف' })
   @IsOptional()
@@ -129,10 +134,11 @@ export class OfferOptionDto {
   @MaxLength(80)
   label?: string;
 
+  /** In the request country's currency (up to 3 decimals for KWD/BHD/OMR/JOD). */
   @ApiProperty({ example: 85000 })
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(1)
-  @Max(100_000_000)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(100_000_000_000)
   price!: number;
 }
 
@@ -182,6 +188,15 @@ export class SubmitOfferDto {
   @IsOptional()
   @IsDateString()
   validUntil?: string;
+}
+
+export class SetServedCountriesDto {
+  /** Countries the trader also exports to (its own country is always served). */
+  @ApiProperty({ type: [String], example: ['SA', 'LY'] })
+  @IsArray()
+  @ArrayMaxSize(30)
+  @Matches(/^[A-Z]{2}$/, { each: true })
+  countryCodes!: string[];
 }
 
 export class SetTraderCategoriesDto {
@@ -255,6 +270,11 @@ export class AdminPartRequestQueryDto extends ListQueryDto {
   @Transform(({ obj, key }) => obj[key] === true || String(obj[key]).toLowerCase() === 'true')
   @IsBoolean()
   noOffers?: boolean;
+
+  @ApiPropertyOptional({ example: 'EG' })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  countryCode?: string;
 
   @ApiPropertyOptional({ description: 'Reference, title or phone' })
   @IsOptional()

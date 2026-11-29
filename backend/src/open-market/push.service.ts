@@ -53,29 +53,41 @@ export class PushService {
     return (await this.prisma.deviceToken.count({ where: { userId } })) > 0;
   }
 
-  /** Sends to every device of every user; returns the user ids that had at least one device. */
-  async sendToUsers(userIds: string[], message: PushMessage): Promise<Set<string>> {
+  /**
+   * Sends to every device of every user; returns the user ids Expo accepted a
+   * message for. `message` may be built per recipient language.
+   */
+  async sendToUsers(userIds: string[], message: PushMessage | ((locale: string) => PushMessage)): Promise<Set<string>> {
     const reached = new Set<string>();
     if (!userIds.length) return reached;
     const devices = await this.prisma.deviceToken.findMany({
       where: { userId: { in: [...new Set(userIds)] } },
-      select: { token: true, userId: true },
+      select: { token: true, userId: true, user: { select: { locale: true } } },
     });
     if (!devices.length) return reached;
+    const build = typeof message === 'function' ? message : () => message;
+    const byLocale = new Map<string, PushMessage>();
+    const messageFor = (locale: string) => {
+      if (!byLocale.has(locale)) byLocale.set(locale, build(locale));
+      return byLocale.get(locale)!;
+    };
 
     const dead: string[] = [];
     for (let i = 0; i < devices.length; i += BATCH) {
       const chunk = devices.slice(i, i + BATCH);
       const tickets = await this.post(
-        chunk.map((d) => ({
+        chunk.map((d) => {
+          const m = messageFor(d.user?.locale || 'ar');
+          return {
           to: d.token,
-          title: message.title,
-          body: message.body,
-          data: message.data ?? {},
+          title: m.title,
+          body: m.body,
+          data: m.data ?? {},
           sound: 'default',
           priority: 'high',
           channelId: 'default',
-        })),
+          };
+        }),
       );
       chunk.forEach((d, idx) => {
         const t = tickets?.[idx];

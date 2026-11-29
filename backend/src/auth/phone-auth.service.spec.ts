@@ -6,7 +6,7 @@ import { PhoneAuthService, OTP_TEMPLATE } from './phone-auth.service';
 import { hashOtp } from './phone-otp.util';
 
 describe('PhoneAuthService', () => {
-  const PHONE = '01012345678';
+  const PHONE = '+201012345678';
   const NOW = new Date('2026-12-01T10:00:00Z');
   let prisma: ReturnType<typeof createMockPrisma>;
   let provider: FakeWhatsAppProvider;
@@ -53,6 +53,7 @@ describe('PhoneAuthService', () => {
       expect(name).toBe('sendTemplate');
       expect(chatId).toBe('201012345678@c.us');
       expect(template.name).toBe(OTP_TEMPLATE);
+      expect(template.lang).toBe('ar');
       expect(stored.codeHash).toBe(hashOtp(PHONE, template.params[0]));
     });
 
@@ -100,11 +101,12 @@ describe('PhoneAuthService', () => {
       prisma.phoneOtp.updateMany.mockResolvedValue({ count: 1 });
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockImplementation(async ({ data }: any) => user({ ...data, id: 'new' }));
-      const r = await service.verify(PHONE, '123456', ' أحمد ', NOW);
+      const r = await service.verify(PHONE, '123456', ' أحمد ', NOW, 'en-GB');
       expect(r.isNewUser).toBe(true);
       expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({
         name: 'أحمد',
         loginPhone: PHONE,
+        locale: 'en',
         role: 'CUSTOMER',
       });
       expect(prisma.user.create.mock.calls[0][0].data.email).toBeUndefined();
@@ -125,6 +127,16 @@ describe('PhoneAuthService', () => {
       prisma.phoneOtp.findFirst.mockResolvedValue(otp());
       prisma.phoneOtp.updateMany.mockResolvedValue({ count: 0 });
       await expect(service.verify(PHONE, '123456', undefined, NOW)).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+  });
+
+  describe('requestCode for a Saudi number', () => {
+    it('sends to the international chat id in the requested language', async () => {
+      prisma.phoneOtp.findMany.mockResolvedValue([]);
+      prisma.phoneOtp.create.mockResolvedValue({});
+      await service.requestCode('+966512345678', NOW, 'en');
+      expect(provider.calls[0][1]).toBe('966512345678@c.us');
+      expect((provider.calls[0][2] as any).lang).toBe('en');
     });
   });
 

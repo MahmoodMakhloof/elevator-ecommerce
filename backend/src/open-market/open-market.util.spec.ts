@@ -3,7 +3,7 @@ import {
   OFFER_MAX_TTL_MS,
   chatIdFor,
   cleanOptions,
-  displayPhone,
+  bestPhone,
   minPrice,
   newRequestReference,
   offerValidUntil,
@@ -42,14 +42,19 @@ describe('open-market util', () => {
   it('builds a WhatsApp chat id from whichever phone field is usable', () => {
     expect(chatIdFor(null, '01012345678')).toBe('201012345678@c.us');
     expect(chatIdFor('201112223333')).toBe('201112223333@c.us');
-    expect(chatIdFor('+20 100 123 4567')).toBe('201001234567@c.us');
+    expect(chatIdFor('+966 51 234 5678')).toBe('966512345678@c.us');
     expect(chatIdFor('not a phone', undefined)).toBeNull();
   });
 
-  it('formats a dialable local number', () => {
-    expect(displayPhone('201012345678')).toBe('01012345678');
-    expect(displayPhone(null, '١٠١٢٣٤٥٦٧٨')).toBe('01012345678');
-    expect(displayPhone('123')).toBeNull();
+  it('picks the first usable phone as E.164 (legacy local numbers are Egyptian)', () => {
+    expect(bestPhone(null, '١٠١٢٣٤٥٦٧٨')).toBe('+201012345678');
+    expect(bestPhone('+96550012345')).toBe('+96550012345');
+    expect(bestPhone('123')).toBeNull();
+  });
+
+  it('rounds prices to the currency minor units', () => {
+    expect(cleanOptions([{ price: 12.3456 }], 3)).toEqual([{ label: '', price: 12.346 }]);
+    expect(cleanOptions([{ price: 1500.6 }], 0)).toEqual([{ label: '', price: 1501 }]);
   });
 
   it('accepts only Expo push tokens', () => {

@@ -15,12 +15,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { AuthService } from './auth.service';
+import { chatIdFromE164 } from '../common/phone/international-phone';
+import { normalizeLocale, whatsappLang } from '../i18n/i18n';
 import {
   OTP_MAX_ATTEMPTS,
   OTP_MAX_PER_HOUR,
   OTP_RESEND_MS,
   OTP_TTL_MS,
-  chatIdForEgyptianMobile,
   generateOtp,
   hashOtp,
   otpMatches,
@@ -32,7 +33,7 @@ export const OTP_TEMPLATE = 'montra_otp';
 const DEFAULT_NAME = 'عميل مونترا';
 
 /**
- * Phone sign-in: a 6-digit code sent over WhatsApp. Verifying it signs in the
+ * Phone sign-in (any country, E.164): a 6-digit code sent over WhatsApp. Verifying it signs in the
  * account that owns the phone (User.loginPhone), creating a CUSTOMER account
  * the first time. A phone is only ever attached to an account by proving it:
  * legacy `User.phone` values were typed by hand and are never matched.
@@ -48,7 +49,8 @@ export class PhoneAuthService {
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
   ) {}
 
-  async requestCode(phone: string, now = new Date()): Promise<{ sent: true; expiresInSeconds: number; resendInSeconds: number }> {
+  /** `phone` is E.164 (the DTO normalises it); `locale` picks the template language. */
+  async requestCode(phone: string, now = new Date(), locale?: string | null): Promise<{ sent: true; expiresInSeconds: number; resendInSeconds: number }> {
     const recent = await this.prisma.phoneOtp.findMany({
       where: { phone, createdAt: { gte: new Date(now.getTime() - 3_600_000) } },
       orderBy: { createdAt: 'desc' },
@@ -74,10 +76,11 @@ export class PhoneAuthService {
       this.logger.warn(`[dev] OTP for ${phone}: ${code}`);
     } else {
       try {
-        await this.whatsapp.sendTemplate(chatIdForEgyptianMobile(phone), {
+        await this.whatsapp.sendTemplate(chatIdFromE164(phone), {
           name: OTP_TEMPLATE,
           params: [code],
           buttonParam: code,
+          lang: whatsappLang(locale),
         });
       } catch (err) {
         this.logger.error(`Could not send the OTP over WhatsApp: ${(err as Error).message}`);
@@ -108,7 +111,7 @@ export class PhoneAuthService {
     if (claimed.count !== 1) throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
   }
 
-  async verify(phone: string, code: string, name: string | undefined, now = new Date()) {
+  async verify(phone: string, code: string, name: string | undefined, now = new Date(), locale?: string) {
     await this.consume(phone, code, now);
 
     let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true } });
@@ -121,6 +124,7 @@ export class PhoneAuthService {
             phone,
             loginPhone: phone,
             loginPhoneVerifiedAt: now,
+            locale: normalizeLocale(locale),
             password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
             role: 'CUSTOMER',
           },
@@ -156,5 +160,11 @@ export class PhoneAuthService {
       throw err;
     }
     return { linked: true, phone };
+  }
+
+  async setLocale(userId: string, locale: string) {
+    const value = normalizeLocale(locale);
+    await this.prisma.user.update({ where: { id: userId }, data: { locale: value } });
+    return { locale: value };
   }
 }

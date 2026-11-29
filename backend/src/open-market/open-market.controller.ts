@@ -27,6 +27,7 @@ import {
   ListQueryDto,
   RateOfferDto,
   RegisterDeviceDto,
+  SetServedCountriesDto,
   SetTraderCategoriesDto,
   SubmitOfferDto,
   TraderInboxQueryDto,
@@ -114,6 +115,18 @@ export class OpenMarketTraderController {
   @ApiOperation({ summary: 'Replace the categories I receive requests for' })
   async setCategories(@CurrentUser('id') userId: string, @Body() dto: SetTraderCategoriesDto) {
     return this.market.setTraderCategories(await this.market.traderIdFor(userId), dto.categoryIds);
+  }
+
+  @Get('countries')
+  @ApiOperation({ summary: 'My country and the countries I export to' })
+  async countries(@CurrentUser('id') userId: string) {
+    return this.market.getServedCountries(await this.market.traderIdFor(userId));
+  }
+
+  @Put('countries')
+  @ApiOperation({ summary: 'Countries I export to (requests from them reach me too)' })
+  async setCountries(@CurrentUser('id') userId: string, @Body() dto: SetServedCountriesDto) {
+    return this.market.setServedCountries(await this.market.traderIdFor(userId), dto.countryCodes);
   }
 
   @Get('requests')

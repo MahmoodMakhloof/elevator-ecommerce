@@ -46,3 +46,32 @@ export function isReceiptUrlFor(stored: string | null | undefined, filename: str
     return false;
   }
 }
+
+/**
+ * Verification documents: same generated file names as receipts, served from
+ * /files/verification/<file>. The stored URL is the path only (no host), so it
+ * survives a domain change and is never echoed from client input.
+ */
+export const VERIFICATION_URL = /^\/api\/v1\/files\/verification\/([0-9]+-[a-f0-9]+\.(?:jpg|png|webp|gif))$/;
+
+export function verificationDocPathFor(filename: string): string {
+  const prefix = (process.env.API_PREFIX || "api/v1").replace(/^\/+|\/+$/g, "");
+  return `/${prefix}/files/verification/${filename}`;
+}
+
+/** The file name of a verification document URL we issued, or null. */
+export function verificationDocFilename(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  let path = url;
+  try {
+    if (/^https?:\/\//.test(url)) {
+      const u = new URL(url);
+      if (u.search || u.hash) return null;
+      path = u.pathname;
+    }
+  } catch {
+    return null;
+  }
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return RECEIPT_FILENAME_PATTERN.test(name) && path === verificationDocPathFor(name) ? name : null;
+}

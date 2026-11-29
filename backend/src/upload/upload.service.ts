@@ -3,7 +3,8 @@ import { UploadedAssetKind } from "@prisma/client";
 import { writeFile, mkdir, unlink } from "fs/promises";
 import { join } from "path";
 import { createHash, randomBytes } from "crypto";
-import { RECEIPT_DIR, UploadedAssetService, backendHost, canonicalReceiptUrl } from "./uploaded-asset.service";
+import { RECEIPT_DIR, VERIFICATION_DIR, UploadedAssetService, backendHost, canonicalReceiptUrl } from "./uploaded-asset.service";
+import { verificationDocPathFor } from "./files-receipt-url";
 
 /** Who is uploading: the asset row records them and the quota is theirs. */
 export interface Uploader {
@@ -45,6 +46,19 @@ export class UploadService {
       // is exactly the one they submit (API_PREFIX="/api/v1" used to yield
       // "host//api/v1/…", which the receipt DTOs then refused).
       url: canonicalReceiptUrl,
+    });
+  }
+
+  /**
+   * Verification documents (ID cards, commercial registers) of customers who
+   * apply to be shown as a technician or company. Private like receipts;
+   * served by FilesController to the uploader and admins only.
+   */
+  async uploadVerificationDoc(file: Express.Multer.File, uploader: Uploader) {
+    return this.saveValidatedImage(file, uploader, {
+      kind: "VERIFICATION_DOC",
+      dir: VERIFICATION_DIR(),
+      url: verificationDocPathFor,
     });
   }
 

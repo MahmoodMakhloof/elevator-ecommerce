@@ -14,6 +14,7 @@ import { join } from "path";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
+import { VERIFICATION_DIR } from "./uploaded-asset.service";
 import {
   RECEIPT_FILENAME_PATTERN as FILENAME_PATTERN,
   isReceiptUrlFor,
@@ -68,6 +69,35 @@ export class FilesController {
     const ext = filename.slice(filename.lastIndexOf(".") + 1);
     res.setHeader("Content-Type", CONTENT_TYPES[ext] ?? "application/octet-stream");
     res.setHeader("Cache-Control", "private, max-age=300");
+    res.sendFile(filePath);
+  }
+
+  @Get("verification/:filename")
+  @ApiOperation({ summary: "Serve a verification document (the uploader or an admin only)" })
+  async getVerificationDoc(
+    @Param("filename") filename: string,
+    @CurrentUser() user: { id: string; role: string },
+    @Res() res: Response,
+  ) {
+    if (!FILENAME_PATTERN.test(filename)) {
+      throw new BadRequestException("Invalid filename");
+    }
+    const asset = await this.prisma.uploadedAsset.findUnique({
+      where: { filename },
+      select: { kind: true, uploaderId: true, deletedAt: true },
+    });
+    const allowed =
+      asset?.kind === "VERIFICATION_DOC" &&
+      !asset.deletedAt &&
+      (user.role === "ADMIN" || asset.uploaderId === user.id);
+    if (!allowed) throw new NotFoundException("Document not found");
+
+    const filePath = join(VERIFICATION_DIR(), filename);
+    if (!existsSync(filePath)) throw new NotFoundException("Document not found");
+    const ext = filename.slice(filename.lastIndexOf(".") + 1);
+    res.setHeader("Content-Type", CONTENT_TYPES[ext] ?? "application/octet-stream");
+    // Identity documents: never cached by shared caches or kept by the browser.
+    res.setHeader("Cache-Control", "private, no-store");
     res.sendFile(filePath);
   }
 

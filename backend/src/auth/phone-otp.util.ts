@@ -25,8 +25,3 @@ export function otpMatches(phone: string, code: string, storedHash: string): boo
   const b = Buffer.from(storedHash, 'utf8');
   return a.length === b.length && timingSafeEqual(a, b);
 }
-
-/** 01098765432 → 201098765432@c.us */
-export function chatIdForEgyptianMobile(mobile: string): string {
-  return `20${mobile.replace(/^0/, '')}@c.us`;
-}

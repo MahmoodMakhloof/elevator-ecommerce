@@ -125,6 +125,7 @@ export class AuthService {
               address: dto.address,
               city: dto.city,
               governorate: dto.governorate,
+              countryCode: dto.countryCode ?? 'EG',
             },
           },
         },
@@ -203,6 +204,7 @@ export class AuthService {
               address: dto.address,
               city: dto.city,
               governorate: dto.governorate,
+              countryCode: dto.countryCode ?? 'EG',
               isCabinManufacturer: true,
             },
           },
@@ -314,6 +316,10 @@ export class AuthService {
         email: true,
         phone: true,
         loginPhone: true,
+        locale: true,
+        countryCode: true,
+        proType: true,
+        proCompanyName: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -556,6 +562,10 @@ export class AuthService {
     name: string;
     phone: string | null;
     loginPhone?: string | null;
+    locale?: string;
+    countryCode?: string | null;
+    proType?: string | null;
+    proCompanyName?: string | null;
     role: string;
     createdAt: Date;
     updatedAt: Date;
@@ -570,6 +580,10 @@ export class AuthService {
         name: user.name,
         phone: user.phone,
         loginPhone: user.loginPhone ?? null,
+        locale: user.locale ?? 'ar',
+        countryCode: user.countryCode ?? null,
+        proType: user.proType ?? null,
+        proCompanyName: user.proCompanyName ?? null,
         role: user.role,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,

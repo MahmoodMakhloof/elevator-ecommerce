@@ -21,7 +21,8 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { LinkPhoneDto, RequestPhoneOtpDto, VerifyPhoneOtpDto } from './dto/phone-otp.dto';
+import { LinkPhoneDto, RequestPhoneOtpDto, UpdateLocaleDto, VerifyPhoneOtpDto } from './dto/phone-otp.dto';
+import { localeFromHeader } from '../i18n/i18n';
 import { PhoneAuthService } from './phone-auth.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -76,8 +77,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Send a sign-in code to a phone over WhatsApp' })
   @ApiResponse({ status: 200, description: 'Code sent' })
   @ApiResponse({ status: 429, description: 'Too many codes for this number' })
-  requestOtp(@Body() dto: RequestPhoneOtpDto) {
-    return this.phoneAuth.requestCode(dto.phone);
+  requestOtp(@Body() dto: RequestPhoneOtpDto, @Req() req: Request) {
+    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']));
   }
 
   @Public()
@@ -92,10 +93,19 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name);
+    const locale = dto.locale ?? localeFromHeader(req.headers['accept-language']) ?? undefined;
+    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale);
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
+  }
+
+  @Patch('me/locale')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Set my language (notifications and messages follow it)' })
+  setLocale(@CurrentUser('id') userId: string, @Body() dto: UpdateLocaleDto) {
+    return this.phoneAuth.setLocale(userId, dto.locale);
   }
 
   @Post('otp/link')

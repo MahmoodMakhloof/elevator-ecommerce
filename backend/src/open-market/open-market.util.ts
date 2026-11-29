@@ -1,6 +1,5 @@
 import { randomInt } from 'crypto';
-import { normaliseEgyptianMobile, EGYPTIAN_MOBILE } from '../partner-applications/phone.util';
-import { chatIdForEgyptianMobile } from '../auth/phone-otp.util';
+import { chatIdFromE164, parsePhone } from '../common/phone/international-phone';
 
 /** How long a request accepts offers. */
 export const REQUEST_TTL_MS = 3 * 24 * 3_600_000;
@@ -35,10 +34,14 @@ export interface OfferOption {
   price: number;
 }
 
-/** Trims labels, drops empty/invalid rows; the first option may have an empty label. */
-export function cleanOptions(raw: Array<{ label?: string; price: number }>): OfferOption[] {
+/**
+ * Trims labels, rounds prices to the currency's minor units (3 for KWD, 0 for
+ * IQD), drops empty/invalid rows. The first option may have an empty label.
+ */
+export function cleanOptions(raw: Array<{ label?: string; price: number }>, currencyDecimals = 2): OfferOption[] {
+  const f = 10 ** currencyDecimals;
   return (raw ?? [])
-    .map((o) => ({ label: String(o?.label ?? '').trim().slice(0, 80), price: Math.round(Number(o?.price) * 100) / 100 }))
+    .map((o) => ({ label: String(o?.label ?? '').trim().slice(0, 80), price: Math.round(Number(o?.price) * f) / f }))
     .filter((o) => Number.isFinite(o.price) && o.price > 0)
     .slice(0, MAX_OPTIONS);
 }
@@ -56,27 +59,39 @@ export function offerValidUntil(requested: Date | string | undefined, now: Date)
   return new Date(Math.min(t, max));
 }
 
-/** A WhatsApp chat id for whatever phone fields an account has, or null. */
-export function chatIdFor(...phones: Array<string | null | undefined>): string | null {
+/**
+ * The first usable phone among an account's fields, as E.164. Legacy rows hold
+ * local Egyptian numbers ("010…"), hence Egypt as the default country.
+ */
+export function bestPhone(...phones: Array<string | null | undefined>): string | null {
   for (const p of phones) {
-    if (!p) continue;
-    const digits = String(p).replace(/\D/g, '');
-    // Already international (e.g. TraderProfile.whatsappPhone = 2010xxxxxxxx).
-    if (/^20(1[0125]\d{8})$/.test(digits)) return `${digits}@c.us`;
-    const local = normaliseEgyptianMobile(String(p));
-    if (typeof local === 'string' && EGYPTIAN_MOBILE.test(local)) return chatIdForEgyptianMobile(local);
+    const parsed = p ? parsePhone(p, 'EG') : null;
+    if (parsed) return parsed.e164;
   }
   return null;
 }
 
-/** A dialable local number for the "contact" button. */
-export function displayPhone(...phones: Array<string | null | undefined>): string | null {
-  for (const p of phones) {
-    if (!p) continue;
-    const digits = String(p).replace(/\D/g, '');
-    if (/^201[0125]\d{8}$/.test(digits)) return `0${digits.slice(2)}`;
-    const local = normaliseEgyptianMobile(String(p));
-    if (typeof local === 'string' && EGYPTIAN_MOBILE.test(local)) return local;
+/** A WhatsApp chat id for whatever phone fields an account has, or null. */
+export function chatIdFor(...phones: Array<string | null | undefined>): string | null {
+  const e164 = bestPhone(...phones);
+  return e164 ? chatIdFromE164(e164) : null;
+}
+
+/** WhatsApp messages wait for daytime in the recipient's country (push is the user's own setting). */
+export const QUIET_START_HOUR = 22;
+export const QUIET_END_HOUR = 8;
+
+/** The hour (0–23) it is now in a time zone; UTC if the zone is unknown. */
+export function localHour(timezone: string | null | undefined, now: Date): number {
+  try {
+    const h = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: timezone || 'UTC' }).format(now);
+    return Number(h) % 24;
+  } catch {
+    return now.getUTCHours();
   }
-  return null;
+}
+
+export function isQuietHours(timezone: string | null | undefined, now: Date): boolean {
+  const h = localHour(timezone, now);
+  return h >= QUIET_START_HOUR || h < QUIET_END_HOUR;
 }
