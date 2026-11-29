@@ -40,6 +40,8 @@ interface ApiContext {
   onUnauthorized: () => void;
   /** Identifies the app in server logs ("customer-app" / "business-app"). */
   clientName: string;
+  /** The API renewed an ageing session token (X-Session-Token response header). */
+  onTokenRenewed: (token: string) => void;
 }
 
 const context: ApiContext = {
@@ -47,6 +49,7 @@ const context: ApiContext = {
   getLocale: () => 'ar',
   onUnauthorized: () => undefined,
   clientName: 'montra-app',
+  onTokenRenewed: () => undefined,
 };
 
 /** Called once by the session store, the i18n provider and each app's root layout. */
@@ -176,6 +179,10 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     clearTimeout(timer);
     signal?.removeEventListener('abort', onCallerAbort);
   }
+
+  // Sliding session: the API sends a fresh token once ours is past half-life.
+  const renewed = token ? res.headers.get('x-session-token') : null;
+  if (renewed && renewed !== token) context.onTokenRenewed(renewed);
 
   const data = await parseBody(res);
   if (!res.ok) {

@@ -54,6 +54,11 @@ export interface VerifyOtpInput {
   /** Only used when the number has no account yet. */
   name?: string;
   locale?: string;
+  /**
+   * 'business': an unknown number gets 404 instead of a new customer account
+   * (the business app; traders and factories register on the trader portal).
+   */
+  audience?: 'customer' | 'business';
 }
 
 export interface AuthSession {
@@ -70,6 +75,14 @@ export function requestOtp(phone: string, countryCode: string): Promise<OtpReque
 /** `client: 'app'` makes the API return the token in the body instead of a cookie. */
 export function verifyOtp(input: VerifyOtpInput): Promise<AuthSession> {
   return http.post('/auth/otp/verify', { ...input, client: 'app' }, { auth: false });
+}
+
+/**
+ * Email + password sign-in (traders whose account has no verified phone yet).
+ * `client: 'app'` returns the token in the body.
+ */
+export function login(email: string, password: string): Promise<Omit<AuthSession, 'isNewUser'>> {
+  return http.post('/auth/login', { email, password, client: 'app' }, { auth: false });
 }
 
 export function me(): Promise<User> {

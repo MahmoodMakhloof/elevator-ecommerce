@@ -1,4 +1,4 @@
-import { HttpException, ServiceUnavailableException, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { HttpException, ServiceUnavailableException, UnauthorizedException, ConflictException, NotFoundException } from '@nestjs/common';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 import { FakeWhatsAppProvider } from '../whatsapp/testing/fake-provider';
 import { readWhatsAppEnv } from '../whatsapp/whatsapp.env';
@@ -151,6 +151,16 @@ describe('PhoneAuthService', () => {
       await service.requestCode('+966512345678', NOW, 'en');
       expect(provider.calls[0][1]).toBe('966512345678@c.us');
       expect((provider.calls[0][2] as any).lang).toBe('en');
+    });
+  });
+
+  describe('verify from the business app', () => {
+    it('does not create a customer account for an unknown number', async () => {
+      prisma.phoneOtp.findFirst.mockResolvedValue({ id: 'o1', phone: PHONE, codeHash: hashOtp(PHONE, '123456'), attempts: 0 });
+      prisma.phoneOtp.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.verify(PHONE, '123456', undefined, NOW, undefined, 'business')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
   });
 

@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -117,11 +118,22 @@ export class PhoneAuthService {
     if (claimed.count !== 1) throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
   }
 
-  async verify(phone: string, code: string, name: string | undefined, now = new Date(), locale?: string) {
+  async verify(
+    phone: string,
+    code: string,
+    name: string | undefined,
+    now = new Date(),
+    locale?: string,
+    audience: 'customer' | 'business' = 'customer',
+  ) {
     await this.consume(phone, code, now);
 
     let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true } });
     let created = false;
+    if (!user && audience === 'business') {
+      // The code is spent either way; a business account is created on the trader portal.
+      throw new NotFoundException('No business account uses this number. Register on the trader portal, or sign in with your email.');
+    }
     if (!user) {
       try {
         user = await this.prisma.user.create({

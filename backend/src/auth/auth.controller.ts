@@ -94,7 +94,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const locale = dto.locale ?? localeFromHeader(req.headers['accept-language']) ?? undefined;
-    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale);
+    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale, dto.audience);
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
@@ -179,6 +179,8 @@ export class AuthController {
   ) {
     // req.ip is the client address nginx saw (trust proxy 1, see configure-app).
     const result = await this.authService.login(dto, req.ip);
+    // Mobile apps send the token as a Bearer header and keep it themselves.
+    if (dto.client === 'app') return result;
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
   }

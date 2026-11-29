@@ -147,6 +147,11 @@ export const useSession = create<SessionState>()((set, get) => ({
 
 configureApi({
   getToken: () => useSession.getState().token,
+  onTokenRenewed: (token) => {
+    if (!useSession.getState().token) return; // signed out meanwhile
+    useSession.setState({ token });
+    void setItem(StorageKeys.token, token);
+  },
   onUnauthorized: () => {
     if (useSession.getState().token) void useSession.getState().signOut();
   },

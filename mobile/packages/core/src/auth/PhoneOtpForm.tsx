@@ -30,11 +30,24 @@ export interface PhoneOtpFormProps {
   askName?: boolean;
   /** Preselected dial-code country before detection finishes. */
   defaultCountry?: string;
+  /** 'business': an unknown number is refused (404) instead of creating a customer account. */
+  audience?: 'customer' | 'business';
+  /**
+   * Message to show for the business-app 404 (no account with this number).
+   * Defaults to the API's message.
+   */
+  noAccountMessage?: string;
 }
 
 const CODE_LENGTH = 6;
 
-export function PhoneOtpForm({ onSignedIn, askName = true, defaultCountry = 'EG' }: PhoneOtpFormProps) {
+export function PhoneOtpForm({
+  onSignedIn,
+  askName = true,
+  defaultCountry = 'EG',
+  audience,
+  noAccountMessage,
+}: PhoneOtpFormProps) {
   const { t, locale } = useI18n();
   const signIn = useSession((s) => s.signIn);
   const [countries, setCountries] = useState<Country[]>([]);
@@ -99,10 +112,15 @@ export function PhoneOtpForm({ onSignedIn, askName = true, defaultCountry = 'EG'
         code,
         name: askName && name.trim() ? name.trim() : undefined,
         locale,
+        ...(audience ? { audience } : {}),
       });
       await signIn(session);
       onSignedIn(session);
     } catch (err) {
+      if (audience === 'business' && isApiError(err) && err.status === 404 && noAccountMessage) {
+        setError(noAccountMessage);
+        return;
+      }
       setError(apiErrorMessage(err, isApiError(err) && err.status === 0 ? t('common.errors.network') : t('common.auth.verifyFailed')));
     } finally {
       setBusy(false);

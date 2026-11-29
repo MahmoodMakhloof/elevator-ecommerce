@@ -46,6 +46,15 @@ export class VerifyPhoneOtpDto extends RequestPhoneOtpDto {
   locale?: string;
 
   /**
+   * `business`: the business app — an unknown number gets 404 instead of a new
+   * customer account (traders and factories register on the trader portal).
+   */
+  @ApiPropertyOptional({ enum: ['customer', 'business'] })
+  @IsOptional()
+  @IsIn(['customer', 'business'])
+  audience?: 'customer' | 'business';
+
+  /**
    * `app`: the mobile app keeps the token itself (returned in the body).
    * `web` (default): the token goes in the session cookie only.
    */
