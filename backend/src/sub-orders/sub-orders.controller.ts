@@ -12,7 +12,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from "@nestjs/swagger";
 import { SubOrdersService } from "./sub-orders.service";
 import { OrderDetailsService } from "./order-details.service";
 import { AssignSubOrderDto } from "./dto/assign-suborder.dto";
@@ -32,6 +32,7 @@ import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
 import { DeliveryNotesService } from "../delivery-notes/delivery-notes.service";
+import { parsePageQuery } from "../common/pagination.util";
 
 @ApiTags("SubOrders")
 @Controller("sub-orders")
@@ -63,17 +64,23 @@ export class SubOrdersController {
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all SubOrders for current trader with optional status filter" })
   @ApiResponse({ status: 200, description: "SubOrders retrieved successfully" })
+  @ApiQuery({ name: "page", required: false, description: "1-based; when given the response is { items, total, page, limit }" })
+  @ApiQuery({ name: "limit", required: false, description: "Page size (default 20, max 100); used with page" })
   async getTraderSubOrders(
     @CurrentUser() user: any,
-    @Query("status") status?: string
+    @Query("status") status?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
   ) {
+    const paging = parsePageQuery(page, limit);
     const trader = await this.prisma.traderProfile.findUnique({
       where: { userId: user.id },
     });
     if (!trader) {
       throw new NotFoundException("Trader profile not found");
     }
-    return this.subOrdersService.getSubOrdersForTrader(trader.id, status as any);
+    // Without `page` the plain array is returned (the web trader portal reads it).
+    return this.subOrdersService.getSubOrdersForTrader(trader.id, status as any, paging);
   }
 
   @Get("order/:orderId")

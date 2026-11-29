@@ -271,13 +271,22 @@ export class NotificationsService {
     const statusInfo = statusMessages[status];
     if (!statusInfo) return;
 
+    // The app opens the parent order (store-order push), so record its id too.
+    let orderId: string | undefined;
+    try {
+      const so = await this.prisma.subOrder.findUnique({ where: { id: subOrderId }, select: { orderId: true } });
+      orderId = so?.orderId ?? undefined;
+    } catch {
+      orderId = undefined;
+    }
+
     await this.create({
       userId,
       type: NotificationType.ORDER_STATUS_CHANGED,
       title: statusInfo.title,
       message: statusInfo.message,
       link: `/orders/${subOrderId}`,
-      metadata: { subOrderId, status, orderNumber },
+      metadata: { subOrderId, status, orderNumber, ...(orderId ? { orderId } : {}) },
     });
   }
 

@@ -11,6 +11,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { emitNotificationCreated } from '../notifications/notification-events';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
@@ -310,10 +311,12 @@ export class CabinOrdersService {
   private async notifyOrder(order: any, title: string, customerMessage?: string) {
     try {
       const message = `${title} — رقم الطلب ${order.orderNumber}`;
-      await Promise.all([
-        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}` } }),
-        this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}` } }),
+      const [customerNotice] = await Promise.all([
+        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
+        this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
       ]);
+      // App push for the customer; the admin row is never pushed. Never throws.
+      emitNotificationCreated(customerNotice);
     } catch (error) {
       this.logger.error(`Cabin order notification failed: ${(error as Error).message}`);
     }

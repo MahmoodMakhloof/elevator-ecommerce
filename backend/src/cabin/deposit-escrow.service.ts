@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import { PrismaService } from '../prisma/prisma.service';
+import { emitNotificationCreated } from '../notifications/notification-events';
 import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
@@ -107,6 +108,7 @@ export class DepositEscrowService {
       'تم استلام إيصال العربون',
       `استلمنا إيصال تحويل عربون طلب الكابينة ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
       `/cabin-orders/${order.id}`,
+      order.id,
     );
     this.logger.log(`Deposit receipt submitted for cabin order ${order.orderNumber}`);
     return updated;
@@ -173,6 +175,7 @@ export class DepositEscrowService {
       'تم تأكيد استلام العربون',
       `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) لدى المنصة. جاري بدء التصنيع.`,
       `/cabin-orders/${order.id}`,
+      order.id,
     );
     // Only orders assigned under the old manufacturer-first flow have someone to tell.
     // New orders have no manufacturer yet — the chain below is what finds one.
@@ -182,6 +185,7 @@ export class DepositEscrowService {
         'العربون محجوز لدى المنصة',
         `عربون طلب الكابينة ${order.orderNumber} محجوز لدى المنصة — يمكنك بدء التصنيع بأمان.`,
         `/dashboard/cabin-orders/${order.id}`,
+        order.id,
       );
     }
     this.logger.log(`Deposit confirmed (escrow) for cabin order ${order.orderNumber} by ${adminUserId}`);
@@ -221,6 +225,7 @@ export class DepositEscrowService {
       'لم يتم تأكيد إيصال العربون',
       `لم نتمكن من تأكيد إيصال عربون طلب الكابينة ${order.orderNumber}. السبب: ${reason}. برجاء إعادة رفع الإيصال.`,
       `/cabin-orders/${order.id}`,
+      order.id,
     );
     this.logger.log(`Deposit receipt rejected for cabin order ${order.orderNumber} by ${adminUserId}: ${reason}`);
     return updated;
@@ -484,6 +489,7 @@ export class DepositEscrowService {
       // The platform's cut is deliberately not shown to the factory.
       `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ج إليك.`,
       `/dashboard/cabin-orders/${order.id}`,
+      order.id,
     );
     this.logger.log(
       `Deposit settled for cabin order ${order.orderNumber}: payout ${toNumber(payout)}, dues ${toNumber(dues)} (by ${adminUserId})`,
@@ -510,6 +516,7 @@ export class DepositEscrowService {
       'تم استرداد العربون',
       `تم استرداد عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) بالكامل.`,
       `/cabin-orders/${order.id}`,
+      order.id,
     );
     this.logger.log(`Deposit refunded for cabin order ${order.orderNumber} by ${adminUserId}`);
     return updated;
@@ -533,6 +540,7 @@ export class DepositEscrowService {
       'تعويض إلغاء طلب كابينة',
       `تم تحويل عربون طلب الكابينة الملغى ${order.orderNumber} (${order.depositAmount} ج) إليك كتعويض عن بدء التصنيع.`,
       `/dashboard/cabin-orders/${order.id}`,
+      order.id,
     );
     this.logger.log(`Deposit forfeited to manufacturer for cabin order ${order.orderNumber} by ${adminUserId}`);
     return updated;
@@ -624,10 +632,13 @@ export class DepositEscrowService {
     });
   }
 
-  private notify(userId: string, title: string, message: string, link: string) {
-    return this.prisma.notification.create({
-      data: { userId, type: 'ORDER_STATUS_CHANGED', title, message, link },
+  private async notify(userId: string, title: string, message: string, link: string, cabinOrderId: string) {
+    const n = await this.prisma.notification.create({
+      data: { userId, type: 'ORDER_STATUS_CHANGED', title, message, link, metadata: { cabinOrderId } },
     });
+    // Side channels (app push) hear about it; never throws.
+    emitNotificationCreated(n);
+    return n;
   }
 
   /**
@@ -651,10 +662,18 @@ export class DepositEscrowService {
    * Notify a manufacturer. The trader portal reads notifications by traderId
    * (TraderProfile id), not by the owning user's id.
    */
-  private async notifyManufacturer(manufacturerId: string | null, title: string, message: string, link: string) {
+  private async notifyManufacturer(
+    manufacturerId: string | null,
+    title: string,
+    message: string,
+    link: string,
+    cabinOrderId: string,
+  ) {
     if (!manufacturerId) return;
-    await this.prisma.notification.create({
-      data: { traderId: manufacturerId, type: 'ORDER_STATUS_CHANGED', title, message, link },
-    });
+    emitNotificationCreated(
+      await this.prisma.notification.create({
+        data: { traderId: manufacturerId, type: 'ORDER_STATUS_CHANGED', title, message, link, metadata: { cabinOrderId } },
+      }),
+    );
   }
 }

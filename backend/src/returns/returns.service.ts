@@ -28,6 +28,7 @@ import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import { toNumber, toDecimal } from "../common/money.util";
 import { toCustomerSafe } from "../sub-orders/customer-view.util";
 import { toSupplierAddress } from "../common/supplier-address.util";
+import { PageRequest, Paged, paged } from "../common/pagination.util";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -628,15 +629,28 @@ export class ReturnsService {
   /**
    * Get trader returns
    */
-  async getTraderReturns(traderId: string, filters?: { status?: ReturnStatus }) {
+  async getTraderReturns(traderId: string, filters?: { status?: ReturnStatus }): Promise<any[]>;
+  async getTraderReturns(traderId: string, filters: { status?: ReturnStatus } | undefined, paging: PageRequest): Promise<Paged<any>>;
+  async getTraderReturns(
+    traderId: string,
+    filters?: { status?: ReturnStatus },
+    paging?: PageRequest | null,
+  ): Promise<any[] | Paged<any>>;
+  async getTraderReturns(
+    traderId: string,
+    filters?: { status?: ReturnStatus },
+    paging?: PageRequest | null,
+  ): Promise<any[] | Paged<any>> {
     try {
       const where: any = { traderId };
       if (filters?.status) {
         where.status = filters.status;
       }
 
+      const total = paging ? await this.prisma.returnRequest.count({ where }) : 0;
       const returns = await this.prisma.returnRequest.findMany({
         where,
+        ...(paging ? { skip: paging.skip, take: paging.limit } : {}),
         include: {
           order: {
             include: {
@@ -671,7 +685,8 @@ export class ReturnsService {
             },
           },
         },
-        orderBy: { requestedAt: "desc" },
+        // id breaks requestedAt ties so pages never overlap or skip rows.
+        orderBy: paging ? [{ requestedAt: "desc" }, { id: "desc" }] : { requestedAt: "desc" },
       });
 
       // For each return, attach this trader's suborder and scope the view to
@@ -687,7 +702,7 @@ export class ReturnsService {
         })
       );
 
-      return returnsWithSubOrders;
+      return paging ? paged(returnsWithSubOrders, total, paging) : returnsWithSubOrders;
     } catch (error) {
       this.logger.error(`Error getting trader returns for traderId ${traderId}:`, error);
       throw error;

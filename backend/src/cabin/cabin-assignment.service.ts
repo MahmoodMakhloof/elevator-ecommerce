@@ -75,7 +75,8 @@ export class CabinAssignmentService {
     await this.requireOrder(cabinOrderId);
     const assignment = await this.liveOfferFor(manufacturerId, cabinOrderId);
 
-    return this.prisma.$transaction(async (tx) => {
+    let customerNotice: unknown = null;
+    const accepted = await this.prisma.$transaction(async (tx) => {
       // Lock the order before the offer — the same order cancel and admin-assign
       // take — so an accept cannot interleave with either of them.
       const order = await this.lockOrder(tx, cabinOrderId);
@@ -110,7 +111,7 @@ export class CabinAssignmentService {
         },
       });
 
-      await tx.notification.create({
+      customerNotice = await tx.notification.create({
         data: {
           userId: order.userId,
           type: 'ORDER_STATUS_CHANGED',
@@ -123,6 +124,9 @@ export class CabinAssignmentService {
 
       return updated;
     });
+    // Announced only once committed (app push); never throws.
+    emitNotificationCreated(customerNotice);
+    return accepted;
   }
 
   /** A manufacturer declines. The next chain member is offered the job. */
@@ -191,7 +195,7 @@ export class CabinAssignmentService {
     const pre = await this.requireOrder(cabinOrderId);
     this.assertAssignable(pre);
 
-    return this.prisma.$transaction(async (tx) => {
+    const assigned = await this.prisma.$transaction(async (tx) => {
       // Re-check under the row lock: a factory may have accepted, or the order
       // been cancelled, between the read above and here.
       const order = await this.lockOrder(tx, cabinOrderId);
@@ -235,6 +239,26 @@ export class CabinAssignmentService {
         },
       });
     });
+
+    // The factory was never offered this job through the chain (or refused it
+    // earlier): without a notice it only learns about it by opening the portal.
+    try {
+      emitNotificationCreated(
+        await this.prisma.notification.create({
+          data: {
+            traderId: manufacturerId,
+            type: 'ORDER_STATUS_CHANGED',
+            title: 'تم إسناد طلب كابينة إليك',
+            message: `أسندت الإدارة إليك طلب الكابينة ${pre.orderNumber}. ابدأ التصنيع حسب المواصفات.`,
+            link: `/dashboard/cabin-orders/${cabinOrderId}`,
+            metadata: { cabinOrderId },
+          },
+        }),
+      );
+    } catch (error) {
+      this.logger.error(`Cabin admin-assign notification failed: ${(error as Error).message}`);
+    }
+    return assigned;
   }
 
   /**
@@ -323,7 +347,7 @@ export class CabinAssignmentService {
   private async notifyCancellation(order: any, reason: string) {
     try {
       const refund = order.cancellationOutcome !== 'FORFEIT';
-      await this.prisma.notification.create({
+      emitNotificationCreated(await this.prisma.notification.create({
         data: {
           userId: order.userId,
           type: 'ORDER_STATUS_CHANGED',
@@ -334,9 +358,9 @@ export class CabinAssignmentService {
           link: `/cabin-orders/${order.id}`,
           metadata: { cabinOrderId: order.id },
         },
-      });
+      }));
       if (order.manufacturerId) {
-        await this.prisma.notification.create({
+        emitNotificationCreated(await this.prisma.notification.create({
           data: {
             traderId: order.manufacturerId,
             type: 'ORDER_STATUS_CHANGED',
@@ -345,7 +369,7 @@ export class CabinAssignmentService {
             link: `/dashboard/cabin-orders/${order.id}`,
             metadata: { cabinOrderId: order.id },
           },
-        });
+        }));
       }
     } catch (error) {
       this.logger.error(`Cabin cancellation notification failed: ${(error as Error).message}`);
@@ -430,7 +454,8 @@ export class CabinAssignmentService {
           title: 'طلب تصنيع كابينة جديد',
           message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
           link: `/dashboard/cabin-orders/${order.id}`,
-          metadata: { cabinOrderId: order.id, timeoutAt },
+          // `offer` tells the app push this is an expiring offer, not an assigned order.
+          metadata: { cabinOrderId: order.id, timeoutAt, offer: true },
         },
       }));
       return;

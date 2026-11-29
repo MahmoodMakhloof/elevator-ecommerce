@@ -14,6 +14,7 @@ import { CatalogSheetRow, ExcelService, ListingRow } from "../excel/excel.servic
 import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
+import { PageRequest, paged } from "../common/pagination.util";
 
 /**
  * Stable per-row import error codes. The portal localizes these; `message`
@@ -258,7 +259,8 @@ export class SupplierListingsService {
     return { ...listing, priceGuard: guard };
   }
 
-  async findAll(userId: string) {
+  /** Without `paging` the whole list (web portal); with it `{ items, total, page, limit }`. */
+  async findAll(userId: string, paging?: PageRequest | null) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { traderProfile: true },
@@ -268,24 +270,39 @@ export class SupplierListingsService {
       throw new ForbiddenException("Only suppliers can view listings");
     }
 
+    const where = { supplierId: user.traderProfile.id };
+    const include = { item: { include: { category: true } } };
+
+    if (paging) {
+      const [items, total] = await Promise.all([
+        this.prisma.supplierListing.findMany({
+          where,
+          include,
+          // id breaks updatedAt ties so pages never overlap or skip rows.
+          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+          skip: paging.skip,
+          take: paging.limit,
+        }),
+        this.prisma.supplierListing.count({ where }),
+      ]);
+      return paged(items, total, paging);
+    }
+
     return this.prisma.supplierListing.findMany({
-      where: {
-        supplierId: user.traderProfile.id,
-      },
-      include: {
-        item: {
-          include: {
-            category: true,
-          },
-        },
-      },
+      where,
+      include,
       orderBy: {
         updatedAt: "desc",
       },
     });
   }
 
-  async findAvailableItems(userId: string) {
+  /**
+   * Catalog items this supplier has not listed yet. `search` (every word must
+   * appear in the name, Arabic name or brand) and `limit` are optional: with
+   * neither, the whole list is returned as before.
+   */
+  async findAvailableItems(userId: string, opts: { search?: string; limit?: number } = {}) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { traderProfile: true },
@@ -297,17 +314,26 @@ export class SupplierListingsService {
 
     // Items that have NO listing by this supplier yet, hidden ones left out
     // (as on the all-products sheet).
+    const words = availableItemsSearchWords(opts.search);
     return this.prisma.item.findMany({
       where: {
         isActive: true,
         supplierListings: {
           none: { supplierId: user.traderProfile.id },
         },
+        ...(words.length
+          ? {
+              AND: words.map((w) => ({
+                OR: [{ name: { contains: w } }, { nameAr: { contains: w } }, { brand: { contains: w } }],
+              })),
+            }
+          : {}),
       },
       include: {
         category: true,
       },
       orderBy: { name: "asc" },
+      ...(opts.limit ? { take: opts.limit } : {}),
     });
   }
 
@@ -975,4 +1001,16 @@ export class SupplierListingsService {
 
     return { dryRun: true as const, total: plan.total, rows: previewRows, summary };
   }
+}
+
+/** Search words for `available-items`: trimmed, at most 5 words of ≤ 50 chars, blanks dropped. */
+export function availableItemsSearchWords(search?: string | null): string[] {
+  if (typeof search !== "string") return [];
+  return search
+    .trim()
+    .slice(0, 100)
+    .split(/\s+/)
+    .map((w) => w.slice(0, 50))
+    .filter(Boolean)
+    .slice(0, 5);
 }

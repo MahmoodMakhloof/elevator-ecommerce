@@ -14,6 +14,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma, SubOrderStatus, OrderStatus, ActivityType, NotificationType } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { emitNotificationCreated } from "../notifications/notification-events";
+import { PageRequest, Paged, paged } from "../common/pagination.util";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
@@ -3839,7 +3840,18 @@ export class SubOrdersService {
   /**
    * Get all SubOrders for a trader with optional status filter
    */
-  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus): Promise<any[]> {
+  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus): Promise<any[]>;
+  async getSubOrdersForTrader(traderId: string, status: SubOrderStatus | undefined, paging: PageRequest): Promise<Paged<any>>;
+  async getSubOrdersForTrader(
+    traderId: string,
+    status?: SubOrderStatus,
+    paging?: PageRequest | null,
+  ): Promise<any[] | Paged<any>>;
+  async getSubOrdersForTrader(
+    traderId: string,
+    status?: SubOrderStatus,
+    paging?: PageRequest | null,
+  ): Promise<any[] | Paged<any>> {
     const where: any = {
       traderId,
     };
@@ -3866,6 +3878,21 @@ export class SubOrdersService {
           SubOrderStatus.CANCELLED,
         ],
       };
+    }
+
+    if (paging) {
+      const [rows, total] = await Promise.all([
+        this.prisma.subOrder.findMany({
+          where,
+          include: TRADER_SUB_ORDER_INCLUDE,
+          // id breaks createdAt ties so pages never overlap or skip rows.
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: paging.skip,
+          take: paging.limit,
+        }),
+        this.prisma.subOrder.count({ where }),
+      ]);
+      return paged(rows.map(toTraderSubOrderView), total, paging);
     }
 
     const subOrders = await this.prisma.subOrder.findMany({

@@ -20,6 +20,7 @@ import {
   ApiOperation,
   ApiBearerAuth,
   ApiConsumes,
+  ApiQuery,
 } from "@nestjs/swagger";
 import { Response } from "express";
 import {
@@ -33,6 +34,10 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { parseOptionalLimit, parsePageQuery } from "../common/pagination.util";
+
+/** Cap for `GET available-items?limit=` (the app renders at most 200 catalog rows). */
+export const AVAILABLE_ITEMS_MAX_LIMIT = 200;
 
 /** 5 MB is far above any real listings sheet and bounds the parser's work. */
 export const LISTINGS_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -143,15 +148,33 @@ export class SupplierListingsController {
   @Get()
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all listings for current supplier" })
-  findAll(@CurrentUser("id") userId: string) {
-    return this.listingsService.findAll(userId);
+  @ApiQuery({ name: "page", required: false, description: "1-based; when given the response is { items, total, page, limit }" })
+  @ApiQuery({ name: "limit", required: false, description: "Page size (default 20, max 100); used with page" })
+  findAll(
+    @CurrentUser("id") userId: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ) {
+    // Without `page` the plain array is returned (the web trader portal reads it).
+    return this.listingsService.findAll(userId, parsePageQuery(page, limit));
   }
 
   @Get("available-items")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get items not yet listed by current supplier" })
-  findAvailable(@CurrentUser("id") userId: string) {
-    return this.listingsService.findAvailableItems(userId);
+  @ApiQuery({ name: "search", required: false, description: "Every word must match the name, Arabic name or brand" })
+  @ApiQuery({ name: "limit", required: false, description: `At most this many items (max ${AVAILABLE_ITEMS_MAX_LIMIT}); all when absent` })
+  findAvailable(
+    @CurrentUser("id") userId: string,
+    @Query("search") search?: string,
+    @Query("q") q?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.listingsService.findAvailableItems(userId, {
+      // `q` is accepted as an alias of `search`.
+      search: typeof search === "string" && search.trim() ? search : typeof q === "string" ? q : undefined,
+      limit: parseOptionalLimit(limit, AVAILABLE_ITEMS_MAX_LIMIT),
+    });
   }
 
   @Get(":id")
