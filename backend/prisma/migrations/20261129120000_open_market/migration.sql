@@ -242,7 +242,7 @@ ALTER TABLE `categories` ADD COLUMN `translations` JSON NULL;
 ALTER TABLE `items` ADD COLUMN `translations` JSON NULL;
 
 -- AlterTable
-ALTER TABLE `uploaded_assets` MODIFY `kind` ENUM('RECEIPT', 'IMAGE', 'VERIFICATION_DOC') NOT NULL;
+ALTER TABLE `uploaded_assets` MODIFY `kind` ENUM('RECEIPT', 'IMAGE', 'VERIFICATION_DOC', 'AUDIO') NOT NULL;
 
 -- AlterTable
 ALTER TABLE `users` MODIFY `email` VARCHAR(191) NULL,

@@ -26,6 +26,7 @@ import {
   type LucideIcon,
   LayoutDashboard,
   Receipt,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
@@ -122,6 +123,7 @@ export function MobileDrawer({
   }, [open, onClose, returnFocusRef]);
 
   const services: NavLink[] = [
+    { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
     { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
     {
       href: "/services/installation",
@@ -157,6 +159,7 @@ export function MobileDrawer({
   const myWork: NavLink[] = user
     ? [
         { href: "/orders", label: t.nav.orders, icon: Package },
+        { href: "/market/requests", label: L("طلبات القطع وعروضها", "Part requests & offers"), icon: Zap },
         { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
         { href: "/projects", label: t.nav.projects, icon: FileText },
         {

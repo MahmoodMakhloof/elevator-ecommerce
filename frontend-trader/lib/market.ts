@@ -1,0 +1,94 @@
+/** Open market shapes and helpers for the trader portal. */
+
+export type ProType = "TECHNICIAN" | "COMPANY" | null;
+
+export interface Requester {
+  proType: ProType;
+  companyName: string | null;
+  requestsCount: number;
+}
+
+export interface Place {
+  countryCode: string;
+  city: string | null;
+  region: { id: string; nameAr: string; nameEn: string } | null;
+  country: { code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number };
+}
+
+export interface MyOffer {
+  id: string;
+  options?: Array<{ label: string; price: number }>;
+  minPrice: string | number;
+  currency: string;
+  status: "ACTIVE" | "WITHDRAWN" | "EXPIRED";
+  isAgent?: boolean | null;
+  origin?: string | null;
+  warrantyMonths?: number | null;
+  deliveryDays?: number | null;
+  note?: string | null;
+  validUntil?: string;
+}
+
+export interface InboxItem extends Place {
+  id: string;
+  reference: string;
+  title: string;
+  images: string[] | null;
+  brand: string | null;
+  quantity: number;
+  offersCount: number;
+  expiresAt: string;
+  createdAt: string;
+  seen: boolean;
+  requester: Requester;
+  myOffer: MyOffer | null;
+}
+
+export interface MarketRequest extends Place {
+  id: string;
+  reference: string;
+  title: string;
+  description: string | null;
+  images: string[] | null;
+  voiceNoteUrl: string | null;
+  brand: string | null;
+  specs: { horsepower?: number; speed?: string; agentOnly?: boolean; withInstallation?: boolean } | null;
+  quantity: number;
+  status: "OPEN" | "CLOSED" | "EXPIRED" | "CANCELLED";
+  offersCount: number;
+  expiresAt: string;
+  createdAt: string;
+  category: { id: string; name: string; nameAr: string | null } | null;
+  requester: Requester;
+  myOffer: MyOffer | null;
+}
+
+export function localName(row: { nameAr?: string | null; nameEn?: string | null; name?: string | null } | null | undefined, locale: string): string {
+  if (!row) return "";
+  return (locale === "ar" ? row.nameAr || row.nameEn || row.name : row.nameEn || row.name || row.nameAr) || "";
+}
+
+export function placeLabel(p: Place, locale: string): string {
+  const parts = [p.city, localName(p.region, locale), localName(p.country, locale)].filter(Boolean);
+  return parts.filter((v, i) => parts.indexOf(v) === i).join(locale === "ar" ? "، " : ", ");
+}
+
+/** Any currency with its own minor units (KWD 3, IQD 0). */
+export function formatMoney(amount: number | string | null | undefined, currency: string, decimals: number, locale: string): string {
+  const n = typeof amount === "string" ? Number(amount) : amount ?? 0;
+  try {
+    return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimals,
+    }).format(Number.isFinite(n) ? (n as number) : 0);
+  } catch {
+    return `${n} ${currency}`;
+  }
+}
+
+export function flag(code: string): string {
+  if (!/^[A-Za-z]{2}$/.test(code)) return "";
+  return String.fromCodePoint(...code.toUpperCase().split("").map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}

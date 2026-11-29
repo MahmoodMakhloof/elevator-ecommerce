@@ -11,6 +11,7 @@ import {
   Settings,
   ShoppingBag,
   Wallet,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +52,7 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
 
   return [
     home,
+    { key: "market", href: "/dashboard/market", label: t.shell.market, icon: Zap },
     {
       key: "orders",
       href: "/dashboard/orders",

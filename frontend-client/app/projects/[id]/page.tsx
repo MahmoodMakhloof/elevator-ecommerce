@@ -320,7 +320,7 @@ export default function ProjectDetailsPage() {
           project={project}
           orders={projectOrders}
           quote={quote}
-          client={user ? { name: user.name, phone: user.phone, email: user.email } : null}
+          client={user ? { name: user.name, phone: user.phone ?? user.loginPhone ?? undefined, email: user.email ?? undefined } : null}
         />
       </div>
 

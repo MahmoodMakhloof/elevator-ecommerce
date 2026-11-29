@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  FileQuestion,
+  FileQuestion, Zap, Globe2,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -61,6 +61,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("order-deposits", "عربون طلبات الأصناف", "/order-deposits", Receipt, "operations", { keywords: ["دفعة مقدمة", "تحويل"] }),
   page("returns", "المرتجعات", "/returns", RotateCcw, "operations", { keywords: ["استرجاع", "استبدال"] }),
   hidden("returns-analytics", "تحليلات المرتجعات", "/returns/analytics", LineChart, "operations"),
+  page("part-requests", "السوق المفتوح", "/part-requests", Zap, "operations", { keywords: ["طلبات القطع", "عروض التجار", "سوق"] }),
   page("quote-requests", "طلبات عرض السعر", "/quote-requests", FileQuestion, "operations", { keywords: ["تسعير", "عرض سعر", "منتجات غير متاحة"] }),
   page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
   page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),
@@ -94,6 +95,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
   page("partner-applications", "طلبات الانضمام", "/partner-applications", Handshake, "accounts", { keywords: ["موردين", "مصانع", "انضمام"] }),
   page("users", "المستخدمون", "/users", Users, "accounts", { keywords: ["عملاء"] }),
+  page("verifications", "توثيق الفنيين والشركات", "/verifications", BadgeCheck, "accounts", { keywords: ["فني", "شركة", "توثيق", "مستندات"] }),
   page("admins", "حسابات المسؤولين", "/admins", UserCog, "accounts", { superAdminOnly: true }),
   // المحتوى
   page("banners", "البانرات", "/banners", Image, "content"),
@@ -106,6 +108,7 @@ export const NAV_ITEMS: NavItem[] = [
   // النظام
   page("whatsapp", "واتساب", "/whatsapp", MessageCircle, "system"),
   page("notifications", "الإشعارات", "/notifications", Bell, "system"),
+  page("countries", "الدول", "/countries", Globe2, "system", { keywords: ["دولة", "السعودية", "تفعيل", "عملة"] }),
   page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
   page("settings", "الإعدادات", "/settings", Settings, "system"),
   page("danger-zone", "منطقة الخطر", "/danger-zone", Skull, "system", { superAdminOnly: true }),

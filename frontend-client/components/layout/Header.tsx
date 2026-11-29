@@ -101,6 +101,7 @@ export function Header() {
   ];
 
   const navLinks = [
+    { href: "/market", label: ar ? "اطلب قطعة" : "Request a part" },
     { href: "/items", label: t.nav.items },
     { href: "/studio", label: ar ? "استوديو الكبائن" : "Cabin Studio" },
     { href: "/guides", label: ar ? "دليل الصيانة" : "Maintenance guides" },
@@ -211,12 +212,15 @@ export function Header() {
         <div className="px-2 py-2">
           <p className="text-sm font-semibold">{user.name}</p>
           <p className="truncate text-xs text-muted-foreground" dir="ltr">
-            {user.email}
+            {user.email ?? user.loginPhone}
           </p>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/orders">{t.nav.orders}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/market/requests">{ar ? "طلبات القطع وعروضها" : "Part requests & offers"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/quotes">{ar ? "طلبات عرض السعر" : "Quote requests"}</Link>

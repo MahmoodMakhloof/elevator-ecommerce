@@ -218,6 +218,8 @@ enum UploadedAssetKind {
   IMAGE
   /// Customer verification documents (IDs, registers): private, admin-only.
   VERIFICATION_DOC
+  /// Voice notes on part requests (public, random names).
+  AUDIO
 }
 
 // DeliveryNote System Enums

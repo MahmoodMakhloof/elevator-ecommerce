@@ -6,6 +6,7 @@ export const shell: typeof Ar = {
   portalCabin: "Cabin factory portal",
   home: "Home",
   myOrders: "My orders",
+  market: "Part requests",
   listings: "My listings",
   itemRequests: "Item requests",
   projects: "Projects",

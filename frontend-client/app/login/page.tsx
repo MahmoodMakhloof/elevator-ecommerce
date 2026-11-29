@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AuthExperience } from "@/components/auth/auth-experience";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { useI18n } from "@/lib/i18n";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { toast } from "react-hot-toast";
@@ -45,6 +46,7 @@ export default function LoginPage() {
   // The validated ?redirect=, carried over when the visitor switches to sign-up.
   const [redirectParam, setRedirectParam] = useState<string | null>(null);
   const { login } = useAuthStore();
+  const [method, setMethod] = useState<"phone" | "email">("phone");
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -126,7 +128,39 @@ export default function LoginPage() {
         <p className="text-muted-foreground">{t.auth.login.subtitle}</p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
+      {/* WhatsApp code first: most customers have a phone, not an email account. */}
+      <div className="mt-6 grid grid-cols-2 gap-1 rounded-md bg-muted p-1 text-sm font-medium" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={method === "phone"}
+          onClick={() => setMethod("phone")}
+          className={`rounded px-3 py-2 ${method === "phone" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+        >
+          {L("برقم الموبايل", "With mobile")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={method === "email"}
+          onClick={() => setMethod("email")}
+          className={`rounded px-3 py-2 ${method === "email" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+        >
+          {L("بالبريد الإلكتروني", "With email")}
+        </button>
+      </div>
+
+      {method === "phone" ? (
+        <div className="mt-6">
+          <PhoneOtpLogin
+            onSuccess={() => {
+              toast.success(t.auth.login.loginSuccess);
+              router.push(redirect);
+            }}
+          />
+        </div>
+      ) : (
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
         {error && (
           <motion.div
             role="alert"
@@ -261,6 +295,7 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+      )}
 
       <div className="mt-8 flex items-center gap-3 text-xs text-muted-foreground">
         <span className="h-px flex-1 bg-border" />

@@ -40,6 +40,17 @@ import type {
   QuoteRequestInput,
   QuoteView,
 } from "@/lib/quotes/quote-request";
+import type {
+  Country,
+  CreatePartRequestInput,
+  MyVerification,
+  Paged,
+  PartRequestDetail,
+  PartRequestSummary,
+  ProType,
+  Region,
+  TraderContact,
+} from "@/lib/market/types";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -930,6 +941,88 @@ class ApiClient {
 
   async getMyQuoteRequests(): Promise<MyQuoteRequest[]> {
     return (await this.client.get("/quote-requests/mine")).data;
+  }
+
+  // ── Phone sign-in (WhatsApp code) ─────────────────────────────────────────
+
+  async requestPhoneOtp(phone: string, countryCode: string): Promise<{ sent: true; expiresInSeconds: number; resendInSeconds: number }> {
+    return (await this.client.post("/auth/otp/request", { phone, countryCode })).data;
+  }
+
+  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string }) {
+    return (await this.client.post("/auth/otp/verify", { ...input, client: "web" })).data;
+  }
+
+  async setMyLocale(locale: string) {
+    return (await this.client.patch("/auth/me/locale", { locale })).data;
+  }
+
+  // ── Countries ─────────────────────────────────────────────────────────────
+
+  async getCountries(all = false): Promise<Country[]> {
+    return (await this.client.get("/geo/countries", { params: all ? { all: "true" } : {} })).data;
+  }
+
+  async getRegions(countryCode: string): Promise<Region[]> {
+    return (await this.client.get(`/geo/countries/${encodeURIComponent(countryCode)}/regions`)).data;
+  }
+
+  async detectCountry(): Promise<{ detected: string | null; suggested: string | null }> {
+    return (await this.client.get("/geo/detect")).data;
+  }
+
+  // ── Open market (السوق المفتوح) ───────────────────────────────────────────
+
+  async uploadVoiceNote(file: Blob, filename = "voice.webm"): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append("file", file, filename);
+    return (await this.client.post("/upload/voice-note", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {
+    return (await this.client.post("/market/requests", { source: "WEB", ...input })).data;
+  }
+
+  async getMyPartRequests(page = 1): Promise<Paged<PartRequestSummary>> {
+    return (await this.client.get("/market/requests", { params: { page } })).data;
+  }
+
+  async getMyPartRequest(id: string): Promise<PartRequestDetail> {
+    return (await this.client.get(`/market/requests/${encodeURIComponent(id)}`)).data;
+  }
+
+  async closePartRequest(id: string, how: "close" | "cancel") {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/${how}`)).data;
+  }
+
+  async revealOfferContact(offerId: string): Promise<TraderContact> {
+    return (await this.client.post(`/market/offers/${encodeURIComponent(offerId)}/contact`)).data;
+  }
+
+  async rateOffer(offerId: string, rating: number, comment?: string) {
+    return (await this.client.post(`/market/offers/${encodeURIComponent(offerId)}/review`, { rating, comment })).data;
+  }
+
+  // ── Verified technicians & companies ──────────────────────────────────────
+
+  async getMyVerification(): Promise<MyVerification> {
+    return (await this.client.get("/verification/me")).data;
+  }
+
+  async uploadVerificationDoc(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return (await this.client.post("/upload/verification-doc", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  async submitVerification(input: {
+    type: ProType;
+    companyName?: string;
+    countryCode: string;
+    documents: Array<{ kind: string; url: string }>;
+    note?: string;
+  }) {
+    return (await this.client.post("/verification", input)).data;
   }
 }
 

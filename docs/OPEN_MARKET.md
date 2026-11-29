@@ -88,6 +88,24 @@ Expo push (`exp.host`), no SDK. The app registers with `POST /devices` after
 sign-in and removes the device with `DELETE /devices/:token` on sign-out. Tokens
 Expo reports as `DeviceNotRegistered` are deleted.
 
+## Screens
+
+| App | Path | What |
+|---|---|---|
+| Storefront | `/` (first section), `/market` | Request form: camera/photos, voice note, quick options, delivery country/region. Sign-in (WhatsApp code) only at submit; the draft survives it. |
+| Storefront | `/login` | "With mobile" (WhatsApp code) is the default tab, email the second. |
+| Storefront | `/market/requests`, `/market/requests/:id` | My requests; offers cheapest first (live refresh), contact dialog (WhatsApp / call), rating. |
+| Storefront | `/market/rate/:offerId` | Target of the rating WhatsApp template. |
+| Storefront | `/profile/verification` | Apply as a technician or company with document photos. |
+| Trader | `/dashboard/market`, `/dashboard/market/:id` | Inbox (new / offered, live refresh), request with the requester badge, offer form with several prices. |
+| Trader | `/dashboard/market/settings` | Categories and export countries. `/market/:id` redirects to the dashboard page (WhatsApp link). |
+| Admin | `/dashboard/part-requests` | "Without offers" first; the detail page shows who was notified and who saw, offered and was contacted. |
+| Admin | `/dashboard/verifications` | Shows the documents (private), approve, reject with a reason, and revoke. |
+| Admin | `/dashboard/countries` | Enable or disable a country. |
+
+Voice notes are uploaded with `POST /upload/voice-note` (WebM, Ogg, M4A or MP3, checked from the file
+bytes; max 5 MB).
+
 ## Open items
 
 - The existing order and trader WhatsApp notices (`whatsapp-notifier`,

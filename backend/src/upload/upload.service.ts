@@ -62,6 +62,40 @@ export class UploadService {
     });
   }
 
+  /**
+   * A short voice note describing a part (how technicians already ask on
+   * WhatsApp). Public like product images, under a random name, so traders can
+   * play it; the format is checked from the bytes, not the declared type.
+   */
+  async uploadVoiceNote(file: Express.Multer.File, uploader: Uploader) {
+    if (!file?.buffer) throw new BadRequestException("No file provided");
+    if (file.buffer.length > UploadService.MAX_FILE_SIZE_BYTES) {
+      throw new BadRequestException("Voice note too large (5 MB max, about 5 minutes)");
+    }
+    const detected = detectAudio(file.buffer);
+    if (!detected) throw new BadRequestException("Unsupported audio. Allowed: WebM, Ogg, M4A/MP4, MP3.");
+    await this.assets.assertWithinQuota(uploader, "AUDIO", file.buffer.length);
+    const dir = join(process.cwd(), "uploads", "voice");
+    await mkdir(dir, { recursive: true });
+    const filename = `${Date.now()}-${randomBytes(6).toString("hex")}.${detected.ext}`;
+    const filePath = join(dir, filename);
+    await writeFile(filePath, file.buffer);
+    try {
+      await this.assets.record({
+        kind: "AUDIO",
+        filename,
+        uploaderId: uploader.id,
+        mimeType: detected.mime,
+        sizeBytes: file.buffer.length,
+        sha256: createHash("sha256").update(file.buffer).digest("hex"),
+      });
+    } catch (err) {
+      await unlink(filePath).catch(() => undefined);
+      throw err;
+    }
+    return `${backendHost()}/uploads/voice/${filename}`;
+  }
+
   async uploadImage(file: Express.Multer.File, uploader: Uploader) {
     return this.saveValidatedImage(file, uploader, {
       kind: "IMAGE",
@@ -204,4 +238,18 @@ export class UploadService {
 
     return null;
   }
+}
+
+/** Audio container from magic bytes: what browsers and phones record. */
+export function detectAudio(b: Buffer): { mime: string; ext: string } | null {
+  if (b.length < 12) return null;
+  // WebM/Matroska: 1A 45 DF A3 (Chrome, Android)
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { mime: "audio/webm", ext: "webm" };
+  // Ogg: "OggS" (Firefox, WhatsApp-style Opus)
+  if (b.toString("latin1", 0, 4) === "OggS") return { mime: "audio/ogg", ext: "ogg" };
+  // MP4/M4A: "ftyp" at offset 4 (Safari, iOS, Expo recordings)
+  if (b.toString("latin1", 4, 8) === "ftyp") return { mime: "audio/mp4", ext: "m4a" };
+  // MP3: ID3 tag or an MPEG frame sync
+  if (b.toString("latin1", 0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return { mime: "audio/mpeg", ext: "mp3" };
+  return null;
 }

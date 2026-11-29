@@ -5,6 +5,7 @@ export const shell = {
   portalCabin: "بوابة مصانع الكبائن",
   home: "الرئيسية",
   myOrders: "طلباتي",
+  market: "طلبات القطع",
   listings: "منتجاتي",
   itemRequests: "طلبات إضافة صنف",
   projects: "المشاريع",

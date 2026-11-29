@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { BadgeCheck, ChevronLeft } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -137,7 +139,7 @@ export default function ProfilePage() {
                 <div className="mt-1.5 flex flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-4">
                   <span className="flex items-center gap-1.5">
                     <Mail className="size-3.5 shrink-0" />
-                    {user.email}
+                    <span dir="ltr">{user.email ?? user.loginPhone}</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <CalendarDays className="size-3.5 shrink-0" />
@@ -154,6 +156,33 @@ export default function ProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Verified technician / company: better prices from traders */}
+        {user.role === "CUSTOMER" && (
+          <Link
+            href="/profile/verification"
+            className="flex items-center justify-between gap-3 rounded-md border bg-card p-4 transition-colors hover:bg-muted/40"
+          >
+            <span className="flex items-center gap-3">
+              <BadgeCheck className={cn("size-6", user.proType ? "text-success" : "text-muted-foreground")} />
+              <span>
+                <span className="block font-semibold">
+                  {user.proType
+                    ? user.proType === "COMPANY"
+                      ? isAr ? "شركة موثّقة" : "Verified company"
+                      : isAr ? "فني موثّق" : "Verified technician"
+                    : isAr ? "فني أو شركة تركيب؟" : "Technician or installation company?"}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {user.proType
+                    ? isAr ? "يظهر للتجار على طلباتك" : "Traders see it on your requests"
+                    : isAr ? "وثّق حسابك ليعطيك التجار سعر المحترفين" : "Get verified so traders give you professional prices"}
+                </span>
+              </span>
+            </span>
+            <ChevronLeft className="size-5 text-muted-foreground ltr:rotate-180" />
+          </Link>
+        )}
 
         {/* Montra Rewards — loyalty status */}
         <LoyaltyCard />

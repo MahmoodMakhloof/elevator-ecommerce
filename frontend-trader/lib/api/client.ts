@@ -893,6 +893,59 @@ class ApiClient {
   async updateCabinOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
   }
+
+  // ── Open market (part requests answered with offers) ──────────────────────
+
+  async getMarketInbox(tab: "new" | "offered", page = 1) {
+    return (await this.client.get("/trader/market/requests", { params: { tab, page } })).data;
+  }
+
+  async getMarketRequest(id: string) {
+    return (await this.client.get(`/trader/market/requests/${encodeURIComponent(id)}`)).data;
+  }
+
+  async submitMarketOffer(
+    id: string,
+    data: {
+      options: Array<{ label?: string; price: number }>;
+      isAgent?: boolean;
+      origin?: string;
+      warrantyMonths?: number;
+      deliveryDays?: number;
+      note?: string;
+      validUntil?: string;
+    },
+  ) {
+    return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;
+  }
+
+  async withdrawMarketOffer(id: string) {
+    return (await this.client.delete(`/trader/market/requests/${encodeURIComponent(id)}/offer`)).data;
+  }
+
+  async declineMarketRequest(id: string) {
+    return (await this.client.post(`/trader/market/requests/${encodeURIComponent(id)}/decline`)).data;
+  }
+
+  async getMarketCategories(): Promise<Array<{ id: string; name: string; nameAr: string | null; parentId: string | null }>> {
+    return (await this.client.get("/trader/market/categories")).data;
+  }
+
+  async setMarketCategories(categoryIds: string[]) {
+    return (await this.client.put("/trader/market/categories", { categoryIds })).data;
+  }
+
+  async getMarketCountries(): Promise<{ home: string | null; exportsTo: string[] }> {
+    return (await this.client.get("/trader/market/countries")).data;
+  }
+
+  async setMarketCountries(countryCodes: string[]) {
+    return (await this.client.put("/trader/market/countries", { countryCodes })).data;
+  }
+
+  async getGeoCountries(all = true): Promise<Array<{ code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number; isEnabled: boolean }>> {
+    return (await this.client.get("/geo/countries", { params: all ? { all: "true" } : {} })).data;
+  }
 }
 
 export const apiClient = new ApiClient();

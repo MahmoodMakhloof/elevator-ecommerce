@@ -1212,6 +1212,66 @@ class ApiClient {
   }
 
   // Quote requests (storefront carts with unpriced products; Montra supplies them)
+  // ── Open market: part requests ────────────────────────────────────────────
+
+  async getPartRequests(params: { status?: string; noOffers?: boolean; countryCode?: string; search?: string; page?: number; limit?: number } = {}) {
+    const query: Record<string, string | number> = {};
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "" && value !== false) query[key] = value === true ? "true" : (value as string | number);
+    });
+    return (await this.client.get("/admin/part-requests", { params: query })).data;
+  }
+
+  async getPartRequest(id: string) {
+    return (await this.client.get(`/admin/part-requests/${encodeURIComponent(id)}`)).data;
+  }
+
+  // ── Customer verification (technicians / companies) ───────────────────────
+
+  async getVerifications(params: { status?: string; countryCode?: string; page?: number; limit?: number } = {}) {
+    const query: Record<string, string | number> = {};
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") query[key] = value as string | number;
+    });
+    return (await this.client.get("/admin/verifications", { params: query })).data;
+  }
+
+  async getVerification(id: string) {
+    return (await this.client.get(`/admin/verifications/${encodeURIComponent(id)}`)).data;
+  }
+
+  async approveVerification(id: string) {
+    return (await this.client.post(`/admin/verifications/${encodeURIComponent(id)}/approve`)).data;
+  }
+
+  async rejectVerification(id: string, reason: string) {
+    return (await this.client.post(`/admin/verifications/${encodeURIComponent(id)}/reject`, { reason })).data;
+  }
+
+  async revokeVerification(userId: string) {
+    return (await this.client.post(`/admin/verifications/users/${encodeURIComponent(userId)}/revoke`)).data;
+  }
+
+  // ── Countries ─────────────────────────────────────────────────────────────
+
+  async getAdminCountries() {
+    return (await this.client.get("/admin/geo/countries")).data;
+  }
+
+  async updateCountry(code: string, data: { isEnabled?: boolean; vatRate?: number }) {
+    return (await this.client.patch(`/admin/geo/countries/${encodeURIComponent(code)}`, data)).data;
+  }
+
+  /** A path the API returned ("/api/v1/files/…") as an absolute URL on the API host. */
+  apiFileUrl(path: string): string {
+    if (/^https?:\/\//.test(path)) return path;
+    try {
+      return new URL(path, API_URL).toString();
+    } catch {
+      return path;
+    }
+  }
+
   async getQuoteRequests(params: QuoteRequestListParams = {}): Promise<QuoteRequestPage> {
     const query: Record<string, string | number> = {};
     Object.entries(params).forEach(([key, value]) => {

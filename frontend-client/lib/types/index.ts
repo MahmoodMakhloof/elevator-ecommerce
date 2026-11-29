@@ -3,9 +3,18 @@ export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER";
 
 export interface User {
   id: string;
-  email: string;
+  /** Null for accounts created by WhatsApp-code sign-in. */
+  email: string | null;
   name: string;
   phone?: string;
+  /** E.164 mobile proven by a WhatsApp code. */
+  loginPhone?: string | null;
+  locale?: string;
+  /** Last country this user posted a part request for. */
+  countryCode?: string | null;
+  /** Verified technician/company (set by an admin). */
+  proType?: "TECHNICIAN" | "COMPANY" | null;
+  proCompanyName?: string | null;
   role: UserRole;
   createdAt?: string;
   updatedAt?: string;
