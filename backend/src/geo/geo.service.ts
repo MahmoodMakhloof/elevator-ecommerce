@@ -131,6 +131,7 @@ export class GeoService {
     if (data.proDocs) {
       for (const [type, kinds] of Object.entries(data.proDocs)) {
         if (type !== 'TECHNICIAN' && type !== 'COMPANY') throw new BadRequestException(`Unknown type ${type}`);
+        if (!Array.isArray(kinds)) throw new BadRequestException(`Documents of ${type} must be a list`);
         for (const k of kinds) {
           if (!(PRO_DOC_KINDS as readonly string[]).includes(k)) throw new BadRequestException(`Unknown document ${k}`);
         }

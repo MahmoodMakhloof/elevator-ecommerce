@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
-import { createHmac } from 'crypto';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/common/configure-app';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -11,15 +10,16 @@ import { WhatsAppProvider } from '../../src/whatsapp/providers/whatsapp.provider
 import { WhatsAppInboundService } from '../../src/whatsapp/whatsapp-inbound.service';
 import { FakeWhatsAppProvider } from '../../src/whatsapp/testing/fake-provider';
 import { truncateAll } from '../helpers/db.helper';
+import { META_WA_ENV_KEYS, metaSignature, metaWebhookBody } from '../helpers/meta-webhook.helper';
 
 /**
- * The webhook acknowledges WAHA only after the inbound event is durably
+ * The webhook acknowledges Meta only after the inbound event is durably
  * stored, so a crash/restart between the 200 and processing cannot lose a
  * customer message: a recovery sweep finishes it, in per-chat order.
  */
 const P = '/api/v1';
 const SECRET = 'e2e-durable-secret';
-const WA_KEYS = ['WHATSAPP_ENABLED', 'WHATSAPP_WEBHOOK_SECRET', 'WAHA_API_KEY'];
+const WA_KEYS = META_WA_ENV_KEYS;
 /** Far enough ahead that any PROCESSING claim counts as stale. */
 const LATER = () => new Date(Date.now() + 24 * 3_600_000);
 
@@ -48,7 +48,7 @@ describe('WhatsApp inbound durability (e2e)', () => {
   beforeAll(async () => {
     for (const k of WA_KEYS) saved[k] = process.env[k];
     process.env.WHATSAPP_ENABLED = 'true';
-    process.env.WHATSAPP_WEBHOOK_SECRET = SECRET;
+    process.env.META_WA_APP_SECRET = SECRET;
     app = await boot();
     prisma = app.get(PrismaService);
     await truncateAll(prisma);
@@ -66,15 +66,11 @@ describe('WhatsApp inbound durability (e2e)', () => {
 
   const inbound = (a = app) => a.get(WhatsAppInboundService);
   const send = (from: string, body: string, id = `wamid-${++seq}`, a = app) => {
-    const raw = JSON.stringify({
-      event: 'message',
-      session: 'default',
-      payload: { id, timestamp: 1, from, fromMe: false, body, hasMedia: false, _data: { pushName: 'فني' } },
-    });
+    const raw = metaWebhookBody({ id, from, text: body, pushName: 'فني' });
     return request(a.getHttpServer())
       .post(`${P}/whatsapp/webhook`)
       .set('Content-Type', 'application/json')
-      .set('X-Webhook-Hmac', createHmac('sha512', SECRET).update(raw).digest('hex'))
+      .set('X-Hub-Signature-256', metaSignature(raw, SECRET))
       .send(raw);
   };
   const inboundBodies = async (chatId: string) => {
@@ -134,7 +130,7 @@ describe('WhatsApp inbound durability (e2e)', () => {
     expect(await inboundBodies(chat)).toEqual(['مكرر']);
   });
 
-  it('answers 503 (so WAHA retries) when the event cannot be stored, and processes nothing', async () => {
+  it('answers 503 (so Meta retries) when the event cannot be stored, and processes nothing', async () => {
     const chat = '201000000104@c.us';
     // The insert fails (e.g. the database is briefly unreachable).
     const svc = inbound() as any;
@@ -150,7 +146,7 @@ describe('WhatsApp inbound durability (e2e)', () => {
     expect(processSpy).not.toHaveBeenCalled();
     expect(await events(chat)).toHaveLength(0);
 
-    // WAHA's retry then lands normally.
+    // Meta's retry then lands normally.
     await send(chat, 'ضايعة؟', 'wamid-retry').expect(200);
     await inbound().drain();
     expect(await inboundBodies(chat)).toEqual(['ضايعة؟']);

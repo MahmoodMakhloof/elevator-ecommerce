@@ -169,16 +169,18 @@ export class VerificationService {
     const v = await this.prisma.customerVerification.findUnique({ where: { id } });
     if (!v) throw new NotFoundException('Verification not found');
     if (v.status !== 'PENDING') throw new ConflictException('Already reviewed');
-    await this.prisma.$transaction([
-      this.prisma.customerVerification.update({
-        where: { id },
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional: a concurrent reject (or second approve) must not be overwritten.
+      const r = await tx.customerVerification.updateMany({
+        where: { id, status: 'PENDING' },
         data: { status: 'APPROVED', reviewedById: adminId, reviewedAt: now },
-      }),
-      this.prisma.user.update({
+      });
+      if (r.count !== 1) throw new ConflictException('Already reviewed');
+      await tx.user.update({
         where: { id: v.userId },
         data: { proType: v.type, proCompanyName: v.companyName, proVerifiedAt: now },
-      }),
-    ]);
+      });
+    });
     await this.tellUser(v.userId, 'approved', { type: v.type });
     return { id, status: 'APPROVED' };
   }

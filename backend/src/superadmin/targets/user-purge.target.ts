@@ -12,8 +12,9 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
   readonly kind = PurgeTargetKind.USER;
 
   async label(tx: PurgeTx, id: string): Promise<string> {
-    const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { email: true } });
-    return user.email;
+    const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { email: true, loginPhone: true } });
+    // Phone-only accounts (WhatsApp OTP sign-in) have no email: confirm with the phone.
+    return user.email ?? user.loginPhone ?? id;
   }
 
   async collect(tx: PurgeTx, id: string): Promise<UserScope> {
@@ -194,6 +195,13 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
         whatsappNotify: false,
         whatsappLinkCode: null,
         whatsappLinkCodeExpires: null,
+        // Phone sign-in identity and the verified badge are personal data too;
+        // a kept loginPhone would also lock the number out of signing up again.
+        loginPhone: null,
+        loginPhoneVerifiedAt: null,
+        proType: null,
+        proCompanyName: null,
+        proVerifiedAt: null,
         password: `!anonymized-${id}`,
         isActive: false,
         anonymizedAt: new Date(),
@@ -208,6 +216,7 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
       await tx.chatConversation.deleteMany({ where: { userId: id } })
     ).count;
     counts.notifications = (await tx.notification.deleteMany({ where: { userId: id } })).count;
+    counts.deviceTokens = (await tx.deviceToken.deleteMany({ where: { userId: id } })).count;
 
     return pruneCounts(counts);
   }

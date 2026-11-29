@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
-import { createHmac } from 'crypto';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/common/configure-app';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -16,9 +15,10 @@ import { FakeWhatsAppProvider } from '../../src/whatsapp/testing/fake-provider';
 import { createActor, TestActor } from '../helpers/auth.helper';
 import { createItem, createListing, createOrder } from '../helpers/fixtures';
 import { truncateAll } from '../helpers/db.helper';
+import { META_WA_ENV_KEYS, metaSignature, metaWebhookBody } from '../helpers/meta-webhook.helper';
 
 const P = '/api/v1';
-const WA_KEYS = ['WHATSAPP_ENABLED', 'WHATSAPP_WEBHOOK_SECRET', 'WAHA_API_KEY'];
+const WA_KEYS = META_WA_ENV_KEYS;
 const SECRET = 'e2e-webhook-secret';
 const CHAT_A = '201444444444@c.us';
 const CHAT_B = '201555555555@c.us';
@@ -57,7 +57,7 @@ describe('WhatsApp ordering (e2e)', () => {
   beforeAll(async () => {
     for (const k of WA_KEYS) saved[k] = process.env[k];
     process.env.WHATSAPP_ENABLED = 'true';
-    process.env.WHATSAPP_WEBHOOK_SECRET = SECRET;
+    process.env.META_WA_APP_SECRET = SECRET;
     provider = new FakeWhatsAppProvider();
     app = await boot((b) => {
       b.overrideProvider(WhatsAppProvider).useValue(provider);
@@ -88,17 +88,11 @@ describe('WhatsApp ordering (e2e)', () => {
   const drain = () => app.get(WhatsAppInboundService).drain();
 
   function signedMessage(from: string, body: string) {
-    const payload = JSON.stringify({
-      id: `evt-${++seq}`,
-      event: 'message',
-      session: 'default',
-      payload: { id: `false_${from}_${seq}`, timestamp: 1, from, fromMe: false, body, hasMedia: false, _data: {} },
-    });
-    const sig = createHmac('sha512', SECRET).update(payload).digest('hex');
+    const payload = metaWebhookBody({ id: `wamid.e2e-${++seq}`, from, text: body });
     return http()
       .post(`${P}/whatsapp/webhook`)
       .set('Content-Type', 'application/json')
-      .set('X-Webhook-Hmac', sig)
+      .set('X-Hub-Signature-256', metaSignature(payload, SECRET))
       .send(payload);
   }
 

@@ -114,8 +114,21 @@ describe('PhoneAuthService', () => {
 
     it('counts a wrong code and rejects it', async () => {
       prisma.phoneOtp.findFirst.mockResolvedValue(otp());
+      prisma.phoneOtp.updateMany.mockResolvedValue({ count: 1 });
       await expect(service.verify(PHONE, '000000', undefined, NOW)).rejects.toBeInstanceOf(UnauthorizedException);
-      expect(prisma.phoneOtp.update).toHaveBeenCalledWith({ where: { id: 'o1' }, data: { attempts: { increment: 1 } } });
+      expect(prisma.phoneOtp.updateMany).toHaveBeenCalledWith({
+        where: { id: 'o1', consumedAt: null, attempts: { lt: 5 } },
+        data: { attempts: { increment: 1 } },
+      });
+      // Never consumed: only the attempt was taken.
+      expect(prisma.phoneOtp.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses even the right code once concurrent guesses used up the attempts', async () => {
+      prisma.phoneOtp.findFirst.mockResolvedValue(otp({ attempts: 4 }));
+      prisma.phoneOtp.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(service.verify(PHONE, '123456', undefined, NOW)).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
     });
 
     it('rejects a burned code even when it is right', async () => {
@@ -125,7 +138,8 @@ describe('PhoneAuthService', () => {
 
     it('lets only one of two concurrent verifies win', async () => {
       prisma.phoneOtp.findFirst.mockResolvedValue(otp());
-      prisma.phoneOtp.updateMany.mockResolvedValue({ count: 0 });
+      // The attempt is taken, then the other verify consumed the code first.
+      prisma.phoneOtp.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
       await expect(service.verify(PHONE, '123456', undefined, NOW)).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });

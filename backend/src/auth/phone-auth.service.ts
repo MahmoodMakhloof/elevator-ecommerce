@@ -99,8 +99,14 @@ export class PhoneAuthService {
     if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) {
       throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
     }
-    if (!otpMatches(phone, code, otp.codeHash)) {
-      await this.prisma.phoneOtp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
+    // Take one attempt atomically before comparing: parallel guesses that all
+    // read the same `attempts` cannot get past the cap (a check-then-increment
+    // let a burst of concurrent requests try far more than five codes).
+    const slot = await this.prisma.phoneOtp.updateMany({
+      where: { id: otp.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (slot.count !== 1 || !otpMatches(phone, code, otp.codeHash)) {
       throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
     }
     // Conditional update: two concurrent verifies of one code cannot both win.

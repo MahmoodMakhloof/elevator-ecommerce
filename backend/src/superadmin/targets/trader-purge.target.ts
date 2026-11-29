@@ -565,6 +565,9 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
         email: `deleted-${s.userId}@montralift.invalid`,
         name: 'حساب محذوف',
         phone: null,
+        // Phone sign-in identity: personal data, and kept it would lock the number out.
+        loginPhone: null,
+        loginPhoneVerifiedAt: null,
         password: `!anonymized-${s.userId}`,
         isActive: false,
         anonymizedAt: new Date(),
@@ -572,6 +575,7 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       },
     });
     counts.users = 1;
+    counts.deviceTokens = (await tx.deviceToken.deleteMany({ where: { userId: s.userId } })).count;
 
     return pruneCounts(counts);
   }

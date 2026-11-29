@@ -6,6 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { PushService } from './push.service';
+import { GeoService } from '../geo/geo.service';
 import { placeLabel } from './open-market.service';
 import { t, whatsappLang } from '../i18n/i18n';
 import {
@@ -55,7 +56,18 @@ export class OpenMarketScheduler {
     private readonly push: PushService,
     private readonly whatsapp: WhatsAppProvider,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
+    private readonly geo: GeoService,
   ) {}
+
+  /**
+   * Countries where it is night now. Rows of those countries are left out of
+   * the WhatsApp queries: skipping them after a `take` let one night-time
+   * country fill every batch and starve the others until morning.
+   */
+  private async quietCountries(now: Date): Promise<string[]> {
+    const all = await this.geo.countries(true);
+    return all.filter((c) => isQuietHours(c.timezone, now)).map((c) => c.code);
+  }
 
   @Interval('open-market', TICK_MS)
   async tick(): Promise<void> {
@@ -125,12 +137,14 @@ export class OpenMarketScheduler {
   }
 
   async traderWhatsAppFallback(now: Date) {
+    const quiet = await this.quietCountries(now);
     const due = await this.prisma.partRequestDispatch.findMany({
       where: {
         seenAt: null,
         whatsappAt: null,
         declinedAt: null,
         request: { status: 'OPEN', expiresAt: { gt: now } },
+        ...(quiet.length ? { trader: { countryCode: { notIn: quiet } } } : {}),
         // No app: right away. App: after the push had its chance.
         OR: [{ pushSentAt: null }, { createdAt: { lte: new Date(now.getTime() - WHATSAPP_FALLBACK_MS) } }],
       },
@@ -197,10 +211,15 @@ export class OpenMarketScheduler {
 
   /** Customers who were not reached by push hear about new offers on WhatsApp, batched. */
   async customerWhatsApp(now: Date) {
+    const quiet = await this.quietCountries(now);
     const candidates = await this.prisma.partRequest.findMany({
       where: {
         status: 'OPEN',
-        offersCount: { gt: 0 },
+        // Only requests with offers not yet announced. Filtering this in code
+        // after the `take` let already-announced requests (re-eligible every
+        // 30 minutes) fill the batch and starve the ones with new offers.
+        offersCount: { gt: this.prisma.partRequest.fields.offersNotified },
+        ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
         OR: [{ lastCustomerNoticeAt: null }, { lastCustomerNoticeAt: { lte: new Date(now.getTime() - CUSTOMER_WHATSAPP_BATCH_MS) } }],
       },
       take: BATCH * 4,
@@ -235,8 +254,14 @@ export class OpenMarketScheduler {
   }
 
   async reviewRequests(now: Date) {
+    const quiet = await this.quietCountries(now);
     const due = await this.prisma.partOfferContactReveal.findMany({
-      where: { reviewRequestedAt: null, createdAt: { lte: new Date(now.getTime() - REVIEW_REQUEST_DELAY_MS) } },
+      where: {
+        reviewRequestedAt: null,
+        createdAt: { lte: new Date(now.getTime() - REVIEW_REQUEST_DELAY_MS) },
+        ...(quiet.length ? { offer: { request: { countryCode: { notIn: quiet } } } } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
       take: BATCH,
       select: {
         id: true,
