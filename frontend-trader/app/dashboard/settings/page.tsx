@@ -23,6 +23,7 @@ import {
 import { useLoad, type LoadState } from "@/components/dashboard/use-load";
 import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
 import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
+import { MobilePhoneCard } from "@/components/settings/MobilePhoneCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -917,6 +918,7 @@ export default function SettingsPage() {
         {/* Notifications Tab — WhatsApp link for suppliers and cabin factories alike */}
         {showNotifications && (
           <TabsContent value="notifications" className="space-y-6">
+            <MobilePhoneCard />
             <WhatsAppNotificationsCard />
           </TabsContent>
         )}

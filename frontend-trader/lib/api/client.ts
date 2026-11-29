@@ -943,7 +943,15 @@ class ApiClient {
     return (await this.client.put("/trader/market/countries", { countryCodes })).data;
   }
 
-  async getGeoCountries(all = true): Promise<Array<{ code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number; isEnabled: boolean }>> {
+  async requestPhoneOtp(phone: string, countryCode: string) {
+    return (await this.client.post("/auth/otp/request", { phone, countryCode })).data as { sent: true; resendInSeconds: number };
+  }
+
+  async linkLoginPhone(phone: string, countryCode: string, code: string) {
+    return (await this.client.post("/auth/otp/link", { phone, countryCode, code })).data as { linked: true; phone: string };
+  }
+
+  async getGeoCountries(all = true): Promise<Array<{ code: string; nameAr: string; nameEn: string; dialCode: string; currency: string; currencyDecimals: number; isEnabled: boolean }>> {
     return (await this.client.get("/geo/countries", { params: all ? { all: "true" } : {} })).data;
   }
 }

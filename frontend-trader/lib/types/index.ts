@@ -5,6 +5,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  /** E.164 mobile verified by a WhatsApp code: the sign-in number for the mobile app. */
+  loginPhone?: string | null;
   phone?: string;
   role: UserRole;
   createdAt?: string;

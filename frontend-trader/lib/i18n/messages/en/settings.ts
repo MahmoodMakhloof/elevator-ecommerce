@@ -76,6 +76,21 @@ export const settings: typeof Ar = {
   // Notifications tab — WhatsApp link for suppliers and cabin factories alike
   notifications: "Notifications",
   notificationsDescription: "Choose how order and project updates reach you",
+  mobilePhone: {
+    title: "Sign-in number for the Montra Business app",
+    description: "Sign in to the app with your mobile number and a WhatsApp code, no password.",
+    current: "Current number: {phone}",
+    none: "No number added yet.",
+    country: "Country",
+    phone: "Mobile number",
+    sendCode: "Send code on WhatsApp",
+    codeSent: "We sent the code on WhatsApp",
+    code: "Code",
+    confirm: "Confirm number",
+    change: "Change number",
+    linked: "Number saved. You can now sign in with it in the app.",
+    failed: "Something went wrong",
+  },
   whatsapp: {
     title: "WhatsApp Notifications",
     description: "Get a WhatsApp message for every new order or status change, alongside your portal notifications.",

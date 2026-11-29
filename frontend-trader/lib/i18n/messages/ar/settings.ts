@@ -78,6 +78,21 @@ export const settings = {
   // Notifications tab — WhatsApp link for suppliers and cabin factories alike
   notifications: "الإشعارات",
   notificationsDescription: "اختار إزاي توصلك تحديثات الطلبات والمشاريع",
+  mobilePhone: {
+    title: "رقم الدخول لتطبيق مونترا للأعمال",
+    description: "ادخل التطبيق برقم موبايلك وكود يصلك على واتساب، بدون كلمة مرور.",
+    current: "الرقم الحالي: {phone}",
+    none: "لم تضف رقماً بعد.",
+    country: "الدولة",
+    phone: "رقم الموبايل",
+    sendCode: "أرسل الكود على واتساب",
+    codeSent: "أرسلنا الكود على واتساب",
+    code: "الكود",
+    confirm: "تأكيد الرقم",
+    change: "تغيير الرقم",
+    linked: "تم حفظ الرقم. يمكنك الآن الدخول به من التطبيق.",
+    failed: "تعذّر إتمام العملية",
+  },
   whatsapp: {
     title: "إشعارات واتساب",
     description: "هيوصلك تحديث على واتساب بكل طلب جديد أو تغيير في الحالة، جنب إشعارات البوابة.",
