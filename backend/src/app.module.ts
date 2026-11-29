@@ -52,6 +52,7 @@ import { CabinModule } from "./cabin/cabin.module";
 import { ChatModule } from "./chat/chat.module";
 import { WalletModule } from "./wallet/wallet.module";
 import { WhatsAppModule } from "./whatsapp/whatsapp.module";
+import { OpenMarketModule } from "./open-market/open-market.module";
 import { ServiceRequestsModule } from "./service-requests/service-requests.module";
 import { FinancialDispositionsModule } from "./financial-dispositions/financial-dispositions.module";
 import { CalculatorModule } from "./calculator/calculator.module";
@@ -117,6 +118,7 @@ import { CalculatorModule } from "./calculator/calculator.module";
     ChatModule,
     WalletModule,
     WhatsAppModule,
+    OpenMarketModule,
     ServiceRequestsModule,
     FinancialDispositionsModule,
     CalculatorModule,

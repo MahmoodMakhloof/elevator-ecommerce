@@ -85,6 +85,10 @@ export class MailService implements OnModuleInit {
   }
 
   async send(message: MailMessage): Promise<MailResult> {
+    // Phone-only accounts (WhatsApp OTP sign-in) have no email address.
+    if (!message.to) {
+      return { sent: false, reason: 'No recipient address' };
+    }
     if (!this.transporter) {
       // Not an error at the call site: in local development mail is simply
       // off. The startup log above already reported it.

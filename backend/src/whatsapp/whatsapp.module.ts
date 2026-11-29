@@ -5,7 +5,7 @@ import { ChatModule } from '../chat/chat.module';
 import { CartSharesModule } from '../cart-shares/cart-shares.module';
 import { WHATSAPP_ENV, readWhatsAppEnv } from './whatsapp.env';
 import { WhatsAppProvider } from './providers/whatsapp.provider';
-import { WahaProvider } from './providers/waha.provider';
+import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { WhatsAppSessionService } from './whatsapp-session.service';
 import { WhatsAppConfigService } from './whatsapp-config.service';
 import { WhatsAppOutboxService } from './whatsapp-outbox.service';
@@ -34,7 +34,7 @@ import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service'
   controllers: [WhatsAppWebhookController, WhatsAppAdminController, WhatsAppTraderController, WhatsAppCustomerController],
   providers: [
     { provide: WHATSAPP_ENV, useFactory: () => readWhatsAppEnv() },
-    { provide: WhatsAppProvider, useClass: WahaProvider },
+    { provide: WhatsAppProvider, useClass: MetaCloudProvider },
     WhatsAppSessionService,
     WhatsAppConfigService,
     WhatsAppOutboxService,
@@ -50,6 +50,6 @@ import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service'
   ],
   // Other modules queue proactive customer messages (e.g. review requests)
   // through the one outbox so every pacing/quiet-hours rule still applies.
-  exports: [WHATSAPP_ENV, WhatsAppOutboxService, WhatsAppConfigService],
+  exports: [WHATSAPP_ENV, WhatsAppProvider, WhatsAppSessionService, WhatsAppOutboxService, WhatsAppConfigService],
 })
 export class WhatsAppModule {}

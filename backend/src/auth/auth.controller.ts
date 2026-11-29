@@ -21,6 +21,8 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { LinkPhoneDto, RequestPhoneOtpDto, VerifyPhoneOtpDto } from './dto/phone-otp.dto';
+import { PhoneAuthService } from './phone-auth.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -62,7 +64,49 @@ const AUTH_THROTTLE = {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly phoneAuth: PhoneAuthService,
+  ) {}
+
+  @Public()
+  @Post('otp/request')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send a sign-in code to a phone over WhatsApp' })
+  @ApiResponse({ status: 200, description: 'Code sent' })
+  @ApiResponse({ status: 429, description: 'Too many codes for this number' })
+  requestOtp(@Body() dto: RequestPhoneOtpDto) {
+    return this.phoneAuth.requestCode(dto.phone);
+  }
+
+  @Public()
+  @Post('otp/verify')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign in (or sign up) with a phone and its WhatsApp code' })
+  @ApiResponse({ status: 200, description: 'Signed in; `token` in the body only for client=app' })
+  @ApiResponse({ status: 401, description: 'Wrong or expired code' })
+  async verifyOtp(
+    @Body() dto: VerifyPhoneOtpDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name);
+    if (dto.client === 'app') return result; // Bearer token kept by the app
+    setSessionCookie(req, res, result.token);
+    return withoutToken(result);
+  }
+
+  @Post('otp/link')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Attach a WhatsApp-verified phone to the signed-in account' })
+  linkPhone(@CurrentUser('id') userId: string, @Body() dto: LinkPhoneDto) {
+    return this.phoneAuth.link(userId, dto.phone, dto.code);
+  }
 
   @Public()
   @Post('register')

@@ -368,10 +368,16 @@ enum BOMUnit {
 // User Model
 model User {
   id       String   @id @default(uuid())
-  email    String   @unique
+  /// Null for phone-only accounts (WhatsApp OTP sign-in).
+  email    String?  @unique
+  /// Phone-only accounts get a random, unusable hash: they sign in by OTP.
   password String
   name     String
   phone    String?
+  /// Normalised Egyptian mobile (01xxxxxxxxx) proven by an OTP; the sign-in
+  /// identity. Separate from `phone` (free text, not unique, legacy rows).
+  loginPhone         String?   @unique
+  loginPhoneVerifiedAt DateTime?
   role     UserRole @default(CUSTOMER)
   isActive Boolean  @default(true)
 
@@ -441,6 +447,10 @@ model User {
   purgesPerformed          PurgeAudit[]              @relation("PurgesPerformed")
   // Admin-published quotations (supplier anonymity)
   publishedQuotes          ProjectQuote[]            @relation("ProjectQuotePublisher")
+  // Open market: part requests this customer posted, contacts revealed, push devices
+  partRequests             PartRequest[]
+  offerContactReveals      PartOfferContactReveal[]
+  deviceTokens             DeviceToken[]
 
   @@map("users")
 }
@@ -533,6 +543,10 @@ model TraderProfile {
   cabinOrders           CabinOrder[]                   @relation("ManufacturerCabinOrders")
   itemRequests          ItemRequest[]                  @relation("ItemRequests")
   whatsappConversations WhatsAppConversation[]
+  // Open market: categories this trader receives part requests for, and its offers
+  interestCategories    TraderCategory[]
+  partOffers            PartOffer[]
+  partRequestDispatches PartRequestDispatch[]
 
   // WhatsApp notifications (opt-in via a link code the trader sends from their own phone)
   whatsappChatId          String?   @unique
@@ -569,6 +583,8 @@ model Category {
   bomPatternItems BomPatternItem[] @relation("PatternCategory")
   items           Item[]
   itemRequests    ItemRequest[]
+  interestedTraders TraderCategory[]
+  partRequests    PartRequest[]
 
   @@index([slug])
   @@index([parentId])
@@ -1051,6 +1067,8 @@ model Review {
   orderId    String?
   itemId     String?
   traderId   String?
+  /// Open market: the offer this review rates (the deal happened off-platform).
+  partOfferId String?
   rating     Int // 1-5
   comment    String?  @db.Text
   isVerified Boolean  @default(false)
@@ -1066,11 +1084,14 @@ model Review {
   order  Order?         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   item   Item?          @relation(fields: [itemId], references: [id], onDelete: Cascade)
   trader TraderProfile? @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  partOffer PartOffer? @relation(fields: [partOfferId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, partOfferId])
   @@index([userId])
   @@index([orderId])
   @@index([itemId])
   @@index([traderId])
+  @@index([partOfferId])
   @@map("reviews")
 }
 
@@ -1231,6 +1252,8 @@ enum NotificationType {
   PARTNER_APPLICATION_SUBMITTED
   QUOTE_REQUEST_SUBMITTED
   QUOTE_REQUEST_ANSWERED
+  PART_REQUEST_NEW
+  PART_OFFER_RECEIVED
 }
 
 model Notification {
@@ -3431,4 +3454,193 @@ model QuoteRequestItem {
 
   @@index([quoteRequestId])
   @@map("quote_request_items")
+}
+
+// ---------------------------------------------------------------------------
+// Open market (السوق المفتوح)
+//
+// A customer posts a part request (photos, voice note, a few specs); every
+// trader interested in its category is notified (push first, WhatsApp if the
+// push is not opened); traders answer with offers (one or more price options);
+// the customer compares them and taps "contact" to get the trader's number.
+// Montra does not take part in the deal: the reveal is the only signal that a
+// trader won it, and it is what triggers the review request.
+// ---------------------------------------------------------------------------
+
+/// A one-time sign-in code sent over WhatsApp. Only a hash is stored.
+model PhoneOtp {
+  id         String    @id @default(uuid())
+  /// Normalised Egyptian mobile (01xxxxxxxxx).
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@map("phone_otps")
+}
+
+/// A push-notification device (Expo push token) of a signed-in user.
+model DeviceToken {
+  id         String   @id @default(uuid())
+  userId     String
+  token      String   @unique @db.VarChar(255)
+  /// ios | android
+  platform   String   @db.VarChar(16)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+/// A category a trader wants part requests for.
+model TraderCategory {
+  id         String   @id @default(uuid())
+  traderId   String
+  categoryId String
+  createdAt  DateTime @default(now())
+
+  trader   TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  category Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([traderId, categoryId])
+  @@index([categoryId])
+  @@map("trader_categories")
+}
+
+enum PartRequestStatus {
+  OPEN
+  /// The customer got what they needed (or stopped looking).
+  CLOSED
+  EXPIRED
+  CANCELLED
+}
+
+enum PartRequestSource {
+  APP
+  WEB
+  WHATSAPP
+}
+
+model PartRequest {
+  id            String            @id @default(uuid())
+  /// Short code (PR-XXXXXX), shown to both sides.
+  reference     String            @unique
+  userId        String
+  categoryId    String?
+  /// One line: what the part is ("ماكينة مونتناري 10 حصان").
+  title         String            @db.VarChar(200)
+  description   String?           @db.Text
+  /// Array of uploaded image URLs.
+  images        Json?
+  voiceNoteUrl  String?           @db.VarChar(500)
+  brand         String?           @db.VarChar(100)
+  /// Quick answers: { horsepower?, speed?, agentOnly?, withInstallation? }.
+  specs         Json?
+  quantity      Int               @default(1)
+  governorate   String            @db.VarChar(100)
+  city          String?           @db.VarChar(100)
+  source        PartRequestSource @default(APP)
+  status        PartRequestStatus @default(OPEN)
+  /// Offers stop being accepted after this.
+  expiresAt     DateTime
+  closedAt      DateTime?
+  offersCount   Int               @default(0)
+  /// Offers already announced to the customer (batched notifications).
+  offersNotified Int              @default(0)
+  lastCustomerNoticeAt DateTime?
+  /// Set once the admin "no offers yet" alert went out.
+  staleAlertedAt DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  offers     PartOffer[]
+  dispatches PartRequestDispatch[]
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([categoryId, status])
+  @@map("part_requests")
+}
+
+/// One trader told about one request: drives push → WhatsApp fallback and the reminder.
+model PartRequestDispatch {
+  id          String    @id @default(uuid())
+  requestId   String
+  traderId    String
+  createdAt   DateTime  @default(now())
+  pushSentAt  DateTime?
+  /// The trader opened the request (app or link); no fallback after this.
+  seenAt      DateTime?
+  whatsappAt  DateTime?
+  remindedAt  DateTime?
+  /// "Not available": no reminder, hidden from the inbox.
+  declinedAt  DateTime?
+
+  request PartRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  trader  TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, traderId])
+  @@index([traderId, createdAt])
+  @@index([seenAt, whatsappAt, createdAt])
+  @@map("part_request_dispatches")
+}
+
+enum PartOfferStatus {
+  ACTIVE
+  WITHDRAWN
+  EXPIRED
+}
+
+model PartOffer {
+  id             String          @id @default(uuid())
+  requestId      String
+  traderId       String
+  /// One or more prices: [{ label: "سرعة واحدة", price: 85000 }, ...].
+  options        Json
+  /// Lowest option price, for sorting.
+  minPrice       Decimal         @db.Decimal(12, 2)
+  currency       String          @default("EGP") @db.VarChar(3)
+  isAgent        Boolean?
+  origin         String?         @db.VarChar(100)
+  warrantyMonths Int?
+  deliveryDays   Int?
+  note           String?         @db.Text
+  validUntil     DateTime
+  status         PartOfferStatus @default(ACTIVE)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  request PartRequest              @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  trader  TraderProfile            @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  reveals PartOfferContactReveal[]
+  reviews Review[]
+
+  @@unique([requestId, traderId])
+  @@index([requestId, status])
+  @@index([traderId, createdAt])
+  @@map("part_offers")
+}
+
+/// The customer tapped "contact" on an offer: the only record of who won the deal.
+model PartOfferContactReveal {
+  id                String    @id @default(uuid())
+  offerId           String
+  userId            String
+  createdAt         DateTime  @default(now())
+  reviewRequestedAt DateTime?
+
+  offer PartOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([offerId, userId])
+  @@index([reviewRequestedAt, createdAt])
+  @@map("part_offer_contact_reveals")
 }

@@ -77,7 +77,7 @@ function providerKey(p: any): string {
   return `sha256:${createHash('sha256').update(id ?? JSON.stringify(p)).digest('hex')}`;
 }
 
-/** The subset of a WAHA message payload processMessage reads; nothing else is persisted. */
+/** The subset of an inbound message payload (see meta-webhook.ts) processMessage reads; nothing else is persisted. */
 function storedPayload(p: any): Record<string, unknown> {
   const pushName = pushNameOf(p);
   return {
@@ -92,7 +92,7 @@ function storedPayload(p: any): Record<string, unknown> {
   };
 }
 
-/** An attached file's url and type, as WAHA reports them; nothing else is kept. */
+/** An attached file's url and type, as the webhook reports them; nothing else is kept. */
 function mediaOf(p: any): { url: string; mimetype: string } | null {
   const m = p?.media;
   if (!p?.hasMedia || !m || typeof m.url !== 'string' || !m.url || m.url.length > 1000) return null;
@@ -115,7 +115,7 @@ function pushNameOf(p: any): string | null {
  * (3) handoff keywords → HUMAN + ack, (4) the AI bot.
  *
  * Delivery is durable: handleWebhook stores a WhatsAppInboundEvent before the
- * webhook answers 200 (and throws if it cannot, so WAHA retries). Events are
+ * webhook answers 200 (and throws if it cannot, so Meta retries). Events are
  * then processed per chat in arrival order; a failing event is retried with
  * backoff up to INBOUND_MAX_ATTEMPTS times and holds later messages of its
  * chat behind it until then. recoverPending (every minute, and on boot) picks up events a
@@ -144,17 +144,11 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
   /**
    * Accepts a verified webhook body. A message is durably stored before this
    * resolves (processing then runs in the background); if it cannot be stored
-   * this rejects, and the webhook answers 5xx so WAHA redelivers it.
+   * this rejects, and the webhook answers 5xx so Meta redelivers it.
    * A redelivery of an already stored message resolves without new work.
    */
   async handleWebhook(body: any): Promise<void> {
     if (!this.env.enabled || !body || typeof body !== 'object') return;
-    if (body.session && body.session !== this.env.session) return;
-
-    if (body.event === 'session.status') {
-      this.session.markStatus(body.payload?.status);
-      return;
-    }
     if (body.event !== 'message' || !body.payload || typeof body.payload !== 'object') return;
 
     const payload = body.payload;

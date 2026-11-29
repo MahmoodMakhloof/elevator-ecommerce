@@ -363,14 +363,9 @@ describe('WhatsAppInboundService', () => {
   describe('webhook dispatch', () => {
     const message = (over: Record<string, unknown> = {}) => ({ event: 'message', session: 'default', payload: payload(over) });
 
-    it('updates the session status on session.status', async () => {
-      await service.handleWebhook({ event: 'session.status', session: 'default', payload: { status: 'WORKING' } });
-      expect(session.markStatus).toHaveBeenCalledWith('WORKING');
-    });
-
-    it('ignores events for another session', async () => {
-      await service.handleWebhook({ event: 'session.status', session: 'other', payload: { status: 'FAILED' } });
-      expect(session.markStatus).not.toHaveBeenCalled();
+    it('ignores anything that is not a message event', async () => {
+      await service.handleWebhook({ event: 'session.status', payload: { status: 'WORKING' } });
+      expect(events.rows).toHaveLength(0);
     });
 
     it('stores the event (a minimal payload, keyed by the WhatsApp id) before resolving', async () => {

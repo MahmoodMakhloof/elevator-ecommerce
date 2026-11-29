@@ -313,6 +313,7 @@ export class AuthService {
         name: true,
         email: true,
         phone: true,
+        loginPhone: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -548,7 +549,38 @@ export class AuthService {
     });
   }
 
-  private generateToken(userId: string, email: string, role: string, tokenVersion: number) {
+  /** The sign-in response every login path returns: the public user fields and a session token. */
+  sessionFor(user: {
+    id: string;
+    email: string | null;
+    name: string;
+    phone: string | null;
+    loginPhone?: string | null;
+    role: string;
+    createdAt: Date;
+    updatedAt: Date;
+    isActive: boolean;
+    tokenVersion: number;
+    traderProfile?: unknown;
+  }) {
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        loginPhone: user.loginPhone ?? null,
+        role: user.role,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        isActive: user.isActive,
+      },
+      traderProfile: user.traderProfile ?? null,
+      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
+    };
+  }
+
+  private generateToken(userId: string, email: string | null, role: string, tokenVersion: number) {
     // oiat = original issued-at (seconds). SessionRefreshInterceptor carries
     // it through renewals and stops renewing past the absolute session cap.
     const payload = { sub: userId, email, role, tokenVersion, oiat: Math.floor(Date.now() / 1000) };

@@ -1,4 +1,4 @@
-import { ProviderSession, QrCode, WhatsAppProvider } from '../providers/whatsapp.provider';
+import { ProviderSession, TemplateMessage, WhatsAppProvider } from '../providers/whatsapp.provider';
 
 /** In-memory provider for unit tests: records every call, fails on demand. */
 export class FakeWhatsAppProvider extends WhatsAppProvider {
@@ -16,21 +16,13 @@ export class FakeWhatsAppProvider extends WhatsAppProvider {
     this.calls.push(['getSession']);
     return this.session;
   }
-  async ensureSession() {
-    this.calls.push(['ensureSession']);
-  }
-  async getQr(): Promise<QrCode> {
-    this.calls.push(['getQr']);
-    return { mimetype: 'image/png', data: 'QR' };
-  }
-  async logout() {
-    this.calls.push(['logout']);
-  }
-  async restart() {
-    this.calls.push(['restart']);
-  }
   async sendText(chatId: string, text: string) {
     this.calls.push(['sendText', chatId, text]);
+    if (this.failSendText) throw this.failSendText;
+    return { id: `wa-${++this.seq}` };
+  }
+  async sendTemplate(chatId: string, template: TemplateMessage) {
+    this.calls.push(['sendTemplate', chatId, template]);
     if (this.failSendText) throw this.failSendText;
     return { id: `wa-${++this.seq}` };
   }
