@@ -1,0 +1,23 @@
+/**
+ * OWNER: foundation. Registers every namespace per language.
+ * Feature agents edit only their own namespace files (ar/<ns>.ts, en/<ns>.ts).
+ *
+ * Adding a language: create i18n/<code>/ with the same files (missing keys
+ * fall back to Arabic), import them here and add one `<code>: {...}` entry.
+ */
+import type { Catalogs } from '@montra/core';
+
+import { factory as factoryAr } from './ar/factory';
+import { nav as navAr } from './ar/nav';
+import { shared as sharedAr } from './ar/shared';
+import { trader as traderAr } from './ar/trader';
+
+import { factory as factoryEn } from './en/factory';
+import { nav as navEn } from './en/nav';
+import { shared as sharedEn } from './en/shared';
+import { trader as traderEn } from './en/trader';
+
+export const catalogs: Catalogs = {
+  ar: { nav: navAr, trader: traderAr, factory: factoryAr, shared: sharedAr },
+  en: { nav: navEn, trader: traderEn, factory: factoryEn, shared: sharedEn },
+};

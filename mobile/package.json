@@ -1,0 +1,23 @@
+{
+  "name": "montra-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Montra mobile apps (customer + business) and their shared core package",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "check": "node scripts/check.js",
+    "typecheck-lite": "bash scripts/typecheck-lite.sh all",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "customer": "npm --workspace @montra/customer run start",
+    "business": "npm --workspace @montra/business run start"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

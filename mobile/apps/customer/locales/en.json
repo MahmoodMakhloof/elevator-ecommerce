@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "Montra",
+  "NSCameraUsageDescription": "Montra uses the camera to photograph the part you are looking for.",
+  "NSPhotoLibraryUsageDescription": "Montra needs access to your photos to attach part pictures to your request.",
+  "NSMicrophoneUsageDescription": "Montra uses the microphone to record a voice note describing the part."
+}

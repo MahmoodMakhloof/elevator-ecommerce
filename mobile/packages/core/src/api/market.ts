@@ -1,0 +1,296 @@
+/**
+ * Open market (السوق المفتوح): customers post part requests, traders answer
+ * with offers. Backend: backend/src/open-market/open-market.controller.ts
+ * (+ dto/open-market.dto.ts). Customer routes live under /market, trader
+ * routes under /trader/market.
+ */
+
+import { http } from './http';
+import type { ProType } from './auth';
+import type { IsoDate, Money, PageQuery, Paged } from './types';
+
+export type PartRequestStatus = 'OPEN' | 'CLOSED' | 'EXPIRED' | 'CANCELLED';
+export type PartOfferStatus = 'ACTIVE' | 'WITHDRAWN' | 'EXPIRED';
+
+export interface PartRequestSpecs {
+  horsepower?: number;
+  speed?: string;
+  /** Only authorised-agent (وكيل) goods. */
+  agentOnly?: boolean;
+  withInstallation?: boolean;
+}
+
+export interface PlaceRegion {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+}
+
+/** Where a request is delivered, with the currency offers are priced in. */
+export interface PlaceInfo {
+  countryCode: string;
+  city: string | null;
+  region: PlaceRegion | null;
+  country: { code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number };
+}
+
+export interface CategoryRef {
+  id: string;
+  name: string;
+  nameAr: string | null;
+}
+
+// ---------------------------------------------------------------- customer
+
+export interface CreatePartRequestInput {
+  title: string;
+  description?: string;
+  /** URLs from uploadImage(); at most MAX_REQUEST_IMAGES. */
+  images?: string[];
+  /** URL from uploadVoiceNote(). */
+  voiceNoteUrl?: string;
+  categoryId?: string;
+  brand?: string;
+  specs?: PartRequestSpecs;
+  quantity?: number;
+  /** Delivery country, chosen by the customer (not taken from the phone). */
+  countryCode: string;
+  regionId?: string;
+  city?: string;
+  source?: 'APP' | 'WEB';
+}
+
+/** Mirrors backend open-market.util MAX_IMAGES / MAX_OPTIONS. */
+export const MAX_REQUEST_IMAGES = 6;
+export const MAX_OFFER_OPTIONS = 5;
+
+export interface PartRequestSummary extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  images: string[] | null;
+  status: PartRequestStatus;
+  offersCount: number;
+  bestPrice: Money | null;
+  expiresAt: IsoDate;
+  createdAt: IsoDate;
+}
+
+export interface OfferOption {
+  label: string;
+  price: number;
+}
+
+export interface OfferTrader {
+  id: string;
+  companyName: string;
+  logo: string | null;
+  rating: number;
+  isVerified: boolean;
+  countryCode: string;
+  city: string | null;
+}
+
+export interface PartOffer {
+  id: string;
+  options: OfferOption[];
+  minPrice: Money;
+  currency: string;
+  isAgent: boolean | null;
+  origin: string | null;
+  warrantyMonths: number | null;
+  deliveryDays: number | null;
+  note: string | null;
+  validUntil: IsoDate;
+  status: PartOfferStatus;
+  createdAt: IsoDate;
+  /** The customer already revealed this trader's contact. */
+  contacted: boolean;
+  myReview: { rating: number; comment: string | null } | null;
+  trader: OfferTrader;
+}
+
+export interface PartRequestDetail extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  description: string | null;
+  images: string[] | null;
+  voiceNoteUrl: string | null;
+  brand: string | null;
+  specs: PartRequestSpecs | null;
+  quantity: number;
+  status: PartRequestStatus;
+  offersCount: number;
+  expiresAt: IsoDate;
+  createdAt: IsoDate;
+  category: CategoryRef | null;
+  /** Active first, cheapest first. */
+  offers: PartOffer[];
+}
+
+export interface TraderContact {
+  trader: {
+    id: string;
+    companyName: string;
+    logo: string | null;
+    rating: number;
+    isVerified: boolean;
+    countryCode?: string;
+    address: string | null;
+  };
+  /** E.164 — the customer may call across borders. */
+  phone: string | null;
+  whatsapp: string | null;
+  /** Ready-made wa.me link; open with Linking.openURL. */
+  whatsappUrl: string | null;
+}
+
+export function createRequest(input: CreatePartRequestInput): Promise<PartRequestDetail & { tradersNotified: number }> {
+  return http.post('/market/requests', { source: 'APP', ...input });
+}
+
+export function listMyRequests(q: PageQuery = {}): Promise<Paged<PartRequestSummary>> {
+  return http.get('/market/requests', { page: q.page, limit: q.limit });
+}
+
+export function getMyRequest(id: string): Promise<PartRequestDetail> {
+  return http.get(`/market/requests/${id}`);
+}
+
+/** "I found what I need": stop accepting offers. */
+export function closeRequest(id: string): Promise<{ id: string; status: PartRequestStatus }> {
+  return http.post(`/market/requests/${id}/close`);
+}
+
+export function cancelRequest(id: string): Promise<{ id: string; status: PartRequestStatus }> {
+  return http.post(`/market/requests/${id}/cancel`);
+}
+
+/** Reveals the trader's phone/WhatsApp and records the contact (enables rating). */
+export function revealContact(offerId: string): Promise<TraderContact> {
+  return http.post(`/market/offers/${offerId}/contact`);
+}
+
+export function rateOffer(offerId: string, input: { rating: number; comment?: string }): Promise<{ rated: true }> {
+  return http.post(`/market/offers/${offerId}/review`, input);
+}
+
+// ------------------------------------------------------------------ trader
+
+export interface Requester {
+  proType: ProType | null;
+  companyName: string | null;
+  requestsCount: number;
+}
+
+export interface MyOffer {
+  id: string;
+  options?: OfferOption[];
+  minPrice: Money;
+  currency: string;
+  status: PartOfferStatus;
+  isAgent?: boolean | null;
+  origin?: string | null;
+  warrantyMonths?: number | null;
+  deliveryDays?: number | null;
+  note?: string | null;
+  validUntil?: IsoDate;
+}
+
+export interface InboxItem extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  images: string[] | null;
+  brand: string | null;
+  quantity: number;
+  offersCount: number;
+  expiresAt: IsoDate;
+  createdAt: IsoDate;
+  seen: boolean;
+  requester: Requester;
+  myOffer: MyOffer | null;
+}
+
+export interface TraderMarketRequest extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  description: string | null;
+  images: string[] | null;
+  voiceNoteUrl: string | null;
+  brand: string | null;
+  specs: PartRequestSpecs | null;
+  quantity: number;
+  status: PartRequestStatus;
+  offersCount: number;
+  expiresAt: IsoDate;
+  createdAt: IsoDate;
+  category: CategoryRef | null;
+  requester: Requester;
+  myOffer: MyOffer | null;
+}
+
+export interface SubmitOfferInput {
+  /** One or more prices in the request country's currency. */
+  options: Array<{ label?: string; price: number }>;
+  isAgent?: boolean;
+  origin?: string;
+  warrantyMonths?: number;
+  deliveryDays?: number;
+  note?: string;
+  /** Defaults to 24 hours server-side; at most 7 days. */
+  validUntil?: IsoDate;
+}
+
+export interface TraderCategory extends CategoryRef {
+  parentId: string | null;
+}
+
+export interface ServedCountries {
+  /** The trader's own country (always served). */
+  home: string | null;
+  exportsTo: string[];
+}
+
+export type InboxTab = 'new' | 'offered';
+
+export function traderInbox(q: PageQuery & { tab?: InboxTab } = {}): Promise<Paged<InboxItem>> {
+  return http.get('/trader/market/requests', { tab: q.tab, page: q.page, limit: q.limit });
+}
+
+/** Also marks the request as seen. */
+export function traderGetRequest(id: string): Promise<TraderMarketRequest> {
+  return http.get(`/trader/market/requests/${id}`);
+}
+
+/** Creates or updates my offer. */
+export function submitOffer(requestId: string, input: SubmitOfferInput): Promise<MyOffer> {
+  return http.put(`/trader/market/requests/${requestId}/offer`, input);
+}
+
+export function withdrawOffer(requestId: string): Promise<{ withdrawn: true }> {
+  return http.delete(`/trader/market/requests/${requestId}/offer`);
+}
+
+/** "Not available": hides it and stops reminders. */
+export function declineRequest(requestId: string): Promise<{ declined: true }> {
+  return http.post(`/trader/market/requests/${requestId}/decline`);
+}
+
+export function getTraderCategories(): Promise<TraderCategory[]> {
+  return http.get('/trader/market/categories');
+}
+
+export function setTraderCategories(categoryIds: string[]): Promise<TraderCategory[]> {
+  return http.put('/trader/market/categories', { categoryIds });
+}
+
+export function getServedCountries(): Promise<ServedCountries> {
+  return http.get('/trader/market/countries');
+}
+
+export function setServedCountries(countryCodes: string[]): Promise<ServedCountries> {
+  return http.put('/trader/market/countries', { countryCodes });
+}

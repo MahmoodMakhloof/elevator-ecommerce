@@ -1,0 +1,91 @@
+/**
+ * @montra/core — everything shared by the customer and business apps.
+ * Import only from '@montra/core' (not deep paths) so files can move freely.
+ */
+
+export { config, assetUrl } from './config';
+
+// HTTP client
+export {
+  http,
+  request,
+  upload,
+  buildQuery,
+  configureApi,
+  ApiError,
+  isApiError,
+  apiErrorMessage,
+  type Query,
+  type QueryValue,
+  type RequestOptions,
+  type UploadFile,
+} from './api/http';
+export * from './api/types';
+
+// Domain APIs (namespaced so names like `list` never collide)
+export * as authApi from './api/auth';
+export * as geoApi from './api/geo';
+export * as marketApi from './api/market';
+export * as verificationApi from './api/verification';
+export * as uploadsApi from './api/uploads';
+export * as notificationsApi from './api/notifications';
+export * as devicesApi from './api/devices';
+// Owned and filled by feature agents (see mobile/AGENTS.md)
+export * as storeApi from './api/store';
+export * as projectsApi from './api/projects';
+export * as traderApi from './api/trader';
+export * as cabinApi from './api/cabin';
+
+// Domain types, re-exported flat for convenience
+export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';
+export type { Country, Region, GeoDetection } from './api/geo';
+export type {
+  PartRequestStatus,
+  PartOfferStatus,
+  PartRequestSpecs,
+  PlaceInfo,
+  CategoryRef,
+  CreatePartRequestInput,
+  PartRequestSummary,
+  PartRequestDetail,
+  PartOffer,
+  OfferOption,
+  OfferTrader,
+  TraderContact,
+  Requester,
+  MyOffer,
+  InboxItem,
+  InboxTab,
+  TraderMarketRequest,
+  SubmitOfferInput,
+  TraderCategory,
+  ServedCountries,
+} from './api/market';
+export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS } from './api/market';
+export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
+export type { AppNotification, NotificationType } from './api/notifications';
+export type { DevicePlatform } from './api/devices';
+
+// Session & roles
+export { useSession, getSession, isSignedIn, onBeforeSignOut, type SessionState, type SessionStatus } from './auth/session';
+export * from './auth/roles';
+export { PhoneOtpForm, type PhoneOtpFormProps } from './auth/PhoneOtpForm';
+
+// i18n
+export * from './i18n';
+
+// Formatting
+export * from './format';
+
+// Device features
+export * from './push';
+export * from './media';
+export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
+
+// Hooks
+export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';
+export { usePolling } from './hooks/usePolling';
+export { useCountries, useRegions, getCountries, getRegions, detectCountry } from './hooks/useGeo';
+
+// UI kit
+export * from './ui';
