@@ -1,0 +1,55 @@
+/**
+ * Where a stored notification opens on the storefront: the web twin of the
+ * apps' push routes (backend/src/notifications/notification-push-route.ts,
+ * same metadata keys). Pure, so the inbox and tests share it.
+ */
+
+export interface WebNotification {
+  type?: string | null;
+  metadata?: unknown;
+  link?: string | null;
+}
+
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const enc = encodeURIComponent;
+
+export function notificationHref(n: WebNotification): string | null {
+  const m = (n.metadata && typeof n.metadata === "object" ? n.metadata : {}) as Record<string, unknown>;
+  const type = n.type ?? "";
+  if (type === "PRO_VERIFICATION_REVIEWED" || type === "PRO_VERIFICATION_SUBMITTED") return "/profile/verification";
+  const providerJobId = str(m.providerJobId);
+  if (providerJobId) return `/provider/jobs/${enc(providerJobId)}`;
+  if (str(m.providerSubscriptionId)) return "/provider/subscription";
+  const serviceJobId = str(m.serviceJobId);
+  if (serviceJobId) return `/technicians/jobs/${enc(serviceJobId)}`;
+  const serviceProviderId = str(m.serviceProviderId);
+  if (serviceProviderId) return `/technicians/${enc(serviceProviderId)}`;
+  if (str(m.usedRevealId)) return "/used/contacts";
+  const usedWantedId = str(m.usedWantedId);
+  if (usedWantedId) return `/used/wanted/${enc(usedWantedId)}`;
+  const usedListingId = str(m.usedListingId);
+  if (usedListingId) return `/used/${enc(usedListingId)}`;
+  const tenderId = str(m.tenderId);
+  if (tenderId) return m.tenderRole === "bidder" ? `/provider/tenders/${enc(tenderId)}` : `/tenders/${enc(tenderId)}`;
+  const ticketId = str(m.ticketId);
+  if (ticketId) return `/support/${enc(ticketId)}`;
+  const cabinOrderId = str(m.cabinOrderId);
+  if (cabinOrderId) return `/cabin-orders/${enc(cabinOrderId)}`;
+  const returnId = str(m.returnId);
+  if (returnId) return `/returns/${enc(returnId)}`;
+  if (str(m.quoteRequestId)) return "/quotes";
+  const serviceRequestId = str(m.serviceRequestId);
+  if (serviceRequestId) return `/service-requests/${enc(serviceRequestId)}`;
+  if (str(m.maintenanceSubscriptionId)) return "/maintenance";
+  const projectId = str(m.projectId);
+  if (projectId) return `/projects/${enc(projectId)}`;
+  const partRequestId = str(m.partRequestId) ?? str(m.requestId);
+  if (partRequestId) return `/market/requests/${enc(partRequestId)}`;
+  const orderId = str(m.orderId);
+  if (orderId) return `/orders/${enc(orderId)}`;
+  if (type.startsWith("WALLET") || str(m.walletEntryId)) return "/wallet";
+  // A producer-set storefront path (never an absolute URL: no open redirect).
+  const link = str(n.link);
+  if (link && link.startsWith("/") && !link.startsWith("//")) return link;
+  return null;
+}

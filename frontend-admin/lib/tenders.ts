@@ -14,10 +14,11 @@ export const TENDER_STATUS_LABELS: Record<string, string> = {
   EXPIRED_NO_BIDS: "انتهت دون عروض",
 };
 
+/** Fallback labels (SUPPLY / OTHER are tender-only; the rest are category slugs now: lib/tender-services.ts). */
 export const TENDER_SERVICE_LABELS: Record<string, string> = {
   INSTALLATION: "تركيب",
   MAINTENANCE: "صيانة",
-  SUPPLY: "توريد",
+  SUPPLY: "توريد قطع",
   MODERNIZATION: "تحديث",
   REPAIR: "إصلاح",
   OTHER: "أخرى",

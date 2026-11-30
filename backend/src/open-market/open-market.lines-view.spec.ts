@@ -1,4 +1,4 @@
-import { fileRefs, maskFiles, maskOffer, offerFigures } from './open-market.service';
+import { OpenMarketService, fileRefs, maskFiles, maskOffer, offerFigures } from './open-market.service';
 import { requestHeadline, traderHeadline } from './market-text';
 
 const P = '[hidden]';
@@ -60,5 +60,36 @@ describe('open market: lines as each side sees them', () => {
     expect(fileRefs([{ url: 'u', name: 'n', size: 1, mime: 'm' }, { nope: 1 }, 'x'])).toHaveLength(1);
     expect(fileRefs({ url: 'u', name: 'n' })).toHaveLength(1);
     expect(maskFiles([{ url: 'u', name: 'mail a@b.com list.pdf', size: 1, mime: 'm' }], P)[0].name).toBe(`mail ${P} list.pdf`);
+  });
+});
+
+describe('open market: the admin view of a multi-line request', () => {
+  it('returns lines, files and per-offer line prices, totals and file, unmasked', async () => {
+    const row = {
+      id: 'r1', title: 'Doors', quantity: 1, brand: null, categoryId: null, images: [], lineCount: 2,
+      lines: [
+        { no: 1, kind: 'PART', name: 'Door 01012345678', quantity: 2 },
+        { no: 2, kind: 'SERVICE', name: 'Install', quantity: 1 },
+      ],
+      attachments: [{ url: '/api/v1/market/files/1-a.xlsx', name: 'boq.xlsx', size: 10, mime: 'x' }],
+      offers: [
+        {
+          id: 'o1', minPrice: '230', options: [{ label: '', price: 230 }],
+          lineItems: [{ line: 1, unitPrice: 100, quantity: 2, subtotal: 200 }, { line: 2, unitPrice: 50, quantity: 1, subtotal: 50 }],
+          attachment: [{ url: '/api/v1/market/files/2-b.pdf', name: 'quote 0101.pdf', size: 5, mime: 'application/pdf' }],
+        },
+      ],
+      dispatches: [],
+    };
+    const prisma = { partRequest: { findUnique: jest.fn(async () => row) } } as any;
+    const svc = new OpenMarketService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const v: any = await svc.adminGet('r1');
+    expect(v.lines.map((l: any) => l.name)).toEqual(['Door 01012345678', 'Install']);
+    expect(v.attachments[0].name).toBe('boq.xlsx');
+    expect(v.offers[0].lineItems.map((l: any) => l.unitPrice)).toEqual([100, 50]);
+    expect(v.offers[0].linesSum).toBe(250);
+    expect(v.offers[0].discount).toBe(20);
+    expect(v.offers[0].coverage).toEqual({ priced: 2, of: 2, full: true });
+    expect(v.offers[0].attachment.name).toBe('quote 0101.pdf');
   });
 });

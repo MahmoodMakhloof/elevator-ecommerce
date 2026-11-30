@@ -3,9 +3,12 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
+import { FileText, Loader2 } from "lucide-react";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { usedAdminApi } from "@/lib/used-market";
 import { flag, money, PART_REQUEST_STATUS, place, PRO_TYPE } from "@/lib/market";
 import { DateText, ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
 import { HiddenBanner, OfferModerationButton, RequestModerationBar } from "@/components/market/request-moderation";
@@ -31,10 +34,20 @@ interface Detail {
   region: { nameAr: string } | null;
   country: { nameAr: string; currency: string; currencyDecimals: number };
   category: { name: string; nameAr: string | null } | null;
+  /** Always set (a request from before lines reads as one line). */
+  lines: RequestLine[];
+  lineCount: number;
+  attachments: MarketFile[];
   user: { name: string; loginPhone: string | null; phone: string | null; proType: string | null; proCompanyName: string | null };
   offers: Array<{
     id: string;
     options: Array<{ label: string; price: number }>;
+    lineItems: OfferLine[] | null;
+    attachment: MarketFile | null;
+    total: number;
+    linesSum: number | null;
+    discount: number;
+    coverage: { priced: number; of: number; full: boolean };
     currency: string;
     status: string;
     createdAt: string;
@@ -54,6 +67,63 @@ interface Detail {
     invitedById?: string | null;
     trader: { id: string; companyName: string };
   }>;
+}
+
+interface MarketFile {
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+interface RequestLine {
+  no: number;
+  kind: "PART" | "SERVICE";
+  name: string;
+  quantity: number;
+  unit: string | null;
+  brand: string | null;
+  partNumber: string | null;
+  notes: string | null;
+  images: string[];
+}
+interface OfferLine {
+  line: number;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  alternative: boolean;
+  note: string | null;
+  leadTimeDays: number | null;
+}
+
+/** Private market files (Excel/PDF/…): each click asks for a 5-minute link. */
+function Files({ files }: { files: MarketFile[] }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!files.length) return null;
+  return (
+    <ul className="space-y-1">
+      {files.map((f) => (
+        <li key={f.url}>
+          <button
+            type="button"
+            className="flex items-center gap-2 text-sm text-primary hover:underline"
+            onClick={async () => {
+              setBusy(f.url);
+              try {
+                window.open(await usedAdminApi.fileLink(f.url), "_blank", "noopener");
+              } finally {
+                setBusy(null);
+              }
+            }}
+          >
+            {busy === f.url ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
+            <span className="truncate">{f.name}</span>
+            <span className="text-xs text-muted-foreground" dir="ltr">{Math.max(1, Math.round(f.size / 1024))} KB</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** One request: who it reached, who saw it, who answered and who was contacted. */
@@ -103,8 +173,55 @@ export default function PartRequestDetailPage() {
             {r.category ? `${r.category.nameAr || r.category.name} · ` : "بدون قسم · "}
             {r.brand ? `${r.brand} · ` : ""}الكمية {r.quantity} · أُنشئ <DateText value={r.createdAt} withTime /> · ينتهي <DateText value={r.expiresAt} withTime />
           </p>
+          {r.attachments?.length ? (
+            <div className="space-y-1">
+              <p className="font-semibold">ملفات العميل ({r.attachments.length})</p>
+              <Files files={r.attachments} />
+            </div>
+          ) : null}
         </div>
       </Section>
+
+      {r.lines?.length > 1 && (
+        <Section title={`البنود (${r.lines.length})`}>
+          <Table className="w-full text-sm">
+            <TableHeader className="text-xs text-muted-foreground">
+              <TableRow>
+                <TableHead className="py-2 text-start">#</TableHead>
+                <TableHead className="py-2 text-start">البند</TableHead>
+                <TableHead className="py-2 text-start">النوع</TableHead>
+                <TableHead className="py-2 text-start">الكمية</TableHead>
+                <TableHead className="py-2 text-start">الماركة / رقم القطعة</TableHead>
+                <TableHead className="py-2 text-start">ملاحظات</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.lines.map((l) => (
+                <TableRow key={l.no} className="border-t">
+                  <TableCell className="py-2">{l.no}</TableCell>
+                  <TableCell className="py-2">
+                    {l.name}
+                    {l.images?.length ? (
+                      <span className="mt-1 flex gap-1">
+                        {l.images.map((src) => (
+                          <a key={src} href={src} target="_blank" rel="noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt="" className="size-10 rounded border object-cover" />
+                          </a>
+                        ))}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="py-2">{l.kind === "SERVICE" ? "خدمة" : "قطعة"}</TableCell>
+                  <TableCell className="py-2" dir="ltr">{l.quantity}{l.unit ? ` ${l.unit}` : ""}</TableCell>
+                  <TableCell className="py-2">{[l.brand, l.partNumber].filter(Boolean).join(" · ") || "—"}</TableCell>
+                  <TableCell className="py-2 text-muted-foreground">{l.notes || "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Section>
+      )}
 
       <Section title={`العروض (${r.offers.length})`}>
         {r.offers.length === 0 ? (
@@ -129,13 +246,58 @@ export default function PartRequestDetailPage() {
                 </div>
                 <div className="text-end">
                   <OfferModerationButton offer={o} onChanged={reload} />
-                  {o.options.map((opt, i) => (
-                    <div key={i}>
-                      {opt.label && <span className="text-muted-foreground">{opt.label}: </span>}
-                      <span className="font-semibold">{money(opt.price, o.currency, dec)}</span>
+                  {o.lineItems?.length ? (
+                    <div>
+                      <span className="font-semibold">{money(o.total, o.currency, dec)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        سعّر {o.coverage.priced} من {o.coverage.of} بند
+                        {o.discount > 0 && o.linesSum != null ? ` · مجموع البنود ${money(o.linesSum, o.currency, dec)} · خصم ${money(o.discount, o.currency, dec)}` : ""}
+                      </span>
                     </div>
-                  ))}
+                  ) : (
+                    o.options.map((opt, i) => (
+                      <div key={i}>
+                        {opt.label && <span className="text-muted-foreground">{opt.label}: </span>}
+                        <span className="font-semibold">{money(opt.price, o.currency, dec)}</span>
+                      </div>
+                    ))
+                  )}
                 </div>
+                {o.lineItems?.length ? (
+                  <Table className="w-full text-xs">
+                    <TableHeader className="text-muted-foreground">
+                      <TableRow>
+                        <TableHead className="py-1 text-start">البند</TableHead>
+                        <TableHead className="py-1 text-start">سعر الوحدة</TableHead>
+                        <TableHead className="py-1 text-start">الإجمالي</TableHead>
+                        <TableHead className="py-1 text-start">التوريد</TableHead>
+                        <TableHead className="py-1 text-start">ملاحظة</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {o.lineItems.map((li) => {
+                        const line = r.lines.find((l) => l.no === li.line);
+                        return (
+                          <TableRow key={li.line} className="border-t">
+                            <TableCell className="py-1">
+                              {li.line}. {line?.name ?? "—"} × {li.quantity}
+                              {li.alternative && <span className="ms-1 text-warning-text">(بديل)</span>}
+                            </TableCell>
+                            <TableCell className="py-1">{money(li.unitPrice, o.currency, dec)}</TableCell>
+                            <TableCell className="py-1">{money(li.subtotal, o.currency, dec)}</TableCell>
+                            <TableCell className="py-1">{li.leadTimeDays != null ? `${li.leadTimeDays} يوم` : "—"}</TableCell>
+                            <TableCell className="py-1 text-muted-foreground">{li.note || "—"}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                ) : null}
+                {o.attachment && (
+                  <div className="w-full">
+                    <Files files={[o.attachment]} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

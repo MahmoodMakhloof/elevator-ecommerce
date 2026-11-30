@@ -14,10 +14,17 @@ export const tenders = {
   service: {
     INSTALLATION: "Installation",
     MAINTENANCE: "Maintenance",
-    SUPPLY: "Supply",
+    SUPPLY: "Parts supply",
     MODERNIZATION: "Modernization",
     REPAIR: "Repair",
     OTHER: "Other",
+  },
+  group: {
+    ELEVATOR: "Elevator work",
+    SITE_WORKS: "Site works",
+    ENGINEERING: "Engineering",
+    LOGISTICS: "Transport & equipment",
+    OTHER: "Supply and other",
   },
   bidderKind: {
     COMPANY: "Company",
@@ -58,6 +65,7 @@ export const tenders = {
     mine: "My tenders",
   },
   screens: {
+    edit: "Edit the tender",
     mine: "My tenders",
     new: "New tender",
   },
@@ -66,6 +74,7 @@ export const tenders = {
     meta: "{ref} · deadline {date} · {companies} companies · {bids} bids",
   },
   form: {
+    notEditable: "This tender can no longer be edited",
     prefillFailed: "Could not load the project",
     titleRequired: "Enter the project name",
     servicesRequired: "Choose at least one service",
@@ -93,6 +102,7 @@ export const tenders = {
     feeFree: "Creating a tender is free for now.",
   },
   detail: {
+    edit: "Edit the tender",
     failed: "Something went wrong",
     cancelTitle: "Cancel the tender?",
     cancelRefund: "The tender will be cancelled and the creation fee refunded to your wallet.",

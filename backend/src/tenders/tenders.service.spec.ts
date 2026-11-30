@@ -120,3 +120,23 @@ describe('TendersService — bidders', () => {
     await expect(mk(false).join('t5', 't1', 'WALLET')).rejects.toMatchObject({ response: { code: 'TENDER_NOT_ELIGIBLE' } });
   });
 });
+
+describe('TendersService — services wanted are service category slugs', () => {
+  const cats = [
+    { id: 'c1', slug: 'installation', countries: null },
+    { id: 'c2', slug: 'scaffolding', countries: ['EG'] },
+  ];
+  const svc = () =>
+    new TendersService(prismaFor(null, { serviceCategory: { findMany: jest.fn(async () => cats) } }), {} as any, {} as any);
+
+  it('keeps SUPPLY/OTHER, maps legacy values to slugs and checks slugs against the active categories of the country', async () => {
+    await expect(svc().validateServices(['INSTALLATION', 'SUPPLY', 'scaffolding'], 'EG')).resolves.toEqual(['installation', 'SUPPLY', 'scaffolding']);
+    await expect(svc().validateServices(['OTHER'], 'SA')).resolves.toEqual(['OTHER']);
+  });
+
+  it('refuses unknown slugs, slugs not offered in the country, and an empty list', async () => {
+    await expect(svc().validateServices(['painting-finishing'], 'EG')).rejects.toBeTruthy();
+    await expect(svc().validateServices(['scaffolding'], 'SA')).rejects.toBeTruthy();
+    await expect(svc().validateServices([], 'EG')).rejects.toBeTruthy();
+  });
+});

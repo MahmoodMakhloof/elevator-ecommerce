@@ -17,6 +17,7 @@ import { Section } from '../shared/Section';
 import { looksLikeContact } from './contactHint';
 import { sanitizeDecimalInput, sanitizeWholeInput } from '../shared/format';
 import { LinePricesForm } from './LinePricesForm';
+import { OfferFile } from './OfferFile';
 import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, newRow, type AgentChoice, type OfferErrors, type OfferFormState } from './offerForm';
 
 export interface OfferFormProps {
@@ -186,6 +187,8 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
           />
         </View>
       ) : null}
+
+      <OfferFile value={state.attachments} onChange={(attachments) => set({ attachments })} />
     </Section>
   );
 }

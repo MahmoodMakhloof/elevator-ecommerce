@@ -129,7 +129,7 @@ Customer (`apps/customer/app`): guests can browse everything.
 ```
 (tabs)/index | requests | store | projects | account      tabs (root Stack hides header for the group); Account carries the unread badge
 (auth)/sign-in                                            modal; params: returnTo, from (set by requireAuth)
-request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=
+request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=     request/new attaches files (AttachFiles → marketApi.uploadMarketFile)
 notifications   settings/{verification,language,country,profile,delete-account}
 shop/{search,brands,cart,checkout,quote,wallet,loyalty}  shop/category/[id]  shop/item/[id] (id or slug)  shop/brand/[id]
 shop/orders/{index,[id]}  shop/returns/{index,new,[id]}
@@ -139,7 +139,8 @@ project/new  project/list  project/[id]/{index,offers}  project/quotes/{index,ne
 project/cabin-orders/{index,[id]}  project/services/{index,new,[id]}  project/maintenance/[id]  project/assistant
 project/calculator  project/gallery/{index,[id]}           price calculator; projects gallery (completed projects)
 shop/favorites  shop/cart-share/[token]                    saved items; import a ready cart link
-tender  tender/new?fromProject=|fromDraft=  tender/[id]  TENDERS: my tenders, create (BOM hand-over), pay/compare/award/rate
+tender  tender/new?fromProject=|fromDraft=|edit=  tender/[id]  TENDERS: my tenders, create (BOM hand-over), edit a draft, pay/compare/award/rate
+                     services wanted = service category slugs (servicesApi.categories) + SUPPLY/OTHER: kit ServicePicker / useServiceLabel
 technicians  technicians/[id]?rate=1  technicians/request  technicians/jobs  technicians/jobs/[id]?rate=<offerId>   PROVIDERS: directory, profile, «اطلب فني», my jobs
 used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/seller/[id]  used/wanted  used/wanted/new  used/wanted/[id]   USED-MARKET (also in the business app)
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
@@ -162,7 +163,9 @@ tenders  tenders/[id]   TENDERS: bidders (companies from «خدمات» More; tr
 (provider)/jobs | profile | more     PROVIDERS «خدمات» mode: CUSTOMER role with proType + proVerifiedAt (or a provider profile)
 provider/job/[id]  provider/edit  provider/subscription  provider/reviews
 used/…   USED-MARKET: same routes as the customer app (More → «سوق المستعمل» in every mode)
-+native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)")
++native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)"),
+                 incl. /dashboard/tenders[/<id>] → /tenders[/<id>], /dashboard/used[/<id>] → /used[/<id>]
+trader/request/[id] offer form: optional file (OfferFile → marketApi.uploadMarketFile, ≤ 1)
 ```
 
 `/finance` and `/more` exist in both groups: always link to them group-qualified (`/(trader)/finance`).
@@ -213,6 +216,8 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
   `relativeTime(date, t)`, `formatDate`, `flag('EG')`, `normalizeDigits(input)` on every numeric input,
   `joinList([city, region])` / `listSeparator()` instead of a hard-coded «، ».
 - **Media**: `takePhoto()`, `pickImages(max)`, `uploadCompressedImage(picked)`, `uploadDocumentImage(picked)`,
+  `pickDocuments(opts)` + `uploadDocument(path, doc)` (any-format files; market files: `marketApi.uploadMarketFile`,
+  limits `MAX_REQUEST_FILES`, `MAX_OFFER_FILES`, `MARKET_FILE_MAX_MB`),
   `useVoiceRecorder()` + `uploadVoice(uri)`, `<VoiceNotePlayer uri/>`, `<ImageGrid images onAdd onRemove/>`.
 - **UI kit**: `Screen, Text, Button, Input, Card, Badge, Chip, ListItem, SectionHeader, Divider, EmptyState, ComingSoon,
   ErrorState, Loading, Stars, Avatar, ImageGrid, ImageViewer, Price, SegmentedTabs, Modal (bottom sheet), CountryPicker, Icon, toast,

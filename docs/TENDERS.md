@@ -1,7 +1,7 @@
 # المناقصات (Tenders)
 
-A customer puts a job (installation, maintenance, supply, modernization, repair, other — several at once) to
-verified companies. Companies pay an entry fee to see the full file and place a **sealed** bid. After the deadline
+A customer puts a job (any admin-managed service category — installation, maintenance, scaffolding, motor
+rewinding… — plus parts SUPPLY or OTHER; several at once) to verified companies. Companies pay an entry fee to see the full file and place a **sealed** bid. After the deadline
 (or an early close) the customer compares the bids and awards one company. Contacts are revealed between the
 two and they deal directly: Montra is not a party.
 
@@ -16,7 +16,7 @@ Backend: `backend/src/tenders/` · Migration: `20261201170000_tenders` · Specs:
 | Step | Endpoint | Rule |
 |---|---|---|
 | Create | `POST /tenders` | Contract below. Saved as `DRAFT`. Country must be enabled and have fees configured. Deadline within `minDurationHours`…`maxDurationDays`. 10 per customer per day. |
-| Edit | `PATCH /tenders/:id` | `DRAFT`, or `PENDING_PAYMENT` with no receipt under review. Country change only in `DRAFT`. |
+| Edit | `PATCH /tenders/:id` | `DRAFT`, or `PENDING_PAYMENT` with no receipt under review (`canEdit`). Country change only in `DRAFT`. Web `/tenders/new?edit=<id>`, app `tender/new?edit=<id>`. |
 | Publish | `POST /tenders/:id/pay {method}` | `WALLET`: debited now (no overdraft, wallet currency must match) → `OPEN`. `BANK_TRANSFER`: a `PENDING` payment + bank details → `PENDING_PAYMENT`; `POST /tenders/payments/:pid/receipt {proofImageUrl}` (from `POST /upload/receipt`, claimed for that payment only); finance confirms → `OPEN`. Fee 0 → `OPEN` at once. The entry fee is frozen when the tender opens. |
 | Join | `POST /bidder/tenders/:id/join {method}` | Same payment options. Before joining a bidder sees a **teaser** only: title, services, region, deadline, number of lines/files, entry fee, creation date. |
 | Bid | `PUT /bidder/tenders/:id/bid` | `totalAmount`, optional per-service `breakdown`, per-line `lines` (when the tender has items), `executionDays`, `warranty`, `paymentTerms`, `notes`, `attachments`. Edit or `POST …/bid/withdraw` until the deadline. |
@@ -81,7 +81,8 @@ Server side: `TenderFilesService.storeBuffer(userId, buffer, name)` (used by the
 ## Contract with the BOM tool (C)
 
 ```
-POST /tenders  { title, description?, services: TenderService[] (≥1), countryCode, regionId?, deadline (ISO),
+POST /tenders  { title, description?, services: string[] (≥1: service category slugs from
+                 GET /service-categories?countryCode, and/or SUPPLY, OTHER; legacy upper-case values are mapped), countryCode, regionId?, deadline (ISO),
                  siteVisitNote?, attachments?: { url, name?, size?, mime? }[], items?: [{ itemId?, name, specs?, quantity, unit? }],
                  sourceProjectId? }  → { id, status: 'DRAFT', … }
 TendersService.createDraft(userId, dto)
@@ -113,3 +114,8 @@ after close), `hide` / `unhide` / `cancel {reason, refundCreationFee?}`, `/admin
 - Web (frontend-client): `/tenders`, `/tenders/new`, `/tenders/[id]`; companies `/provider/tenders`, `/provider/tenders/[id]`.
 - Customer app: `tender`, `tender/new`, `tender/[id]` (entry in the Projects tab).
 - Business app: `tenders`, `tenders/[id]` (entry in «خدمات» More and trader More).
+- Trader portal (frontend-trader): `/dashboard/tenders`, `/dashboard/tenders/[id]` (sidebar «المناقصات», TRADER
+  role): teasers, join (wallet or transfer + receipt), private file, sealed bid with attachments, outcome and
+  the customer's contact when won (`lib/tenders/api.ts`, `components/tenders/kit.tsx`).
+
+Services wanted: see docs/SERVICES.md "Tenders and categories" (slugs + SUPPLY / OTHER, legacy mapping).

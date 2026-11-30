@@ -173,6 +173,9 @@ class ApiClient {
   async markNotificationAsRead(id: string) {
     return (await this.client.patch(`/notifications/${id}/read`)).data;
   }
+  async markAllNotificationsAsRead() {
+    return (await this.client.patch('/notifications/mark-all-read')).data;
+  }
   async getSavedAddresses(): Promise<Array<{ id: string; label: string; street: string; city: string; governorate: string; phone?: string; zipCode?: string; isDefault: boolean }>> {
     return (await this.client.get('/users/addresses')).data;
   }

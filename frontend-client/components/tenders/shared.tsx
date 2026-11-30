@@ -10,6 +10,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { apiClient } from "@/lib/api/client";
 import { tendersApi } from "@/lib/tenders/api";
 import type { BankDetails, PayMethod, TenderFile, TenderPayment, TenderService, TenderStatus } from "@/lib/tenders/types";
+import { useServiceLabel } from "@/lib/tenders/services";
 
 export { apiError };
 
@@ -17,15 +18,8 @@ export { apiError };
 export function useTenders() {
   const m = useMarket();
   const { L, ar } = m;
-  const serviceLabel = (s: TenderService) =>
-    ({
-      INSTALLATION: L("تركيب", "Installation"),
-      MAINTENANCE: L("صيانة", "Maintenance"),
-      SUPPLY: L("توريد", "Supply"),
-      MODERNIZATION: L("تحديث", "Modernization"),
-      REPAIR: L("إصلاح", "Repair"),
-      OTHER: L("أخرى", "Other"),
-    })[s] ?? s;
+  // Category names from GET /service-categories; SUPPLY / OTHER / legacy values have fixed labels.
+  const serviceLabel: (s: TenderService) => string = useServiceLabel();
   const date = (iso: string | null | undefined) =>
     iso ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
   const left = (iso: string) => {

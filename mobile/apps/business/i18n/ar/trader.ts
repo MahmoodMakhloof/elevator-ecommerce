@@ -597,6 +597,17 @@ export const trader = {
     closed: 'مغلقة للطلبات',
   },
   // Owner: ADMIN-OPS — «إبلاغ» on a request (src/features/reports/ReportButton.tsx).
+  files: {
+    label: 'ملف مع العرض (اختياري)',
+    hint: 'ملف واحد: Excel أو PDF أو Word أو CSV أو صورة، حتى {mb} ميغابايت. يراه العميل وحده.',
+    attach: 'إرفاق ملف',
+    remove: 'حذف',
+    removeFile: 'حذف الملف {name}',
+    tooLarge: 'ملف أكبر من {max} ميغابايت: {names}',
+    badType: 'نوع غير مدعوم: {names}',
+    uploadFailed: 'تعذّر رفع الملف',
+    masked: 'لا يمكن إخفاء الأرقام داخل الملفات: لا تكتب وسيلة تواصل فيها.',
+  },
   lines: {
     listTitle: 'البنود ({count})',
     qty: 'الكمية: {count}',

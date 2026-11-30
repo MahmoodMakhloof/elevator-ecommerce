@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams, type Href } from 'expo-router';
 import {
   Badge,
   Button,
@@ -27,11 +27,12 @@ import {
   useApi,
   useI18n,
 } from '@montra/core';
-import { FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge } from '../../src/features/tenders/kit';
+import { FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
 
 export default function TenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
+  const serviceLabel = useServiceLabel();
   const { data: tender, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.get(String(id)), [id]);
   const { data: fees } = useApi(() => (tender?.canPay ? tendersApi.fees(tender.countryCode) : Promise.resolve(null)), [tender?.canPay, tender?.countryCode]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -87,6 +88,15 @@ export default function TenderScreen() {
         {t('tenders.detail.meta', { place: [localizedName(tn.region, locale), tn.countryCode].filter(Boolean).join(' · '), date: formatDate(tn.deadline, locale, true) })}
       </Text>
       {tn.hidden ? <Text tone="danger">{t('tenders.detail.hidden', { reason: tn.hideReason ?? '' })}</Text> : null}
+      {tn.canEdit ? (
+        <Button
+          label={t('tenders.detail.edit')}
+          variant="outline"
+          size="sm"
+          icon="create-outline"
+          onPress={() => router.push({ pathname: '/tender/new', params: { edit: tn.id } } as Href)}
+        />
+      ) : null}
 
       {tn.canPay ? (
         <FeePanel
@@ -141,7 +151,7 @@ export default function TenderScreen() {
               ) : null}
               <Text variant="heading">{money(b.totalAmount)}</Text>
               {b.breakdown.map((x) => (
-                <Text key={x.service} variant="small">{`${t(`tenders.service.${x.service}`)}: ${money(x.amount)}`}</Text>
+                <Text key={x.service} variant="small">{`${serviceLabel(x.service)}: ${money(x.amount)}`}</Text>
               ))}
               {b.executionDays != null ? <Text variant="small">{t('tenders.detail.days', { count: b.executionDays })}</Text> : null}
               {b.warranty ? <Text variant="small">{t('tenders.detail.warranty', { value: b.warranty })}</Text> : null}

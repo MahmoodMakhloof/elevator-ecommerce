@@ -27,6 +27,9 @@ import {
   LayoutDashboard,
   Receipt,
   Zap,
+  Bell,
+  Gavel,
+  ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
@@ -139,6 +142,9 @@ export function MobileDrawer({
       icon: Wrench,
     },
     { href: "/studio", label: L("استوديو الكبائن", "Cabin Studio"), icon: Boxes },
+    // BOM tool (free, guests too) → «حوّلها لمناقصة»; tenders for any signed-in customer.
+    { href: "/projects/tool", label: L("أداة قائمة المواد (مجانًا)", "Free bill-of-materials tool"), icon: ListChecks },
+    { href: "/tenders", label: L("المناقصات", "Tenders"), icon: Gavel },
     {
       href: "/elevator-price-calculator",
       label: L("حاسبة سعر الأسانسير", "Price calculator"),
@@ -162,6 +168,7 @@ export function MobileDrawer({
   const myWork: NavLink[] = user
     ? [
         { href: "/orders", label: t.nav.orders, icon: Package },
+        { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
         { href: "/market/requests", label: L("طلبات القطع وعروضها", "Part requests & offers"), icon: Zap },
         { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
         { href: "/projects", label: t.nav.projects, icon: FileText },
@@ -176,6 +183,8 @@ export function MobileDrawer({
           icon: ClipboardList,
         },
         { href: "/technicians/jobs", label: L("طلبات الفنيين", "Technician requests"), icon: Wrench },
+        { href: "/tenders", label: L("مناقصاتي", "My tenders"), icon: Gavel },
+        { href: "/used/mine", label: L("إعلاناتي في سوق المستعمل", "My used-market ads"), icon: Package },
         // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.
         ...(user.serviceProviderId || (user.proType && user.proVerifiedAt)
           ? [{ href: "/provider", label: L("لوحة مقدّم الخدمة", "Provider dashboard"), icon: LayoutDashboard }]

@@ -191,7 +191,9 @@ Expo reports as `DeviceNotRegistered` are deleted.
 | Storefront | `/profile/verification` | Apply as a technician or company with document photos. |
 | Trader | `/dashboard/market`, `/dashboard/market/:id` | Inbox (new / offered, live refresh; «البنود (N)»), request with the requester badge, its lines and files; offer form with several prices (single-line) or per-line prices + total + optional file (multi-line). |
 | Trader | `/dashboard/market/settings` | Categories and export countries. `/market/:id` redirects to the dashboard page (WhatsApp link). |
-| Admin | `/dashboard/part-requests` | "Without offers" first; the detail page shows who was notified and who saw, offered and was contacted. |
+| Admin | `/dashboard/part-requests` | "Without offers" first («البنود (N)» / «ملفات» tags); the detail page shows the lines table, the customer's files, per offer its line prices (coverage, discount) and file, and who was notified and who saw, offered and was contacted (`GET /admin/part-requests/:id` returns `lines`, `attachments`, offer `lineItems`/`attachment`/totals). |
+| Customer app | `request/new` | Request form incl. «بنود أخرى» and file attachments (`AttachFiles`: core `pickDocuments` → `POST /market/files`, ≤ 5, 10 MB, sign-in first). |
+| Business app | `trader/request/[id]` | Offer form with an optional file (`OfferFile`, ≤ 1). |
 | Admin | `/dashboard/verifications` | Shows the documents (private), approve, reject with a reason, and revoke. |
 | Admin | `/dashboard/countries` | Enable or disable a country. |
 

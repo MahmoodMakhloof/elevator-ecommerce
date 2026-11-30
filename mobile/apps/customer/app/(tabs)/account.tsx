@@ -126,6 +126,7 @@ export default function TabsAccountScreen() {
     { key: 'returns', icon: 'return-down-back-outline', title: t('store.links.returns'), onPress: () => router.push('/shop/returns') },
     { key: 'wallet', icon: 'wallet-outline', title: t('store.links.wallet'), onPress: () => router.push('/shop/wallet') },
     { key: 'loyalty', icon: 'ribbon-outline', title: t('store.links.loyalty'), onPress: () => router.push('/shop/loyalty') },
+    { key: 'favorites', icon: 'heart-outline', title: t('store.links.favorites'), onPress: () => router.push('/shop/favorites') },
   ];
 
   const projects: Row[] = [
@@ -139,6 +140,8 @@ export default function TabsAccountScreen() {
     { key: 'requests', icon: 'chatbubbles-outline', title: t('account.menu.myRequests'), onPress: () => router.push('/requests') },
     // PROVIDERS: «اطلب فني» jobs
     { key: 'service-jobs', icon: 'construct-outline', title: t('services.hub.mine'), onPress: () => router.push('/technicians/jobs') },
+    // TENDERS: my tenders (also in the Projects tab)
+    { key: 'tenders', icon: 'hammer-outline', title: t('tenders.hub.mine'), onPress: () => router.push('/tender') },
     {
       key: 'notifications',
       icon: 'notifications-outline',

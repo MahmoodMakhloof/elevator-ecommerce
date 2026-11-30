@@ -99,6 +99,11 @@ export function TenderDetailClient() {
         </p>
         {t.hidden && <p className="text-sm text-destructive">{L("أخفت الإدارة هذه المناقصة: ", "Hidden by moderation: ")}{t.hideReason}</p>}
         {t.status === "CANCELLED" && t.cancelReason && <p className="text-sm text-muted-foreground">{L("سبب الإلغاء: ", "Cancellation reason: ")}{t.cancelReason}</p>}
+        {t.canEdit && (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/tenders/new?edit=${t.id}`}>{L("تعديل المناقصة", "Edit the tender")}</Link>
+          </Button>
+        )}
       </div>
 
       {t.canPay && (

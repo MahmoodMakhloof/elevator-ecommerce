@@ -18,6 +18,9 @@ interface Row {
   title: string;
   status: string;
   offersCount: number;
+  /** Multi-line quote requests: number of lines; `attachments` = the customer's files (raw JSON). */
+  lineCount?: number;
+  attachments?: unknown;
   countryCode: string;
   hiddenAt?: string | null;
   city: string | null;
@@ -98,6 +101,10 @@ export default function PartRequestsPage() {
                         {r.title}
                       </Link>
                       {r.hiddenAt && <span className="ms-2 text-xs font-semibold text-destructive">مخفي</span>}
+                      {(r.lineCount ?? 1) > 1 && <span className="ms-2 rounded bg-muted px-1.5 text-xs">البنود ({r.lineCount})</span>}
+                      {Array.isArray(r.attachments) && r.attachments.length > 0 && (
+                        <span className="ms-2 rounded bg-muted px-1.5 text-xs">ملفات ({r.attachments.length})</span>
+                      )}
                       <div className="text-xs text-muted-foreground">
                         {r.reference} · <DateText value={r.createdAt} relative />
                         {r.category && <> · {r.category.nameAr || r.category.name}</>}

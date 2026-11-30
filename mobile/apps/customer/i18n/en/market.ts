@@ -244,6 +244,17 @@ export const market = {
     docsMissing: 'Upload all the required documents.',
   },
   // Owner: ADMIN-OPS — «إبلاغ» on an offer (src/features/reports/ReportButton.tsx).
+  files: {
+    label: 'Attached files (optional)',
+    hint: 'Excel, PDF, Word, CSV or images: up to {max} files, {mb} MB each.',
+    attach: 'Attach a file',
+    remove: 'Remove',
+    removeFile: 'Remove the file {name}',
+    tooLarge: 'Files over {max} MB: {names}',
+    badType: 'Unsupported type: {names}',
+    max: 'At most {max} files',
+    uploadFailed: 'Could not upload the file',
+  },
   lines: {
     title: 'More items in the same request',
     hint: 'Add other parts or services; traders price them line by line.',

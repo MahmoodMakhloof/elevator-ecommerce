@@ -14,7 +14,10 @@ import {
   feesFor,
   mayReadTenderFile,
   nextStatus,
+  normalizeService,
   normalizeServices,
+  splitServices,
+  storedServiceVariants,
   parseFeesByCountry,
   parseTenderSettings,
   roundMoney,
@@ -177,9 +180,21 @@ describe('who may bid', () => {
     expect(bidderKind({ verifiedCompany: false, trader: null }, { hasSupply: true }, NOW)).toBeNull();
   });
 
-  it('normalizes the services list', () => {
-    expect(normalizeServices(['supply', 'INSTALLATION', 'SUPPLY', 'bogus', null])).toEqual(['SUPPLY', 'INSTALLATION']);
+  it('normalizes the services list: tender-only upper case, legacy values → slugs, slugs lower case', () => {
+    expect(normalizeServices(['supply', 'INSTALLATION', 'SUPPLY', 'Motor-Rewinding', null, 'bad slug!', 'installation'])).toEqual([
+      'SUPPLY',
+      'installation',
+      'motor-rewinding',
+    ]);
+    expect(normalizeServices(['MAINTENANCE', 'REPAIR', 'MODERNIZATION', 'other'])).toEqual(['maintenance', 'repair', 'modernization', 'OTHER']);
     expect(normalizeServices('SUPPLY')).toEqual([]);
+    expect(normalizeService('-x')).toBeNull();
+  });
+
+  it('splits services and lists the stored variants of a slug', () => {
+    expect(splitServices(['SUPPLY', 'scaffolding', 'OTHER'])).toEqual({ tenderOnly: ['SUPPLY', 'OTHER'], slugs: ['scaffolding'] });
+    expect(storedServiceVariants('installation')).toEqual(['installation', 'INSTALLATION']);
+    expect(storedServiceVariants('scaffolding')).toEqual(['scaffolding']);
   });
 });
 

@@ -2,8 +2,7 @@
  * Private files on a request or offer (Excel/PDF/Word/CSV/images). Opening
  * asks the API for a 5-minute plain link (the file is private: the browser
  * cannot send our token) and opens it in the in-app browser.
- * Picking documents needs expo-document-picker (not a dependency yet), so the
- * app shows files; attaching them is done on the website.
+ * Attaching files on a new request: AttachFiles.tsx (core pickDocuments).
  */
 
 import { useState } from 'react';

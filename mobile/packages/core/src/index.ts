@@ -78,7 +78,7 @@ export type {
   LineCoverage,
   MarketFileRef,
 } from './api/market';
-export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES } from './api/market';
+export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES, MAX_REQUEST_FILES, MAX_OFFER_FILES, MARKET_FILE_MAX_MB } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
 export type { AppNotification, NotificationType } from './api/notifications';
 export type { DevicePlatform } from './api/devices';

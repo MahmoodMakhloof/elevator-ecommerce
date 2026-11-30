@@ -4,8 +4,27 @@
  * decides about money or about what a viewer may see lives here, with specs.
  */
 
+/**
+ * «Services wanted»: the admin-managed service category slugs
+ * (`providers/service-categories.ts`, e.g. `installation`, `motor-rewinding`,
+ * `scaffolding`) plus two tender-only values kept in upper case: SUPPLY (parts
+ * supply: approved traders may bid) and OTHER. Rows written before the switch
+ * hold INSTALLATION/MAINTENANCE/REPAIR/MODERNIZATION: mapped to the slugs on read.
+ */
+export const TENDER_ONLY_SERVICES = ['SUPPLY', 'OTHER'] as const;
+export const LEGACY_TENDER_SERVICES: Record<string, string> = {
+  INSTALLATION: 'installation',
+  MAINTENANCE: 'maintenance',
+  REPAIR: 'repair',
+  MODERNIZATION: 'modernization',
+};
+/** The legacy fixed list (still accepted on input; mapped to slugs). */
 export const TENDER_SERVICES = ['INSTALLATION', 'MAINTENANCE', 'SUPPLY', 'MODERNIZATION', 'REPAIR', 'OTHER'] as const;
-export type TenderService = (typeof TENDER_SERVICES)[number];
+/** A category slug or SUPPLY / OTHER. */
+export type TenderService = string;
+/** Input shape check (the DB check for slugs is filterServiceCategorySlugs). */
+export const TENDER_SERVICE_PATTERN = /^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)$/;
+export const TENDER_SERVICES_MAX = 20;
 
 export type TenderStatus =
   | 'DRAFT'
@@ -260,14 +279,40 @@ export function bidderKind(f: BidderFacts, tender: { hasSupply: boolean }, now: 
   return null;
 }
 
+/**
+ * One value → its canonical form: SUPPLY / OTHER upper-case, a legacy fixed
+ * value → its slug, anything else a lower-case slug; null when malformed.
+ */
+export function normalizeService(value: unknown): TenderService | null {
+  const raw = String(value ?? '').trim();
+  if (!raw || raw.length > 60 || !TENDER_SERVICE_PATTERN.test(raw)) return null;
+  const up = raw.toUpperCase();
+  if ((TENDER_ONLY_SERVICES as readonly string[]).includes(up)) return up;
+  if (LEGACY_TENDER_SERVICES[up]) return LEGACY_TENDER_SERVICES[up];
+  return raw.toLowerCase();
+}
+
+/** Canonical, unique, in order (read-time mapping of legacy rows included). Not a DB check. */
 export function normalizeServices(input: unknown): TenderService[] {
   if (!Array.isArray(input)) return [];
   const out: TenderService[] = [];
   for (const s of input) {
-    const v = String(s ?? '').toUpperCase() as TenderService;
-    if ((TENDER_SERVICES as readonly string[]).includes(v) && !out.includes(v)) out.push(v);
+    const v = normalizeService(s);
+    if (v && !out.includes(v)) out.push(v);
   }
   return out;
+}
+
+/** Splits canonical services into tender-only values and category slugs (to check against the DB). */
+export function splitServices(services: TenderService[]): { tenderOnly: string[]; slugs: string[] } {
+  const tenderOnly = services.filter((s) => (TENDER_ONLY_SERVICES as readonly string[]).includes(s));
+  return { tenderOnly, slugs: services.filter((s) => !tenderOnly.includes(s)) };
+}
+
+/** Stored values that mean this canonical service (a slug also matches its legacy upper-case row). */
+export function storedServiceVariants(service: TenderService): string[] {
+  const legacy = Object.entries(LEGACY_TENDER_SERVICES).find(([, slug]) => slug === service)?.[0];
+  return legacy ? [service, legacy] : [service];
 }
 
 // ── sealed bids: what each viewer gets ──────────────────────────────────────
@@ -297,7 +342,7 @@ function cleanBreakdown(v: unknown): Array<{ service: string; amount: number; no
   if (!Array.isArray(v)) return [];
   return v
     .filter((r) => r && typeof r === 'object')
-    .map((r: any) => ({ service: String(r.service ?? ''), amount: toNum(r.amount), ...(r.note ? { note: String(r.note) } : {}) }));
+    .map((r: any) => ({ service: normalizeService(r.service) ?? String(r.service ?? ''), amount: toNum(r.amount), ...(r.note ? { note: String(r.note) } : {}) }));
 }
 
 function cleanLines(v: unknown): Array<{ tenderItemId: string; unitPrice: number }> {

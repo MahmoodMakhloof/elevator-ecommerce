@@ -21,6 +21,8 @@ import {
   Truck,
   Calculator,
   LayoutDashboard,
+  Gavel,
+  ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,6 +90,9 @@ export function Header() {
       label: ar ? "حاسبة سعر الأسانسير" : "Elevator price calculator",
       icon: Calculator,
     },
+    // BOM tool (free, guests too) and tenders (any signed-in customer creates one).
+    { href: "/projects/tool", label: ar ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", icon: ListChecks },
+    { href: "/tenders", label: ar ? "المناقصات" : "Tenders", icon: Gavel },
     {
       href: "/studio",
       label: ar ? "استوديو الكبائن" : "Cabin Studio",
@@ -229,6 +234,23 @@ export function Header() {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/projects">{t.nav.projects}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/notifications">{ar ? "الإشعارات" : "Notifications"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/tenders">{ar ? "مناقصاتي" : "My tenders"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/technicians/jobs">{ar ? "طلبات الفنيين" : "Technician requests"}</Link>
+        </DropdownMenuItem>
+        {(user.serviceProviderId || (user.proType && user.proVerifiedAt)) && (
+          <DropdownMenuItem asChild>
+            <Link href="/provider">{ar ? "لوحة مقدّم الخدمة" : "Provider dashboard"}</Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem asChild>
+          <Link href="/used/mine">{ar ? "إعلاناتي في سوق المستعمل" : "My used-market ads"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/service-requests">{ar ? "طلبات الخدمة" : "Service requests"}</Link>

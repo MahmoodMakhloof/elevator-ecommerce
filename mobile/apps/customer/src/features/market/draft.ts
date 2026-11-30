@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_REQUEST_IMAGES, MAX_REQUEST_LINES } from '@montra/core';
+import { MAX_REQUEST_FILES, MAX_REQUEST_IMAGES, MAX_REQUEST_LINES, type MarketFileRef } from '@montra/core';
 import { getChunkedJson, MarketKeys, setChunkedJson } from './storage';
 
 export interface DraftPhoto {
@@ -45,6 +45,8 @@ export interface RequestDraft {
   city: string;
   /** Extra lines; with any, the request is sent as a multi-line quote request. */
   lines: DraftLine[];
+  /** Private files already uploaded (POST /market/files); sent as `attachments`. */
+  files: MarketFileRef[];
 }
 
 export const EMPTY_DRAFT: RequestDraft = {
@@ -63,6 +65,7 @@ export const EMPTY_DRAFT: RequestDraft = {
   regionId: '',
   city: '',
   lines: [],
+  files: [],
 };
 
 let keySeq = 0;
@@ -74,7 +77,7 @@ export function newPhotoKey(): string {
 /** True when the draft holds something worth offering to continue (place alone is not). */
 export function hasContent(d: RequestDraft | null | undefined): boolean {
   if (!d) return false;
-  return !!(d.title.trim() || d.description.trim() || d.photos.length || d.voiceUri || d.brand.trim() || d.lines?.some((l) => l.name.trim()));
+  return !!(d.title.trim() || d.description.trim() || d.photos.length || d.voiceUri || d.brand.trim() || d.lines?.some((l) => l.name.trim()) || !!d.files?.length);
 }
 
 function sanitize(raw: Partial<RequestDraft> | null): RequestDraft {
@@ -88,7 +91,10 @@ function sanitize(raw: Partial<RequestDraft> | null): RequestDraft {
         .map((l) => ({ ...l, kind: l.kind === 'SERVICE' ? ('SERVICE' as const) : ('PART' as const), quantity: Math.max(1, Number(l.quantity) || 1), notes: String(l.notes ?? '') }))
         .slice(0, MAX_REQUEST_LINES - 1)
     : [];
-  return { ...EMPTY_DRAFT, ...raw, photos: photos.slice(0, MAX_REQUEST_IMAGES), lines };
+  const files = Array.isArray(raw.files)
+    ? raw.files.filter((f): f is MarketFileRef => !!f && typeof f.url === 'string' && typeof f.name === 'string').slice(0, MAX_REQUEST_FILES)
+    : [];
+  return { ...EMPTY_DRAFT, ...raw, photos: photos.slice(0, MAX_REQUEST_IMAGES), lines, files };
 }
 
 export function loadDraft(): Promise<RequestDraft | null> {

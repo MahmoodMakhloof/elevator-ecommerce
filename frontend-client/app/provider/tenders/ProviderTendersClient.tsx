@@ -8,12 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
-import { TENDER_SERVICES, type BrowseRow, type Eligibility, type ParticipationRow, type TenderTeaser } from "@/lib/tenders/types";
+import { TenderServiceOptions } from "@/lib/tenders/services";
+import { type BrowseRow, type Eligibility, type ParticipationRow, type TenderTeaser } from "@/lib/tenders/types";
 import { ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 
 /** Companies (and traders, for supply): open tenders as teasers, and the ones I joined. */
 export function ProviderTendersClient() {
-  const { L, name, left, money, serviceLabel } = useTenders();
+  const { L, name, left, money } = useTenders();
   const router = useRouter();
   const { user, sessionState } = useAuthStore();
   const [tab, setTab] = useState<"open" | "mine">("open");
@@ -86,7 +87,7 @@ export function ProviderTendersClient() {
         {tab === "open" && elig?.eligible && (
           <select aria-label={L("الخدمة", "Service")} className="ms-auto h-9 rounded-md border bg-background px-2 text-sm" value={service} onChange={(e) => setService(e.target.value)}>
             <option value="">{L("كل الخدمات", "All services")}</option>
-            {TENDER_SERVICES.map((s) => (<option key={s} value={s}>{serviceLabel(s)}</option>))}
+            <TenderServiceOptions countryCode={elig?.countryCode ?? null} />
           </select>
         )}
       </div>

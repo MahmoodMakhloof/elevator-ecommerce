@@ -10,8 +10,23 @@ import { http, upload, type UploadFile } from './http';
 import type { IsoDate } from './types';
 import { uploadDocument, type PickedDocument } from '../media/documents';
 
-export const TENDER_SERVICES = ['INSTALLATION', 'MAINTENANCE', 'SUPPLY', 'MODERNIZATION', 'REPAIR', 'OTHER'] as const;
-export type TenderService = (typeof TENDER_SERVICES)[number];
+/**
+ * «Services wanted»: admin-managed service category slugs (servicesApi.categories(countryCode))
+ * plus the tender-only SUPPLY (parts supply: traders may bid) and OTHER. Old tenders may hold
+ * INSTALLATION/MAINTENANCE/REPAIR/MODERNIZATION: the backend maps them to slugs on read.
+ */
+export type TenderService = string;
+export const TENDER_ONLY_SERVICES = ['SUPPLY', 'OTHER'] as const;
+const LEGACY_SERVICES: Record<string, string> = { INSTALLATION: 'installation', MAINTENANCE: 'maintenance', REPAIR: 'repair', MODERNIZATION: 'modernization' };
+
+/** Canonical value (SUPPLY/OTHER upper-case, legacy → slug, slug lower-case); null when malformed. */
+export function canonicalService(v: string): TenderService | null {
+  const raw = String(v ?? '').trim();
+  if (!/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(raw)) return null;
+  const up = raw.toUpperCase();
+  if ((TENDER_ONLY_SERVICES as readonly string[]).includes(up)) return up;
+  return LEGACY_SERVICES[up] ?? raw.toLowerCase();
+}
 export type TenderStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'OPEN' | 'CLOSED' | 'AWARDED' | 'CANCELLED' | 'EXPIRED_NO_BIDS';
 export type TenderPayMethod = 'WALLET' | 'BANK_TRANSFER';
 
@@ -174,6 +189,8 @@ export interface OwnerTender {
   winnerContact: TenderContact | null;
   payments: TenderPayment[];
   review: { rating: number; comment: string | null } | null;
+  /** DRAFT, or PENDING_PAYMENT with no receipt under review: PATCH /tenders/:id. */
+  canEdit: boolean;
   canPay: boolean;
   canCloseEarly: boolean;
   canCancel: boolean;
@@ -253,6 +270,8 @@ const enc = encodeURIComponent;
 
 // customer
 export const create = (input: CreateTenderInput) => http.post<OwnerTender>('/tenders', input);
+/** Edit a DRAFT / unpaid tender (country only while DRAFT). */
+export const update = (id: string, input: Partial<Omit<CreateTenderInput, 'sourceProjectId'>>) => http.patch<OwnerTender>(`/tenders/${enc(id)}`, input);
 export const mine = (page = 1) => http.get<PagedRows<MyTenderRow>>('/tenders/mine', { page });
 export const fees = (countryCode: string) => http.get<TenderFees>('/tenders/fees', { countryCode });
 export const get = (id: string) => http.get<OwnerTender>(`/tenders/${enc(id)}`);

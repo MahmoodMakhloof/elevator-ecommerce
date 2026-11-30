@@ -14,10 +14,17 @@ export const tenders = {
   service: {
     INSTALLATION: "تركيب",
     MAINTENANCE: "صيانة",
-    SUPPLY: "توريد",
+    SUPPLY: "توريد قطع",
     MODERNIZATION: "تحديث",
     REPAIR: "إصلاح",
     OTHER: "أخرى",
+  },
+  group: {
+    ELEVATOR: "أعمال المصاعد",
+    SITE_WORKS: "أعمال الموقع",
+    ENGINEERING: "هندسة وتصميم",
+    LOGISTICS: "نقل ومعدات",
+    OTHER: "توريد وغيره",
   },
   bidderKind: {
     COMPANY: "شركة",

@@ -4,6 +4,7 @@ import {
   ClipboardList,
   FilePlus2,
   FolderKanban,
+  Gavel,
   LayoutDashboard,
   LifeBuoy,
   Package,
@@ -56,6 +57,8 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
     home,
     { key: "market", href: "/dashboard/market", label: t.shell.market, icon: Zap },
     { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
+    // Supply tenders: approved parts traders may join and bid (docs/TENDERS.md "Who may bid").
+    { key: "tenders", href: "/dashboard/tenders", label: t.shell.tenders, icon: Gavel },
     {
       key: "orders",
       href: "/dashboard/orders",

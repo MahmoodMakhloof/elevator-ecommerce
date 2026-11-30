@@ -61,6 +61,7 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
   const lines = requestLinesOf(d, autoTitle);
   const input: CreatePartRequestInput = {
     ...(lines ? { lines } : {}),
+    ...(d.files?.length ? { attachments: d.files.map((f) => f.url) } : {}),
     title: effectiveTitle(d, autoTitle),
     description: d.description.trim() || undefined,
     images: images.length ? images : undefined,

@@ -21,7 +21,7 @@ import {
   useApi,
   useI18n,
 } from '@montra/core';
-import { ServiceBadges, TenderStatusBadge } from '../../src/features/tenders/kit';
+import { ServiceBadges, ServicePicker, TenderStatusBadge } from '../../src/features/tenders/kit';
 
 type Tab = 'open' | 'mine';
 
@@ -79,12 +79,13 @@ export default function BidderTendersScreen() {
           onChange={setTab}
         />
         {tab === 'open' && elig.data?.eligible ? (
-          <View style={styles.wrap}>
-            <Chip label={t('tenders.list.allServices')} selected={!service} onPress={() => setService(null)} />
-            {tendersApi.TENDER_SERVICES.map((s) => (
-              <Chip key={s} label={t(`tenders.service.${s}`)} selected={service === s} onPress={() => setService(s)} />
-            ))}
-          </View>
+          <ServicePicker
+            countryCode={elig.data?.countryCode ?? null}
+            selected={service ? [service] : []}
+            onToggle={(s) => setService(service === s ? null : s)}
+            allLabel={t('tenders.list.allServices')}
+            onAll={() => setService(null)}
+          />
         ) : null}
       </View>
       {current.loading && !current.data ? (

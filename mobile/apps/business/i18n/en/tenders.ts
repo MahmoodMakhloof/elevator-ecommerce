@@ -14,10 +14,17 @@ export const tenders = {
   service: {
     INSTALLATION: "Installation",
     MAINTENANCE: "Maintenance",
-    SUPPLY: "Supply",
+    SUPPLY: "Parts supply",
     MODERNIZATION: "Modernization",
     REPAIR: "Repair",
     OTHER: "Other",
+  },
+  group: {
+    ELEVATOR: "Elevator work",
+    SITE_WORKS: "Site works",
+    ENGINEERING: "Engineering",
+    LOGISTICS: "Transport & equipment",
+    OTHER: "Supply and other",
   },
   bidderKind: {
     COMPANY: "Company",

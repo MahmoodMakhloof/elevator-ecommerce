@@ -25,7 +25,7 @@ import {
   useApi,
   useI18n,
 } from '@montra/core';
-import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge } from '../../src/features/tenders/kit';
+import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
 
 interface Form {
   total: string;
@@ -42,6 +42,7 @@ const EMPTY: Form = { total: '', perService: {}, days: '', warranty: '', terms: 
 export default function BidderTenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
+  const serviceLabel = useServiceLabel();
   const { data: d, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.bidderGet(String(id)), [id]);
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState<string | null>(null);
@@ -187,7 +188,7 @@ export default function BidderTenderScreen() {
                 ? tz.services.map((s) => (
                     <Input
                       key={s}
-                      label={t('tenders.bidder.perService', { service: t(`tenders.service.${s}`) })}
+                      label={t('tenders.bidder.perService', { service: serviceLabel(s) })}
                       value={form.perService[s] ?? ''}
                       onChangeText={(v) => setForm({ ...form, perService: { ...form.perService, [s]: normalizeDigits(v) } })}
                       keyboardType="decimal-pad"

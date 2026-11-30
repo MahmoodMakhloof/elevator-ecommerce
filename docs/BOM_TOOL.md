@@ -89,7 +89,8 @@ Routes that open the tender form pre-filled:
 - **Web**: `/projects/[id]` = the tool for a saved project (edit lines, «تصدير إلى Excel», «حوّلها لمناقصة»;
   lifecycle, earlier quotation and orders only for projects awarded before the change). `/projects/tool` =
   guest tool (specs → preview → local edit in `localStorage` `montra.bomTool.guest` → Excel / tender after
-  sign-in). `/projects/new` saves a project (signed in).
+  sign-in). `/projects/new` saves a project (signed in). Linked from the header «الخدمات» menu, the mobile drawer,
+  the footer and the home «اعرف سعر أسانسيرك» card (which no longer promises a Montra quote).
 - **Admin**: `projects/[id]/offers` is read-only history (regenerate/publish hidden behind
   `MANAGED_AWARDING_RETIRED`). BOM patterns/coverage are unchanged.
 - **Trader web / business app**: project screens are order history; copy updated.

@@ -6,6 +6,7 @@
  */
 
 import { http } from './http';
+import { uploadDocument, type PickedDocument } from '../media/documents';
 import type { ProType } from './auth';
 import type { IsoDate, Money, PageQuery, Paged } from './types';
 
@@ -113,6 +114,35 @@ export interface MarketFileRef {
 export const MAX_REQUEST_LINES = 30;
 export const MAX_LINE_IMAGES = 3;
 export const MAX_REQUEST_FILES = 5;
+export const MAX_OFFER_FILES = 1;
+/** Server limit per file (backend market-files.ts MARKET_FILE_MAX_BYTES). */
+export const MARKET_FILE_MAX_MB = 10;
+/** Accepted extensions (backend MARKET_FILE_TYPES); the server checks the bytes again. */
+export const MARKET_FILE_EXTENSIONS = ['pdf', 'xlsx', 'xls', 'csv', 'docx', 'doc', 'jpg', 'jpeg', 'png', 'webp'];
+/** MIME filter for the system picker (Android/iOS may still offer other files: we re-check the extension). */
+export const MARKET_FILE_PICKER_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'text/csv',
+  'text/comma-separated-values',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+];
+
+/** True when the picked file's extension is one the market accepts. */
+export function isMarketFileName(name: string): boolean {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? '';
+  return MARKET_FILE_EXTENSIONS.includes(ext);
+}
+
+/** POST /market/files (customers and traders): a private file for a request (≤ 5) or an offer (≤ 1). */
+export function uploadMarketFile(doc: PickedDocument): Promise<MarketFileRef> {
+  return uploadDocument<MarketFileRef>('/market/files', doc);
+}
 
 /** The generated file name at the end of a market file URL. */
 export function marketFileName(url: string): string {

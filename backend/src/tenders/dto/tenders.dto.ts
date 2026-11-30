@@ -19,7 +19,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { TENDER_FILES_MAX, TENDER_SERVICES } from '../tender-policy';
+import { TENDER_FILES_MAX, TENDER_SERVICE_PATTERN, TENDER_SERVICES_MAX } from '../tender-policy';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const upper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
@@ -100,11 +100,13 @@ export class CreateTenderDto {
   @MaxLength(10_000)
   description?: string;
 
-  @ApiProperty({ enum: TENDER_SERVICES, isArray: true })
+  @ApiProperty({ isArray: true, type: String, description: 'Service category slugs (GET /service-categories) and/or SUPPLY, OTHER' })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(TENDER_SERVICES.length)
-  @IsIn(TENDER_SERVICES as unknown as string[], { each: true })
+  @ArrayMaxSize(TENDER_SERVICES_MAX)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  @Matches(TENDER_SERVICE_PATTERN, { each: true })
   services!: string[];
 
   @ApiProperty({ example: 'EG' })
@@ -155,11 +157,14 @@ export class UpdateTenderDto {
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MinLength(3) @MaxLength(200) title?: string;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(10_000) description?: string;
 
-  @ApiPropertyOptional({ enum: TENDER_SERVICES, isArray: true })
+  @ApiPropertyOptional({ isArray: true, type: String })
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
-  @IsIn(TENDER_SERVICES as unknown as string[], { each: true })
+  @ArrayMaxSize(TENDER_SERVICES_MAX)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  @Matches(TENDER_SERVICE_PATTERN, { each: true })
   services?: string[];
 
   @ApiPropertyOptional() @IsOptional() @Transform(upper) @Matches(/^[A-Z]{2}$/) countryCode?: string;
@@ -255,8 +260,10 @@ export class ReviewDto {
 }
 
 export class BidBreakdownDto {
-  @ApiProperty({ enum: TENDER_SERVICES })
-  @IsIn(TENDER_SERVICES as unknown as string[])
+  @ApiProperty({ description: 'One of the tender services (category slug, SUPPLY or OTHER)' })
+  @IsString()
+  @MaxLength(60)
+  @Matches(TENDER_SERVICE_PATTERN)
   service!: string;
 
   @ApiProperty()
@@ -298,7 +305,7 @@ export class SubmitBidDto {
   @ApiPropertyOptional({ type: [BidBreakdownDto] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(TENDER_SERVICES.length)
+  @ArrayMaxSize(TENDER_SERVICES_MAX)
   @ValidateNested({ each: true })
   @Type(() => BidBreakdownDto)
   breakdown?: BidBreakdownDto[];
@@ -339,7 +346,7 @@ export class PageQueryDto {
 
 export class BrowseQueryDto extends PageQueryDto {
   @ApiPropertyOptional() @IsOptional() @Transform(upper) @Matches(/^[A-Z]{2}$/) countryCode?: string;
-  @ApiPropertyOptional({ enum: TENDER_SERVICES }) @IsOptional() @IsIn(TENDER_SERVICES as unknown as string[]) service?: string;
+  @ApiPropertyOptional({ description: 'Category slug, SUPPLY or OTHER' }) @IsOptional() @IsString() @MaxLength(60) @Matches(TENDER_SERVICE_PATTERN) service?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() regionId?: string;
 }
 

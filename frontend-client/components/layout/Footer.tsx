@@ -44,6 +44,10 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
     { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
+    { label: locale === "ar" ? "اطلب فني أو شركة" : "Find a technician", href: "/technicians" },
+    { label: locale === "ar" ? "المناقصات" : "Tenders", href: "/tenders" },
+    { label: locale === "ar" ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", href: "/projects/tool" },
+    { label: locale === "ar" ? "سوق المستعمل" : "Used market", href: "/used" },
     { label: locale === "ar" ? "برنامج Montra ERP لشركات الصيانة" : "Montra ERP for maintenance companies", href: "/montra-erp" },
   ];
 

@@ -6,6 +6,7 @@ import { aggregateRatings, marketLimits, ratingDecision } from '../open-market/m
 import { bestPhone } from '../open-market/open-market.util';
 import { waLink } from '../common/phone/international-phone';
 import { isVerifiedCompanyProvider } from '../providers/provider-eligibility';
+import { filterServiceCategorySlugs } from '../providers/service-categories';
 import {
   BidRow,
   RefundPlan,
@@ -22,8 +23,11 @@ import {
   deadlineProblem,
   earlyClosePlan,
   feesFor,
+  normalizeService,
   normalizeServices,
   roundMoney,
+  splitServices,
+  storedServiceVariants,
   tenderTeaser,
 } from './tender-policy';
 import { TenderFilesService } from './tender-files.service';
@@ -62,6 +66,23 @@ export class TendersService {
     return readTenderSettings(this.prisma);
   }
 
+  /**
+   * «Services wanted» → stored values: SUPPLY / OTHER kept, legacy fixed values
+   * mapped to slugs, every slug must name an active service category offered in
+   * the country (docs/SERVICES.md "Tenders and categories"). 400 TENDER_SERVICES otherwise.
+   */
+  async validateServices(input: unknown, countryCode: string, db: any = this.prisma): Promise<string[]> {
+    const services = normalizeServices(input);
+    if (!services.length) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_SERVICES', 'Choose at least one service');
+    const { slugs } = splitServices(services);
+    if (slugs.length) {
+      const ok = new Set(await filterServiceCategorySlugs(db, slugs, countryCode));
+      const bad = slugs.filter((x) => !ok.has(x));
+      if (bad.length) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_SERVICES', `Unknown or unavailable service: ${bad.join(', ')}`);
+    }
+    return services;
+  }
+
   // ── customer: create / edit ──────────────────────────────────────────────
 
   /** The shared B↔C contract: returns `{ id, status: 'DRAFT', … }`; the customer then pays to publish. */
@@ -75,8 +96,7 @@ export class TendersService {
     if (!feesFor(s, place.code)) {
       throw tenderError(HttpStatus.CONFLICT, 'TENDER_FEES_NOT_CONFIGURED', 'Tenders are not open in this country yet');
     }
-    const services = normalizeServices(dto.services);
-    if (!services.length) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_SERVICES', 'Choose at least one service');
+    const services = await this.validateServices(dto.services, place.code);
     const deadline = new Date(dto.deadline);
     this.assertDeadline(deadline, s);
     if (dto.sourceProjectId) {
@@ -134,9 +154,9 @@ export class TendersService {
       if (dto.title !== undefined) data.title = dto.title;
       if (dto.description !== undefined) data.description = dto.description || null;
       if (dto.siteVisitNote !== undefined) data.siteVisitNote = dto.siteVisitNote || null;
-      if (dto.services !== undefined) {
-        const services = normalizeServices(dto.services);
-        if (!services.length) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_SERVICES', 'Choose at least one service');
+      if (dto.services !== undefined || (dto.countryCode !== undefined && dto.countryCode !== t.countryCode)) {
+        // Re-checked against the final country: a category may not be offered in the new one.
+        const services = await this.validateServices(dto.services ?? t.services, dto.countryCode ?? t.countryCode, tx);
         data.services = services;
         data.hasSupply = services.includes('SUPPLY');
       }
@@ -791,7 +811,9 @@ export class TendersService {
       ...(countryCode ? { countryCode } : {}),
       ...(q.regionId ? { regionId: q.regionId } : {}),
       ...(e.supplyOnly ? { hasSupply: true } : {}),
-      ...(q.service ? { services: { array_contains: [q.service] } } : {}),
+      ...(q.service && normalizeService(q.service)
+        ? { OR: storedServiceVariants(normalizeService(q.service)!).map((v) => ({ services: { array_contains: [v] } })) }
+        : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.tender.findMany({
@@ -966,8 +988,11 @@ export class TendersService {
         throw tenderError(HttpStatus.CONFLICT, 'TENDER_NOT_OPEN', 'Bidding is closed');
       }
       const services = normalizeServices(t.services);
+      // Breakdown keys are the canonical services (slugs, SUPPLY, OTHER); legacy values are mapped.
       for (const b of dto.breakdown ?? []) {
-        if (!services.includes(b.service as any)) throw tenderError(HttpStatus.BAD_REQUEST, 'BID_SERVICE', `The tender does not ask for ${b.service}`);
+        const key = normalizeService(b.service);
+        if (!key || !services.includes(key)) throw tenderError(HttpStatus.BAD_REQUEST, 'BID_SERVICE', `The tender does not ask for ${b.service}`);
+        b.service = key;
       }
       if (dto.lines?.length) {
         const itemIds = new Set((await tx.tenderItem.findMany({ where: { tenderId: id }, select: { id: true } })).map((i) => i.id));

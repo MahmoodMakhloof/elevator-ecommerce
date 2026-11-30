@@ -1,5 +1,6 @@
 "use client";
 
+import { useTenderServiceLabel } from "@/lib/tender-services";
 import { useState } from "react";
 import Link from "next/link";
 import { FileStack, Gavel, Receipt } from "lucide-react";
@@ -18,7 +19,7 @@ import {
   StatCard,
   StatusBadge,
 } from "@/components/admin";
-import { TENDER_SERVICE_LABELS, TENDER_STATUS_LABELS, fmtAmount, tendersAdminApi } from "@/lib/tenders";
+import { TENDER_STATUS_LABELS, fmtAmount, tendersAdminApi } from "@/lib/tenders";
 
 interface Row {
   id: string;
@@ -39,6 +40,7 @@ interface Row {
 
 /** All tenders with moderation state; bid amounts are never listed here. */
 export default function TendersAdminPage() {
+  const serviceLabel = useTenderServiceLabel();
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
   const list = useAsync(
@@ -106,7 +108,7 @@ export default function TendersAdminPage() {
                   <Link href={`/dashboard/tenders/${r.id}`} className="flex flex-col">
                     <span className="font-medium text-primary hover:underline">{r.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      <bdi dir="ltr">{r.reference}</bdi> · {r.services.map((s) => TENDER_SERVICE_LABELS[s] ?? s).join("، ")} · {r.countryCode}
+                      <bdi dir="ltr">{r.reference}</bdi> · {r.services.map((s) => serviceLabel(s)).join("، ")} · {r.countryCode}
                     </span>
                   </Link>
                 ),

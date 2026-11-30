@@ -14,7 +14,8 @@ import { readTenderDraft, type TenderPrefill } from "@/lib/projects/bom-tool";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
 import type { Country, Region } from "@/lib/market/types";
-import { TENDER_SERVICES, type Fees, type TenderFile, type TenderItemInput, type TenderService } from "@/lib/tenders/types";
+import { TenderServicePicker, canonicalService } from "@/lib/tenders/services";
+import { type Fees, type TenderFile, type TenderItemInput, type TenderService } from "@/lib/tenders/types";
 import { AttachmentsInput, apiError, useTenders } from "@/components/tenders/shared";
 
 const inDays = (d: number) => {
@@ -26,7 +27,7 @@ const inDays = (d: number) => {
 
 /** Create a tender (saved as a draft; the next screen pays the creation fee to publish it). */
 export function NewTenderClient() {
-  const { L, name, money, serviceLabel } = useTenders();
+  const { L, name, money } = useTenders();
   const router = useRouter();
   const search = useSearchParams();
   const { user, sessionState } = useAuthStore();
@@ -47,6 +48,11 @@ export function NewTenderClient() {
   const [prefilling, setPrefilling] = useState(false);
   const [saving, setSaving] = useState(false);
   const prefilled = useRef(false);
+  /** Editing a DRAFT / unpaid tender (`?edit=<id>`): PATCH /tenders/:id instead of POST. */
+  const editId = search.get("edit");
+  /** Region to restore once the edited tender's country has loaded its regions. */
+  const pendingRegion = useRef<string | null>(null);
+  const countryRef = useRef("");
 
   useEffect(() => {
     if (sessionState === "anonymous") {
@@ -67,11 +73,44 @@ export function NewTenderClient() {
   }, [user?.countryCode]);
 
   useEffect(() => {
+    countryRef.current = countryCode;
     if (!countryCode) return;
-    setRegionId("");
+    setRegionId(pendingRegion.current ?? "");
+    pendingRegion.current = null;
     apiClient.getRegions(countryCode).then(setRegions).catch(() => setRegions([]));
     tendersApi.fees(countryCode).then(setFees).catch(() => setFees(null));
   }, [countryCode]);
+
+  // Edit: load the owner's tender (only while it can still be edited).
+  useEffect(() => {
+    if (!user || !editId || prefilled.current) return;
+    prefilled.current = true;
+    setPrefilling(true);
+    tendersApi
+      .get(editId)
+      .then((t) => {
+        if (!t.canEdit) {
+          toast.error(L("لم يعد تعديل هذه المناقصة ممكنًا", "This tender can no longer be edited"));
+          router.replace(`/tenders/${t.id}`);
+          return;
+        }
+        setTitle(t.title);
+        setDescription(t.description ?? "");
+        setServices([...new Set(t.services.map(canonicalService).filter((s): s is TenderService => !!s))]);
+        // Same country as already selected: the country effect will not run again, so set the region now.
+        if (countryRef.current === t.countryCode) setRegionId(t.region?.id ?? "");
+        else pendingRegion.current = t.region?.id ?? null;
+        setCountryCode(t.countryCode);
+        const d = new Date(t.deadline);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        setDeadline(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+        setSiteVisitNote(t.siteVisitNote ?? "");
+        setFiles(t.files);
+        setItems(t.items.map((i) => ({ itemId: i.itemId ?? undefined, name: i.name, specs: i.specs ?? undefined, quantity: i.quantity, unit: i.unit ?? undefined })));
+      })
+      .catch((err) => toast.error(apiError(err, L("تعذّر تحميل المناقصة", "Could not load the tender"))))
+      .finally(() => setPrefilling(false));
+  }, [user, editId, router, L]);
 
   // Hand-over from the BOM tool: a saved project, or a draft kept in this tab.
   useEffect(() => {
@@ -84,7 +123,7 @@ export function NewTenderClient() {
       if (!p) return;
       setTitle(p.title ?? "");
       setDescription(p.description ?? "");
-      setServices((p.services ?? []).filter((s): s is TenderService => (TENDER_SERVICES as readonly string[]).includes(s)));
+      setServices([...new Set((p.services ?? []).map(canonicalService).filter((s): s is TenderService => !!s))]);
       setItems((p.items ?? []).map((i) => ({ itemId: i.itemId, name: i.name, specs: i.specs, quantity: i.quantity, unit: i.unit })));
       setSourceProjectId(p.sourceProjectId);
       let attachments: TenderFile[] = p.attachments ?? [];
@@ -104,7 +143,6 @@ export function NewTenderClient() {
       .finally(() => setPrefilling(false));
   }, [user, search, L]);
 
-  const toggle = (s: TenderService) => setServices((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
   const setItem = (i: number, patch: Partial<TenderItemInput>) => setItems((cur) => cur.map((it, j) => (j === i ? { ...it, ...patch } : it)));
 
   const submit = async (e: React.FormEvent) => {
@@ -115,7 +153,7 @@ export function NewTenderClient() {
     }
     setSaving(true);
     try {
-      const t = await tendersApi.create({
+      const body = {
         title: title.trim(),
         description: description.trim() || undefined,
         services,
@@ -125,8 +163,8 @@ export function NewTenderClient() {
         siteVisitNote: siteVisitNote.trim() || undefined,
         attachments: files,
         items: items.filter((i) => i.name.trim() && i.quantity > 0),
-        sourceProjectId,
-      });
+      };
+      const t = editId ? await tendersApi.update(editId, body) : await tendersApi.create({ ...body, sourceProjectId });
       router.push(`/tenders/${t.id}`);
     } catch (err) {
       toast.error(apiError(err, L("تعذّر حفظ المناقصة", "Could not save the tender")));
@@ -137,7 +175,7 @@ export function NewTenderClient() {
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <div>
-        <h1 className="text-2xl font-bold">{L("مناقصة جديدة", "New tender")}</h1>
+        <h1 className="text-2xl font-bold">{editId ? L("تعديل المناقصة", "Edit the tender") : L("مناقصة جديدة", "New tender")}</h1>
         <p className="text-sm text-muted-foreground">
           {L(
             "اكتب المطلوب وأرفق ملفاتك بأي صيغة (جدول كميات، مخططات، صور). تُحفظ المناقصة مسودة، ثم تُنشر بعد دفع رسوم الإنشاء.",
@@ -160,14 +198,7 @@ export function NewTenderClient() {
         </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{L("الخدمات المطلوبة", "Services wanted")}</legend>
-          <div className="flex flex-wrap gap-2">
-            {TENDER_SERVICES.map((s) => (
-              <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={services.includes(s)}
-                className={`rounded-full border px-3 py-1 text-sm ${services.includes(s) ? "border-electric bg-electric/10 text-electric" : "border-border"}`}>
-                {serviceLabel(s)}
-              </button>
-            ))}
-          </div>
+          <TenderServicePicker countryCode={countryCode} value={services} onChange={setServices} />
           {services.includes("SUPPLY") && (
             <p className="text-xs text-muted-foreground">{L("مناقصات التوريد تصل أيضًا إلى تجار قطع الغيار المعتمدين.", "Supply tenders also reach approved parts traders.")}</p>
           )}

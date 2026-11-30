@@ -10,15 +10,20 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
+  Loading,
   CopyButton,
   Text,
   apiErrorMessage,
   compressImage,
   formatMoney,
+  localizedName,
   pickDocuments,
   pickImages,
+  servicesApi,
   tendersApi,
   toast,
+  useApi,
   useI18n,
   useTheme,
 } from '@montra/core';
@@ -40,12 +45,84 @@ export function TenderStatusBadge({ status }: { status: tendersApi.TenderStatus 
   return <Badge label={t(`tenders.status.${status}`)} tone={STATUS_TONE[status]} />;
 }
 
+/**
+ * Label for a tender service: the category's name (GET /service-categories, every
+ * country), else the fixed labels for SUPPLY / OTHER / legacy values, else the slug.
+ */
+export function useServiceLabel(): (s: tendersApi.TenderService) => string {
+  const { t, locale } = useI18n();
+  const all = useApi(() => servicesApi.categories(null), []);
+  return (s) => {
+    const c = tendersApi.canonicalService(s) ?? s;
+    const cat = all.data?.find((x) => x.slug === c);
+    if (cat) return localizedName(cat, locale);
+    const up = c.toUpperCase();
+    return FIXED_SERVICES.includes(up) ? t(`tenders.service.${up}`) : c;
+  };
+}
+const FIXED_SERVICES = ['SUPPLY', 'OTHER', 'INSTALLATION', 'MAINTENANCE', 'REPAIR', 'MODERNIZATION'];
+
+/**
+ * «Services wanted»: the categories offered in the country, grouped, then SUPPLY / OTHER.
+ * `single` turns it into a one-choice filter with an «all» chip (allLabel).
+ */
+export function ServicePicker({
+  countryCode,
+  selected,
+  onToggle,
+  allLabel,
+  onAll,
+}: {
+  countryCode: string | null;
+  selected: tendersApi.TenderService[];
+  onToggle: (s: tendersApi.TenderService) => void;
+  allLabel?: string;
+  onAll?: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const cats = useApi(() => servicesApi.categories(countryCode), [countryCode]);
+  if (cats.loading && !cats.data) return <Loading />;
+  const list = cats.data ?? [];
+  const chip = (key: string, label: string) => (
+    <Chip key={key} label={label} selected={selected.includes(key)} onPress={() => onToggle(key)} />
+  );
+  return (
+    <View style={styles.list}>
+      {allLabel ? (
+        <View style={styles.wrap}>
+          <Chip label={allLabel} selected={!selected.length} onPress={onAll} />
+        </View>
+      ) : null}
+      {servicesApi.SERVICE_CATEGORY_GROUPS.map((g) => {
+        const items = list.filter((c) => c.group === g);
+        if (!items.length) return null;
+        return (
+          <View key={g} style={styles.list}>
+            <Text variant="caption" tone="muted">
+              {t(`tenders.group.${g}`)}
+            </Text>
+            <View style={styles.wrap}>{items.map((c) => chip(c.slug, localizedName(c, locale)))}</View>
+          </View>
+        );
+      })}
+      <View style={styles.list}>
+        <Text variant="caption" tone="muted">
+          {t('tenders.group.OTHER')}
+        </Text>
+        <View style={styles.wrap}>
+          {tendersApi.TENDER_ONLY_SERVICES.map((s) => chip(s, t(`tenders.service.${s}`)))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function ServiceBadges({ services }: { services: tendersApi.TenderService[] }) {
-  const { t } = useI18n();
+  const label = useServiceLabel();
   return (
     <View style={styles.wrap}>
       {services.map((s) => (
-        <Badge key={s} label={t(`tenders.service.${s}`)} />
+        <Badge key={s} label={label(s)} />
       ))}
     </View>
   );

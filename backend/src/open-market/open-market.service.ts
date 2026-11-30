@@ -1311,6 +1311,19 @@ export class OpenMarketService {
       },
     });
     if (!request) throw new NotFoundException('Request not found');
-    return request;
+    // Admins see everything unmasked: the lines (legacy rows read as one line),
+    // the customer's files, and per offer its line prices, totals and file.
+    const { attachments, offers, ...rest } = request;
+    return {
+      ...rest,
+      lines: requestLines(request),
+      attachments: fileRefs(attachments),
+      offers: offers.map((o) => ({
+        ...o,
+        lineItems: storedOfferLines(o.lineItems),
+        attachment: fileRefs(o.attachment)[0] ?? null,
+        ...offerFigures(o, request.lineCount),
+      })),
+    };
   }
 }

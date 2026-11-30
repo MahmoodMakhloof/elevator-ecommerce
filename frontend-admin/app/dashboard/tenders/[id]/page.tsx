@@ -1,5 +1,6 @@
 "use client";
 
+import { useTenderServiceLabel } from "@/lib/tender-services";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { EyeOff, Eye, FileText, Loader2, Lock, XCircle } from "lucide-react";
@@ -12,7 +13,6 @@ import {
   TENDER_PAYMENT_METHOD_LABELS,
   TENDER_PAYMENT_PURPOSE_LABELS,
   TENDER_PAYMENT_STATUS_LABELS,
-  TENDER_SERVICE_LABELS,
   TENDER_STATUS_LABELS,
   fmtAmount,
   tendersAdminApi,
@@ -22,6 +22,7 @@ import {
 
 /** One tender: details, who joined and whether they bid (amounts only after close), fees, moderation. */
 export default function TenderAdminDetailPage() {
+  const serviceLabel = useTenderServiceLabel();
   const { id } = useParams<{ id: string }>();
   const { data: t, error, loading, reload } = useAsync(() => tendersAdminApi.get(id), [id]);
   const { confirm, confirmDialog } = useConfirm();
@@ -78,7 +79,7 @@ export default function TenderAdminDetailPage() {
         backHref="/dashboard/tenders"
         backLabel="المناقصات"
         title={t.title}
-        description={`${t.reference} · ${(t.services as string[]).map((s) => TENDER_SERVICE_LABELS[s] ?? s).join("، ")}`}
+        description={`${t.reference} · ${(t.services as string[]).map((s) => serviceLabel(s)).join("، ")}`}
         actions={
           <div className="flex flex-wrap gap-2">
             {t.hidden ? (
@@ -135,7 +136,16 @@ export default function TenderAdminDetailPage() {
                   <td className="p-1">{p.kind === "TRADER" ? "تاجر" : "شركة"}</td>
                   <td className="p-1">{p.status === "JOINED" ? "منضمة" : p.status === "REFUNDED" ? "مُستردة الرسوم" : "بانتظار الدفع"}</td>
                   <td className="p-1">
-                    {bid ? <span className="font-semibold">{money(bid.totalAmount)}{bid.isWinner && " 🏆"}</span>
+                    {bid ? (
+                      <span>
+                        <span className="font-semibold">{money(bid.totalAmount)}{bid.isWinner && " 🏆"}</span>
+                        {Array.isArray(bid.breakdown) && bid.breakdown.length > 0 && (
+                          <span className="block text-xs text-muted-foreground">
+                            {bid.breakdown.map((x: any) => `${serviceLabel(x.service)}: ${money(x.amount)}`).join(" · ")}
+                          </span>
+                        )}
+                      </span>
+                    )
                       : p.bid ? (p.bid.status === "SUBMITTED" ? "قدّمت عرضًا" : "سحبت عرضها") : "—"}
                   </td>
                 </tr>

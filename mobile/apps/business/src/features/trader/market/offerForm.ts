@@ -8,6 +8,7 @@
 import {
   MAX_OFFER_OPTIONS,
   type MyOffer,
+  type MarketFileRef,
   type OfferLineInput,
   type RequestLine,
   type SubmitOfferInput,
@@ -51,8 +52,8 @@ export interface OfferFormState {
   linePrices: Record<string, LinePriceRow>;
   /** '' = the sum of the priced lines; a lower value is a bundle discount. */
   total: string;
-  /** Files already on my offer (kept on update: the app cannot pick documents). */
-  attachments: string[];
+  /** The offer's file (at most MAX_OFFER_FILES): kept on update, picked with OfferFile. */
+  attachments: MarketFileRef[];
   agent: AgentChoice;
   origin: string;
   warranty: string;
@@ -96,7 +97,7 @@ function lineState(request: TraderMarketRequest, o: MyOffer | null) {
     lineMode,
     linePrices,
     total: discounted ? String(o!.total ?? Number(o!.minPrice)) : '',
-    attachments: o?.attachment ? [o.attachment.url] : [],
+    attachments: o?.attachment ? [o.attachment] : [],
   };
 }
 
@@ -227,7 +228,7 @@ export function buildOffer(
     ok: true,
     input: {
       ...(priced ? { lines: priced.lines, ...(priced.total !== undefined ? { total: priced.total } : {}) } : { options }),
-      ...(state.attachments.length ? { attachments: state.attachments } : {}),
+      ...(state.attachments.length ? { attachments: state.attachments.map((f) => f.url) } : {}),
       isAgent: state.agent === 'unset' ? undefined : state.agent === 'yes',
       origin: state.origin.trim() || undefined,
       warrantyMonths: warranty,

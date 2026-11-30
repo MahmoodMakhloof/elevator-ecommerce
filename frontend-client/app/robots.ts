@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
         '/support',
         '/invoice',
         '/favorites',
+        '/notifications',
         '/rewards',
         // Exact page and its subtree only: a bare '/projects' prefix also
         // matched the public portfolio at /projects-gallery.

@@ -3,6 +3,7 @@
  * detail screen takes the creation fee. Pre-filled from the BOM tool:
  * `?fromProject=<id>` → projectsApi.tenderPrefill(id); `?fromDraft=<token>` →
  * takeTenderDraft(token) (docs/BOM_TOOL.md "Tender hand-over").
+ * `?edit=<id>` edits a DRAFT / unpaid tender (PATCH /tenders/:id, while `canEdit`).
  */
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -28,14 +29,15 @@ import {
   useSession,
 } from '@montra/core';
 import { takeTenderDraft } from '../../src/features/projects/project/tenderHandoff';
-import { AttachmentsPicker } from '../../src/features/tenders/kit';
+import { AttachmentsPicker, ServicePicker } from '../../src/features/tenders/kit';
 import { useRequireAuth } from '../../src/lib/auth';
 
 const DAY = 86_400_000;
 
 export default function NewTenderScreen() {
   const { t, locale } = useI18n();
-  const { fromProject, fromDraft } = useLocalSearchParams<{ fromProject?: string; fromDraft?: string }>();
+  const { fromProject, fromDraft, edit } = useLocalSearchParams<{ fromProject?: string; fromDraft?: string; edit?: string }>();
+  const editId = typeof edit === 'string' && edit ? edit : null;
   const user = useSession((s) => s.user);
   const requireAuth = useRequireAuth();
   const { data: countries } = useCountries();
@@ -53,6 +55,9 @@ export default function NewTenderScreen() {
   const [fees, setFees] = useState<tendersApi.TenderFees | null>(null);
   const [saving, setSaving] = useState(false);
   const prefilled = useRef(false);
+  /** The edited tender's region, restored once its country is set (the country effect clears the region). */
+  const pendingRegion = useRef<string | null>(null);
+  const countryRef = useRef<string | null>(null);
   const { data: regions } = useRegions(countryCode);
 
   useEffect(() => {
@@ -66,9 +71,37 @@ export default function NewTenderScreen() {
   }, [countries, countryCode, user?.countryCode]);
 
   useEffect(() => {
-    setRegionId(null);
+    countryRef.current = countryCode;
+    setRegionId(pendingRegion.current);
+    pendingRegion.current = null;
     if (countryCode) tendersApi.fees(countryCode).then(setFees).catch(() => setFees(null));
   }, [countryCode]);
+
+  // Edit: the owner's tender while it can still be changed.
+  useEffect(() => {
+    if (prefilled.current || !user || !editId) return;
+    prefilled.current = true;
+    tendersApi
+      .get(editId)
+      .then((tn) => {
+        if (!tn.canEdit) {
+          toast.error(t('tenders.form.notEditable'));
+          router.replace({ pathname: '/tender/[id]', params: { id: tn.id } } as Href);
+          return;
+        }
+        setTitle(tn.title);
+        setDescription(tn.description ?? '');
+        setServices([...new Set(tn.services.map((s) => tendersApi.canonicalService(s)).filter((s): s is tendersApi.TenderService => !!s))]);
+        if (countryRef.current === tn.countryCode) setRegionId(tn.region?.id ?? null);
+        else pendingRegion.current = tn.region?.id ?? null;
+        setCountryCode(tn.countryCode);
+        setDays(String(Math.max(1, Math.ceil((new Date(tn.deadline).getTime() - Date.now()) / DAY))));
+        setSiteVisitNote(tn.siteVisitNote ?? '');
+        setFiles(tn.files);
+        setItems(tn.items.map((i) => ({ name: i.name, specs: i.specs ?? undefined, quantity: i.quantity, unit: i.unit ?? undefined })));
+      })
+      .catch((err) => toast.error(apiErrorMessage(err, t('tenders.form.prefillFailed'))));
+  }, [user, editId, t]);
 
   useEffect(() => {
     if (prefilled.current || !user || (!fromProject && !fromDraft)) return;
@@ -77,7 +110,7 @@ export default function NewTenderScreen() {
       if (!p) return;
       setTitle(p.title ?? '');
       setDescription(p.description ?? '');
-      setServices((p.services ?? []).filter((s): s is tendersApi.TenderService => (tendersApi.TENDER_SERVICES as readonly string[]).includes(s)));
+      setServices([...new Set((p.services ?? []).map((s) => tendersApi.canonicalService(s)).filter((s): s is tendersApi.TenderService => !!s))]);
       setItems((p.items ?? []).map((i) => ({ itemId: i.itemId, name: i.name, specs: i.specs, quantity: i.quantity, unit: i.unit })));
       setFiles((p.attachments ?? []) as tendersApi.TenderFile[]);
       setSourceProjectId(p.sourceProjectId);
@@ -100,7 +133,7 @@ export default function NewTenderScreen() {
     const d = Math.max(1, Math.min(365, parseInt(normalizeDigits(days), 10) || 7));
     setSaving(true);
     try {
-      const created = await tendersApi.create({
+      const body = {
         title: title.trim(),
         description: description.trim() || undefined,
         services,
@@ -110,9 +143,9 @@ export default function NewTenderScreen() {
         siteVisitNote: siteVisitNote.trim() || undefined,
         attachments: files,
         items: items.filter((i) => i.name.trim() && i.quantity > 0),
-        sourceProjectId,
-      });
-      router.replace({ pathname: '/tender/[id]', params: { id: created.id } } as Href);
+      };
+      const saved = editId ? await tendersApi.update(editId, body) : await tendersApi.create({ ...body, sourceProjectId });
+      router.replace({ pathname: '/tender/[id]', params: { id: saved.id } } as Href);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('tenders.form.saveFailed')));
       setSaving(false);
@@ -123,17 +156,13 @@ export default function NewTenderScreen() {
 
   return (
     <Screen scroll footer={<Button label={t('tenders.form.save')} variant="electric" fullWidth loading={saving} disabled={fees?.enabled === false} onPress={() => void submit()} />}>
-      <Stack.Screen options={{ title: t('tenders.screens.new') }} />
+      <Stack.Screen options={{ title: editId ? t('tenders.screens.edit') : t('tenders.screens.new') }} />
       <Text variant="caption" tone="muted">{t('tenders.form.intro')}</Text>
       <Input label={t('tenders.form.title')} value={title} onChangeText={setTitle} maxLength={200} />
       <Input label={t('tenders.form.description')} value={description} onChangeText={setDescription} multiline maxLength={10000} hint={t('tenders.form.noPhones')} />
 
       <Text variant="label">{t('tenders.form.services')}</Text>
-      <View style={styles.wrap}>
-        {tendersApi.TENDER_SERVICES.map((s) => (
-          <Chip key={s} label={t(`tenders.service.${s}`)} selected={services.includes(s)} onPress={() => toggle(s)} />
-        ))}
-      </View>
+      <ServicePicker countryCode={countryCode} selected={services} onToggle={toggle} />
       {services.includes('SUPPLY') ? <Text variant="caption" tone="muted">{t('tenders.form.supplyHint')}</Text> : null}
 
       <CountryPicker countries={enabledCountries} value={countryCode} onChange={setCountryCode} mode="name" label={t('tenders.form.country')} />

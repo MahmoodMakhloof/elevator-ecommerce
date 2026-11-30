@@ -7,6 +7,7 @@ export const shell = {
   myOrders: "طلباتي",
   market: "طلبات القطع",
   usedMarket: "سوق المستعمل",
+  tenders: "المناقصات",
   listings: "منتجاتي",
   itemRequests: "طلبات إضافة صنف",
   projects: "المشاريع",

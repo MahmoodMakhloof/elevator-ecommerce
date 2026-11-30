@@ -15,6 +15,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Input,
+  MAX_REQUEST_FILES,
   MAX_REQUEST_IMAGES,
   Screen,
   Text,
@@ -41,6 +42,7 @@ import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/featu
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
 import { LinesEditor } from '../../src/features/market/LinesEditor';
+import { AttachFiles } from '../../src/features/market/AttachFiles';
 
 type Mode = 'camera' | 'gallery' | 'voice';
 
@@ -234,6 +236,7 @@ export default function RequestNewScreen() {
       <QuantityStepper value={draft.quantity} onChange={(quantity) => update({ quantity })} />
       <SpecsFields draft={draft} update={update} />
       <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />
+      <AttachFiles value={draft.files} onChange={(files) => update({ files })} max={MAX_REQUEST_FILES} beforePick={() => requireAuth()} />
 
       <View style={[styles.section, styles.place, { borderTopColor: theme.colors.border }]}>
         <Text variant="subheading">{t('market.new.placeLabel')}</Text>

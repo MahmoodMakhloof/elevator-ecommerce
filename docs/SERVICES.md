@@ -119,10 +119,15 @@ WhatsApp for the customer side yet (in-app + push only).
 
 ## Tenders and categories
 
-Tenders («services wanted») still use their fixed list (`tenders/tender-policy.ts` `TENDER_SERVICES`). To switch to the
-category slugs: store slugs (`installation`, `maintenance`, `repair`, `modernization`, … ) in `Tender.services`, validate
-with `filterServiceCategorySlugs(prisma, dto.services, countryCode)`, keep `SUPPLY` (parts supply: traders may bid) and
-`OTHER` as tender-only values, map old rows INSTALLATION/MAINTENANCE/REPAIR/MODERNIZATION → the lower-case slugs on
-read, and let the apps/web pick from `GET /service-categories?countryCode` (labels via `nameAr`/`nameEn`).
+Done (PARITY-SWEEP): tender «services wanted» are the category slugs. `Tender.services` stores slugs
+(`installation`, `scaffolding`, `motor-rewinding`, …) plus the tender-only `SUPPLY` (parts supply: traders may
+bid) and `OTHER`. `tenders/tender-policy.ts`: `normalizeService(s)` / `normalizeServices` (legacy
+INSTALLATION/MAINTENANCE/REPAIR/MODERNIZATION → slugs on read, used by every serializer and the bid breakdown),
+`splitServices`, `storedServiceVariants` (browse filter matches legacy rows too). `TendersService.validateServices`
+checks slugs with `filterServiceCategorySlugs(prisma, slugs, countryCode)` on create and edit (again when the
+country changes) → 400 `TENDER_SERVICES`. Bid `breakdown[].service` keys are the canonical values. Web/apps pick
+from `GET /service-categories?countryCode` grouped (ELEVATOR, SITE_WORKS, ENGINEERING, LOGISTICS) then SUPPLY /
+OTHER: storefront `lib/tenders/services.tsx`, apps `features/tenders/kit.tsx` (`ServicePicker`,
+`useServiceLabel`), trader portal `components/tenders/kit.tsx`, admin `lib/tender-services.ts`.
 
 Open: Meta approval of the `montra_service_job` template; the phase 3 payment flow.

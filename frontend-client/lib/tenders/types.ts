@@ -1,7 +1,7 @@
 /** Tenders (مناقصات) — API shapes (backend/src/tenders, docs/TENDERS.md). */
 
-export const TENDER_SERVICES = ["INSTALLATION", "MAINTENANCE", "SUPPLY", "MODERNIZATION", "REPAIR", "OTHER"] as const;
-export type TenderService = (typeof TENDER_SERVICES)[number];
+/** A service category slug (GET /service-categories) or the tender-only SUPPLY / OTHER (lib/tenders/services.tsx). */
+export type TenderService = string;
 
 export type TenderStatus = "DRAFT" | "PENDING_PAYMENT" | "OPEN" | "CLOSED" | "AWARDED" | "CANCELLED" | "EXPIRED_NO_BIDS";
 export type PayMethod = "WALLET" | "BANK_TRANSFER";

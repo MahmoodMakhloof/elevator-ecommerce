@@ -14,10 +14,17 @@ export const tenders = {
   service: {
     INSTALLATION: "تركيب",
     MAINTENANCE: "صيانة",
-    SUPPLY: "توريد",
+    SUPPLY: "توريد قطع",
     MODERNIZATION: "تحديث",
     REPAIR: "إصلاح",
     OTHER: "أخرى",
+  },
+  group: {
+    ELEVATOR: "أعمال المصاعد",
+    SITE_WORKS: "أعمال الموقع",
+    ENGINEERING: "هندسة وتصميم",
+    LOGISTICS: "نقل ومعدات",
+    OTHER: "توريد وغيره",
   },
   bidderKind: {
     COMPANY: "شركة",
@@ -58,6 +65,7 @@ export const tenders = {
     mine: "مناقصاتي",
   },
   screens: {
+    edit: "تعديل المناقصة",
     mine: "مناقصاتي",
     new: "مناقصة جديدة",
   },
@@ -66,6 +74,7 @@ export const tenders = {
     meta: "{ref} · الموعد {date} · {companies} شركة · {bids} عرض",
   },
   form: {
+    notEditable: "لم يعد تعديل هذه المناقصة ممكنًا",
     prefillFailed: "تعذّر تحميل بيانات المشروع",
     titleRequired: "اكتب اسم المشروع",
     servicesRequired: "اختر خدمة واحدة على الأقل",
@@ -97,6 +106,7 @@ export const tenders = {
     feeFree: "إنشاء المناقصة مجاني حاليًا.",
   },
   detail: {
+    edit: "تعديل المناقصة",
     failed: "تعذّر تنفيذ الطلب",
     cancelTitle: "إلغاء المناقصة؟",
     cancelRefund: "ستُلغى المناقصة وتُرد رسوم الإنشاء إلى محفظتك.",

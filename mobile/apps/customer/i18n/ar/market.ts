@@ -250,6 +250,17 @@ export const market = {
     docsMissing: 'ارفع كل المستندات المطلوبة.',
   },
   // Owner: ADMIN-OPS — «إبلاغ» on an offer (src/features/reports/ReportButton.tsx).
+  files: {
+    label: 'ملفات مرفقة (اختياري)',
+    hint: 'Excel أو PDF أو Word أو CSV أو صور: حتى {max} ملفات، {mb} ميغابايت لكل ملف.',
+    attach: 'إرفاق ملف',
+    remove: 'حذف',
+    removeFile: 'حذف الملف {name}',
+    tooLarge: 'ملفات أكبر من {max} ميغابايت: {names}',
+    badType: 'نوع غير مدعوم: {names}',
+    max: 'الحد الأقصى {max} ملفات',
+    uploadFailed: 'تعذّر رفع الملف',
+  },
   lines: {
     title: 'بنود أخرى في الطلب نفسه',
     hint: 'أضف قطعًا أو خدمات أخرى، وسيسعّرها التجار بندًا بندًا.',

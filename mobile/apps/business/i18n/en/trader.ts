@@ -585,6 +585,17 @@ export const trader = {
     closed: 'Closed for orders',
   },
   // Owner: ADMIN-OPS — «إبلاغ» on a request (src/features/reports/ReportButton.tsx).
+  files: {
+    label: 'File with the offer (optional)',
+    hint: 'One file: Excel, PDF, Word, CSV or an image, up to {mb} MB. Only the customer sees it.',
+    attach: 'Attach a file',
+    remove: 'Remove',
+    removeFile: 'Remove the file {name}',
+    tooLarge: 'File over {max} MB: {names}',
+    badType: 'Unsupported type: {names}',
+    uploadFailed: 'Could not upload the file',
+    masked: 'Numbers inside files cannot be hidden: do not put contact details in them.',
+  },
   lines: {
     listTitle: 'Items ({count})',
     qty: 'Qty: {count}',
