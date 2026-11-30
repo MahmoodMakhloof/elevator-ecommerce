@@ -1,0 +1,525 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { GeoService } from '../geo/geo.service';
+import { t } from '../i18n/i18n';
+import { DAY_MS, marketLimits, rateableAt } from '../open-market/market-policy';
+import { maskText } from '../open-market/contact-mask';
+import { foreignMedia, mediaBases } from '../open-market/media-url';
+import { ProvidersService } from '../providers/providers.service';
+import { RateProviderDto } from '../providers/dto/providers.dto';
+import { effectiveTier, isMuted, monthStart, offerGate } from '../providers/provider-policy';
+import {
+  JOB_CATEGORY_SELECT,
+  PLACE_SELECT,
+  REQUESTER_SELECT,
+  isUniqueViolation,
+  maskOfferText,
+  newReference,
+  readProviderSettings,
+  requesterView,
+  roundMoney,
+} from '../providers/providers.common';
+import { CreateServiceJobDto, JobListQueryDto, ProviderInboxQueryDto, SubmitServiceOfferDto } from './dto/service-jobs.dto';
+import { ServiceJobsDispatcher } from './service-jobs.dispatcher';
+import { ServiceCategoriesService } from '../providers/service-categories';
+
+const int = (v: string | undefined, def: number) => {
+  const n = parseInt(String(v ?? ''), 10);
+  return Number.isFinite(n) && n >= 1 ? n : def;
+};
+/** Jobs a customer may post per rolling day (verified pros more). */
+const jobsPerDay = () => int(process.env.SERVICE_JOBS_PER_DAY, 5);
+const jobsPerDayPro = () => int(process.env.SERVICE_JOBS_PER_DAY_PRO, 15);
+/** New offers a provider may send per rolling day (anti-spam, on top of the monthly quota). */
+const offersPerDay = () => int(process.env.SERVICE_OFFERS_PER_DAY, 60);
+/** The customer hears about new offers at most this often per job. */
+export const OFFER_NOTICE_GAP_MS = 10 * 60_000;
+
+/** What a customer sees of a provider on an offer. */
+const OFFER_PROVIDER_SELECT = {
+  id: true,
+  kind: true,
+  displayName: true,
+  logo: true,
+  rating: true,
+  ratingCount: true,
+  responseRate: true,
+  countryCode: true,
+} satisfies Prisma.ServiceProviderProfileSelect;
+
+/**
+ * «اطلب فني»: customers post jobs, matching providers answer with offers, the
+ * customer compares, reveals a contact and deals directly, then rates.
+ */
+@Injectable()
+export class ServiceJobsService {
+  private readonly logger = new Logger(ServiceJobsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly geo: GeoService,
+    private readonly providers: ProvidersService,
+    private readonly dispatcher: ServiceJobsDispatcher,
+    private readonly categories: ServiceCategoriesService,
+  ) {}
+
+  private async localeOf(userId: string): Promise<string> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
+    return u?.locale ?? 'ar';
+  }
+
+  // ── customer ──────────────────────────────────────────────────────────────
+
+  async createJob(userId: string, dto: CreateServiceJobDto, now = new Date()) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true, proType: true, proVerifiedAt: true } });
+    const locale = user?.locale ?? 'ar';
+    const cap = user?.proType && user?.proVerifiedAt ? jobsPerDayPro() : jobsPerDay();
+    const used = await this.prisma.serviceJob.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
+    if (used >= cap) {
+      throw new HttpException(
+        { statusCode: 429, code: 'SERVICE_JOB_CAP', message: t(locale, 'services.cap.jobs', { limit: cap }), limit: cap },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const bad = foreignMedia(dto.images, dto.voiceNoteUrl, mediaBases());
+    if (bad.length) throw new BadRequestException({ statusCode: 400, code: 'MEDIA_NOT_ALLOWED', message: t(locale, 'market.media.invalid'), urls: bad });
+    const country = await this.geo.enabledCountry(dto.countryCode);
+    await this.geo.assertRegion(country.code, dto.regionId);
+    const [categoryId] = await this.categories.assertUsable([dto.categoryId], country.code);
+    const settings = await readProviderSettings(this.prisma);
+
+    let job: { id: string; reference: string } | null = null;
+    for (let attempt = 0; attempt < 4 && !job; attempt++) {
+      try {
+        job = await this.prisma.serviceJob.create({
+          data: {
+            reference: newReference('SJ'),
+            userId,
+            categoryId,
+            title: dto.title,
+            description: dto.description ?? null,
+            elevator: (dto.elevator as unknown as Prisma.InputJsonValue) ?? undefined,
+            brand: dto.brand ?? null,
+            images: dto.images?.length ? dto.images : undefined,
+            voiceNoteUrl: dto.voiceNoteUrl ?? null,
+            countryCode: country.code,
+            regionId: dto.regionId ?? null,
+            city: dto.city ?? null,
+            preferredTime: dto.preferredTime ?? null,
+            preferredDate: dto.preferredDate ? new Date(dto.preferredDate) : null,
+            urgent: !!dto.urgent,
+            source: dto.source ?? 'APP',
+            expiresAt: new Date(now.getTime() + settings.jobTtlDays * DAY_MS),
+          },
+          select: { id: true, reference: true },
+        });
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+      }
+    }
+    if (!job) throw new ConflictException('Please try again');
+    // Remember the country as the default next time (like part requests).
+    await this.prisma.user.update({ where: { id: userId }, data: { countryCode: country.code } }).catch(() => undefined);
+    const providersNotified = await this.dispatcher
+      .enqueue({ id: job.id, userId, categoryId, countryCode: country.code, regionId: dto.regionId ?? null }, now)
+      .catch((err) => {
+        this.logger.error(`Job ${job!.reference} dispatch failed: ${(err as Error).message}`);
+        return 0;
+      });
+    return { ...(await this.getMyJob(userId, job.id, now)), providersNotified };
+  }
+
+  async listMyJobs(userId: string, q: JobListQueryDto) {
+    const page = q.page ?? 1;
+    const limit = q.limit ?? 20;
+    const where: Prisma.ServiceJobWhereInput = { userId };
+    const [items, total] = await Promise.all([
+      this.prisma.serviceJob.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          reference: true,
+          category: JOB_CATEGORY_SELECT,
+          title: true,
+          images: true,
+          status: true,
+          urgent: true,
+          expiresAt: true,
+          createdAt: true,
+          ...PLACE_SELECT,
+          _count: { select: { offers: { where: { status: 'ACTIVE', hiddenAt: null } } } },
+        },
+      }),
+      this.prisma.serviceJob.count({ where }),
+    ]);
+    return { items: items.map(({ _count, ...j }) => ({ ...j, offersCount: _count.offers })), total, page, limit };
+  }
+
+  async getMyJob(userId: string, id: string, now = new Date()) {
+    const [job, locale, settings] = await Promise.all([
+      this.prisma.serviceJob.findFirst({
+        where: { id, userId },
+        include: {
+          category: JOB_CATEGORY_SELECT,
+          region: PLACE_SELECT.region,
+          country: PLACE_SELECT.country,
+          offers: {
+            where: { status: { in: ['ACTIVE', 'EXPIRED'] }, hiddenAt: null },
+            orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+            include: {
+              provider: { select: OFFER_PROVIDER_SELECT },
+              reveals: { where: { userId }, select: { id: true, createdAt: true, review: { select: { rating: true, comment: true, excludedReason: true } } } },
+            },
+          },
+        },
+      }),
+      this.localeOf(userId),
+      readProviderSettings(this.prisma),
+    ]);
+    if (!job) throw new NotFoundException('Job not found');
+    const limits = marketLimits();
+    const placeholder = t(locale, 'market.contactHidden');
+    const { hiddenById: _h, offers, ...rest } = job;
+    return {
+      ...rest,
+      phase: settings.phase,
+      canClose: job.status === 'OPEN',
+      offers: offers.map(({ reveals, hiddenById: _x, quotaCounted: _q, ...o }) => {
+        const reveal = reveals[0] ?? null;
+        const base = {
+          ...o,
+          contacted: !!reveal,
+          contactedAt: reveal?.createdAt ?? null,
+          revealId: reveal?.id ?? null,
+          rateableAt: reveal ? rateableAt(reveal.createdAt, limits) : null,
+          myReview: reveal?.review ?? null,
+          // Phase 3 flag: the button shows; the payment flow is not built yet (POST …/book answers 501).
+          bookingAvailable: settings.phase === 'BOOKING' && o.status === 'ACTIVE' && o.visitFee != null && Number(o.visitFee) > 0,
+        };
+        return reveal ? { ...base, contactMasked: false } : maskOfferText(base, placeholder);
+      }),
+    };
+  }
+
+  async closeJob(userId: string, id: string, status: 'CLOSED' | 'CANCELLED', now = new Date()) {
+    const r = await this.prisma.serviceJob.updateMany({ where: { id, userId, status: 'OPEN' }, data: { status, closedAt: now } });
+    if (r.count !== 1) throw new NotFoundException('Open job not found');
+    return { id, status };
+  }
+
+  /** The provider's numbers for an offer on my job; the reveal allows a rating later. */
+  async revealOffer(userId: string, offerId: string) {
+    const offer = await this.prisma.serviceJobOffer.findUnique({
+      where: { id: offerId },
+      select: { id: true, jobId: true, providerId: true, hiddenAt: true, note: true, availability: true, visitFee: true, estimateMin: true, estimateMax: true, currency: true, job: { select: { userId: true } } },
+    });
+    if (!offer || offer.job.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
+    const contact = await this.providers.contactForOffer(userId, offer);
+    // The offer text unmasked, now that the customer chose this provider.
+    return { ...contact, note: offer.note, availability: offer.availability };
+  }
+
+  async rateOffer(userId: string, offerId: string, dto: RateProviderDto) {
+    const reveal = await this.prisma.serviceContactReveal.findUnique({ where: { userId_offerId: { userId, offerId } }, select: { id: true } });
+    if (!reveal) throw new ForbiddenException('You can rate a provider after contacting them');
+    return this.providers.rateReveal(userId, reveal.id, dto);
+  }
+
+  /**
+   * Phase 3 «احجز عبر مونترا». Settings, flag and data model (ServiceBooking)
+   * exist; the payment (wallet debit / receipt, escrow, payout minus
+   * commission, refunds) is not built yet.
+   * TODO(BOOKING): create a ServiceBooking (PENDING_PAYMENT) with
+   * bookingCommission(visitFee, settings.bookingCommissionPercent), take the
+   * payment through the wallet/receipt patterns (see provider-subscriptions),
+   * mark PAID, reveal the contact, settle to the provider after the visit.
+   */
+  async bookOffer(userId: string, offerId: string) {
+    const offer = await this.prisma.serviceJobOffer.findUnique({ where: { id: offerId }, select: { job: { select: { userId: true } }, hiddenAt: true } });
+    if (!offer || offer.job.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
+    const settings = await readProviderSettings(this.prisma);
+    if (settings.phase !== 'BOOKING') throw new ConflictException({ statusCode: 409, code: 'BOOKING_OFF', message: 'Booking through Montra is not available' });
+    throw new HttpException({ statusCode: 501, code: 'BOOKING_NOT_READY', message: 'Booking through Montra is coming soon' }, HttpStatus.NOT_IMPLEMENTED);
+  }
+
+  /** In-app notice + push (central mirror) to the customer, at most every OFFER_NOTICE_GAP_MS per job. */
+  async noticeCustomer(jobId: string, now = new Date(), force = false): Promise<boolean> {
+    const job = await this.prisma.serviceJob.findUnique({
+      where: { id: jobId },
+      select: { id: true, userId: true, title: true, reference: true, offersCount: true, offersNotified: true, lastCustomerNoticeAt: true, user: { select: { locale: true } } },
+    });
+    if (!job || job.offersCount <= job.offersNotified) return false;
+    if (!force && job.lastCustomerNoticeAt && now.getTime() - job.lastCustomerNoticeAt.getTime() < OFFER_NOTICE_GAP_MS) return false;
+    // Claim the notice (conditional: two ticks cannot both send it).
+    const claimed = await this.prisma.serviceJob.updateMany({
+      where: { id: job.id, offersNotified: job.offersNotified },
+      data: { offersNotified: job.offersCount, lastCustomerNoticeAt: now },
+    });
+    if (claimed.count !== 1) return false;
+    const fresh = job.offersCount - job.offersNotified;
+    const locale = job.user?.locale ?? 'ar';
+    let name = '';
+    if (fresh === 1) {
+      const last = await this.prisma.serviceJobOffer.findFirst({ where: { jobId }, orderBy: { createdAt: 'desc' }, select: { provider: { select: { displayName: true } } } });
+      name = last?.provider.displayName ?? '';
+    }
+    await this.notifications.create({
+      userId: job.userId,
+      type: 'SERVICE_REQUEST_UPDATED',
+      title: t(locale, 'services.newOffer.title'),
+      message: fresh === 1 && name ? t(locale, 'services.newOffer.body', { title: job.title, name }) : t(locale, 'services.newOffers.body', { title: job.title, count: fresh }),
+      link: `/technicians/jobs/${job.id}`,
+      metadata: { kind: 'SERVICE_OFFER', serviceJobId: job.id, reference: job.reference },
+    });
+    return true;
+  }
+
+  // ── provider ──────────────────────────────────────────────────────────────
+
+  async providerInbox(userId: string, q: ProviderInboxQueryDto, now = new Date()) {
+    const p = await this.providers.requireProvider(userId);
+    const page = q.page ?? 1;
+    const limit = q.limit ?? 20;
+    const open: Prisma.ServiceJobWhereInput = { status: 'OPEN', expiresAt: { gt: now } };
+    let job: Prisma.ServiceJobWhereInput;
+    let onlyUndeclined = true;
+    switch (q.tab) {
+      case 'new':
+        job = { ...open, offers: { none: { providerId: p.id } } };
+        break;
+      case 'offered':
+        job = { ...open, offers: { some: { providerId: p.id } } };
+        break;
+      case 'closed':
+        job = { OR: [{ status: { not: 'OPEN' } }, { expiresAt: { lte: now } }] };
+        onlyUndeclined = false;
+        break;
+      case 'history':
+        job = { offers: { some: { providerId: p.id } } };
+        onlyUndeclined = false;
+        break;
+      default:
+        job = open;
+    }
+    const where: Prisma.ServiceJobDispatchWhereInput = {
+      providerId: p.id,
+      ...(onlyUndeclined ? { declinedAt: null } : {}),
+      job: { ...job, hiddenAt: null },
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.serviceJobDispatch.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          seenAt: true,
+          declinedAt: true,
+          job: {
+            select: {
+              id: true,
+              reference: true,
+              category: JOB_CATEGORY_SELECT,
+              title: true,
+              images: true,
+              brand: true,
+              urgent: true,
+              status: true,
+              expiresAt: true,
+              createdAt: true,
+              offersCount: true,
+              ...PLACE_SELECT,
+              user: REQUESTER_SELECT,
+              offers: { where: { providerId: p.id }, select: { id: true, status: true, createdAt: true, visitFee: true, estimateMin: true, currency: true, hiddenAt: true, _count: { select: { reveals: true } } } },
+            },
+          },
+        },
+      }),
+      this.prisma.serviceJobDispatch.count({ where }),
+    ]);
+    const placeholder = t(p.locale, 'market.contactHidden');
+    return {
+      items: rows.map(({ job: { user, offers, title, ...j }, seenAt, declinedAt }) => {
+        const mine = offers[0];
+        return {
+          ...j,
+          title: maskText(title, placeholder),
+          status: j.status === 'OPEN' && j.expiresAt <= now ? 'EXPIRED' : j.status,
+          requester: requesterView(user),
+          seen: !!seenAt,
+          declined: !!declinedAt,
+          myOffer: mine ? { id: mine.id, status: mine.status, createdAt: mine.createdAt, visitFee: mine.visitFee, estimateMin: mine.estimateMin, currency: mine.currency, hidden: !!mine.hiddenAt, contacted: mine._count.reveals > 0 } : null,
+        };
+      }),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  /** One job sent to me (marks it seen). Customer text is masked; the customer stays anonymous. */
+  async providerGetJob(userId: string, id: string, now = new Date()) {
+    const p = await this.providers.requireProvider(userId);
+    const dispatch = await this.prisma.serviceJobDispatch.findUnique({ where: { jobId_providerId: { jobId: id, providerId: p.id } }, select: { id: true, seenAt: true } });
+    const job = await this.prisma.serviceJob.findFirst({
+      where: { id, hiddenAt: null },
+      select: {
+        id: true,
+        reference: true,
+        category: JOB_CATEGORY_SELECT,
+        title: true,
+        description: true,
+        elevator: true,
+        brand: true,
+        images: true,
+        voiceNoteUrl: true,
+        preferredTime: true,
+        preferredDate: true,
+        urgent: true,
+        status: true,
+        expiresAt: true,
+        createdAt: true,
+        offersCount: true,
+        ...PLACE_SELECT,
+        user: REQUESTER_SELECT,
+        offers: { where: { providerId: p.id }, select: { id: true, visitFee: true, estimateMin: true, estimateMax: true, currency: true, availability: true, availableFrom: true, note: true, status: true, hiddenAt: true, hiddenReason: true, createdAt: true, updatedAt: true, _count: { select: { reveals: true } } } },
+      },
+    });
+    if (!job || !dispatch) throw new NotFoundException('Job not found');
+    if (!dispatch.seenAt) await this.prisma.serviceJobDispatch.update({ where: { id: dispatch.id }, data: { seenAt: now } }).catch(() => undefined);
+    const settings = await readProviderSettings(this.prisma);
+    const tier = effectiveTier(p, now);
+    const used = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, quotaCounted: true, createdAt: { gte: monthStart(now) } } });
+    const gate = offerGate({ phase: settings.phase, tier, usedThisMonth: used, freeJobsPerMonth: settings.freeJobsPerMonth, now });
+    const placeholder = t(p.locale, 'market.contactHidden');
+    const { user, offers, ...j } = job;
+    const mine = offers[0];
+    return {
+      ...j,
+      title: maskText(j.title, placeholder),
+      description: maskText(j.description, placeholder),
+      status: j.status === 'OPEN' && j.expiresAt <= now ? 'EXPIRED' : j.status,
+      requester: requesterView(user),
+      myOffer: mine ? { ...mine, contacted: mine._count.reveals > 0 } : null,
+      // Edits are always free; only a new offer needs the quota.
+      canOffer: j.status === 'OPEN' && j.expiresAt > now && (!!mine || gate.allowed) && !isMuted(p, now) && !p.hiddenAt,
+      quota: gate.allowed ? { remaining: gate.remaining } : { remaining: 0, limit: gate.limit, resetsAt: gate.resetsAt },
+    };
+  }
+
+  async submitOffer(userId: string, jobId: string, dto: SubmitServiceOfferDto, now = new Date()) {
+    const p = await this.providers.requireProvider(userId, { forOffer: true }, now);
+    if (dto.visitFee == null && dto.estimateMin == null && !dto.note) throw new BadRequestException('Add a visit fee, an estimate or a note');
+    if (dto.estimateMin != null && dto.estimateMax != null && dto.estimateMax < dto.estimateMin) throw new BadRequestException('estimateMax is below estimateMin');
+    const dispatch = await this.prisma.serviceJobDispatch.findUnique({ where: { jobId_providerId: { jobId, providerId: p.id } }, select: { id: true, seenAt: true } });
+    const job = await this.prisma.serviceJob.findFirst({
+      where: { id: jobId, hiddenAt: null },
+      select: { id: true, status: true, expiresAt: true, userId: true, country: { select: { currency: true, currencyDecimals: true } } },
+    });
+    if (!job || !dispatch) throw new NotFoundException('Job not found');
+    if (job.status !== 'OPEN' || job.expiresAt <= now) throw new ConflictException({ statusCode: 409, code: 'JOB_CLOSED', message: 'This job no longer accepts offers' });
+    if (job.userId === userId) throw new ForbiddenException('This is your own job');
+    const d = job.country.currencyDecimals;
+    const data = {
+      visitFee: roundMoney(dto.visitFee, d),
+      estimateMin: roundMoney(dto.estimateMin, d),
+      estimateMax: roundMoney(dto.estimateMax, d),
+      currency: job.country.currency,
+      availability: dto.availability ?? null,
+      availableFrom: dto.availableFrom ? new Date(dto.availableFrom) : null,
+      note: dto.note ?? null,
+      status: 'ACTIVE' as const,
+    };
+    const existing = await this.prisma.serviceJobOffer.findUnique({ where: { jobId_providerId: { jobId, providerId: p.id } }, select: { id: true } });
+    let offerId: string;
+    if (existing) {
+      await this.prisma.serviceJobOffer.update({ where: { id: existing.id }, data });
+      offerId = existing.id;
+    } else {
+      const today = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
+      if (today >= offersPerDay()) {
+        throw new HttpException({ statusCode: 429, code: 'SERVICE_OFFER_CAP', message: 'Too many new offers today', limit: offersPerDay() }, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      const settings = await readProviderSettings(this.prisma, true);
+      const used = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, quotaCounted: true, createdAt: { gte: monthStart(now) } } });
+      const gate = offerGate({ phase: settings.phase, tier: effectiveTier(p, now), usedThisMonth: used, freeJobsPerMonth: settings.freeJobsPerMonth, now });
+      if (!gate.allowed) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'PROVIDER_QUOTA_EXCEEDED',
+          message: t(p.locale, 'services.quota.exceeded', { limit: gate.limit }),
+          limit: gate.limit,
+          resetsAt: gate.resetsAt,
+        });
+      }
+      try {
+        const created = await this.prisma.$transaction(async (tx) => {
+          const o = await tx.serviceJobOffer.create({ data: { ...data, jobId, providerId: p.id, quotaCounted: gate.countsAgainstQuota }, select: { id: true } });
+          await tx.serviceJob.update({ where: { id: jobId }, data: { offersCount: { increment: 1 } } });
+          return o;
+        });
+        offerId = created.id;
+      } catch (err) {
+        if (isUniqueViolation(err)) throw new ConflictException('Offer already sent; reload');
+        throw err;
+      }
+      await this.noticeCustomer(jobId, now).catch((err) => this.logger.warn(`Customer notice failed: ${(err as Error).message}`));
+      this.providers.refreshStats(p.id, now).catch(() => undefined);
+    }
+    if (!dispatch.seenAt) await this.prisma.serviceJobDispatch.update({ where: { id: dispatch.id }, data: { seenAt: now } }).catch(() => undefined);
+    return this.prisma.serviceJobOffer.findUniqueOrThrow({
+      where: { id: offerId },
+      select: { id: true, visitFee: true, estimateMin: true, estimateMax: true, currency: true, availability: true, availableFrom: true, note: true, status: true, quotaCounted: true, createdAt: true, updatedAt: true },
+    });
+  }
+
+  async withdrawOffer(userId: string, jobId: string) {
+    const p = await this.providers.requireProvider(userId);
+    const r = await this.prisma.serviceJobOffer.updateMany({ where: { jobId, providerId: p.id, status: 'ACTIVE' }, data: { status: 'WITHDRAWN' } });
+    if (r.count !== 1) throw new NotFoundException('Active offer not found');
+    return { withdrawn: true };
+  }
+
+  async declineJob(userId: string, jobId: string, now = new Date()) {
+    const p = await this.providers.requireProvider(userId);
+    const r = await this.prisma.serviceJobDispatch.updateMany({ where: { jobId, providerId: p.id }, data: { declinedAt: now, seenAt: now } });
+    if (r.count !== 1) throw new NotFoundException('Job not found');
+    return { declined: true };
+  }
+
+  async providerStats(userId: string, now = new Date()) {
+    const p = await this.providers.requireProvider(userId);
+    const since = new Date(now.getTime() - 30 * DAY_MS);
+    const [received, offered, contacted, declined, stats] = await Promise.all([
+      this.prisma.serviceJobDispatch.count({ where: { providerId: p.id, createdAt: { gte: since } } }),
+      this.prisma.serviceJobOffer.count({ where: { providerId: p.id, createdAt: { gte: since } } }),
+      this.prisma.serviceContactReveal.count({ where: { providerId: p.id, createdAt: { gte: since } } }),
+      this.prisma.serviceJobDispatch.count({ where: { providerId: p.id, declinedAt: { gte: since } } }),
+      this.prisma.serviceProviderProfile.findUniqueOrThrow({ where: { id: p.id }, select: { rating: true, ratingCount: true, responseRate: true, responseMinutes: true } }),
+    ]);
+    return {
+      jobsReceived: received,
+      offersSent: offered,
+      contacted,
+      declined,
+      responseRate: received ? Math.round((Math.min(offered, received) / received) * 100) : null,
+      contactRate: offered ? Math.round((Math.min(contacted, offered) / offered) * 100) : null,
+      ...stats,
+    };
+  }
+}

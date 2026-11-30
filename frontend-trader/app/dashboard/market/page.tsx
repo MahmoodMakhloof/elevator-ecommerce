@@ -144,7 +144,11 @@ function MarketInbox() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {flag(r.countryCode)} {placeLabel(r, locale)} · <DateText value={r.createdAt} relative />
-                    {r.quantity > 1 && <> · {interpolate(m.quantity, { count: r.quantity })}</>}
+                    {(r.lineCount ?? 1) > 1 ? (
+                      <> · {interpolate(m.linesTitle, { count: r.lineCount ?? 1 })}</>
+                    ) : (
+                      r.quantity > 1 && <> · {interpolate(m.quantity, { count: r.quantity })}</>
+                    )}
                   </p>
                   <RequesterBadge requester={r.requester} />
                   <p className="text-sm">

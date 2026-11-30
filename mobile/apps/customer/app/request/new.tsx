@@ -40,6 +40,7 @@ import { setLastCountry } from '../../src/features/market/storage';
 import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/features/market/submitRequest';
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
+import { LinesEditor } from '../../src/features/market/LinesEditor';
 
 type Mode = 'camera' | 'gallery' | 'voice';
 
@@ -232,6 +233,7 @@ export default function RequestNewScreen() {
       <CategoryPicker value={draft.categoryId} onChange={(categoryId) => update({ categoryId })} />
       <QuantityStepper value={draft.quantity} onChange={(quantity) => update({ quantity })} />
       <SpecsFields draft={draft} update={update} />
+      <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />
 
       <View style={[styles.section, styles.place, { borderTopColor: theme.colors.border }]}>
         <Text variant="subheading">{t('market.new.placeLabel')}</Text>

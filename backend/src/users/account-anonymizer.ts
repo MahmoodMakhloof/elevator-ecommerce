@@ -84,9 +84,16 @@ export async function anonymizeUserAccount(tx: Tx, userId: string, now = new Dat
   counts.partRequestsScrubbed = (
     await tx.partRequest.updateMany({
       where: { userId },
-      data: { images: Prisma.DbNull, voiceNoteUrl: null, description: null },
+      data: { images: Prisma.DbNull, voiceNoteUrl: null, description: null, attachments: Prisma.DbNull },
     })
   ).count;
+  // Used market (used-market/): listings leave the market and lose their free text and private
+  // documents; open wanted ads close; saved listings go.
+  counts.usedListingsRemoved = (
+    await tx.usedListing.updateMany({ where: { sellerUserId: userId }, data: { removedAt: now, description: null, documents: Prisma.DbNull } })
+  ).count;
+  counts.usedWantedClosed = (await tx.usedWantedAd.updateMany({ where: { buyerUserId: userId, status: 'OPEN' }, data: { status: 'CLOSED', closedAt: now } })).count;
+  counts.usedFavorites = (await tx.usedFavorite.deleteMany({ where: { userId } })).count;
 
   if (before.loginPhone) {
     counts.phoneOtps = (await tx.phoneOtp.deleteMany({ where: { phone: before.loginPhone } })).count;

@@ -15,6 +15,10 @@ export interface User {
   /** Verified technician/company (set by an admin). */
   proType?: "TECHNICIAN" | "COMPANY" | null;
   proCompanyName?: string | null;
+  /** PROVIDERS: set when an admin approved the pro verification (GET /auth/me). */
+  proVerifiedAt?: string | null;
+  /** PROVIDERS: the user's ServiceProviderProfile id (provider dashboard /provider). */
+  serviceProviderId?: string | null;
   role: UserRole;
   createdAt?: string;
   updatedAt?: string;

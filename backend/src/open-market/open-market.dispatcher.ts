@@ -7,14 +7,16 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PushService } from './push.service';
 import { t, localizedName } from '../i18n/i18n';
 import { notMutedTrader } from './open-market-admin.filters';
-import { maskText } from './contact-mask';
 import { marketLimits } from './market-policy';
+import { traderHeadline } from './market-text';
 
 /** What the dispatcher needs of a request to pick its traders. */
 export interface DispatchTarget {
   id: string;
   userId: string;
   categoryId: string | null;
+  /** Request category ∪ line categories (multi-line requests). Read from the database when omitted. */
+  categoryIds?: string[];
   countryCode: string;
 }
 
@@ -63,14 +65,21 @@ export class OpenMarketDispatcher {
    * (verified first, then best rated) instead of everyone.
    */
   async matchTraders(request: DispatchTarget, now = new Date()): Promise<string[]> {
+    // Multi-line requests match on the union of their categories.
+    let wanted = request.categoryIds;
+    if (!wanted) {
+      const rows = await this.prisma.partRequestCategory.findMany({ where: { requestId: request.id }, select: { categoryId: true } });
+      wanted = rows.map((r) => r.categoryId);
+    }
+    const own = [...new Set([...(request.categoryId ? [request.categoryId] : []), ...wanted])];
     let categoryIds: string[] | null = null;
-    if (request.categoryId) {
-      const cat = await this.prisma.category.findUnique({
-        where: { id: request.categoryId },
+    if (own.length) {
+      const cats = await this.prisma.category.findMany({
+        where: { id: { in: own } },
         select: { id: true, parentId: true },
       });
       // A trader interested in the parent category gets its sub-categories too.
-      categoryIds = [request.categoryId, ...(cat?.parentId ? [cat.parentId] : [])];
+      categoryIds = [...new Set([...own, ...cats.map((c) => c.parentId).filter((p): p is string => !!p)])];
     }
     const traders = await this.prisma.traderProfile.findMany({
       where: {
@@ -173,7 +182,7 @@ export class OpenMarketDispatcher {
             hiddenAt: null,
             userId: { not: tr.userId },
             countryCode: { in: countries },
-            categoryId: { in: ids },
+            OR: [{ categoryId: { in: ids } }, { categories: { some: { categoryId: { in: ids } } } }],
             dispatches: { none: { traderId: tr.id } },
           },
           orderBy: { createdAt: 'desc' },
@@ -221,6 +230,7 @@ export class OpenMarketDispatcher {
             id: true,
             reference: true,
             title: true,
+            lineCount: true,
             createdAt: true,
             city: true,
             region: { select: { nameAr: true, nameEn: true } },
@@ -254,7 +264,7 @@ export class OpenMarketDispatcher {
       const texts = (locale: string) => ({
         title: t(locale, 'market.newRequest.title'),
         body: t(locale, 'market.newRequest.body', {
-          title: maskText(req.title, t(locale, 'market.contactHidden')) ?? '',
+          title: traderHeadline(req.title, req.lineCount, locale),
           place: placeOf(req, locale),
         }),
       });
@@ -276,7 +286,7 @@ export class OpenMarketDispatcher {
         title: t(locale, 'market.backfill.title'),
         body: t(locale, 'market.backfill.body', {
           count: list.length,
-          title: maskText(newest.request.title, t(locale, 'market.contactHidden')) ?? '',
+          title: traderHeadline(newest.request.title, newest.request.lineCount, locale),
         }),
       });
       await this.inApp([{ traderId: newest.traderId, locale: newest.trader.user?.locale ?? 'ar' }], (locale) => ({

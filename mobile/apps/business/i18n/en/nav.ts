@@ -17,8 +17,8 @@ export const nav = {
     goHome: 'Back to home',
   },
   unsupported: {
-    title: 'This app is for traders and factories',
-    message: 'Yours is a customer account. To request parts and follow offers, use the Montra app.',
+    title: 'This app is for traders, factories and verified technicians',
+    message: 'Yours is a customer account. To request parts and follow offers, use the Montra app. If you are a technician or an installation/maintenance company, verify your account in the Montra app; once approved, sign in here to use Services mode.',
     openCustomerApp: 'Open the Montra app',
     useAnotherAccount: 'Use another account',
   },

@@ -13,6 +13,8 @@ import { Stars } from "@/components/trust/Stars";
 import { RateTrader } from "@/components/market/RateTrader";
 import { ReportButton } from "@/components/market/ReportButton";
 import { ContactHint } from "@/components/market/ContactHint";
+import { CompareOffersTable, OfferLinesTable, RequestLinesTable, useCoverageLabel } from "@/components/market/QuoteLines";
+import { MarketFileList } from "@/components/market/MarketFiles";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, flag, useMarket } from "@/components/market/shared";
@@ -44,6 +46,8 @@ export function RequestDetailClient() {
   const [revealing, setRevealing] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const coverageLabel = useCoverageLabel();
 
   const load = useCallback(async () => {
     try {
@@ -81,6 +85,8 @@ export function RequestDetailClient() {
         ...(data.note !== undefined ? { note: data.note } : {}),
         ...(data.origin !== undefined ? { origin: data.origin } : {}),
         ...(data.options ? { options: data.options } : {}),
+        ...(data.lineItems !== undefined ? { lineItems: data.lineItems } : {}),
+        ...(data.attachment !== undefined ? { attachment: data.attachment } : {}),
       };
       setReq((r) => (r ? { ...r, offers: r.offers.map((o) => (o.id === offer.id ? { ...o, ...unmasked, contactedAt: o.contactedAt ?? new Date().toISOString() } : o)) } : r));
     } catch (err) {
@@ -158,6 +164,8 @@ export function RequestDetailClient() {
   const dec = req.country.currencyDecimals;
   const active = req.offers.filter((o) => o.status === "ACTIVE");
   const best = active[0]?.id;
+  const lines = req.lines ?? [];
+  const multi = lines.length > 1;
 
   // Public-safe teaser link (/market/r/:id shows reference, category, country, offer count only).
   const shareRequest = async () => {
@@ -214,6 +222,8 @@ export function RequestDetailClient() {
             {req.specs?.agentOnly && <Badge variant="outline">{L("وكيل فقط", "Agent only")}</Badge>}
             {req.specs?.withInstallation && <Badge variant="outline">{L("مع التركيب", "With installation")}</Badge>}
           </div>
+          {multi && <RequestLinesTable lines={lines} />}
+          {!!req.attachments?.length && <MarketFileList files={req.attachments} />}
         </div>
       </Card>
 
@@ -229,6 +239,15 @@ export function RequestDetailClient() {
             </span>
           )}
         </div>
+
+        {multi && active.length > 1 && (
+          <div className="space-y-2">
+            <Button variant="outline" size="sm" onClick={() => setComparing((v) => !v)} aria-expanded={comparing}>
+              {comparing ? L("إخفاء المقارنة", "Hide comparison") : L("قارن العروض بندًا بندًا", "Compare offers line by line")}
+            </Button>
+            {comparing && <CompareOffersTable offers={active} lines={lines} decimals={dec} />}
+          </div>
+        )}
 
         {req.offers.length === 0 && req.status === "OPEN" && (
           <Card className="p-6 text-center text-sm text-muted-foreground">
@@ -265,7 +284,8 @@ export function RequestDetailClient() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {o.id === best && <Badge variant="success">{L("أقل سعر", "Best price")}</Badge>}
+                  {o.id === best && <Badge variant="success">{multi ? L("أقل إجمالي", "Lowest total") : L("أقل سعر", "Best price")}</Badge>}
+                  {coverageLabel(o) && <Badge variant={o.coverage?.full ? "success" : "warning"}>{coverageLabel(o)}</Badge>}
                   {o.priceUpdatedAt && (
                     <Badge variant="warning" title={new Date(o.priceUpdatedAt).toLocaleString()}>
                       {L("السعر محدَّث", "Price updated")}
@@ -280,14 +300,18 @@ export function RequestDetailClient() {
                 {expired && <Badge variant="outline">{L("انتهت صلاحيته", "Expired")}</Badge>}
               </div>
 
-              <ul className="divide-y rounded-md border">
-                {o.options.map((opt, i) => (
-                  <li key={i} className="flex items-center justify-between px-3 py-2 text-sm">
-                    <span>{opt.label || L("السعر", "Price")}</span>
-                    <span className="font-bold">{money(opt.price, o.currency, dec)}</span>
-                  </li>
-                ))}
-              </ul>
+              {o.lineItems && lines.length ? (
+                <OfferLinesTable offer={o} lines={lines} decimals={dec} />
+              ) : (
+                <ul className="divide-y rounded-md border">
+                  {o.options.map((opt, i) => (
+                    <li key={i} className="flex items-center justify-between px-3 py-2 text-sm">
+                      <span>{opt.label || L("السعر", "Price")}</span>
+                      <span className="font-bold">{money(opt.price, o.currency, dec)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 {o.isAgent !== null && (
@@ -312,6 +336,7 @@ export function RequestDetailClient() {
                 </span>
               </div>
               {o.note && <p className="whitespace-pre-line rounded-md bg-muted/50 p-2 text-sm">{o.note}</p>}
+              {o.attachment && <MarketFileList files={[o.attachment]} />}
               {o.contactMasked && (
                 <p className="text-xs text-muted-foreground">
                   {L("أخفينا بيانات التواصل المكتوبة في العرض. اضغط «تواصل مع التاجر» لتظهر.", "Contact details typed in the offer are hidden. Tap “Contact the trader” to see them.")}

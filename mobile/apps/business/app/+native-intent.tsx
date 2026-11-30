@@ -19,6 +19,8 @@
  *   /dashboard/notifications        → /account/notifications
  *   /dashboard/support              → /account/support
  *   /dashboard                      → /
+ *   /provider/jobs/<id>             → /provider/job/<id>   (PROVIDERS «خدمات»)
+ *   /provider                       → /(provider)/jobs
  *
  * Other portal URLs open the home screen; montra-business:// links pass
  * through unchanged (they already use app routes). A route of the other mode (e.g. a factory opening a trader
@@ -34,6 +36,9 @@ export function appPathForTraderPath(webPath: string): string | null {
   const p = webPath.split('/').filter(Boolean);
   const id = (i: number) => (p.length === i + 1 && SEGMENT.test(p[i]) ? p[i] : null);
   if (p[0] === 'market' && id(1)) return `/trader/request/${p[1]}`;
+  // PROVIDERS: provider-dashboard links (/provider/jobs/<id>, as in notifications and WhatsApp buttons).
+  if (p[0] === 'provider' && p[1] === 'jobs' && id(2)) return `/provider/job/${p[2]}`;
+  if (p[0] === 'provider' && p.length === 1) return '/(provider)/jobs';
   if (p[0] !== 'dashboard') return null;
   if (p.length === 1) return '/';
   switch (p[1]) {

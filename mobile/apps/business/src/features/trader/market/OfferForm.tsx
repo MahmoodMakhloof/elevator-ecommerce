@@ -16,6 +16,7 @@ import {
 import { Section } from '../shared/Section';
 import { looksLikeContact } from './contactHint';
 import { sanitizeDecimalInput, sanitizeWholeInput } from '../shared/format';
+import { LinePricesForm } from './LinePricesForm';
 import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, newRow, type AgentChoice, type OfferErrors, type OfferFormState } from './offerForm';
 
 export interface OfferFormProps {
@@ -52,6 +53,10 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
 
   return (
     <Section title={request.myOffer?.status === 'ACTIVE' ? t('trader.offer.editOfferTitle') : t('trader.offer.yourOfferTitle')} icon="pricetag-outline">
+      {state.lineMode ? <LinePricesForm request={request} state={state} onChange={onChange} errors={errors} /> : null}
+
+      {state.lineMode ? null : (
+      <>
       <View style={{ gap: 4 }}>
         <Text variant="label">{t('trader.offer.prices')}</Text>
         <Text variant="caption">{t('trader.offer.pricesHint')}</Text>
@@ -102,6 +107,8 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
         <Button label={t('trader.offer.addOption')} icon="add" variant="outline" size="sm" onPress={() => set({ rows: [...state.rows, newRow()] })} style={{ alignSelf: 'flex-start' }} />
       ) : (
         <Text variant="caption">{t('trader.offer.maxOptions', { max: MAX_OFFER_OPTIONS })}</Text>
+      )}
+      </>
       )}
 
       <View style={{ gap: 6 }}>

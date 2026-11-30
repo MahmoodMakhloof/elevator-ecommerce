@@ -14,6 +14,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PushService } from './push.service';
 import { GeoService } from '../geo/geo.service';
 import { formatMoney, localizedName, t } from '../i18n/i18n';
+import type { MessageKey } from '../i18n/messages/ar';
 import { waLink } from '../common/phone/international-phone';
 import {
   AdminPartRequestQueryDto,
@@ -49,6 +50,27 @@ import { maskContacts, maskText } from './contact-mask';
 import { foreignMedia, isOwnMediaUrl, mediaBases } from './media-url';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
 import { VISIBLE_OFFER, assertCanOffer, assertRequestVisibleToTrader } from './open-market-admin.filters';
+import {
+  RequestLine,
+  autoTitle,
+  cleanLines,
+  cleanOfferLines,
+  coverage,
+  keepKnownCategories,
+  lineImages,
+  linesSumOf,
+  maskLine,
+  maskOfferLines,
+  offerTotal,
+  pricingMode,
+  requestLines,
+  sameLinePrices,
+  storedOfferLines,
+  unionCategoryIds,
+} from './market-lines';
+import { MarketFileRef } from './market-files';
+import { MarketFilesService } from './market-files.service';
+import { requestHeadline } from './market-text';
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
@@ -113,16 +135,70 @@ export function placeLabel(p: Place, locale: string): string {
 
 type Options = Array<{ label: string; price: number }>;
 
+/** Stored file references, tolerant of odd JSON. */
+export function fileRefs(v: unknown): MarketFileRef[] {
+  return (Array.isArray(v) ? v : v ? [v] : []).filter(
+    (f): f is MarketFileRef => !!f && typeof (f as MarketFileRef).url === 'string' && typeof (f as MarketFileRef).name === 'string',
+  );
+}
+
+/** File names typed by the other side, masked like text (the file content itself cannot be). */
+export function maskFiles(v: unknown, placeholder: string): MarketFileRef[] {
+  return fileRefs(v).map((f) => ({ ...f, name: maskText(f.name, placeholder) ?? '' }));
+}
+
 /** Offer text the customer sees before "contact": phones/links/e-mails masked. */
-function maskOffer<T extends { note: string | null; origin: string | null; options: unknown }>(o: T, placeholder: string) {
+export function maskOffer<T extends { note: string | null; origin: string | null; options: unknown; lineItems?: unknown; attachment?: unknown }>(
+  o: T,
+  placeholder: string,
+) {
   const note = o.note ? maskContacts(o.note, placeholder) : null;
   const origin = o.origin ? maskContacts(o.origin, placeholder) : null;
   const options = Array.isArray(o.options)
     ? (o.options as Options).map((op) => ({ ...op, label: maskText(op.label, placeholder) ?? '' }))
     : o.options;
-  const masked = !!note?.masked || !!origin?.masked || JSON.stringify(options) !== JSON.stringify(o.options);
-  return { ...o, note: note?.text ?? null, origin: origin?.text ?? null, options, contactMasked: masked };
+  const lines = maskOfferLines(o.lineItems, placeholder);
+  const files = fileRefs(o.attachment);
+  const maskedFiles = maskFiles(o.attachment, placeholder);
+  const masked =
+    !!note?.masked ||
+    !!origin?.masked ||
+    lines.masked ||
+    JSON.stringify(options) !== JSON.stringify(o.options) ||
+    JSON.stringify(files) !== JSON.stringify(maskedFiles);
+  return {
+    ...o,
+    note: note?.text ?? null,
+    origin: origin?.text ?? null,
+    options,
+    lineItems: lines.items,
+    attachment: maskedFiles[0] ?? null,
+    contactMasked: masked,
+  };
 }
+
+/** Total, lines sum, discount and "covers N/M lines" of an offer, for both sides. */
+export function offerFigures(o: { minPrice: unknown; lineItems?: unknown }, lineCount: number) {
+  const total = Number(o.minPrice);
+  const linesSum = linesSumOf(o.lineItems);
+  return {
+    total,
+    linesSum,
+    discount: linesSum != null && linesSum > total ? Math.round((linesSum - total) * 1000) / 1000 : 0,
+    coverage: coverage(o.lineItems, lineCount),
+  };
+}
+
+const LINE_ERROR_KEYS: Record<string, MessageKey> = {
+  NO_PRICES: 'market.offer.noPrices',
+  UNKNOWN_LINE: 'market.offer.unknownLine',
+  DUPLICATE_LINE: 'market.offer.duplicateLine',
+  BAD_PRICE: 'market.offer.badPrice',
+  BAD_TOTAL: 'market.offer.badTotal',
+  TOTAL_ABOVE_SUM: 'market.offer.totalAboveSum',
+  LINES_REQUIRED: 'market.offer.linesRequired',
+  ONE_PRICING_MODE: 'market.offer.onePricingMode',
+};
 
 /** Masks contact details in every string value of a free-form JSON (request specs). */
 function maskJsonStrings(value: unknown, placeholder: string, depth = 0): any {
@@ -147,6 +223,7 @@ export class OpenMarketService {
     private readonly push: PushService,
     private readonly geo: GeoService,
     private readonly dispatcher: OpenMarketDispatcher,
+    private readonly files: MarketFilesService,
   ) {}
 
   private async localeOf(userId: string): Promise<string> {
@@ -154,14 +231,20 @@ export class OpenMarketService {
     return u?.locale ?? 'ar';
   }
 
+  private async traderUserId(traderId: string): Promise<string | null> {
+    const tr = await this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { userId: true } });
+    return tr?.userId ?? null;
+  }
+
   private async traderLocale(traderId: string): Promise<string> {
     const tr = await this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { user: { select: { locale: true } } } });
     return tr?.user?.locale ?? 'ar';
   }
 
-  /** 400 unless every photo/voice note is one of our own uploads. */
-  private assertOwnMedia(images: string[] | undefined, voiceNoteUrl: string | undefined | null, locale: string) {
-    const bad = foreignMedia(images, voiceNoteUrl, mediaBases());
+  /** 400 unless every photo (general and per line) and voice note is one of our own uploads. */
+  private assertOwnMedia(images: string[] | undefined, voiceNoteUrl: string | undefined | null, locale: string, lines?: RequestLine[] | null) {
+    const all = [...(images ?? []), ...(lines ? lineImages(lines) : [])];
+    const bad = foreignMedia(all, voiceNoteUrl, mediaBases());
     if (bad.length) {
       throw new BadRequestException({ statusCode: 400, code: 'MEDIA_NOT_ALLOWED', message: t(locale, 'market.media.invalid'), urls: bad });
     }
@@ -186,17 +269,25 @@ export class OpenMarketService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale);
+    const lines = dto.lines?.length ? cleanLines(dto.lines) : null;
+    if (dto.lines?.length && !lines?.length) throw new BadRequestException('Each line needs a name');
+    const title = (dto.title?.trim() || (lines ? autoTitle(lines) : '')).slice(0, 200);
+    if (!title) throw new BadRequestException('Add a title or at least one line');
+    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale, lines);
+    const attachments = await this.files.resolveOwn(userId, dto.attachments, locale);
 
     const country = await this.geo.enabledCountry(dto.countryCode);
     await this.geo.assertRegion(country.code, dto.regionId);
-    if (dto.categoryId) {
-      const cat = await this.prisma.category.findFirst({ where: { id: dto.categoryId, isActive: true }, select: { id: true } });
-      if (!cat) throw new BadRequestException('Unknown category');
+    // Matching uses the request category plus every line category.
+    const categoryIds = unionCategoryIds(dto.categoryId, lines ?? []);
+    if (categoryIds.length) {
+      const found = await this.prisma.category.count({ where: { id: { in: categoryIds }, isActive: true } });
+      if (found !== categoryIds.length) throw new BadRequestException('Unknown category');
     }
-    if (!dto.images?.length && !dto.description && !dto.voiceNoteUrl && dto.title.length < 5) {
+    if (!lines && !dto.images?.length && !dto.description && !dto.voiceNoteUrl && !attachments.length && title.length < 5) {
       throw new BadRequestException('Add a photo, a voice note or a short description so traders know what you need');
     }
+    const single = lines?.length === 1 ? lines[0] : null;
 
     let request: { id: string; reference: string; title: string; categoryId: string | null } & Record<string, unknown> | null = null;
     for (let attempt = 0; attempt < 5 && !request; attempt++) {
@@ -205,14 +296,18 @@ export class OpenMarketService {
           data: {
             reference: newRequestReference(),
             userId,
-            categoryId: dto.categoryId ?? null,
-            title: dto.title,
+            categoryId: dto.categoryId ?? categoryIds[0] ?? null,
+            title,
             description: dto.description ?? null,
             images: dto.images?.length ? dto.images : undefined,
             voiceNoteUrl: dto.voiceNoteUrl ?? null,
-            brand: dto.brand ?? null,
+            brand: dto.brand ?? single?.brand ?? null,
             specs: dto.specs ? (dto.specs as unknown as Prisma.InputJsonValue) : undefined,
-            quantity: dto.quantity ?? 1,
+            quantity: single?.quantity ?? dto.quantity ?? 1,
+            lines: lines ? (lines as unknown as Prisma.InputJsonValue) : undefined,
+            lineCount: lines?.length ?? 1,
+            attachments: attachments.length ? (attachments as unknown as Prisma.InputJsonValue) : undefined,
+            categories: categoryIds.length > 1 ? { createMany: { data: categoryIds.map((categoryId) => ({ categoryId })) } } : undefined,
             countryCode: country.code,
             regionId: dto.regionId ?? null,
             city: dto.city ?? null,
@@ -220,7 +315,7 @@ export class OpenMarketService {
             expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
             repostOfId: opts.repostOfId ?? null,
           },
-          select: { id: true, reference: true, title: true, categoryId: true, ...REQUEST_PLACE },
+          select: { id: true, reference: true, title: true, categoryId: true, lineCount: true, ...REQUEST_PLACE },
         });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
@@ -235,7 +330,7 @@ export class OpenMarketService {
 
     // Picks the traders and queues their rows; notices go out from the dispatcher.
     const traders = await this.dispatcher.enqueue(
-      { id: request.id, userId, categoryId: request.categoryId, countryCode: country.code },
+      { id: request.id, userId, categoryId: request.categoryId, categoryIds, countryCode: country.code },
       now,
     );
     return { ...request, tradersNotified: traders };
@@ -244,8 +339,27 @@ export class OpenMarketService {
   /** Edits the details of an open request that has not received any offer yet. */
   async updateRequest(userId: string, id: string, dto: UpdatePartRequestDto, now = new Date()) {
     const locale = await this.localeOf(userId);
-    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale);
+    let lines: RequestLine[] | null = null;
+    if (dto.lines !== undefined) {
+      const current = await this.prisma.partRequest.findFirst({
+        where: { id, userId },
+        select: { categoryId: true, categories: { select: { categoryId: true } } },
+      });
+      if (!current) throw new NotFoundException('Request not found');
+      lines = cleanLines(dto.lines);
+      if (!lines.length) throw new BadRequestException('Each line needs a name');
+      // Matching stays as posted: line categories outside the current set are dropped.
+      lines = keepKnownCategories(lines, [current.categoryId, ...current.categories.map((c) => c.categoryId)].filter((c): c is string => !!c));
+    }
+    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale, lines);
+    const attachments = dto.attachments !== undefined ? await this.files.resolveOwn(userId, dto.attachments, locale) : undefined;
     const data: Prisma.PartRequestUpdateManyMutationInput = { editedAt: now };
+    if (lines) {
+      data.lines = lines as unknown as Prisma.InputJsonValue;
+      data.lineCount = lines.length;
+      if (lines.length === 1) data.quantity = lines[0].quantity;
+    }
+    if (attachments !== undefined) data.attachments = attachments.length ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.description !== undefined) data.description = dto.description || null;
     if (dto.images !== undefined) data.images = dto.images.length ? dto.images : Prisma.DbNull;
@@ -311,6 +425,9 @@ export class OpenMarketService {
         regionId: true,
         city: true,
         source: true,
+        lines: true,
+        attachments: true,
+        categories: { select: { categoryId: true } },
       },
     });
     if (!r) throw new NotFoundException('Request not found');
@@ -324,8 +441,31 @@ export class OpenMarketService {
       const cat = await this.prisma.category.findFirst({ where: { id: r.categoryId, isActive: true }, select: { id: true } });
       categoryId = cat?.id;
     }
+    // Lines (new-style requests only): own photos only, inactive categories dropped.
+    let lines: CreatePartRequestDto['lines'];
+    if (Array.isArray(r.lines) && r.lines.length) {
+      const stored = requestLines({ ...r, lines: r.lines });
+      const lineCats = [...new Set(stored.map((l) => l.categoryId).filter((c): c is string => !!c))];
+      const active = new Set(
+        lineCats.length
+          ? (await this.prisma.category.findMany({ where: { id: { in: lineCats }, isActive: true }, select: { id: true } })).map((c) => c.id)
+          : [],
+      );
+      lines = stored.map(({ no: _no, categoryId: cat, images: imgs, unit, brand, partNumber, notes, ...l }) => ({
+        ...l,
+        unit: unit ?? undefined,
+        brand: brand ?? undefined,
+        partNumber: partNumber ?? undefined,
+        notes: notes ?? undefined,
+        images: imgs.filter((u) => isOwnMediaUrl(u, 'image', bases)),
+        categoryId: cat && active.has(cat) ? cat : undefined,
+      }));
+    }
     const dto: CreatePartRequestDto = {
       title: r.title,
+      lines,
+      // Same owner: their own files can be attached again.
+      attachments: fileRefs(r.attachments).map((f) => f.url),
       description: r.description ?? undefined,
       images: images.length ? images : undefined,
       voiceNoteUrl: voice,
@@ -355,6 +495,7 @@ export class OpenMarketService {
           id: true,
           reference: true,
           title: true,
+          lineCount: true,
           images: true,
           status: true,
           // Counted live so offers hidden by moderation are left out
@@ -409,10 +550,12 @@ export class OpenMarketService {
     const limits = marketLimits();
     const placeholder = t(locale, 'market.contactHidden');
     // hiddenById is an admin's user id: never sent to the customer.
-    const { _count, offers, hiddenById: _hiddenBy, ...rest } = request;
+    const { _count, offers, hiddenById: _hiddenBy, lines: storedLines, attachments, ...rest } = request;
     const ended = (request.closedAt ?? request.expiresAt).getTime();
     return {
       ...rest,
+      lines: requestLines({ ...request, lines: storedLines }),
+      attachments: fileRefs(attachments),
       canEdit: request.status === 'OPEN' && request.expiresAt > now && _count.offers === 0,
       canExtend:
         !request.extendedAt &&
@@ -427,9 +570,12 @@ export class OpenMarketService {
           rateableAt: contactedAt ? rateableAt(contactedAt, limits) : null,
           previousMinPrice: o.priceUpdatedAt ? previousMinPrice(priceHistory) : null,
           myReview: reviews[0] ?? null,
+          ...offerFigures(o, request.lineCount),
         };
         // Phones typed in the note show only once the customer chose to contact.
-        return contactedAt ? { ...base, contactMasked: false } : maskOffer(base, placeholder);
+        return contactedAt
+          ? { ...base, lineItems: storedOfferLines(o.lineItems), attachment: fileRefs(o.attachment)[0] ?? null, contactMasked: false }
+          : maskOffer(base, placeholder);
       }),
     };
   }
@@ -481,6 +627,8 @@ export class OpenMarketService {
       note: offer.note,
       options: offer.options,
       origin: offer.origin,
+      lineItems: storedOfferLines(offer.lineItems),
+      attachment: fileRefs(offer.attachment)[0] ?? null,
     };
   }
 
@@ -692,6 +840,7 @@ export class OpenMarketService {
               id: true,
               reference: true,
               title: true,
+              lineCount: true,
               images: true,
               brand: true,
               quantity: true,
@@ -710,6 +859,7 @@ export class OpenMarketService {
                   status: true,
                   createdAt: true,
                   priceUpdatedAt: true,
+                  lineItems: true,
                   _count: { select: { reveals: true } },
                 },
               },
@@ -741,6 +891,8 @@ export class OpenMarketService {
                 createdAt: mine.createdAt,
                 priceUpdatedAt: mine.priceUpdatedAt,
                 contacted: mine._count.reveals > 0,
+                total: Number(mine.minPrice),
+                coverage: coverage(mine.lineItems, r.lineCount),
               }
             : null,
         };
@@ -811,6 +963,10 @@ export class OpenMarketService {
           brand: true,
           specs: true,
           quantity: true,
+          categoryId: true,
+          lines: true,
+          lineCount: true,
+          attachments: true,
           ...REQUEST_PLACE,
           user: REQUESTER_BADGE,
           status: true,
@@ -826,16 +982,27 @@ export class OpenMarketService {
     ]);
     if (!request) throw new NotFoundException('Request not found');
     const placeholder = t(locale, 'market.contactHidden');
-    const { offers, user, title, description, brand, specs, ...rest } = request;
+    const { offers, user, title, description, brand, specs, lines, attachments, ...rest } = request;
     const mine = offers[0];
     return {
       ...rest,
+      lines: requestLines({ ...request, lines }).map((l) => maskLine(l, placeholder)),
+      // The customer's file names masked; the file content cannot be (see docs/OPEN_MARKET.md).
+      attachments: maskFiles(attachments, placeholder),
       title: maskText(title, placeholder) ?? '',
       description: maskText(description, placeholder),
       brand: maskText(brand, placeholder),
       specs: maskJsonStrings(specs, placeholder),
       requester: requesterView(user as Badge),
-      myOffer: mine ? { ...mine, previousMinPrice: mine.priceUpdatedAt ? previousMinPrice(mine.priceHistory) : null } : null,
+      myOffer: mine
+        ? {
+            ...mine,
+            lineItems: storedOfferLines(mine.lineItems),
+            attachment: fileRefs(mine.attachment)[0] ?? null,
+            previousMinPrice: mine.priceUpdatedAt ? previousMinPrice(mine.priceHistory) : null,
+            ...offerFigures(mine, request.lineCount),
+          }
+        : null,
     };
   }
 
@@ -850,6 +1017,11 @@ export class OpenMarketService {
             status: true,
             expiresAt: true,
             title: true,
+            lineCount: true,
+            lines: true,
+            quantity: true,
+            brand: true,
+            categoryId: true,
             country: { select: { currency: true, currencyDecimals: true } },
           },
         },
@@ -862,12 +1034,31 @@ export class OpenMarketService {
 
     // Prices are always in the request country's currency.
     const { currency, currencyDecimals } = req.country;
-    const options = cleanOptions(dto.options, currencyDecimals);
-    if (!options.length) throw new BadRequestException('Add at least one price');
+    const locale = await this.traderLocale(traderId);
+    const fail = (code: string, extra: Record<string, number> = {}): never => {
+      throw new BadRequestException({ statusCode: 400, code, message: t(locale, LINE_ERROR_KEYS[code] ?? 'market.offer.noPrices', extra), ...extra });
+    };
+    const mode = pricingMode(req.lineCount, !!dto.options?.length, !!dto.lines?.length);
+    if (!mode.ok) return fail(mode.code);
+    let options: Options;
+    let lineItems: ReturnType<typeof storedOfferLines> = null;
+    if (mode.ok && mode.mode === 'LINES') {
+      const cleaned = cleanOfferLines(dto.lines, requestLines(req), currencyDecimals);
+      if (!cleaned.ok) return fail(cleaned.code, cleaned.line ? { line: cleaned.line } : {});
+      const total = offerTotal(cleaned.items, dto.total, currencyDecimals);
+      if (!total.ok) return fail(total.code, { linesSum: total.linesSum });
+      lineItems = cleaned.items;
+      // Older apps read `options`: one price, the total.
+      options = [{ label: '', price: total.total }];
+    } else {
+      options = cleanOptions(dto.options ?? [], currencyDecimals);
+      if (!options.length) fail('NO_PRICES');
+    }
+    const attachment = (await this.files.resolveOwn((await this.traderUserId(traderId)) ?? '', dto.attachments, locale))[0] ?? null;
 
     const existing = await this.prisma.partOffer.findUnique({
       where: { requestId_traderId: { requestId, traderId } },
-      select: { id: true, status: true, options: true, minPrice: true, priceHistory: true, priceUpdatedAt: true },
+      select: { id: true, status: true, options: true, lineItems: true, minPrice: true, priceHistory: true, priceUpdatedAt: true },
     });
 
     const limits = marketLimits();
@@ -887,10 +1078,14 @@ export class OpenMarketService {
       }
     }
 
-    const priceChanged = !!existing && !samePrices(existing.options as unknown as Options, options);
+    const priceChanged =
+      !!existing && (!samePrices(existing.options as unknown as Options, options) || !sameLinePrices(existing.lineItems, lineItems));
     const data = {
       options: options as unknown as Prisma.InputJsonValue,
+      // The offer total for line offers (sorting and price history), else the cheapest option.
       minPrice: minPrice(options),
+      lineItems: lineItems ? (lineItems as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+      attachment: attachment ? (attachment as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
       currency,
       isAgent: dto.isAgent ?? null,
       origin: dto.origin ?? null,
@@ -905,6 +1100,9 @@ export class OpenMarketService {
               at: now.toISOString(),
               minPrice: Number(existing.minPrice),
               options: existing.options as unknown as Options,
+              ...(storedOfferLines(existing.lineItems)
+                ? { lines: storedOfferLines(existing.lineItems)!.map((i) => ({ line: i.line, unitPrice: i.unitPrice })) }
+                : {}),
             }) as unknown as Prisma.InputJsonValue,
             priceUpdatedAt: now,
           }
@@ -937,7 +1135,7 @@ export class OpenMarketService {
 
     // The customer hears right away on the app (free); WhatsApp is batched by the scheduler.
     if (!existing || existing.status !== 'ACTIVE') {
-      await this.announceOffer(req, offer.id, options, currency, currencyDecimals, now);
+      await this.announceOffer(req, offer.id, options, currency, currencyDecimals, now, coverage(lineItems, req.lineCount));
     } else if (priceChanged) {
       // Prices of an offer the customer already saw (and maybe contacted) changed.
       const recent = existing.priceUpdatedAt && now.getTime() - existing.priceUpdatedAt.getTime() < limits.priceNoticeMinGapMs;
@@ -951,21 +1149,25 @@ export class OpenMarketService {
   }
 
   private async announceOffer(
-    req: { id: string; userId: string; title: string },
+    req: { id: string; userId: string; title: string; lineCount: number },
     offerId: string,
     options: Options,
     currency: string,
     currencyDecimals: number,
     now: Date,
+    cover: { priced: number; of: number },
   ) {
     const texts = (locale: string) => {
       const price = formatMoney(minPrice(options), currency, currencyDecimals, locale);
+      const title = requestHeadline(req.title, req.lineCount, locale);
       return {
         title: t(locale, 'market.newOffer.title'),
         body:
-          options.length > 1
-            ? t(locale, 'market.newOffer.bodyMany', { title: req.title, count: options.length, price })
-            : t(locale, 'market.newOffer.body', { title: req.title, price }),
+          req.lineCount > 1
+            ? t(locale, 'market.newOffer.bodyLines', { title: req.title, priced: cover.priced, count: cover.of, price })
+            : options.length > 1
+              ? t(locale, 'market.newOffer.bodyMany', { title, count: options.length, price })
+              : t(locale, 'market.newOffer.body', { title, price }),
       };
     };
     const notified = await this.push.sendToUsers([req.userId], (locale) => ({
@@ -994,7 +1196,7 @@ export class OpenMarketService {
 
   /** In-app + push (no WhatsApp template exists for this; see docs/OPEN_MARKET.md). */
   private async announcePriceChange(
-    req: { id: string; userId: string; title: string },
+    req: { id: string; userId: string; title: string; lineCount: number },
     traderId: string,
     offerId: string,
     previous: number,
@@ -1006,7 +1208,7 @@ export class OpenMarketService {
     const texts = (locale: string) => ({
       title: t(locale, 'market.offerUpdated.title'),
       body: t(locale, 'market.offerUpdated.body', {
-        title: req.title,
+        title: requestHeadline(req.title, req.lineCount, locale),
         name: trader?.companyName ?? '',
         price: formatMoney(current, currency, currencyDecimals, locale),
         previous: formatMoney(previous, currency, currencyDecimals, locale),

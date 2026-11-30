@@ -1,0 +1,285 @@
+/**
+ * OWNER: agent "TENDERS".
+ * Tenders (مناقصات) — backend/src/tenders (tenders.controller.ts, dto/tenders.dto.ts), docs/TENDERS.md.
+ * Exported from @montra/core as `tendersApi`.
+ *
+ * Bids are sealed: before close the owner gets counts only; a bidder sees only
+ * their own bid. Files are private: open them through `fileLink` (5-minute link).
+ */
+import { http, upload, type UploadFile } from './http';
+import type { IsoDate } from './types';
+import { uploadDocument, type PickedDocument } from '../media/documents';
+
+export const TENDER_SERVICES = ['INSTALLATION', 'MAINTENANCE', 'SUPPLY', 'MODERNIZATION', 'REPAIR', 'OTHER'] as const;
+export type TenderService = (typeof TENDER_SERVICES)[number];
+export type TenderStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'OPEN' | 'CLOSED' | 'AWARDED' | 'CANCELLED' | 'EXPIRED_NO_BIDS';
+export type TenderPayMethod = 'WALLET' | 'BANK_TRANSFER';
+
+export interface TenderFile {
+  id?: string;
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+export interface TenderItemInput {
+  itemId?: string;
+  name: string;
+  specs?: string;
+  quantity: number;
+  unit?: string;
+}
+
+export interface CreateTenderInput {
+  title: string;
+  description?: string;
+  services: TenderService[];
+  countryCode: string;
+  regionId?: string;
+  deadline: IsoDate;
+  siteVisitNote?: string;
+  attachments?: TenderFile[];
+  items?: TenderItemInput[];
+  sourceProjectId?: string;
+}
+
+export interface TenderPayment {
+  id: string;
+  purpose: 'CREATION' | 'ENTRY';
+  method: 'WALLET' | 'BANK_TRANSFER' | 'FREE';
+  amount: number;
+  currency: string;
+  status: 'PENDING' | 'RECEIPT_SUBMITTED' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | 'REFUNDED' | 'REFUND_DUE';
+  referenceCode: string;
+  hasReceipt: boolean;
+  rejectionReason: string | null;
+  createdAt: IsoDate;
+  refundedAt: IsoDate | null;
+}
+
+export interface TenderBankDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  iban: string;
+  instapay: string;
+  instapayLink: string;
+  notes: string;
+}
+
+export interface TenderRegion {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+}
+
+export interface TenderTeaser {
+  id: string;
+  reference: string;
+  title: string;
+  services: TenderService[];
+  countryCode: string;
+  regionId: string | null;
+  region?: TenderRegion | null;
+  deadline: IsoDate;
+  createdAt: IsoDate;
+  status: TenderStatus;
+  linesCount: number;
+  filesCount: number;
+  entryFee: number;
+  currency: string;
+  currencyDecimals: number;
+}
+
+export interface MyTenderRow extends TenderTeaser {
+  participantsCount: number;
+  bidsCount: number;
+  awardedAt: IsoDate | null;
+  hidden: boolean;
+}
+
+export interface TenderBidderCard {
+  kind: 'COMPANY' | 'TRADER';
+  name: string;
+  logo: string | null;
+  rating: number;
+  ratingCount: number;
+  verified: boolean;
+}
+
+export interface TenderBid {
+  id: string;
+  status: 'SUBMITTED' | 'WITHDRAWN';
+  totalAmount: number;
+  breakdown: Array<{ service: TenderService; amount: number; note?: string }>;
+  lines: Array<{ tenderItemId: string; unitPrice: number }>;
+  executionDays: number | null;
+  warranty: string | null;
+  paymentTerms: string | null;
+  notes: string | null;
+  submittedAt: IsoDate;
+  updatedAt: IsoDate;
+  files: TenderFile[];
+}
+
+export interface OwnerTenderBid extends TenderBid {
+  isWinner: boolean;
+  bidder: TenderBidderCard | null;
+}
+
+export interface TenderContact {
+  name: string;
+  phone: string | null;
+  whatsapp: string | null;
+  whatsappUrl: string | null;
+}
+
+export interface TenderItem {
+  id: string;
+  name: string;
+  specs: string | null;
+  quantity: number;
+  unit: string | null;
+}
+
+export interface OwnerTender {
+  id: string;
+  reference: string;
+  status: TenderStatus;
+  title: string;
+  description: string | null;
+  services: TenderService[];
+  countryCode: string;
+  region: TenderRegion | null;
+  currency: string;
+  currencyDecimals: number;
+  deadline: IsoDate;
+  siteVisitNote: string | null;
+  creationFee: number;
+  entryFee: number;
+  createdAt: IsoDate;
+  publishedAt: IsoDate | null;
+  closedAt: IsoDate | null;
+  awardedAt: IsoDate | null;
+  cancelReason: string | null;
+  hidden: boolean;
+  hideReason: string | null;
+  items: TenderItem[];
+  files: TenderFile[];
+  participantsCount: number;
+  bidsCount: number;
+  bidsRevealed: boolean;
+  bids: OwnerTenderBid[] | null;
+  winnerContact: TenderContact | null;
+  payments: TenderPayment[];
+  review: { rating: number; comment: string | null } | null;
+  canPay: boolean;
+  canCloseEarly: boolean;
+  canCancel: boolean;
+  canAward: boolean;
+  canRate: boolean;
+  rateableAt: IsoDate | null;
+  cancelPolicy: { refundCreation: boolean; refundEntries: 'ALL' | 'NONE' | 'WITHOUT_BID' } | null;
+}
+
+export interface TenderFees {
+  enabled: boolean;
+  countryCode: string;
+  currency: string | null;
+  currencyDecimals: number;
+  creationFee: number | null;
+  entryFee: number | null;
+  minDurationHours: number;
+  maxDurationDays: number;
+}
+
+export interface TenderPayResult {
+  published?: boolean;
+  joined?: boolean;
+  payment: TenderPayment | null;
+  bankDetails: TenderBankDetails | null;
+}
+
+export interface TenderEligibility {
+  company: boolean;
+  trader: boolean;
+  supplyOnly: boolean;
+  eligible: boolean;
+  countryCode: string | null;
+}
+
+export type BidderTender =
+  | { joined: false; teaser: TenderTeaser; eligible: boolean; canJoin: boolean; pendingPayment: TenderPayment | null }
+  | {
+      joined: true;
+      teaser: TenderTeaser;
+      participantStatus: 'JOINED' | 'REFUNDED';
+      tender: TenderTeaser & { description: string | null; siteVisitNote: string | null; items: TenderItem[]; files: TenderFile[] };
+      myBid: TenderBid | null;
+      canBid: boolean;
+      outcome: 'WON' | 'LOST' | 'CANCELLED' | 'EXPIRED' | null;
+      customerContact: TenderContact | null;
+    };
+
+export interface BidInput {
+  totalAmount: number;
+  breakdown?: Array<{ service: TenderService; amount: number }>;
+  executionDays?: number;
+  warranty?: string;
+  paymentTerms?: string;
+  notes?: string;
+  attachments?: TenderFile[];
+}
+
+export interface BrowseRow extends TenderTeaser {
+  myStatus: 'PENDING_PAYMENT' | 'JOINED' | 'REFUNDED' | null;
+}
+
+export interface ParticipationRow extends TenderTeaser {
+  myStatus: 'PENDING_PAYMENT' | 'JOINED' | 'REFUNDED';
+  myBid: { status: 'SUBMITTED' | 'WITHDRAWN'; updatedAt: IsoDate } | null;
+  won: boolean;
+}
+
+interface PagedRows<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+const enc = encodeURIComponent;
+
+// customer
+export const create = (input: CreateTenderInput) => http.post<OwnerTender>('/tenders', input);
+export const mine = (page = 1) => http.get<PagedRows<MyTenderRow>>('/tenders/mine', { page });
+export const fees = (countryCode: string) => http.get<TenderFees>('/tenders/fees', { countryCode });
+export const get = (id: string) => http.get<OwnerTender>(`/tenders/${enc(id)}`);
+export const pay = (id: string, method: TenderPayMethod) => http.post<TenderPayResult & { tender: OwnerTender }>(`/tenders/${enc(id)}/pay`, { method });
+export const closeEarly = (id: string) => http.post<OwnerTender>(`/tenders/${enc(id)}/close`);
+export const cancel = (id: string, reason?: string) => http.post<OwnerTender>(`/tenders/${enc(id)}/cancel`, { reason });
+export const award = (id: string, bidId: string) => http.post<OwnerTender>(`/tenders/${enc(id)}/award`, { bidId });
+export const review = (id: string, rating: number, comment?: string) => http.post<{ rated: boolean; counted: boolean }>(`/tenders/${enc(id)}/review`, { rating, comment });
+export const submitReceipt = (paymentId: string, proofImageUrl: string) =>
+  http.post<TenderPayment>(`/tenders/payments/${enc(paymentId)}/receipt`, { proofImageUrl });
+
+// bidders
+export const eligibility = () => http.get<TenderEligibility>('/bidder/tenders/eligibility');
+export const browse = (q: { countryCode?: string; service?: TenderService; page?: number } = {}) =>
+  http.get<PagedRows<BrowseRow> & { countryCode: string | null }>('/bidder/tenders', q);
+export const participations = () => http.get<{ items: ParticipationRow[] }>('/bidder/tenders/mine');
+export const bidderGet = (id: string) => http.get<BidderTender>(`/bidder/tenders/${enc(id)}`);
+export const join = (id: string, method: TenderPayMethod) => http.post<TenderPayResult & { detail: BidderTender }>(`/bidder/tenders/${enc(id)}/join`, { method });
+export const bid = (id: string, input: BidInput) => http.put<BidderTender>(`/bidder/tenders/${enc(id)}/bid`, input);
+export const withdraw = (id: string) => http.post<BidderTender>(`/bidder/tenders/${enc(id)}/bid/withdraw`);
+
+// files
+/** Uploads a picked document (any supported format, 15 MB) as a tender/bid file. */
+export const uploadFile = (doc: PickedDocument) => uploadDocument<TenderFile>('/tender-files', doc);
+/** A 5-minute signed download link (open it with Linking / WebBrowser). */
+export const fileLink = (url: string) =>
+  http.post<{ url: string; name: string; mime: string }>(`/tender-files/${enc(url.split('?')[0].split('/').pop() ?? '')}/link`);
+
+/** Private receipt image (POST /upload/receipt) for a bank-transfer fee; then `submitReceipt`. */
+export const uploadReceipt = (file: UploadFile) => upload<{ url: string }>('/upload/receipt', file);

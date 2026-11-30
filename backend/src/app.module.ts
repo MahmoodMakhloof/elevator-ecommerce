@@ -62,6 +62,9 @@ import { ServiceRequestsModule } from "./service-requests/service-requests.modul
 import { FinancialDispositionsModule } from "./financial-dispositions/financial-dispositions.module";
 import { CalculatorModule } from "./calculator/calculator.module";
 import { GrowthModule } from "./growth/growth.module";
+import { ProvidersModule } from "./providers/providers.module";
+import { TendersModule } from "./tenders/tenders.module";
+import { UsedMarketModule } from "./used-market/used-market.module";
 
 @Module({
   imports: [
@@ -134,6 +137,9 @@ import { GrowthModule } from "./growth/growth.module";
     FinancialDispositionsModule,
     CalculatorModule,
     GrowthModule,
+    ProvidersModule,
+    TendersModule,
+    UsedMarketModule,
   ],
   providers: [
     {

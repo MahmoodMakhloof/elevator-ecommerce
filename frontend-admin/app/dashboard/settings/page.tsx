@@ -26,6 +26,8 @@ import {
   GitBranch,
   Calculator,
   BadgeCheck,
+  Gavel,
+  Recycle,
 } from "lucide-react";
 
 const isAssignmentCategory = (category: string) => category === "assignment";
@@ -40,13 +42,15 @@ const TABS = [
   { id: "assignment", label: "الإسناد", icon: GitBranch },
   { id: "services", label: "الخدمات والمعاينات", icon: Wrench },
   { id: "pro", label: "أسعار الفنيين والشركات", icon: BadgeCheck },
+  { id: "tenders", label: "المناقصات", icon: Gavel },
+  { id: "usedMarket", label: "سوق المستعمل", icon: Recycle },
   { id: "calculator", label: "حاسبة الأسعار", icon: Calculator },
   { id: "system", label: "النظام", icon: SettingsIcon },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
-const REGISTRY_TABS: TabId[] = ["contact", "company", "services", "pro"];
+const REGISTRY_TABS: TabId[] = ["contact", "company", "services", "pro", "tenders", "usedMarket"];
 
 function SettingsScreen() {
   const router = useRouter();
@@ -190,6 +194,13 @@ function SettingsScreen() {
 
         <TabsContent value="pro" className="mt-6">
           {renderRegistryTab("pro")}
+        </TabsContent>
+
+        <TabsContent value="tenders" className="mt-6">
+          {renderRegistryTab("tenders")}
+        </TabsContent>
+        <TabsContent value="usedMarket" className="mt-6">
+          {renderRegistryTab("usedMarket")}
         </TabsContent>
 
         {/* forceMount keeps a visited tab's unsaved edits alive across switches */}

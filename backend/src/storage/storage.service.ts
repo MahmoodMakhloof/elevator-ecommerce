@@ -55,7 +55,7 @@ export function readStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
 }
 
 /** Only our own key shapes: no "..", no absolute paths, no odd characters. */
-const KEY = /^(uploads(\/voice)?|receipts|verification)\/[0-9]+-[a-f0-9]+\.[a-z0-9]{2,5}$/;
+const KEY = /^(uploads(\/voice)?|receipts|verification|tenders|market-files)\/[0-9]+-[a-f0-9]+\.[a-z0-9]{2,5}$/;
 
 export function assertKey(key: string): void {
   if (!KEY.test(key)) throw new Error(`Refusing storage key ${JSON.stringify(key)}`);

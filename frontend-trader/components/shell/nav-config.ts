@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Package,
+  Recycle,
   RotateCcw,
   Settings,
   ShoppingBag,
@@ -46,6 +47,7 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
       home,
       { key: "cabin-orders", href: "/dashboard/cabin-orders", label: t.shell.cabinOrders, icon: ClipboardList },
       { key: "cabin-catalog", href: "/dashboard/cabin-catalog", label: t.shell.cabinPrices, icon: Boxes },
+      { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
       ...shared,
     ];
   }
@@ -53,6 +55,7 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
   return [
     home,
     { key: "market", href: "/dashboard/market", label: t.shell.market, icon: Zap },
+    { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
     {
       key: "orders",
       href: "/dashboard/orders",

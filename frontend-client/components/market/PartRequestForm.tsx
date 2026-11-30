@@ -18,6 +18,9 @@ import { CountryRegionPicker, type PlaceValue } from "./CountryRegionPicker";
 import { PhoneOtpLogin } from "./PhoneOtpLogin";
 import { VoiceNoteRecorder } from "./VoiceNoteRecorder";
 import { apiError, useMarket } from "./shared";
+import { QuoteLinesEditor, type DraftLine } from "./QuoteLinesEditor";
+import { MarketFilePicker } from "./MarketFiles";
+import { MAX_REQUEST_FILES, type MarketFileRef, type RequestLineInput } from "@/lib/market/types";
 
 const MAX_IMAGES = 6;
 const DRAFT_KEY = "montra.market.draft";
@@ -33,6 +36,9 @@ interface Draft {
   agentOnly: boolean;
   withInstallation: boolean;
   images: string[];
+  /** Extra items: with any, the request is sent as a multi-line quote request. */
+  lines: DraftLine[];
+  files: MarketFileRef[];
 }
 
 const EMPTY: Draft = {
@@ -46,6 +52,8 @@ const EMPTY: Draft = {
   agentOnly: false,
   withInstallation: false,
   images: [],
+  lines: [],
+  files: [],
 };
 
 /**
@@ -72,7 +80,10 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
     apiClient.getCategories().then((c: Category[]) => setCategories(Array.isArray(c) ? c : [])).catch(() => undefined);
     try {
       const saved = sessionStorage.getItem(DRAFT_KEY);
-      if (saved) setD({ ...EMPTY, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setD({ ...EMPTY, ...parsed, lines: Array.isArray(parsed.lines) ? parsed.lines : [], files: Array.isArray(parsed.files) ? parsed.files : [] });
+      }
     } catch {
       /* no draft */
     }
@@ -123,7 +134,30 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
         voiceNoteUrl = (await apiClient.uploadVoiceNote(voice, `voice.${ext}`)).url;
       }
       const hp = Number(d.horsepower);
+      // With extra items: the main item (title, brand, quantity, category) is line 1.
+      const extra = d.lines.filter((l) => l.name.trim());
+      const lines: RequestLineInput[] | undefined = extra.length
+        ? [
+            {
+              kind: "PART",
+              name: d.title.trim(),
+              quantity: d.quantity > 0 ? d.quantity : 1,
+              ...(d.brand.trim() ? { brand: d.brand.trim() } : {}),
+              ...(d.categoryId ? { categoryId: d.categoryId } : {}),
+            },
+            ...extra.map((l) => ({
+              kind: l.kind,
+              name: l.name.trim(),
+              quantity: l.quantity,
+              ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
+              ...(l.partNumber.trim() ? { partNumber: l.partNumber.trim() } : {}),
+              ...(l.notes.trim() ? { notes: l.notes.trim() } : {}),
+            })),
+          ]
+        : undefined;
       const created = await apiClient.createPartRequest({
+        ...(lines ? { lines } : {}),
+        ...(d.files.length ? { attachments: d.files.map((f) => f.url) } : {}),
         title: d.title.trim(),
         description: d.description.trim() || undefined,
         images: d.images.length ? d.images : undefined,
@@ -314,6 +348,24 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
           </>
         )}
       </div>
+
+      {!compact && <QuoteLinesEditor lines={d.lines} onChange={(lines) => set("lines", lines)} />}
+
+      {!compact && (
+        <div className="space-y-2">
+          <Label>{L("ملفات (اختياري)", "Files (optional)")}</Label>
+          <MarketFilePicker
+            files={d.files}
+            onChange={(files) => set("files", files)}
+            max={MAX_REQUEST_FILES}
+            onNeedLogin={() => {
+              if (user) return false;
+              setNeedLogin(true);
+              return true;
+            }}
+          />
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label>{L("مكان التسليم", "Delivery location")}</Label>

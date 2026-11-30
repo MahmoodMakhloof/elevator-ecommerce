@@ -43,6 +43,30 @@ export const resolveNotification: NotificationResolver = (data) => {
     case 'verification':
       return '/settings/verification' as Href;
 
+    // Services (PROVIDERS): «اطلب فني» jobs and the technicians directory.
+    // provider-job / provider-subscription belong to the business app («خدمات»): inbox here.
+    case 'service-job':
+      return detail('/technicians/jobs/[id]', pick(data, 'id', 'jobId'), '/technicians/jobs');
+    case 'rate-provider': {
+      // `id` is the offer; its job page highlights it and shows the rating box.
+      const jobId = str(data.jobId);
+      return (jobId ? { pathname: '/technicians/jobs/[id]', params: { id: jobId, rate: data.id ?? '' } } : '/technicians/jobs') as Href;
+    }
+    case 'provider-profile':
+      return detail('/technicians/[id]', pick(data, 'id'), '/technicians');
+
+    // Used market (USED-MARKET, سوق المستعمل): listing (buyer or seller), wanted ad, contacts (rate the seller).
+    case 'used-listing':
+      return detail('/used/[id]', pick(data, 'id', 'listingId'), '/used');
+    case 'used-wanted':
+      return detail('/used/wanted/[id]', pick(data, 'id', 'wantedId'), '/used/wanted');
+    case 'used-contacts':
+      return '/used/contacts' as Href;
+
+    // Tenders (TENDERS): the owner's tender. Bidder pushes (tender-bid) belong to the business app: inbox here.
+    case 'tender':
+      return detail('/tender/[id]', pick(data, 'id', 'tenderId'), '/tender');
+
     // Store
     case 'store-order':
       return detail('/shop/orders/[id]', pick(data, 'id', 'orderId'), '/shop/orders');
@@ -54,10 +78,10 @@ export const resolveNotification: NotificationResolver = (data) => {
     // Projects and services
     case 'project':
       return detail('/project/[id]', pick(data, 'id', 'projectId'), '/project/list');
-    case 'project-quote': {
-      const id = pick(data, 'projectId', 'id');
-      return (id ? { pathname: '/project/[id]/offers', params: { id } } : '/project/list') as Href;
-    }
+    case 'project-quote':
+      // Legacy pushes: Montra-managed awarding is retired (docs/BOM_TOOL.md), the
+      // backend now sends 'project'. Both open the project (BOM tool + history).
+      return detail('/project/[id]', pick(data, 'projectId', 'id'), '/project/list');
     case 'quote-request':
       // A signed-in owner opens it by id; guests track by reference + phone from the list screen.
       return detail('/project/quotes/[id]', pick(data, 'id', 'quoteRequestId'), '/project/quotes');

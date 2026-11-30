@@ -255,3 +255,125 @@ export class ExcelService {
   }
 }
 
+
+// ── BOM tool export (docs/BOM_TOOL.md) ─────────────────────────────────────
+
+/**
+ * Spreadsheet formula-injection guard for user-supplied text written to a
+ * sheet we hand out (project names, notes, BOM roles typed by customers).
+ * A cell starting with = + - @ (or a tab/CR that Excel strips before them)
+ * would be evaluated as a formula if the sheet is re-saved as CSV or the
+ * cell is re-entered; the OWASP-recommended leading apostrophe keeps it
+ * literal text. (We already write typed string cells, so the .xlsx itself
+ * never carries a formula.) Numbers are untouched.
+ */
+export function sanitizeSheetText(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+}
+
+export type BomSheetLang = 'ar' | 'en';
+
+export interface BomSheetLine {
+  /** Line role from the BOM pattern (e.g. "Landing door"). */
+  role: string;
+  /** Resolved catalog item name in the sheet language, when there is one. */
+  itemName?: string | null;
+  category?: string | null;
+  quantity: number;
+  unit: string;
+  /** Flattened required attributes ("Capacity: 630 kg; Stops: 6"). */
+  specs?: string | null;
+}
+
+export interface BomSheetMeta {
+  projectName: string;
+  reference?: string | null;
+  description?: string | null;
+  /** [label, value] rows shown on the project sheet (specs summary). */
+  summary?: Array<[string, string | number]>;
+  generatedAt?: Date;
+}
+
+const BOM_SHEET_COPY: Record<BomSheetLang, {
+  linesSheet: string;
+  projectSheet: string;
+  headers: string[];
+  project: string;
+  reference: string;
+  description: string;
+  generated: string;
+  note: string;
+}> = {
+  ar: {
+    linesSheet: 'قائمة المواد',
+    projectSheet: 'المشروع',
+    headers: ['م', 'البند', 'الصنف', 'الفئة', 'الكمية', 'الوحدة', 'المواصفات', 'سعر الوحدة', 'الإجمالي', 'ملاحظات'],
+    project: 'المشروع',
+    reference: 'المرجع',
+    description: 'الوصف',
+    generated: 'تاريخ الإصدار',
+    note: 'أُعدّت هذه القائمة بأداة قوائم المواد المجانية من مونترا. يمكن للمورّدين تعبئة عمودي «سعر الوحدة» و«الإجمالي».',
+  },
+  en: {
+    linesSheet: 'BOM',
+    projectSheet: 'Project',
+    headers: ['#', 'Line', 'Item', 'Category', 'Qty', 'Unit', 'Specs', 'Unit price', 'Total', 'Notes'],
+    project: 'Project',
+    reference: 'Reference',
+    description: 'Description',
+    generated: 'Generated',
+    note: "Prepared with Montra's free BOM tool. Suppliers can fill in the \"Unit price\" and \"Total\" columns.",
+  },
+};
+
+/** The most lines one BOM export may carry (guest exports send lines in the body). */
+export const MAX_BOM_EXPORT_LINES = 500;
+
+/**
+ * BOM as an .xlsx: a lines sheet (price columns left empty for bidders to
+ * fill) and a project sheet. Every text cell goes through sanitizeSheetText.
+ */
+export function buildBomWorkbook(lines: BomSheetLine[], meta: BomSheetMeta, lang: BomSheetLang = 'ar'): Buffer {
+  if (lines.length > MAX_BOM_EXPORT_LINES) {
+    throw new BadRequestException(`A BOM export is limited to ${MAX_BOM_EXPORT_LINES} lines`);
+  }
+  const copy = BOM_SHEET_COPY[lang] ?? BOM_SHEET_COPY.ar;
+  const rows: (string | number | null)[][] = [
+    copy.headers,
+    ...lines.map((line, i) => [
+      i + 1,
+      sanitizeSheetText(line.role),
+      sanitizeSheetText(line.itemName ?? ''),
+      sanitizeSheetText(line.category ?? ''),
+      Number.isFinite(Number(line.quantity)) ? Number(line.quantity) : 0,
+      sanitizeSheetText(line.unit),
+      sanitizeSheetText(line.specs ?? ''),
+      null,
+      null,
+      null,
+    ]),
+  ];
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 40 }, { wch: 16 }, { wch: 8 }, { wch: 8 }, { wch: 45 }, { wch: 14 }, { wch: 14 }, { wch: 24 }];
+  sheet['!autofilter'] = { ref: `A1:J${rows.length}` };
+
+  const generated = (meta.generatedAt ?? new Date()).toISOString().slice(0, 10);
+  const projectRows: (string | number)[][] = [
+    [copy.project, sanitizeSheetText(meta.projectName)],
+    ...(meta.reference ? [[copy.reference, sanitizeSheetText(meta.reference)]] : []),
+    ...(meta.description ? [[copy.description, sanitizeSheetText(meta.description)]] : []),
+    ...(meta.summary ?? []).map(([label, value]) => [sanitizeSheetText(label), typeof value === 'number' ? value : sanitizeSheetText(value)]),
+    [copy.generated, generated],
+    [],
+    [copy.note],
+  ];
+  const projectSheet = XLSX.utils.aoa_to_sheet(projectRows);
+  projectSheet['!cols'] = [{ wch: 24 }, { wch: 60 }];
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, copy.linesSheet);
+  XLSX.utils.book_append_sheet(workbook, projectSheet, copy.projectSheet);
+  if (lang === 'ar') workbook.Workbook = { Views: [{ RTL: true }] };
+  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+}

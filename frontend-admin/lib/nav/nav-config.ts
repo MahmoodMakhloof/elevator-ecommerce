@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  FileQuestion, Zap, Globe2, Flag,
+  FileQuestion, Zap, Globe2, Flag, Gavel, Recycle, Layers,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -64,6 +64,17 @@ export const NAV_ITEMS: NavItem[] = [
   page("part-requests", "السوق المفتوح", "/part-requests", Zap, "operations", { keywords: ["طلبات القطع", "عروض التجار", "سوق"] }),
   page("market-dashboard", "مؤشرات السوق المفتوح", "/market-dashboard", LineChart, "operations", { keywords: ["السوق المفتوح", "مؤشرات", "إحصائيات", "KPI"] }),
   page("market-reports", "بلاغات السوق المفتوح", "/market-reports", Flag, "operations", { keywords: ["بلاغ", "شكوى", "نزاع", "إيقاف تاجر"] }),
+  // PROVIDERS: services directory and «اطلب فني»
+  page("providers", "الفنيون والشركات", "/providers", Users, "operations", { keywords: ["فني", "شركة صيانة", "اطلب فني", "مقدّم خدمة", "دليل"] }),
+  hidden("providers-jobs", "طلبات الفنيين", "/providers/jobs", Wrench, "operations", { keywords: ["اطلب فني", "طلب فني"] }),
+  hidden("providers-categories", "أقسام الخدمات", "/providers/categories", Layers, "operations", { keywords: ["قسم", "خدمة", "سقالات", "لف مواتير", "أوناش"] }),
+  hidden("providers-reviews", "تقييمات مقدّمي الخدمة", "/providers/reviews", Star, "operations", { keywords: ["تقييم", "فني"] }),
+  hidden("providers-subscriptions", "اشتراكات مقدّمي الخدمة", "/providers/subscriptions", Wallet, "operations", { keywords: ["اشتراك", "إيصال", "فني"] }),
+  hidden("providers-reports", "بلاغات خدمات الفنيين", "/providers/reports", Flag, "operations", { keywords: ["بلاغ", "فني"] }),
+  hidden("providers-settings", "إعدادات خدمات الفنيين", "/providers/settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك", "عمولة", "فني", "مؤشرات"] }),
+  page("tenders", "المناقصات", "/tenders", Gavel, "operations", { keywords: ["مناقصة", "عطاءات", "ترسية", "شركات"] }),
+  // USED-MARKET: سوق المستعمل (safety approvals, moderation, reports, KPIs)
+  page("used-market", "سوق المستعمل", "/used-market", Recycle, "operations", { keywords: ["مستعمل", "فائض", "إعلانات", "قطع أمان", "مطلوب"] }),
   page("quote-requests", "طلبات عرض السعر", "/quote-requests", FileQuestion, "operations", { keywords: ["تسعير", "عرض سعر", "منتجات غير متاحة"] }),
   page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
   page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),
@@ -93,6 +104,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("trader-balances", "أرصدة التجار", "/financial/traders", Landmark, "finance", { keywords: ["الشؤون المالية"] }),
   page("wallets", "محافظ العملاء", "/wallet", PiggyBank, "finance", { keywords: ["رصيد"] }),
   page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"] }),
+  page("tender-payments", "إيصالات رسوم المناقصات", "/tenders/payments", Receipt, "finance", { keywords: ["مناقصة", "رسوم", "إيصال", "تحويل"] }),
   // الحسابات
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
   page("partner-applications", "طلبات الانضمام", "/partner-applications", Handshake, "accounts", { keywords: ["موردين", "مصانع", "انضمام"] }),
@@ -121,6 +133,8 @@ export const NAV_ITEMS: NavItem[] = [
   hidden("settings-deposits", "إعدادات العربون", "/settings?tab=deposits", Receipt, "system", { keywords: ["إعدادات"] }),
   hidden("settings-shipping", "الشحن", "/settings?tab=shipping", MapPin, "system", { keywords: ["إعدادات", "توصيل"] }),
   hidden("settings-services", "الخدمات", "/settings?tab=services", Wrench, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-tenders", "إعدادات المناقصات", "/settings?tab=tenders", Gavel, "system", { keywords: ["إعدادات", "رسوم", "مناقصة"] }),
+  hidden("settings-used-market", "إعدادات سوق المستعمل", "/settings?tab=usedMarket", Recycle, "system", { keywords: ["إعدادات", "مستعمل", "قطع أمان"] }),
   hidden("settings-system", "إعدادات النظام", "/settings?tab=system", Cog, "system", { keywords: ["إعدادات"] }),
   // Quick actions (palette only)
   action("new-item", "صنف جديد", "/items/new", "catalog"),

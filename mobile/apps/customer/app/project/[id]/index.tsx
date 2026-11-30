@@ -1,11 +1,16 @@
 /**
- * OWNER: agent "customer-projects" — Project detail: lifecycle, Montra quotation
- * summary, supply orders after awarding, specs and the BOM.
- * Params: `id` project id
+ * OWNER: agent "customer-projects" — Project detail = the free BOM tool
+ * (docs/BOM_TOOL.md): specs, the editable BOM, Excel export (share sheet) and
+ * «حوّلها لمناقصة». Params: `id` project id
  *
- * Flow (backend/src/projects): the customer edits the BOM, confirms it (Montra
- * then collects supplier offers internally), Montra publishes ONE quotation,
- * the customer awards it on the offers screen. Editing is locked once awarded.
+ * Montra-managed awarding is retired (no confirm-for-pricing, no quotation to
+ * accept). Projects awarded before that keep their lifecycle, earlier
+ * quotation (read-only, /project/[id]/offers) and supply orders as history;
+ * their BOM stays locked.
+ *
+ * Convert to tender opens the tenders module's form with
+ * `/tender/new?fromProject=<id>`; that screen calls
+ * projectsApi.tenderPrefill(id) (POST /projects/:id/tender-prefill).
  */
 
 import { useState } from 'react';
@@ -14,6 +19,7 @@ import { Alert, Pressable, View } from 'react-native';
 import {
   Badge,
   Button,
+  Card,
   ErrorState,
   Icon,
   Loading,
@@ -31,6 +37,8 @@ import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { projectRef } from '../../../src/features/projects/shared/labels';
 import { ProjectLifecycle } from '../../../src/features/projects/project/ProjectLifecycle';
 import { QuotationCard } from '../../../src/features/projects/project/QuotationCard';
+import { shareStudioFile } from '../../../src/features/projects/cabin/studioFiles';
+import { tenderFromProjectHref } from '../../../src/features/projects/project/tenderHandoff';
 import { ProjectOrdersList } from '../../../src/features/projects/project/ProjectOrdersList';
 import { SpecSummary } from '../../../src/features/projects/project/SpecSummary';
 import { BomList } from '../../../src/features/projects/project/BomList';
@@ -40,7 +48,7 @@ export default function ProjectIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const [busy, setBusy] = useState<'confirm' | 'unconfirm' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
 
   const { data, error, loading, refreshing, refresh, reload } = useApi(
     async (signal) => {
@@ -61,37 +69,24 @@ export default function ProjectIdScreen() {
 
   const { project, quote } = data;
   const awarded = project.status === 'ORDERED' || project.projectOrders.length > 0;
-  const confirmed = !!project.bomConfirmedAt;
-  const editable = !confirmed && !awarded;
+  const editable = !awarded;
+  const hasLines = project.bomItems.length > 0;
+  const legacyQuoting = !awarded && (project.status === 'PENDING_QUOTES' || project.status === 'QUOTED');
 
-  const act = async (kind: 'confirm' | 'unconfirm', fn: () => Promise<unknown>, okKey: string, failKey: string) => {
-    setBusy(kind);
+  const exportExcel = async () => {
+    setBusy('export');
     try {
-      await fn();
-      toast.success(t(okKey));
-      await refresh();
+      const file = await projectsApi.exportBom(id, locale);
+      const result = await shareStudioFile(file.filename, file.mime, file.base64);
+      if (result === 'unavailable') toast.error(t('projects.bomTool.shareUnavailable'));
     } catch (err) {
-      toast.error(apiErrorMessage(err, t(failKey)));
+      toast.error(apiErrorMessage(err, t('projects.bomTool.exportFailed')));
     } finally {
       setBusy(null);
     }
   };
 
-  const confirmBom = () =>
-    Alert.alert(t('projects.bom.confirmTitle'), t('projects.bom.confirmMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('projects.bom.confirm'), onPress: () => void act('confirm', () => projectsApi.confirmBom(id), 'projects.bom.confirmed', 'projects.bom.confirmFailed') },
-    ]);
-
-  const unconfirmBom = () =>
-    Alert.alert(t('projects.bom.unconfirmTitle'), t('projects.bom.unconfirmMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('projects.bom.unconfirm'),
-        style: 'destructive',
-        onPress: () => void act('unconfirm', () => projectsApi.unconfirmBom(id), 'projects.bom.unconfirmed', 'projects.bom.confirmFailed'),
-      },
-    ]);
+  const convertToTender = () => router.push(tenderFromProjectHref(id));
 
   const remove = () =>
     Alert.alert(t('projects.detail.deleteTitle'), t('projects.detail.deleteMessage'), [
@@ -147,15 +142,22 @@ export default function ProjectIdScreen() {
         {project.description ? <Text variant="body">{project.description}</Text> : null}
       </View>
 
-      <ProjectLifecycle project={project} hasQuote={!!quote} />
+      {awarded ? <ProjectLifecycle project={project} hasQuote={!!quote} /> : null}
 
-      {confirmed || awarded ? (
-        <QuotationCard quote={quote} compact onOpen={openOffers} />
+      {legacyQuoting ? (
+        <Card>
+          <View style={{ gap: theme.spacing.xs }}>
+            <Text variant="subheading">{t('projects.bomTool.retiredTitle')}</Text>
+            <Text variant="caption">{t('projects.bomTool.retiredBody')}</Text>
+          </View>
+        </Card>
       ) : null}
+
+      {awarded && quote ? <QuotationCard quote={quote} compact onOpen={openOffers} /> : null}
 
       {awarded && project.projectOrders.length > 0 ? (
         <View style={{ gap: theme.spacing.sm }}>
-          <SectionHeader title={project.projectOrders.length > 1 ? t('projects.orders.titleMany') : t('projects.orders.title')} />
+          <SectionHeader title={t('projects.bomTool.historyTitle')} />
           <ProjectOrdersList orders={project.projectOrders} />
         </View>
       ) : null}
@@ -167,29 +169,32 @@ export default function ProjectIdScreen() {
           <Text variant="subheading" accessibilityRole="header" style={{ flex: 1 }}>
             {t('projects.detail.bom')}
           </Text>
-          <Badge
-            label={awarded ? t('projects.bom.locked') : confirmed ? t('projects.bom.confirmedBadge') : t('projects.bom.draftBadge')}
-            tone={awarded ? 'danger' : confirmed ? 'success' : 'warning'}
-          />
+          {awarded ? <Badge label={t('projects.bom.locked')} tone="danger" /> : null}
         </View>
-        {editable ? <Text variant="caption">{t('projects.bom.draftHint')}</Text> : null}
-        {confirmed && !awarded ? <Text variant="caption">{t('projects.bom.confirmedHint')}</Text> : null}
+        {editable ? <Text variant="caption">{t('projects.bomTool.editableHint')}</Text> : null}
         <BomList projectId={project.id} items={project.bomItems} editable={editable} onChanged={refresh} />
-        {editable ? (
-          <Button
-            label={t('projects.bom.confirm')}
-            variant="electric"
-            icon="send-outline"
-            onPress={confirmBom}
-            loading={busy === 'confirm'}
-            disabled={!!busy || project.bomItems.length === 0}
-            fullWidth
-          />
-        ) : null}
-        {confirmed && !awarded ? (
-          <Button label={t('projects.bom.unconfirm')} variant="outline" icon="create-outline" onPress={unconfirmBom} loading={busy === 'unconfirm'} disabled={!!busy} fullWidth />
-        ) : null}
       </View>
+
+      {editable && !hasLines ? <Text variant="caption">{t('projects.bomTool.emptyBom')}</Text> : null}
+      {editable && hasLines ? (
+        <Card>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Text variant="caption">{t('projects.bomTool.convertHint')}</Text>
+            <Button label={t('projects.bomTool.convertToTender')} variant="electric" icon="hammer-outline" onPress={convertToTender} disabled={!!busy} fullWidth />
+          </View>
+        </Card>
+      ) : null}
+      {hasLines ? (
+        <Button
+          label={t('projects.bomTool.exportExcel')}
+          variant="outline"
+          icon="document-outline"
+          onPress={() => void exportExcel()}
+          loading={busy === 'export'}
+          disabled={!!busy}
+          fullWidth
+        />
+      ) : null}
 
       {!awarded ? (
         <Button label={t('projects.detail.delete')} variant="ghost" icon="trash-outline" onPress={remove} loading={busy === 'delete'} disabled={!!busy} fullWidth />

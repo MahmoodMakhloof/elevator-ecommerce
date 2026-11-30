@@ -103,6 +103,8 @@ export function Header() {
   const navLinks = [
     { href: "/market", label: ar ? "اطلب قطعة" : "Request a part" },
     { href: "/items", label: t.nav.items },
+    { href: "/used", label: ar ? "سوق المستعمل" : "Used market" },
+    { href: "/technicians", label: ar ? "اطلب فني" : "Find a technician" },
     { href: "/studio", label: ar ? "استوديو الكبائن" : "Cabin Studio" },
     { href: "/guides", label: ar ? "دليل الصيانة" : "Maintenance guides" },
     { href: "/blog", label: t.nav.blog },

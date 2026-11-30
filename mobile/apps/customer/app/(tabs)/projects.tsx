@@ -141,6 +141,25 @@ export default function TabsProjectsScreen() {
         ))}
       </HubSection>
 
+      {/* PROVIDERS: «اطلب فني» and the directory of verified technicians/companies */}
+      <HubSection
+        icon="people-outline"
+        title={t('services.hub.title')}
+        subtitle={t('services.hub.hint')}
+        action={{ label: t('services.hub.request'), onPress: authed('/technicians/request') }}
+        secondary={{ label: t('services.hub.browse'), icon: 'search-outline', onPress: () => go('/technicians') }}
+        seeAll={signedIn ? { label: t('services.hub.mine'), onPress: () => go('/technicians/jobs') } : undefined}
+      />
+
+      {/* TENDERS: مناقصات — tender/index (mine), tender/new */}
+      <HubSection
+        icon="hammer-outline"
+        title={t('tenders.hub.title')}
+        subtitle={t('tenders.hub.hint')}
+        action={{ label: t('tenders.hub.new'), onPress: authed('/tender/new') }}
+        seeAll={signedIn ? { label: t('tenders.hub.mine'), onPress: () => go('/tender') } : undefined}
+      />
+
       <HubSection
         icon="calculator-outline"
         title={t('projects.calculator.title')}

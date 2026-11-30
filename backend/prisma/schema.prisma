@@ -465,6 +465,11 @@ model User {
   deviceTokens             DeviceToken[]
   verifications            CustomerVerification[]    @relation("VerificationApplicant")
   reviewedVerifications    CustomerVerification[]    @relation("VerificationReviewer")
+  // Services (PROVIDERS): public provider profile, «اطلب فني» jobs, contacts and ratings
+  serviceProviderProfile   ServiceProviderProfile?
+  serviceJobs              ServiceJob[]
+  serviceReveals           ServiceContactReveal[]
+  serviceReviews           ServiceProviderReview[]
 
   @@map("users")
 }
@@ -3641,6 +3646,14 @@ model PartRequest {
   hiddenById     String?
   /// Last time an admin sent it again to newly matching traders.
   redispatchedAt DateTime?
+  /// Quote lines (parts/services), 1..30: [{ no, kind, name, quantity, unit, brand,
+  /// partNumber, notes, images, categoryId }]. Null on single-part requests from
+  /// before lines existed: read as one line (open-market/market-lines.ts).
+  lines          Json?
+  /// Number of lines (1 for single-part requests), for "N items" texts and coverage.
+  lineCount      Int              @default(1)
+  /// Private files (Excel/PDF/…): [{ url, name, size, mime }], see MarketFile.
+  attachments    Json?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -3650,6 +3663,7 @@ model PartRequest {
   region     Region?               @relation(fields: [regionId], references: [id], onDelete: SetNull)
   offers     PartOffer[]
   dispatches PartRequestDispatch[]
+  categories PartRequestCategory[]
 
   @@index([countryCode, status, createdAt])
   @@index([status, createdAt])
@@ -3660,6 +3674,38 @@ model PartRequest {
 }
 
 /// One trader told about one request: drives push → WhatsApp fallback and the reminder.
+/// Categories of a multi-line request (request category ∪ line categories), for
+/// matching and backfill. Single-category requests may have no rows (categoryId).
+model PartRequestCategory {
+  requestId  String
+  categoryId String
+
+  request PartRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, categoryId])
+  @@index([categoryId])
+  @@map("part_request_categories")
+}
+
+/// A private file uploaded for the open market (POST /market/files). Referenced
+/// from PartRequest.attachments / PartOffer.attachment by URL; access is checked
+/// against those references (GET /market/files/:filename).
+model MarketFile {
+  id         String   @id @default(uuid())
+  /// Generated name, also the last URL segment.
+  filename   String   @unique @db.VarChar(64)
+  uploaderId String
+  /// The uploaded name, cleaned (shown to the other side masked).
+  name       String   @db.VarChar(160)
+  mimeType   String   @db.VarChar(100)
+  sizeBytes  Int
+  sha256     String   @db.Char(64)
+  createdAt  DateTime @default(now())
+
+  @@index([uploaderId, createdAt])
+  @@map("market_files")
+}
+
 model PartRequestDispatch {
   id          String    @id @default(uuid())
   requestId   String
@@ -3717,6 +3763,12 @@ model PartOffer {
   priceHistory   Json?
   /// Last time an active offer's prices changed ("updated" on the card).
   priceUpdatedAt DateTime?
+  /// Per-line prices on a multi-line request: [{ line, unitPrice, quantity, subtotal,
+  /// alternative, note, leadTimeDays }]. Null for an options offer. minPrice then
+  /// holds the offer TOTAL (auto-sum or the trader's discounted total).
+  lineItems      Json?
+  /// Optional private file (e.g. the customer's sheet with prices): { url, name, size, mime }.
+  attachment     Json?
   /// Admin moderation: hidden from the customer; the trader sees "hidden by moderation".
   hiddenAt       DateTime?
   hiddenReason   String?         @db.Text
@@ -3788,6 +3840,8 @@ model Country {
   servedBy        TraderServedCountry[]
   partRequests    PartRequest[]
   verifications   CustomerVerification[]
+  serviceProviders ServiceProviderProfile[]
+  serviceJobs      ServiceJob[]
 
   @@map("geo_countries")
 }
@@ -3804,6 +3858,8 @@ model Region {
 
   country      Country       @relation(fields: [countryCode], references: [code], onDelete: Cascade)
   partRequests PartRequest[]
+  serviceJobs            ServiceJob[]
+  serviceProviderRegions ServiceProviderRegion[]
 
   @@unique([countryCode, nameEn])
   @@index([countryCode, sortOrder])
@@ -3927,4 +3983,942 @@ model CustomerVerification {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("customer_verifications")
+}
+
+// ─── Services: provider directory and «اطلب فني» (PROVIDERS) ────────────────
+// A verified technician/company (User.proType + proVerifiedAt) gets a public
+// ServiceProviderProfile. Customers post ServiceJobs; matching providers are
+// told and answer with ServiceJobOffers; the customer reveals a contact and
+// deals directly (Montra is not a party), then rates. See docs/SERVICES.md.
+
+/// Families of service categories (the directory groups its filters by them).
+enum ServiceCategoryGroup {
+  ELEVATOR
+  SITE_WORKS
+  ENGINEERING
+  LOGISTICS
+}
+
+/// Admin-managed services providers offer and jobs ask for (elevator work and
+/// related trades: scaffolding, civil works, cranes…). Seeded by the migration.
+model ServiceCategory {
+  id           String               @id @default(uuid())
+  slug         String               @unique @db.VarChar(60)
+  nameAr       String               @db.VarChar(100)
+  nameEn       String               @db.VarChar(100)
+  /// Other languages: { "fr": "Installation" }.
+  translations Json?
+  /// Icon name (Ionicons / lucide-style), optional.
+  icon         String?              @db.VarChar(50)
+  group        ServiceCategoryGroup @default(ELEVATOR)
+  sortOrder    Int                  @default(0)
+  isActive     Boolean              @default(true)
+  /// ISO2 codes where it is offered; null or [] = every country.
+  countries    Json?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  providers ServiceProviderService[]
+  jobs      ServiceJob[]
+
+  @@index([group, sortOrder])
+  @@map("service_categories")
+}
+
+/// FREE: monthly free answers in the SUBSCRIPTION phase. SUBSCRIBED: no limit
+/// while subscribedUntil is ahead. EXEMPT: no limit, set by an admin (partners).
+enum ProviderTier {
+  FREE
+  SUBSCRIBED
+  EXEMPT
+}
+
+model ServiceProviderProfile {
+  id              String          @id @default(uuid())
+  userId          String          @unique
+  /// Copied from User.proType when the profile is created (TECHNICIAN | COMPANY).
+  kind            CustomerProType
+  displayName     String          @db.VarChar(150)
+  logo            String?         @db.VarChar(500)
+  bio             String?         @db.Text
+  countryCode     String          @db.Char(2)
+  /// true: every region of the country (regions rows ignored).
+  coversWholeCountry Boolean      @default(false)
+  yearsExperience Int?
+  /// Work photos (our uploads): ["https://…/uploads/…"].
+  portfolio       Json?
+  rating          Float           @default(0)
+  ratingCount     Int             @default(0)
+  /// Offers ÷ jobs received in the last 90 days, % (null: nothing received yet).
+  responseRate    Int?
+  /// Median minutes from dispatch to offer, last 90 days.
+  responseMinutes Int?
+  jobsReceived    Int             @default(0)
+  offersSent      Int             @default(0)
+  statsUpdatedAt  DateTime?
+  /// The provider paused new jobs (vacation…). Still listed.
+  acceptingJobs   Boolean         @default(true)
+  tier            ProviderTier    @default(FREE)
+  subscribedUntil DateTime?
+  /// Admin moderation: muted = no new jobs and no offers; hidden = out of the directory too.
+  mutedAt         DateTime?
+  mutedUntil      DateTime?
+  muteReason      String?         @db.Text
+  hiddenAt        DateTime?
+  hiddenReason    String?         @db.Text
+  hiddenById      String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country       Country                  @relation(fields: [countryCode], references: [code])
+  services      ServiceProviderService[]
+  regions       ServiceProviderRegion[]
+  brands        ServiceProviderBrand[]
+  dispatches    ServiceJobDispatch[]
+  offers        ServiceJobOffer[]
+  reveals       ServiceContactReveal[]
+  reviews       ServiceProviderReview[]
+  subscriptions ProviderSubscription[]
+
+  @@index([countryCode, hiddenAt])
+  @@index([rating])
+  @@map("service_provider_profiles")
+}
+
+/// A category a provider offers (many-to-many).
+model ServiceProviderService {
+  id         String @id @default(uuid())
+  providerId String
+  categoryId String
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  category ServiceCategory        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, categoryId])
+  @@index([categoryId])
+  @@map("service_provider_services")
+}
+
+model ServiceProviderRegion {
+  id         String @id @default(uuid())
+  providerId String
+  regionId   String
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  region   Region                 @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, regionId])
+  @@index([regionId])
+  @@map("service_provider_regions")
+}
+
+/// Elevator brands a provider works on (free text, normalized to trimmed case).
+model ServiceProviderBrand {
+  id         String @id @default(uuid())
+  providerId String
+  brand      String @db.VarChar(100)
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, brand])
+  @@index([brand])
+  @@map("service_provider_brands")
+}
+
+enum ServiceJobStatus {
+  OPEN
+  CLOSED
+  EXPIRED
+  CANCELLED
+}
+
+/// A customer's «اطلب فني» request.
+model ServiceJob {
+  id            String           @id @default(uuid())
+  /// SJ-XXXXXX, shown to both sides.
+  reference     String           @unique
+  userId        String
+  categoryId    String
+  title         String           @db.VarChar(200)
+  description   String?          @db.Text
+  /// { type?, brand?, floors?, stops?, loadKg?, ageYears? }
+  elevator      Json?
+  brand         String?          @db.VarChar(100)
+  images        Json?
+  voiceNoteUrl  String?          @db.VarChar(500)
+  countryCode   String           @db.Char(2)
+  regionId      String?
+  city          String?          @db.VarChar(100)
+  /// Free text ("this week, mornings") plus an optional date.
+  preferredTime String?          @db.VarChar(200)
+  preferredDate DateTime?
+  urgent        Boolean          @default(false)
+  source        PartRequestSource @default(APP)
+  status        ServiceJobStatus @default(OPEN)
+  expiresAt     DateTime
+  closedAt      DateTime?
+  offersCount   Int              @default(0)
+  offersNotified Int             @default(0)
+  lastCustomerNoticeAt DateTime?
+  hiddenAt      DateTime?
+  hiddenReason  String?          @db.Text
+  hiddenById    String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   ServiceCategory      @relation(fields: [categoryId], references: [id])
+  country    Country              @relation(fields: [countryCode], references: [code])
+  region     Region?              @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  dispatches ServiceJobDispatch[]
+  offers     ServiceJobOffer[]
+
+  @@index([countryCode, status, createdAt])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@index([categoryId, status])
+  @@map("service_jobs")
+}
+
+model ServiceJobDispatch {
+  id            String    @id @default(uuid())
+  jobId         String
+  providerId    String
+  createdAt     DateTime  @default(now())
+  notifyPending Boolean   @default(false)
+  notifiedAt    DateTime?
+  pushSentAt    DateTime?
+  /// WhatsApp template fallback sent (or attempted) for a dispatch the provider did not open.
+  whatsappAt    DateTime?
+  seenAt        DateTime?
+  declinedAt    DateTime?
+
+  job      ServiceJob             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, providerId])
+  @@index([providerId, createdAt])
+  @@index([notifyPending, createdAt])
+  @@map("service_job_dispatches")
+}
+
+enum ServiceJobOfferStatus {
+  ACTIVE
+  WITHDRAWN
+  EXPIRED
+}
+
+model ServiceJobOffer {
+  id           String                @id @default(uuid())
+  jobId        String
+  providerId   String
+  /// Inspection/visit fee; null = free visit or not stated.
+  visitFee     Decimal?              @db.Decimal(15, 3)
+  /// Estimate for the work (a range when estimateMax is set).
+  estimateMin  Decimal?              @db.Decimal(15, 3)
+  estimateMax  Decimal?              @db.Decimal(15, 3)
+  currency     String                @db.VarChar(3)
+  availability String?               @db.VarChar(200)
+  availableFrom DateTime?
+  note         String?               @db.Text
+  status       ServiceJobOfferStatus @default(ACTIVE)
+  /// Counted against the provider's monthly free answers (SUBSCRIPTION phase, FREE tier).
+  quotaCounted Boolean               @default(false)
+  hiddenAt     DateTime?
+  hiddenReason String?               @db.Text
+  hiddenById   String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  job      ServiceJob             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  reveals  ServiceContactReveal[]
+  booking  ServiceBooking?
+
+  @@unique([jobId, providerId])
+  @@index([providerId, createdAt])
+  @@index([jobId, status])
+  @@map("service_job_offers")
+}
+
+/// The customer got a provider's contact: from an offer on their job, or from
+/// the provider's public profile (jobId/offerId null). Allows one rating.
+model ServiceContactReveal {
+  id                String    @id @default(uuid())
+  userId            String
+  providerId        String
+  jobId             String?
+  offerId           String?
+  createdAt         DateTime  @default(now())
+  reviewRequestedAt DateTime?
+
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  offer    ServiceJobOffer?       @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  review   ServiceProviderReview?
+
+  @@unique([userId, offerId])
+  @@index([userId, providerId])
+  @@index([providerId, createdAt])
+  @@index([reviewRequestedAt, createdAt])
+  @@map("service_contact_reveals")
+}
+
+model ServiceProviderReview {
+  id             String   @id @default(uuid())
+  providerId     String
+  userId         String
+  /// One rating per reveal (= per job, or per profile contact).
+  revealId       String   @unique
+  jobId          String?
+  rating         Int
+  comment        String?  @db.Text
+  isPublic       Boolean  @default(true)
+  excludedReason String?  @db.VarChar(40)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reveal   ServiceContactReveal   @relation(fields: [revealId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, createdAt])
+  @@index([userId])
+  @@map("service_provider_reviews")
+}
+
+enum ProviderSubscriptionStatus {
+  PENDING
+  RECEIPT_SUBMITTED
+  ACTIVE
+  REJECTED
+  CANCELLED
+}
+
+/// A paid month (or more) of the SUBSCRIPTION phase: wallet (instant) or a
+/// bank-transfer receipt approved by finance/admin.
+model ProviderSubscription {
+  id              String                     @id @default(uuid())
+  providerId      String
+  months          Int
+  amount          Decimal                    @db.Decimal(15, 3)
+  currency        String                     @db.VarChar(3)
+  countryCode     String                     @db.Char(2)
+  /// WALLET | BANK_TRANSFER
+  method          String                     @db.VarChar(20)
+  status          ProviderSubscriptionStatus @default(PENDING)
+  referenceCode   String                     @unique
+  proofImageUrl   String?                    @db.VarChar(500)
+  proofAssetId    String?                    @unique
+  walletTransactionId String?                @unique
+  startsAt        DateTime?
+  endsAt          DateTime?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?                    @db.Text
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([providerId, createdAt])
+  @@map("provider_subscriptions")
+}
+
+enum ServiceBookingStatus {
+  PENDING_PAYMENT
+  PAID
+  CANCELLED
+  REFUNDED
+  SETTLED
+}
+
+/// Phase 3 (BOOKING): «احجز عبر مونترا» — the customer pays the visit fee via
+/// Montra, which keeps commissionPercent. Data model only; payment flow is TODO.
+model ServiceBooking {
+  id                String               @id @default(uuid())
+  offerId           String               @unique
+  jobId             String
+  userId            String
+  providerId        String
+  visitFee          Decimal              @db.Decimal(15, 3)
+  currency          String               @db.VarChar(3)
+  commissionPercent Decimal              @db.Decimal(5, 2)
+  commissionAmount  Decimal              @db.Decimal(15, 3)
+  status            ServiceBookingStatus @default(PENDING_PAYMENT)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  offer ServiceJobOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([providerId, createdAt])
+  @@map("service_bookings")
+}
+
+enum ServiceReportTarget {
+  OFFER
+  PROVIDER
+  JOB
+  CUSTOMER
+}
+
+enum ServiceReportAction {
+  NONE
+  HIDE_CONTENT
+  MUTE_PROVIDER
+  HIDE_PROVIDER
+  HIDE_REVIEW
+}
+
+/// Reports on services (same pattern as MarketReport; plain ids, no relations).
+model ServiceReport {
+  id             String              @id @default(uuid())
+  reporterUserId String
+  /// CUSTOMER or PROVIDER
+  reporterSide   String              @db.VarChar(10)
+  targetType     ServiceReportTarget
+  jobId          String?
+  offerId        String?
+  providerId     String?
+  targetUserId   String?
+  countryCode    String?             @db.Char(2)
+  reason         MarketReportReason
+  note           String?             @db.Text
+  status         MarketReportStatus  @default(OPEN)
+  action         ServiceReportAction?
+  resolutionNote String?             @db.Text
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([countryCode, status])
+  @@index([reporterUserId, createdAt])
+  @@index([providerId])
+  @@map("service_reports")
+}
+
+// ---------------------------------------------------------------------------
+// Tenders (مناقصات) — docs/TENDERS.md. Customer/bidder ids are plain columns
+// (no Prisma relation to User) so this block never edits shared models.
+// ---------------------------------------------------------------------------
+
+enum TenderStatus {
+  DRAFT
+  PENDING_PAYMENT
+  OPEN
+  CLOSED
+  AWARDED
+  CANCELLED
+  EXPIRED_NO_BIDS
+}
+
+enum TenderBidderKind {
+  COMPANY
+  TRADER
+}
+
+enum TenderParticipantStatus {
+  PENDING_PAYMENT
+  JOINED
+  REFUNDED
+}
+
+enum TenderBidStatus {
+  SUBMITTED
+  WITHDRAWN
+}
+
+enum TenderPaymentPurpose {
+  CREATION
+  ENTRY
+}
+
+enum TenderPaymentMethod {
+  WALLET
+  BANK_TRANSFER
+  FREE
+}
+
+enum TenderPaymentStatus {
+  PENDING
+  RECEIPT_SUBMITTED
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  REFUNDED
+  /// The refund cannot go to the wallet (other currency): finance pays it back by hand.
+  REFUND_DUE
+}
+
+/// A customer's call for bids (installation, maintenance, supply, …). Bids are sealed until close.
+model Tender {
+  id               String       @id @default(uuid())
+  reference        String       @unique @db.VarChar(20)
+  customerId       String
+  title            String       @db.VarChar(200)
+  description      String?      @db.Text
+  /// ["INSTALLATION","SUPPLY",…] (TenderService in tenders/tender-policy.ts), at least one.
+  services         Json
+  /// services includes SUPPLY: approved parts traders may bid too.
+  hasSupply        Boolean      @default(false)
+  countryCode      String       @db.Char(2)
+  regionId         String?
+  currency         String       @db.Char(3)
+  currencyDecimals Int          @default(2)
+  deadline         DateTime
+  siteVisitNote    String?      @db.Text
+  sourceProjectId  String?
+  status           TenderStatus @default(DRAFT)
+  /// Frozen when the creation fee is asked for / the entry fee when the tender opens.
+  creationFee      Decimal      @default(0) @db.Decimal(15, 3)
+  entryFee         Decimal      @default(0) @db.Decimal(15, 3)
+  publishedAt      DateTime?
+  /// Eligible bidders were told about it (scheduler, once).
+  announcedAt      DateTime?
+  closedAt         DateTime?
+  closedEarly      Boolean      @default(false)
+  awardedBidId     String?      @unique
+  awardedAt        DateTime?
+  /// COMPANY winner: the ServiceContactReveal recorded at award (its rating feeds the provider profile).
+  winnerRevealId   String?
+  /// "Rate the winner" reminder sent (scheduler, once).
+  rateRequestedAt  DateTime?
+  expiredAt        DateTime?
+  cancelledAt      DateTime?
+  /// CUSTOMER | ADMIN
+  cancelledBy      String?      @db.VarChar(10)
+  cancelReason     String?      @db.Text
+  hiddenAt         DateTime?
+  hiddenById       String?
+  hideReason       String?      @db.Text
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  items        TenderItem[]
+  files        TenderFile[]
+  participants TenderParticipant[]
+  bids         TenderBid[]
+  payments     TenderPayment[]
+  review       TenderReview?
+
+  @@index([status, deadline])
+  @@index([customerId, createdAt])
+  @@index([countryCode, status, deadline])
+  @@index([status, announcedAt])
+  @@index([status, awardedAt])
+  @@map("tenders")
+}
+
+/// Optional structured lines (from the BOM tool).
+model TenderItem {
+  id        String  @id @default(uuid())
+  tenderId  String
+  itemId    String?
+  name      String  @db.VarChar(300)
+  specs     String? @db.Text
+  quantity  Decimal @db.Decimal(15, 3)
+  unit      String? @db.VarChar(30)
+  sortOrder Int     @default(0)
+
+  tender Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+
+  @@index([tenderId, sortOrder])
+  @@map("tender_items")
+}
+
+/// A private file of a tender (owner + paid entrants) or of a bid (bidder; owner after close).
+model TenderFile {
+  id           String   @id @default(uuid())
+  filename     String   @unique @db.VarChar(100)
+  originalName String   @db.VarChar(255)
+  mimeType     String   @db.VarChar(120)
+  sizeBytes    Int
+  uploaderId   String
+  tenderId     String?
+  bidId        String?
+  createdAt    DateTime @default(now())
+
+  tender Tender?    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  bid    TenderBid? @relation(fields: [bidId], references: [id], onDelete: Cascade)
+
+  @@index([tenderId])
+  @@index([bidId])
+  @@index([uploaderId, createdAt])
+  @@map("tender_files")
+}
+
+/// A company (or, for SUPPLY, a trader) that joined a tender by paying the entry fee.
+model TenderParticipant {
+  id        String                  @id @default(uuid())
+  tenderId  String
+  userId    String
+  kind      TenderBidderKind
+  traderId  String?
+  status    TenderParticipantStatus @default(PENDING_PAYMENT)
+  joinedAt  DateTime?
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+
+  tender Tender     @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  bid    TenderBid?
+
+  @@unique([tenderId, userId])
+  @@index([userId, status])
+  @@index([tenderId, status])
+  @@map("tender_participants")
+}
+
+/// A sealed bid: amounts are served to nobody but the bidder until the tender closes.
+model TenderBid {
+  id            String          @id @default(uuid())
+  tenderId      String
+  participantId String          @unique
+  totalAmount   Decimal         @db.Decimal(15, 3)
+  /// [{ service, amount, note? }]
+  breakdown     Json?
+  /// [{ tenderItemId, unitPrice }] when the tender has items.
+  lines         Json?
+  executionDays Int?
+  warranty      String?         @db.VarChar(200)
+  paymentTerms  String?         @db.Text
+  notes         String?         @db.Text
+  status        TenderBidStatus @default(SUBMITTED)
+  submittedAt   DateTime        @default(now())
+  withdrawnAt   DateTime?
+  updatedAt     DateTime        @updatedAt
+
+  tender      Tender            @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  participant TenderParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  files       TenderFile[]
+
+  @@index([tenderId, status])
+  @@map("tender_bids")
+}
+
+/// Creation fee (customer) or entry fee (bidder): wallet debit or bank-transfer receipt approved by finance.
+model TenderPayment {
+  id              String               @id @default(uuid())
+  tenderId        String
+  participantId   String?
+  payerId         String
+  purpose         TenderPaymentPurpose
+  method          TenderPaymentMethod
+  amount          Decimal              @db.Decimal(15, 3)
+  currency        String               @db.Char(3)
+  status          TenderPaymentStatus  @default(PENDING)
+  referenceCode   String               @unique @db.VarChar(30)
+  proofImageUrl   String?
+  /// One uploaded receipt backs at most one payment.
+  proofAssetId    String?              @unique
+  walletTxId      String?
+  refundTxId      String?
+  refundedAt      DateTime?
+  refundReference String?              @db.VarChar(120)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?              @db.Text
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  tender Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([tenderId, purpose])
+  @@index([payerId, createdAt])
+  @@map("tender_payments")
+}
+
+/// The customer's rating of the winner (same integrity rules as market ratings).
+model TenderReview {
+  id             String   @id @default(uuid())
+  tenderId       String   @unique
+  customerId     String
+  bidderUserId   String
+  rating         Int
+  comment        String?  @db.Text
+  excludedReason String?  @db.VarChar(40)
+  isPublic       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  tender Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+
+  @@index([bidderUserId, createdAt])
+  @@map("tender_reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Used / surplus market (سوق المستعمل) — docs/USED_MARKET.md. Classifieds:
+// Montra is not a party. User ids are plain columns (no relation to User) so
+// this block never edits shared models.
+// ---------------------------------------------------------------------------
+
+enum UsedCondition {
+  WORKING_TESTED
+  NEEDS_SERVICE
+  FOR_PARTS
+  NEW_SURPLUS
+}
+
+enum UsedPriceMode {
+  FIXED
+  NEGOTIABLE
+}
+
+enum UsedListingStatus {
+  PENDING_REVIEW
+  ACTIVE
+  RESERVED
+  SOLD
+  EXPIRED
+  REJECTED
+}
+
+enum UsedWantedStatus {
+  OPEN
+  CLOSED
+  EXPIRED
+}
+
+enum UsedReportTarget {
+  LISTING
+  SELLER
+  WANTED
+}
+
+enum UsedReportAction {
+  NONE
+  HIDE_CONTENT
+  MUTE_SELLER
+  MARK_FRAUD
+  HIDE_REVIEW
+}
+
+/// Used-market categories (admin-managed, OLX-style). safetyCritical: listings wait for admin review.
+model UsedCategory {
+  id             String   @id @default(uuid())
+  slug           String   @unique @db.VarChar(60)
+  nameAr         String   @db.VarChar(100)
+  nameEn         String   @db.VarChar(100)
+  icon           String?  @db.VarChar(60)
+  safetyCritical Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  listings UsedListing[]
+  wanted   UsedWantedAd[]
+
+  @@index([isActive, sortOrder])
+  @@map("used_categories")
+}
+
+model UsedListing {
+  id                String             @id @default(uuid())
+  reference         String             @unique @db.VarChar(20)
+  sellerUserId      String
+  title             String             @db.VarChar(150)
+  description       String?            @db.Text
+  categoryId        String
+  brand             String?            @db.VarChar(80)
+  model             String?            @db.VarChar(80)
+  year              Int?
+  condition         UsedCondition?
+  quantity          Int                @default(1)
+  priceMode         UsedPriceMode      @default(FIXED)
+  price             Decimal?           @db.Decimal(15, 3)
+  currency          String             @db.Char(3)
+  currencyDecimals  Int                @default(2)
+  countryCode       String             @db.Char(2)
+  regionId          String?
+  city              String?            @db.VarChar(100)
+  /// Our uploads (1–10): ["https://…/uploads/…"].
+  images            Json
+  /// Private market files [{url,name,size,mime}]: seller, admins, buyers after a reveal.
+  documents         Json?
+  status            UsedListingStatus  @default(ACTIVE)
+  /// In a safety-critical category: disclaimer, admin review before publishing (or blocked by policy).
+  safetyCritical    Boolean            @default(false)
+  /// Safety words found in the text of another category: an admin hint only (does not hold publishing).
+  safetyFlag        Boolean            @default(false)
+  publishedAt       DateTime?
+  expiresAt         DateTime
+  renewedAt         DateTime?
+  expiryWarnedAt    DateTime?
+  expiredNotifiedAt DateTime?
+  reservedAt        DateTime?
+  soldAt            DateTime?
+  reviewedById      String?
+  reviewedAt        DateTime?
+  rejectionReason   String?            @db.Text
+  hiddenAt          DateTime?
+  hiddenReason      String?            @db.Text
+  hiddenById        String?
+  fraudAt           DateTime?
+  /// Featured listings (later monetization phase): flag only, payment TODO.
+  featuredUntil     DateTime?
+  /// Deleted by the seller (kept for reveals, reviews and reports).
+  removedAt         DateTime?
+  viewsCount        Int                @default(0)
+  revealsCount      Int                @default(0)
+  favoritesCount    Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  category  UsedCategory   @relation(fields: [categoryId], references: [id])
+  favorites UsedFavorite[]
+
+  @@index([status, countryCode, categoryId])
+  @@index([sellerUserId, status])
+  @@index([status, expiresAt])
+  @@index([categoryId])
+  @@index([sellerUserId, createdAt])
+  @@index([createdAt])
+  @@map("used_listings")
+}
+
+model UsedFavorite {
+  id        String   @id @default(uuid())
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+
+  listing UsedListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([listingId])
+  @@map("used_favorites")
+}
+
+/// «تواصل»: a buyer revealed a seller's contact (from a listing, or a reply to their wanted ad).
+model UsedContactReveal {
+  id                String    @id @default(uuid())
+  buyerUserId       String
+  sellerUserId      String
+  listingId         String?
+  wantedReplyId     String?
+  createdAt         DateTime  @default(now())
+  reviewRequestedAt DateTime?
+
+  @@unique([buyerUserId, listingId])
+  @@unique([buyerUserId, wantedReplyId])
+  @@index([sellerUserId, createdAt])
+  @@index([reviewRequestedAt, createdAt])
+  @@map("used_contact_reveals")
+}
+
+/// One rating per reveal (same integrity rules as market ratings).
+model UsedSellerReview {
+  id             String   @id @default(uuid())
+  sellerUserId   String
+  buyerUserId    String
+  revealId       String   @unique
+  listingId      String?
+  rating         Int
+  comment        String?  @db.Text
+  isPublic       Boolean  @default(true)
+  excludedReason String?  @db.VarChar(40)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([sellerUserId, createdAt])
+  @@index([buyerUserId])
+  @@map("used_seller_reviews")
+}
+
+/// Per-seller aggregates and moderation (created on first need).
+model UsedSeller {
+  userId      String    @id
+  rating      Float     @default(0)
+  ratingCount Int       @default(0)
+  mutedAt     DateTime?
+  mutedUntil  DateTime?
+  muteReason  String?   @db.Text
+  mutedById   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("used_sellers")
+}
+
+/// «مطلوب»: a buyer describes what they look for; matching sellers are notified and reply.
+model UsedWantedAd {
+  id            String           @id @default(uuid())
+  reference     String           @unique @db.VarChar(20)
+  buyerUserId   String
+  title         String           @db.VarChar(150)
+  description   String?          @db.Text
+  categoryId    String?
+  brand         String?          @db.VarChar(80)
+  maxBudget     Decimal?         @db.Decimal(15, 3)
+  currency      String           @db.Char(3)
+  countryCode   String           @db.Char(2)
+  regionId      String?
+  status        UsedWantedStatus @default(OPEN)
+  expiresAt     DateTime
+  notifiedCount Int              @default(0)
+  notifiedAt    DateTime?
+  closedAt      DateTime?
+  hiddenAt      DateTime?
+  hiddenReason  String?          @db.Text
+  hiddenById    String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  category UsedCategory?    @relation(fields: [categoryId], references: [id])
+  replies  UsedWantedReply[]
+
+  @@index([status, countryCode])
+  @@index([buyerUserId, createdAt])
+  @@index([status, expiresAt])
+  @@index([categoryId])
+  @@map("used_wanted_ads")
+}
+
+model UsedWantedReply {
+  id           String    @id @default(uuid())
+  wantedId     String
+  sellerUserId String
+  listingId    String?
+  note         String?   @db.Text
+  hiddenAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  wanted UsedWantedAd @relation(fields: [wantedId], references: [id], onDelete: Cascade)
+
+  @@unique([wantedId, sellerUserId])
+  @@index([sellerUserId])
+  @@map("used_wanted_replies")
+}
+
+model UsedReport {
+  id             String             @id @default(uuid())
+  reporterUserId String
+  targetType     UsedReportTarget
+  listingId      String?
+  wantedId       String?
+  sellerUserId   String?
+  countryCode    String?            @db.Char(2)
+  reason         MarketReportReason
+  note           String?            @db.Text
+  status         MarketReportStatus @default(OPEN)
+  action         UsedReportAction?
+  resolutionNote String?            @db.Text
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([countryCode, status])
+  @@index([reporterUserId, createdAt])
+  @@index([sellerUserId])
+  @@index([listingId])
+  @@map("used_reports")
 }

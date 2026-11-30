@@ -14,6 +14,7 @@
     "expo-clipboard": "*",
     "expo-constants": "*",
     "expo-device": "*",
+    "expo-document-picker": "*",
     "expo-image": "*",
     "expo-image-manipulator": "*",
     "expo-image-picker": "*",

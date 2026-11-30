@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_REQUEST_IMAGES } from '@montra/core';
+import { MAX_REQUEST_IMAGES, MAX_REQUEST_LINES } from '@montra/core';
 import { getChunkedJson, MarketKeys, setChunkedJson } from './storage';
 
 export interface DraftPhoto {
@@ -17,6 +17,15 @@ export interface DraftPhoto {
   height?: number;
   /** Set once uploaded; the request is sent with these. */
   url?: string;
+}
+
+/** One more item in the same request (the main item is the title/photos above). */
+export interface DraftLine {
+  key: string;
+  kind: 'PART' | 'SERVICE';
+  name: string;
+  quantity: number;
+  notes: string;
 }
 
 export interface RequestDraft {
@@ -34,6 +43,8 @@ export interface RequestDraft {
   countryCode: string;
   regionId: string;
   city: string;
+  /** Extra lines; with any, the request is sent as a multi-line quote request. */
+  lines: DraftLine[];
 }
 
 export const EMPTY_DRAFT: RequestDraft = {
@@ -51,6 +62,7 @@ export const EMPTY_DRAFT: RequestDraft = {
   countryCode: '',
   regionId: '',
   city: '',
+  lines: [],
 };
 
 let keySeq = 0;
@@ -62,7 +74,7 @@ export function newPhotoKey(): string {
 /** True when the draft holds something worth offering to continue (place alone is not). */
 export function hasContent(d: RequestDraft | null | undefined): boolean {
   if (!d) return false;
-  return !!(d.title.trim() || d.description.trim() || d.photos.length || d.voiceUri || d.brand.trim());
+  return !!(d.title.trim() || d.description.trim() || d.photos.length || d.voiceUri || d.brand.trim() || d.lines?.some((l) => l.name.trim()));
 }
 
 function sanitize(raw: Partial<RequestDraft> | null): RequestDraft {
@@ -70,7 +82,13 @@ function sanitize(raw: Partial<RequestDraft> | null): RequestDraft {
   const photos = Array.isArray(raw.photos)
     ? raw.photos.filter((p): p is DraftPhoto => !!p && typeof p.localUri === 'string' && typeof p.key === 'string')
     : [];
-  return { ...EMPTY_DRAFT, ...raw, photos: photos.slice(0, MAX_REQUEST_IMAGES) };
+  const lines = Array.isArray(raw.lines)
+    ? raw.lines
+        .filter((l): l is DraftLine => !!l && typeof l.key === 'string' && typeof l.name === 'string')
+        .map((l) => ({ ...l, kind: l.kind === 'SERVICE' ? ('SERVICE' as const) : ('PART' as const), quantity: Math.max(1, Number(l.quantity) || 1), notes: String(l.notes ?? '') }))
+        .slice(0, MAX_REQUEST_LINES - 1)
+    : [];
+  return { ...EMPTY_DRAFT, ...raw, photos: photos.slice(0, MAX_REQUEST_IMAGES), lines };
 }
 
 export function loadDraft(): Promise<RequestDraft | null> {

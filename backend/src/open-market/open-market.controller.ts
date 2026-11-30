@@ -12,17 +12,25 @@ import {
   Post,
   Put,
   Query,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { OpenMarketService } from './open-market.service';
 import { PushService, isExpoPushToken } from './push.service';
+import { MarketFilesService } from './market-files.service';
+import { MARKET_FILE_MAX_BYTES, contentDisposition } from './market-files';
 import {
   AdminPartRequestQueryDto,
   CreatePartRequestDto,
@@ -46,6 +54,75 @@ const MARKET_READ_THROTTLE = { limit: 120, ttl: 60_000, name: 'market-read' };
 const MARKET_WRITE_THROTTLE = { limit: 30, ttl: 60_000, name: 'market-write' };
 /** Posting requests: generous for a technician on a busy day, tight enough to stop bursts. */
 const CREATE_THROTTLE = { limit: 20, ttl: 3_600_000, name: 'market-create' };
+
+/** Uploads are heavier than reads: per user, on top of the daily count/size cap in MarketFilesService. */
+const FILE_UPLOAD_THROTTLE = { limit: 30, ttl: 3_600_000, name: 'market-file' };
+
+/**
+ * Private files for quote requests and offers (Excel/PDF/Word/CSV/images).
+ * Upload: customers and traders. Download: the uploader, admins, the request
+ * owner and the traders the request was sent to (see MarketFilesService.mayView).
+ * Declared before the customer controller so `files` is never read as an id.
+ */
+@ApiTags('open-market')
+@Controller('market/files')
+@SkipThrottle()
+@UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
+@UserThrottle(MARKET_READ_THROTTLE)
+@ApiBearerAuth()
+export class MarketFilesController {
+  constructor(private readonly files: MarketFilesService) {}
+
+  @Post()
+  @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+  @UserThrottle(FILE_UPLOAD_THROTTLE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MARKET_FILE_MAX_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a private file for a quote request or offer (xlsx, xls, csv, pdf, docx, doc, jpg, png, webp; 10 MB)' })
+  upload(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: { id: string }) {
+    return this.files.upload(user, file);
+  }
+
+  @Get(':filename')
+  @ApiOperation({ summary: 'Download a market file (uploader, admin, request owner, traders it was sent to)' })
+  async download(@Param('filename') filename: string, @CurrentUser() user: { id: string; role?: string }, @Res() res: Response) {
+    return sendMarketFile(res, await this.files.open(filename, user));
+  }
+
+  @Post(':filename/link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'A 5-minute plain download link (apps and browsers open it without the token)' })
+  link(@Param('filename') filename: string, @CurrentUser() user: { id: string; role?: string }) {
+    return this.files.link(filename, user);
+  }
+}
+
+type OpenedFile = Awaited<ReturnType<MarketFilesService['open']>>;
+
+function sendMarketFile(res: Response, { file, name, mime }: OpenedFile) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (file.kind === 'redirect') return res.redirect(302, file.url);
+  res.setHeader('Content-Type', mime);
+  res.setHeader('Content-Disposition', contentDisposition(name, mime.startsWith('image/')));
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  return res.sendFile(file.path);
+}
+
+/** Signed short-lived links (issued by POST /market/files/:filename/link to an authorised user). */
+@ApiTags('open-market')
+@Controller('market/files/dl')
+@Public()
+export class MarketFileLinksController {
+  constructor(private readonly files: MarketFilesService) {}
+
+  @Get(':exp/:sig/:filename')
+  @ApiOperation({ summary: 'Open a market file from a signed link' })
+  async open(@Param('exp') exp: string, @Param('sig') sig: string, @Param('filename') filename: string, @Res() res: Response) {
+    return sendMarketFile(res, await this.files.openSigned(filename, exp, sig));
+  }
+}
 
 /** Customers (technicians, installers, anyone): post requests, compare offers, contact, rate. */
 @ApiTags('open-market')

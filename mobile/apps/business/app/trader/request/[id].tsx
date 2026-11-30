@@ -56,7 +56,7 @@ export default function TraderRequestScreen() {
   const backToInbox = () => (router.canGoBack() ? router.back() : router.replace('/(trader)/market'));
 
   const send = async () => {
-    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t);
+    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), request.lines ?? []);
     if (!built.ok) {
       setErrors(built.errors);
       return;

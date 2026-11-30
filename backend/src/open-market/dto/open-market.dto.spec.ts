@@ -77,6 +77,47 @@ describe('open-market DTOs', () => {
     });
   });
 
+  describe('quote lines (multi-item requests)', () => {
+    const line = { name: 'كارتة تحكم', quantity: 2 };
+
+    it('accepts 1..30 lines without a title; title still required without lines', async () => {
+      expect(await dtoErrors(CreatePartRequestDto, { countryCode: 'EG', lines: [line] })).toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { countryCode: 'EG', lines: Array(30).fill(line) })).toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { countryCode: 'EG', lines: Array(31).fill(line) })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { countryCode: 'EG', lines: [] })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { countryCode: 'EG' })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { countryCode: 'EG', lines: [line], title: 'x' })).not.toEqual([]); // too short
+    });
+
+    it('validates each line and refuses unknown line fields (forbidNonWhitelisted)', async () => {
+      const ok = { countryCode: 'EG' };
+      expect(
+        await dtoErrors(CreatePartRequestDto, {
+          ...ok,
+          lines: [{ kind: 'SERVICE', name: 'تركيب', unit: 'زيارة', brand: 'x', partNumber: 'KM1', notes: 'n', images: ['/uploads/a.jpg'], categoryId: '0b6a8f8e-4f0e-4c1a-9a43-2a1f9f1b2c3d' }],
+        }),
+      ).toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { ...ok, lines: [{ name: '' }] })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { ...ok, lines: [{ ...line, kind: 'TOOL' }] })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { ...ok, lines: [{ ...line, quantity: 0 }] })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { ...ok, lines: [{ ...line, price: 5 }] })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { ...ok, lines: [{ ...line, images: ['a', 'b', 'c', 'd'] }] })).not.toEqual([]);
+      expect(await dtoErrors(CreatePartRequestDto, { ...ok, lines: [line], attachments: Array(6).fill('/api/v1/market/files/x') })).not.toEqual([]);
+    });
+
+    it('offers: per-line prices with an optional total and one attachment', async () => {
+      const lines = [{ line: 1, unitPrice: 1200, leadTimeDays: 3, alternative: true, note: 'بديل' }, { line: 2, unitPrice: 5.5 }];
+      expect(await dtoErrors(SubmitOfferDto, { lines })).toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines, total: 1000, attachments: ['/api/v1/market/files/x'] })).toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines, attachments: ['a', 'b'] })).not.toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines: [{ line: 0, unitPrice: 1 }] })).not.toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines: [{ line: 1, unitPrice: 0 }] })).not.toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines: [{ line: 1, unitPrice: 1, leadTimeDays: 400 }] })).not.toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines: [{ line: 1, unitPrice: 1, currency: 'USD' }] })).not.toEqual([]);
+      expect(await dtoErrors(SubmitOfferDto, { lines, total: 0 })).not.toEqual([]);
+    });
+  });
+
   describe('countries and devices', () => {
     it('takes upper-case ISO2 export countries only', async () => {
       expect(await dtoErrors(SetServedCountriesDto, { countryCodes: ['SA', 'LY'] })).toEqual([]);

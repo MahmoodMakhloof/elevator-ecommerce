@@ -10,11 +10,14 @@ import { ProjectOrdersService } from './project-orders.service';
 import { ProjectOrdersController } from './project-orders.controller';
 import { ProjectQuotesService } from './project-quotes.service';
 import { BomResolverService } from './bom/bom-resolver.service';
+import { BomToolController } from './bom-tool/bom-tool.controller';
+import { BomToolService } from './bom-tool/bom-tool.service';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { DeliveryNotesModule } from '../delivery-notes/delivery-notes.module';
 import { SettingsModule } from '../settings/settings.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
+import { TendersModule } from '../tenders/tenders.module';
 
 @Module({
   imports: [
@@ -24,8 +27,11 @@ import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
     SettingsModule,
     NotificationsModule,
     PricingEngineModule,
+    // TenderFilesService: the BOM sheet attached by «convert to tender».
+    TendersModule,
   ],
-  controllers: [ProjectsController, BomPatternsController, ProjectOrdersController],
+  // BomToolController first: its static `projects/bom/*` routes must win over `projects/:id`.
+  controllers: [BomToolController, ProjectsController, BomPatternsController, ProjectOrdersController],
   providers: [
     ProjectsService,
     MatchingService,
@@ -34,6 +40,7 @@ import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
     ProjectOrdersService,
     ProjectQuotesService,
     BomResolverService,
+    BomToolService,
   ],
   exports: [
     ProjectsService,
@@ -43,6 +50,7 @@ import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
     ProjectOrdersService,
     ProjectQuotesService,
     BomResolverService,
+    BomToolService,
   ],
 })
 export class ProjectsModule {}

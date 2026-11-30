@@ -49,8 +49,17 @@ const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
     { href: '/trader/returns', icon: 'return-down-back-outline', label: 'trader.screens.returns' },
     { href: '/trader/item-requests', icon: 'add-circle-outline', label: 'trader.screens.itemRequests' },
     { href: '/trader/market-settings', icon: 'options-outline', label: 'trader.screens.marketSettings' },
+    // TENDERS: supply tenders traders may bid on
+    { href: '/tenders', icon: 'hammer-outline', label: 'tenders.screens.list' },
+    // USED-MARKET: سوق المستعمل (traders sell used/surplus stock, answer «مطلوب» ads)
+    { href: '/used', icon: 'pricetags-outline', label: 'used.hub.title' },
   ],
-  factory: [{ href: '/factory/catalog/pricing', icon: 'resize-outline', label: 'factory.screens.pricing' }],
+  factory: [
+    { href: '/factory/catalog/pricing', icon: 'resize-outline', label: 'factory.screens.pricing' },
+    { href: '/used', icon: 'pricetags-outline', label: 'used.hub.title' },
+  ],
+  // «خدمات» mode has its own More tab (app/(provider)/more.tsx).
+  provider: [],
   unsupported: [],
 };
 

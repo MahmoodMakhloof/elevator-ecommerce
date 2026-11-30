@@ -7,6 +7,7 @@ import {
 import { ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MatchingService } from "./matching.service";
+import { assertManagedAwardingAvailable } from "./managed-awarding";
 import { ELIGIBLE_LISTING_WHERE, lineCandidates } from "./bom/availability";
 import { toDecimal, toNumber, round2 } from "../common/money.util";
 import {
@@ -45,6 +46,8 @@ export class OffersService {
   }
 
   async generateOffers(projectId: string, userId: string, userRole?: string) {
+    // Retired 2026-11-30 (managed-awarding.ts): 410 for new use; getOffers stays readable.
+    assertManagedAwardingAvailable();
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       include: {

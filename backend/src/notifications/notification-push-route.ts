@@ -5,9 +5,14 @@
  * Pure: no I/O, safe to unit test. The screen values are the contract with the
  * mobile apps' `notificationRoutes.ts` resolvers:
  *
- *   customer app  — store-order, store-return, wallet, project, project-quote, quote-request,
+ *   customer app  — store-order, store-return, wallet, project, quote-request,
  *                   service-request, cabin-order, maintenance, verification,
- *                   request, support-ticket
+ *                   request, support-ticket, tender (owner), tender-bid (bidder: business app),
+ *                   service-job, rate-provider, provider-profile (services, customer side),
+ *                   provider-job, provider-subscription (services, provider side: a provider
+ *                   is a customer account, so the business app receives these too)
+ *   both apps     — used-listing, used-wanted, used-contacts (used market, used-market/: any
+ *                   account buys and sells, so both apps resolve these)
  *   business app  — trader-order, trader-return, trader-project-order,
  *                   cabin-offer, cabin-order, support-ticket, trader-request
  *
@@ -66,6 +71,16 @@ function idFromLink(link: string | null | undefined, prefixes: string[]): string
   return undefined;
 }
 
+/** Used market (used-market/used-market.util.ts notifyUsed): same screens in both apps. */
+function usedRoute(m: Record<string, unknown>): PushRoute | null {
+  if (str(m.usedRevealId)) return { screen: 'used-contacts', ...(str(m.usedListingId) ? { extra: { listingId: str(m.usedListingId)! } } : {}) };
+  const usedWantedId = str(m.usedWantedId);
+  if (usedWantedId) return { screen: 'used-wanted', id: usedWantedId };
+  const usedListingId = str(m.usedListingId);
+  if (usedListingId) return { screen: 'used-listing', id: usedListingId };
+  return null;
+}
+
 function customerRoute(n: RoutableNotification): PushRoute | null {
   const m = meta(n);
   const type = n.type ?? '';
@@ -73,6 +88,27 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   if (type === 'PRO_VERIFICATION_REVIEWED' || type === 'PRO_VERIFICATION_SUBMITTED') {
     return { screen: 'verification' };
   }
+  // Services (PROVIDERS, providers/ + service-jobs/).
+  const providerJobId = str(m.providerJobId);
+  if (providerJobId) return { screen: 'provider-job', id: providerJobId };
+  const providerSubscriptionId = str(m.providerSubscriptionId);
+  if (providerSubscriptionId) return { screen: 'provider-subscription', id: providerSubscriptionId };
+  const serviceJobId = str(m.serviceJobId);
+  if (serviceJobId) {
+    const offerId = str(m.offerId);
+    if (m.kind === 'SERVICE_RATE' && offerId) return { screen: 'rate-provider', id: offerId, extra: { jobId: serviceJobId } };
+    return { screen: 'service-job', id: serviceJobId };
+  }
+  const serviceProviderId = str(m.serviceProviderId);
+  if (serviceProviderId) return { screen: 'provider-profile', id: serviceProviderId, ...(m.kind === 'SERVICE_RATE' ? { extra: { rate: '1' } } : {}) };
+
+  const used = usedRoute(m);
+  if (used) return used;
+
+  // Tenders (tenders/tenders.util.ts): the owner's screen, or the bidder's (business app / provider web).
+  const tenderId = str(m.tenderId);
+  if (tenderId) return { screen: m.tenderRole === 'bidder' ? 'tender-bid' : 'tender', id: tenderId };
+
   const ticketId = str(m.ticketId) ?? idFromLink(n.link, ['/support/']);
   if (ticketId) return { screen: 'support-ticket', id: ticketId };
 
@@ -92,12 +128,13 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   if (maintenanceId) return { screen: 'maintenance', id: maintenanceId };
 
   const projectId = str(m.projectId);
-  // A published Montra quote opens the project's offers screen
-  // (/project/[id]/offers, keyed by project id). Without a project id the
-  // quote alone cannot be opened, so it falls through.
+  // Montra-managed awarding is retired (projects/managed-awarding.ts): the
+  // offers/quotation screen is gone, so an old project-quote notification
+  // opens the project (BOM tool + history). quoteId stays as context. The
+  // apps still map a legacy 'project-quote' screen to the project too.
   const quoteId = str(m.quoteId);
   if (projectId && quoteId) {
-    return { screen: 'project-quote', id: projectId, extra: { projectId, quoteId } };
+    return { screen: 'project', id: projectId, extra: { projectId, quoteId } };
   }
   if (projectId) return { screen: 'project', id: projectId };
 
@@ -117,6 +154,9 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
 
 function traderRoute(n: RoutableNotification): PushRoute | null {
   const m = meta(n);
+
+  const used = usedRoute(m);
+  if (used) return used;
 
   const ticketId = str(m.ticketId) ?? idFromLink(n.link, ['/dashboard/support/']);
   if (ticketId) return { screen: 'support-ticket', id: ticketId };

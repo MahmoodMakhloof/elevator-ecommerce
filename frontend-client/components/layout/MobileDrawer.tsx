@@ -125,6 +125,9 @@ export function MobileDrawer({
   const services: NavLink[] = [
     { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
     { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
+    { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },
+    // PROVIDERS: directory of verified technicians/companies and «اطلب فني»
+    { href: "/technicians", label: L("اطلب فني أو شركة", "Find a technician"), icon: Wrench },
     {
       href: "/services/installation",
       label: L("تركيب أسانسير", "Installation"),
@@ -172,6 +175,11 @@ export function MobileDrawer({
           label: L("عقود الصيانة", "Maintenance contracts"),
           icon: ClipboardList,
         },
+        { href: "/technicians/jobs", label: L("طلبات الفنيين", "Technician requests"), icon: Wrench },
+        // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.
+        ...(user.serviceProviderId || (user.proType && user.proVerifiedAt)
+          ? [{ href: "/provider", label: L("لوحة مقدّم الخدمة", "Provider dashboard"), icon: LayoutDashboard }]
+          : []),
         { href: "/wallet", label: t.nav.wallet, icon: Wallet },
         { href: "/favorites", label: t.nav.favorites, icon: Heart },
       ]

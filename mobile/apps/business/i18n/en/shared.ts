@@ -16,7 +16,7 @@ export const shared = {
 
   signIn: {
     title: 'Montra Business',
-    subtitle: 'For traders and cabin factories. Sign in with the phone number on your account.',
+    subtitle: 'For traders, cabin factories and verified technicians and elevator companies. Sign in with the phone number on your account.',
     noAccount: 'No business account uses this number. Apply to join as a trader or factory, or sign in with your email if your account uses one.',
     noAccountTitle: 'No business account yet?',
     noAccountHint: 'Apply here; once approved and your account is active, sign in with the same number.',

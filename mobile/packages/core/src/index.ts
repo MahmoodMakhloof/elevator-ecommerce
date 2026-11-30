@@ -35,6 +35,12 @@ export * as storeApi from './api/store';
 export * as projectsApi from './api/projects';
 export * as traderApi from './api/trader';
 export * as cabinApi from './api/cabin';
+// PROVIDERS: technicians directory, «اطلب فني» jobs, provider mode (business app «خدمات»)
+export * as servicesApi from './api/services';
+// TENDERS: مناقصات (customer app create/manage/award; business app bidders)
+export * as tendersApi from './api/tenders';
+// USED-MARKET: سوق المستعمل (both apps: browse, list, «تواصل», wanted ads)
+export * as usedApi from './api/used';
 
 // Domain types, re-exported flat for convenience
 export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';
@@ -64,8 +70,15 @@ export type {
   MarketCategory,
   UpdatePartRequestInput,
   TraderMarketStats,
+  LineKind,
+  RequestLine,
+  RequestLineInput,
+  OfferLine,
+  OfferLineInput,
+  LineCoverage,
+  MarketFileRef,
 } from './api/market';
-export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS } from './api/market';
+export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
 export type { AppNotification, NotificationType } from './api/notifications';
 export type { DevicePlatform } from './api/devices';
@@ -85,6 +98,7 @@ export * from './format';
 // Device features
 export * from './push';
 export * from './media';
+export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
 export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
 
 // Hooks

@@ -260,14 +260,47 @@ export async function getProjectQuote(id: string, signal?: AbortSignal): Promise
   return res && typeof res === 'object' && 'id' in res && res.id ? (res as ProjectQuote) : null;
 }
 
-/** Awarding (ترسية). `quoteId` pins the figures on screen; a newer quote answers 409 QUOTE_CHANGED. */
-export function acceptProjectQuote(id: string, quoteId: string): Promise<AcceptProjectQuoteResult> {
-  return http.post(`/projects/${encodeURIComponent(id)}/quote/accept`, { quoteId });
+// Montra-managed awarding is retired (backend/src/projects/managed-awarding.ts):
+// POST /projects/:id/quote/accept|reject answer 410 PROJECT_AWARDING_RETIRED.
+// getProjectQuote above stays for history.
+export const PROJECT_AWARDING_RETIRED_CODE = 'PROJECT_AWARDING_RETIRED';
+
+// ----------------------------------------------------- free BOM tool (docs/BOM_TOOL.md)
+
+/** The project's BOM sheet (.xlsx) as base64 — GET /projects/:id/bom-export. */
+export interface BomExportFile {
+  filename: string;
+  mime: string;
+  size: number;
+  base64: string;
 }
 
-/** reason: 3–1000 characters. */
-export function rejectProjectQuote(id: string, reason: string): Promise<ProjectQuote> {
-  return http.post(`/projects/${encodeURIComponent(id)}/quote/reject`, { reason });
+export function exportBom(projectId: string, lang?: string): Promise<BomExportFile> {
+  return http.get(`/projects/${encodeURIComponent(projectId)}/bom-export`, lang ? { lang } : undefined);
+}
+
+export interface TenderAttachmentRef {
+  /** TenderFile id (tenders module). */
+  id?: string;
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+/** POST /projects/:id/tender-prefill — what «حوّلها لمناقصة» pre-fills the tender form with. */
+export interface TenderPrefill {
+  sourceProjectId?: string;
+  title: string;
+  description: string;
+  services: string[];
+  items: Array<{ itemId?: string; name: string; specs?: string; quantity: number; unit?: string }>;
+  attachments: TenderAttachmentRef[];
+  bomExcel?: { downloadPath: string; name: string; mime: string };
+}
+
+export function tenderPrefill(projectId: string, input: { includeLines?: boolean; lang?: string } = {}): Promise<TenderPrefill> {
+  return http.post(`/projects/${encodeURIComponent(projectId)}/tender-prefill`, input);
 }
 
 export function addBomItem(projectId: string, input: AddBomItemInput): Promise<BomItem> {
@@ -282,7 +315,7 @@ export function removeBomItem(projectId: string, bomItemId: string): Promise<{ s
   return http.delete(`/projects/${encodeURIComponent(projectId)}/bom-items/${encodeURIComponent(bomItemId)}`);
 }
 
-/** Confirming sends the BOM to Montra for pricing (offers are generated server-side). */
+/** Marks the BOM final (free tool: no offers are generated; the project stays DRAFT). */
 export function confirmBom(projectId: string): Promise<ProjectSummary> {
   return http.post(`/projects/${encodeURIComponent(projectId)}/confirm-bom`);
 }

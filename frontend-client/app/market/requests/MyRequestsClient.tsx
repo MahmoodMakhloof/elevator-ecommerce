@@ -84,6 +84,7 @@ export function MyRequestsClient() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {r.reference} · {place(r)} · {ago(r.createdAt)}
+                    {(r.lineCount ?? 1) > 1 && <> · {L(`عدد البنود: ${r.lineCount}`, `${r.lineCount} items`)}</>}
                   </p>
                   <p className="text-sm">
                     {r.offersCount > 0 ? (

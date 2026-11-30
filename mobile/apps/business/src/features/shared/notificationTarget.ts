@@ -30,6 +30,13 @@ export function notificationTarget(link: string | null | undefined, mode: Busine
   if (path === '/dashboard/support') return '/account/support' as Href;
   if (path === '/dashboard/cabin-catalog' && mode === 'factory') return '/(factory)/catalog' as Href;
 
+  // «خدمات» mode (PROVIDERS): links are the web dashboard paths (/provider/…).
+  if (mode === 'provider') {
+    if ((m = match(`/provider/jobs/${UUIDISH}`))) return { pathname: '/provider/job/[id]', params: { id: m[1] } } as Href;
+    if (path === '/provider/subscription') return '/provider/subscription' as Href;
+    if (path === '/provider/jobs' || path === '/provider') return '/(provider)/jobs' as Href;
+    return null;
+  }
   if (mode !== 'trader') return null;
   if ((m = match(`/dashboard/orders/${UUIDISH}`))) return { pathname: '/trader/orders/[id]', params: { id: m[1] } } as Href;
   if ((m = match(`/dashboard/sub-orders/${UUIDISH}`))) return { pathname: '/trader/sub-orders/[id]', params: { id: m[1] } } as Href;

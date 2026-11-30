@@ -1,3 +1,7 @@
+import { __setManagedAwardingRetiredForTests } from "./managed-awarding";
+// Montra-managed awarding is retired (managed-awarding.ts, 410 in production);
+// this spec keeps the legacy flow documented with the switch re-enabled.
+__setManagedAwardingRetiredForTests(false);
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { ProjectQuotesService } from "./project-quotes.service";
 import { onNotificationCreated } from "../notifications/notification-events";

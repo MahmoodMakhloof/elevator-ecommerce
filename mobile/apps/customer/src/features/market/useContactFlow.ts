@@ -32,6 +32,8 @@ export function useContactFlow(setRequest: SetRequest) {
             ...(contact.note !== undefined ? { note: contact.note } : {}),
             ...(contact.origin !== undefined ? { origin: contact.origin } : {}),
             ...(contact.options ? { options: contact.options } : {}),
+            ...(contact.lineItems !== undefined ? { lineItems: contact.lineItems } : {}),
+            ...(contact.attachment !== undefined ? { attachment: contact.attachment } : {}),
           }),
         );
         setSheet({ offerId: offer.id, contact, rateOnly: false });

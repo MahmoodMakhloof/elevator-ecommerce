@@ -79,6 +79,12 @@ export default function MarketReportsPage() {
       <PageHeader
         title="بلاغات السوق المفتوح"
         description="بلاغات العملاء عن العروض والتجار، وبلاغات التجار عن الطلبات والعملاء. عالج المفتوح منها أولًا بأول."
+        actions={
+          // USED-MARKET: the used market has its own queue (listings, sellers, wanted ads).
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/used-market?tab=reports">بلاغات سوق المستعمل</Link>
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">

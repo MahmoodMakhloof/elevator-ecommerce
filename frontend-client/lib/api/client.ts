@@ -23,6 +23,7 @@ import type {
   SharedCabinDesign,
 } from "@/lib/cabin/types";
 import type { EstimateResponse } from "@/lib/calculator/types";
+import type { BomPreviewLine, GuestBomLine, TenderPrefill } from "@/lib/projects/bom-tool";
 import type { ChatTurn, ChatResponse, RecentProduct } from "@/lib/chat/types";
 import type { MaintenanceSubscription } from "@/lib/maintenance/types";
 import type {
@@ -43,6 +44,7 @@ import type {
 import type {
   Country,
   CreatePartRequestInput,
+  MarketFileRef,
   MyVerification,
   Paged,
   PartRequestDetail,
@@ -445,16 +447,34 @@ class ApiClient {
     return response.data;
   }
 
-  /** quoteId: the quotation on screen; a newer one makes this a 409 QUOTE_CHANGED. */
-  async acceptProjectQuote(projectId: string, quoteId: string) {
-    const response = await this.client.post(`/projects/${projectId}/quote/accept`, { quoteId });
+  // Montra-managed awarding (accept/reject a Montra quotation) is retired:
+  // those routes answer 410. GET /projects/:id/quote above stays for history.
+
+  // ── Free BOM tool (docs/BOM_TOOL.md) ──
+  /** Guest preview: specs → BOM lines, nothing saved. */
+  async previewBom(data: CreateProjectPayload): Promise<{ lines: BomPreviewLine[] }> {
+    const response = await this.client.post("/projects/bom/preview", data);
     return response.data;
   }
 
-  async rejectProjectQuote(projectId: string, reason: string) {
-    const response = await this.client.post(`/projects/${projectId}/quote/reject`, {
-      reason,
+  /** Guest export: lines from local state → .xlsx. */
+  async exportGuestBom(body: { name?: string; lang?: string; lines: GuestBomLine[] }): Promise<Blob> {
+    const response = await this.client.post("/projects/bom/export-excel", body, { responseType: "blob" });
+    return response.data as Blob;
+  }
+
+  /** My saved project's BOM → .xlsx. */
+  async exportProjectBom(projectId: string, lang?: string): Promise<Blob> {
+    const response = await this.client.get(`/projects/${projectId}/bom.xlsx`, {
+      params: lang ? { lang } : undefined,
+      responseType: "blob",
     });
+    return response.data as Blob;
+  }
+
+  /** «حوّلها لمناقصة»: pre-fill for the tender form (title, description, services, lines, BOM sheet attachment). */
+  async getTenderPrefill(projectId: string, body: { includeLines?: boolean; lang?: string } = {}): Promise<TenderPrefill> {
+    const response = await this.client.post(`/projects/${projectId}/tender-prefill`, body);
     return response.data;
   }
 
@@ -1018,6 +1038,31 @@ class ApiClient {
   }
 
   // ── Open market (السوق المفتوح) ───────────────────────────────────────────
+
+  /** A private file for a quote request (Excel/CSV/PDF/Word/images, 10 MB). */
+  async uploadMarketFile(file: File): Promise<MarketFileRef> {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return (await this.client.post("/market/files", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Opens a private market file: a 5-minute plain link (the browser cannot send the token). */
+  async openMarketFile(url: string): Promise<void> {
+    const name = url.slice(url.lastIndexOf("/") + 1);
+    // Opened before the await so pop-up blockers see the click; detached from this page.
+    const w = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    if (w) w.opener = null;
+    let link: { path: string };
+    try {
+      link = (await this.client.post(`/market/files/${encodeURIComponent(name)}/link`)).data;
+    } catch (err) {
+      w?.close();
+      throw err;
+    }
+    const href = `${API_URL.replace(/\/+$/, "")}${link.path}`;
+    if (w) w.location.href = href;
+    else if (typeof window !== "undefined") window.location.assign(href);
+  }
 
   async uploadVoiceNote(file: Blob, filename = "voice.webm"): Promise<{ url: string }> {
     const formData = new FormData();

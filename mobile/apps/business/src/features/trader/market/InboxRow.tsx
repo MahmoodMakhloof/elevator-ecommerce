@@ -95,8 +95,12 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
         </View>
         <Text variant="small" numberOfLines={1}>
           {`${flag(item.countryCode)} ${placeLabel(item, locale)} · ${relativeTime(item.createdAt, t)}`}
-          {item.quantity > 1 ? ` · ${t('trader.market.quantity', { count: item.quantity })}` : ''}
-          {item.brand ? ` · ${item.brand}` : ''}
+          {(item.lineCount ?? 1) > 1
+            ? ` · ${t('trader.lines.listTitle', { count: item.lineCount ?? 1 })}`
+            : item.quantity > 1
+              ? ` · ${t('trader.market.quantity', { count: item.quantity })}`
+              : ''}
+          {item.brand && (item.lineCount ?? 1) <= 1 ? ` · ${item.brand}` : ''}
         </Text>
         <RequesterBadge requester={item.requester} />
         {offerLine}

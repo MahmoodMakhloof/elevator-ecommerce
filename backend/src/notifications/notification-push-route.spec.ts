@@ -12,7 +12,7 @@ describe('pushRouteFor — customer', () => {
     [
       'published project quote',
       c('QUOTE_REQUEST_ANSWERED', { projectId: 'p1', quoteId: 'pq1' }, '/projects/p1'),
-      { screen: 'project-quote', id: 'p1', extra: { projectId: 'p1', quoteId: 'pq1' } },
+      { screen: 'project', id: 'p1', extra: { projectId: 'p1', quoteId: 'pq1' } },
     ],
     ['project quote without its project falls through', c('QUOTE_REQUEST_ANSWERED', { quoteId: 'pq1' }), null],
     ['quote request', c('QUOTE_REQUEST_ANSWERED', { quoteRequestId: 'q1' }), { screen: 'quote-request', id: 'q1' }],
@@ -76,7 +76,7 @@ describe('pushDataFor', () => {
   it('opens the offers screen for a published project quote (keyed by project id)', () => {
     expect(
       pushDataFor({ id: 'n9', type: 'QUOTE_REQUEST_ANSWERED', metadata: { projectId: 'p1', quoteId: 'pq1' } }, 'customer'),
-    ).toEqual({ screen: 'project-quote', id: 'p1', projectId: 'p1', quoteId: 'pq1', notificationId: 'n9' });
+    ).toEqual({ screen: 'project', id: 'p1', projectId: 'p1', quoteId: 'pq1', notificationId: 'n9' });
   });
 
   it('flattens route + notification id into string data', () => {

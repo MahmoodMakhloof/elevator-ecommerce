@@ -250,3 +250,14 @@ Format:
   reference, category, country, offer count) and opens the request in the app for its owner (+native-intent). The
   component, link, web teaser page and app-link mapping are ready; only the button placement is in your screens.
 - Status: done — mounted by main (app header, web header button).
+
+## PROVIDERS (2026-12-01): entry points to the technicians directory
+
+**Done by PROVIDERS-2 (2026-11-30):** Home row, Projects hub card and Account «طلبات الفنيين» in the customer app; business
+`+native-intent` maps `/provider/jobs/<id>` and `/provider`. Customer-app `/technicians…` paths already pass through 1:1.
+
+- `customer-market` (Home tab `apps/customer/app/(tabs)/index.tsx` and/or Account tab): add an entry «اطلب فني» → `/technicians/request`
+  and «الفنيون والشركات» → `/technicians`, and on Account «طلبات الفنيين» → `/technicians/jobs`. Screens, i18n
+  (`services.screens.*`) and API (`servicesApi`) exist; until then the screens open only from pushes and links.
+- foundation (`+native-intent`): rewrite storefront links `/technicians[/<id>]`, `/technicians/jobs[/<id>]` to the same app paths
+  (they match 1:1), and in the business app `/provider/jobs/<id>` → `/provider/job/<id>`.

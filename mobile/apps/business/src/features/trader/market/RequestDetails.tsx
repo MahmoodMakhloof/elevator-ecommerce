@@ -17,6 +17,7 @@ import {
 } from '@montra/core';
 import { Section } from '../shared/Section';
 import { RequesterBadge } from './RequesterBadge';
+import { RequestFiles } from './RequestFiles';
 
 /** Everything the customer sent: photos (tap for full screen), voice note, text and specs chips. */
 export function RequestDetails({ request }: { request: TraderMarketRequest }) {
@@ -61,6 +62,17 @@ export function RequestDetails({ request }: { request: TraderMarketRequest }) {
           ))}
         </View>
       ) : null}
+      {(request.lines?.length ?? 0) > 1 ? (
+        <View style={{ gap: 4 }}>
+          <Text variant="label">{t('trader.lines.listTitle', { count: request.lines!.length })}</Text>
+          {request.lines!.map((l) => (
+            <Text key={l.no} variant="body" selectable>
+              {`${l.no}. ${l.name} — ${t('trader.lines.qty', { count: l.quantity })}${l.unit ? ` ${l.unit}` : ''}${l.kind === 'SERVICE' ? ` · ${t('trader.lines.service')}` : ''}`}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      <RequestFiles files={request.attachments ?? []} />
       <Text variant="small">
         {t('trader.market.offers', { count: request.offersCount })}
         {' · '}

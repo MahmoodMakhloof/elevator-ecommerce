@@ -96,6 +96,8 @@ export default function TabsAccountScreen() {
   ];
 
   const more: Row[] = [
+    // USED-MARKET: سوق المستعمل (guests browse; actions ask for sign-in)
+    { key: 'used', icon: 'pricetags-outline', title: t('used.hub.title'), subtitle: t('used.hub.intro'), onPress: () => router.push('/used') },
     ...(supportWhatsapp() ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: openSupport }] : []),
     { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: () => void openWebPage('/about') },
     { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: () => void openWebPage('/terms') },
@@ -135,6 +137,8 @@ export default function TabsAccountScreen() {
 
   const activity: Row[] = [
     { key: 'requests', icon: 'chatbubbles-outline', title: t('account.menu.myRequests'), onPress: () => router.push('/requests') },
+    // PROVIDERS: «اطلب فني» jobs
+    { key: 'service-jobs', icon: 'construct-outline', title: t('services.hub.mine'), onPress: () => router.push('/technicians/jobs') },
     {
       key: 'notifications',
       icon: 'notifications-outline',

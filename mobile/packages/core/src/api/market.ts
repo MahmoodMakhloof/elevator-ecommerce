@@ -40,10 +40,102 @@ export interface CategoryRef {
   nameAr: string | null;
 }
 
+// ------------------------------------------------------------ quote lines
+
+/**
+ * A quote request holds 1..30 lines (parts or services). Requests from before
+ * lines existed come back as one line built from title/quantity/brand.
+ * Backend: backend/src/open-market/market-lines.ts.
+ */
+export type LineKind = 'PART' | 'SERVICE';
+
+export interface RequestLineInput {
+  kind?: LineKind;
+  name: string;
+  quantity?: number;
+  unit?: string;
+  brand?: string;
+  partNumber?: string;
+  notes?: string;
+  /** URLs from uploadImage(); at most MAX_LINE_IMAGES. */
+  images?: string[];
+  categoryId?: string;
+}
+
+export interface RequestLine {
+  /** 1-based; offers refer to lines by it. */
+  no: number;
+  kind: LineKind;
+  name: string;
+  quantity: number;
+  unit: string | null;
+  brand: string | null;
+  partNumber: string | null;
+  notes: string | null;
+  images: string[];
+  categoryId: string | null;
+}
+
+/** A trader's price for one line. */
+export interface OfferLine {
+  line: number;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  alternative: boolean;
+  note: string | null;
+  leadTimeDays: number | null;
+}
+
+export interface OfferLineInput {
+  line: number;
+  unitPrice: number;
+  alternative?: boolean;
+  note?: string;
+  leadTimeDays?: number;
+}
+
+/** "covers N of M lines". */
+export interface LineCoverage {
+  priced: number;
+  of: number;
+  full: boolean;
+}
+
+/** A private file (Excel/PDF/Word/CSV/image) attached to a request or an offer. */
+export interface MarketFileRef {
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+export const MAX_REQUEST_LINES = 30;
+export const MAX_LINE_IMAGES = 3;
+export const MAX_REQUEST_FILES = 5;
+
+/** The generated file name at the end of a market file URL. */
+export function marketFileName(url: string): string {
+  return url.slice(url.lastIndexOf('/') + 1);
+}
+
+/**
+ * A 5-minute plain link to open a private market file in the browser
+ * (WebBrowser.openBrowserAsync): `path` is relative to config.apiUrl.
+ */
+export function marketFileLink(url: string): Promise<{ path: string; expiresAt: IsoDate; name: string; mime: string }> {
+  return http.post(`/market/files/${encodeURIComponent(marketFileName(url))}/link`);
+}
+
 // ---------------------------------------------------------------- customer
 
 export interface CreatePartRequestInput {
-  title: string;
+  /** Optional with `lines` (defaults to the first line's name). */
+  title?: string;
+  /** 1..MAX_REQUEST_LINES parts/services; omit for a single-part request. */
+  lines?: RequestLineInput[];
+  /** URLs from POST /market/files (web upload). */
+  attachments?: string[];
   description?: string;
   /** URLs from uploadImage(); at most MAX_REQUEST_IMAGES. */
   images?: string[];
@@ -68,6 +160,8 @@ export interface PartRequestSummary extends PlaceInfo {
   id: string;
   reference: string;
   title: string;
+  /** Number of lines (1 for single-part requests). */
+  lineCount?: number;
   images: string[] | null;
   status: PartRequestStatus;
   offersCount: number;
@@ -118,6 +212,15 @@ export interface PartOffer {
   previousMinPrice?: number | null;
   /** Phones/links typed in the note are hidden until "contact". */
   contactMasked?: boolean;
+  /** Per-line prices (multi-line requests); null for an options offer. Notes masked until contact. */
+  lineItems?: OfferLine[] | null;
+  /** The offer total (= minPrice): sum of priced lines, or lower with a bundle discount. */
+  total?: number;
+  linesSum?: number | null;
+  discount?: number;
+  coverage?: LineCoverage;
+  /** Optional file from the trader (name masked until contact). */
+  attachment?: MarketFileRef | null;
   myReview: { rating: number; comment: string | null; excludedReason?: string | null } | null;
   trader: OfferTrader;
 }
@@ -137,7 +240,10 @@ export interface PartRequestDetail extends PlaceInfo {
   expiresAt: IsoDate;
   createdAt: IsoDate;
   category: CategoryRef | null;
-  /** Active first, cheapest first. */
+  lines?: RequestLine[];
+  lineCount?: number;
+  attachments?: MarketFileRef[];
+  /** Active first, cheapest total first. */
   offers: PartOffer[];
   editedAt?: IsoDate | null;
   extendedAt?: IsoDate | null;
@@ -159,6 +265,8 @@ export interface UpdatePartRequestInput {
   specs?: PartRequestSpecs;
   quantity?: number;
   city?: string;
+  lines?: RequestLineInput[];
+  attachments?: string[];
 }
 
 export interface TraderContact {
@@ -180,6 +288,8 @@ export interface TraderContact {
   note?: string | null;
   options?: OfferOption[];
   origin?: string | null;
+  lineItems?: OfferLine[] | null;
+  attachment?: MarketFileRef | null;
 }
 
 export function createRequest(input: CreatePartRequestInput): Promise<PartRequestDetail & { tradersNotified: number }> {
@@ -253,12 +363,19 @@ export interface MyOffer {
   previousMinPrice?: number | null;
   /** The customer opened this offer's contact (inbox). */
   contacted?: boolean;
+  lineItems?: OfferLine[] | null;
+  total?: number;
+  linesSum?: number | null;
+  discount?: number;
+  coverage?: LineCoverage;
+  attachment?: MarketFileRef | null;
 }
 
 export interface InboxItem extends PlaceInfo {
   id: string;
   reference: string;
   title: string;
+  lineCount?: number;
   images: string[] | null;
   brand: string | null;
   quantity: number;
@@ -288,13 +405,24 @@ export interface TraderMarketRequest extends PlaceInfo {
   expiresAt: IsoDate;
   createdAt: IsoDate;
   category: CategoryRef | null;
+  /** Lines with contact details masked. */
+  lines?: RequestLine[];
+  lineCount?: number;
+  /** The customer's files (names masked). */
+  attachments?: MarketFileRef[];
   requester: Requester;
   myOffer: MyOffer | null;
 }
 
 export interface SubmitOfferInput {
-  /** One or more prices in the request country's currency. */
-  options: Array<{ label?: string; price: number }>;
+  /** Several prices for the one part: single-line requests only. */
+  options?: Array<{ label?: string; price: number }>;
+  /** Per-line prices for any subset of the lines (multi-line requests need these). */
+  lines?: OfferLineInput[];
+  /** Defaults to the sum of the priced lines; may be lower (discount), never higher. */
+  total?: number;
+  /** At most one URL from POST /market/files. */
+  attachments?: string[];
   isAgent?: boolean;
   origin?: string;
   warrantyMonths?: number;

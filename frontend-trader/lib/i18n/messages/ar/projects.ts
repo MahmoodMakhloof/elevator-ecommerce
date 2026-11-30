@@ -7,7 +7,7 @@
  */
 export const projects = {
   title: "المشاريع",
-  description: "طلبات المشاريع اللي اتسندت لك",
+  description: "سجل طلبات المشاريع التي أُسندت إليك سابقًا. أوقفت مونترا ترسية المشاريع، ويمكنك المنافسة على المشاريع الجديدة عبر المناقصات.",
   backToProjects: "رجوع للمشاريع",
 
   // Legacy keys still read by pages outside this namespace's pages.
@@ -32,7 +32,7 @@ export const projects = {
   },
   linesCount: "{count} صنف",
   emptyTitle: "مفيش طلبات مشاريع لسه",
-  emptyDescription: "لما عميل يقبل عرض فيه منتجاتك، طلب المشروع هيظهر هنا عشان تجهّزه.",
+  emptyDescription: "لا توجد طلبات مشاريع سابقة. المشاريع الجديدة تُطرح الآن مناقصات توريد يمكنك التقدّم إليها.",
   noMatchesTitle: "مفيش نتايج",
   noMatchesDescription: "جرّب كلمة تانية أو غيّر الفلتر.",
   loadError: "معرفناش نحمّل المشاريع. حاول تاني.",

@@ -2,7 +2,7 @@ import type { projects as Ar } from "../ar/projects";
 
 export const projects: typeof Ar = {
   title: "Projects",
-  description: "Project orders awarded to you",
+  description: "History of project orders awarded to you. Montra no longer awards projects; compete for new projects through tenders.",
   backToProjects: "Back to projects",
 
   availableProjects: "Projects",
@@ -25,7 +25,7 @@ export const projects: typeof Ar = {
   },
   linesCount: "{count} items",
   emptyTitle: "No project orders yet",
-  emptyDescription: "When a customer accepts an offer with your listings, the project order shows up here for you to fulfil.",
+  emptyDescription: "No earlier project orders. New projects are now posted as supply tenders you can bid on.",
   noMatchesTitle: "No results",
   noMatchesDescription: "Try another search or change the filter.",
   loadError: "Couldn't load projects. Try again.",

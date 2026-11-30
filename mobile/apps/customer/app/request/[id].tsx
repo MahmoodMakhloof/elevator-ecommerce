@@ -31,6 +31,7 @@ import {
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
 import { OfferCard } from '../../src/features/market/OfferCard';
+import { CompareOffers } from '../../src/features/market/CompareOffers';
 import { RequestSummary } from '../../src/features/market/RequestSummary';
 import { useContactFlow } from '../../src/features/market/useContactFlow';
 import { ShareRequestButton } from '../../src/features/growth/ShareRequestButton';
@@ -60,6 +61,7 @@ export default function RequestIdScreen() {
   const [acting, setActing] = useState<'close' | 'cancel' | 'extend' | 'repost' | 'edit' | null>(null);
   const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: string } | null>(null);
   const rateHandled = useRef(false);
+  const [comparing, setComparing] = useState(false);
 
   usePolling(refresh, POLL_MS, data?.status === 'OPEN');
 
@@ -199,10 +201,14 @@ export default function RequestIdScreen() {
             </Text>
           </Card>
         ) : null}
+        {(data.lineCount ?? 1) > 1 && activeCount > 1 ? (
+          <Button label={t('market.lines.compare')} variant="outline" icon="grid-outline" fullWidth onPress={() => setComparing(true)} />
+        ) : null}
         {offers.map((o) => (
           <OfferCard
             key={o.id}
             offer={o}
+            lines={data.lines}
             place={data}
             best={o.id === bestId}
             revealing={flow.revealing === o.id}
@@ -290,6 +296,14 @@ export default function RequestIdScreen() {
           </View>
         ) : null}
       </Modal>
+
+      <CompareOffers
+        visible={comparing}
+        onClose={() => setComparing(false)}
+        offers={offers.filter((o) => o.status === 'ACTIVE')}
+        lines={data.lines ?? []}
+        decimals={data.country.currencyDecimals}
+      />
 
       <ContactSheet
         visible={!!flow.sheet}

@@ -8,8 +8,8 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Screen, Text, isCustomer, marketApi, useApi, useI18n, useSession } from '@montra/core';
+import { router, useFocusEffect } from 'expo-router';
+import { ListItem, Screen, Text, isCustomer, marketApi, useApi, useI18n, useSession } from '@montra/core';
 import { hasContent, loadDraft } from '../../src/features/market/draft';
 import { DraftBanner, VerifyBanner } from '../../src/features/home/HomeBanners';
 import { HowItWorks } from '../../src/features/home/HowItWorks';
@@ -51,6 +51,14 @@ export default function HomeScreen() {
         <Text variant="caption">{t('home.heroSubtitle')}</Text>
       </View>
       <RequestActions />
+      {/* PROVIDERS: «اطلب فني» — the directory of verified technicians and companies */}
+      <ListItem
+        leading="construct-outline"
+        title={t('services.hub.title')}
+        subtitle={t('services.hub.browse')}
+        chevron
+        onPress={() => router.push('/technicians')}
+      />
       {hasDraft ? <DraftBanner /> : null}
       {signedIn ? (
         <LatestRequests

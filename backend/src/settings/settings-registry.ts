@@ -7,6 +7,9 @@
  * know which table a key lives in.
  */
 
+import { validateFeesByCountry } from "../tenders/tender-policy";
+import { validateSafetyPolicy } from "../used-market/used-policy";
+
 /** Which table physically holds the value. */
 export type SettingStore = "company" | "system";
 
@@ -38,9 +41,11 @@ export interface SettingDefinition {
   /** Inclusive bounds for type "number" (checked on save). */
   min?: number;
   max?: number;
+  /** Extra save-time check (after the type check); returns an Arabic error or null. */
+  validate?: (value: string) => string | null;
 }
 
-export type SettingTabId = "contact" | "company" | "services" | "pro";
+export type SettingTabId = "contact" | "company" | "services" | "pro" | "tenders" | "usedMarket";
 
 export interface SettingTabDefinition {
   id: SettingTabId;
@@ -72,6 +77,17 @@ export const SETTING_TABS: SettingTabDefinition[] = [
     label: "أسعار الفنيين والشركات",
     description:
       "خصم للفنيين والشركات الموثّقين على منتجات المتجر، تتحمّله مونترا بالتنازل عن جزء من عمولتها. لا يتغيّر ما يُدفع للمورّدين، ولا يُطبَّق على السوق المفتوح.",
+  },
+  {
+    id: "tenders",
+    label: "المناقصات",
+    description:
+      "رسوم إنشاء المناقصة (يدفعها العميل لنشرها) ورسوم الدخول (تدفعها الشركة لرؤية الملف الكامل وتقديم عرضها)، ومدة المناقصة المسموح بها. الرسوم الثابتة بالجنيه المصري لمصر؛ والدول الأخرى بعملتها في خانة «الرسوم حسب الدولة».",
+  },  {
+    id: "usedMarket",
+    label: "سوق المستعمل",
+    description:
+      "إعلانات المعدات والقطع المستعملة وفائض المخزون: أي حساب يبيع ويشتري دون توثيق، ومونترا ليست طرفًا في البيع. هنا مدة الإعلان، وحدود منع الإزعاج، وسياسة قطع الأمان، والإعلانات المميزة (لاحقًا). الأقسام تُدار من صفحة «سوق المستعمل».",
   },
 ];
 
@@ -447,6 +463,208 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     min: 0,
     max: 100,
   },
+
+  // ------------------------------------------------- tenders (tenders/tender-policy.ts)
+  {
+    key: "tenders.enabled",
+    store: "system",
+    type: "boolean",
+    tab: "tenders",
+    label: "تفعيل المناقصات",
+    description: "عند الإيقاف لا يمكن إنشاء مناقصات جديدة أو نشرها، وتستمر المناقصات المنشورة حتى موعدها.",
+    defaultValue: "1",
+  },
+  {
+    key: "tenders.creationFee",
+    store: "system",
+    type: "number",
+    tab: "tenders",
+    label: "رسوم إنشاء المناقصة — مصر (ج.م)",
+    description: "يدفعها العميل من محفظته أو بتحويل بنكي، ولا تُنشر المناقصة قبل تأكيد الدفع. تُرد تلقائيًا إلى محفظته إذا انتهت المناقصة دون عروض أو ألغاها قبل انضمام أي شركة. 0 = مجانًا.",
+    placeholder: "0",
+    defaultValue: "0",
+    min: 0,
+    max: 1000000,
+  },
+  {
+    key: "tenders.entryFee",
+    store: "system",
+    type: "number",
+    tab: "tenders",
+    label: "رسوم دخول المناقصة — مصر (ج.م)",
+    description: "تدفعها الشركة (أو التاجر في مناقصات التوريد) لرؤية الملف الكامل وتقديم عرض. تُثبَّت قيمتها لكل مناقصة لحظة نشرها. 0 = مجانًا.",
+    placeholder: "0",
+    defaultValue: "0",
+    min: 0,
+    max: 1000000,
+  },
+  {
+    key: "tenders.feesByCountry",
+    store: "system",
+    type: "textarea",
+    tab: "tenders",
+    label: "الرسوم حسب الدولة (بعملة كل دولة)",
+    description: "JSON بالرسوم لكل دولة بعملتها، مثل: {\"SA\":{\"creation\":200,\"entry\":100}}. الدولة غير المذكورة (غير مصر) لا تُقبل فيها مناقصات حتى تُضاف. ذكر EG هنا يتقدّم على الرسوم أعلاه.",
+    placeholder: "{\"SA\":{\"creation\":200,\"entry\":100}}",
+    defaultValue: "",
+    validate: validateFeesByCountry,
+  },
+  {
+    key: "tenders.minDurationHours",
+    store: "system",
+    type: "number",
+    tab: "tenders",
+    label: "أقل مدة للمناقصة (ساعات)",
+    description: "أقل مدة بين وقت الإنشاء وآخر موعد لتقديم العروض.",
+    placeholder: "24",
+    defaultValue: "24",
+    min: 1,
+    max: 720,
+  },
+  {
+    key: "tenders.maxDurationDays",
+    store: "system",
+    type: "number",
+    tab: "tenders",
+    label: "أطول مدة للمناقصة (أيام)",
+    placeholder: "90",
+    defaultValue: "90",
+    min: 1,
+    max: 365,
+  },
+  // --------------------------------------- used market (used-market/used-policy.ts)
+  {
+    key: "usedMarket.enabled",
+    store: "system",
+    type: "boolean",
+    tab: "usedMarket",
+    label: "تفعيل سوق المستعمل",
+    description: "عند الإيقاف لا تُنشر إعلانات أو طلبات «مطلوب» جديدة، وتبقى الإعلانات المنشورة ظاهرة حتى تنتهي.",
+    defaultValue: "1",
+  },
+  {
+    key: "usedMarket.listingDays",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "مدة الإعلان (أيام)",
+    description: "ينتهي الإعلان تلقائيًا بعدها، ويستطيع البائع تجديده.",
+    placeholder: "60",
+    defaultValue: "60",
+    min: 1,
+    max: 365,
+  },
+  {
+    key: "usedMarket.maxActive",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "حد الإعلانات النشطة لكل حساب",
+    description: "حد واحد للجميع لمنع الإزعاج: أي حساب (عميل، فني، شركة، تاجر، مصنع) يبيع دون توثيق.",
+    placeholder: "30",
+    defaultValue: "30",
+    min: 1,
+    max: 10000,
+  },
+  {
+    key: "usedMarket.postsPerDay",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "حد الإعلانات الجديدة يوميًا لكل حساب",
+    placeholder: "10",
+    defaultValue: "10",
+    min: 1,
+    max: 1000,
+  },
+  {
+    key: "usedMarket.safetyPolicy",
+    store: "system",
+    type: "text",
+    tab: "usedMarket",
+    label: "سياسة قطع الأمان",
+    description: "APPROVAL: إعلانات الأقسام المعلَّمة «قطع أمان» (من صفحة أقسام سوق المستعمل) تنتظر موافقة الإدارة قبل النشر، ويُشجَّع البائع على إرفاق شهادة فحص. BLOCK: يُمنع نشرها.",
+    placeholder: "APPROVAL",
+    defaultValue: "APPROVAL",
+    validate: validateSafetyPolicy,
+  },
+  {
+    key: "usedMarket.wantedDays",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "مدة إعلان «مطلوب» (أيام)",
+    placeholder: "30",
+    defaultValue: "30",
+    min: 1,
+    max: 180,
+  },
+  {
+    key: "usedMarket.wantedMaxOpen",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "حد إعلانات «مطلوب» المفتوحة لكل مستخدم",
+    placeholder: "5",
+    defaultValue: "5",
+    min: 1,
+    max: 100,
+  },
+  {
+    key: "usedMarket.wantedNotifyMax",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "أقصى عدد بائعين يُنبَّهون بإعلان «مطلوب»",
+    placeholder: "50",
+    defaultValue: "50",
+    min: 1,
+    max: 1000,
+  },
+  {
+    key: "usedMarket.revealsPerDay",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "حد كشف أرقام البائعين لكل مشترٍ يوميًا",
+    description: "يحمي أرقام البائعين من الجمع الآلي.",
+    placeholder: "30",
+    defaultValue: "30",
+    min: 1,
+    max: 1000,
+  },
+  {
+    key: "usedMarket.featuredEnabled",
+    store: "system",
+    type: "boolean",
+    tab: "usedMarket",
+    label: "الإعلانات المميزة (مرحلة لاحقة)",
+    description: "تفعيل علامة «مميز». الدفع غير مفعّل بعد: الإدارة تميّز الإعلان يدويًا من صفحة الإعلان.",
+    defaultValue: "0",
+  },
+  {
+    key: "usedMarket.featuredPrice",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "سعر تمييز الإعلان — مصر (ج.م)",
+    description: "للمرحلة اللاحقة (الدفع لم يُبنَ بعد).",
+    placeholder: "0",
+    defaultValue: "0",
+    min: 0,
+    max: 10000000,
+  },
+  {
+    key: "usedMarket.featuredDays",
+    store: "system",
+    type: "number",
+    tab: "usedMarket",
+    label: "مدة التمييز (أيام)",
+    placeholder: "7",
+    defaultValue: "7",
+    min: 1,
+    max: 90,
+  },
 ];
 
 const REGISTRY_BY_KEY = new Map(SETTINGS_REGISTRY.map((d) => [d.key, d]));
@@ -477,6 +695,10 @@ export function validateSettingValue(
 ): string | null {
   const trimmed = value.trim();
   if (trimmed === "") return null;
+  if (definition.validate) {
+    const custom = definition.validate(trimmed);
+    if (custom) return custom;
+  }
 
   switch (definition.type) {
     case "email":

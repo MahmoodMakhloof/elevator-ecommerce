@@ -22,6 +22,10 @@ export default function robots(): MetadataRoute.Robots {
         '/projects$',
         '/projects/',
         '/project-orders',
+        // PROVIDERS: provider dashboard and the customer's own technician requests.
+        '/provider',
+        '/technicians/jobs',
+        '/technicians/request',
         '/cabin-orders',
         '/login',
         '/register',

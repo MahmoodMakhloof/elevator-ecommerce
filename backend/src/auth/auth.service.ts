@@ -320,6 +320,7 @@ export class AuthService {
         countryCode: true,
         proType: true,
         proCompanyName: true,
+        proVerifiedAt: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -327,6 +328,8 @@ export class AuthService {
         // The admin panel hides its destructive screens on this; without it
         // the danger zone would be visible to every admin.
         isSuperAdmin: true,
+        // PROVIDERS: the business app opens «خدمات» mode for providers.
+        serviceProviderProfile: { select: { id: true } },
       },
     });
 
@@ -334,7 +337,8 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    return user;
+    const { serviceProviderProfile, ...rest } = user;
+    return { ...rest, serviceProviderId: serviceProviderProfile?.id ?? null };
   }
 
   /**
@@ -569,12 +573,14 @@ export class AuthService {
     countryCode?: string | null;
     proType?: string | null;
     proCompanyName?: string | null;
+    proVerifiedAt?: Date | null;
     role: string;
     createdAt: Date;
     updatedAt: Date;
     isActive: boolean;
     tokenVersion: number;
     traderProfile?: unknown;
+    serviceProviderProfile?: { id: string } | null;
   }) {
     return {
       user: {
@@ -587,6 +593,9 @@ export class AuthService {
         countryCode: user.countryCode ?? null,
         proType: user.proType ?? null,
         proCompanyName: user.proCompanyName ?? null,
+        // PROVIDERS: business-app «خدمات» mode (a verified pro, with or without a provider profile yet).
+        proVerifiedAt: user.proVerifiedAt ?? null,
+        serviceProviderId: user.serviceProviderProfile?.id ?? null,
         role: user.role,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,

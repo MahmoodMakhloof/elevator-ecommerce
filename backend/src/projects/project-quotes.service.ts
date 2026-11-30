@@ -9,6 +9,7 @@ import { ProjectQuote, ProjectQuoteStatus, ProjectStatus } from "@prisma/client"
 import { PrismaService } from "../prisma/prisma.service";
 import { toNumber } from "../common/money.util";
 import { PublishQuoteDto } from "./dto/publish-quote.dto";
+import { assertManagedAwardingAvailable } from "./managed-awarding";
 import { emitNotificationCreated } from "../notifications/notification-events";
 import { money, notificationI18n, renderI18n } from "../notifications/notification-i18n";
 
@@ -59,6 +60,8 @@ export class ProjectQuotesService {
    * and at what price the customer sees it.
    */
   async publish(projectId: string, adminUserId: string, dto: PublishQuoteDto) {
+    // Retired 2026-11-30 (managed-awarding.ts): Montra no longer publishes quotations.
+    assertManagedAwardingAvailable();
     // Pre-flight reads (not authoritative — re-validated inside the transaction).
     const project = await this.prisma.project.findUnique({ where: { id: projectId } });
     if (!project) {
@@ -252,6 +255,7 @@ export class ProjectQuotesService {
    * by the time the lock is held.
    */
   async reject(projectId: string, installerId: string, reason: string): Promise<CustomerQuoteView> {
+    assertManagedAwardingAvailable();
     await this.requireOwnedProject(projectId, installerId);
 
     return this.prisma.$transaction(async (tx) => {

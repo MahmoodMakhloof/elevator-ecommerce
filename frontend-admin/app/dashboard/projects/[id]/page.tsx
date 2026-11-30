@@ -146,7 +146,7 @@ export default function AdminProjectDetailsPage() {
           <Link href={`/dashboard/projects/${params.id}/offers`}>
             <Button size="sm">
               <FileSpreadsheet className="h-4 w-4 me-2" />
-              مراجعة العروض ونشر عرض السعر
+              سجل العروض (للاطلاع)
             </Button>
           </Link>
           <Button

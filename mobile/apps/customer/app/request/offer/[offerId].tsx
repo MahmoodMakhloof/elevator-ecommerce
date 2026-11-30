@@ -120,6 +120,7 @@ export default function RequestOfferOfferIdScreen() {
       <Text variant="caption">{`${data.title} · ${t('market.detail.reference', { ref: data.reference })}`}</Text>
       <OfferCard
         offer={offer}
+        lines={data.lines}
         place={data}
         best={cheapest?.id === offer.id}
         revealing={flow.revealing === offer.id}

@@ -25,7 +25,10 @@ import {
   useTheme,
   type PartOffer,
   type PlaceInfo,
+  type RequestLine,
 } from '@montra/core';
+import { MarketFiles } from './MarketFiles';
+import { CoverageBadge, OfferLines } from './OfferLines';
 
 interface Props {
   offer: PartOffer;
@@ -34,9 +37,11 @@ interface Props {
   best: boolean;
   onContact?: () => void;
   revealing?: boolean;
+  /** The request's lines: a line offer is shown line by line. */
+  lines?: RequestLine[];
 }
 
-export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
+export function OfferCard({ offer, place, best, onContact, revealing, lines }: Props) {
   const theme = useTheme();
   const { t, locale } = useI18n();
   const c = theme.colors;
@@ -100,6 +105,8 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
           {!active ? <Badge label={t(offer.status === 'WITHDRAWN' ? 'market.offer.withdrawn' : 'market.offer.expired')} /> : null}
         </View>
 
+        <CoverageBadge offer={offer} />
+
         {offer.priceUpdatedAt ? (
           <View style={styles.metaRow}>
             <Badge label={t('market.offer.priceUpdated')} tone="warning" icon="refresh" />
@@ -111,6 +118,9 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
           </View>
         ) : null}
 
+        {offer.lineItems && lines?.length ? (
+          <OfferLines offer={offer} lines={lines} decimals={decimals} best={best} />
+        ) : (
         <View style={[styles.options, { borderColor: c.border, borderRadius: theme.radius.md }]}>
           {offer.options.map((o, i) => (
             <View key={`${o.label}-${i}`}>
@@ -124,6 +134,7 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
             </View>
           ))}
         </View>
+        )}
 
         <View style={styles.terms}>
           {terms.map((x) => (
@@ -138,6 +149,7 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
             {offer.note}
           </Text>
         ) : null}
+        {offer.attachment ? <MarketFiles files={[offer.attachment]} title={t('market.lines.traderFile')} /> : null}
         {offer.contactMasked ? <Text variant="small">{t('market.offer.maskedNote')}</Text> : null}
 
         {onContact ? (

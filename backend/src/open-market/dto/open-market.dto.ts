@@ -17,9 +17,12 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { MAX_IMAGES, MAX_OPTIONS } from '../open-market.util';
+import { MAX_LINE_IMAGES, MAX_LINES } from '../market-lines';
+import { MAX_OFFER_FILES, MAX_REQUEST_FILES } from '../market-files';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -49,13 +52,96 @@ export class PartRequestSpecsDto {
   withInstallation?: boolean;
 }
 
+/** One line of a quote request: a part or a service. */
+export class PartRequestLineDto {
+  @ApiPropertyOptional({ enum: ['PART', 'SERVICE'], default: 'PART' })
+  @IsOptional()
+  @IsIn(['PART', 'SERVICE'])
+  kind?: 'PART' | 'SERVICE';
+
+  @ApiProperty({ example: 'كارتة تحكم مونارك NICE3000' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  name!: string;
+
+  @ApiPropertyOptional({ example: 2, default: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  quantity?: number;
+
+  @ApiPropertyOptional({ example: 'متر' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  unit?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  brand?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  partNumber?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  notes?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'URLs from POST /upload/image (our storage only)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LINE_IMAGES)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  images?: string[];
+
+  /** Used for matching (union of the request and line categories). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+}
+
 export class CreatePartRequestDto {
-  @ApiProperty({ example: 'ماكينة مونتناري 10 حصان' })
+  /** Optional when `lines` are given (defaults to the first line's name). */
+  @ApiPropertyOptional({ example: 'ماكينة مونتناري 10 حصان' })
+  @ValidateIf((o: CreatePartRequestDto) => !o.lines?.length || o.title !== undefined)
   @Transform(trim)
   @IsString()
   @MinLength(2)
   @MaxLength(200)
   title!: string;
+
+  @ApiPropertyOptional({ type: [PartRequestLineDto], description: `1..${MAX_LINES} parts/services; omit for a single-part request` })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => PartRequestLineDto)
+  lines?: PartRequestLineDto[];
+
+  @ApiPropertyOptional({ type: [String], description: 'URLs from POST /market/files (private; xlsx/xls/csv/pdf/docx/doc/images)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_REQUEST_FILES)
+  @IsString({ each: true })
+  @MaxLength(300, { each: true })
+  attachments?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -187,6 +273,62 @@ export class UpdatePartRequestDto {
   @IsString()
   @MaxLength(100)
   city?: string;
+
+  /** Replaces the lines. Line categories outside the request's current ones are ignored (repost to change matching). */
+  @ApiPropertyOptional({ type: [PartRequestLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => PartRequestLineDto)
+  lines?: PartRequestLineDto[];
+
+  /** Replaces the attached files ([] removes them). */
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_REQUEST_FILES)
+  @IsString({ each: true })
+  @MaxLength(300, { each: true })
+  attachments?: string[];
+}
+
+/** A trader's price for one line of the request. */
+export class OfferLineDto {
+  /** The request line number (`lines[].no`, 1-based). */
+  @ApiProperty({ example: 1 })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_LINES)
+  line!: number;
+
+  /** Unit price in the request country's currency; the subtotal is unitPrice × the line quantity. */
+  @ApiProperty({ example: 1200 })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(100_000_000_000)
+  unitPrice!: number;
+
+  /** Offering an alternative (another brand/model), described in `note`. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  alternative?: boolean;
+
+  @ApiPropertyOptional({ example: 'متوفر — صناعة إيطالية' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+
+  @ApiPropertyOptional({ example: 3 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  leadTimeDays?: number;
 }
 
 export class OfferOptionDto {
@@ -205,13 +347,42 @@ export class OfferOptionDto {
 }
 
 export class SubmitOfferDto {
-  @ApiProperty({ type: [OfferOptionDto] })
+  /** Several prices for the one part: single-line requests only. Use `lines` otherwise. */
+  @ApiPropertyOptional({ type: [OfferOptionDto] })
+  @ValidateIf((o: SubmitOfferDto) => o.options !== undefined || !o.lines)
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_OPTIONS)
   @ValidateNested({ each: true })
   @Type(() => OfferOptionDto)
-  options!: OfferOptionDto[];
+  options?: OfferOptionDto[];
+
+  /** Per-line prices for any subset of the request lines (partial offers allowed). */
+  @ApiPropertyOptional({ type: [OfferLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => OfferLineDto)
+  lines?: OfferLineDto[];
+
+  /** With `lines`: defaults to the sum of the priced lines; may be lower (bundle discount), never higher. */
+  @ApiPropertyOptional({ example: 15000 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(100_000_000_000)
+  total?: number;
+
+  /** Optional file from POST /market/files (e.g. the customer's sheet with prices). Only the request owner sees it. */
+  @ApiPropertyOptional({ type: [String], maxItems: MAX_OFFER_FILES })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_OFFER_FILES)
+  @IsString({ each: true })
+  @MaxLength(300, { each: true })
+  attachments?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()

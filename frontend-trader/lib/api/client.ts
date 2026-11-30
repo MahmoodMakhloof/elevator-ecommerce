@@ -911,7 +911,13 @@ class ApiClient {
   async submitMarketOffer(
     id: string,
     data: {
-      options: Array<{ label?: string; price: number }>;
+      /** Single-line requests: one or more prices. */
+      options?: Array<{ label?: string; price: number }>;
+      /** Multi-line requests: per-line prices for any subset of lines. */
+      lines?: Array<{ line: number; unitPrice: number; alternative?: boolean; note?: string; leadTimeDays?: number }>;
+      /** Defaults to the sum of priced lines; may be lower, never higher. */
+      total?: number;
+      attachments?: string[];
       isAgent?: boolean;
       origin?: string;
       warrantyMonths?: number;
@@ -921,6 +927,30 @@ class ApiClient {
     },
   ) {
     return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;
+  }
+
+  /** A private file for an offer (Excel/CSV/PDF/Word/images, 10 MB). */
+  async uploadMarketFile(file: File): Promise<import("@/lib/market").MarketFileRef> {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return (await this.client.post("/market/files", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Opens a private market file through a 5-minute plain link (the browser cannot send the token). */
+  async openMarketFile(url: string): Promise<void> {
+    const name = url.slice(url.lastIndexOf("/") + 1);
+    const w = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    if (w) w.opener = null;
+    let link: { path: string };
+    try {
+      link = (await this.client.post(`/market/files/${encodeURIComponent(name)}/link`)).data;
+    } catch (err) {
+      w?.close();
+      throw err;
+    }
+    const base = String(this.client.defaults.baseURL ?? "").replace(/\/+$/, "");
+    if (w) w.location.href = `${base}${link.path}`;
+    else window.location.assign(`${base}${link.path}`);
   }
 
   async withdrawMarketOffer(id: string) {

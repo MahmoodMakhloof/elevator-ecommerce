@@ -8,7 +8,7 @@ won it, and it triggers the "rate the trader" request.
 
 Built to run in any Arab country, in Arabic and English, and in more languages later.
 
-Backend: `backend/src/open-market/`, `geo/`, `i18n/`, `verification/` · Migrations: `20261129120000_open_market`, `20261201100000_market_core_integrity`.
+Backend: `backend/src/open-market/`, `geo/`, `i18n/`, `verification/` · Migrations: `20261129120000_open_market`, `20261201100000_market_core_integrity`, `20261201190000_market_quote_lines`.
 
 ## Flow
 
@@ -29,13 +29,63 @@ Traders choose their categories with `PUT /trader/market/categories` and the cou
 they export to with `PUT /trader/market/countries`. Their own country is
 `TraderProfile.countryCode`. **A trader with no categories receives nothing.**
 
+## Quote requests with several items (طلب عرض سعر بعدة بنود)
+
+Rules: `open-market/market-lines.ts`, `market-files.ts` (specs `market-lines.spec.ts`, `market-files.spec.ts`, `open-market.lines-view.spec.ts`).
+
+**Request.** `POST /market/requests` takes `lines: [{ kind: PART|SERVICE, name, quantity?, unit?, brand?, partNumber?, notes?, images? (≤ 3, our uploads), categoryId? }]`
+(1–30) next to the general fields. `title` becomes optional with lines (defaults to the first line's name). Stored in
+`PartRequest.lines` (JSON, numbered `no` 1..n) with `lineCount`. Matching and backfill use the **union** of the request
+category and the line categories (`part_request_categories`, ≤ 10; the request's `categoryId` is the first one); without any
+category the `MARKET_UNCATEGORIZED_FANOUT` cap applies as before. Editing (before the first offer) may replace `lines` and
+`attachments`; a line category outside the request's current set is dropped (repost to change matching).
+
+**Compatibility — read-time adapter, no backfill.** Rows from before lines (and requests still posted by old app versions
+during the rollout) have `lines = NULL` and are read as one PART line built from `title`, `quantity`, `brand`, `categoryId`
+(`requestLines()`). Every read (`GET /market/requests/:id`, `GET /trader/market/requests/:id`) returns `lines` in both cases.
+
+**Files.** `POST /market/files` (multipart `file`; customers and traders; xlsx, xls, csv, pdf, docx, doc, jpg, png, webp; type
+checked from the bytes against the extension; 10 MB; per uploader 40 files / 150 MB a day → 429 `MARKET_FILES_CAP`; 30 uploads/h)
+→ `{ url, name, size, mime }`. Stored privately under `market-files/` (`MarketFile` row). Requests take `attachments: [url]` (≤ 5),
+offers `attachments: [url]` (≤ 1); each URL must be a file **the same user** uploaded (400 `FILE_NOT_ALLOWED`).
+`GET /market/files/:filename` (signed in) serves it to the uploader, admins, the **request owner and the traders it was dispatched
+to** (request files; not while hidden by moderation) and the **request owner** (offer files; not while the offer is hidden); anyone else 404.
+Browsers/apps open files with `POST /market/files/:filename/link` → `{ path: "/market/files/dl/<exp>/<sig>/<file>", expiresAt }`
+(HMAC with `MARKET_FILE_LINK_SECRET` or `JWT_SECRET`, 5 minutes). Downloads: `Content-Disposition: attachment` (images inline),
+`nosniff`, `no-store`, CSP sandbox. **Files cannot be masked**: a phone written inside a sheet or PDF reaches the other side; only the
+displayed file name is masked. The upload UIs warn about it. Account deletion clears `attachments`. Mobile apps show and open files;
+picking documents there needs `expo-document-picker` (not a dependency), so attaching is on the web.
+
+**Offer.** `PUT /trader/market/requests/:id/offer`:
+- `lines: [{ line, unitPrice, alternative?, note? (≤ 300), leadTimeDays? (0–365) }]` for **any subset** of the lines (partial offer),
+  plus optional `total`. `subtotal = unitPrice × the line's quantity` (rounded to the currency). `total` defaults to the sum of the priced
+  lines; a lower total is a bundle discount; a higher one is refused (400 `TOTAL_ABOVE_SUM`; delivery goes in the note). Errors:
+  `UNKNOWN_LINE`, `DUPLICATE_LINE`, `BAD_PRICE`, `BAD_TOTAL`, `NO_PRICES` (localized message + `line`).
+- `options` (several prices for the one part) are kept **only for single-line requests**; a multi-line request needs `lines`
+  (400 `LINES_REQUIRED`); both at once → 400 `ONE_PRICING_MODE`.
+- Stored: `PartOffer.lineItems` (JSON) and `minPrice` = the **total** (sorting, price history, "price updated" notices keep
+  working with totals; history entries also keep `lines: [{line, unitPrice}]`). For line offers `options` holds one option with the
+  total, so older apps still show a price. A change of any unit price counts as a price change.
+- Reads add `total`, `linesSum`, `discount`, `coverage: {priced, of, full}` ("covers N of M lines") and `attachment`.
+
+**Customer.** Offers stay sorted by total (cheapest first); the storefront and the customer app show a coverage badge, the per-line
+table (unit × qty, alternative, supply days, items sum, discount, total) and a **compare table** (lines × traders, cheapest unit price
+per line highlighted, totals with coverage). Reveal, contact and rating are unchanged; the reveal also returns `lineItems` and
+`attachment` unmasked.
+
+**Masking.** Traders always get line `name`, `unit`, `brand`, `partNumber`, `notes` and the customer's file names masked; the customer
+gets line `note`s and the offer file name masked until the reveal (`contactMasked` covers them).
+
+**Notices.** Pushes, in-app notices and WhatsApp template parameters name a multi-line request «{title} (عدد البنود: N)» / "{title} (N items)"
+(`market-text.ts`); a new line offer is announced as «سعّر التاجر X من N بنود، الإجمالي …».
+
 ## Request lifecycle (customer)
 
 | Action | Endpoint | Rule |
 |---|---|---|
-| Edit details | `PATCH /market/requests/:id` (title, description, images, voiceNoteUrl, brand, specs, quantity, city) | Open and **no offer ever** (409 `REQUEST_LOCKED` after). Category and country stay: repost to change them. |
+| Edit details | `PATCH /market/requests/:id` (title, description, images, voiceNoteUrl, brand, specs, quantity, city, lines, attachments) | Open and **no offer ever** (409 `REQUEST_LOCKED` after). Category and country stay: repost to change them. |
 | Extend | `POST /market/requests/:id/extend` | **Once** (`extendedAt`). Open: +3 days on top of the current expiry. Expired in the last 7 days: opens again for 3 days. |
-| Repost | `POST /market/requests/:id/repost` | Expired, closed or cancelled. Creates a new request (`repostOfId`), same caps as a new post. Only our own media is copied. |
+| Repost | `POST /market/requests/:id/repost` | Expired, closed or cancelled. Creates a new request (`repostOfId`), same caps as a new post. Only our own media is copied; lines (own photos, active categories) and the customer's own files are copied too. |
 
 `GET /market/requests/:id` returns `canEdit`, `canExtend`, `canRepost` and, per offer, `contactedAt`, `rateableAt`,
 `priceUpdatedAt`, `previousMinPrice`, `contactMasked`, `trader.ratingCount`.
@@ -62,7 +112,7 @@ trigger a WhatsApp fallback (quiet hours apply as usual).
 | Offers per day | New offers per trader (edits are free); 429 `MARKET_OFFER_CAP`. | `MARKET_OFFERS_PER_DAY` (60), `…_VERIFIED` (200) |
 | No category | Fan-out capped instead of refused (non-technical customers often do not know the category; refusing would lose the request). | `MARKET_UNCATEGORIZED_FANOUT` (25) |
 | OTP | Per phone and global, rolling 24 h, on top of 5/h per phone; 429 `OTP_PHONE_DAILY_CAP` / `OTP_GLOBAL_DAILY_CAP` (localized). The global cap logs an error. | `OTP_MAX_PER_PHONE_PER_DAY` (10), `OTP_MAX_GLOBAL_PER_DAY` (5000); 0 disables |
-| Media | `images` / `voiceNoteUrl` must be our uploads: `<STORAGE_PUBLIC_URL or BACKEND_URL>/uploads/<file>` (voice: `uploads/voice/<file>`) or legacy `/uploads/…`; else 400 `MEDIA_NOT_ALLOWED`. | `MARKET_MEDIA_EXTRA_BASES` |
+| Media | `images` / line `images` / `voiceNoteUrl` must be our uploads: `<STORAGE_PUBLIC_URL or BACKEND_URL>/uploads/<file>` (voice: `uploads/voice/<file>`) or legacy `/uploads/…`; else 400 `MEDIA_NOT_ALLOWED`. | `MARKET_MEDIA_EXTRA_BASES` |
 | Rating | Not before 24 h after the reveal (403 `RATING_TOO_SOON` + `retryAt`); never your own trader account or a trader using one of your phones (`RATING_OWN_TRADER` / `RATING_SAME_PHONE`); one per (customer, offer). Accounts younger than 14 days (unless verified pro) are stored with `excludedReason = NEW_ACCOUNT` and not counted. | `MARKET_RATING_MIN_DELAY_HOURS` (24), `MARKET_RATING_MIN_ACCOUNT_DAYS` (14) |
 | Trader rating | `refreshTraderRating` = average of public (`isPublic`), non-excluded reviews, **each customer once** (latest); stores `rating` and `ratingCount`. Moderation calls it after hiding a review. | — |
 | Contact masking | Phones (Western/Arabic-Indic digits, spaced or hyphenated), WhatsApp/Telegram/tel links and e-mails in the request title/description (for traders, always) and the offer note/origin/labels (for the customer, until reveal) are replaced on read with «[رقم مخفي — استخدم زر التواصل]». Stored as typed; admins see the original. Voice notes are not masked. Rules: `open-market/contact-mask.ts`. Composers show a gentle hint. | — |
@@ -136,10 +186,10 @@ Expo reports as `DeviceNotRegistered` are deleted.
 |---|---|---|
 | Storefront | `/` (first section), `/market` | Request form: camera/photos, voice note, quick options, delivery country/region. Sign-in (WhatsApp code) only at submit; the draft survives it. |
 | Storefront | `/login` | "With mobile" (WhatsApp code) is the default tab, email the second. |
-| Storefront | `/market/requests`, `/market/requests/:id` | My requests; offers cheapest first (live refresh), contact dialog (WhatsApp / call), rating. |
+| Storefront | `/market/requests`, `/market/requests/:id` | My requests; offers cheapest total first (live refresh), coverage badges, per-line prices, compare table, files, contact dialog (WhatsApp / call), rating. The request form (`/market`) adds «بنود أخرى» and file attachments. |
 | Storefront | `/market/rate/:offerId` | Target of the rating WhatsApp template. |
 | Storefront | `/profile/verification` | Apply as a technician or company with document photos. |
-| Trader | `/dashboard/market`, `/dashboard/market/:id` | Inbox (new / offered, live refresh), request with the requester badge, offer form with several prices. |
+| Trader | `/dashboard/market`, `/dashboard/market/:id` | Inbox (new / offered, live refresh; «البنود (N)»), request with the requester badge, its lines and files; offer form with several prices (single-line) or per-line prices + total + optional file (multi-line). |
 | Trader | `/dashboard/market/settings` | Categories and export countries. `/market/:id` redirects to the dashboard page (WhatsApp link). |
 | Admin | `/dashboard/part-requests` | "Without offers" first; the detail page shows who was notified and who saw, offered and was contacted. |
 | Admin | `/dashboard/verifications` | Shows the documents (private), approve, reject with a reason, and revoke. |

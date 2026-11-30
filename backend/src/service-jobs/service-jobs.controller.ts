@@ -1,0 +1,85 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
+import { RateProviderDto } from '../providers/dto/providers.dto';
+import { CreateServiceJobDto, JobListQueryDto } from './dto/service-jobs.dto';
+import { ServiceJobsService } from './service-jobs.service';
+
+const READ = { limit: 120, ttl: 60_000, name: 'jobs-read' };
+const WRITE = { limit: 30, ttl: 60_000, name: 'jobs-write' };
+const CREATE = { limit: 10, ttl: 3_600_000, name: 'jobs-create' };
+
+/** Customers: «اطلب فني» — post a job, compare offers, contact, rate. */
+@ApiTags('service-jobs')
+@Controller('service-jobs')
+@SkipThrottle()
+@UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
+@UserThrottle(READ)
+@Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+@ApiBearerAuth()
+export class ServiceJobsController {
+  constructor(private readonly jobs: ServiceJobsService) {}
+
+  @Post()
+  @UserThrottle(CREATE)
+  @ApiOperation({ summary: 'Post a job; matching providers (service + coverage) are notified' })
+  create(@CurrentUser('id') userId: string, @Body() dto: CreateServiceJobDto) {
+    return this.jobs.createJob(userId, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'My jobs, newest first' })
+  list(@CurrentUser('id') userId: string, @Query() q: JobListQueryDto) {
+    return this.jobs.listMyJobs(userId, q);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'One of my jobs with its offers (contact details masked until I reveal)' })
+  get(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.jobs.getMyJob(userId, id);
+  }
+
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'I found a provider: stop accepting offers' })
+  close(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.jobs.closeJob(userId, id, 'CLOSED');
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Cancel my job' })
+  cancel(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.jobs.closeJob(userId, id, 'CANCELLED');
+  }
+
+  @Post('offers/:offerId/contact')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: "The provider's phone and WhatsApp for an offer on my job (recorded)" })
+  contact(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
+    return this.jobs.revealOffer(userId, offerId);
+  }
+
+  @Post('offers/:offerId/review')
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Rate the provider of an offer I contacted (24 h after the contact, once per job)' })
+  rate(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string, @Body() dto: RateProviderDto) {
+    return this.jobs.rateOffer(userId, offerId, dto);
+  }
+
+  @Post('offers/:offerId/book')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Phase 3 «احجز عبر مونترا»: 409 BOOKING_OFF unless the phase is BOOKING; payment flow not built yet (501)' })
+  book(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
+    return this.jobs.bookOffer(userId, offerId);
+  }
+}

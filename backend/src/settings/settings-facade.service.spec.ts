@@ -145,7 +145,7 @@ describe("SettingsFacadeService", () => {
 
     const result = await facade.getAdminSettings();
 
-    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company", "services", "pro"]);
+    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company", "services", "pro", "tenders", "usedMarket"]);
     expect(result.values["contact.whatsapp"]).toBe("201016180477");
     // An unset key comes back as an empty string, so the form binds cleanly.
     expect(result.values["social.tiktok"]).toBe("");

@@ -10,7 +10,7 @@ import { PushService } from './push.service';
 import { GeoService } from '../geo/geo.service';
 import { placeLabel } from './open-market.service';
 import { t, whatsappLang } from '../i18n/i18n';
-import { maskText } from './contact-mask';
+import { requestHeadline, traderHeadline } from './market-text';
 import {
   CUSTOMER_WHATSAPP_BATCH_MS,
   REVIEW_REQUEST_DELAY_MS,
@@ -149,12 +149,12 @@ export class OpenMarketScheduler {
       where: { status: 'EXPIRED', expiryNoticeAt: null, offers: { none: {} } },
       take: BATCH,
       orderBy: { expiresAt: 'asc' },
-      select: { id: true, reference: true, title: true, userId: true, user: { select: { locale: true } } },
+      select: { id: true, reference: true, title: true, lineCount: true, userId: true, user: { select: { locale: true } } },
     });
     for (const r of due) {
       const texts = (locale: string) => ({
         title: t(locale, 'market.expired.title'),
-        body: t(locale, 'market.expired.body', { title: r.title }),
+        body: t(locale, 'market.expired.body', { title: requestHeadline(r.title, r.lineCount, locale) }),
       });
       const inApp = texts(r.user?.locale ?? 'ar');
       await this.notifications
@@ -194,7 +194,7 @@ export class OpenMarketScheduler {
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
-        request: { select: { id: true, title: true, ...PLACE } },
+        request: { select: { id: true, title: true, lineCount: true, ...PLACE } },
         trader: {
           select: {
             whatsappPhone: true,
@@ -213,7 +213,7 @@ export class OpenMarketScheduler {
       await this.template(
         chatIdFor(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone),
         TEMPLATES.partRequest,
-        [maskText(d.request.title, t(locale, 'market.contactHidden')) ?? '', placeLabel(d.request, locale)],
+        [traderHeadline(d.request.title, d.request.lineCount, locale), placeLabel(d.request, locale)],
         d.request.id,
         locale,
       );
@@ -236,7 +236,7 @@ export class OpenMarketScheduler {
         id: true,
         traderId: true,
         trader: { select: { userId: true } },
-        request: { select: { id: true, title: true, offers: { select: { traderId: true } } } },
+        request: { select: { id: true, title: true, lineCount: true, offers: { select: { traderId: true } } } },
       },
     });
     for (const d of due) {
@@ -244,7 +244,7 @@ export class OpenMarketScheduler {
       if (!offered) {
         await this.push.sendToUsers([d.trader.userId], (locale) => ({
           title: t(locale, 'market.traderReminder.title'),
-          body: maskText(d.request.title, t(locale, 'market.contactHidden')) ?? '',
+          body: traderHeadline(d.request.title, d.request.lineCount, locale),
           data: { screen: 'trader-request', id: d.request.id },
         }));
       }
@@ -270,6 +270,7 @@ export class OpenMarketScheduler {
       select: {
         id: true,
         title: true,
+        lineCount: true,
         offersCount: true,
         offersNotified: true,
         country: { select: { timezone: true } },
@@ -285,7 +286,7 @@ export class OpenMarketScheduler {
       await this.template(
         chatIdFor(r.user.loginPhone, r.user.phone),
         TEMPLATES.offersReceived,
-        [String(r.offersCount), r.title],
+        [String(r.offersCount), requestHeadline(r.title, r.lineCount, r.user.locale ?? 'ar')],
         r.id,
         r.user.locale,
       );
@@ -349,14 +350,14 @@ export class OpenMarketScheduler {
         createdAt: { lte: new Date(now.getTime() - STALE_REQUEST_MS) },
       },
       take: BATCH,
-      select: { id: true, reference: true, title: true, _count: { select: { dispatches: true } } },
+      select: { id: true, reference: true, title: true, lineCount: true, _count: { select: { dispatches: true } } },
     });
     for (const r of stale) {
       await this.notifications
         .create({
           type: 'SYSTEM_ALERT',
           title: t('ar', 'market.stale.title'),
-          message: t('ar', 'market.stale.body', { reference: r.reference, title: r.title, count: r._count.dispatches }),
+          message: t('ar', 'market.stale.body', { reference: r.reference, title: requestHeadline(r.title, r.lineCount, 'ar'), count: r._count.dispatches }),
           link: `/dashboard/part-requests/${r.id}`,
           metadata: { partRequestId: r.id },
         })

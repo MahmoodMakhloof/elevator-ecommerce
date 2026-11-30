@@ -2,7 +2,7 @@
 
 import { printElement } from "@/lib/print";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import type {
@@ -13,21 +13,26 @@ import type {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { BOMTable } from "@/components/projects/BOMTable";
-import { QuoteCard, type MontraQuote } from "@/components/projects/QuoteCard";
+import {
+  downloadBlobFile,
+  tenderFromProjectHref,
+} from "@/lib/projects/bom-tool";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import {
-  CheckCircle2,
   XCircle,
-  AlertCircle,
   Package,
   Eye,
   Printer,
   ArrowLeft,
   Settings2,
+  FileSpreadsheet,
+  Gavel,
+  Info,
+  Loader2,
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
@@ -90,12 +95,13 @@ export default function ProjectDetailsPage() {
   const user = useAuthStore((s) => s.user);
 
   const [project, setProject] = useState<ProjectWithRelations | null>(null);
-  const [quote, setQuote] = useState<MontraQuote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const projectOrders = project?.projectOrders ?? [];
+  // History only: Montra-managed awarding is retired (docs/BOM_TOOL.md), so
+  // orders exist only on projects awarded before 2026-11-30.
   const hasAcceptedOffer =
     projectOrders.length > 0 || project?.status === "ORDERED";
 
@@ -125,117 +131,27 @@ export default function ProjectDetailsPage() {
     }
   };
 
-  // A project with no active Montra quote returns {} — treat it as
-  // "preparing". A failed fetch here must not blank the rest of the page,
-  // so it only toasts and leaves the card in its last known state.
-  const loadQuote = useCallback(async () => {
-    if (!id) return;
-    try {
-      const res = await apiClient.getProjectQuote(id);
-      setQuote(res && "id" in res ? (res as MontraQuote) : null);
-    } catch (err: any) {
-      toast({
-        title: t.common.error,
-        description:
-          err.response?.data?.message || t.projectDetails.errors.loadFailed,
-        variant: "destructive",
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
   useEffect(() => {
     loadProject();
-    loadQuote();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const handleAcceptQuote = async () => {
-    if (!id || !quote) return;
+  const handleExport = async () => {
+    if (!id || !project) return;
+    setExporting(true);
     try {
-      await apiClient.acceptProjectQuote(id, quote.id);
-      await Promise.all([loadProject(), loadQuote()]);
+      const blob = await apiClient.exportProjectBom(id, locale);
+      downloadBlobFile(`montra-bom-${projectRef(project.id).toLowerCase()}.xlsx`, blob);
     } catch (err: any) {
-      // A newer quotation was published while this one was on screen.
-      if (err.response?.data?.code === "QUOTE_CHANGED") {
-        await Promise.all([loadProject(), loadQuote()]);
-      }
-      toast({
-        title: t.common.error,
-        description:
-          err.response?.data?.message || t.projectDetails.quote.acceptFailed,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleRejectQuote = async (reason: string) => {
-    if (!id) return;
-    try {
-      // The reject endpoint returns the now-REJECTED quote row, which is not
-      // an active (PUBLISHED/ACCEPTED) quote the card knows how to render —
-      // re-fetch the active quote instead, which correctly comes back empty.
-      await apiClient.rejectProjectQuote(id, reason);
-      await Promise.all([loadProject(), loadQuote()]);
-      toast({
-        title: t.common.success,
-        description: t.projectDetails.quote.rejectSent,
-      });
-    } catch (err: any) {
-      toast({
-        title: t.common.error,
-        description:
-          err.response?.data?.message || t.projectDetails.quote.rejectFailed,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleConfirmBom = async () => {
-    if (!id) return;
-    setConfirming(true);
-    try {
-      await apiClient.confirmBom(id);
-      toast({
-        title: t.common.success,
-        description: t.projectDetails.bom.confirmSuccess,
-      });
-      await loadProject();
-    } catch (err: any) {
-      toast({
-        title: t.common.error,
-        description:
-          err.response?.data?.message || t.projectDetails.bom.confirmError,
-        variant: "destructive",
-      });
+      toast({ title: t.common.error, description: t.bomTool.exportFailed, variant: "destructive" });
     } finally {
-      setConfirming(false);
+      setExporting(false);
     }
   };
 
-  const handleUnconfirmBom = async () => {
+  const handleConvertToTender = () => {
     if (!id) return;
-    setConfirming(true);
-    try {
-      await apiClient.unconfirmBom(id);
-      toast({
-        title: t.common.success,
-        description: t.projectDetails.bom.unconfirmSuccess,
-      });
-      // Unconfirming reverts the project to DRAFT and supersedes any
-      // published quote server-side (revertToDraft) — refresh both so the
-      // quote card correctly disappears/resets without a page reload.
-      await Promise.all([loadProject(), loadQuote()]);
-    } catch (err: any) {
-      toast({
-        title: t.common.error,
-        description:
-          err.response?.data?.message || t.projectDetails.bom.unconfirmError,
-        variant: "destructive",
-      });
-    } finally {
-      setConfirming(false);
-    }
+    router.push(tenderFromProjectHref(id));
   };
 
   if (loading) {
@@ -319,7 +235,7 @@ export default function ProjectDetailsPage() {
         <PrintProjectTemplate
           project={project}
           orders={projectOrders}
-          quote={quote}
+          quote={null}
           client={user ? { name: user.name, phone: user.phone ?? user.loginPhone ?? undefined, email: user.email ?? undefined } : null}
         />
       </div>
@@ -334,10 +250,20 @@ export default function ProjectDetailsPage() {
               <ArrowLeft className="size-4 rtl:rotate-180" />
               {copy.back}
             </Link>
-            <Button onClick={handlePrint} variant="outline" size="sm">
-              <Printer className="size-4" />
-              {copy.printSheet}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={handlePrint} variant="outline" size="sm">
+                <Printer className="size-4" />
+                {copy.printSheet}
+              </Button>
+              <Button onClick={handleExport} variant="outline" size="sm" disabled={exporting || bomCount === 0}>
+                {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+                {exporting ? t.bomTool.exporting : t.bomTool.exportExcel}
+              </Button>
+              <Button onClick={handleConvertToTender} variant="electric" size="sm" disabled={bomCount === 0}>
+                <Gavel className="size-4" />
+                {t.bomTool.convertToTender}
+              </Button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
@@ -350,38 +276,29 @@ export default function ProjectDetailsPage() {
           </div>
         </div>
 
-        {/* Lifecycle */}
+        {/* Lifecycle — history only (projects awarded by Montra before the BOM tool) */}
+        {hasAcceptedOffer && (
         <Card>
           <CardContent className="p-5 sm:p-4">
             <p className="mb-5 text-sm font-semibold text-muted-foreground">{copy.progress}</p>
             <ProjectLifecycle project={project} locale={loc} />
           </CardContent>
         </Card>
+        )}
+
+        {!hasAcceptedOffer && (project.status === "PENDING_QUOTES" || project.status === "QUOTED") && (
+          <div className="flex items-start gap-3 rounded-md border border-border bg-surface p-4 text-sm">
+            <Info className="mt-0.5 size-5 shrink-0 text-electric" />
+            <div>
+              <p className="font-semibold">{t.bomTool.retiredTitle}</p>
+              <p className="mt-1 leading-relaxed text-muted-foreground">{t.bomTool.retiredBody}</p>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* ── Main column ───────────────────────────────────── */}
           <div className="min-w-0 space-y-5">
-            {/* Montra quotation — the customer's single view of pricing. Which
-                supplier sits behind it is Montra's decision and is never shown.
-                The card itself carries the right heading for each state
-                (preparing / offered / accepted), so no outer title here.
-                Gated on bomConfirmedAt: while the project is still DRAFT nothing
-                is being prepared yet — the BOM section below already carries the
-                "confirm your BOM" prompt, so there is nothing to show here until
-                then. */}
-            {!!project.bomConfirmedAt && (
-              <section>
-                <QuoteCard
-                  quote={quote}
-                  t={t.projectDetails.quote}
-                  formatPrice={formatCurrency}
-                  onAccept={handleAcceptQuote}
-                  onReject={handleRejectQuote}
-                  orderHref={`/project-orders/${project.id}`}
-                />
-              </section>
-            )}
-
             {/* Project orders — one card per supply order */}
             {hasAcceptedOffer && projectOrders.length > 0 && (
               <section className="space-y-4">
@@ -494,17 +411,6 @@ export default function ProjectDetailsPage() {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-3">
                   <SectionTitle icon={<Package className="size-5" />} title={t.projectDetails.bom.title} />
-                  {project.bomConfirmedAt ? (
-                    <Badge variant="success">
-                      <CheckCircle2 className="size-3.5" />
-                      {t.projectDetails.bom.confirmed}
-                    </Badge>
-                  ) : (
-                    <Badge variant="warning">
-                      <AlertCircle className="size-3.5" />
-                      {t.projectDetails.bom.notConfirmed}
-                    </Badge>
-                  )}
                   {hasAcceptedOffer && (
                     <Badge variant="destructive">
                       <XCircle className="size-3.5" />
@@ -512,51 +418,35 @@ export default function ProjectDetailsPage() {
                     </Badge>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
-                  {!hasAcceptedOffer && project.bomConfirmedAt ? (
-                    <Button onClick={handleUnconfirmBom} disabled={confirming} variant="outline">
-                      <XCircle className="size-4" />
-                      {t.projectDetails.bom.unconfirmButton}
-                    </Button>
-                  ) : !hasAcceptedOffer ? (
-                    <Button
-                      variant="electric"
-                      onClick={handleConfirmBom}
-                      disabled={confirming || !project.bomItems || project.bomItems.length === 0}
-                    >
-                      <CheckCircle2 className="size-4" />
-                      {t.projectDetails.bom.confirmButton}
-                    </Button>
-                  ) : null}
-                </div>
               </div>
+              {!hasAcceptedOffer && (
+                <p className="text-sm text-muted-foreground">{t.bomTool.editableHint}</p>
+              )}
 
               <BOMTable
                 items={project.bomItems || []}
                 projectId={id}
-                isConfirmed={!!project.bomConfirmedAt || hasAcceptedOffer}
+                isConfirmed={hasAcceptedOffer}
                 onUpdate={loadProject}
               />
 
-              {!project.bomConfirmedAt &&
-                project.bomItems &&
-                project.bomItems.length > 0 &&
-                !hasAcceptedOffer && (
-                  <div className="flex items-start gap-3 rounded-md border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
-                    <AlertCircle className="mt-0.5 size-5 shrink-0" />
-                    <span className="leading-relaxed">{t.projectDetails.bom.confirmWarning}</span>
-                  </div>
-                )}
+              {!hasAcceptedOffer && bomCount === 0 && (
+                <p className="text-sm text-muted-foreground">{t.bomTool.emptyBom}</p>
+              )}
 
-              {project.bomConfirmedAt && !hasAcceptedOffer && (
-                <div className="rounded-md border border-success/30 bg-success-soft p-4">
-                  <div className="flex items-center gap-3 font-semibold text-success">
-                    <CheckCircle2 className="size-5 shrink-0" />
-                    {t.projectDetails.bom.confirmed}
+              {!hasAcceptedOffer && bomCount > 0 && (
+                <div className="rounded-md border border-electric/30 bg-electric/5 p-4">
+                  <p className="text-sm leading-relaxed text-muted-foreground">{t.bomTool.convertHint}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button onClick={handleConvertToTender} variant="electric" size="sm">
+                      <Gavel className="size-4" />
+                      {t.bomTool.convertToTender}
+                    </Button>
+                    <Button onClick={handleExport} variant="outline" size="sm" disabled={exporting}>
+                      <FileSpreadsheet className="size-4" />
+                      {t.bomTool.exportExcel}
+                    </Button>
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-success/90">
-                    {t.projectDetails.bom.confirmedMessage.replace("{count}", bomCount.toString())}
-                  </p>
                 </div>
               )}
 

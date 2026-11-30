@@ -1,0 +1,492 @@
+/**
+ * Tender rules as pure functions (no DB): lifecycle, fees, refunds on
+ * cancel/expiry, who may bid, and the sealed-bid serializers. Everything that
+ * decides about money or about what a viewer may see lives here, with specs.
+ */
+
+export const TENDER_SERVICES = ['INSTALLATION', 'MAINTENANCE', 'SUPPLY', 'MODERNIZATION', 'REPAIR', 'OTHER'] as const;
+export type TenderService = (typeof TENDER_SERVICES)[number];
+
+export type TenderStatus =
+  | 'DRAFT'
+  | 'PENDING_PAYMENT'
+  | 'OPEN'
+  | 'CLOSED'
+  | 'AWARDED'
+  | 'CANCELLED'
+  | 'EXPIRED_NO_BIDS';
+
+export type TenderAction = 'REQUEST_PAYMENT' | 'PUBLISH' | 'CLOSE' | 'EXPIRE' | 'AWARD' | 'CANCEL';
+
+/**
+ * DRAFT → PENDING_PAYMENT (bank transfer chosen) → OPEN (fee confirmed, or free)
+ * OPEN → CLOSED (deadline or early close, with bids) | EXPIRED_NO_BIDS (deadline, no bids)
+ * CLOSED → AWARDED. CANCEL from anything not final and not AWARDED.
+ */
+const TRANSITIONS: Record<TenderStatus, Partial<Record<TenderAction, TenderStatus>>> = {
+  DRAFT: { REQUEST_PAYMENT: 'PENDING_PAYMENT', PUBLISH: 'OPEN', CANCEL: 'CANCELLED' },
+  PENDING_PAYMENT: { REQUEST_PAYMENT: 'PENDING_PAYMENT', PUBLISH: 'OPEN', CANCEL: 'CANCELLED' },
+  OPEN: { CLOSE: 'CLOSED', EXPIRE: 'EXPIRED_NO_BIDS', CANCEL: 'CANCELLED' },
+  CLOSED: { AWARD: 'AWARDED', CANCEL: 'CANCELLED' },
+  AWARDED: {},
+  CANCELLED: {},
+  EXPIRED_NO_BIDS: {},
+};
+
+export function nextStatus(from: TenderStatus, action: TenderAction): TenderStatus | null {
+  return TRANSITIONS[from]?.[action] ?? null;
+}
+
+export function canTransition(from: TenderStatus, action: TenderAction): boolean {
+  return nextStatus(from, action) !== null;
+}
+
+/** Bid amounts are visible (to the owner, and to admins) only once the tender is closed. */
+export function bidsRevealed(status: TenderStatus): boolean {
+  return status === 'CLOSED' || status === 'AWARDED';
+}
+
+/** Bids can be placed, edited or withdrawn. */
+export function biddingOpen(t: { status: TenderStatus; deadline: Date; hiddenAt?: Date | null }, now: Date): boolean {
+  return t.status === 'OPEN' && !t.hiddenAt && t.deadline.getTime() > now.getTime();
+}
+
+// ── settings ────────────────────────────────────────────────────────────────
+
+export const TENDER_SETTING_KEYS = {
+  ENABLED: 'tenders.enabled',
+  CREATION_FEE: 'tenders.creationFee',
+  ENTRY_FEE: 'tenders.entryFee',
+  FEES_BY_COUNTRY: 'tenders.feesByCountry',
+  MIN_HOURS: 'tenders.minDurationHours',
+  MAX_DAYS: 'tenders.maxDurationDays',
+} as const;
+
+export interface TenderFees {
+  creation: number;
+  entry: number;
+}
+
+export interface TenderSettings {
+  enabled: boolean;
+  /** Egypt (EGP): the plain number settings. */
+  defaultFees: TenderFees;
+  /** Other countries, in their own currency: { "SA": { creation, entry } }. */
+  byCountry: Record<string, TenderFees>;
+  minDurationHours: number;
+  maxDurationDays: number;
+}
+
+const num = (v: unknown, def: number, min = 0, max = Number.MAX_SAFE_INTEGER) => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').trim());
+  if (String(v ?? '').trim() === '' || !Number.isFinite(n)) return def;
+  return Math.min(max, Math.max(min, n));
+};
+
+/**
+ * `{"SA":{"creation":200,"entry":100}}` → map. Invalid JSON or entries are
+ * reported by `validateFeesByCountry` on save and ignored here.
+ */
+export function parseFeesByCountry(raw: string | null | undefined): Record<string, TenderFees> {
+  const out: Record<string, TenderFees> = {};
+  if (!raw || !raw.trim()) return out;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return out;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
+  for (const [code, v] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!/^[A-Za-z]{2}$/.test(code) || !v || typeof v !== 'object') continue;
+    const o = v as Record<string, unknown>;
+    const creation = Number(o.creation);
+    const entry = Number(o.entry);
+    if (!Number.isFinite(creation) || creation < 0 || !Number.isFinite(entry) || entry < 0) continue;
+    out[code.toUpperCase()] = { creation, entry };
+  }
+  return out;
+}
+
+/** Save-time check for the admin textarea; null = acceptable. Arabic message. */
+export function validateFeesByCountry(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(v);
+  } catch {
+    return 'رسوم المناقصات حسب الدولة: صيغة JSON غير صحيحة';
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return 'رسوم المناقصات حسب الدولة: يجب أن تكون كائن JSON مثل {"SA":{"creation":200,"entry":100}}';
+  }
+  for (const [code, e] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!/^[A-Z]{2}$/.test(code)) return `رسوم المناقصات حسب الدولة: رمز الدولة «${code}» غير صحيح (حرفان كبيران)`;
+    const o = (e ?? {}) as Record<string, unknown>;
+    for (const k of ['creation', 'entry']) {
+      const n = Number(o[k]);
+      if (o[k] === undefined || !Number.isFinite(n) || n < 0) {
+        return `رسوم المناقصات حسب الدولة: «${code}.${k}» يجب أن يكون رقمًا لا يقل عن 0`;
+      }
+    }
+  }
+  return null;
+}
+
+export function parseTenderSettings(values: Record<string, string | null | undefined>): TenderSettings {
+  const enabledRaw = String(values[TENDER_SETTING_KEYS.ENABLED] ?? '1').trim().toLowerCase();
+  return {
+    enabled: !(enabledRaw === '0' || enabledRaw === 'false' || enabledRaw === 'off'),
+    defaultFees: {
+      creation: num(values[TENDER_SETTING_KEYS.CREATION_FEE], 0),
+      entry: num(values[TENDER_SETTING_KEYS.ENTRY_FEE], 0),
+    },
+    byCountry: parseFeesByCountry(values[TENDER_SETTING_KEYS.FEES_BY_COUNTRY] ?? ''),
+    minDurationHours: num(values[TENDER_SETTING_KEYS.MIN_HOURS], 24, 1, 24 * 30),
+    maxDurationDays: num(values[TENDER_SETTING_KEYS.MAX_DAYS], 90, 1, 365),
+  };
+}
+
+/** Default (number settings) country: Egypt, EGP. */
+export const DEFAULT_FEE_COUNTRY = 'EG';
+
+/**
+ * Fees for a tender in `countryCode`, in that country's currency. Egypt uses the
+ * plain settings unless the map overrides it; any other country must be in the
+ * map (null → the tender cannot be created there until finance sets its fees:
+ * charging EGP amounts in another currency would be wrong).
+ */
+export function feesFor(s: TenderSettings, countryCode: string): TenderFees | null {
+  const code = countryCode.toUpperCase();
+  if (s.byCountry[code]) return s.byCountry[code];
+  if (code === DEFAULT_FEE_COUNTRY) return s.defaultFees;
+  return null;
+}
+
+/** Round to the currency's minor units (KWD 3, EGP 2, IQD 0). */
+export function roundMoney(amount: number, decimals: number): number {
+  const f = 10 ** Math.max(0, Math.min(3, decimals));
+  return Math.round(amount * f) / f;
+}
+
+export type DeadlineProblem = 'TOO_SOON' | 'TOO_FAR' | 'INVALID';
+
+export function deadlineProblem(deadline: Date, now: Date, s: Pick<TenderSettings, 'minDurationHours' | 'maxDurationDays'>): DeadlineProblem | null {
+  const t = deadline.getTime();
+  if (!Number.isFinite(t)) return 'INVALID';
+  if (t < now.getTime() + s.minDurationHours * 3_600_000) return 'TOO_SOON';
+  if (t > now.getTime() + s.maxDurationDays * 86_400_000) return 'TOO_FAR';
+  return null;
+}
+
+// ── refunds ────────────────────────────────────────────────────────────────
+
+export interface RefundPlan {
+  /** Give the customer's creation fee back. */
+  refundCreation: boolean;
+  /** Give the entry fee back to every joined bidder ... */
+  refundEntries: 'ALL' | 'NONE' | 'WITHOUT_BID';
+}
+
+/**
+ * Cancellation (owner rules):
+ *  - nobody joined yet → creation fee back;
+ *  - someone joined → creation fee kept, every entry fee back.
+ * An admin cancelling (moderation) always refunds entry fees; the creation fee
+ * follows the same rule unless the admin decides explicitly.
+ */
+export function cancelRefundPlan(input: { joinedCount: number; by: 'CUSTOMER' | 'ADMIN'; adminRefundCreation?: boolean }): RefundPlan {
+  const nobodyJoined = input.joinedCount === 0;
+  if (input.by === 'ADMIN') {
+    return {
+      refundCreation: input.adminRefundCreation ?? nobodyJoined,
+      refundEntries: nobodyJoined ? 'NONE' : 'ALL',
+    };
+  }
+  return nobodyJoined ? { refundCreation: true, refundEntries: 'NONE' } : { refundCreation: false, refundEntries: 'ALL' };
+}
+
+/**
+ * At the deadline: with at least one submitted bid the tender closes (bids are
+ * revealed); without any it expires and the creation fee goes back (the
+ * customer got nothing for it). Entry fees of companies that joined but never
+ * bid are kept: they had the full file.
+ */
+export function deadlineOutcome(submittedBids: number): { status: 'CLOSED' | 'EXPIRED_NO_BIDS'; plan: RefundPlan } {
+  return submittedBids > 0
+    ? { status: 'CLOSED', plan: { refundCreation: false, refundEntries: 'NONE' } }
+    : { status: 'EXPIRED_NO_BIDS', plan: { refundCreation: true, refundEntries: 'NONE' } };
+}
+
+/**
+ * The customer closes early (needs at least one bid). Companies that paid to
+ * join but had not bid yet lose the remaining time, so their entry fee goes back.
+ */
+export function earlyClosePlan(): RefundPlan {
+  return { refundCreation: false, refundEntries: 'WITHOUT_BID' };
+}
+
+/** Idempotency keys for wallet entries: one fee debit and at most one refund per payment, ever. */
+export const walletKeys = {
+  fee: (paymentId: string) => `tender-fee:${paymentId}`,
+  refund: (paymentId: string) => `tender-refund:${paymentId}`,
+};
+
+// ── who may bid ─────────────────────────────────────────────────────────────
+
+export interface BidderFacts {
+  /** isVerifiedCompanyProvider (providers/provider-eligibility.ts). */
+  verifiedCompany: boolean;
+  trader: { isActive: boolean; marketMutedAt: Date | null; marketMutedUntil: Date | null; anonymizedAt?: Date | null } | null;
+}
+
+export function traderMuted(t: { marketMutedAt: Date | null; marketMutedUntil: Date | null }, now: Date): boolean {
+  if (!t.marketMutedAt) return false;
+  return !t.marketMutedUntil || t.marketMutedUntil.getTime() > now.getTime();
+}
+
+export function traderApproved(t: BidderFacts['trader'], now: Date): boolean {
+  return !!t && t.isActive && !t.anonymizedAt && !traderMuted(t, now);
+}
+
+/**
+ * Verified companies may bid on any tender; approved parts traders only on
+ * tenders that want SUPPLY. Technicians never (they are not companies).
+ */
+export function bidderKind(f: BidderFacts, tender: { hasSupply: boolean }, now: Date): 'COMPANY' | 'TRADER' | null {
+  if (f.verifiedCompany) return 'COMPANY';
+  if (tender.hasSupply && traderApproved(f.trader, now)) return 'TRADER';
+  return null;
+}
+
+export function normalizeServices(input: unknown): TenderService[] {
+  if (!Array.isArray(input)) return [];
+  const out: TenderService[] = [];
+  for (const s of input) {
+    const v = String(s ?? '').toUpperCase() as TenderService;
+    if ((TENDER_SERVICES as readonly string[]).includes(v) && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+// ── sealed bids: what each viewer gets ──────────────────────────────────────
+
+export interface BidRow {
+  id: string;
+  participantId: string;
+  totalAmount: unknown;
+  breakdown: unknown;
+  lines: unknown;
+  executionDays: number | null;
+  warranty: string | null;
+  paymentTerms: string | null;
+  notes: string | null;
+  status: 'SUBMITTED' | 'WITHDRAWN';
+  submittedAt: Date;
+  updatedAt: Date;
+  withdrawnAt?: Date | null;
+}
+
+const toNum = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : Number((v as { toString?: () => string })?.toString?.() ?? v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+function cleanBreakdown(v: unknown): Array<{ service: string; amount: number; note?: string }> {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((r) => r && typeof r === 'object')
+    .map((r: any) => ({ service: String(r.service ?? ''), amount: toNum(r.amount), ...(r.note ? { note: String(r.note) } : {}) }));
+}
+
+function cleanLines(v: unknown): Array<{ tenderItemId: string; unitPrice: number }> {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((r) => r && typeof r === 'object')
+    .map((r: any) => ({ tenderItemId: String(r.tenderItemId ?? ''), unitPrice: toNum(r.unitPrice) }));
+}
+
+/** Full bid content (amounts included). Only through the gated helpers below. */
+function fullBid(b: BidRow) {
+  return {
+    id: b.id,
+    status: b.status,
+    totalAmount: toNum(b.totalAmount),
+    breakdown: cleanBreakdown(b.breakdown),
+    lines: cleanLines(b.lines),
+    executionDays: b.executionDays,
+    warranty: b.warranty,
+    paymentTerms: b.paymentTerms,
+    notes: b.notes,
+    submittedAt: b.submittedAt,
+    updatedAt: b.updatedAt,
+  };
+}
+
+/** The bidder's own bid: always theirs to see. */
+export function bidForBidder(b: BidRow, viewerParticipantId: string) {
+  if (b.participantId !== viewerParticipantId) throw new Error('SEALED_BID: not the bidder');
+  return fullBid(b);
+}
+
+/**
+ * Bids for the tender owner (or an admin). Before close: only counts — no
+ * amounts, no terms, no notes, nothing that could hint at a price. After
+ * close: submitted bids only (withdrawn ones are not offers), cheapest first.
+ */
+export function bidsForOwner(status: TenderStatus, bids: BidRow[]):
+  | { revealed: false; bidsCount: number }
+  | { revealed: true; bidsCount: number; bids: Array<ReturnType<typeof fullBid> & { participantId: string }> } {
+  const submitted = bids.filter((b) => b.status === 'SUBMITTED');
+  if (!bidsRevealed(status)) return { revealed: false, bidsCount: submitted.length };
+  return {
+    revealed: true,
+    bidsCount: submitted.length,
+    bids: submitted
+      .map((b) => ({ ...fullBid(b), participantId: b.participantId }))
+      .sort((a, b) => a.totalAmount - b.totalAmount),
+  };
+}
+
+/** Teaser for a company that has not joined (or cannot): no file, no lines, no contact. */
+export function tenderTeaser(t: {
+  id: string;
+  reference: string;
+  title: string;
+  services: unknown;
+  countryCode: string;
+  regionId: string | null;
+  deadline: Date;
+  createdAt: Date;
+  publishedAt: Date | null;
+  status: TenderStatus;
+  entryFee: unknown;
+  currency: string;
+  currencyDecimals: number;
+  _count?: { items?: number; files?: number };
+}) {
+  return {
+    id: t.id,
+    reference: t.reference,
+    title: t.title,
+    services: normalizeServices(t.services),
+    countryCode: t.countryCode,
+    regionId: t.regionId,
+    deadline: t.deadline,
+    createdAt: t.publishedAt ?? t.createdAt,
+    status: t.status,
+    linesCount: t._count?.items ?? 0,
+    filesCount: t._count?.files ?? 0,
+    entryFee: toNum(t.entryFee),
+    currency: t.currency,
+    currencyDecimals: t.currencyDecimals,
+  };
+}
+
+// ── file types ────────────────────────────────────────────────────────────
+
+export const TENDER_FILE_MAX_BYTES = 15 * 1024 * 1024;
+export const TENDER_FILES_MAX = 15;
+/** Uploaded tender/bid files per user per day, in bytes. */
+export const TENDER_UPLOAD_DAILY_BYTES = 300 * 1024 * 1024;
+
+const EXT_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+  csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
+  dwg: 'image/vnd.dwg',
+  dxf: 'image/vnd.dxf',
+  zip: 'application/zip',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
+export function mimeForExt(ext: string): string | null {
+  return EXT_MIME[ext.toLowerCase()] ?? null;
+}
+
+/**
+ * The extension we store a file under, checked against its first bytes so a
+ * renamed executable or HTML page is refused. Office/zip formats share the
+ * zip signature; old Office shares the OLE signature; CSV/DXF are text.
+ */
+export function detectTenderFile(originalName: string, head: Buffer): { ext: string; mime: string } | null {
+  const m = /\.([A-Za-z0-9]{2,5})$/.exec(originalName || '');
+  const ext = m ? m[1].toLowerCase() : '';
+  const mime = mimeForExt(ext);
+  if (!mime || head.length < 4) return null;
+  const b = head;
+  const isZip = b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05) ;
+  const isOle = b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0;
+  const ascii = b.toString('latin1', 0, Math.min(b.length, 512));
+  const isText = !/[\x00-\x08\x0e-\x1f]/.test(ascii) && !/<\s*(script|html|svg|!doctype)/i.test(ascii);
+  switch (ext) {
+    case 'pdf':
+      return ascii.startsWith('%PDF') ? { ext, mime } : null;
+    case 'xlsx':
+    case 'docx':
+    case 'zip':
+      return isZip ? { ext, mime } : null;
+    case 'xls':
+    case 'doc':
+      return isOle ? { ext, mime } : null;
+    case 'dwg':
+      return ascii.startsWith('AC10') ? { ext, mime } : null;
+    case 'csv':
+    case 'dxf':
+      return isText ? { ext, mime } : null;
+    case 'jpg':
+    case 'jpeg':
+      return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? { ext: 'jpg', mime } : null;
+    case 'png':
+      return b[0] === 0x89 && ascii.slice(1, 4) === 'PNG' ? { ext, mime } : null;
+    case 'gif':
+      return ascii.startsWith('GIF8') ? { ext, mime } : null;
+    case 'webp':
+      return ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP' ? { ext, mime } : null;
+    default:
+      return null;
+  }
+}
+
+/** `/api/v1/tender-files/<filename>` (or a full URL ending so) → filename. */
+export const TENDER_FILE_NAME = /^[0-9]{10,14}-[a-f0-9]{16}\.[a-z0-9]{2,5}$/;
+export function tenderFilenameFromUrl(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  const path = url.split(/[?#]/)[0];
+  const m = /\/tender-files\/([^/]+)$/.exec(path);
+  if (!m) return null;
+  return TENDER_FILE_NAME.test(m[1]) ? m[1] : null;
+}
+
+/** Who may download a tender file. */
+export function mayReadTenderFile(input: {
+  viewerId: string;
+  isAdmin: boolean;
+  file: { uploaderId: string; tenderId: string | null; bidId: string | null };
+  tender: { customerId: string; status: TenderStatus } | null;
+  /** Viewer is a JOINED participant of the file's tender. */
+  viewerJoined: boolean;
+  /** For a bid file: the bid's owner (participant user id). */
+  bidOwnerId: string | null;
+}): boolean {
+  const { file, tender } = input;
+  if (file.bidId) {
+    if (input.bidOwnerId === input.viewerId) return true;
+    if (!tender || !bidsRevealed(tender.status)) return false;
+    return tender.customerId === input.viewerId || input.isAdmin;
+  }
+  if (file.tenderId) {
+    if (!tender) return false;
+    return tender.customerId === input.viewerId || input.isAdmin || input.viewerJoined;
+  }
+  // Not attached yet: only the uploader.
+  return file.uploaderId === input.viewerId;
+}

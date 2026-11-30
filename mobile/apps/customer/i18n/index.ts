@@ -15,6 +15,9 @@ import { nav as navAr } from './ar/nav';
 import { projects as projectsAr } from './ar/projects';
 import { store as storeAr } from './ar/store';
 import { growth as growthAr } from './ar/growth';
+import { services as servicesAr } from './ar/services';
+import { tenders as tendersAr } from './ar/tenders';
+import { used as usedAr } from './ar/used';
 
 import { account as accountEn } from './en/account';
 import { home as homeEn } from './en/home';
@@ -23,8 +26,11 @@ import { nav as navEn } from './en/nav';
 import { projects as projectsEn } from './en/projects';
 import { store as storeEn } from './en/store';
 import { growth as growthEn } from './en/growth';
+import { services as servicesEn } from './en/services';
+import { tenders as tendersEn } from './en/tenders';
+import { used as usedEn } from './en/used';
 
 export const catalogs: Catalogs = {
-  ar: { nav: navAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr },
-  en: { nav: navEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn },
+  ar: { nav: navAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr },
+  en: { nav: navEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn },
 };

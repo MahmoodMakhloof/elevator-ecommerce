@@ -35,8 +35,68 @@ export interface PlaceInfo {
   country: { code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number };
 }
 
+/** Quote lines (طلب عرض سعر بعدة بنود): backend open-market/market-lines.ts. */
+export type LineKind = "PART" | "SERVICE";
+
+export interface RequestLineInput {
+  kind?: LineKind;
+  name: string;
+  quantity?: number;
+  unit?: string;
+  brand?: string;
+  partNumber?: string;
+  notes?: string;
+  images?: string[];
+  categoryId?: string;
+}
+
+export interface RequestLine {
+  no: number;
+  kind: LineKind;
+  name: string;
+  quantity: number;
+  unit: string | null;
+  brand: string | null;
+  partNumber: string | null;
+  notes: string | null;
+  images: string[];
+  categoryId: string | null;
+}
+
+export interface OfferLine {
+  line: number;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  alternative: boolean;
+  note: string | null;
+  leadTimeDays: number | null;
+}
+
+export interface LineCoverage {
+  priced: number;
+  of: number;
+  full: boolean;
+}
+
+/** A private file on a request/offer (POST /market/files). */
+export interface MarketFileRef {
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+export const MAX_REQUEST_LINES = 30;
+export const MAX_REQUEST_FILES = 5;
+export const MARKET_FILE_MAX_MB = 10;
+export const MARKET_FILE_ACCEPT = ".xlsx,.xls,.csv,.pdf,.docx,.doc,.jpg,.jpeg,.png,.webp";
+
 export interface CreatePartRequestInput {
-  title: string;
+  /** Optional with `lines` (the first line's name). */
+  title?: string;
+  lines?: RequestLineInput[];
+  attachments?: string[];
   description?: string;
   images?: string[];
   voiceNoteUrl?: string;
@@ -54,6 +114,7 @@ export interface PartRequestSummary extends PlaceInfo {
   id: string;
   reference: string;
   title: string;
+  lineCount?: number;
   images: string[] | null;
   status: PartRequestStatus;
   offersCount: number;
@@ -91,6 +152,13 @@ export interface PartOffer {
   previousMinPrice?: number | null;
   /** Phones/links in the note were hidden until "contact". */
   contactMasked?: boolean;
+  lineItems?: OfferLine[] | null;
+  /** = minPrice: the sum of priced lines, or lower with the trader's discount. */
+  total?: number;
+  linesSum?: number | null;
+  discount?: number;
+  coverage?: LineCoverage;
+  attachment?: MarketFileRef | null;
   myReview: { rating: number; comment: string | null; excludedReason?: string | null } | null;
   trader: {
     id: string;
@@ -119,6 +187,9 @@ export interface PartRequestDetail extends PlaceInfo {
   expiresAt: string;
   createdAt: string;
   category: { id: string; name: string; nameAr: string | null } | null;
+  lines?: RequestLine[];
+  lineCount?: number;
+  attachments?: MarketFileRef[];
   offers: PartOffer[];
   editedAt?: string | null;
   extendedAt?: string | null;
@@ -133,6 +204,8 @@ export interface UpdatePartRequestInput {
   brand?: string;
   quantity?: number;
   city?: string;
+  lines?: RequestLineInput[];
+  attachments?: string[];
 }
 
 export interface TraderContact {
@@ -144,6 +217,8 @@ export interface TraderContact {
   note?: string | null;
   options?: OfferOption[];
   origin?: string | null;
+  lineItems?: OfferLine[] | null;
+  attachment?: MarketFileRef | null;
 }
 
 export interface Paged<T> {

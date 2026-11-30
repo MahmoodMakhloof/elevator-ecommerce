@@ -214,7 +214,7 @@ export class PhoneAuthService {
       this.logger.warn(`[review-login] signed in with the review code: ${maskPhone(phone)} (audience=${audience})`);
     }
 
-    let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true } });
+    let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
     let created = false;
     if (!user && audience === 'business') {
       // The code is spent either way; a business account is created on the trader portal.
@@ -232,13 +232,13 @@ export class PhoneAuthService {
             password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
             role: 'CUSTOMER',
           },
-          include: { traderProfile: true },
+          include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } },
         });
         created = true;
       } catch (err: any) {
         if (err?.code !== 'P2002') throw err;
         // Created by a concurrent verify of the same phone.
-        user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true } });
+        user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
       }
     }
     if (!user || !user.isActive || user.traderProfile?.isActive === false || user.anonymizedAt) {

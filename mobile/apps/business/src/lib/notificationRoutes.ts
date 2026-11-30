@@ -60,6 +60,19 @@ function factoryRoute(data: PushData): Href | null {
   }
 }
 
+/** «خدمات» mode (PROVIDERS): a verified technician/company. */
+function providerRoute(data: PushData): Href | null {
+  switch (data.screen) {
+    case 'provider-job':
+      return detail('/provider/job/[id]', pick(data, 'id', 'jobId'), '/(provider)/jobs');
+    case 'provider-subscription':
+      return '/provider/subscription' as Href;
+    default:
+      return null;
+  }
+}
+
+const PROVIDER_SCREENS = new Set(['provider-job', 'provider-subscription']);
 const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order']);
 const FACTORY_SCREENS = new Set(['cabin-offer', 'cabin-order']);
 
@@ -74,6 +87,18 @@ export const resolveNotification: NotificationResolver = (data) => {
     if (TRADER_SCREENS.has(screen)) return traderRoute(data);
   } else if (mode === 'factory') {
     if (FACTORY_SCREENS.has(screen)) return factoryRoute(data);
+  } else if (mode === 'provider') {
+    if (PROVIDER_SCREENS.has(screen)) return providerRoute(data);
+  }
+  // Tenders (TENDERS): companies bid in provider mode, traders in trader mode (SUPPLY tenders).
+  if (screen === 'tender-bid' && (mode === 'provider' || mode === 'trader')) {
+    return detail('/tenders/[id]', pick(data, 'id', 'tenderId'), '/tenders');
+  }
+  // Used market (USED-MARKET): the same screens in every mode (any account buys and sells).
+  if (mode && mode !== 'unsupported') {
+    if (screen === 'used-listing') return detail('/used/[id]', pick(data, 'id', 'listingId'), '/used');
+    if (screen === 'used-wanted') return detail('/used/wanted/[id]', pick(data, 'id', 'wantedId'), '/used/wanted');
+    if (screen === 'used-contacts') return '/used/contacts' as Href;
   }
   // No screen, an unknown one, or the other mode's (role changed, shared device…): the inbox.
   return mode === 'unsupported' ? null : INBOX;

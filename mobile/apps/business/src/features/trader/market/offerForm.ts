@@ -5,7 +5,15 @@
  * 0–120 months, delivery 0–365 days, note ≤ 2000, validity ≤ 7 days.
  */
 
-import { MAX_OFFER_OPTIONS, type MyOffer, type SubmitOfferInput, type TFunction, type TraderMarketRequest } from '@montra/core';
+import {
+  MAX_OFFER_OPTIONS,
+  type MyOffer,
+  type OfferLineInput,
+  type RequestLine,
+  type SubmitOfferInput,
+  type TFunction,
+  type TraderMarketRequest,
+} from '@montra/core';
 import { parseDecimal, parseWhole } from '../shared/format';
 
 export type AgentChoice = 'unset' | 'yes' | 'no';
@@ -27,8 +35,24 @@ export interface OptionRow {
   price: string;
 }
 
+/** One request line's price (multi-line requests). Empty price = not priced (partial offer). */
+export interface LinePriceRow {
+  price: string;
+  alternative: boolean;
+  note: string;
+  lead: string;
+}
+
 export interface OfferFormState {
   rows: OptionRow[];
+  /** Multi-line request: price line by line instead of options. */
+  lineMode: boolean;
+  /** Keyed by line number. */
+  linePrices: Record<string, LinePriceRow>;
+  /** '' = the sum of the priced lines; a lower value is a bundle discount. */
+  total: string;
+  /** Files already on my offer (kept on update: the app cannot pick documents). */
+  attachments: string[];
   agent: AgentChoice;
   origin: string;
   warranty: string;
@@ -51,6 +75,42 @@ function validityFrom(offer: MyOffer | null): number {
   return match?.hours ?? 24;
 }
 
+export const MAX_LEAD_DAYS = 365;
+
+const emptyLine = (): LinePriceRow => ({ price: '', alternative: false, note: '', lead: '' });
+
+function lineState(request: TraderMarketRequest, o: MyOffer | null) {
+  const lineMode = (request.lines?.length ?? 1) > 1;
+  const linePrices: Record<string, LinePriceRow> = {};
+  for (const l of request.lines ?? []) linePrices[String(l.no)] = emptyLine();
+  for (const i of o?.lineItems ?? []) {
+    linePrices[String(i.line)] = {
+      price: String(i.unitPrice),
+      alternative: !!i.alternative,
+      note: i.note ?? '',
+      lead: i.leadTimeDays != null ? String(i.leadTimeDays) : '',
+    };
+  }
+  const discounted = o?.lineItems && o.discount && o.discount > 0;
+  return {
+    lineMode,
+    linePrices,
+    total: discounted ? String(o!.total ?? Number(o!.minPrice)) : '',
+    attachments: o?.attachment ? [o.attachment.url] : [],
+  };
+}
+
+/** Sum of unit price × line quantity over the priced lines, in the currency's minor units. */
+export function linesSum(state: OfferFormState, lines: RequestLine[], decimals: number): number {
+  const f = 10 ** decimals;
+  let sum = 0;
+  for (const l of lines) {
+    const p = parseDecimal(state.linePrices[String(l.no)]?.price ?? '');
+    if (Number.isFinite(p) && p > 0) sum += Math.round(p * f) / f * l.quantity;
+  }
+  return Math.round(sum * f) / f;
+}
+
 /** Prefills from my active offer; "agent only" requests default the agent answer to yes. */
 export function initialState(request: TraderMarketRequest): OfferFormState {
   const o = request.myOffer && request.myOffer.status === 'ACTIVE' ? request.myOffer : null;
@@ -58,6 +118,7 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
     const options = o.options?.length ? o.options : [{ label: '', price: Number(o.minPrice) }];
     return {
       rows: options.map((x) => newRow(x.label ?? '', String(x.price))),
+      ...lineState(request, o),
       agent: o.isAgent === true ? 'yes' : o.isAgent === false ? 'no' : 'unset',
       origin: o.origin ?? '',
       warranty: o.warrantyMonths != null ? String(o.warrantyMonths) : '',
@@ -68,6 +129,7 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
   }
   return {
     rows: [newRow()],
+    ...lineState(request, null),
     agent: request.specs?.agentOnly ? 'yes' : 'unset',
     origin: '',
     warranty: '',
@@ -80,6 +142,9 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
 export interface OfferErrors {
   prices?: string;
   rowErrors?: Record<string, string>;
+  /** Keyed by line number. */
+  lineErrors?: Record<string, string>;
+  total?: string;
   warranty?: string;
   delivery?: string;
 }
@@ -91,12 +156,56 @@ function decimalsOf(text: string): number {
   return i < 0 ? 0 : text.length - i - 1;
 }
 
-export function buildOffer(state: OfferFormState, currency: string, decimals: number, t: TFunction, now = Date.now()): BuildResult {
+/** Per-line prices + total (multi-line requests): any subset of lines, total ≤ their sum. */
+function buildLines(state: OfferFormState, lines: RequestLine[], currency: string, decimals: number, t: TFunction, errors: OfferErrors) {
+  const lineErrors: Record<string, string> = {};
+  const out: OfferLineInput[] = [];
+  for (const l of lines) {
+    const row = state.linePrices[String(l.no)];
+    const text = row?.price.trim() ?? '';
+    if (!row || !text) continue;
+    const price = parseDecimal(text);
+    const lead = row.lead.trim() ? parseWhole(row.lead, MAX_LEAD_DAYS) : undefined;
+    if (!Number.isFinite(price) || price <= 0) lineErrors[l.no] = t('trader.offer.priceInvalid');
+    else if (decimalsOf(text.replace(',', '.')) > decimals) lineErrors[l.no] = t('trader.offer.tooManyDecimals', { currency, decimals });
+    else if (lead !== undefined && Number.isNaN(lead)) lineErrors[l.no] = t('trader.offer.numberInvalid', { max: MAX_LEAD_DAYS });
+    else {
+      out.push({
+        line: l.no,
+        unitPrice: price,
+        ...(row.alternative ? { alternative: true } : {}),
+        ...(row.note.trim() ? { note: row.note.trim().slice(0, 300) } : {}),
+        ...(lead !== undefined ? { leadTimeDays: lead } : {}),
+      });
+    }
+  }
+  if (Object.keys(lineErrors).length) errors.lineErrors = lineErrors;
+  else if (!out.length) errors.prices = t('trader.offer.priceRequired');
+  let total: number | undefined;
+  if (state.total.trim() && out.length) {
+    const sum = linesSum(state, lines, decimals);
+    total = parseDecimal(state.total);
+    if (!Number.isFinite(total) || total <= 0) errors.total = t('trader.offer.priceInvalid');
+    else if (total > sum) errors.total = t('trader.lines.totalAboveSum');
+    else if (total === sum) total = undefined;
+  }
+  return { lines: out, total };
+}
+
+export function buildOffer(
+  state: OfferFormState,
+  currency: string,
+  decimals: number,
+  t: TFunction,
+  now = Date.now(),
+  requestLines: RequestLine[] = [],
+): BuildResult {
   const errors: OfferErrors = {};
   const rowErrors: Record<string, string> = {};
-  const options: SubmitOfferInput['options'] = [];
+  const options: NonNullable<SubmitOfferInput['options']> = [];
+  const priced = state.lineMode ? buildLines(state, requestLines, currency, decimals, t, errors) : null;
 
-  for (const row of state.rows) {
+  for (const row of state.lineMode ? [] : state.rows) {
     const text = row.price.trim();
     if (!text) continue; // an empty extra row is simply ignored
     const price = parseDecimal(text);
@@ -105,7 +214,7 @@ export function buildOffer(state: OfferFormState, currency: string, decimals: nu
     else options.push({ label: row.label.trim() || undefined, price });
   }
   if (Object.keys(rowErrors).length) errors.rowErrors = rowErrors;
-  else if (!options.length) errors.prices = t('trader.offer.priceRequired');
+  else if (!state.lineMode && !options.length) errors.prices = t('trader.offer.priceRequired');
   if (options.length > MAX_OFFER_OPTIONS) errors.prices = t('trader.offer.maxOptions', { max: MAX_OFFER_OPTIONS });
 
   const warranty = state.warranty.trim() ? parseWhole(state.warranty, MAX_WARRANTY_MONTHS) : undefined;
@@ -117,7 +226,8 @@ export function buildOffer(state: OfferFormState, currency: string, decimals: nu
   return {
     ok: true,
     input: {
-      options,
+      ...(priced ? { lines: priced.lines, ...(priced.total !== undefined ? { total: priced.total } : {}) } : { options }),
+      ...(state.attachments.length ? { attachments: state.attachments } : {}),
       isAgent: state.agent === 'unset' ? undefined : state.agent === 'yes',
       origin: state.origin.trim() || undefined,
       warrantyMonths: warranty,

@@ -13,6 +13,8 @@ export const SIGN_IN_ROUTE = '/(auth)/sign-in' as Href;
 export const MODE_HOME: Record<BusinessMode, Href> = {
   trader: '/(trader)/market' as Href,
   factory: '/(factory)/cabin-orders' as Href,
+  // PROVIDERS: verified technicians/companies («خدمات»), no TraderProfile needed.
+  provider: '/(provider)/jobs' as Href,
   unsupported: '/unsupported' as Href,
 };
 

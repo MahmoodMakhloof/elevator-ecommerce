@@ -45,8 +45,13 @@ type Step = 1 | 2 | 3;
 
 export function ProjectForm({
   defaultValues,
+  onSubmitOverride,
+  submitLabel,
 }: {
   defaultValues?: Partial<CreateProjectPayload>;
+  /** Guest BOM tool (/projects/tool): handle the specs locally instead of creating a project. */
+  onSubmitOverride?: (form: CreateProjectPayload) => Promise<void>;
+  submitLabel?: string;
 }) {
   const router = useRouter();
   const { locale } = useI18n();
@@ -109,6 +114,14 @@ export function ProjectForm({
   const handleSubmit = async () => {
     if (!shaftValid()) return;
     setLoading(true);
+    if (onSubmitOverride) {
+      try {
+        await onSubmitOverride(form);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     try {
       const created = await apiClient.createProject(form);
       toast.success(L("تم إنشاء المشروع بنجاح", "Project created successfully"));
@@ -632,7 +645,7 @@ export function ProjectForm({
             ) : (
               <>
                 <Check className="size-4" />
-                {L("إنشاء المشروع", "Create project")}
+                {submitLabel ?? L("إنشاء المشروع", "Create project")}
               </>
             )}
           </Button>

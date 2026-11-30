@@ -17,6 +17,10 @@ export interface User {
   countryCode: string | null;
   proType: ProType | null;
   proCompanyName: string | null;
+  /** Set when an admin approved the pro verification (older APIs omit it). */
+  proVerifiedAt?: IsoDate | null;
+  /** The user's ServiceProviderProfile id (business app «خدمات» mode); older APIs omit it. */
+  serviceProviderId?: string | null;
   role: UserRole;
   isActive: boolean;
   createdAt: IsoDate;

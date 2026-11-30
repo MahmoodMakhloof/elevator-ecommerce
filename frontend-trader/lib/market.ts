@@ -15,6 +15,39 @@ export interface Place {
   country: { code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number };
 }
 
+/** Quote lines (backend open-market/market-lines.ts). */
+export interface RequestLine {
+  no: number;
+  kind: "PART" | "SERVICE";
+  name: string;
+  quantity: number;
+  unit: string | null;
+  brand: string | null;
+  partNumber: string | null;
+  notes: string | null;
+  images: string[];
+  categoryId: string | null;
+}
+
+export interface OfferLine {
+  line: number;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  alternative: boolean;
+  note: string | null;
+  leadTimeDays: number | null;
+}
+
+export interface MarketFileRef {
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+export const MARKET_FILE_ACCEPT = ".xlsx,.xls,.csv,.pdf,.docx,.doc,.jpg,.jpeg,.png,.webp";
+
 export interface MyOffer {
   id: string;
   options?: Array<{ label: string; price: number }>;
@@ -32,6 +65,12 @@ export interface MyOffer {
   previousMinPrice?: number | null;
   /** The customer opened this offer's contact (inbox tabs). */
   contacted?: boolean;
+  lineItems?: OfferLine[] | null;
+  total?: number;
+  linesSum?: number | null;
+  discount?: number;
+  coverage?: { priced: number; of: number; full: boolean };
+  attachment?: MarketFileRef | null;
 }
 
 export type InboxTab = "new" | "offered" | "closed" | "history";
@@ -53,6 +92,7 @@ export interface InboxItem extends Place {
   id: string;
   reference: string;
   title: string;
+  lineCount?: number;
   images: string[] | null;
   brand: string | null;
   quantity: number;
@@ -81,6 +121,11 @@ export interface MarketRequest extends Place {
   expiresAt: string;
   createdAt: string;
   category: { id: string; name: string; nameAr: string | null } | null;
+  /** Lines with contact details masked. */
+  lines?: RequestLine[];
+  lineCount?: number;
+  /** The customer's files (names masked). */
+  attachments?: MarketFileRef[];
   requester: Requester;
   myOffer: MyOffer | null;
 }

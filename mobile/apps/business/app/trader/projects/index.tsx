@@ -5,13 +5,14 @@
  * project offers from live listings (POST /projects/:id/generate-offers is
  * ADMIN-only) and the customer's award creates a project order per supplier.
  * So this lists projects awarded to me (GET /traders/projects/my-projects,
- * paged) with my order's status, and explains how to win more (fresh listings).
+ * paged) with my order's status. Montra-managed awarding is retired
+ * (docs/BOM_TOOL.md): this is history; existing orders can still be fulfilled.
  */
 
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Text, traderApi, useI18n, useTheme, usePagedList } from '@montra/core';
+import { Chip, EmptyState, ErrorState, Loading, Screen, Text, traderApi, useI18n, useTheme, usePagedList } from '@montra/core';
 import { ProjectRow } from '../../../src/features/trader/projects/ProjectRow';
 import { PROJECT_FILTERS, filterOf, type ProjectFilter } from '../../../src/features/trader/projects/projectLogic';
 
@@ -48,7 +49,6 @@ export default function TraderProjectsScreen() {
               <Text variant="caption" style={{ color: theme.colors.accentText }}>
                 {t('trader.projects.explainer')}
               </Text>
-              <Button label={t('trader.projects.keepListingsFresh')} size="sm" variant="outline" icon="pricetags-outline" onPress={() => router.push('/(trader)/products')} style={{ alignSelf: 'flex-start' }} />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
               {PROJECT_FILTERS.map((f) => (

@@ -14,6 +14,8 @@ import {
   type PartRequestDetail,
   ImageViewer,
 } from '@montra/core';
+import { MarketFiles } from './MarketFiles';
+import { RequestLines } from './RequestLines';
 import { SpecsChips } from './SpecsChips';
 import { StatusBadge } from './StatusBadge';
 
@@ -43,6 +45,8 @@ export function RequestSummary({ request }: { request: PartRequestDetail }) {
         {request.voiceNoteUrl ? <VoiceNotePlayer uri={request.voiceNoteUrl} /> : null}
         {request.description ? <Text variant="body">{request.description}</Text> : null}
         <SpecsChips request={request} />
+        {(request.lines?.length ?? 0) > 1 ? <RequestLines lines={request.lines!} /> : null}
+        <MarketFiles files={request.attachments ?? []} title={t('market.lines.files')} />
       </View>
       <ImageViewer images={images} index={viewer} onClose={() => setViewer(null)} />
     </Card>
