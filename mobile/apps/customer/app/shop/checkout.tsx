@@ -42,7 +42,8 @@ import {
   useTheme,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
-import { cartNeedsQuote, cartSubtotal, useCart } from '../../src/features/store/cart/cartStore';
+import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, linePro, useCart } from '../../src/features/store/cart/cartStore';
+import { ProDiscountBadge } from '../../src/features/store/components/ProDiscountBadge';
 import { EMPTY_ADDRESS, fromSaved, toOrderAddress, validateAddress, type AddressErrors, type AddressFormValue } from '../../src/features/store/checkout/addressForm';
 import { SavedAddresses } from '../../src/features/store/checkout/SavedAddresses';
 import { GovernoratePicker } from '../../src/features/store/components/GovernoratePicker';
@@ -128,6 +129,10 @@ export default function ShopCheckoutScreen() {
 
   const subtotal = cartSubtotal(lines);
   const discount = estimatedLoyaltyDiscount(subtotal, loyalty.data);
+  // Pro savings are already inside the line prices (server-checked); shown
+  // apart from the loyalty discount, which still applies on top.
+  const proSavings = cartProSavings(lines);
+  const proType = cartProType(lines);
   const total = Math.max(0, subtotal - discount);
   const percent = options.data?.depositPercent ?? 0;
   const amounts = transferAmounts(total, percent);
@@ -297,19 +302,32 @@ export default function ShopCheckoutScreen() {
 
       <SectionHeader title={t('store.checkout.summaryTitle')} />
       <Card style={styles.summary}>
-        {lines.map((l) => (
-          <View key={l.itemId} style={styles.row}>
-            <Text variant="caption" numberOfLines={1} style={styles.flex}>
-              {`${l.quantity} × ${productName(l, locale)}`}
-            </Text>
-            <Text variant="label">{money(l.price * l.quantity)}</Text>
-          </View>
-        ))}
+        {lines.map((l) => {
+          const pro = linePro(l);
+          return (
+            <View key={l.itemId} style={styles.line}>
+              <View style={styles.row}>
+                <Text variant="caption" numberOfLines={1} style={styles.flex}>
+                  {`${l.quantity} × ${productName(l, locale)}`}
+                </Text>
+                <Text variant="label">{money(l.price * l.quantity)}</Text>
+              </View>
+              {pro ? <ProDiscountBadge regularPrice={pro.regularPrice * l.quantity} type={pro.type} /> : null}
+            </View>
+          );
+        })}
         <Divider />
         <View style={styles.row}>
           <Text variant="body">{t('store.cart.subtotal')}</Text>
           <Text variant="bodyStrong">{money(subtotal)}</Text>
         </View>
+        {proSavings > 0 ? (
+          <View style={styles.row}>
+            <Text variant="body" tone="success" style={styles.flex}>
+              {t(proType === 'COMPANY' ? 'store.pro.savedCompany' : 'store.pro.savedTechnician', { amount: money(proSavings) })}
+            </Text>
+          </View>
+        ) : null}
         {discount > 0 ? (
           <View style={styles.row}>
             <Text variant="body" tone="success">
@@ -346,4 +364,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   info: { gap: 4 },
   summary: { gap: 8 },
+  line: { gap: 4 },
 });

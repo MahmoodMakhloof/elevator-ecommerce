@@ -8,10 +8,11 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { assetUrl, Icon, Text, useI18n, useTheme } from '@montra/core';
-import { lineNeedsQuote, MAX_LINE_QUANTITY, useCart, type CartLine, type LineStock } from '../cart/cartStore';
+import { lineNeedsQuote, linePro, MAX_LINE_QUANTITY, useCart, type CartLine, type LineStock } from '../cart/cartStore';
 import { productName, useMoney } from '../lib/format';
 import { ProductImage } from './ProductImage';
 import { QuantityStepper } from './QuantityStepper';
+import { ProDiscountBadge } from './ProDiscountBadge';
 
 function CartLineRowBase({ line, stock, priceFrom }: { line: CartLine; stock?: LineStock; priceFrom?: number }) {
   const { t, locale } = useI18n();
@@ -19,6 +20,8 @@ function CartLineRowBase({ line, stock, priceFrom }: { line: CartLine; stock?: L
   const money = useMoney();
   const name = productName(line, locale);
   const quote = lineNeedsQuote(line);
+  // Pro price from the last server check (what checkout will charge).
+  const pro = quote ? null : linePro(line);
 
   let warning: string | null = null;
   if (stock && !stock.exists) warning = t('store.cart.gone');
@@ -65,6 +68,7 @@ function CartLineRowBase({ line, stock, priceFrom }: { line: CartLine; stock?: L
             ) : null}
           </View>
         )}
+        {pro ? <ProDiscountBadge regularPrice={pro.regularPrice} type={pro.type} /> : null}
         <View style={styles.bottom}>
           <QuantityStepper value={line.quantity} onChange={(q) => useCart.getState().setQuantity(line.itemId, q)} max={max} compact />
           {!quote ? <Text variant="bodyStrong">{money(line.price * line.quantity)}</Text> : null}

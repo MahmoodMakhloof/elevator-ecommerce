@@ -31,6 +31,8 @@ import {
   MapPin,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProPriceBadge } from "@/components/product/ProPriceBadge";
+import { withoutPro } from "@/lib/catalog/pro-price";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { brandPath, categoryPath } from "@/lib/seo/site";
 import { trimmedSrc } from "@/lib/media/trimmed";
@@ -80,7 +82,11 @@ export function ItemDetailClient({
   // get Montra's pro discount: the page is rendered anonymously, so re-read it.
   const proUser = useAuthStore((s) => !!(s.user as { proType?: string | null } | null)?.proType);
   useEffect(() => {
-    if (!proUser) return;
+    if (!proUser) {
+      // Signed out (or not a pro): never keep a pro price on screen.
+      setItem((cur) => withoutPro(cur));
+      return;
+    }
     let off = false;
     apiClient
       .getItem(initialItem.id)
@@ -411,16 +417,8 @@ export function ItemDetailClient({
             </div>
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-              {proDiscount ? (
-                <p className="mb-1 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
-                    {item.proDiscountType === "COMPANY"
-                      ? isAr ? "سعر الشركات" : "Company price"
-                      : isAr ? "سعر الفنيين" : "Technician price"}
-                  </span>
-                  <span className="sr-only">{isAr ? "السعر العادي" : "Regular price"}</span>
-                  <span className="text-muted-foreground line-through tabular-nums">{formatCurrency(item.regularPrice)}</span>
-                </p>
+              {proDiscount && item.proDiscountType && typeof item.regularPrice === "number" ? (
+                <ProPriceBadge type={item.proDiscountType} regularPrice={item.regularPrice} className="mb-1" />
               ) : null}
               <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums md:text-4xl">
                 {formatCurrency(item.finalPrice || 0)}

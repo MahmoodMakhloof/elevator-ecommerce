@@ -246,7 +246,12 @@ class ApiClient {
     inStock?: boolean;
     /** Omit for the recommended (buyable + selling first) order. */
     sort?: "recommended" | "newest";
+    /** Exactly these ids (comma-separated, ≤ 50): re-price a server-rendered
+     *  grid for the signed-in account (lib/catalog/use-pro-prices.ts). */
+    ids?: string;
   }) {
+    // Sent with the session cookie: a verified pro gets pro prices
+    // (optional auth server-side; the response is then Cache-Control private).
     const response = await this.client.get("/client/items", { params });
     return response.data;
   }

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import type { ProPricingContext } from '../pricing-engine/pro-discount';
 import { DecimalLike, toDecimal } from '../common/money.util';
 import { CartLineAvailability } from './dto/check-availability.dto';
 import { CatalogSearchService } from './catalog-search.service';
@@ -88,7 +89,13 @@ export class ClientItemsService {
      * CatalogRankingService. 'newest': plain createdAt order.
      */
     sort?: 'recommended' | 'newest';
-  }): Promise<{
+    /**
+     * Exactly these ids (≤ 50), in this order: how a client refreshes the
+     * prices of a server-rendered (anonymous, shared-cache) grid for a
+     * signed-in pro. Other filters still apply.
+     */
+    ids?: string[];
+  }, clientId?: string): Promise<{
     items: ClientItemDto[];
     total: number;
     page: number;
@@ -101,6 +108,12 @@ export class ClientItemsService {
     // listings, stock, assignment) deliberately do NOT filter on this, so
     // disabling a product never breaks an in-flight order.
     const where: any = { isActive: true };
+
+    // A signed-in verified pro sees their pro price in lists too. Resolved
+    // ONCE per request (cached pro type + cached settings); each item is then
+    // priced the regular way and the pro price overlaid on that result, so a
+    // page costs no extra query per item. Guests/unverified: null, unchanged.
+    const pro = clientId ? await this.pricingEngine.getProPricingContext(clientId) : null;
 
     if (filters.categoryId) {
       // Items hang off leaf categories, so an exact match on a parent returns
@@ -132,9 +145,21 @@ export class ClientItemsService {
       if (!hit) where.id = { in: [...purchasable] };
     }
 
+    if (filters.ids?.length) {
+      const wanted = Array.from(new Set(filters.ids))
+        .slice(0, 50)
+        .filter((id) => !purchasable || purchasable.has(id));
+      const allowed = await this.prisma.item.findMany({
+        where: { ...where, id: { in: wanted } },
+        select: { id: true },
+      });
+      const allowedIds = new Set(allowed.map((r) => r.id));
+      return this.findPageOfIds(wanted.filter((id) => allowedIds.has(id)), {}, { ...filters, page: 1, limit: 50 }, pro);
+    }
+
     if (hit) {
       const ids = purchasable ? hit.ids.filter((id) => purchasable.has(id)) : hit.ids;
-      return this.findSearchPage(where, ids, hit.didYouMean, filters);
+      return this.findSearchPage(where, ids, hit.didYouMean, filters, pro);
     }
 
     // The default order is the merchandising one: what can be bought now and
@@ -142,7 +167,7 @@ export class ClientItemsService {
     // Brand pages (listed by name, as a range) and the home page's featured
     // strip keep their own orders.
     const useRanking = filters.sort !== 'newest' && !filters.brand && !filters.featured;
-    if (useRanking) return this.findRankedPage(where, filters);
+    if (useRanking) return this.findRankedPage(where, filters, pro);
 
     // For featured items, we'll get items that have supplier listings (popular items)
     // A brand page reads as a range (6 hp, 7.5 hp, 9 hp …), so it is listed
@@ -176,7 +201,7 @@ export class ClientItemsService {
 
     // Get pricing for each item
     const itemsWithPricing = await Promise.all(
-      items.map((item) => this.enrichItem(item)),
+      items.map((item) => this.enrichItem(item, undefined, pro)),
     );
 
     return {
@@ -193,7 +218,11 @@ export class ClientItemsService {
    * id the snapshot has not seen yet — a product created seconds ago — is
    * appended rather than dropped, so nothing is ever hidden by the cache.
    */
-  private async findRankedPage(where: any, filters: { page: number; limit: number }) {
+  private async findRankedPage(
+    where: any,
+    filters: { page: number; limit: number },
+    pro: ProPricingContext | null = null,
+  ) {
     const [ranking, allowed] = await Promise.all([
       this.ranking.rank(),
       this.prisma.item.findMany({ where, select: { id: true } }),
@@ -205,7 +234,7 @@ export class ClientItemsService {
         (a, b) =>
           (ranking.position.get(a) ?? unranked) - (ranking.position.get(b) ?? unranked),
       );
-    return this.findPageOfIds(ordered, {}, filters);
+    return this.findPageOfIds(ordered, {}, filters, pro);
   }
 
   /**
@@ -216,6 +245,7 @@ export class ClientItemsService {
     ordered: string[],
     extra: { didYouMean?: string },
     filters: { page: number; limit: number },
+    pro: ProPricingContext | null = null,
   ) {
     const empty = { items: [], total: 0, page: filters.page, limit: filters.limit, ...extra };
     const start = (filters.page - 1) * filters.limit;
@@ -231,7 +261,7 @@ export class ClientItemsService {
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
     const items = await Promise.all(
-      pageIds.filter((id) => byId.has(id)).map((id) => this.enrichItem(byId.get(id)!)),
+      pageIds.filter((id) => byId.has(id)).map((id) => this.enrichItem(byId.get(id)!, undefined, pro)),
     );
     return { items, total: ordered.length, page: filters.page, limit: filters.limit, ...extra };
   }
@@ -242,6 +272,7 @@ export class ClientItemsService {
     rankedIds: string[],
     didYouMean: string | undefined,
     filters: { page: number; limit: number },
+    pro: ProPricingContext | null = null,
   ) {
     const extra = didYouMean ? { didYouMean } : {};
     const empty = { items: [], total: 0, page: filters.page, limit: filters.limit, ...extra };
@@ -253,7 +284,7 @@ export class ClientItemsService {
     });
     const allowedIds = new Set(allowed.map((r) => r.id));
     const ordered = rankedIds.filter((id) => allowedIds.has(id));
-    return this.findPageOfIds(ordered, extra, filters);
+    return this.findPageOfIds(ordered, extra, filters, pro);
   }
 
   /**
@@ -280,10 +311,21 @@ export class ClientItemsService {
    * If pricing fails (e.g. no active supplier listings) the item is presented
    * as unpriced and out of stock — identical to the catalog grid's fallback.
    */
-  async enrichItem(item: any, clientId?: string): Promise<ClientItemDto> {
+  async enrichItem(
+    item: any,
+    clientId?: string,
+    /**
+     * Lists pass the pro context they resolved once for the request (null =
+     * regular prices); single reads leave it undefined and price per user.
+     */
+    pro?: ProPricingContext | null,
+  ): Promise<ClientItemDto> {
     try {
       // Customer price: a verified pro gets Montra's commission discount.
-      const pricing = await this.pricingEngine.getCustomerItemPrice(item.id, clientId);
+      const pricing =
+        pro === undefined
+          ? await this.pricingEngine.getCustomerItemPrice(item.id, clientId)
+          : this.pricingEngine.applyProOverlay(await this.pricingEngine.getItemPrice(item.id), pro);
       return this.mapToClientDto(item, pricing);
     } catch (error) {
       return this.mapToClientDto(item, {

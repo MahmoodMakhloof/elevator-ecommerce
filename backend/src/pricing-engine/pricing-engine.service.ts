@@ -12,10 +12,11 @@ import {
   DEFAULT_PRO_DISCOUNT_SETTINGS,
   PRO_DISCOUNT_KEYS,
   ProDiscountSettings,
+  ProPricingContext,
   ProType,
-  computeProPrice,
+  buildProPricingContext,
+  overlayProPrice,
   parseProDiscountSettings,
-  proWaiverPct,
   verifiedProType,
 } from "./pro-discount";
 
@@ -546,21 +547,45 @@ export class PricingEngineService {
   async applyProDiscount(regular: PricingResult, proType: ProType): Promise<PricingResult> {
     if (regular.internalSupplierPrice === undefined || regular.commission === undefined) return regular;
     const config = await this.getCommissionConfig();
-    const pro = computeProPrice({
-      regularPrice: regular.finalPrice,
-      supplierPrice: regular.internalSupplierPrice,
-      commission: regular.commission,
-      waiverPct: proWaiverPct(config.pro, proType),
-      minimumMarginRate: config.minimumMarginRate,
-      proMinMarginPct: config.pro.minMarginPct,
-    });
-    if (!pro) return regular;
+    return this.applyProOverlay(
+      regular,
+      buildProPricingContext(proType, config.pro, config.minimumMarginRate),
+    );
+  }
+
+  /**
+   * The customer's pro pricing context, resolved once for a whole list
+   * (cached pro type + cached settings: no per-item query). Null for guests,
+   * unverified accounts, a disabled discount or a 0% type. A failed lookup is
+   * null too: never a wrong discount, just the regular price.
+   */
+  async getProPricingContext(userId?: string | null): Promise<ProPricingContext | null> {
+    if (!userId) return null;
+    try {
+      const proType = await this.getProType(userId);
+      if (!proType) return null;
+      const config = await this.getCommissionConfig();
+      return buildProPricingContext(proType, config.pro, config.minimumMarginRate);
+    } catch (error) {
+      console.warn("[PRICING] Pro context lookup failed, regular prices:", (error as Error)?.message ?? error);
+      return null;
+    }
+  }
+
+  /**
+   * Overlay the pro price on an already-computed regular result (sync, no
+   * query). Same math and fields as getItemPrice(…, { proType }), so a list
+   * shows exactly what the item page, the cart check and checkout charge.
+   */
+  applyProOverlay(regular: PricingResult, ctx: ProPricingContext | null | undefined): PricingResult {
+    const pro = overlayProPrice(regular, ctx);
+    if (!pro || !ctx) return regular;
     return {
       ...regular,
       finalPrice: pro.price,
       adminMargin: pro.commissionAfter,
       regularPrice: pro.regularPrice,
-      proType,
+      proType: ctx.proType,
       proDiscountPct: pro.waiverPct,
       proDiscount: pro.discount,
       proCommissionBefore: pro.commissionBefore,

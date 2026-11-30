@@ -87,6 +87,26 @@ describe('PricingEngineService — verified pro discount', () => {
     expect((await service.getCustomerItemPrice('i1', null)).finalPrice).toBe(1050);
   });
 
+  it('list overlay: one context per request, same price as the per-item pro path', async () => {
+    prisma.user.findUnique.mockResolvedValue({ proVerifiedAt: new Date(), proType: 'TECHNICIAN' });
+    const ctx = await service.getProPricingContext('u1');
+    expect(ctx).toMatchObject({ proType: 'TECHNICIAN', waiverPct: 50 });
+    const regular = await service.getItemPrice('i1');
+    const overlaid = service.applyProOverlay(regular, ctx);
+    const direct = await service.getItemPrice('i1', 'u1', { proType: 'TECHNICIAN' });
+    expect(overlaid).toEqual(direct);
+    expect(overlaid.finalPrice).toBe(1025);
+    expect(service.applyProOverlay(regular, null)).toBe(regular);
+  });
+
+  it('list overlay: guests, unverified and a failed lookup get no context', async () => {
+    expect(await service.getProPricingContext(undefined)).toBeNull();
+    prisma.user.findUnique.mockResolvedValueOnce({ proVerifiedAt: null, proType: 'COMPANY' });
+    expect(await service.getProPricingContext('u3')).toBeNull();
+    prisma.user.findUnique.mockRejectedValueOnce(new Error('db down'));
+    expect(await service.getProPricingContext('u4')).toBeNull();
+  });
+
   it('an unverified applicant (type set, not verified) pays the regular price', async () => {
     prisma.user.findUnique.mockResolvedValue({ proVerifiedAt: null, proType: 'COMPANY' });
     expect((await service.getCustomerItemPrice('i1', 'u2')).finalPrice).toBe(1050);

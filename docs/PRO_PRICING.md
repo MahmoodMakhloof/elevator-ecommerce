@@ -40,8 +40,27 @@ Server-side and authoritative:
 - Item detail (`GET /client/items/:id`, `/slug/:slug`) and the cart check
   (`POST /client/items/availability`), for a signed-in verified pro through the optional JWT.
   The pro type is cached for 60 s.
-- Checkout (`OrdersService.create`) reads the user row uncached. Catalog lists keep the
-  regular price.
+- Catalog lists (`GET /client/items`: browse, search, category, brand, featured, related)
+  and favorites, through the same optional JWT. The list resolves the pro context ONCE per
+  request (`getProPricingContext`: cached pro type + cached settings), prices every item
+  the regular way (the engine already returns the selected supplier price and commission)
+  and overlays the pro price on that result (`applyProOverlay` → `overlayProPrice`, same
+  math as `computeProPrice`). No extra query per item. `?ids=a,b,…` (≤ 50) re-reads exactly
+  those items.
+- Checkout (`OrdersService.create`) reads the user row uncached.
+
+Caching: the item endpoints always send `Vary: Authorization, Cookie`, and a signed-in
+caller's response is `Cache-Control: private, no-store` (`client-items/catalog-cache.ts`).
+The storefront's server-side (ISR) catalogue reads are anonymous, so shared HTML only ever
+holds regular prices; for a signed-in verified pro each `ProductCard` re-prices on the
+client (`lib/catalog/use-pro-prices.ts`: cards batched into one `?ids=` call, cache keyed
+by user id + pro type and dropped when it changes; a guest's view undoes any pro price).
+The customer app sends its token on list calls and reloads lists/item screens when the
+price scope (pro type) changes.
+
+Cart and checkout (web and app) show the badge per line from the server's availability
+check (the prices checkout charges) and a «وفّرت X بسعر الفنيين/الشركات» line in the
+totals, separate from the loyalty discount.
 
 Response fields: `finalPrice` (pro price), `regularPrice`, `proDiscountType`. The storefront and
 the customer app show «سعر الفنيين» / «سعر الشركات» with the regular price struck through.

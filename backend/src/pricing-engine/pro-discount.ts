@@ -210,3 +210,50 @@ export function capLoyaltyForPro(input: CombinedDiscountInput): number {
   }
   return Math.max(0, Math.floor(cents(allowed) + EPS) / 100);
 }
+
+/**
+ * Everything the pro price of a whole list needs, resolved ONCE per request
+ * (the customer's verified type + the admin settings), so a catalogue page
+ * prices each item the regular way and only overlays the pro price on top —
+ * no extra query per item. Null when no pro discount can apply (guest,
+ * unverified, discount disabled, or 0% for this type).
+ */
+export interface ProPricingContext {
+  proType: ProType;
+  waiverPct: number;
+  minimumMarginRate: number;
+  proMinMarginPct: number;
+}
+
+export function buildProPricingContext(
+  proType: ProType | null | undefined,
+  settings: ProDiscountSettings,
+  minimumMarginRate: number,
+): ProPricingContext | null {
+  if (!proType) return null;
+  const waiverPct = proWaiverPct(settings, proType);
+  if (!(waiverPct > 0)) return null;
+  return { proType, waiverPct, minimumMarginRate, proMinMarginPct: settings.minMarginPct };
+}
+
+/**
+ * Pro price for an already-computed regular price (finalPrice plus the
+ * selected supplier price and commission the engine returns), or null when no
+ * discount applies or the regular result is unpriceable (no stock / no
+ * selected supplier). Same math as checkout (computeProPrice).
+ */
+export function overlayProPrice(
+  regular: { finalPrice: number; internalSupplierPrice?: number; commission?: number },
+  ctx: ProPricingContext | null | undefined,
+): ProPriceResult | null {
+  if (!ctx) return null;
+  if (regular.internalSupplierPrice === undefined || regular.commission === undefined) return null;
+  return computeProPrice({
+    regularPrice: regular.finalPrice,
+    supplierPrice: regular.internalSupplierPrice,
+    commission: regular.commission,
+    waiverPct: ctx.waiverPct,
+    minimumMarginRate: ctx.minimumMarginRate,
+    proMinMarginPct: ctx.proMinMarginPct,
+  });
+}

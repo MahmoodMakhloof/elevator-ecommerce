@@ -614,5 +614,7 @@ export const store = {
     badge: 'سعر الفنيين',
     companyBadge: 'سعر الشركات',
     regular: 'السعر العادي {price}',
+    savedTechnician: 'وفّرت {amount} بسعر الفنيين',
+    savedCompany: 'وفّرت {amount} بسعر الشركات',
   },
 } satisfies Messages;

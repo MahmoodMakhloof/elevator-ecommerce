@@ -34,6 +34,13 @@ export interface CartLine {
   /** Unit price at add time, refreshed by checkAvailability. 0 = unpriced (quote). */
   price: number;
   quantity: number;
+  /**
+   * Verified pro price (backend pro-discount.ts): set when `price` is the pro
+   * price, from the item at add time and then from every availability check
+   * (the server is authoritative: a check without it clears it).
+   */
+  regularPrice?: number;
+  proDiscountType?: 'TECHNICIAN' | 'COMPANY';
 }
 
 export interface LineStock {
@@ -78,6 +85,20 @@ interface CartState {
 export const lineNeedsQuote = (line: Pick<CartLine, 'price'>) => !(line.price > 0);
 export const cartNeedsQuote = (lines: CartLine[]) => lines.some(lineNeedsQuote);
 export const cartSubtotal = (lines: CartLine[]) => lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+/** The line's pro price info, only when it really is below the regular price. */
+export function linePro(line: Pick<CartLine, 'price' | 'regularPrice' | 'proDiscountType'>): { regularPrice: number; type: 'TECHNICIAN' | 'COMPANY' } | null {
+  if (!line.proDiscountType || typeof line.regularPrice !== 'number') return null;
+  if (!(line.price > 0) || !(line.regularPrice > line.price)) return null;
+  return { regularPrice: line.regularPrice, type: line.proDiscountType };
+}
+/** Σ (regular − pro price) × quantity: the «وفّرت X» line in the totals. */
+export const cartProSavings = (lines: CartLine[]) =>
+  lines.reduce((sum, l) => {
+    const pro = linePro(l);
+    return pro ? sum + (pro.regularPrice - l.price) * l.quantity : sum;
+  }, 0);
+/** The pro type the savings were made with (one account, so one type). */
+export const cartProType = (lines: CartLine[]) => lines.map(linePro).find((p) => p)?.type ?? null;
 export const cartCount = (lines: CartLine[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
 
 /**
@@ -113,6 +134,9 @@ function snapshot(item: storeApi.StoreItem, quantity: number, previous?: CartLin
     image: item.images?.[0] ?? null,
     price: Number(item.finalPrice) || 0,
     quantity: clampQty((previous?.quantity ?? 0) + quantity),
+    ...(item.proDiscountType && typeof item.regularPrice === 'number' && item.regularPrice > (Number(item.finalPrice) || 0)
+      ? { regularPrice: item.regularPrice, proDiscountType: item.proDiscountType }
+      : {}),
   };
 }
 
@@ -206,19 +230,38 @@ export const useCart = create<CartState>()((set, get) => ({
       const res = await storeApi.checkAvailability(lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })));
       const stock: Record<string, LineStock> = {};
       const live = new Map<string, number>();
+      const livePro = new Map<string, { regularPrice: number; proDiscountType: 'TECHNICIAN' | 'COMPANY' } | null>();
       for (const r of res.items ?? []) {
         stock[r.itemId] = { available: r.available, exists: r.exists };
-        if (typeof r.price === 'number' && r.price > 0) live.set(r.itemId, r.price);
+        if (typeof r.price === 'number' && r.price > 0) {
+          live.set(r.itemId, r.price);
+          livePro.set(
+            r.itemId,
+            r.proDiscountType && typeof r.regularPrice === 'number' && r.regularPrice > r.price
+              ? { regularPrice: r.regularPrice, proDiscountType: r.proDiscountType }
+              : null,
+          );
+        }
       }
       // Re-read: the cart may have changed while the request ran.
       const priceChanges = { ...get().priceChanges };
       const next = get().lines.map((l) => {
         const price = live.get(l.itemId);
-        if (price === undefined || price === l.price) return l;
-        const from = priceChanges[l.itemId]?.from ?? l.price;
-        if (from === price) delete priceChanges[l.itemId];
-        else priceChanges[l.itemId] = { from, to: price };
-        const updated = { ...l, price };
+        if (price === undefined) return l;
+        const pro = livePro.get(l.itemId) ?? null;
+        const samePro = (pro?.regularPrice ?? undefined) === l.regularPrice && (pro?.proDiscountType ?? undefined) === l.proDiscountType;
+        if (price === l.price && samePro) return l;
+        const updated: CartLine = { ...l, price };
+        delete updated.regularPrice;
+        delete updated.proDiscountType;
+        if (pro) Object.assign(updated, pro);
+        if (price !== l.price) {
+          const from = priceChanges[l.itemId]?.from ?? l.price;
+          // Signing in as a verified pro turns the regular price into the pro
+          // price: the badge explains that, it is not a price change to flag.
+          if (from === price || (pro && from === pro.regularPrice)) delete priceChanges[l.itemId];
+          else priceChanges[l.itemId] = { from, to: price };
+        }
         persistLine(updated);
         return updated;
       });

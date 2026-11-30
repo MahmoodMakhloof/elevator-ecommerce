@@ -12,7 +12,7 @@ import { useCallback, useMemo } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { Button, Card, EmptyState, Input, Loading, Screen, Text, useI18n, useTheme } from '@montra/core';
-import { cartNeedsQuote, cartSubtotal, computeStockIssues, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
+import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, computeStockIssues, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
 import { CartLineRow } from '../../src/features/store/components/CartLineRow';
 import { useMoney } from '../../src/features/store/lib/format';
 import { useRequireAuth } from '../../src/lib/auth';
@@ -46,6 +46,9 @@ export default function ShopCartScreen() {
   const issues = useMemo(() => computeStockIssues(lines, stock), [lines, stock]);
   const needsQuote = cartNeedsQuote(lines);
   const subtotal = cartSubtotal(lines);
+  // Pro savings vs the regular prices (server-checked lines only).
+  const proSavings = cartProSavings(lines);
+  const proType = cartProType(lines);
   const hasPriceChanges = Object.keys(priceChanges).length > 0;
 
   const proceed = () => {
@@ -125,6 +128,13 @@ export default function ShopCartScreen() {
             <Text variant="bodyStrong">{t('store.cart.subtotal')}</Text>
             <Text variant="heading">{money(subtotal)}</Text>
           </View>
+          {proSavings > 0 ? (
+            <View style={styles.totalRow}>
+              <Text variant="body" tone="success" style={styles.flex}>
+                {t(proType === 'COMPANY' ? 'store.pro.savedCompany' : 'store.pro.savedTechnician', { amount: money(proSavings) })}
+              </Text>
+            </View>
+          ) : null}
           <Text variant="caption">{t('store.cart.shippingNote')}</Text>
         </Card>
       ) : null}
@@ -184,4 +194,5 @@ const styles = StyleSheet.create({
   summary: { padding: 16, gap: 16 },
   totals: { gap: 6 },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  flex: { flex: 1 },
 });

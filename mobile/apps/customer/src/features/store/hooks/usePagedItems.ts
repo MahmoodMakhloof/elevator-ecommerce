@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { storeApi } from '@montra/core';
+import { usePriceScope } from './usePriceScope';
 
 export const PAGE_SIZE = 20;
 
@@ -29,6 +30,9 @@ export interface PagedItems {
 }
 
 export function usePagedItems(query: PagedQuery, enabled = true): PagedItems {
+  // The price scope is part of the key: a pro's prices are reloaded (not kept)
+  // when the account signs in/out or gets verified.
+  const scope = usePriceScope();
   const key = JSON.stringify(query);
   const [items, setItems] = useState<storeApi.StoreItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -78,7 +82,7 @@ export function usePagedItems(query: PagedQuery, enabled = true): PagedItems {
         }
       }
     },
-    [key],
+    [key, scope], // scope only forces a reload
   );
 
   useEffect(() => {

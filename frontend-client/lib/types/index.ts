@@ -136,6 +136,10 @@ export interface CartLineAvailability {
   available: number;
   /** Current unit price the order will be charged at; null when unpriceable. */
   price: number | null;
+  /** Verified pro price: set only when `price` is a pro price; then this is
+   *  what everyone else pays (backend pricing-engine/pro-discount.ts). */
+  regularPrice?: number;
+  proDiscountType?: "TECHNICIAN" | "COMPANY";
   exists: boolean;
   isAvailable: boolean;
   isEnough: boolean;

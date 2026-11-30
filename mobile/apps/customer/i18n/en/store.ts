@@ -614,5 +614,7 @@ export const store = {
     badge: 'Technician price',
     companyBadge: 'Company price',
     regular: 'Regular price {price}',
+    savedTechnician: 'You saved {amount} with the technician price',
+    savedCompany: 'You saved {amount} with the company price',
   },
 } satisfies Messages;

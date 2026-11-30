@@ -13,6 +13,7 @@ import { BrandChip } from '../../src/features/store/components/BrandChip';
 import { CartButton } from '../../src/features/store/components/CartButton';
 import { CategoryTile } from '../../src/features/store/components/CategoryTile';
 import { ItemCard, ITEM_CARD_HEIGHT } from '../../src/features/store/components/ItemCard';
+import { usePriceScope } from '../../src/features/store/hooks/usePriceScope';
 import { RequestPartCta } from '../../src/features/store/components/RequestPartCta';
 import { SearchLauncher } from '../../src/features/store/components/SearchBar';
 import { ShopLinks } from '../../src/features/store/components/ShopLinks';
@@ -26,7 +27,9 @@ const FEATURED_WIDTH = 168;
 export default function TabsStoreScreen() {
   const { t } = useI18n();
   const categories = useApi((signal) => storeApi.listCategories(signal), []);
-  const featured = useApi((signal) => storeApi.listItems({ featured: true, limit: 10 }, signal), []);
+  // Reloaded when the price scope changes (sign-in / verified pro prices).
+  const priceScope = usePriceScope();
+  const featured = useApi((signal) => storeApi.listItems({ featured: true, limit: 10 }, signal), [priceScope]);
   const brands = useApi((signal) => storeApi.listBrands(signal), []);
   // Outside store countries the catalogue stays browsable, purchases go to the open market.
   const store = useStoreAvailability();

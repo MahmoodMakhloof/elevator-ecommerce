@@ -223,6 +223,9 @@ export const useCartStore = create<CartState>()(
           );
           const stock: Record<string, CartItemStock> = {};
           const livePrice = new Map<string, number>();
+          // Verified pro price per line (server-authoritative): set when the
+          // live price is a pro price, null when it is not (clears a stale badge).
+          const livePro = new Map<string, Pick<Item, "regularPrice" | "proDiscountType"> | null>();
           for (const line of res.items || []) {
             stock[line.itemId] = {
               available: line.available,
@@ -230,6 +233,12 @@ export const useCartStore = create<CartState>()(
             };
             if (typeof line.price === "number" && line.price > 0) {
               livePrice.set(line.itemId, line.price);
+              livePro.set(
+                line.itemId,
+                line.proDiscountType && typeof line.regularPrice === "number" && line.regularPrice > line.price
+                  ? { regularPrice: line.regularPrice, proDiscountType: line.proDiscountType }
+                  : null,
+              );
             }
           }
 
@@ -237,15 +246,29 @@ export const useCartStore = create<CartState>()(
           const priceChanges = { ...get().priceChanges };
           const nextItems = get().items.map((ci) => {
             const live = livePrice.get(ci.item.id);
-            if (live === undefined || live === ci.price) return ci;
-            // Keep the price the customer originally saw across repeat changes.
-            const from = priceChanges[ci.item.id]?.from ?? ci.price;
-            if (from === live) delete priceChanges[ci.item.id];
-            else priceChanges[ci.item.id] = { from, to: live };
+            if (live === undefined) return ci;
+            const pro = livePro.get(ci.item.id) ?? null;
+            const samePro =
+              pro?.regularPrice === ci.item.regularPrice &&
+              pro?.proDiscountType === ci.item.proDiscountType;
+            if (live === ci.price && samePro) return ci;
+            if (live !== ci.price) {
+              // Keep the price the customer originally saw across repeat changes.
+              const from = priceChanges[ci.item.id]?.from ?? ci.price;
+              // Signing in as a verified pro turns the regular price into the
+              // pro price: the badge explains it, it is not a change to flag.
+              if (from === live || (pro && from === pro.regularPrice)) delete priceChanges[ci.item.id];
+              else priceChanges[ci.item.id] = { from, to: live };
+            }
             return {
               ...ci,
               price: live,
-              item: { ...ci.item, finalPrice: live },
+              item: {
+                ...ci.item,
+                finalPrice: live,
+                regularPrice: pro?.regularPrice,
+                proDiscountType: pro?.proDiscountType,
+              },
             };
           });
 

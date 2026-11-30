@@ -16,7 +16,12 @@ const dbItem = (id: string) => ({
 
 describe('ClientItemsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
-  let pricingEngine: { getItemPrice: jest.Mock; getCustomerItemPrice: jest.Mock };
+  let pricingEngine: {
+    getItemPrice: jest.Mock;
+    getCustomerItemPrice: jest.Mock;
+    getProPricingContext: jest.Mock;
+    applyProOverlay: jest.Mock;
+  };
   let catalogSearch: { search: jest.Mock };
   let ranking: { rank: jest.Mock };
   let service: ClientItemsService;
@@ -31,7 +36,13 @@ describe('ClientItemsService', () => {
     prisma = createMockPrisma(['item', 'category']);
     // No children unless a test says otherwise, so the descendant walk terminates.
     prisma.category.findMany.mockResolvedValue([]);
-    pricingEngine = { getItemPrice: jest.fn(), getCustomerItemPrice: jest.fn() };
+    pricingEngine = {
+      getItemPrice: jest.fn(),
+      getCustomerItemPrice: jest.fn(),
+      // Lists resolve the pro context once; null = regular prices.
+      getProPricingContext: jest.fn().mockResolvedValue(null),
+      applyProOverlay: jest.fn((regular: any) => regular),
+    };
     // Customer prices delegate to the same stub (no pro pricing in these specs).
     pricingEngine.getCustomerItemPrice.mockImplementation((id: string, c?: string) => pricingEngine.getItemPrice(id, c));
     catalogSearch = { search: jest.fn() };
@@ -107,6 +118,67 @@ describe('ClientItemsService', () => {
           orderBy: [{ supplierListings: { _count: 'desc' } }, { createdAt: 'desc' }],
         }),
       );
+    });
+
+    describe('verified pro prices in lists', () => {
+      const ctx = { proType: 'TECHNICIAN', waiverPct: 50, minimumMarginRate: 0.01, proMinMarginPct: 0 };
+      beforeEach(() => {
+        prisma.item.findMany.mockResolvedValue([dbItem('i1'), dbItem('i2')]);
+        prisma.item.count.mockResolvedValue(2);
+        pricingEngine.getItemPrice.mockResolvedValue({
+          finalPrice: 1050,
+          internalSupplierPrice: 1000,
+          commission: 50,
+          stockAvailability: { totalStock: 3, lowestLeadTime: 1 },
+        });
+      });
+
+      it('guests: no pro lookup, regular prices, no badge', async () => {
+        const res = await service.findAll({ page: 1, limit: 20, sort: 'newest' });
+        expect(pricingEngine.getProPricingContext).not.toHaveBeenCalled();
+        expect(res.items.map((i) => i.finalPrice)).toEqual([1050, 1050]);
+        expect(res.items[0].proDiscountType).toBeUndefined();
+        expect(res.items[0].regularPrice).toBeUndefined();
+      });
+
+      it('a verified pro: context resolved ONCE per request, overlaid on each regular price', async () => {
+        pricingEngine.getProPricingContext.mockResolvedValue(ctx);
+        pricingEngine.applyProOverlay.mockImplementation((regular: any, c: any) =>
+          c ? { ...regular, finalPrice: 1025, regularPrice: regular.finalPrice, proType: c.proType } : regular,
+        );
+
+        const res = await service.findAll({ page: 1, limit: 20, sort: 'newest' }, 'pro-1');
+
+        expect(pricingEngine.getProPricingContext).toHaveBeenCalledTimes(1);
+        expect(pricingEngine.getProPricingContext).toHaveBeenCalledWith('pro-1');
+        // Regular pricing per item (no per-user call per item), then the overlay.
+        expect(pricingEngine.getCustomerItemPrice).not.toHaveBeenCalled();
+        expect(pricingEngine.getItemPrice).toHaveBeenCalledTimes(2);
+        expect(pricingEngine.applyProOverlay).toHaveBeenCalledTimes(2);
+        expect(pricingEngine.applyProOverlay).toHaveBeenCalledWith(expect.objectContaining({ finalPrice: 1050 }), ctx);
+        expect(res.items[0]).toMatchObject({ finalPrice: 1025, regularPrice: 1050, proDiscountType: 'TECHNICIAN' });
+      });
+
+      it('a signed-in non-pro (null context) sees exactly the guest list', async () => {
+        const res = await service.findAll({ page: 1, limit: 20, sort: 'newest' }, 'user-1');
+        expect(pricingEngine.getProPricingContext).toHaveBeenCalledWith('user-1');
+        expect(pricingEngine.applyProOverlay).toHaveBeenCalledWith(expect.anything(), null);
+        expect(res.items[0].proDiscountType).toBeUndefined();
+        expect(res.items[0].finalPrice).toBe(1050);
+      });
+
+      it('ids re-reads exactly those active items in the given order', async () => {
+        prisma.item.findMany
+          .mockResolvedValueOnce([{ id: 'i2' }, { id: 'i1' }]) // allowed (active)
+          .mockResolvedValueOnce([dbItem('i1'), dbItem('i2')]); // page rows
+        const res = await service.findAll({ page: 4, limit: 5, ids: ['i2', 'gone', 'i1', 'i2'] });
+        expect(prisma.item.findMany).toHaveBeenNthCalledWith(1, {
+          where: { isActive: true, id: { in: ['i2', 'gone', 'i1'] } },
+          select: { id: true },
+        });
+        expect(res.items.map((i) => i.id)).toEqual(['i2', 'i1']);
+        expect(res.total).toBe(2);
+      });
     });
 
     describe('search', () => {

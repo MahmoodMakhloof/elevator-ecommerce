@@ -1111,6 +1111,15 @@ export const translations = {
       viewOrder: 'عرض الطلب',
     },
 
+    // Verified pro price (backend pricing-engine/pro-discount.ts)
+    proPrice: {
+      technician: 'سعر الفنيين',
+      company: 'سعر الشركات',
+      regular: 'السعر العادي',
+      savedTechnician: 'وفّرت {amount} بسعر الفنيين',
+      savedCompany: 'وفّرت {amount} بسعر الشركات',
+    },
+
     // Wallet
     checkout: {
       shippingLater: "يُحدَّد لاحقًا ويُدفع عند الاستلام",
@@ -2255,6 +2264,15 @@ export const translations = {
       loadFailed: "We couldn't load your project orders",
       errorDescription: 'Something went wrong. Please try again.',
       viewOrder: 'View order',
+    },
+
+    // Verified pro price (backend pricing-engine/pro-discount.ts)
+    proPrice: {
+      technician: 'Technician price',
+      company: 'Company price',
+      regular: 'Regular price',
+      savedTechnician: 'You saved {amount} with the technician price',
+      savedCompany: 'You saved {amount} with the company price',
     },
 
     // Wallet

@@ -90,8 +90,10 @@ describe('FavoritesService', () => {
 
       const res = await service.findAll('u1');
 
+      // With the user id, so a verified pro gets their pro price.
       expect(clientItems.enrichItem).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'i1' }),
+        'u1',
       );
       expect(res[0].item.stockAvailability.isAvailable).toBe(true);
       expect(res[0].item.finalPrice).toBe(5757);

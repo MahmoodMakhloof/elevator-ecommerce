@@ -1,7 +1,9 @@
 import {
   DEFAULT_PRO_DISCOUNT_SETTINGS,
   PRO_DISCOUNT_KEYS,
+  buildProPricingContext,
   capLoyaltyForPro,
+  overlayProPrice,
   computeProPrice,
   parseProDiscountSettings,
   proWaiverPct,
@@ -195,6 +197,37 @@ describe('pro discount settings', () => {
     it('applies the stricter of the two limits and never goes negative', () => {
       expect(capLoyaltyForPro({ ...base, maxCombinedPct: 1.5, minMarginPct: 13 })).toBe(50);
       expect(capLoyaltyForPro({ ...base, loyaltyDiscount: 0, maxCombinedPct: 5, minMarginPct: 0 })).toBe(0);
+    });
+  });
+
+  describe('list overlay (buildProPricingContext + overlayProPrice)', () => {
+    const on = { ...DEFAULT_PRO_DISCOUNT_SETTINGS, enabled: true, technicianPct: 50, companyPct: 100 };
+
+    it('no context for guests, a disabled discount or a 0% type', () => {
+      expect(buildProPricingContext(null, on, 0.01)).toBeNull();
+      expect(buildProPricingContext('TECHNICIAN', { ...on, enabled: false }, 0.01)).toBeNull();
+      expect(buildProPricingContext('TECHNICIAN', { ...on, technicianPct: 0 }, 0.01)).toBeNull();
+      expect(buildProPricingContext('COMPANY', on, 0.01)).toEqual({
+        proType: 'COMPANY', waiverPct: 100, minimumMarginRate: 0.01, proMinMarginPct: 0,
+      });
+    });
+
+    it('matches computeProPrice on the regular result (what checkout charges)', () => {
+      const ctx = buildProPricingContext('TECHNICIAN', on, 0.01)!;
+      const regular = { finalPrice: 1050, internalSupplierPrice: 1000, commission: 50 };
+      expect(overlayProPrice(regular, ctx)).toEqual(
+        computeProPrice({
+          regularPrice: 1050, supplierPrice: 1000, commission: 50,
+          waiverPct: 50, minimumMarginRate: 0.01, proMinMarginPct: 0,
+        }),
+      );
+      expect(overlayProPrice(regular, ctx)!.price).toBe(1025);
+    });
+
+    it('leaves unpriceable / out-of-stock results and null contexts alone', () => {
+      const ctx = buildProPricingContext('COMPANY', on, 0.01)!;
+      expect(overlayProPrice({ finalPrice: 1000 }, ctx)).toBeNull();
+      expect(overlayProPrice({ finalPrice: 1050, internalSupplierPrice: 1000, commission: 50 }, null)).toBeNull();
     });
   });
 });

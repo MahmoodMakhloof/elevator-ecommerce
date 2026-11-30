@@ -7,14 +7,24 @@ import {
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientItemsService } from './client-items.service';
 import { CheckAvailabilityDto } from './dto/check-availability.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
+import { catalogCacheHeaders, parseIdsParam } from './catalog-cache';
+
+/** Sets the personalization-safe cache headers (see catalog-cache.ts). */
+function setCatalogHeaders(res: Response | undefined, userId?: string) {
+  if (res && typeof res.setHeader === 'function') {
+    for (const [k, v] of Object.entries(catalogCacheHeaders(userId))) res.setHeader(k, v);
+  }
+}
 
 /** Integer query param clamped to [min, max]; missing/NaN falls back. */
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -28,9 +38,15 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 export class ClientItemsController {
   constructor(private readonly clientItemsService: ClientItemsService) {}
 
+  // Optional auth: a signed-in verified pro gets their pro price on every
+  // listed item (resolved once per request, overlaid on the regular price);
+  // guests and unverified accounts are unchanged. `ids` re-reads exactly
+  // those items (≤ 50) — how the storefront refreshes an anonymous,
+  // server-rendered grid for a pro.
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get()
-  @ApiOperation({ summary: 'Get all items with pricing (public)' })
+  @ApiOperation({ summary: 'Get all items with pricing (public; pro prices for signed-in verified pros)' })
   async findAll(
     @Query('categoryId') categoryId?: string,
     @Query('search') search?: string,
@@ -40,7 +56,11 @@ export class ClientItemsController {
     @Query('brand') brand?: string,
     @Query('inStock') inStock?: string,
     @Query('sort') sort?: string,
+    @Query('ids') ids?: string,
+    @CurrentUser('id') userId?: string,
+    @Res({ passthrough: true }) res?: Response,
   ) {
+    setCatalogHeaders(res, userId);
     // Every listed item runs a pricing-engine query, so the page size is
     // capped — an unbounded (or NaN) limit let one anonymous request price
     // the whole catalogue. Bulk consumers (the sitemap) use /sitemap below.
@@ -53,7 +73,8 @@ export class ClientItemsController {
       featured: featured === 'true',
       inStock: inStock === 'true',
       sort: sort === 'newest' ? 'newest' : 'recommended',
-    });
+      ids: parseIdsParam(ids),
+    }, userId);
   }
 
   @Public()
@@ -87,7 +108,9 @@ export class ClientItemsController {
   async findBySlug(
     @Param('slug') slug: string,
     @CurrentUser('id') userId?: string,
+    @Res({ passthrough: true }) res?: Response,
   ) {
+    setCatalogHeaders(res, userId);
     return this.clientItemsService.findBySlug(decodeURIComponent(slug), userId);
   }
 
@@ -98,7 +121,9 @@ export class ClientItemsController {
   async findOne(
     @Param('id') id: string,
     @CurrentUser('id') userId?: string,
+    @Res({ passthrough: true }) res?: Response,
   ) {
+    setCatalogHeaders(res, userId);
     return this.clientItemsService.findOne(id, userId);
   }
 }

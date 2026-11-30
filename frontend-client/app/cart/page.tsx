@@ -17,6 +17,8 @@ import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
+import { ProPriceBadge } from "@/components/product/ProPriceBadge";
+import { cartLinePro, cartProSavings, cartProType } from "@/lib/catalog/pro-price";
 import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
@@ -111,6 +113,10 @@ export default function CartPage() {
       0
     );
   }, [items]);
+
+  // Verified pro savings, from the last server check (the prices checkout charges).
+  const proSavings = useMemo(() => cartProSavings(items), [items]);
+  const proType = useMemo(() => cartProType(items), [items]);
 
   const unitCount = useMemo(
     () => items.reduce((sum, ci) => sum + ci.quantity, 0),
@@ -457,6 +463,17 @@ export default function CartPage() {
                         <p className="text-lg font-bold tabular-nums text-foreground">
                           {formatCurrency(cartItem.price * cartItem.quantity)}
                         </p>
+                        {(() => {
+                          const pro = cartLinePro(cartItem);
+                          return pro ? (
+                            <ProPriceBadge
+                              type={pro.type}
+                              regularPrice={pro.regularPrice * cartItem.quantity}
+                              size="sm"
+                              className="mt-0.5 justify-end"
+                            />
+                          ) : null;
+                        })()}
                         {priceChanges[cartItem.item.id] && (
                           <p className="mt-0.5 text-xs font-medium text-warning tabular-nums">
                             {tFmt(t.cart.priceWas, {
@@ -568,6 +585,13 @@ export default function CartPage() {
                     {formatCurrency(total)}
                   </dd>
                 </div>
+                {proSavings > 0 && (
+                  <p className="font-medium text-success">
+                    {tFmt(proType === "COMPANY" ? t.proPrice.savedCompany : t.proPrice.savedTechnician, {
+                      amount: formatCurrency(proSavings),
+                    })}
+                  </p>
+                )}
                 <div className="flex items-center justify-between">
                   <dt className="text-muted-foreground">{t.cart.shipping}</dt>
                   <dd className="text-muted-foreground">

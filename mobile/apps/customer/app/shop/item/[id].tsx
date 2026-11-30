@@ -50,6 +50,7 @@ import { useStoreAvailability } from '../../../src/features/store/availability/u
 import { StoreUnavailableBanner } from '../../../src/features/store/availability/StoreUnavailableBanner';
 import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
 import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
+import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -57,7 +58,9 @@ export default function ShopItemIdScreen() {
   const money = useMoney();
   const { id } = useLocalSearchParams<{ id: string }>();
   const key = String(id ?? '');
-  const { data: item, error, loading, refreshing, refresh, reload } = useApi((signal) => storeApi.getItem(key, signal), [key], {
+  // Price scope in the deps: signing in as a verified pro reloads the pro price.
+  const priceScope = usePriceScope();
+  const { data: item, error, loading, refreshing, refresh, reload } = useApi((signal) => storeApi.getItem(key, signal), [key, priceScope], {
     enabled: !!key,
   });
   const [qty, setQty] = useState(1);

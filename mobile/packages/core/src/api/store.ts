@@ -148,7 +148,9 @@ export function listItems(q: ItemsQuery = {}, signal?: AbortSignal): Promise<Ite
       // Omitted = recommended (buyable and selling first), like the web.
       sort: q.sort === 'newest' ? 'newest' : undefined,
     },
-    { signal, auth: false },
+    // Signed in when possible: a verified pro gets their pro price on every
+    // listed item (optional auth server-side; guests unchanged).
+    { signal },
   );
 }
 

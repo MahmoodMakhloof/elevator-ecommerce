@@ -21,6 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
+import { ProPriceBadge } from "@/components/product/ProPriceBadge";
+import { cartLinePro, cartProSavings, cartProType } from "@/lib/catalog/pro-price";
 import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
 import {
   LoyaltyCard,
@@ -225,6 +227,10 @@ export default function CheckoutPage() {
 
   const ar = locale === "ar";
   const checkoutTotal = Math.max(0, subtotal - estimatedLoyaltyDiscount);
+  // Verified pro savings: already inside the line prices (server-checked on
+  // mount and again before placing), shown apart from the loyalty discount.
+  const proSavings = cartProSavings(items);
+  const proType = cartProType(items);
   const amounts = transferAmounts(checkoutTotal, paymentOptions?.depositPercent ?? 0);
   const depositPercentLabel = Math.round((paymentOptions?.depositPercent ?? 0) * 100);
   const chosenAmount: "FULL" | "DEPOSIT" = depositEnabled ? bankTransferAmount : "FULL";
@@ -804,6 +810,12 @@ export default function CheckoutPage() {
                           {formatCurrency(ci.price || ci.item.finalPrice || 0)} ×{" "}
                           {ci.quantity}
                         </p>
+                        {(() => {
+                          const pro = cartLinePro(ci);
+                          return pro ? (
+                            <ProPriceBadge type={pro.type} regularPrice={pro.regularPrice} size="sm" className="mt-0.5" />
+                          ) : null;
+                        })()}
                       </div>
                       <span className="shrink-0 text-sm font-semibold tabular-nums">
                         {formatCurrency(
@@ -820,6 +832,13 @@ export default function CheckoutPage() {
                     <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
                     <dd className="tabular-nums">{formatCurrency(subtotal)}</dd>
                   </div>
+                  {proSavings > 0 && (
+                    <p className="font-medium text-success">
+                      {tFmt(proType === "COMPANY" ? t.proPrice.savedCompany : t.proPrice.savedTechnician, {
+                        amount: formatCurrency(proSavings),
+                      })}
+                    </p>
+                  )}
                   {estimatedLoyaltyDiscount > 0 && loyalty && (
                     <div className="flex items-center justify-between">
                       <dt
