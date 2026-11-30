@@ -75,7 +75,7 @@ export async function createSection(
   // Section requires a Country; create one unless a countryId was provided.
   let countryId: string = overrides.countryId;
   if (!countryId) {
-    const country = await prisma.country.create({
+    const country = await prisma.sectionCountry.create({
       data: {
         name: `Test Country ${n}`,
         code: `T-${n}`,

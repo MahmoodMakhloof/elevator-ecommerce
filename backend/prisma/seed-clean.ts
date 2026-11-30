@@ -181,7 +181,7 @@ async function main() {
     }
 
     try {
-      await prisma.country.deleteMany();
+      await prisma.sectionCountry.deleteMany();
       console.log("   ✅ Deleted countries");
     } catch (e) {
       console.log("   ⚠️  Countries (model may not exist in Prisma client)");

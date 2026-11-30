@@ -1,5 +1,5 @@
 /**
- * Prints the SQL that seeds `countries` and `regions` from src/geo/countries.data.ts.
+ * Prints the SQL that seeds `geo_countries` and `regions` from src/geo/countries.data.ts.
  * Used to write the seed section of a migration; re-runnable (INSERT IGNORE).
  *
  *   npx ts-node scripts/gen-geo-seed.ts > /tmp/geo.sql
@@ -18,7 +18,7 @@ const regionId = (country: string, nameEn: string) => {
 export function geoSeedSql(): string {
   const out: string[] = [];
   out.push(
-    'INSERT IGNORE INTO `countries` (`code`, `nameAr`, `nameEn`, `dialCode`, `currency`, `currencyDecimals`, `timezone`, `vatRate`, `weekendDays`, `isEnabled`, `sortOrder`, `updatedAt`) VALUES',
+    'INSERT IGNORE INTO `geo_countries` (`code`, `nameAr`, `nameEn`, `dialCode`, `currency`, `currencyDecimals`, `timezone`, `vatRate`, `weekendDays`, `isEnabled`, `sortOrder`, `updatedAt`) VALUES',
   );
   out.push(
     ARAB_COUNTRIES.map(

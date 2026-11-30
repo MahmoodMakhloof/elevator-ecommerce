@@ -44,7 +44,7 @@ export class SectionsService {
 
   async createCountry(dto: CreateCountryDto) {
     // Check if code already exists
-    const existing = await this.prisma.country.findUnique({
+    const existing = await this.prisma.sectionCountry.findUnique({
       where: { code: dto.code },
     });
 
@@ -52,7 +52,7 @@ export class SectionsService {
       throw new BadRequestException(`Country with code ${dto.code} already exists`);
     }
 
-    return this.prisma.country.create({
+    return this.prisma.sectionCountry.create({
       data: {
         name: dto.name,
         nameAr: dto.nameAr,
@@ -63,7 +63,7 @@ export class SectionsService {
   }
 
   async findAllCountries() {
-    return this.prisma.country.findMany({
+    return this.prisma.sectionCountry.findMany({
       where: { isActive: true },
       include: {
         sections: {
@@ -76,7 +76,7 @@ export class SectionsService {
   }
 
   async findOneCountry(id: string) {
-    const country = await this.prisma.country.findUnique({
+    const country = await this.prisma.sectionCountry.findUnique({
       where: { id },
       include: {
         sections: {
@@ -93,7 +93,7 @@ export class SectionsService {
   }
 
   async findByCode(code: string) {
-    const country = await this.prisma.country.findUnique({
+    const country = await this.prisma.sectionCountry.findUnique({
       where: { code },
       include: {
         sections: {
@@ -114,7 +114,7 @@ export class SectionsService {
 
   async create(dto: CreateSectionDto) {
     // Verify country exists
-    const country = await this.prisma.country.findUnique({
+    const country = await this.prisma.sectionCountry.findUnique({
       where: { id: dto.countryId },
     });
 
@@ -207,7 +207,7 @@ export class SectionsService {
 
     // Verify country exists if provided
     if (dto.countryId) {
-      const country = await this.prisma.country.findUnique({
+      const country = await this.prisma.sectionCountry.findUnique({
         where: { id: dto.countryId },
       });
 
@@ -240,7 +240,7 @@ export class SectionsService {
   }
 
   async findByCountry(countryId: string) {
-    const country = await this.prisma.country.findUnique({
+    const country = await this.prisma.sectionCountry.findUnique({
       where: { id: countryId },
     });
 

@@ -2094,8 +2094,9 @@ model CompanySetting {
 // SECTIONS AND SHIPPING SYSTEM
 // ============================================
 
-// Country Model
-model Country {
+// Legacy country table behind Sections (governorates). The open-market
+// geo countries live in `Country` (table geo_countries).
+model SectionCountry {
   id        String   @id @default(uuid())
   name      String
   nameAr    String?
@@ -2129,7 +2130,7 @@ model Section {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  country              Country           @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  country              SectionCountry    @relation(fields: [countryId], references: [id], onDelete: Cascade)
   traders              TraderSection[]
   traderPickups        TraderProfile[]   @relation("TraderPickupSection")
   orders               Order[]           @relation("OrderDestinationSections")
@@ -3710,7 +3711,7 @@ model Country {
   partRequests    PartRequest[]
   verifications   CustomerVerification[]
 
-  @@map("countries")
+  @@map("geo_countries")
 }
 
 /// First-level administrative area (governorate, emirate, region, wilaya).
