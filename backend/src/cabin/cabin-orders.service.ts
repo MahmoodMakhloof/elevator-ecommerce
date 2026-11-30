@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { emitNotificationCreated } from '../notifications/notification-events';
+import { msg, notificationI18n } from '../notifications/notification-i18n';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
@@ -285,7 +286,7 @@ export class CabinOrdersService {
       );
     }
 
-    await this.notifyOrder(order, 'تم استلام طلب الكابينة');
+    await this.notifyOrder(order, 'تم استلام طلب الكابينة', undefined, 'RECEIVED');
 
     // Nothing to wait for when no deposit is due, so offer the job now.
     // The assignment chain is otherwise only ever started by
@@ -308,11 +309,29 @@ export class CabinOrdersService {
   }
 
   /** Tell the customer (their portal) and the admin inbox (userId + traderId null). */
-  private async notifyOrder(order: any, title: string, customerMessage?: string) {
+  /**
+   * `statusKey` names the `cabin.status.<key>` title so the customer's push
+   * can be rendered in their language; `customerBodyKey` the custom body
+   * (when `customerMessage` is given).
+   */
+  private async notifyOrder(
+    order: any,
+    title: string,
+    customerMessage?: string,
+    statusKey?: string,
+    customerBodyKey?: string,
+  ) {
     try {
       const message = `${title} — رقم الطلب ${order.orderNumber}`;
+      const i18n = statusKey
+        ? notificationI18n(
+            'cabin.order.title',
+            (customerMessage ? customerBodyKey : 'cabin.order.body') as any,
+            { title: msg(`cabin.status.${statusKey}`), orderNumber: order.orderNumber },
+          )
+        : {};
       const [customerNotice] = await Promise.all([
-        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
+        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id, ...(customerMessage && !customerBodyKey ? {} : i18n) } } }),
         this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
       ]);
       // App push for the customer; the admin row is never pushed. Never throws.
@@ -518,6 +537,8 @@ export class CabinOrdersService {
         'تم إلغاء طلب الكابينة',
         `اعتذر المصنع عن تنفيذ طلب الكابينة ${order.orderNumber} وتم إلغاؤه.` +
           (hasDeposit ? ' سيتم رد العربون المدفوع لك بالكامل.' : ''),
+        'CANCELLED',
+        hasDeposit ? 'cabin.factoryCancelled.bodyRefund' : 'cabin.factoryCancelled.body',
       );
       if (hasDeposit) {
         await this.prisma.notification
@@ -535,7 +556,8 @@ export class CabinOrdersService {
       }
     } else {
       const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة' }[next as string] || 'تم تحديث طلب الكابينة';
-      await this.notifyOrder(updated, statusLabel);
+      const statusKey = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(next as string) ? (next as string) : 'UPDATED';
+      await this.notifyOrder(updated, statusLabel, undefined, statusKey);
     }
     return this.assignedView(updated, await this.layoutOptionNames([updated]));
   }

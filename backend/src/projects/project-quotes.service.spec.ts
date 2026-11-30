@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { ProjectQuotesService } from "./project-quotes.service";
+import { onNotificationCreated } from "../notifications/notification-events";
 
 /** Minimal Prisma double: only the calls the service makes. */
 const makePrisma = (overrides: any = {}) => ({
@@ -8,6 +9,7 @@ const makePrisma = (overrides: any = {}) => ({
   projectQuote: { findFirst: jest.fn(), updateMany: jest.fn(), create: jest.fn(), update: jest.fn() },
   systemSetting: { findUnique: jest.fn().mockResolvedValue(null) },
   projectOrder: { count: jest.fn().mockResolvedValue(0) },
+  notification: { create: jest.fn(async ({ data }: any) => ({ id: "n-1", ...data })) },
   $queryRaw: jest.fn().mockResolvedValue(undefined),
   $transaction: jest.fn(async (fn: any) => fn(prismaRef)),
   ...overrides,
@@ -16,6 +18,8 @@ let prismaRef: any;
 
 const CONFIRMED_PROJECT = {
   id: "p-1",
+  installerId: "cust-1",
+  name: "برج النيل",
   status: "PENDING_QUOTES",
   bomConfirmedAt: new Date("2026-09-20T00:00:00Z"),
 };
@@ -211,6 +215,76 @@ describe("ProjectQuotesService.publish", () => {
       service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 }),
     ).rejects.toMatchObject({ response: { code: expect.any(String) } });
     expect(prisma.projectQuote.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProjectQuotesService.publish → customer notification", () => {
+  let service: ProjectQuotesService;
+  let prisma: any;
+  let heard: any[];
+  let off: () => void;
+
+  beforeEach(() => {
+    prisma = makePrisma();
+    prismaRef = prisma;
+    prisma.project.findUnique.mockResolvedValue(CONFIRMED_PROJECT);
+    prisma.supplierOffer.findFirst.mockResolvedValue(OFFER);
+    prisma.projectQuote.create.mockImplementation(({ data }: any) => ({ id: "q-1", ...data }));
+    service = new ProjectQuotesService(prisma);
+    heard = [];
+    off = onNotificationCreated((n) => {
+      heard.push(n);
+    });
+  });
+  afterEach(() => off());
+
+  const publish = () =>
+    service.publish("p-1", "admin-1", { offerId: "o-1", customerPrice: 120000, deliveryDays: 12 });
+
+  it("notifies the project's customer after the commit, deep-linkable to the quote", async () => {
+    const order: string[] = [];
+    prisma.$transaction.mockImplementation(async (fn: any) => {
+      const r = await fn(prisma);
+      order.push("commit");
+      return r;
+    });
+    prisma.notification.create.mockImplementation(async ({ data }: any) => {
+      order.push("notify");
+      return { id: "n-1", ...data };
+    });
+
+    await publish();
+
+    expect(order).toEqual(["commit", "notify"]);
+    const data = prisma.notification.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({
+      userId: "cust-1",
+      type: "QUOTE_REQUEST_ANSWERED",
+      title: "عرض سعر مشروعك جاهز",
+      message: 'عرض سعر مشروع "برج النيل": 120,000 ج.م — التسليم خلال 12 يوم',
+      link: "/projects/p-1",
+      metadata: expect.objectContaining({ projectId: "p-1", quoteId: "q-1" }),
+    });
+    expect(data.metadata.i18n).toMatchObject({ title: "projectQuote.published.title" });
+    // Customer-safe: no supplier cost or offer id in the notice.
+    expect(JSON.stringify(data)).not.toMatch(/100000|o-1|supplier/i);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toMatchObject({ id: "n-1", userId: "cust-1" });
+  });
+
+  it("does not notify when the publish rolls back", async () => {
+    prisma.projectOrder.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+    await expect(publish()).rejects.toThrow(ConflictException);
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+    expect(heard).toHaveLength(0);
+  });
+
+  it("a failing notification never fails the publish", async () => {
+    prisma.notification.create.mockRejectedValue(new Error("db down"));
+    (service as any).logger = { error: jest.fn() };
+    const quote = await publish();
+    expect(quote.id).toBe("q-1");
+    expect((service as any).logger.error).toHaveBeenCalled();
   });
 });
 

@@ -9,6 +9,12 @@ describe('pushRouteFor — customer', () => {
     ['return', c('RETURN_STATUS_UPDATED', { returnId: 'r1', status: 'APPROVED' }), { screen: 'store-return', id: 'r1', extra: { returnId: 'r1' } }],
     ['wallet', c('PAYMENT_RECEIVED', { transactionId: 'tx1', reason: 'TOPUP' }), { screen: 'wallet' }],
     ['project order', c('ORDER_STATUS_CHANGED', { projectOrderId: 'po1', projectId: 'p1' }), { screen: 'project', id: 'p1' }],
+    [
+      'published project quote',
+      c('QUOTE_REQUEST_ANSWERED', { projectId: 'p1', quoteId: 'pq1' }, '/projects/p1'),
+      { screen: 'project-quote', id: 'p1', extra: { projectId: 'p1', quoteId: 'pq1' } },
+    ],
+    ['project quote without its project falls through', c('QUOTE_REQUEST_ANSWERED', { quoteId: 'pq1' }), null],
     ['quote request', c('QUOTE_REQUEST_ANSWERED', { quoteRequestId: 'q1' }), { screen: 'quote-request', id: 'q1' }],
     ['service request', c('SERVICE_REQUEST_UPDATED', { serviceRequestId: 'sr1' }), { screen: 'service-request', id: 'sr1' }],
     ['maintenance', c('SERVICE_REQUEST_UPDATED', { maintenanceSubscriptionId: 'm1' }), { screen: 'maintenance', id: 'm1' }],
@@ -67,6 +73,12 @@ describe('pushRouteFor — trader / factory', () => {
 });
 
 describe('pushDataFor', () => {
+  it('opens the offers screen for a published project quote (keyed by project id)', () => {
+    expect(
+      pushDataFor({ id: 'n9', type: 'QUOTE_REQUEST_ANSWERED', metadata: { projectId: 'p1', quoteId: 'pq1' } }, 'customer'),
+    ).toEqual({ screen: 'project-quote', id: 'p1', projectId: 'p1', quoteId: 'pq1', notificationId: 'n9' });
+  });
+
   it('flattens route + notification id into string data', () => {
     expect(pushDataFor({ id: 'n1', type: 'RETURN_REQUESTED', metadata: { returnId: 'r1' } }, 'trader')).toEqual({
       screen: 'trader-return',

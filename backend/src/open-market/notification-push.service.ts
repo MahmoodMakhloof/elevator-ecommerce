@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatedNotification, onNotificationCreated } from '../notifications/notification-events';
 import { PushAudience, SELF_PUSHED_TYPES, pushDataFor } from '../notifications/notification-push-route';
+import { renderNotificationText } from '../notifications/notification-i18n';
 import { PushService } from './push.service';
 
 /** Staff accounts read the admin dashboard; a notice addressed to one is never pushed. */
@@ -14,8 +15,11 @@ const NO_PUSH_ROLES = new Set(['ADMIN', 'FINANCE']);
  *
  * - Admin broadcast notices (no userId, no traderId) are never pushed.
  * - Types whose producers push themselves (SELF_PUSHED_TYPES) are skipped.
- * - The stored title/message are reused as-is: they were written in the
- *   recipient's language (or the platform's Arabic copy) when created.
+ * - Language: the stored title/message are Arabic. When the producer recorded
+ *   which message it was (`metadata.i18n`, see notifications/notification-i18n)
+ *   and the recipient's locale is not Arabic, the push is rendered in that
+ *   locale; otherwise (Arabic, no descriptor, anything malformed) the stored
+ *   text is pushed unchanged.
  * - Fire-and-forget: a failure is logged, never thrown into the write path.
  *
  * Lives in OpenMarketModule because PushService does; NotificationsModule
@@ -61,29 +65,30 @@ export class NotificationPushService implements OnModuleInit, OnModuleDestroy {
     if (!recipient) return false;
 
     const data = pushDataFor(n, recipient.audience);
-    const reached = await this.push.sendToUsers([recipient.userId], {
-      title: n.title,
-      body: n.message,
-      data,
-    });
+    const { title, body } = renderNotificationText(n, recipient.locale);
+    const reached = await this.push.sendToUsers([recipient.userId], { title, body, data });
     return reached.has(recipient.userId);
   }
 
-  private async recipientOf(n: CreatedNotification): Promise<{ userId: string; audience: PushAudience } | null> {
+  private async recipientOf(
+    n: CreatedNotification,
+  ): Promise<{ userId: string; audience: PushAudience; locale: string | null } | null> {
     if (n.traderId) {
       const trader = await this.prisma.traderProfile.findUnique({
         where: { id: n.traderId },
-        select: { userId: true },
+        select: { userId: true, user: { select: { locale: true } } },
       });
-      return trader?.userId ? { userId: trader.userId, audience: 'trader' } : null;
+      return trader?.userId
+        ? { userId: trader.userId, audience: 'trader', locale: (trader as any).user?.locale ?? null }
+        : null;
     }
     if (n.userId) {
       const user = await this.prisma.user.findUnique({
         where: { id: n.userId },
-        select: { role: true },
+        select: { role: true, locale: true },
       });
       if (!user || NO_PUSH_ROLES.has(String(user.role))) return null;
-      return { userId: n.userId, audience: 'customer' };
+      return { userId: n.userId, audience: 'customer', locale: (user as any).locale ?? null };
     }
     return null;
   }

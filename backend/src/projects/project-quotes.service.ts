@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { ProjectQuote, ProjectQuoteStatus, ProjectStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { toNumber } from "../common/money.util";
 import { PublishQuoteDto } from "./dto/publish-quote.dto";
+import { emitNotificationCreated } from "../notifications/notification-events";
+import { money, notificationI18n, renderI18n } from "../notifications/notification-i18n";
 
 /** What the customer sees: a Montra price and a date. Never supplier identity or cost. */
 export interface CustomerQuoteView {
@@ -46,6 +49,8 @@ export const QUOTE_OFFER_STALE_CODE = "QUOTE_OFFER_STALE";
 
 @Injectable()
 export class ProjectQuotesService {
+  private readonly logger = new Logger(ProjectQuotesService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -123,7 +128,7 @@ export class ProjectQuotesService {
       });
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const published = await this.prisma.$transaction(async (tx) => {
       // Lock the project row first so concurrent publish() calls on the same
       // project serialize — otherwise two admins publishing at once can both
       // find zero PUBLISHED rows to supersede and both create one, leaving
@@ -175,6 +180,53 @@ export class ProjectQuotesService {
       await tx.project.update({ where: { id: projectId }, data: { status: ProjectStatus.QUOTED } });
       return quote;
     });
+
+    // Only after the commit: a rolled-back publish must never tell the
+    // customer a quote is waiting.
+    await this.notifyQuotePublished(project, published);
+    return published;
+  }
+
+  /**
+   * Tells the project's customer their Montra quote is ready (in-app row +
+   * app push via the notification listeners → `project-quote` screen).
+   * Customer-safe content only: the price and delivery days they will see,
+   * never the supplier or cost. Never throws — the quote is already live.
+   */
+  private async notifyQuotePublished(
+    project: { id: string; installerId?: string | null; name?: string | null },
+    quote: { id: string; customerPrice: unknown; deliveryDays: number },
+  ): Promise<void> {
+    if (!project.installerId) return;
+    try {
+      const i18n = notificationI18n("projectQuote.published.title", "projectQuote.published.body", {
+        name: project.name ?? "",
+        // Projects are priced in EGP (no per-project currency).
+        price: money(toNumber(quote.customerPrice as any), "EGP"),
+        days: quote.deliveryDays,
+      });
+      // Stored in Arabic like every other notification; the push renders
+      // metadata.i18n in the recipient's language.
+      const text = renderI18n(i18n.i18n, "ar") ?? {
+        title: "عرض سعر مشروعك جاهز",
+        body: `عرض سعر مشروع "${project.name ?? ""}" جاهز`,
+      };
+      const notification = await this.prisma.notification.create({
+        data: {
+          userId: project.installerId,
+          type: "QUOTE_REQUEST_ANSWERED",
+          title: text.title,
+          message: text.body,
+          link: `/projects/${project.id}`,
+          metadata: { projectId: project.id, quoteId: quote.id, ...i18n } as any,
+        },
+      });
+      emitNotificationCreated(notification);
+    } catch (error) {
+      this.logger.error(
+        `Quote-published notification failed for project ${project.id}: ${(error as Error).message}`,
+      );
+    }
   }
 
   /** What the customer sees: a Montra price and a date. Nothing else. */

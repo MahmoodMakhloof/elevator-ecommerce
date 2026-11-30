@@ -91,4 +91,59 @@ describe('NotificationPushService', () => {
     await new Promise((r) => setImmediate(r));
     expect(push.sendToUsers).toHaveBeenCalledTimes(1);
   });
+  describe('recipient language', () => {
+    const localized = {
+      title: 'طلبك في الطريق',
+      message: 'اتشحن جزء من طلبك وهو في الطريق إليك. الطلب: ORD-1',
+      metadata: {
+        subOrderId: 's1',
+        orderId: 'o1',
+        i18n: { title: 'subOrder.SHIPPED.title', body: 'subOrder.SHIPPED.body', params: { orderNumber: 'ORD-1' } },
+      },
+    };
+
+    it('renders a keyed notification in an English customer\'s language', async () => {
+      const { service, prisma, push } = make();
+      prisma.user.findUnique.mockResolvedValue({ role: 'CUSTOMER', locale: 'en' });
+      await service.handle({ id: 'n11', userId: 'u1', type: 'ORDER_STATUS_CHANGED', ...localized });
+      expect(push.sendToUsers).toHaveBeenCalledWith(['u1'], expect.objectContaining({
+        title: 'Your order is on its way',
+        body: 'Part of your order has shipped and is on its way to you. Order: ORD-1',
+      }));
+    });
+
+    it('pushes the stored Arabic to an Arabic customer', async () => {
+      const { service, prisma, push } = make();
+      prisma.user.findUnique.mockResolvedValue({ role: 'CUSTOMER', locale: 'ar' });
+      await service.handle({ id: 'n12', userId: 'u1', type: 'ORDER_STATUS_CHANGED', ...localized });
+      expect(push.sendToUsers).toHaveBeenCalledWith(['u1'], expect.objectContaining({
+        title: localized.title,
+        body: localized.message,
+      }));
+    });
+
+    it("uses the trader owner's locale", async () => {
+      const { service, prisma, push } = make();
+      prisma.traderProfile.findUnique.mockResolvedValue({ userId: 'tu1', user: { locale: 'en-GB' } });
+      await service.handle({
+        id: 'n13',
+        traderId: 't1',
+        type: 'ORDER_CREATED',
+        title: 'طلب جديد مُسند إليك',
+        message: '…',
+        metadata: { subOrderId: 's1', i18n: { title: 'subOrder.assigned.title', body: 'subOrder.assigned.body', params: { orderNumber: 'ORD-9' } } },
+      });
+      expect(push.sendToUsers).toHaveBeenCalledWith(['tu1'], expect.objectContaining({
+        title: 'New order assigned to you',
+        body: 'A new order was assigned to you under order ORD-9. Prepare the shipment.',
+      }));
+    });
+
+    it('falls back to the stored text when an English recipient gets an unkeyed notification', async () => {
+      const { service, prisma, push } = make();
+      prisma.user.findUnique.mockResolvedValue({ role: 'CUSTOMER', locale: 'en' });
+      await service.handle({ id: 'n14', userId: 'u1', type: 'SYSTEM_ALERT', title: 'ت', message: 'م', metadata: { orderId: 'o1' } });
+      expect(push.sendToUsers).toHaveBeenCalledWith(['u1'], expect.objectContaining({ title: 'ت', body: 'م' }));
+    });
+  });
 });

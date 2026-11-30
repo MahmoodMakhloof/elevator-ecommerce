@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import { PrismaService } from '../prisma/prisma.service';
 import { emitNotificationCreated } from '../notifications/notification-events';
+import { money, notificationI18n } from '../notifications/notification-i18n';
 import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
@@ -109,6 +110,7 @@ export class DepositEscrowService {
       `استلمنا إيصال تحويل عربون طلب الكابينة ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
       `/cabin-orders/${order.id}`,
       order.id,
+      notificationI18n('cabin.receiptReceived.title', 'cabin.receiptReceived.body', { orderNumber: order.orderNumber }),
     );
     this.logger.log(`Deposit receipt submitted for cabin order ${order.orderNumber}`);
     return updated;
@@ -176,6 +178,7 @@ export class DepositEscrowService {
       `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) لدى المنصة. جاري بدء التصنيع.`,
       `/cabin-orders/${order.id}`,
       order.id,
+      notificationI18n('cabin.depositConfirmed.title', 'cabin.depositConfirmed.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
     );
     // Only orders assigned under the old manufacturer-first flow have someone to tell.
     // New orders have no manufacturer yet — the chain below is what finds one.
@@ -186,6 +189,7 @@ export class DepositEscrowService {
         `عربون طلب الكابينة ${order.orderNumber} محجوز لدى المنصة — يمكنك بدء التصنيع بأمان.`,
         `/dashboard/cabin-orders/${order.id}`,
         order.id,
+        notificationI18n('cabin.depositHeld.title', 'cabin.depositHeld.body', { orderNumber: order.orderNumber }),
       );
     }
     this.logger.log(`Deposit confirmed (escrow) for cabin order ${order.orderNumber} by ${adminUserId}`);
@@ -226,6 +230,7 @@ export class DepositEscrowService {
       `لم نتمكن من تأكيد إيصال عربون طلب الكابينة ${order.orderNumber}. السبب: ${reason}. برجاء إعادة رفع الإيصال.`,
       `/cabin-orders/${order.id}`,
       order.id,
+      notificationI18n('cabin.receiptRejected.title', 'cabin.receiptRejected.body', { orderNumber: order.orderNumber, reason }),
     );
     this.logger.log(`Deposit receipt rejected for cabin order ${order.orderNumber} by ${adminUserId}: ${reason}`);
     return updated;
@@ -490,6 +495,7 @@ export class DepositEscrowService {
       `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ج إليك.`,
       `/dashboard/cabin-orders/${order.id}`,
       order.id,
+      notificationI18n('cabin.depositSettled.title', 'cabin.depositSettled.body', { orderNumber: order.orderNumber, amount: money(toNumber(payout), 'EGP') }),
     );
     this.logger.log(
       `Deposit settled for cabin order ${order.orderNumber}: payout ${toNumber(payout)}, dues ${toNumber(dues)} (by ${adminUserId})`,
@@ -517,6 +523,7 @@ export class DepositEscrowService {
       `تم استرداد عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) بالكامل.`,
       `/cabin-orders/${order.id}`,
       order.id,
+      notificationI18n('cabin.depositRefunded.title', 'cabin.depositRefunded.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
     );
     this.logger.log(`Deposit refunded for cabin order ${order.orderNumber} by ${adminUserId}`);
     return updated;
@@ -541,6 +548,7 @@ export class DepositEscrowService {
       `تم تحويل عربون طلب الكابينة الملغى ${order.orderNumber} (${order.depositAmount} ج) إليك كتعويض عن بدء التصنيع.`,
       `/dashboard/cabin-orders/${order.id}`,
       order.id,
+      notificationI18n('cabin.depositForfeited.title', 'cabin.depositForfeited.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
     );
     this.logger.log(`Deposit forfeited to manufacturer for cabin order ${order.orderNumber} by ${adminUserId}`);
     return updated;
@@ -632,9 +640,10 @@ export class DepositEscrowService {
     });
   }
 
-  private async notify(userId: string, title: string, message: string, link: string, cabinOrderId: string) {
+  /** `i18n` (notificationI18n) lets the push render in the recipient's language. */
+  private async notify(userId: string, title: string, message: string, link: string, cabinOrderId: string, i18n: object = {}) {
     const n = await this.prisma.notification.create({
-      data: { userId, type: 'ORDER_STATUS_CHANGED', title, message, link, metadata: { cabinOrderId } },
+      data: { userId, type: 'ORDER_STATUS_CHANGED', title, message, link, metadata: { cabinOrderId, ...i18n } },
     });
     // Side channels (app push) hear about it; never throws.
     emitNotificationCreated(n);
@@ -668,11 +677,12 @@ export class DepositEscrowService {
     message: string,
     link: string,
     cabinOrderId: string,
+    i18n: object = {},
   ) {
     if (!manufacturerId) return;
     emitNotificationCreated(
       await this.prisma.notification.create({
-        data: { traderId: manufacturerId, type: 'ORDER_STATUS_CHANGED', title, message, link, metadata: { cabinOrderId } },
+        data: { traderId: manufacturerId, type: 'ORDER_STATUS_CHANGED', title, message, link, metadata: { cabinOrderId, ...i18n } },
       }),
     );
   }

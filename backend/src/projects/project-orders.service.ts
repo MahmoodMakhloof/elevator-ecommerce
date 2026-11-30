@@ -1,6 +1,7 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException, Logger, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
+import { labelParam, msg, notificationI18n } from '../notifications/notification-i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, ProjectQuoteStatus } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
@@ -102,7 +103,19 @@ export class ProjectOrdersService {
         title: titles[status] ?? 'تحديث حالة طلب المشروع',
         message: `تم تحديث حالة طلب المشروع ${projectOrder.orderNumber} إلى ${status}${reason ? ` — ${reason}` : ''}`,
         link: `/projects/${projectOrder.projectId}`,
-        metadata: { projectOrderId: projectOrder.id, projectId: projectOrder.projectId, status },
+        metadata: {
+          projectOrderId: projectOrder.id,
+          projectId: projectOrder.projectId,
+          status,
+          // Arabic shows the raw status code (as stored); other languages a label.
+          ...notificationI18n('projectOrder.title', 'projectOrder.body', {
+            title: msg(titles[status] ? `projectOrder.status.${status}` : 'projectOrder.status.UPDATED'),
+            orderNumber: projectOrder.orderNumber,
+            statusCode: status,
+            status: labelParam('orderStatus', status),
+            reasonSuffix: reason ? ` — ${reason}` : '',
+          }),
+        },
       });
     } catch (error) {
       this.logger.error(`Failed to notify customer about project order ${projectOrder.orderNumber}: ${(error as Error).message}`);

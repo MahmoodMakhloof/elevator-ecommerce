@@ -1,6 +1,7 @@
 import { NotificationsService } from './notifications.service';
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 import { onNotificationCreated } from './notification-events';
+import { renderI18n } from './notification-i18n';
 
 describe('NotificationsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
@@ -194,6 +195,46 @@ describe('NotificationsService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('metadata.i18n (push in the recipient language)', () => {
+    const data = () => prisma.notification.create.mock.calls[0][0].data;
+
+    it.each(['SHIPPED', 'DELIVERED', 'CASH_RECEIVED', 'DELIVERY_FAILED', 'CANCELLED', 'RE_SCHEDULED'])(
+      'sub-order %s: the Arabic key renders exactly the stored text, and English renders too',
+      async (status) => {
+        prisma.notification.create.mockResolvedValue({});
+        await service.notifySubOrderStatusChanged('so1', 'u1', status, 'ORD-1');
+        const d = data();
+        expect(renderI18n(d.metadata.i18n, 'ar')).toEqual({ title: d.title, body: d.message });
+        const en = renderI18n(d.metadata.i18n, 'en');
+        expect(en).not.toBeNull();
+        expect(en!.body).toContain('ORD-1');
+      },
+    );
+
+    it('order status (customer and trader) carries the localized status label', async () => {
+      prisma.notification.create.mockResolvedValue({});
+      await service.notifyOrderStatusChanged('o1', 'ORD-2', 'SHIPPED', 'u1', 't1');
+      const [customerRow, traderRow] = prisma.notification.create.mock.calls.map((c: any) => c[0].data);
+      expect(renderI18n(customerRow.metadata.i18n, 'ar')).toEqual({ title: customerRow.title, body: customerRow.message });
+      expect(renderI18n(traderRow.metadata.i18n, 'ar')).toEqual({ title: traderRow.title, body: traderRow.message });
+      expect(renderI18n(customerRow.metadata.i18n, 'en')).toEqual({
+        title: 'Your order was updated',
+        body: 'Order ORD-2 is now: Shipped',
+      });
+    });
+
+    it('sub-order assigned / rescheduled (trader) match the stored Arabic', async () => {
+      prisma.subOrder.findUnique.mockResolvedValue({ id: 'so1', orderId: 'o1', order: { orderNumber: 'ORD-3' } });
+      prisma.notification.create.mockResolvedValue({});
+      await service.notifySubOrderAssigned('so1', 't1');
+      await service.notifySubOrderRescheduled('so1', 't1', 'ORD-3');
+      for (const call of prisma.notification.create.mock.calls) {
+        const d = call[0].data;
+        expect(renderI18n(d.metadata.i18n, 'ar')).toEqual({ title: d.title, body: d.message });
+      }
     });
   });
 

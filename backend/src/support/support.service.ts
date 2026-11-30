@@ -9,6 +9,7 @@ import { SupportStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { NotificationsService } from "../notifications/notifications.service";
+import { labelParam, notificationI18n } from "../notifications/notification-i18n";
 
 const SUPPORT_STATUS_LABELS: Record<SupportStatus, string> = {
   OPEN: "مفتوحة",
@@ -103,7 +104,14 @@ export class SupportService {
       await this.notifyTicketOwner(existing, {
         title: "تم تحديث حالة تذكرة الدعم",
         message: `تذكرة "${existing.title}" أصبحت: ${SUPPORT_STATUS_LABELS[updated.status]}`,
-        metadata: { ticketId: id, status: updated.status },
+        metadata: {
+          ticketId: id,
+          status: updated.status,
+          ...notificationI18n("support.status.title", "support.status.body", {
+            subject: existing.title,
+            status: labelParam("supportStatus", updated.status),
+          }),
+        },
       });
     }
 
@@ -168,7 +176,11 @@ export class SupportService {
       await this.notifyTicketOwner(ticket, {
         title: "رد جديد من فريق الدعم",
         message: `رد على تذكرة "${ticket.title}": ${preview}`,
-        metadata: { ticketId, messageId: message.id },
+        metadata: {
+          ticketId,
+          messageId: message.id,
+          ...notificationI18n("support.reply.title", "support.reply.body", { subject: ticket.title, preview }),
+        },
       });
     } else {
       try {

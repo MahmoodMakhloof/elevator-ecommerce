@@ -30,6 +30,7 @@ import {
   getPlatformBankDetails,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
+import { money, notificationI18n } from "../notifications/notification-i18n";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { SupplierAssignService } from "../services/supplier-assign.service";
@@ -853,7 +854,21 @@ export class OrdersService {
       message: isFullPrepayment
         ? `طلبك رقم ${orderNumber} بانتظار تأكيد استلام تحويلك البنكي بقيمة ${deposit.depositAmount} ج. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإيصال.`
         : `طلبك رقم ${orderNumber} محجوز لحد ما يوصل عربون ${percent}% (${deposit.depositAmount} ج) بالتحويل البنكي. هنأكد الطلب ونبدأ التنفيذ فور مراجعة الإيصال، والباقي (${deposit.balance} ج) بيتدفع كاش عند الاستلام.`,
-      metadata: { orderId, depositAmount: deposit.depositAmount },
+      metadata: {
+        orderId,
+        depositAmount: deposit.depositAmount,
+        ...(isFullPrepayment
+          ? notificationI18n("order.depositFull.title", "order.depositFull.body", {
+              orderNumber,
+              amount: money(deposit.depositAmount, "EGP"),
+            })
+          : notificationI18n("order.deposit.title", "order.deposit.body", {
+              orderNumber,
+              percent,
+              amount: money(deposit.depositAmount, "EGP"),
+              balance: money(deposit.balance, "EGP"),
+            })),
+      },
     });
 
     const admins = await this.prisma.user.findMany({
@@ -939,7 +954,10 @@ export class OrdersService {
         type: NotificationType.SYSTEM_ALERT,
         title: "تم استلام إيصال التحويل",
         message: `استلمنا إيصال تحويل طلبك رقم ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
-        metadata: { orderId },
+        metadata: {
+          orderId,
+          ...notificationI18n("order.receiptReceived.title", "order.receiptReceived.body", { orderNumber: order.orderNumber }),
+        },
       });
       await this.notificationsService.create({
         type: NotificationType.SYSTEM_ALERT,
@@ -1035,7 +1053,13 @@ export class OrdersService {
           type: NotificationType.SYSTEM_ALERT,
           title: "لم يتم تأكيد إيصال التحويل",
           message: `لم نتمكن من تأكيد إيصال تحويل طلبك رقم ${order.orderNumber}. السبب: ${reason.trim()}. برجاء إعادة رفع الإيصال.`,
-          metadata: { orderId },
+          metadata: {
+            orderId,
+            ...notificationI18n("order.receiptRejected.title", "order.receiptRejected.body", {
+              orderNumber: order.orderNumber,
+              reason: reason.trim(),
+            }),
+          },
         });
       } catch (err) {
         this.logger.error(`Receipt-rejected notification failed for order ${orderId}:`, err);
@@ -1126,7 +1150,16 @@ export class OrdersService {
             : action === "WAIVE"
               ? `تم تأكيد طلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`
               : `تم استلام المبلغ لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
-          metadata: { orderId },
+          metadata: {
+            orderId,
+            ...notificationI18n(
+              "order.confirmed.title",
+              preparing
+                ? action === "WAIVE" ? "order.confirmed.waivedPreparing" : "order.confirmed.paidPreparing"
+                : action === "WAIVE" ? "order.confirmed.waivedSourcing" : "order.confirmed.paidSourcing",
+              { orderNumber: order.orderNumber },
+            ),
+          },
         });
       }
       await this.activityLogsService.logOrderStatusChanged(
@@ -1197,7 +1230,14 @@ export class OrdersService {
           fulfillment.status === "ASSIGNED"
             ? `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
             : `تم استلام الدفع لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
-        metadata: { orderId },
+        metadata: {
+          orderId,
+          ...notificationI18n(
+            "order.paid.title",
+            fulfillment.status === "ASSIGNED" ? "order.paid.preparing" : "order.paid.sourcing",
+            { orderNumber: order.orderNumber },
+          ),
+        },
       });
       await this.activityLogsService.logOrderStatusChanged(
         orderId,
@@ -2197,7 +2237,15 @@ export class OrdersService {
               cancelledBy === "customer"
                 ? `العميل لغى الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`
                 : `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
-            metadata: { orderId: id, subOrderId: cancelled.id },
+            metadata: {
+              orderId: id,
+              subOrderId: cancelled.id,
+              ...notificationI18n(
+                "order.cancelled.traderTitle",
+                cancelledBy === "customer" ? "order.cancelled.byCustomer" : "order.cancelled.byAdmin",
+                { orderNumber: order.orderNumber },
+              ),
+            },
           });
         }
       } catch (err) {

@@ -5,7 +5,7 @@
  * Pure: no I/O, safe to unit test. The screen values are the contract with the
  * mobile apps' `notificationRoutes.ts` resolvers:
  *
- *   customer app  — store-order, store-return, wallet, project, quote-request,
+ *   customer app  — store-order, store-return, wallet, project, project-quote, quote-request,
  *                   service-request, cabin-order, maintenance, verification,
  *                   request, support-ticket
  *   business app  — trader-order, trader-return, trader-project-order,
@@ -92,6 +92,13 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   if (maintenanceId) return { screen: 'maintenance', id: maintenanceId };
 
   const projectId = str(m.projectId);
+  // A published Montra quote opens the project's offers screen
+  // (/project/[id]/offers, keyed by project id). Without a project id the
+  // quote alone cannot be opened, so it falls through.
+  const quoteId = str(m.quoteId);
+  if (projectId && quoteId) {
+    return { screen: 'project-quote', id: projectId, extra: { projectId, quoteId } };
+  }
   if (projectId) return { screen: 'project', id: projectId };
 
   const partRequestId = str(m.partRequestId);
