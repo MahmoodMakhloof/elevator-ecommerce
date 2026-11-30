@@ -23,6 +23,7 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
 import { TendersService } from './tenders.service';
@@ -235,6 +236,8 @@ export class TenderFilesController {
   }
 
   @Get('dl/:filename')
+  // The signature is the credential: apps and browsers open this without a bearer header (global JwtAuthGuard).
+  @Public()
   @ApiOperation({ summary: 'Download through a signed link' })
   async download(
     @Param('filename') filename: string,

@@ -43,6 +43,12 @@ const CREATE_PER_DAY = 10;
 
 const FILE_SELECT = { id: true, filename: true, originalName: true, sizeBytes: true, mimeType: true } as const;
 
+/** The teaser as a bidder sees it: the customer's typed title is masked like the rest of the tender text. */
+function bidderTeaser(t: unknown) {
+  const teaser = tenderTeaser(t as any);
+  return { ...teaser, title: maskText(teaser.title) ?? '' };
+}
+
 /**
  * مناقصات — docs/TENDERS.md. Customers create tenders (fee → published),
  * verified companies (and, for SUPPLY, approved traders) pay an entry fee to
@@ -827,7 +833,7 @@ export class TendersService {
     ]);
     const regions = await this.regionNames(rows.map((r) => r.regionId));
     return {
-      items: rows.map((t) => ({ ...tenderTeaser(t as any), region: t.regionId ? regions.get(t.regionId) ?? null : null, myStatus: t.participants[0]?.status ?? null })),
+      items: rows.map((t) => ({ ...bidderTeaser(t), region: t.regionId ? regions.get(t.regionId) ?? null : null, myStatus: t.participants[0]?.status ?? null })),
       total,
       page,
       pageSize,
@@ -848,7 +854,7 @@ export class TendersService {
     const regions = await this.regionNames(rows.map((r) => r.tender.regionId));
     return {
       items: rows.map((p) => ({
-        ...tenderTeaser(p.tender as any),
+        ...bidderTeaser(p.tender),
         region: p.tender.regionId ? regions.get(p.tender.regionId) ?? null : null,
         myStatus: p.status,
         myBid: p.bid ? { status: p.bid.status, updatedAt: p.bid.updatedAt } : null,
@@ -875,7 +881,7 @@ export class TendersService {
       include: { bid: { include: { files: { select: FILE_SELECT } } } },
     });
     const region = t.regionId ? await this.prisma.region.findUnique({ where: { id: t.regionId }, select: { id: true, nameAr: true, nameEn: true } }) : null;
-    const teaser = { ...tenderTeaser(t as any), region };
+    const teaser = { ...bidderTeaser(t), region };
     const status = t.status as TenderStatus;
 
     if (!participant || participant.status === 'PENDING_PAYMENT') {
@@ -906,7 +912,7 @@ export class TendersService {
         ...teaser,
         description: maskText(t.description),
         siteVisitNote: maskText(t.siteVisitNote),
-        items: items.map((it) => ({ id: it.id, name: it.name, specs: maskText(it.specs), quantity: num(it.quantity), unit: it.unit })),
+        items: items.map((it) => ({ id: it.id, name: maskText(it.name) ?? '', specs: maskText(it.specs), quantity: num(it.quantity), unit: it.unit })),
         files: files.map(TenderFilesService.view),
         closedAt: t.closedAt,
         awardedAt: t.awardedAt,

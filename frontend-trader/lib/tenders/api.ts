@@ -18,6 +18,9 @@ const http = axios.create({
 });
 
 const enc = encodeURIComponent;
+
+/** The bid DTO whitelists url/name/size/mime only (forbidNonWhitelisted): an uploaded file's `id` would be a 400. */
+const fileBody = (f: TenderFile) => ({ url: f.url, name: f.name, size: f.size, mime: f.mime });
 type Paged<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 export interface ServiceCategory {
@@ -35,7 +38,7 @@ export const tendersApi = {
   participations: async (): Promise<{ items: ParticipationRow[] }> => (await http.get("/bidder/tenders/mine")).data,
   get: async (id: string): Promise<BidderTender> => (await http.get(`/bidder/tenders/${enc(id)}`)).data,
   join: async (id: string, method: PayMethod): Promise<PayResult & { detail: BidderTender }> => (await http.post(`/bidder/tenders/${enc(id)}/join`, { method })).data,
-  bid: async (id: string, input: BidInput): Promise<BidderTender> => (await http.put(`/bidder/tenders/${enc(id)}/bid`, input)).data,
+  bid: async (id: string, input: BidInput): Promise<BidderTender> => (await http.put(`/bidder/tenders/${enc(id)}/bid`, { ...input, ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}) })).data,
   withdraw: async (id: string): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/bid/withdraw`)).data,
   submitReceipt: async (paymentId: string, proofImageUrl: string): Promise<TenderPayment> =>
     (await http.post(`/tenders/payments/${enc(paymentId)}/receipt`, { proofImageUrl })).data,

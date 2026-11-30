@@ -298,7 +298,8 @@ export interface Plan {
   history: Subscription[];
 }
 /** A review of my profile (GET /provider/reviews): hidden/excluded ones too. */
-export interface MyReview {
+/** A review on my own provider profile (GET /provider/reviews). Not MyReview: same-name interfaces would merge. */
+export interface ProviderOwnReview {
   id: string;
   rating: number;
   comment: string | null;
@@ -330,7 +331,7 @@ export const servicesApi = {
   me: () => data<MyProvider>(http.get("/provider/me")),
   saveProfile: (body: ProfileInput) => data<MyProvider>(http.put("/provider/profile", body)),
   stats: () => data<ProviderStats>(http.get("/provider/stats")),
-  myReviews: (page = 1) => data<Paged<MyReview>>(http.get("/provider/reviews", { params: { page, limit: 20 } })),
+  myReviews: (page = 1) => data<Paged<ProviderOwnReview>>(http.get("/provider/reviews", { params: { page, limit: 20 } })),
   inbox: (tab: InboxTab, page = 1) => data<Paged<InboxItem>>(http.get("/provider/jobs", { params: { tab, page, limit: 20 } })),
   job: (id: string) => data<ProviderJob>(http.get(`/provider/jobs/${id}`)),
   submitOffer: (id: string, body: OfferInput) => data<MyOffer>(http.put(`/provider/jobs/${id}/offer`, body)),

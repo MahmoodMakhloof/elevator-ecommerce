@@ -61,7 +61,11 @@ export class NotificationsService {
         return viewer.id ? { userId: viewer.id } : DENY;
       case 'TRADER':
       case 'CABIN_MANUFACTURER':
-        return viewer.traderProfile?.id ? { traderId: viewer.traderProfile.id } : DENY;
+        // Trader-addressed rows plus rows addressed to the trader's own user
+        // account (e.g. tender notices are sent by userId).
+        return viewer.traderProfile?.id
+          ? { OR: [{ traderId: viewer.traderProfile.id }, { traderId: null, userId: viewer.id }] }
+          : DENY;
       default:
         return DENY;
     }

@@ -41,7 +41,7 @@ export class UsedWantedService {
       description: mine ? w.description : maskText(w.description, placeholder),
       categoryId: w.categoryId,
       category: (w as WantedRow & { category?: unknown }).category ?? null,
-      brand: w.brand,
+      brand: mine ? w.brand : maskText(w.brand, placeholder),
       maxBudget: toNum(w.maxBudget),
       currency: w.currency,
       countryCode: w.countryCode,
@@ -141,8 +141,10 @@ export class UsedWantedService {
     );
     const claimed = await this.prisma.usedWantedAd.updateMany({ where: { id, notifiedAt: null }, data: { notifiedAt: now, notifiedCount: ids.length } });
     if (claimed.count !== 1) return 0;
+    // Sellers see the buyer's title masked, as in the ad itself (contacts only through «تواصل»).
+    const title = maskText(w.title) ?? w.title;
     for (const userId of ids) {
-      await notifyUsed(this.prisma, userId, 'wantedMatch', { title: w.title, reference: w.reference }, { wantedId: w.id });
+      await notifyUsed(this.prisma, userId, 'wantedMatch', { title, reference: w.reference }, { wantedId: w.id });
     }
     return ids.length;
   }

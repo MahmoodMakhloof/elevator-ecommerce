@@ -30,6 +30,19 @@ export function notificationTarget(link: string | null | undefined, mode: Busine
   if (path === '/dashboard/support') return '/account/support' as Href;
   if (path === '/dashboard/cabin-catalog' && mode === 'factory') return '/(factory)/catalog' as Href;
 
+  // Used market (storefront paths, any mode): same screens in every mode.
+  if (mode && mode !== 'unsupported') {
+    if (path === '/used/contacts') return '/used/contacts' as Href;
+    if ((m = match(`/used/wanted/${UUIDISH}`))) return { pathname: '/used/wanted/[id]', params: { id: m[1] } } as Href;
+    if ((m = match(`/used/${UUIDISH}`))) return { pathname: '/used/[id]', params: { id: m[1] } } as Href;
+  }
+  // Tenders (bidder notices link to the web bidder page): providers and traders bid here.
+  if (mode === 'provider' || mode === 'trader') {
+    if ((m = match(`/provider/tenders/${UUIDISH}`)) || (m = match(`/dashboard/tenders/${UUIDISH}`))) {
+      return { pathname: '/tenders/[id]', params: { id: m[1] } } as Href;
+    }
+  }
+
   // «خدمات» mode (PROVIDERS): links are the web dashboard paths (/provider/…).
   if (mode === 'provider') {
     if ((m = match(`/provider/jobs/${UUIDISH}`))) return { pathname: '/provider/job/[id]', params: { id: m[1] } } as Href;

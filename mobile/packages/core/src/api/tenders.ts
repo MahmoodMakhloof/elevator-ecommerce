@@ -269,9 +269,29 @@ interface PagedRows<T> {
 const enc = encodeURIComponent;
 
 // customer
-export const create = (input: CreateTenderInput) => http.post<OwnerTender>('/tenders', input);
+/**
+ * The DTOs whitelist only these fields (forbidNonWhitelisted): an uploaded
+ * file's `id`, or an item row's server fields, would make the request a 400.
+ */
+const fileBody = (f: TenderFile) => ({ url: f.url, name: f.name, size: f.size, mime: f.mime });
+const itemBody = (i: TenderItemInput) => ({
+  ...(i.itemId ? { itemId: i.itemId } : {}),
+  name: i.name,
+  ...(i.specs ? { specs: i.specs } : {}),
+  quantity: i.quantity,
+  ...(i.unit ? { unit: i.unit } : {}),
+});
+function tenderBody<T extends { attachments?: TenderFile[]; items?: TenderItemInput[] }>(input: T): T {
+  return {
+    ...input,
+    ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}),
+    ...(input.items ? { items: input.items.map(itemBody) } : {}),
+  };
+}
+
+export const create = (input: CreateTenderInput) => http.post<OwnerTender>('/tenders', tenderBody(input));
 /** Edit a DRAFT / unpaid tender (country only while DRAFT). */
-export const update = (id: string, input: Partial<Omit<CreateTenderInput, 'sourceProjectId'>>) => http.patch<OwnerTender>(`/tenders/${enc(id)}`, input);
+export const update = (id: string, input: Partial<Omit<CreateTenderInput, 'sourceProjectId'>>) => http.patch<OwnerTender>(`/tenders/${enc(id)}`, tenderBody(input));
 export const mine = (page = 1) => http.get<PagedRows<MyTenderRow>>('/tenders/mine', { page });
 export const fees = (countryCode: string) => http.get<TenderFees>('/tenders/fees', { countryCode });
 export const get = (id: string) => http.get<OwnerTender>(`/tenders/${enc(id)}`);
@@ -290,7 +310,7 @@ export const browse = (q: { countryCode?: string; service?: TenderService; page?
 export const participations = () => http.get<{ items: ParticipationRow[] }>('/bidder/tenders/mine');
 export const bidderGet = (id: string) => http.get<BidderTender>(`/bidder/tenders/${enc(id)}`);
 export const join = (id: string, method: TenderPayMethod) => http.post<TenderPayResult & { detail: BidderTender }>(`/bidder/tenders/${enc(id)}/join`, { method });
-export const bid = (id: string, input: BidInput) => http.put<BidderTender>(`/bidder/tenders/${enc(id)}/bid`, input);
+export const bid = (id: string, input: BidInput) => http.put<BidderTender>(`/bidder/tenders/${enc(id)}/bid`, { ...input, ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}) });
 export const withdraw = (id: string) => http.post<BidderTender>(`/bidder/tenders/${enc(id)}/bid/withdraw`);
 
 // files

@@ -21,9 +21,10 @@ export function notificationHref(n: WebNotification): string | null {
   if (providerJobId) return `/provider/jobs/${enc(providerJobId)}`;
   if (str(m.providerSubscriptionId)) return "/provider/subscription";
   const serviceJobId = str(m.serviceJobId);
-  if (serviceJobId) return `/technicians/jobs/${enc(serviceJobId)}`;
+  const rateOfferId = m.kind === "SERVICE_RATE" ? str(m.offerId) : undefined;
+  if (serviceJobId) return `/technicians/jobs/${enc(serviceJobId)}${rateOfferId ? `?rate=${enc(rateOfferId)}` : ""}`;
   const serviceProviderId = str(m.serviceProviderId);
-  if (serviceProviderId) return `/technicians/${enc(serviceProviderId)}`;
+  if (serviceProviderId) return `/technicians/${enc(serviceProviderId)}${m.kind === "SERVICE_RATE" ? "?rate=1" : ""}`;
   if (str(m.usedRevealId)) return "/used/contacts";
   const usedWantedId = str(m.usedWantedId);
   if (usedWantedId) return `/used/wanted/${enc(usedWantedId)}`;
@@ -47,7 +48,7 @@ export function notificationHref(n: WebNotification): string | null {
   if (partRequestId) return `/market/requests/${enc(partRequestId)}`;
   const orderId = str(m.orderId);
   if (orderId) return `/orders/${enc(orderId)}`;
-  if (type.startsWith("WALLET") || str(m.walletEntryId)) return "/wallet";
+  if (type.startsWith("WALLET") || str(m.walletEntryId) || str(m.transactionId)) return "/wallet";
   // A producer-set storefront path (never an absolute URL: no open redirect).
   const link = str(n.link);
   if (link && link.startsWith("/") && !link.startsWith("//")) return link;

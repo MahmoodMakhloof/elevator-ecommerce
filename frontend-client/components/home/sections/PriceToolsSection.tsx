@@ -23,14 +23,14 @@ export function PriceToolsSection() {
     {
       art: CalculatorArt,
       title: L("حاسبة الأسعار", "Price calculator"),
-      lead: L("تقدير فوري في دقيقة", "An instant estimate in a minute"),
+      lead: L("تقدير فوري خلال دقيقة", "An instant estimate in a minute"),
       points: [
-        L("اختار نوع الأسانسير وعدد الأدوار", "Pick the elevator type and floors"),
-        L("اختار التشطيب", "Choose the finish"),
-        L("تشوف سعر تقريبي على طول", "See a ballpark price right away"),
+        L("اختر نوع المصعد وعدد الطوابق", "Pick the elevator type and floors"),
+        L("اختر التشطيب", "Choose the finish"),
+        L("اطّلع على سعر تقريبي فورًا", "See a ballpark price right away"),
       ],
       href: "/elevator-price-calculator",
-      cta: L("احسب دلوقتي", "Calculate now"),
+      cta: L("احسب الآن", "Calculate now"),
       variant: "electric" as const,
     },
     {
@@ -59,7 +59,7 @@ export function PriceToolsSection() {
           align="center"
           eyebrow={L("الأسعار", "Prices")}
           eyebrowVariant="electric"
-          title={L("اعرف سعر أسانسيرك", "Know your elevator price")}
+          title={L("اعرف سعر مصعدك", "Know your elevator price")}
           description={L(
             "تقدير فوري الآن، أو قائمة مواد كاملة لمشروعك تصدّرها أو تطرحها مناقصة.",
             "An instant estimate now, or a full bill of materials to export or put out to tender.",

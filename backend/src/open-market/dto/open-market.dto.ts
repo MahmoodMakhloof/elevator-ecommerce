@@ -375,7 +375,10 @@ export class SubmitOfferDto {
   @Max(100_000_000_000)
   total?: number;
 
-  /** Optional file from POST /market/files (e.g. the customer's sheet with prices). Only the request owner sees it. */
+  /**
+   * Optional file from POST /market/files (e.g. the customer's sheet with prices). Only the request owner sees it.
+   * On an edit: omitted keeps the current file, `[]` removes it, `[url]` replaces it.
+   */
   @ApiPropertyOptional({ type: [String], maxItems: MAX_OFFER_FILES })
   @IsOptional()
   @IsArray()

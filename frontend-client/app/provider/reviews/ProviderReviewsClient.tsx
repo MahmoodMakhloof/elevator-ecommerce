@@ -11,14 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiError, useMarket } from "@/components/market/shared";
-import { servicesApi, type MyReview } from "../../technicians/_lib/api";
+import { servicesApi, type ProviderOwnReview } from "../../technicians/_lib/api";
 import { Stars } from "../../technicians/_ui/bits";
 import { ProviderGate, useMyProvider } from "../_guard";
 
 export function ProviderReviewsClient() {
   const { L, ago } = useMarket();
   const { me, error } = useMyProvider("/provider/reviews");
-  const [items, setItems] = useState<MyReview[] | null>(null);
+  const [items, setItems] = useState<ProviderOwnReview[] | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [listError, setListError] = useState<string | null>(null);

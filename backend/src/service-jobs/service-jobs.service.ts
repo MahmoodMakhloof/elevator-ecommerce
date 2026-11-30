@@ -359,6 +359,7 @@ export class ServiceJobsService {
         return {
           ...j,
           title: maskText(title, placeholder),
+          brand: maskText(j.brand, placeholder),
           status: j.status === 'OPEN' && j.expiresAt <= now ? 'EXPIRED' : j.status,
           requester: requesterView(user),
           seen: !!seenAt,
@@ -413,6 +414,9 @@ export class ServiceJobsService {
       ...j,
       title: maskText(j.title, placeholder),
       description: maskText(j.description, placeholder),
+      // Free text typed by the customer: masked like the title (contacts only after the reveal).
+      brand: maskText(j.brand, placeholder),
+      preferredTime: maskText(j.preferredTime, placeholder),
       status: j.status === 'OPEN' && j.expiresAt <= now ? 'EXPIRED' : j.status,
       requester: requesterView(user),
       myOffer: mine ? { ...mine, contacted: mine._count.reveals > 0 } : null,

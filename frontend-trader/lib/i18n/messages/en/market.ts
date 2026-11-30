@@ -109,5 +109,6 @@ export const market: typeof Ar = {
   offerFileHint: "E.g. the customer's sheet with your prices. Only the customer sees it; numbers inside a file cannot be hidden.",
   attachFile: "Attach a file (Excel, PDF, Word or image)",
   fileFailed: "Could not open the file",
+  fileTooLarge: "The file is larger than 10 MB",
   uploadFailed: "Could not upload the file",
 };

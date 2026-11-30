@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { isContactProbe } from '../common/search-guard';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MarketFilesService } from '../open-market/market-files.service';
@@ -310,7 +311,7 @@ export class UsedMarketService {
     if (q.brand) and.push({ brand: { contains: q.brand } });
     if (q.minPrice != null) and.push({ price: { gte: q.minPrice } });
     if (q.maxPrice != null) and.push({ price: { lte: q.maxPrice } });
-    for (const word of (q.q ?? '').split(/\s+/).filter((w) => w.length >= 2).slice(0, 5)) {
+    for (const word of (q.q ?? '').split(/\s+/).filter((w) => w.length >= 2 && !isContactProbe(w)).slice(0, 5)) {
       and.push({ OR: [{ title: { contains: word } }, { brand: { contains: word } }, { model: { contains: word } }, { description: { contains: word } }] });
     }
     const where: Prisma.UsedListingWhereInput = { AND: and };

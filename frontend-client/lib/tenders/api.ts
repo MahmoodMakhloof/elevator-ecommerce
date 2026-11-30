@@ -12,6 +12,7 @@ import type {
   PayMethod,
   PayResult,
   TenderFile,
+  TenderItemInput,
   TenderPayment,
 } from "./types";
 
@@ -41,15 +42,35 @@ http.interceptors.response.use(
 );
 
 const enc = encodeURIComponent;
+
+/**
+ * The DTOs whitelist only these fields (forbidNonWhitelisted): an uploaded
+ * file's `id`, or extra item fields, would make the request a 400.
+ */
+const fileBody = (f: TenderFile) => ({ url: f.url, name: f.name, size: f.size, mime: f.mime });
+const itemBody = (i: TenderItemInput) => ({
+  ...(i.itemId ? { itemId: i.itemId } : {}),
+  name: i.name,
+  ...(i.specs ? { specs: i.specs } : {}),
+  quantity: i.quantity,
+  ...(i.unit ? { unit: i.unit } : {}),
+});
+function tenderBody<T extends { attachments?: TenderFile[]; items?: TenderItemInput[] }>(input: T): T {
+  return {
+    ...input,
+    ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}),
+    ...(input.items ? { items: input.items.map(itemBody) } : {}),
+  };
+}
 type Paged<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 export const tendersApi = {
   // customer
-  create: async (input: CreateTenderInput): Promise<OwnerTender> => (await http.post("/tenders", input)).data,
+  create: async (input: CreateTenderInput): Promise<OwnerTender> => (await http.post("/tenders", tenderBody(input))).data,
   mine: async (page = 1): Promise<Paged<MyTenderRow>> => (await http.get("/tenders/mine", { params: { page } })).data,
   fees: async (countryCode: string): Promise<Fees> => (await http.get("/tenders/fees", { params: { countryCode } })).data,
   get: async (id: string): Promise<OwnerTender> => (await http.get(`/tenders/${enc(id)}`)).data,
-  update: async (id: string, input: Partial<CreateTenderInput>): Promise<OwnerTender> => (await http.patch(`/tenders/${enc(id)}`, input)).data,
+  update: async (id: string, input: Partial<CreateTenderInput>): Promise<OwnerTender> => (await http.patch(`/tenders/${enc(id)}`, tenderBody(input))).data,
   pay: async (id: string, method: PayMethod): Promise<PayResult & { tender: OwnerTender }> => (await http.post(`/tenders/${enc(id)}/pay`, { method })).data,
   close: async (id: string): Promise<OwnerTender> => (await http.post(`/tenders/${enc(id)}/close`)).data,
   cancel: async (id: string, reason?: string): Promise<OwnerTender> => (await http.post(`/tenders/${enc(id)}/cancel`, { reason })).data,
@@ -66,7 +87,7 @@ export const tendersApi = {
   participations: async (): Promise<{ items: ParticipationRow[] }> => (await http.get("/bidder/tenders/mine")).data,
   bidderGet: async (id: string): Promise<BidderTender> => (await http.get(`/bidder/tenders/${enc(id)}`)).data,
   join: async (id: string, method: PayMethod): Promise<PayResult & { detail: BidderTender }> => (await http.post(`/bidder/tenders/${enc(id)}/join`, { method })).data,
-  bid: async (id: string, input: BidInput): Promise<BidderTender> => (await http.put(`/bidder/tenders/${enc(id)}/bid`, input)).data,
+  bid: async (id: string, input: BidInput): Promise<BidderTender> => (await http.put(`/bidder/tenders/${enc(id)}/bid`, { ...input, ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}) })).data,
   withdraw: async (id: string): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/bid/withdraw`)).data,
 
   // files

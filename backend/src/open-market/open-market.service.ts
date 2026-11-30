@@ -1054,7 +1054,11 @@ export class OpenMarketService {
       options = cleanOptions(dto.options ?? [], currencyDecimals);
       if (!options.length) fail('NO_PRICES');
     }
-    const attachment = (await this.files.resolveOwn((await this.traderUserId(traderId)) ?? '', dto.attachments, locale))[0] ?? null;
+    // PUT semantics for the file: `attachments` omitted → the offer keeps its file; `[]` → removed; `[url]` → replaced.
+    const attachment =
+      dto.attachments === undefined
+        ? undefined
+        : (await this.files.resolveOwn((await this.traderUserId(traderId)) ?? '', dto.attachments, locale))[0] ?? null;
 
     const existing = await this.prisma.partOffer.findUnique({
       where: { requestId_traderId: { requestId, traderId } },
@@ -1085,7 +1089,9 @@ export class OpenMarketService {
       // The offer total for line offers (sorting and price history), else the cheapest option.
       minPrice: minPrice(options),
       lineItems: lineItems ? (lineItems as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-      attachment: attachment ? (attachment as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+      ...(attachment === undefined
+        ? {}
+        : { attachment: attachment ? (attachment as unknown as Prisma.InputJsonValue) : Prisma.DbNull }),
       currency,
       isAgent: dto.isAgent ?? null,
       origin: dto.origin ?? null,

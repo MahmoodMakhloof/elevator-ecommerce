@@ -5,6 +5,7 @@ import { getSettingDefinition } from '../settings/settings-registry';
 import { emitNotificationCreated } from '../notifications/notification-events';
 import { notificationI18n } from '../notifications/notification-i18n';
 import { t } from '../i18n/i18n';
+import { maskText } from '../open-market/contact-mask';
 import type { MessageKey } from '../i18n/messages/ar';
 import { TENDER_SETTING_KEYS, TenderSettings, parseTenderSettings } from './tender-policy';
 import { getJwtSecret } from '../common/config/jwt.config';
@@ -45,21 +46,46 @@ export async function notifyTender(
   try {
     const title = `tenders.${key}.title` as MessageKey;
     const body = `tenders.${key}.body` as MessageKey;
-    const all = { title: tender.title, reference: tender.reference, ...params };
+    // Bidders never see contact details the customer typed in the title (docs/TENDERS.md "Sealed bids").
+    const all = { title: audience === 'bidder' ? maskText(tender.title) ?? '' : tender.title, reference: tender.reference, ...params };
+    const bidderKind = audience === 'bidder' ? await tenderBidderKind(prisma, tender.id, userId) : null;
     const row = await prisma.notification.create({
       data: {
         userId,
         type: 'SYSTEM_ALERT',
         title: t('ar', title, all),
         message: t('ar', body, all),
-        link: audience === 'owner' ? `/tenders/${tender.id}` : `/provider/tenders/${tender.id}`,
-        metadata: { tenderId: tender.id, tenderRole: audience, kind: `tender.${key}`, ...notificationI18n(title, body, all) } as any,
+        link: tenderNoticeLink(audience, bidderKind, tender.id),
+        metadata: {
+          tenderId: tender.id,
+          tenderRole: audience,
+          ...(bidderKind ? { bidderKind } : {}),
+          kind: `tender.${key}`,
+          ...notificationI18n(title, body, all),
+        } as any,
       },
     });
     emitNotificationCreated(row);
   } catch (err) {
     logger.warn(`Tender notice ${key} for ${userId} failed: ${(err as Error).message}`);
   }
+}
+
+/** Web path of a tender notice: owner → storefront, company → /provider/tenders, parts trader → trader portal. */
+export function tenderNoticeLink(audience: TenderAudience, bidderKind: 'COMPANY' | 'TRADER' | null, tenderId: string): string {
+  if (audience === 'owner') return `/tenders/${tenderId}`;
+  return bidderKind === 'TRADER' ? `/dashboard/tenders/${tenderId}` : `/provider/tenders/${tenderId}`;
+}
+
+/**
+ * How a bidder takes part: their participant row when they joined (or started to),
+ * otherwise (announcements) TRADER only for an approved trader with no provider profile.
+ */
+async function tenderBidderKind(prisma: PrismaService, tenderId: string, userId: string): Promise<'COMPANY' | 'TRADER'> {
+  const part = await prisma.tenderParticipant.findUnique({ where: { tenderId_userId: { tenderId, userId } }, select: { kind: true } });
+  if (part) return part.kind as 'COMPANY' | 'TRADER';
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { traderProfile: { select: { id: true } }, serviceProviderProfile: { select: { id: true } } } });
+  return u?.traderProfile && !u.serviceProviderProfile ? 'TRADER' : 'COMPANY';
 }
 
 // ── signed download links (web and app open files without a bearer header) ──

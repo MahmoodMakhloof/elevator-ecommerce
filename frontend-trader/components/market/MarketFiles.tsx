@@ -46,6 +46,12 @@ export function OfferFilePicker({ file, onChange }: { file: MarketFileRef | null
   const pick = async (list: FileList | null) => {
     const f = list?.[0];
     if (!f) return;
+    // Same limit as the server (open-market/market-files.ts): fail fast before uploading.
+    if (f.size > 10 * 1024 * 1024) {
+      toast.error(t.market.fileTooLarge);
+      if (input.current) input.current.value = "";
+      return;
+    }
     setBusy(true);
     try {
       onChange(await apiClient.uploadMarketFile(f));

@@ -110,5 +110,6 @@ export const market = {
   offerFileHint: "مثل ملف العميل بعد كتابة أسعارك. يراه العميل وحده، ولا يمكن إخفاء الأرقام داخل الملف.",
   attachFile: "إرفاق ملف (Excel أو PDF أو Word أو صورة)",
   fileFailed: "تعذّر فتح الملف",
+  fileTooLarge: "الملف أكبر من 10 ميجابايت",
   uploadFailed: "تعذّر رفع الملف",
 };

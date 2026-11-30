@@ -228,7 +228,8 @@ export function buildOffer(
     ok: true,
     input: {
       ...(priced ? { lines: priced.lines, ...(priced.total !== undefined ? { total: priced.total } : {}) } : { options }),
-      ...(state.attachments.length ? { attachments: state.attachments.map((f) => f.url) } : {}),
+      // Always sent: [] removes the offer file, omitted would keep it (backend PUT rule).
+      attachments: state.attachments.map((f) => f.url),
       isAgent: state.agent === 'unset' ? undefined : state.agent === 'yes',
       origin: state.origin.trim() || undefined,
       warrantyMonths: warranty,

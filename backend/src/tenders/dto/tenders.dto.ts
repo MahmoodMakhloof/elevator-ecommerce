@@ -25,6 +25,13 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 const upper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
 
 export class TenderAttachmentDto {
+  /** Echoed from the upload/prefill response; ignored (the URL identifies the file). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  id?: string;
+
   /** A URL returned by POST /tender-files (…/tender-files/<filename>). */
   @ApiProperty()
   @IsString()

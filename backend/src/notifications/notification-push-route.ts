@@ -158,6 +158,10 @@ function traderRoute(n: RoutableNotification): PushRoute | null {
   const used = usedRoute(m);
   if (used) return used;
 
+  // Tenders: a trader (or factory) only ever takes part as a bidder (tenders/tenders.util.ts).
+  const tenderId = str(m.tenderId) ?? idFromLink(n.link, ['/dashboard/tenders/']);
+  if (tenderId) return { screen: 'tender-bid', id: tenderId };
+
   const ticketId = str(m.ticketId) ?? idFromLink(n.link, ['/dashboard/support/']);
   if (ticketId) return { screen: 'support-ticket', id: ticketId };
 

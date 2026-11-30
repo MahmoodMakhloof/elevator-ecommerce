@@ -32,14 +32,14 @@ describe('NotificationsService', () => {
     it('scopes to traderId for traders', async () => {
       await service.findAll(trader);
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { traderId: 't1' } }),
+        expect.objectContaining({ where: { OR: [{ traderId: 't1' }, { traderId: null, userId: 'tu1' }] } }),
       );
     });
 
     it('scopes to traderId for cabin manufacturers', async () => {
       await service.findAll(factory);
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { traderId: 'f1' } }),
+        expect.objectContaining({ where: { OR: [{ traderId: 'f1' }, { traderId: null, userId: 'fu1' }] } }),
       );
     });
 
@@ -122,7 +122,7 @@ describe('NotificationsService', () => {
     it('trader update is scoped to their traderId', async () => {
       await service.markAsRead('n1', trader);
       expect(prisma.notification.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'n1', traderId: 't1' } }),
+        expect.objectContaining({ where: { id: 'n1', OR: [{ traderId: 't1' }, { traderId: null, userId: 'tu1' }] } }),
       );
     });
 
@@ -157,7 +157,7 @@ describe('NotificationsService', () => {
       prisma.notification.count.mockResolvedValue(3);
       await expect(service.getUnreadCount(trader)).resolves.toBe(3);
       expect(prisma.notification.count).toHaveBeenCalledWith({
-        where: { read: false, traderId: 't1' },
+        where: { read: false, OR: [{ traderId: 't1' }, { traderId: null, userId: 'tu1' }] },
       });
     });
   });

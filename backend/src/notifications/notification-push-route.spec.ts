@@ -99,3 +99,10 @@ describe('SELF_PUSHED_TYPES', () => {
     expect([...SELF_PUSHED_TYPES].sort()).toEqual(['PART_OFFER_RECEIVED', 'PART_REQUEST_NEW', 'PRO_VERIFICATION_REVIEWED']);
   });
 });
+
+describe('pushRouteFor — tenders for a trader bidder', () => {
+  it('routes a trader-addressed tender notice to the bidder screen', () => {
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { tenderId: 't1', tenderRole: 'bidder', bidderKind: 'TRADER' } }, 'trader')).toEqual({ screen: 'tender-bid', id: 't1' });
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', link: '/dashboard/tenders/t2' }, 'trader')).toEqual({ screen: 'tender-bid', id: 't2' });
+  });
+});

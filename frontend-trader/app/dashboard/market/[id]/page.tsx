@@ -146,7 +146,8 @@ function MarketRequestView() {
               ...(totalNum != null && totalNum < linesTotal ? { total: totalNum } : {}),
             }
           : { options: validRows.map((r) => ({ label: r.label.trim() || undefined, price: Number(r.price) })) }),
-        ...(file ? { attachments: [file.url] } : {}),
+        // Always sent: [] removes the offer file, omitted would keep it (backend PUT rule).
+        attachments: file ? [file.url] : [],
         isAgent: isAgent === "" ? undefined : isAgent === "yes",
         origin: origin.trim() || undefined,
         warrantyMonths: warranty !== "" ? Number(warranty) : undefined,

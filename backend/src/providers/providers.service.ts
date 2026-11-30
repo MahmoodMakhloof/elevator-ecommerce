@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isContactProbe } from '../common/search-guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeoService } from '../geo/geo.service';
 import { t } from '../i18n/i18n';
@@ -79,7 +80,10 @@ export class ProvidersService {
     if (q.brand) and.push({ brands: { some: { brand: { contains: q.brand } } } });
     if (q.kind) and.push({ kind: q.kind });
     if (q.minRating) and.push({ rating: { gte: q.minRating }, ratingCount: { gt: 0 } });
-    if (q.search) and.push({ OR: [{ displayName: { contains: q.search } }, { bio: { contains: q.search } }] });
+    if (q.search) {
+      const words = q.search.split(/\s+/).filter((w) => w.length >= 2 && !isContactProbe(w)).slice(0, 5);
+      for (const word of words) and.push({ OR: [{ displayName: { contains: word } }, { bio: { contains: word } }] });
+    }
     const where: Prisma.ServiceProviderProfileWhereInput = { AND: and };
     const [rows, total, settings] = await Promise.all([
       this.prisma.serviceProviderProfile.findMany({
