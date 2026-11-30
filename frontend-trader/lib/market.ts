@@ -27,6 +27,26 @@ export interface MyOffer {
   deliveryDays?: number | null;
   note?: string | null;
   validUntil?: string;
+  createdAt?: string;
+  priceUpdatedAt?: string | null;
+  previousMinPrice?: number | null;
+  /** The customer opened this offer's contact (inbox tabs). */
+  contacted?: boolean;
+}
+
+export type InboxTab = "new" | "offered" | "closed" | "history";
+
+export interface MarketStats {
+  requestsReceived: number;
+  requestsReceived30d: number;
+  offersSent: number;
+  offersSent30d: number;
+  declined: number;
+  contacted: number;
+  responseRate: number | null;
+  contactRate: number | null;
+  rating: number;
+  ratingCount: number;
 }
 
 export interface InboxItem extends Place {
@@ -40,6 +60,8 @@ export interface InboxItem extends Place {
   expiresAt: string;
   createdAt: string;
   seen: boolean;
+  status?: "OPEN" | "CLOSED" | "EXPIRED" | "CANCELLED";
+  declined?: boolean;
   requester: Requester;
   myOffer: MyOffer | null;
 }

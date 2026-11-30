@@ -39,10 +39,16 @@ export interface TraderProfile {
   [key: string]: unknown;
 }
 
+export type OtpChannel = 'whatsapp' | 'sms';
+
 export interface OtpRequestResult {
   sent: true;
   expiresInSeconds: number;
   resendInSeconds: number;
+  /** Where the code went (WhatsApp, or SMS when asked or as the server-side fallback). Older APIs omit it. */
+  channel?: OtpChannel;
+  /** The API can send by SMS: offer «أرسل برسالة SMS» after the cooldown. */
+  smsAvailable?: boolean;
 }
 
 export interface VerifyOtpInput {
@@ -68,8 +74,48 @@ export interface AuthSession {
   isNewUser: boolean;
 }
 
-export function requestOtp(phone: string, countryCode: string): Promise<OtpRequestResult> {
-  return http.post('/auth/otp/request', { phone, countryCode }, { auth: false });
+export function requestOtp(phone: string, countryCode: string, channel?: OtpChannel): Promise<OtpRequestResult> {
+  return http.post('/auth/otp/request', { phone, countryCode, ...(channel ? { channel } : {}) }, { auth: false });
+}
+
+/**
+ * Proves a phone with its code WITHOUT signing in (business app join form).
+ * Returns the E.164 number and a 30-minute proof token.
+ */
+export function proveOtp(input: { phone: string; countryCode: string; code: string }): Promise<{ phone: string; phoneProof: string; expiresAt: IsoDate }> {
+  return http.post('/auth/otp/proof', input, { auth: false });
+}
+
+// ── Self-service account deletion (App Store 5.1.1(v) / Google Play) ──────
+
+export interface AccountDeletionIssue {
+  code: string;
+  severity: 'BLOCK' | 'WARN';
+  count: number;
+  /** Already in the user's language. */
+  message: string;
+}
+
+export interface AccountDeletionPreview {
+  canDelete: boolean;
+  /** 'otp': a code to the sign-in phone; 'password': email-only accounts. */
+  confirmWith: 'otp' | 'password';
+  /** Masked sign-in phone. */
+  phone: string | null;
+  issues: AccountDeletionIssue[];
+}
+
+export function accountDeletionPreview(): Promise<AccountDeletionPreview> {
+  return http.get('/auth/me/deletion');
+}
+
+export function sendAccountDeletionCode(channel?: OtpChannel): Promise<OtpRequestResult> {
+  return http.post('/auth/me/deletion/code', channel ? { channel } : {});
+}
+
+/** Anonymizes the account server-side and revokes every session; sign out locally afterwards. */
+export function deleteAccount(input: { code?: string; password?: string }): Promise<{ deleted: true }> {
+  return http.post('/auth/me/delete', input);
 }
 
 /** `client: 'app'` makes the API return the token in the body instead of a cookie. */

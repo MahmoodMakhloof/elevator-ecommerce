@@ -7,6 +7,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { LOCALE_COOKIE, dirFor, isLocale, type Locale } from "@/lib/i18n/types";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-constants";
 import "./globals.css";
+import { MonitoringInit } from "@/lib/monitoring";
 
 // Same font pairing as frontend-client (Tajawal for Arabic, Inter for Latin).
 const inter = Inter({
@@ -49,6 +50,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}>
+        <MonitoringInit />
         <I18nProvider initialLocale={locale}>
           <AuthProvider>{children}</AuthProvider>
           <Toaster

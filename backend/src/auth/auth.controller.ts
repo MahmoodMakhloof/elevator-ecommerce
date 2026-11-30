@@ -4,6 +4,7 @@ import {
   Body,
   Get,
   Patch,
+  Delete,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -21,7 +22,17 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { LinkPhoneDto, RequestPhoneOtpDto, UpdateLocaleDto, VerifyPhoneOtpDto } from './dto/phone-otp.dto';
+import {
+  DeleteAccountDto,
+  DeletionCodeDto,
+  LinkPhoneDto,
+  PhoneProofDto,
+  RequestPhoneOtpDto,
+  UpdateLocaleDto,
+  VerifyPhoneOtpDto,
+} from './dto/phone-otp.dto';
+import { AccountDeletionService } from './account-deletion.service';
+import { issuePhoneProof } from './otp/phone-proof';
 import { localeFromHeader } from '../i18n/i18n';
 import { PhoneAuthService } from './phone-auth.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -68,17 +79,90 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly phoneAuth: PhoneAuthService,
+    private readonly accountDeletion: AccountDeletionService,
   ) {}
 
   @Public()
   @Post('otp/request')
   @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Send a sign-in code to a phone over WhatsApp' })
-  @ApiResponse({ status: 200, description: 'Code sent' })
+  @ApiOperation({ summary: 'Send a sign-in code to a phone over WhatsApp (or SMS: channel=sms / fallback)' })
+  @ApiResponse({ status: 200, description: 'Code sent; `channel` says where, `smsAvailable` whether SMS can be offered' })
   @ApiResponse({ status: 429, description: 'Too many codes for this number' })
   requestOtp(@Body() dto: RequestPhoneOtpDto, @Req() req: Request) {
-    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']));
+    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']), dto.channel);
+  }
+
+  @Public()
+  @Post('otp/proof')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Prove a phone with its code without signing in; returns a 30-minute phoneProof (join form)' })
+  @ApiResponse({ status: 401, description: 'Wrong or expired code' })
+  async phoneProof(@Body() dto: PhoneProofDto) {
+    await this.phoneAuth.confirmCode(dto.phone, dto.code);
+    return { phone: dto.phone, ...issuePhoneProof(dto.phone) };
+  }
+
+  // ── Self-service account deletion (App Store 5.1.1(v), Google Play) ──────
+
+  @Get('me/deletion')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'What deleting my account would do, and what blocks it' })
+  deletionPreview(@CurrentUser('id') userId: string, @Req() req: Request) {
+    return this.accountDeletion.preview(userId, localeFromHeader(req.headers['accept-language']));
+  }
+
+  @Post('me/deletion/code')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Send the deletion confirmation code to my sign-in phone' })
+  deletionCode(@CurrentUser('id') userId: string, @Body() dto: DeletionCodeDto, @Req() req: Request) {
+    return this.accountDeletion.sendCode(userId, dto.channel, localeFromHeader(req.headers['accept-language']));
+  }
+
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete (anonymize) my account; body: code (phone accounts) or password' })
+  @ApiResponse({ status: 409, description: 'Blocked: open orders, wallet balance… (`issues` explains)' })
+  deleteMe(
+    @CurrentUser('id') userId: string,
+    @Body() dto: DeleteAccountDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.deleteAccount(userId, dto, req, res);
+  }
+
+  /** Same as DELETE /auth/me, for clients that cannot send a body with DELETE. */
+  @Post('me/delete')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete (anonymize) my account (POST alias of DELETE /auth/me)' })
+  deleteMePost(
+    @CurrentUser('id') userId: string,
+    @Body() dto: DeleteAccountDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.deleteAccount(userId, dto, req, res);
+  }
+
+  private async deleteAccount(userId: string, dto: DeleteAccountDto, req: Request, res: Response) {
+    const result = await this.accountDeletion.deleteAccount(userId, dto, {
+      ip: req.ip,
+      userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
+    });
+    clearSessionCookie(req, res);
+    return result;
   }
 
   @Public()

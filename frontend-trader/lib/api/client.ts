@@ -516,6 +516,8 @@ class ApiClient {
     id: string,
     data: {
       supplierPrice?: number;
+      /** «سعر الفنيين» for verified pros; null clears it (must stay below supplierPrice). */
+      proPrice?: number | null;
       stock?: number;
       leadTimeDays?: number;
       status?: string;
@@ -896,8 +898,12 @@ class ApiClient {
 
   // ── Open market (part requests answered with offers) ──────────────────────
 
-  async getMarketInbox(tab: "new" | "offered", page = 1) {
+  async getMarketInbox(tab: "new" | "offered" | "closed" | "history", page = 1) {
     return (await this.client.get("/trader/market/requests", { params: { tab, page } })).data;
+  }
+
+  async getMarketStats(): Promise<import("@/lib/market").MarketStats> {
+    return (await this.client.get("/trader/market/stats")).data;
   }
 
   async getMarketRequest(id: string) {
@@ -921,6 +927,11 @@ class ApiClient {
 
   async withdrawMarketOffer(id: string) {
     return (await this.client.delete(`/trader/market/requests/${encodeURIComponent(id)}/offer`)).data;
+  }
+
+  /** Report a request sent to me, or its customer (POST /market/reports). */
+  async reportMarket(input: MarketReportInput): Promise<{ id: string; status: string }> {
+    return (await this.client.post("/market/reports", input)).data;
   }
 
   async declineMarketRequest(id: string) {
@@ -947,6 +958,31 @@ class ApiClient {
     return (await this.client.post("/auth/otp/request", { phone, countryCode })).data as { sent: true; resendInSeconds: number };
   }
 
+  // ── Account deletion (self-service; backend: auth.controller me/deletion) ──
+
+  async getAccountDeletionPreview() {
+    return (await this.client.get("/auth/me/deletion")).data as {
+      canDelete: boolean;
+      confirmWith: "otp" | "password";
+      phone: string | null;
+      issues: Array<{ code: string; severity: "BLOCK" | "WARN"; count: number; message: string }>;
+    };
+  }
+
+  async sendAccountDeletionCode(channel?: "whatsapp" | "sms") {
+    return (await this.client.post("/auth/me/deletion/code", channel ? { channel } : {})).data as {
+      sent: true;
+      resendInSeconds: number;
+      channel?: "whatsapp" | "sms";
+      smsAvailable?: boolean;
+    };
+  }
+
+  /** Phone accounts confirm with `code`, email-only accounts with `password`. Clears the session cookie. */
+  async deleteMyAccount(input: { code?: string; password?: string }) {
+    return (await this.client.post("/auth/me/delete", input)).data as { deleted: true };
+  }
+
   async linkLoginPhone(phone: string, countryCode: string, code: string) {
     return (await this.client.post("/auth/otp/link", { phone, countryCode, code })).data as { linked: true; phone: string };
   }
@@ -957,3 +993,13 @@ class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+/** POST /market/reports body (trader side: REQUEST or CUSTOMER, anchored on a request). */
+export interface MarketReportInput {
+  targetType: "OFFER" | "TRADER" | "REQUEST" | "CUSTOMER";
+  reason: "SPAM" | "MISLEADING" | "ABUSIVE" | "FRAUD" | "NO_RESPONSE" | "PROHIBITED" | "OTHER";
+  note?: string;
+  offerId?: string;
+  requestId?: string;
+  traderId?: string;
+}

@@ -11,11 +11,12 @@
  */
 
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, config, Divider, PhoneOtpForm, Screen, Text, useI18n, useSession } from '@montra/core';
+import { Button, Card, Divider, PhoneOtpForm, Screen, Text, useI18n, useSession } from '@montra/core';
 import { confirmAction } from '../../src/features/shared/confirm';
 import { EmailSignInForm, type PasswordSession } from '../../src/features/shared/EmailSignInForm';
+import { LegalLinks } from '../../src/features/account/LegalLinks';
 
 type Method = 'phone' | 'email';
 
@@ -67,14 +68,17 @@ export default function BusinessSignInScreen() {
       <Card style={styles.card}>
         <Text variant="bodyStrong">{t('shared.signIn.noAccountTitle')}</Text>
         <Text variant="caption">{t('shared.signIn.noAccountHint')}</Text>
+        {/* In-app join form (ACCOUNT): phone proven by OTP, then «تحت المراجعة». */}
         <Button
-          label={t('shared.signIn.register')}
-          accessibilityLabel={t('shared.signIn.registerA11y')}
-          icon="open-outline"
-          variant="ghost"
-          onPress={() => void Linking.openURL(`${config.webUrl}/join`).catch(() => undefined)}
+          label={t('shared.join.cta')}
+          accessibilityLabel={t('shared.join.cta')}
+          icon="storefront-outline"
+          variant="electric"
+          onPress={() => router.push('/(auth)/join')}
         />
       </Card>
+
+      <LegalLinks withDeletion />
     </Screen>
   );
 }

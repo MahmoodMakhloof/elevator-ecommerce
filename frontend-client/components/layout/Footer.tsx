@@ -65,6 +65,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: t.loyalty.navLink, href: "/rewards" },
     { label: t.footer.termsOfService, href: "/terms" },
     { label: t.footer.privacyPolicy, href: "/privacy" },
+    { label: locale === "ar" ? "حذف الحساب" : "Delete your account", href: "/account/delete" },
   ];
 
   // Only networks the admin filled in get an icon — a dead link to a page that

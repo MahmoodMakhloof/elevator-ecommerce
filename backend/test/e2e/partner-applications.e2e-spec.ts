@@ -58,7 +58,8 @@ describe('Partner applications (e2e)', () => {
         kind: 'SUPPLIER',
         status: 'NEW',
         companyName: 'النور لقطع غيار المصاعد',
-        phone: '01012345678',
+        phone: '+201012345678',
+        countryCode: 'EG',
         email: 'info@elnour.example.com',
       });
 
@@ -81,13 +82,26 @@ describe('Partner applications (e2e)', () => {
       expect(await prisma.traderProfile.count()).toBe(traders);
     });
 
-    it('normalises the phone: Arabic digits, spaces and a +20 prefix', async () => {
+    it('normalises the phone to E.164: Arabic digits, spaces and a +20 prefix', async () => {
       const res = await http()
         .post(`${P}/partner-applications`)
         .send(valid({ phone: '+20 ١٠٩ ٨٧٦ ٥٤٣٢', companyName: 'شركة الأرقام' }))
         .expect(201);
       const row = await prisma.partnerApplication.findUniqueOrThrow({ where: { reference: res.body.reference } });
-      expect(row.phone).toBe('01098765432');
+      expect(row.phone).toBe('+201098765432');
+    });
+
+    it('accepts any Arab country: a Saudi local number with countryCode SA, and the export countries', async () => {
+      const res = await http()
+        .post(`${P}/partner-applications`)
+        .send(valid({ phone: '0512345678', countryCode: 'sa', servedCountries: ['ae', 'SA'], companyName: 'مصاعد الرياض' }))
+        .expect(201);
+      const row = await prisma.partnerApplication.findUniqueOrThrow({ where: { reference: res.body.reference } });
+      expect(row).toMatchObject({ phone: '+966512345678', countryCode: 'SA', servedCountries: ['AE'] });
+    });
+
+    it('accepts an international number outside the Arab world', async () => {
+      await http().post(`${P}/partner-applications`).send(valid({ phone: '+14155550100', companyName: 'Lift Parts USA' })).expect(201);
     });
 
     it('a repeat submission of the same phone and kind returns the same reference', async () => {
@@ -98,7 +112,7 @@ describe('Partner applications (e2e)', () => {
         .send({ ...body, companyName: 'شركة المرة التانية' })
         .expect(201);
       expect(again.body.reference).toBe(first.body.reference);
-      expect(await prisma.partnerApplication.count({ where: { phone: '01255554444' } })).toBe(1);
+      expect(await prisma.partnerApplication.count({ where: { phone: '+201255554444' } })).toBe(1);
     });
 
     it('the same phone may apply as a factory too (a different kind is a different application)', async () => {
@@ -107,7 +121,7 @@ describe('Partner applications (e2e)', () => {
         .post(`${P}/partner-applications`)
         .send(valid({ phone: '01533332222', kind: 'CABIN_FACTORY' }))
         .expect(201);
-      expect(await prisma.partnerApplication.count({ where: { phone: '01533332222' } })).toBe(2);
+      expect(await prisma.partnerApplication.count({ where: { phone: '+201533332222' } })).toBe(2);
     });
 
     it('a filled honeypot is accepted silently and stored nowhere', async () => {
@@ -125,7 +139,8 @@ describe('Partner applications (e2e)', () => {
       ['no company name', { companyName: '' }],
       ['no contact name', { contactName: ' ' }],
       ['a landline', { phone: '0223456789' }],
-      ['a foreign number', { phone: '+14155550100' }],
+      ['a Saudi local number read as Egyptian', { phone: '0512345678' }],
+      ['an unknown country', { countryCode: 'XX' }],
       ['letters in the phone', { phone: 'call me' }],
       ['a bad email', { email: 'not-an-email' }],
       ['no governorate', { governorate: '' }],

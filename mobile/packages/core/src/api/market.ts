@@ -73,6 +73,8 @@ export interface PartRequestSummary extends PlaceInfo {
   offersCount: number;
   bestPrice: Money | null;
   expiresAt: IsoDate;
+  extendedAt?: IsoDate | null;
+  repostOfId?: string | null;
   createdAt: IsoDate;
 }
 
@@ -86,6 +88,8 @@ export interface OfferTrader {
   companyName: string;
   logo: string | null;
   rating: number;
+  /** Ratings counted in `rating` (show "(N)" next to the stars). */
+  ratingCount?: number;
   isVerified: boolean;
   countryCode: string;
   city: string | null;
@@ -106,7 +110,15 @@ export interface PartOffer {
   createdAt: IsoDate;
   /** The customer already revealed this trader's contact. */
   contacted: boolean;
-  myReview: { rating: number; comment: string | null } | null;
+  contactedAt?: IsoDate | null;
+  /** Rating opens at this time (a gap after the reveal). */
+  rateableAt?: IsoDate | null;
+  /** The prices changed after the offer was sent: when, and the lowest price before. */
+  priceUpdatedAt?: IsoDate | null;
+  previousMinPrice?: number | null;
+  /** Phones/links typed in the note are hidden until "contact". */
+  contactMasked?: boolean;
+  myReview: { rating: number; comment: string | null; excludedReason?: string | null } | null;
   trader: OfferTrader;
 }
 
@@ -127,6 +139,26 @@ export interface PartRequestDetail extends PlaceInfo {
   category: CategoryRef | null;
   /** Active first, cheapest first. */
   offers: PartOffer[];
+  editedAt?: IsoDate | null;
+  extendedAt?: IsoDate | null;
+  /** Open and no offer yet. */
+  canEdit?: boolean;
+  /** Once: open, or expired in the last 7 days. */
+  canExtend?: boolean;
+  /** Expired, closed or cancelled. */
+  canRepost?: boolean;
+}
+
+/** Details editable before the first offer (category/country: repost instead). */
+export interface UpdatePartRequestInput {
+  title?: string;
+  description?: string;
+  images?: string[];
+  voiceNoteUrl?: string;
+  brand?: string;
+  specs?: PartRequestSpecs;
+  quantity?: number;
+  city?: string;
 }
 
 export interface TraderContact {
@@ -144,6 +176,10 @@ export interface TraderContact {
   whatsapp: string | null;
   /** Ready-made wa.me link; open with Linking.openURL. */
   whatsappUrl: string | null;
+  /** The offer text unmasked, now that the customer chose to contact. */
+  note?: string | null;
+  options?: OfferOption[];
+  origin?: string | null;
 }
 
 export function createRequest(input: CreatePartRequestInput): Promise<PartRequestDetail & { tradersNotified: number }> {
@@ -156,6 +192,21 @@ export function listMyRequests(q: PageQuery = {}): Promise<Paged<PartRequestSumm
 
 export function getMyRequest(id: string): Promise<PartRequestDetail> {
   return http.get(`/market/requests/${id}`);
+}
+
+/** Edit details (only before the first offer). */
+export function updateRequest(id: string, input: UpdatePartRequestInput): Promise<PartRequestDetail> {
+  return http.patch(`/market/requests/${id}`, input);
+}
+
+/** One more period, once (open, or expired in the last 7 days). */
+export function extendRequest(id: string): Promise<{ id: string; status: 'OPEN'; expiresAt: IsoDate }> {
+  return http.post(`/market/requests/${id}/extend`);
+}
+
+/** Posts an ended request again as a new one. */
+export function repostRequest(id: string): Promise<PartRequestDetail & { tradersNotified: number }> {
+  return http.post(`/market/requests/${id}/repost`);
 }
 
 /** "I found what I need": stop accepting offers. */
@@ -172,7 +223,8 @@ export function revealContact(offerId: string): Promise<TraderContact> {
   return http.post(`/market/offers/${offerId}/contact`);
 }
 
-export function rateOffer(offerId: string, input: { rating: number; comment?: string }): Promise<{ rated: true }> {
+/** 403 RATING_TOO_SOON before `rateableAt`; `counted` is false for very new accounts. */
+export function rateOffer(offerId: string, input: { rating: number; comment?: string }): Promise<{ rated: true; counted?: boolean }> {
   return http.post(`/market/offers/${offerId}/review`, input);
 }
 
@@ -196,6 +248,11 @@ export interface MyOffer {
   deliveryDays?: number | null;
   note?: string | null;
   validUntil?: IsoDate;
+  createdAt?: IsoDate;
+  priceUpdatedAt?: IsoDate | null;
+  previousMinPrice?: number | null;
+  /** The customer opened this offer's contact (inbox). */
+  contacted?: boolean;
 }
 
 export interface InboxItem extends PlaceInfo {
@@ -209,6 +266,9 @@ export interface InboxItem extends PlaceInfo {
   expiresAt: IsoDate;
   createdAt: IsoDate;
   seen: boolean;
+  /** EXPIRED also when still OPEN past its expiry. */
+  status?: PartRequestStatus;
+  declined?: boolean;
   requester: Requester;
   myOffer: MyOffer | null;
 }
@@ -254,7 +314,27 @@ export interface ServedCountries {
   exportsTo: string[];
 }
 
-export type InboxTab = 'new' | 'offered';
+/** new/offered: open requests; closed: ended; history: every request I offered on. */
+export type InboxTab = 'new' | 'offered' | 'closed' | 'history';
+
+export interface TraderMarketStats {
+  requestsReceived: number;
+  requestsReceived30d: number;
+  offersSent: number;
+  offersSent30d: number;
+  declined: number;
+  contacted: number;
+  /** % of received requests answered with an offer. */
+  responseRate: number | null;
+  /** % of my offers whose contact was revealed. */
+  contactRate: number | null;
+  rating: number;
+  ratingCount: number;
+}
+
+export function traderStats(): Promise<TraderMarketStats> {
+  return http.get('/trader/market/stats');
+}
 
 export function traderInbox(q: PageQuery & { tab?: InboxTab } = {}): Promise<Paged<InboxItem>> {
   return http.get('/trader/market/requests', { tab: q.tab, page: q.page, limit: q.limit });

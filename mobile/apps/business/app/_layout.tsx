@@ -10,8 +10,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
+  AppErrorBoundary,
   configureApi,
   I18nProvider,
+  installMobileMonitoring,
   ToastHost,
   useNotificationRouting,
   usePushRegistration,
@@ -24,6 +26,8 @@ import { resolveNotification } from '../src/lib/notificationRoutes';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'business-app' });
+// Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
+installMobileMonitoring({ app: 'business' });
 
 export default function RootLayout() {
   useEffect(() => {
@@ -33,7 +37,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <I18nProvider catalogs={catalogs}>
-        <AppShell />
+        <AppErrorBoundary>
+          <AppShell />
+        </AppErrorBoundary>
       </I18nProvider>
     </SafeAreaProvider>
   );

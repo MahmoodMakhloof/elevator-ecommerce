@@ -1,6 +1,8 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
@@ -57,45 +59,51 @@ export default function CountriesPage() {
       {confirmDialog}
       <PageHeader title="الدول" description="الدول العربية المسجلة في مونترا. فعّل الدولة عندما يكون فيها تجار جاهزون لاستقبال الطلبات." />
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-xs text-muted-foreground">
-            <tr>
-              <th className="p-3 text-start">الدولة</th>
-              <th className="p-3 text-start">العملة</th>
-              <th className="p-3 text-start">مفتاح الاتصال</th>
-              <th className="p-3 text-start">الضريبة</th>
-              <th className="p-3 text-start">التوقيت</th>
-              <th className="p-3 text-start">الحالة</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="w-full text-sm">
+          <TableHeader className="bg-muted/50 text-xs text-muted-foreground">
+            <TableRow>
+              <TableHead className="p-3 text-start">الدولة</TableHead>
+              <TableHead className="p-3 text-start">العملة</TableHead>
+              <TableHead className="p-3 text-start">مفتاح الاتصال</TableHead>
+              <TableHead className="p-3 text-start">الضريبة</TableHead>
+              <TableHead className="p-3 text-start">التوقيت</TableHead>
+              <TableHead className="p-3 text-start">الحالة</TableHead>
+              <TableHead className="p-3" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((c) => (
-              <tr key={c.code} className="border-t">
-                <td className="p-3 font-medium">
+              <TableRow key={c.code} className="border-t">
+                <TableCell className="p-3 font-medium">
                   {flag(c.code)} {c.nameAr} <span className="text-xs text-muted-foreground">{c.nameEn}</span>
-                </td>
-                <td className="p-3">
+                </TableCell>
+                <TableCell className="p-3">
                   {c.currency} <span className="text-xs text-muted-foreground">({c.currencyDecimals} خانات عشرية)</span>
-                </td>
-                <td className="p-3" dir="ltr">+{c.dialCode}</td>
-                <td className="p-3">{c.vatRate}%</td>
-                <td className="p-3 text-xs" dir="ltr">{c.timezone}</td>
-                <td className="p-3">
+                </TableCell>
+                <TableCell className="p-3" dir="ltr">+{c.dialCode}</TableCell>
+                <TableCell className="p-3">{c.vatRate}%</TableCell>
+                <TableCell className="p-3 text-xs" dir="ltr">{c.timezone}</TableCell>
+                <TableCell className="p-3">
                   <button
                     type="button"
                     disabled={saving === c.code}
                     onClick={() => void toggle(c)}
                     className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      c.isEnabled ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-muted text-muted-foreground"
+                      c.isEnabled ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"
                     }`}
                   >
                     {c.isEnabled ? "مفعّلة" : "غير مفعّلة"}
                   </button>
-                </td>
-              </tr>
+                </TableCell>
+                <TableCell className="p-3 text-end">
+                  <Link href={`/dashboard/countries/${c.code}`} className="text-sm font-medium text-primary hover:underline">
+                    الإعدادات والمناطق
+                  </Link>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

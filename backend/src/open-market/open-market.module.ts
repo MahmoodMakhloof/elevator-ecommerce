@@ -6,6 +6,8 @@ import { OpenMarketService } from './open-market.service';
 import { OpenMarketScheduler } from './open-market.scheduler';
 import { PushService } from './push.service';
 import { NotificationPushService } from './notification-push.service';
+import { OpenMarketDispatcher } from './open-market.dispatcher';
+import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 import {
   DevicesController,
   OpenMarketAdminController,
@@ -21,7 +23,16 @@ import {
   imports: [PrismaModule, NotificationsModule, WhatsAppModule],
   controllers: [OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
   // NotificationPushService mirrors every user/trader notification to the apps as a push.
-  providers: [OpenMarketService, OpenMarketScheduler, PushService, NotificationPushService],
-  exports: [OpenMarketService, PushService],
+  // OpenMarketDispatcher sends the new-request notices off the request path (and the backfill).
+  providers: [
+    OpenMarketService,
+    OpenMarketScheduler,
+    OpenMarketDispatcher,
+    PushService,
+    NotificationPushService,
+    UserThrottleGuard,
+    userThrottleStorageProvider,
+  ],
+  exports: [OpenMarketService, OpenMarketDispatcher, PushService],
 })
 export class OpenMarketModule {}

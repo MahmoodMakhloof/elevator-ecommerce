@@ -23,7 +23,17 @@ export function useContactFlow(setRequest: SetRequest) {
       setRevealing(offer.id);
       try {
         const contact = await marketApi.revealContact(offer.id);
-        setRequest((r) => patchOffer(r, offer.id, { contacted: true }));
+        // The reveal returns the offer text unmasked (phones in the note were hidden until now).
+        setRequest((r) =>
+          patchOffer(r, offer.id, {
+            contacted: true,
+            contactMasked: false,
+            contactedAt: offer.contactedAt ?? new Date().toISOString(),
+            ...(contact.note !== undefined ? { note: contact.note } : {}),
+            ...(contact.origin !== undefined ? { origin: contact.origin } : {}),
+            ...(contact.options ? { options: contact.options } : {}),
+          }),
+        );
         setSheet({ offerId: offer.id, contact, rateOnly: false });
       } catch (err) {
         toast.error(`${t('market.offer.contactFailed')} ${errorMessage(err, t)}`);

@@ -47,6 +47,7 @@ import type {
   Paged,
   PartRequestDetail,
   PartRequestSummary,
+  UpdatePartRequestInput,
   ProType,
   Region,
   TraderContact,
@@ -68,6 +69,30 @@ const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) ||
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
+
+export interface OtpRequestResult {
+  sent: true;
+  expiresInSeconds: number;
+  resendInSeconds: number;
+  /** Where the code went (older APIs omit it: WhatsApp). */
+  channel?: "whatsapp" | "sms";
+  /** SMS can be offered after the cooldown. */
+  smsAvailable?: boolean;
+}
+
+export interface AccountDeletionIssue {
+  code: string;
+  severity: "BLOCK" | "WARN";
+  count: number;
+  message: string;
+}
+
+export interface AccountDeletionPreview {
+  canDelete: boolean;
+  confirmWith: "otp" | "password";
+  phone: string | null;
+  issues: AccountDeletionIssue[];
+}
 
 class ApiClient {
   private client: AxiosInstance;
@@ -945,8 +970,24 @@ class ApiClient {
 
   // ── Phone sign-in (WhatsApp code) ─────────────────────────────────────────
 
-  async requestPhoneOtp(phone: string, countryCode: string): Promise<{ sent: true; expiresInSeconds: number; resendInSeconds: number }> {
-    return (await this.client.post("/auth/otp/request", { phone, countryCode })).data;
+  /** `channel: "sms"` = the user tapped «أرسل برسالة SMS». The answer says where the code went. */
+  async requestPhoneOtp(phone: string, countryCode: string, channel?: "whatsapp" | "sms"): Promise<OtpRequestResult> {
+    return (await this.client.post("/auth/otp/request", { phone, countryCode, ...(channel ? { channel } : {}) })).data;
+  }
+
+  // ── Account deletion (self-service) ───────────────────────────────────────
+
+  async getAccountDeletionPreview(): Promise<AccountDeletionPreview> {
+    return (await this.client.get("/auth/me/deletion")).data;
+  }
+
+  async sendAccountDeletionCode(channel?: "whatsapp" | "sms"): Promise<OtpRequestResult> {
+    return (await this.client.post("/auth/me/deletion/code", channel ? { channel } : {})).data;
+  }
+
+  /** Phone accounts confirm with `code`, email-only accounts with `password`. Clears the session cookie. */
+  async deleteMyAccount(input: { code?: string; password?: string }): Promise<{ deleted: true }> {
+    return (await this.client.post("/auth/me/delete", input)).data;
   }
 
   async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string }) {
@@ -983,12 +1024,32 @@ class ApiClient {
     return (await this.client.post("/market/requests", { source: "WEB", ...input })).data;
   }
 
+  /** Report an offer or its trader to Montra's moderation (POST /market/reports). */
+  async reportMarket(input: MarketReportInput): Promise<{ id: string; status: string }> {
+    return (await this.client.post("/market/reports", input)).data;
+  }
+
   async getMyPartRequests(page = 1): Promise<Paged<PartRequestSummary>> {
     return (await this.client.get("/market/requests", { params: { page } })).data;
   }
 
   async getMyPartRequest(id: string): Promise<PartRequestDetail> {
     return (await this.client.get(`/market/requests/${encodeURIComponent(id)}`)).data;
+  }
+
+  /** Before the first offer only. */
+  async updatePartRequest(id: string, input: UpdatePartRequestInput): Promise<PartRequestDetail> {
+    return (await this.client.patch(`/market/requests/${encodeURIComponent(id)}`, input)).data;
+  }
+
+  /** Once per request (open, or expired in the last 7 days). */
+  async extendPartRequest(id: string): Promise<{ id: string; status: "OPEN"; expiresAt: string }> {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/extend`)).data;
+  }
+
+  /** An ended request posted again as a new one. */
+  async repostPartRequest(id: string): Promise<{ id: string; reference: string; tradersNotified: number }> {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/repost`)).data;
   }
 
   async closePartRequest(id: string, how: "close" | "cancel") {
@@ -1053,3 +1114,13 @@ export interface CustomerWhatsAppStatus {
 }
 
 export const apiClient = new ApiClient();
+
+/** POST /market/reports body (customer side: OFFER or TRADER, anchored on an offer). */
+export interface MarketReportInput {
+  targetType: "OFFER" | "TRADER" | "REQUEST" | "CUSTOMER";
+  reason: "SPAM" | "MISLEADING" | "ABUSIVE" | "FRAUD" | "NO_RESPONSE" | "PROHIBITED" | "OTHER";
+  note?: string;
+  offerId?: string;
+  requestId?: string;
+  traderId?: string;
+}

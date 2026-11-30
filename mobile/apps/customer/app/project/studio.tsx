@@ -14,13 +14,18 @@
  * - Designing works for guests; only save / share / export / order need an
  *   account. So:
  *   1. Guests get the studio as-is (plus a tiny `window.__MONTRA_APP__` marker).
- *   2. Signed-in users get a script injected with
- *      `injectedJavaScriptBeforeContentLoaded` that, only on the storefront
- *      origin, wraps XMLHttpRequest/fetch to add the Bearer header to requests
- *      for the API origin (config.apiUrl) — see studioBridge.ts. The token is
- *      never in a URL (no query, no fragment), cookie or web storage; it lives
- *      in a closure. The web's `/auth/me` then sees the user, so save and
- *      ordering on /design-cabin/review work unchanged.
+ *   2. Signed-in users: before each (re)mount the app asks the API for a
+ *      ONE-TIME, 10-minute, studio-scoped exchange token
+ *      (POST /cabin/studio-token, backend cabin/studio-session.ts) and injects
+ *      THAT — never the 30-day session token — with
+ *      `injectedJavaScriptBeforeContentLoaded`. The script (storefront origin
+ *      only, see studioBridge.ts) trades it at POST /auth/exchange for an
+ *      httpOnly storefront cookie whose token only works on cabin routes and
+ *      GET /auth/me for a few hours, and holds the page's API requests until
+ *      that is done. The exchange token is never in a URL; page JS never sees
+ *      a reusable credential. Guests: the script clears a leftover studio
+ *      cookie (DELETE /auth/exchange) so a signed-out app shows a signed-out
+ *      studio.
  *   3. The page drives the flows with bridge messages
  *      (frontend-client/lib/studio/app-bridge.ts → parseStudioMessage):
  *      - `auth-required` → the NATIVE sign-in; after sign-in the WebView
@@ -47,12 +52,11 @@
  *      DXF/SVG/PNG exports are what installers send to workshops; only an
  *      over-size GLB fails, with a toast pointing to the website.
  *   Messages are accepted only from the storefront origin.
- * - Trade-off: the token exists inside the storefront page's JS context while
- *   the studio is open. It is limited to our own origin and API host; the
- *   CHANGE_REQUESTS entry proposes a short-lived, studio-scoped token to shrink this.
+ * - If the token request fails (offline, old API) the studio opens as for a
+ *   guest; the page's auth-required then hits the loop guard below.
  * - Limitation: if EXPO_PUBLIC_API_URL differs from the storefront's
- *   NEXT_PUBLIC_API_URL (e.g. staging app vs production web) no header is
- *   added and the studio behaves as for a guest.
+ *   NEXT_PUBLIC_API_URL (e.g. staging app vs production web) the cookie is
+ *   set on the wrong API host and the studio behaves as for a guest.
  *
  * Offline / errors: load errors and 5xx show ErrorState with retry. Back
  * (header, iOS swipe, Android hardware back) goes back inside the WebView
@@ -64,7 +68,7 @@ import { router, Stack, useNavigation, type Href } from 'expo-router';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Constants from 'expo-constants';
-import { ErrorState, Icon, Loading, Screen, config, toast, useI18n, useSession, useTheme } from '@montra/core';
+import { ErrorState, Icon, Loading, Screen, config, projectsApi, toast, useI18n, useSession, useTheme } from '@montra/core';
 import { requireAuth } from '../../src/lib/auth';
 import { buildStudioInjection, classifyStudioUrl, parseStudioMessage } from '../../src/features/projects/cabin/studioBridge';
 import { printStudioHtml, shareStudioFile } from '../../src/features/projects/cabin/studioFiles';
@@ -93,6 +97,34 @@ export default function ProjectStudioScreen() {
   const sessionLoadAtRef = useRef(0);
   const savedToastRef = useRef<{ designId: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const busyFileRef = useRef(false);
+  /** One-time studio exchange token for the current mount (null: guest or not available). */
+  const [exchange, setExchange] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(!!token);
+
+  // Every (re)mount needs a fresh exchange token: each is accepted once.
+  useEffect(() => {
+    if (!token) {
+      setExchange(null);
+      setPreparing(false);
+      return;
+    }
+    let off = false;
+    setPreparing(true);
+    projectsApi
+      .studioToken()
+      .then((r) => {
+        if (!off) setExchange(typeof r?.token === 'string' ? r.token : null);
+      })
+      .catch(() => {
+        if (!off) setExchange(null);
+      })
+      .finally(() => {
+        if (!off) setPreparing(false);
+      });
+    return () => {
+      off = true;
+    };
+  }, [token, nonce]);
 
   // A new token remounts the WebView (see its key): that is a reload-with-session.
   useEffect(() => {
@@ -117,14 +149,14 @@ export default function ProjectStudioScreen() {
   const injection = useMemo(
     () =>
       buildStudioInjection({
-        token,
+        exchangeToken: exchange,
         apiUrl: config.apiUrl,
         webOrigin,
         locale,
         platform: Platform.OS,
         appVersion: String(Constants?.expoConfig?.version ?? ''),
       }),
-    [token, webOrigin, locale],
+    [exchange, webOrigin, locale],
   );
 
   const leave = useCallback(() => {
@@ -306,12 +338,21 @@ export default function ProjectStudioScreen() {
     );
   }
 
+  if (preparing) {
+    return (
+      <Screen>
+        {header}
+        <Loading label={t('projects.studio.loading')} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen padded={false}>
       {header}
       <WebView
-        // A new session (sign-in/out) must re-run the injected script: remount.
-        key={`${token ? 'auth' : 'guest'}-${token?.slice(-8) ?? ''}-${nonce}`}
+        // A new session (sign-in/out, fresh exchange token) must re-run the injected script: remount.
+        key={`${token ? 'auth' : 'guest'}-${exchange?.slice(-8) ?? ''}-${nonce}`}
         ref={webRef}
         source={{ uri: `${config.webUrl}${STUDIO_PATH}` }}
         originWhitelist={['https://*', 'http://*', 'about:*', 'blob:*', 'data:*', 'tel:*', 'mailto:*', 'whatsapp:*']}
@@ -340,6 +381,9 @@ export default function ProjectStudioScreen() {
         applicationNameForUserAgent="MontraApp"
         javaScriptEnabled
         domStorageEnabled
+        // The studio session is an httpOnly cookie on the API host (same site as the storefront).
+        thirdPartyCookiesEnabled
+        sharedCookiesEnabled={false}
         allowsBackForwardNavigationGestures
         pullToRefreshEnabled={false}
         setBuiltInZoomControls={false}

@@ -106,8 +106,18 @@ function statusParam(status?: string | readonly string[]): string | undefined {
   return list.length ? list.join(',') : undefined;
 }
 
-/** Store orders, listings and project orders are priced in EGP (Order.currency default; supplier views omit it). */
+/**
+ * Store orders, listings and project orders: the parts store only runs in
+ * store countries (backend geo_countries.storeEnabled — Egypt only today), so
+ * EGP is the true currency of this domain, not a guess. Prefer the payload's
+ * own currency whenever it has one: `currencyOf(order)`.
+ */
 export const STORE_CURRENCY = 'EGP';
+
+/** The row's currency when the API sends one (Order.currency, project orders), else the store currency. */
+export function currencyOf(row: { currency?: string | null } | null | undefined): string {
+  return (row?.currency && /^[A-Z]{3}$/.test(row.currency) ? row.currency : null) ?? STORE_CURRENCY;
+}
 
 // ------------------------------------------------------------- categories
 
@@ -159,6 +169,12 @@ export interface Listing {
   supplierId: string;
   /** Price the supplier sells to the platform (EGP, Decimal string). */
   supplierPrice: Money;
+  /**
+   * Optional price for verified technicians/companies («سعر الفنيين»), same
+   * basis as supplierPrice and lower than it; null = none
+   * (backend pricing-engine/pro-pricing.ts).
+   */
+  proPrice?: Money | null;
   stock: number;
   reservedStock: number;
   leadTimeDays: number;
@@ -174,6 +190,8 @@ export interface CreateListingInput {
   itemId: string;
   /** > 0 */
   supplierPrice: number;
+  /** Optional, < supplierPrice. */
+  proPrice?: number | null;
   stock: number;
   leadTimeDays: number;
   status?: 'ACTIVE' | 'INACTIVE';
@@ -181,6 +199,8 @@ export interface CreateListingInput {
 
 export interface UpdateListingInput {
   supplierPrice?: number;
+  /** null clears it; must stay below supplierPrice (400 otherwise). */
+  proPrice?: number | null;
   stock?: number;
   leadTimeDays?: number;
   /** Refused (400) while PENDING_REVIEW. */
@@ -729,4 +749,80 @@ export function projectOrderDeliveryNoteHtml(projectOrderId: string): Promise<{ 
 
 export function similarItems(q: string): Promise<CatalogItem[]> {
   return http.get('/item-requests/similar', { q });
+}
+
+// --------------------------------------------------------------- bulk pricing (quick edit)
+
+/** One row of POST /supplier/listings/bulk (same rules as the web quick-edit grid and the Excel import). */
+export interface QuickEditRow {
+  itemId: string;
+  /** null = "I don't sell it" (row skipped). */
+  supplierPrice: number | null;
+  stock: number | null;
+}
+
+/** Saved result (backend ImportResults). */
+export interface QuickEditResult {
+  created: number;
+  updated: number;
+  flagged: number;
+  unchanged: number;
+  skipped: number;
+  excluded: number;
+  errors: string[];
+}
+
+/** Dry-run preview (backend ImportPreview): per-row price-guard verdicts + totals. */
+export interface QuickEditPreview {
+  dryRun: true;
+  total: number;
+  summary: { ok: number; warn: number; review: number; errors: number; unchanged: number; skipped: number; excluded: number };
+}
+
+/** Max rows per request (backend QUICK_EDIT_MAX_ROWS). */
+export const QUICK_EDIT_MAX_ROWS = 1000;
+
+export function previewQuickEdit(rows: QuickEditRow[]): Promise<QuickEditPreview> {
+  return http.post('/supplier/listings/bulk?dryRun=true', { rows });
+}
+
+export function saveQuickEdit(rows: QuickEditRow[]): Promise<QuickEditResult> {
+  return http.post('/supplier/listings/bulk', { rows });
+}
+
+// --------------------------------------------------------------- coverage areas (/traders/me/sections)
+
+/** A governorate (legacy Section, Egypt today) the store ships parts orders from/to. */
+export interface CoverageSection {
+  id: string;
+  name: string;
+  nameAr?: string | null;
+  isActive?: boolean;
+  ordersEnabled?: boolean;
+  country?: { code: string; name?: string; nameAr?: string | null } | null;
+}
+
+export interface TraderCoverage {
+  id: string;
+  sectionId: string;
+  isActive: boolean;
+  section: CoverageSection;
+}
+
+export function allSections(signal?: AbortSignal): Promise<CoverageSection[]> {
+  return http.get('/sections', { isActive: 'true' }, { signal });
+}
+
+export function myCoverage(signal?: AbortSignal): Promise<TraderCoverage[]> {
+  return http.get('/traders/me/sections', undefined, { signal });
+}
+
+/** Replaces the coverage (all active). An empty list means "every governorate" (backend default). */
+export function setMyCoverage(sectionIds: string[]): Promise<TraderCoverage[]> {
+  return http.post('/traders/me/sections', { sectionIds });
+}
+
+/** Pause / resume one governorate without removing it. */
+export function toggleMyCoverage(sectionId: string): Promise<TraderCoverage> {
+  return http.patch(`/traders/me/sections/${encodeURIComponent(sectionId)}/toggle`);
 }

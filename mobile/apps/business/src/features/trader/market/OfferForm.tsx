@@ -14,6 +14,7 @@ import {
   listSeparator,
 } from '@montra/core';
 import { Section } from '../shared/Section';
+import { looksLikeContact } from './contactHint';
 import { sanitizeDecimalInput, sanitizeWholeInput } from '../shared/format';
 import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, newRow, type AgentChoice, type OfferErrors, type OfferFormState } from './offerForm';
 
@@ -167,7 +168,15 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
               onChangeText={(v: string) => set({ delivery: sanitizeWholeInput(v) })}
             />
           </View>
-          <Input label={t('trader.offer.note')} value={state.note} multiline maxLength={2000} onChangeText={(v: string) => set({ note: v })} />
+          <Input
+            label={t('trader.offer.note')}
+            value={state.note}
+            multiline
+            maxLength={2000}
+            // Gentle: the server hides phones/links from the customer until "contact".
+            hint={looksLikeContact(state.note) ? t('trader.offer.noteHint') : undefined}
+            onChangeText={(v: string) => set({ note: v })}
+          />
         </View>
       ) : null}
     </Section>

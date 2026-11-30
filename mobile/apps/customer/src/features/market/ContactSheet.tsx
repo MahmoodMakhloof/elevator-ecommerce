@@ -14,6 +14,7 @@ import {
   Modal,
   Stars,
   Text,
+  formatDate,
   formatPhone,
   useI18n,
   useTheme,
@@ -34,9 +35,17 @@ interface Props {
   rateOnly?: boolean;
 }
 
+/**
+ * Ratings open a while after the contact reveal (server: MARKET_RATING_MIN_DELAY_HOURS);
+ * `rateableAt` is only known after a reload, so a contact made just now waits too.
+ */
+function rateLater(o: PartOffer): boolean {
+  return !o.rateableAt || new Date(o.rateableAt).getTime() > Date.now();
+}
+
 export function ContactSheet({ visible, onClose, offer, contact, request, onRated, rateOnly }: Props) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = theme.colors;
   const traderName = contact?.trader.companyName ?? offer?.trader.companyName ?? '';
   const message = t('market.contact.whatsappMessage', { title: request.title, ref: request.reference });
@@ -103,6 +112,10 @@ export function ContactSheet({ visible, onClose, offer, contact, request, onRate
               <Text variant="label">{t('market.offer.yourRating')}</Text>
               <Stars rating={offer.myReview.rating} size={18} />
             </View>
+          ) : rateLater(offer) ? (
+            <Text variant="small">
+              {offer.rateableAt ? t('market.rate.laterFrom', { date: formatDate(offer.rateableAt, locale, true) }) : t('market.rate.later')}
+            </Text>
           ) : (
             <RateForm offerId={offer.id} traderName={traderName} onDone={(review) => onRated(offer.id, review)} />
           )}

@@ -21,6 +21,10 @@ import { useAuthStore } from "@/lib/store/auth.store";
 
 const PASSWORD_MIN = 6;
 
+
+/** The storefront hosts the join form and the legal pages. */
+const STOREFRONT_URL = (process.env.NEXT_PUBLIC_STOREFRONT_URL || "https://montralift.com").replace(/\/+$/, "");
+
 export default function LoginPage() {
   const router = useRouter();
   const login = useAuthStore((s) => s.login);
@@ -76,7 +80,22 @@ export default function LoginPage() {
     <AuthCard
       title={t.auth.login.title}
       subtitle={t.auth.login.subtitle}
-      footer={t.auth.login.noAccount}
+      footer={
+        <div className="flex flex-col items-center gap-2">
+          <span>{t.auth.login.noAccount}</span>
+          <a
+            href={`${STOREFRONT_URL}/join`}
+            className="font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            {t.auth.login.joinLink}
+          </a>
+          <span className="text-xs">
+            <a href={`${STOREFRONT_URL}/privacy`} className="hover:underline">{t.auth.login.legalPrivacy}</a>
+            {" · "}
+            <a href={`${STOREFRONT_URL}/terms`} className="hover:underline">{t.auth.login.legalTerms}</a>
+          </span>
+        </div>
+      }
     >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
         {error ? <AuthAlert>{error}</AuthAlert> : null}

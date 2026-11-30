@@ -8,13 +8,15 @@ import { AppModule } from "./app.module";
 import { StorageService } from "./storage/storage.service";
 import { configureApp } from "./common/configure-app";
 import { originCheckMiddleware } from "./common/origin-check.middleware";
+import { MonitoringLogger, initMonitoring } from "./monitoring/monitoring";
 
 // Use require for compression to handle CommonJS module
 const compression = require("compression");
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: ['error', 'warn', 'log'],
+    // Same levels as before; error lines are also reported when SENTRY_DSN is set.
+    logger: new MonitoringLogger(['error', 'warn', 'log']),
     // Keep the raw request bytes on req.rawBody (in addition to the parsed
     // body) so the WhatsApp webhook can verify Meta's signature. Parsing and the
     // default size limits are unchanged.
@@ -24,6 +26,9 @@ async function bootstrap() {
     // "simple request" CSRF body type entirely.
     bodyParser: false,
   });
+  // Error reporting (no-op unless SENTRY_DSN is set; see docs/MONITORING.md).
+  if (initMonitoring()) console.log("🛰️  Error reporting enabled (SENTRY_DSN)");
+
   // Re-register JSON parsing (same defaults as Nest's built-in; rawBody is
   // honoured from the option above).
   app.useBodyParser("json");

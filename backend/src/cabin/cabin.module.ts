@@ -17,6 +17,7 @@ import { CabinPublicController } from './cabin-public.controller';
 import { CabinClientController } from './cabin-client.controller';
 import { CabinManufacturerController } from './cabin-manufacturer.controller';
 import { CabinAdminController } from './cabin-admin.controller';
+import { StudioSessionController } from './studio-session.controller';
 import { UploadModule } from '../upload/upload.module';
 
 @Module({
@@ -26,6 +27,7 @@ import { UploadModule } from '../upload/upload.module';
     CabinClientController,
     CabinManufacturerController,
     CabinAdminController,
+    StudioSessionController,
   ],
   providers: [
     CabinPricingService,

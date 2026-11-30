@@ -5,9 +5,14 @@ import { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { getJwtSecret } from '../../common/config/jwt.config';
 import { extractSession } from '../../common/auth/session-cookie';
+import { tokenAllowedFor } from '../../cabin/studio-session';
 
 function extractJwtFromCookieOrHeader(req: Request): string | null {
-  return extractSession(req)?.token ?? null;
+  const token = extractSession(req)?.token ?? null;
+  // Scoped tokens (Cabin Studio WebView, cabin/studio-session.ts) only
+  // authenticate their own routes; anywhere else the caller is anonymous.
+  if (token && !tokenAllowedFor(token, req?.method, req?.originalUrl ?? req?.url ?? '')) return null;
+  return token;
 }
 
 @Injectable()

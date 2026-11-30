@@ -7,12 +7,19 @@
  *    - Runs only on the storefront origin (a redirect elsewhere gets nothing).
  *    - Exposes `window.__MONTRA_APP__` (no secrets) so the page can detect the
  *      app and post messages to it.
- *    - When signed in, wraps XMLHttpRequest/fetch so requests to the API
- *      origin (and only those) carry `Authorization: Bearer <token>`. The
- *      backend accepts Bearer when no session cookie is present
- *      (common/auth/session-cookie.ts extractSession) and CORS allows the
- *      Authorization header. The token lives in a closure, never in a URL,
- *      a cookie, storage or a global.
+ *    - Session (bridgeVersion 2): the app never gives the page its 30-day
+ *      session token. When signed in it injects a ONE-TIME, 10-minute
+ *      exchange token (POST /cabin/studio-token) that the script trades at
+ *      POST /auth/exchange (credentials included) for an httpOnly,
+ *      studio-scoped storefront cookie (backend cabin/studio-session.ts:
+ *      cabin routes + GET /auth/me only, a few hours, never renewed). The
+ *      exchange token lives in a closure and is dropped right after use.
+ *      Until the exchange settles, the page's own API requests (fetch/XHR to
+ *      the API origin only) are held back, so its first /auth/me already
+ *      sees the session; `__MONTRA_APP__.session` is that promise.
+ *      For guests the script instead calls DELETE /auth/exchange, which
+ *      clears a leftover studio cookie (previous user) without revoking
+ *      anything.
  *    - For everyone (guests too): file exports and printing, which do nothing
  *      in a WebView, are handed to the app. Exports are `<a download>` clicks on
  *      blob:/data: URLs (frontend-client lib/cabin/export/download.ts): the
@@ -36,7 +43,8 @@ export const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
 export const MAX_PRINT_CHARS = 8 * 1024 * 1024;
 
 export interface StudioInjectionOptions {
-  token: string | null;
+  /** One-time exchange token from POST /cabin/studio-token; null for guests. */
+  exchangeToken: string | null;
   apiUrl: string;
   webOrigin: string;
   locale: string;
@@ -49,7 +57,7 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
   const cfg = JSON.stringify({
     origin: o.webOrigin,
     api: o.apiUrl.replace(/\/+$/, ''),
-    token: o.token,
+    exchange: o.exchangeToken,
     locale: o.locale,
     platform: o.platform,
     version: o.appVersion,
@@ -59,14 +67,27 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
   return `(function () {
   var cfg = ${cfg};
   if (window.location.origin !== cfg.origin || window.__MONTRA_APP__) { return; }
-  var token = cfg.token;
-  cfg.token = null;
+  var exchange = cfg.exchange;
+  cfg.exchange = null;
+  var signedIn = !!exchange;
+  var nativeFetch = window.fetch;
+  var settled = false;
+  var appHeaders = { 'Content-Type': 'application/json', 'X-Montra-App': 'client' };
+  var ready = !nativeFetch
+    ? Promise.resolve(false)
+    : exchange
+      ? nativeFetch.call(window, cfg.api + '/auth/exchange', { method: 'POST', credentials: 'include', headers: appHeaders, body: JSON.stringify({ token: exchange }) })
+          .then(function (r) { return r.ok; }, function () { return false; })
+      : nativeFetch.call(window, cfg.api + '/auth/exchange', { method: 'DELETE', credentials: 'include', headers: appHeaders })
+          .then(function () { return false; }, function () { return false; });
+  exchange = null;
+  ready.then(function () { settled = true; });
   function post(type, payload) {
     try { window.ReactNativeWebView.postMessage(JSON.stringify({ source: 'montra-studio', type: type, payload: payload || null })); } catch (e) {}
   }
   window.__MONTRA_APP__ = Object.freeze({
     app: 'customer', platform: cfg.platform, version: cfg.version, locale: cfg.locale,
-    signedIn: !!token, bridgeVersion: 1, postMessage: post
+    signedIn: signedIn, bridgeVersion: 2, postMessage: post, session: ready
   });
   function sendDownload(href, name) {
     try {
@@ -117,7 +138,6 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
       post('print', { html: html });
     } catch (e) { post('print-failed', { reason: 'read' }); }
   };
-  if (!token) { return; }
   function isApi(url) {
     try {
       var abs = new URL(String(url), window.location.href).href;
@@ -126,23 +146,23 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
   }
   var XHR = window.XMLHttpRequest && window.XMLHttpRequest.prototype;
   if (XHR) {
-    var open = XHR.open, send = XHR.send, setHeader = XHR.setRequestHeader;
+    var open = XHR.open, send = XHR.send;
     XHR.open = function (method, url) { this.__montraApi = isApi(url); return open.apply(this, arguments); };
     XHR.send = function () {
-      if (this.__montraApi) { try { setHeader.call(this, 'Authorization', 'Bearer ' + token); } catch (e) {} }
-      return send.apply(this, arguments);
+      var xhr = this, args = arguments;
+      if (xhr.__montraApi && !settled) {
+        ready.then(function () { try { send.apply(xhr, args); } catch (e) {} });
+        return;
+      }
+      return send.apply(xhr, args);
     };
   }
-  var nativeFetch = window.fetch;
   if (nativeFetch) {
     window.fetch = function (input, init) {
+      var self = this;
       try {
         var url = typeof input === 'string' ? input : (input && input.url);
-        if (isApi(url)) {
-          var headers = new Headers((init && init.headers) || (typeof input !== 'string' && input && input.headers) || undefined);
-          if (!headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
-          init = Object.assign({}, init || {}, { headers: headers });
-        }
+        if (!settled && isApi(url)) { return ready.then(function () { return nativeFetch.call(self, input, init); }); }
       } catch (e) {}
       return nativeFetch.call(this, input, init);
     };

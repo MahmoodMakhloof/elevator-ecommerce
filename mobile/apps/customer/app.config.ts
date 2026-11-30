@@ -25,8 +25,52 @@ const WEB_HOST = (() => {
   return (m?.[1] ?? 'montralift.com').toLowerCase().replace(/^www\./, '');
 })();
 const LINK_HOSTS = [WEB_HOST, `www.${WEB_HOST}`];
-const LINK_PATH_PREFIXES = ['/items/', '/market/requests'];
+const LINK_PATH_PREFIXES = ['/items/', '/market/requests', '/market/rate/', '/market/r/', '/cart/share/'];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
+
+/**
+ * App Store privacy manifest (PrivacyInfo.xcprivacy). Required-reason APIs are
+ * the four Expo / React Native use (expo docs "Privacy manifests"); the
+ * collected types mirror the privacy policy (frontend-client/app/privacy):
+ * linked to the user's identity, used for app functionality only, never for
+ * tracking. Keep App Store Connect's "App Privacy" answers in step with this.
+ */
+const collected = (type: string) => ({
+  NSPrivacyCollectedDataType: type,
+  NSPrivacyCollectedDataTypeLinked: true,
+  NSPrivacyCollectedDataTypeTracking: false,
+  NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+});
+const PRIVACY_MANIFESTS = {
+  NSPrivacyTracking: false,
+  NSPrivacyTrackingDomains: [],
+  NSPrivacyAccessedAPITypes: [
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
+  ],
+  NSPrivacyCollectedDataTypes: [
+  collected('NSPrivacyCollectedDataTypePhoneNumber'),
+  collected('NSPrivacyCollectedDataTypeName'),
+  collected('NSPrivacyCollectedDataTypePhotosorVideos'),
+  collected('NSPrivacyCollectedDataTypeAudioData'),
+  collected('NSPrivacyCollectedDataTypeDeviceID'),
+  ],
+};
+
+/**
+ * Android: only what the features need. Camera, photos and microphone come from
+ * the expo-image-picker / expo-audio plugins; these extras are never used
+ * (no video or audio library reads, no photo GPS, no overlays).
+ */
+const BLOCKED_ANDROID_PERMISSIONS = [
+  'android.permission.RECORD_AUDIO_BACKGROUND',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.READ_MEDIA_VIDEO',
+  'android.permission.READ_MEDIA_AUDIO',
+  'android.permission.ACCESS_MEDIA_LOCATION',
+];
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -42,11 +86,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: 'com.montralift.app',
     supportsTablet: false,
+    // HTTPS only (exempt): answers App Store Connect's export-compliance question (ITSAppUsesNonExemptEncryption).
+    config: { usesNonExemptEncryption: false },
+    privacyManifests: PRIVACY_MANIFESTS,
     associatedDomains: LINK_HOSTS.map((h) => `applinks:${h}`),
     infoPlist: {
       CFBundleDevelopmentRegion: 'ar',
       CFBundleLocalizations: ['ar', 'en'],
       CFBundleAllowMixedLocalizations: true,
+      // Default (Arabic) permission prompts; locales/*.json translate them per device language.
+      NSCameraUsageDescription: 'تحتاج مونترا إلى الكاميرا لتصوير القطعة التي تبحث عنها.',
+      NSPhotoLibraryUsageDescription: 'تحتاج مونترا إلى الوصول إلى صورك لإرفاق صور القطع بطلبك.',
+      NSMicrophoneUsageDescription: 'تحتاج مونترا إلى الميكروفون لتسجيل رسالة صوتية تصف القطعة.',
     },
   },
   android: {
@@ -64,8 +115,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],
-    // Only what the features need: camera/photos/mic come from the plugins below.
-    blockedPermissions: ['android.permission.RECORD_AUDIO_BACKGROUND', 'android.permission.SYSTEM_ALERT_WINDOW'],
+    blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
   },
   plugins: [
     'expo-router',

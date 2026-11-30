@@ -492,6 +492,11 @@ model TraderProfile {
   isVerified       Boolean   @default(false)
   isActive         Boolean   @default(true)
   rating           Float     @default(0)
+  /// Reviews counted in `rating` (open market: hidden/excluded ones and repeat raters left out).
+  ratingCount      Int       @default(0)
+  /// Open market: set when the trader's categories/countries change (or it is activated);
+  /// the dispatcher then sends it the matching open requests and clears it.
+  marketBackfillDueAt DateTime?
   totalSales       Int       @default(0)
   totalOrders      Int       @default(0)
   // Set when a superadmin ANONYMIZEs this trader. The row is kept rather than
@@ -523,6 +528,14 @@ model TraderProfile {
 
   // Supplier agreement + brand authorizations (vetting)
   agreementAcceptedAt DateTime?
+
+  // Open market moderation (admin): a muted trader receives no new requests and
+  // cannot send offers. Muted while marketMutedAt is set and marketMutedUntil is
+  // null (indefinite) or still in the future.
+  marketMutedAt    DateTime?
+  marketMutedUntil DateTime?
+  marketMuteReason String?   @db.Text
+  marketMutedById  String?
   brandAuthorizations Json? // [{brand, docUrl?, verifiedAt?}] for sensitive parts (traction, brakes, safety gear)
 
   // Relations
@@ -577,6 +590,8 @@ model TraderProfile {
   @@index([companySlug])
   @@index([isActive])
   @@index([isCabinManufacturer])
+  @@index([marketMutedAt])
+  @@index([marketBackfillDueAt])
   @@map("trader_profiles")
 }
 
@@ -936,6 +951,8 @@ model Order {
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
   loyaltyDiscount Decimal @default(0) @db.Decimal(19, 4) // EGP discount applied to this order
+  /// Priced for a verified technician/company: suppliers are paid their listing proPrice.
+  proPricing      Boolean @default(false)
 
   notes                   String?
   shippingAddress         Json? // Store as JSON
@@ -1096,6 +1113,8 @@ model Review {
   // (GET /client/reviews/summary). All fanned-out rows of one order review
   // are toggled together.
   isPublic   Boolean  @default(true)
+  /// Open market: kept but not counted in the trader's rating (e.g. NEW_ACCOUNT).
+  excludedReason String? @db.VarChar(40)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -1459,6 +1478,9 @@ model SupplierListing {
   itemId           String
   supplierId       String // traderId (FK to TraderProfile)
   supplierPrice    Decimal       @db.Decimal(19, 4) // Price supplier sells to platform
+  /// Optional lower price for verified technicians/companies (User.proVerifiedAt).
+  /// Same basis as supplierPrice (before Montra's commission); null = no pro price.
+  proPrice         Decimal?      @db.Decimal(19, 4)
   stock            Int           @default(0)
   reservedStock    Int           @default(0) // Stock reserved for pending assignments
   shippingCost     Decimal       @default(0) @db.Decimal(19, 4) // Per-item shipping cost
@@ -3368,24 +3390,37 @@ model PartnerApplication {
   kind             PartnerApplicationKind
   companyName      String
   contactName      String
-  /// Normalised Egyptian mobile (01xxxxxxxxx).
+  /// E.164 ("+201012345678"; rows before 2026-12 hold the local Egyptian form 01xxxxxxxxx).
   phone            String
   email            String?
+  /// Set when the applicant proved the phone with a WhatsApp code (business app: phoneProof).
+  phoneVerifiedAt  DateTime?
+  /// Where the business works (ISO2): the trader account is created in this country.
+  countryCode      String                   @default("EG") @db.Char(2)
+  /// Region picked from the country's list (governorate keeps its name as text).
+  regionId         String?
   governorate      String
   city             String?
   commercialRecord String?
   specialties      String?                  @db.Text
+  /// Open-market categories the applicant sells (category ids).
+  categoryIds      Json?
+  /// Other countries the applicant exports to (ISO2 codes).
+  servedCountries  Json?
   message          String?                  @db.Text
   status           PartnerApplicationStatus @default(NEW)
   adminNotes       String?                  @db.Text
   /// The admin who last changed it (no relation: the review history is informational).
   reviewedById     String?
   reviewedAt       DateTime?
+  /// The trader account created from this application (admin "approve").
+  traderId         String?
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
 
   @@index([status, createdAt])
   @@index([phone, kind, status])
+  @@index([countryCode, status])
   @@map("partner_applications")
 }
 
@@ -3504,6 +3539,8 @@ model PhoneOtp {
   createdAt  DateTime  @default(now())
 
   @@index([phone, createdAt])
+  /// Global daily OTP cap.
+  @@index([createdAt])
   @@map("phone_otps")
 }
 
@@ -3584,6 +3621,20 @@ model PartRequest {
   lastCustomerNoticeAt DateTime?
   /// Set once the admin "no offers yet" alert went out.
   staleAlertedAt DateTime?
+  /// The customer edited the details (only before the first offer).
+  editedAt       DateTime?
+  /// Expiry extended (once).
+  extendedAt     DateTime?
+  /// Reposted from this request (expired/closed).
+  repostOfId     String?
+  /// "Expired without offers — repost?" sent to the customer.
+  expiryNoticeAt DateTime?
+  /// Admin moderation: hidden from traders; the customer sees "hidden by moderation".
+  hiddenAt       DateTime?
+  hiddenReason   String?          @db.Text
+  hiddenById     String?
+  /// Last time an admin sent it again to newly matching traders.
+  redispatchedAt DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -3598,6 +3649,7 @@ model PartRequest {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@index([categoryId, status])
+  @@index([status, expiryNoticeAt])
   @@map("part_requests")
 }
 
@@ -3614,6 +3666,14 @@ model PartRequestDispatch {
   remindedAt  DateTime?
   /// "Not available": no reminder, hidden from the inbox.
   declinedAt  DateTime?
+  /// Set when an admin invited this trader by hand (no category/country match needed).
+  invitedById String?
+  /// Waiting for the dispatcher (in-app + push). Only rows the market creates set it;
+  /// admin invitations notify themselves.
+  notifyPending Boolean  @default(false)
+  notifiedAt  DateTime?
+  /// Sent because the trader enabled a category/country after the request was posted.
+  backfill    Boolean   @default(false)
 
   request PartRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
   trader  TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
@@ -3621,6 +3681,7 @@ model PartRequestDispatch {
   @@unique([requestId, traderId])
   @@index([traderId, createdAt])
   @@index([seenAt, whatsappAt, createdAt])
+  @@index([notifyPending, createdAt])
   @@map("part_request_dispatches")
 }
 
@@ -3646,6 +3707,14 @@ model PartOffer {
   deliveryDays   Int?
   note           String?         @db.Text
   validUntil     DateTime
+  /// Earlier prices, newest last: [{ at, minPrice, options }] (at most 10).
+  priceHistory   Json?
+  /// Last time an active offer's prices changed ("updated" on the card).
+  priceUpdatedAt DateTime?
+  /// Admin moderation: hidden from the customer; the trader sees "hidden by moderation".
+  hiddenAt       DateTime?
+  hiddenReason   String?         @db.Text
+  hiddenById     String?
   status         PartOfferStatus @default(ACTIVE)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -3698,6 +3767,9 @@ model Country {
   /// "5,6" = Friday, Saturday (0 = Sunday).
   weekendDays      String   @default("5,6") @db.VarChar(20)
   isEnabled        Boolean  @default(false)
+  /// The parts store (catalogue checkout, payments, settlements) ships here.
+  /// Distinct from isEnabled (open market). Only EG for now.
+  storeEnabled     Boolean  @default(false)
   /// Documents per verification type, overriding the defaults:
   /// { "TECHNICIAN": ["NATIONAL_ID", "PROFESSION_PROOF"], "COMPANY": [...] }.
   proDocs          Json?
@@ -3745,6 +3817,73 @@ model TraderServedCountry {
   @@unique([traderId, countryCode])
   @@index([countryCode])
   @@map("trader_served_countries")
+}
+
+// ─── Open market reports (disputes) ─────────────────────────────────────────
+// A customer reports an offer or a trader; a trader reports a request or its
+// customer. Plain ids, no relations: the report outlives what it points at and
+// the admin queue loads the targets itself.
+
+enum MarketReportTarget {
+  OFFER
+  TRADER
+  REQUEST
+  CUSTOMER
+}
+
+enum MarketReportReason {
+  SPAM
+  MISLEADING
+  ABUSIVE
+  FRAUD
+  NO_RESPONSE
+  PROHIBITED
+  OTHER
+}
+
+enum MarketReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum MarketReportAction {
+  NONE
+  HIDE_CONTENT
+  MUTE_TRADER
+  HIDE_REVIEW
+}
+
+model MarketReport {
+  id             String             @id @default(uuid())
+  reporterUserId String
+  /// CUSTOMER or TRADER: which side reported.
+  reporterSide   String             @db.VarChar(10)
+  targetType     MarketReportTarget
+  /// The request the report is about (always set: the country filter uses it).
+  requestId      String?
+  offerId        String?
+  traderId       String?
+  /// The reported customer (never shown to the trader who reported).
+  targetUserId   String?
+  /// Request country, copied for the per-country queue.
+  countryCode    String?            @db.Char(2)
+  reason         MarketReportReason
+  note           String?            @db.Text
+  status         MarketReportStatus @default(OPEN)
+  action         MarketReportAction?
+  resolutionNote String?            @db.Text
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([countryCode, status])
+  @@index([reporterUserId, createdAt])
+  @@index([traderId])
+  @@index([requestId])
+  @@map("market_reports")
 }
 
 enum CustomerProType {

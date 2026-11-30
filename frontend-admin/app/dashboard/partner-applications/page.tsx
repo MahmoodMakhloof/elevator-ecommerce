@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { Handshake, Loader2, MessageCircle, Phone, PhoneCall, Save, UserPlus, XCircle } from "lucide-react";
+import { BadgeCheck, Handshake, Loader2, MessageCircle, Phone, PhoneCall, Save, UserPlus, XCircle } from "lucide-react";
+import { CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
+import { flag, TRADER_WARNING } from "@/lib/market";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
@@ -38,6 +40,7 @@ import {
   Pagination,
   StatusBadge,
   usePrompt,
+  useConfirm,
 } from "@/components/admin";
 
 const ALL = "ALL";
@@ -49,6 +52,10 @@ type KindFilter = PartnerApplicationKind | typeof ALL;
 export default function PartnerApplicationsPage() {
   const [status, setStatus] = useState<StatusFilter>("NEW");
   const [kind, setKind] = useState<KindFilter>(ALL);
+  const [countryCode, setCountryCode] = useState("");
+  const countries = useCountries();
+  const categories = useFlatCategories();
+  const { confirm, confirmDialog } = useConfirm();
   const [page, setPage] = useState(1);
   /** Unsaved admin-notes edits, by application id. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -60,10 +67,11 @@ export default function PartnerApplicationsPage() {
       apiClient.getPartnerApplications({
         status: status === ALL ? undefined : status,
         kind: kind === ALL ? undefined : kind,
+        countryCode: countryCode || undefined,
         page,
         limit: PAGE_SIZE,
       }),
-    [status, kind, page],
+    [status, kind, countryCode, page],
   );
 
   // A failed reload keeps the rows on screen; say they may be stale.
@@ -122,6 +130,27 @@ export default function PartnerApplicationsPage() {
     );
   };
 
+  /** Creates the trader account straight from the application (phone sign-in, its country and categories). */
+  const approve = async (app: PartnerApplication) => {
+    const c = await confirm({
+      title: `قبول ${app.companyName} وإنشاء حسابه؟`,
+      description: `يُنشأ حساب تاجر في ${countries.find((x) => x.code === (app.countryCode ?? "EG"))?.nameAr ?? app.countryCode ?? "مصر"} يدخل به المالك إلى تطبيق الأعمال برقم ${app.phone} (رمز واتساب)، بالأقسام والدول المذكورة في الطلب. لتعديل البيانات قبل الإنشاء استخدم «إنشاء الحساب».`,
+      confirmLabel: "قبول وإنشاء الحساب",
+    });
+    if (!c.confirmed) return;
+    setActingId(app.id);
+    try {
+      const res = await apiClient.approvePartnerApplication(app.id);
+      toast.success(`تم إنشاء الحساب — الدخول برقم ${res.loginPhone ?? app.phone}`);
+      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: "⚠️", duration: 8000 });
+      await reload();
+    } catch (e) {
+      toast.error(`تعذّر إنشاء الحساب: ${apiErrorText(e)}`);
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const changeFilter = (apply: () => void) => {
     apply();
     setPage(1);
@@ -148,6 +177,10 @@ export default function PartnerApplicationsPage() {
           { value: ALL, label: "الكل", count: allCount },
         ]}
       />
+
+      <div className="mb-3 w-56">
+        <CountrySelect value={countryCode} onChange={(v) => changeFilter(() => setCountryCode(v))} countries={countries} emptyLabel="كل الدول" />
+      </div>
 
       <FilterTabs
         className="mb-4"
@@ -215,8 +248,18 @@ export default function PartnerApplicationsPage() {
                           <PhoneCall aria-hidden="true" /> تم التواصل
                         </Button>
                       )}
+                      {open && app.kind === "SUPPLIER" && (
+                        <Button size="sm" variant="success" disabled={busy} onClick={() => void approve(app)}>
+                          <BadgeCheck aria-hidden="true" /> قبول وإنشاء الحساب
+                        </Button>
+                      )}
+                      {app.traderId && (
+                        <Button size="sm" variant="outline" asChild>
+                          <Link href={`/dashboard/traders/${app.traderId}`}>حساب التاجر</Link>
+                        </Button>
+                      )}
                       {open && (
-                        <Button size="sm" variant="success" asChild>
+                        <Button size="sm" variant="outline" asChild>
                           <Link href={createAccountHref(app)}>
                             <UserPlus aria-hidden="true" /> إنشاء الحساب
                           </Link>
@@ -240,6 +283,7 @@ export default function PartnerApplicationsPage() {
                             <Phone className="size-3.5" aria-hidden="true" />
                             <bdi dir="ltr">{app.phone}</bdi>
                           </a>
+                          {app.phoneVerifiedAt && <Badge variant="success">رقم موثّق</Badge>}
                           {wa && (
                             <a
                               href={wa}
@@ -256,9 +300,18 @@ export default function PartnerApplicationsPage() {
                     />
                     <InfoRow label="البريد الإلكتروني" value={app.email} ltr />
                     <InfoRow
-                      label="المحافظة / المدينة"
-                      value={[app.governorate, app.city].filter(Boolean).join(" — ")}
+                      label="الدولة / المحافظة / المدينة"
+                      value={[`${flag(app.countryCode ?? "EG")} ${countries.find((x) => x.code === (app.countryCode ?? "EG"))?.nameAr ?? app.countryCode ?? ""}`, app.governorate, app.city].filter(Boolean).join(" — ")}
                     />
+                    {!!app.categoryIds?.length && (
+                      <InfoRow
+                        label="الأقسام"
+                        value={app.categoryIds.map((id) => { const cat = categories.find((x) => x.id === id); return cat ? cat.nameAr || cat.name : id; }).join("، ")}
+                      />
+                    )}
+                    {!!app.servedCountries?.length && (
+                      <InfoRow label="يصدّر إلى" value={app.servedCountries.map((c) => `${flag(c)} ${c}`).join(" ")} />
+                    )}
                     <InfoRow label="السجل التجاري" value={app.commercialRecord} ltr copyable />
                     {app.reviewedAt && (
                       <InfoRow
@@ -323,6 +376,7 @@ export default function PartnerApplicationsPage() {
       )}
 
       {dialog}
+      {confirmDialog}
     </div>
   );
 }

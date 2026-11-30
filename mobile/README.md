@@ -72,6 +72,9 @@ Storefront links shared on WhatsApp open in the app when it is installed:
 | `https://montralift.com/items/<slug>` | `/shop/item/<slug>` (the item screen resolves slugs) |
 | `https://montralift.com/market/requests/<id>` | `/request/<id>` |
 | `https://montralift.com/market/requests` | `/requests` |
+| `https://montralift.com/market/rate/<offerId>` | `/request/offer/<offerId>` (WhatsApp template `montra_rate_trader`) |
+| `https://montralift.com/market/r/<id>` | `/request/<id>` (public share link of a request; the web shows a teaser) |
+| `https://montralift.com/cart/share/<token>` | `/shop/cart-share/<token>` (ready cart link) |
 
 `apps/customer/app.config.ts` declares `ios.associatedDomains` (`applinks:montralift.com`, `applinks:www.montralift.com`)
 and an Android `intentFilters` entry with `autoVerify` for those path prefixes; `app/+native-intent.tsx` rewrites the
@@ -90,7 +93,10 @@ HTTPS from both hosts with `Content-Type: application/json` and **no redirect**:
         "components": [
           { "/": "/items/*" },
           { "/": "/market/requests" },
-          { "/": "/market/requests/*" }
+          { "/": "/market/requests/*" },
+          { "/": "/market/rate/*" },
+          { "/": "/market/r/*" },
+          { "/": "/cart/share/*" }
         ]
       }
     ]
@@ -119,6 +125,61 @@ the associated domains, rebuild the app (they are native config). Test with
 `npx uri-scheme open "https://montralift.com/items/<slug>" --android` or by tapping a link in Notes/WhatsApp
 (pasting in the browser address bar never opens the app).
 
+## App links (business app)
+
+Trader-portal links (the WhatsApp `montra_part_request` button, dashboard links) open in «مونترا للأعمال»:
+
+| Web URL (`https://trader.montralift.com`) | App route |
+| --- | --- |
+| `/market/<id>` | `/trader/request/<id>` |
+| `/dashboard/market`, `/dashboard/market/<id>`, `/dashboard/market/settings` | `/(trader)/market`, `/trader/request/<id>`, `/trader/market-settings` |
+| `/dashboard/orders[/<subOrderId>]`, `/dashboard/sub-orders/<id>` | `/(trader)/orders`, `/trader/orders/<id>` |
+| `/dashboard/returns[/<id>]`, `/dashboard/projects[/<id>]` | `/trader/returns[/<id>]`, `/trader/projects[/<id>]` |
+| `/dashboard/listings`, `/dashboard/listings/<id>`, `/dashboard/listings/quick-edit`, `/dashboard/listings/new` | `/(trader)/products`, `/trader/products/<id>`, `/trader/products/bulk`, `/trader/products/new` |
+| `/dashboard/notifications`, `/dashboard/support`, `/dashboard` | `/account/notifications`, `/account/support`, `/` |
+
+`apps/business/app.config.ts` declares `ios.associatedDomains` (`applinks:trader.montralift.com`, host from
+`EXPO_PUBLIC_TRADER_WEB_URL`) and an Android `intentFilters` entry (`autoVerify`, prefixes `/market/` and `/dashboard`);
+`app/+native-intent.tsx` maps the path (anything else, e.g. `/login`, stays as is). Serve from the trader portal
+(`frontend-trader/public/.well-known/`, HTTPS, `application/json`, no redirect):
+
+`/.well-known/apple-app-site-association`:
+
+```json
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["<APPLE_TEAM_ID>.com.montralift.business"],
+        "components": [
+          { "/": "/market/*" },
+          { "/": "/dashboard" },
+          { "/": "/dashboard/*" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`/.well-known/assetlinks.json`:
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.montralift.business",
+      "sha256_cert_fingerprints": ["<SHA-256 of the business app signing key>"]
+    }
+  }
+]
+```
+
+Unmapped dashboard pages (e.g. `/dashboard/balance`) open the app at its home; if that is unwanted, narrow the
+`components` above. Rebuild after changing associated domains.
+
 ## Native modules added during integration
 
 | Package | App | Used for |
@@ -128,6 +189,43 @@ the associated domains, rebuild the app (they are native config). Test with
 | `expo-file-system`, `expo-sharing` | customer | saving Cabin Studio exports (DXF/SVG/PNG/GLB ≤ 15 MB) and opening the share sheet |
 
 All are pinned `~58.0.0`; they are native, so a new development build is needed after `npm install`.
+
+## Store review (App Store Connect / Google Play)
+
+### Demo sign-in for reviewers
+
+Reviewers cannot receive our WhatsApp code, so the backend has a review login:
+
+1. Pick a number Montra owns (a spare SIM), e.g. `+201000000123`. Sign in with it once in each app
+   so the accounts exist: a **customer** account (customer app) and, for the business app, a
+   **trader** account created by an admin with that number as its sign-in phone (or a second number).
+2. On the API set **both** (otherwise the feature is off):
+   ```
+   REVIEW_LOGIN_PHONES=+201000000123,+201000000124   # comma-separated E.164
+   REVIEW_LOGIN_CODE=246810                           # exactly 6 digits
+   ```
+   Those numbers never get a WhatsApp/SMS message and accept only that code. The normal limits
+   still apply (60 s between codes, 5 per hour, 5 tries per code). Every use is logged as
+   `[review-login]`. Remove both variables once the review is approved.
+3. In the review notes (App Store Connect → App Review Information → Notes; Play Console →
+   App content → App access → "All or some functionality is restricted"), paste:
+
+   > Sign in with the phone number **+20 100 000 0123** (country Egypt, or type it with "+").
+   > Tap "Send code on WhatsApp" — no message is sent to this demo number — then enter the code **246810**.
+   > Business app: same steps with **+20 100 000 0124** (a demo trader account).
+   > Account deletion: Account → حذف الحساب (Delete account). Web page: https://montralift.com/account/delete
+
+### Compliance checklist
+
+| Item | Where |
+| --- | --- |
+| Account deletion in the app (Apple 5.1.1(v)) | Customer: Account tab → «حذف الحساب». Business: More → Settings → «حذف الحساب». Both use `DeleteAccountForm` (core) → `POST /auth/me/delete`. |
+| Account deletion web URL (Google Play "Data safety") | `https://montralift.com/account/delete` |
+| Privacy policy URL | `https://montralift.com/privacy` (linked from both sign-in screens and account screens) |
+| Export compliance | `ios.config.usesNonExemptEncryption: false` in both `app.config.ts` (HTTPS only) |
+| Privacy manifest | `ios.privacyManifests` in both `app.config.ts`; answer App Store "App Privacy" the same way: phone number, name, photos, audio, device ID (+ email for the business app) — linked to the user, app functionality, no tracking |
+| Android permissions | camera, photos (picker), microphone (voice notes), notifications; video/audio library, media location and overlays are blocked |
+| Icons and splash | Not in the repo yet: see `apps/*/assets/README.md` |
 
 ## RTL and languages
 

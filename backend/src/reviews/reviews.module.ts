@@ -6,9 +6,10 @@ import { ReviewsAdminController } from './reviews-admin.controller';
 import { ReviewRequestService } from './review-request.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
+import { OpenMarketModule } from '../open-market/open-market.module';
 
 @Module({
-  imports: [PrismaModule, WhatsAppModule],
+  imports: [PrismaModule, WhatsAppModule, OpenMarketModule],
   controllers: [ReviewsController, ReviewsPublicController, ReviewsAdminController],
   providers: [ReviewsService, ReviewRequestService],
 })

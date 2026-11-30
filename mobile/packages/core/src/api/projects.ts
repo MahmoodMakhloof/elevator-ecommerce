@@ -19,7 +19,11 @@
 import { http, upload, type UploadFile } from './http';
 import type { IsoDate, Money, Paged } from './types';
 
-/** Projects, quote requests and service fees are priced in EGP unless a row says otherwise. */
+/**
+ * Projects, quote requests, services and maintenance contracts are Egypt-only
+ * services today (their tables carry no currency), so EGP is their real
+ * currency. A row that carries `currency` (project orders) must use it.
+ */
 export const DEFAULT_CURRENCY = 'EGP';
 
 // ===================================================================== projects
@@ -556,6 +560,15 @@ export function submitCabinDesign(id: string, input: { notes?: string } = {}): P
   return http.post(`/cabin/designs/${encodeURIComponent(id)}/submit`, input);
 }
 
+/**
+ * One-time, 10-minute token for the Cabin Studio WebView (backend
+ * cabin/studio-session.ts). The page trades it at POST /auth/exchange for a
+ * studio-scoped cookie, so the 30-day session token never enters the page.
+ */
+export function studioToken(): Promise<{ token: string; expiresIn: number }> {
+  return http.post('/cabin/studio-token');
+}
+
 export function cabinOrders(signal?: AbortSignal): Promise<CabinOrder[]> {
   return http.get('/cabin/orders', undefined, { signal });
 }
@@ -921,4 +934,69 @@ export function sendChatImage(
   form.append('summary', memory.summary ?? '');
   if (memory.recentProducts?.length) form.append('recentProducts', JSON.stringify(memory.recentProducts));
   return http.post('/chat/image', form, { timeoutMs: 120_000 });
+}
+
+// ─────────────────────────────────────────────────────────── price calculator (backend/src/calculator)
+// Public. The rate card never leaves the server: /config says which choices
+// are priced, /estimate turns one set of choices into a total range (EGP).
+
+export const CALC_TIERS = ['ECONOMY', 'STANDARD', 'PREMIUM'] as const;
+export type CalcTier = (typeof CALC_TIERS)[number];
+export const CALC_CAPACITIES = [320, 450, 630, 1000] as const;
+export type CalcCapacity = (typeof CALC_CAPACITIES)[number];
+export const CALC_BUILDINGS = ['RESIDENTIAL', 'VILLA', 'COMMERCIAL', 'HOSPITAL'] as const;
+export type CalcBuilding = (typeof CALC_BUILDINGS)[number];
+export type CalcDoor = 'SEMI_AUTOMATIC' | 'AUTOMATIC';
+export type CalcMachine = 'GEARED' | 'GEARLESS';
+/** Persons per capacity (kg), as on the web calculator. */
+export const CALC_PERSONS: Record<CalcCapacity, number> = { 320: 4, 450: 6, 630: 8, 1000: 13 };
+
+export type CalculatorConfig =
+  | { enabled: false }
+  | {
+      enabled: true;
+      elevatorEnabled: boolean;
+      maintenanceEnabled: boolean;
+      options: Record<CalcTier, Record<string, { doors: CalcDoor[]; machines: CalcMachine[] }>>;
+    };
+
+export type CalculatorQuery =
+  | { mode: 'installation'; buildingType: CalcBuilding; floors: number; capacity: CalcCapacity; tier: CalcTier; doorType: CalcDoor; machineType: CalcMachine }
+  | { mode: 'maintenance'; buildingType: CalcBuilding; floors: number; tier: CalcTier };
+
+export type CalculatorEstimate =
+  | { priced: false }
+  | { priced: true; stops: number; low: number; high: number; band?: 'upTo5' | 'from6To10' | 'from11' };
+
+export function calculatorConfig(signal?: AbortSignal): Promise<CalculatorConfig> {
+  return http.get('/client/calculator/config', undefined, { signal, auth: false });
+}
+
+export function calculatorEstimate(q: CalculatorQuery, signal?: AbortSignal): Promise<CalculatorEstimate> {
+  return http.get('/client/calculator/estimate', { ...q }, { signal, auth: false });
+}
+
+// ─────────────────────────────────────────────────────────── projects gallery (backend/src/completed-projects)
+
+/** A published completed project (public showcase; Egypt governorates). */
+export interface CompletedProject {
+  id: string;
+  title: string;
+  titleAr: string | null;
+  governorate: string;
+  buildingType: string;
+  floors: number;
+  elevatorsCount: number | null;
+  description: string;
+  images: string[];
+  completedAt: IsoDate | null;
+}
+
+export async function completedProjects(signal?: AbortSignal): Promise<CompletedProject[]> {
+  const res = await http.get<{ items?: CompletedProject[] }>('/client/completed-projects', undefined, { signal, auth: false });
+  return Array.isArray(res?.items) ? res.items : [];
+}
+
+export function completedProject(id: string, signal?: AbortSignal): Promise<CompletedProject> {
+  return http.get(`/client/completed-projects/${encodeURIComponent(id)}`, undefined, { signal, auth: false });
 }

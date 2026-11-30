@@ -120,6 +120,13 @@ export class OrderAddressDto {
   @MaxLength(20)
   postalCode?: string;
 
+  /** ISO country of the address; must match the governorate's country (store countries only). */
+  @ApiProperty({ required: false, example: "EG" })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z]{2}$/)
+  countryCode?: string;
+
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()

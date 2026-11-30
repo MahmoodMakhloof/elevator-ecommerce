@@ -5,6 +5,7 @@ import { parsePhone, toAsciiDigits } from '../../common/phone/international-phon
 import { SUPPORTED_LOCALES } from '../../i18n/i18n';
 
 const E164 = /^\+[1-9]\d{7,14}$/;
+const OTP_CHANNELS = ['whatsapp', 'sms'];
 
 export class RequestPhoneOtpDto {
   /**
@@ -17,12 +18,26 @@ export class RequestPhoneOtpDto {
   @Matches(/^[A-Za-z]{2}$/)
   countryCode?: string;
 
-  /** Normalised to E.164 ("+201012345678"). */
+  /**
+   * Normalised to E.164 ("+201012345678"). An unparseable number (or a known
+   * Arab dial code with a landline) becomes '' and fails validation: never
+   * fall back to the raw input, which could pass the generic E.164 regex.
+   */
   @ApiProperty({ example: '01012345678' })
-  @Transform(({ value, obj }) => parsePhone(value, typeof obj?.countryCode === 'string' ? obj.countryCode : 'EG')?.e164 ?? value)
+  @Transform(({ value, obj }) => parsePhone(value, typeof obj?.countryCode === 'string' ? obj.countryCode : 'EG')?.e164 ?? (typeof value === 'string' ? '' : value))
   @IsString()
   @Matches(E164, { message: 'phone must be a valid mobile number' })
   phone!: string;
+
+  /**
+   * `sms`: the user asked for the code by SMS ("لم يصلك الكود؟"). Default
+   * WhatsApp, which itself falls back to SMS when WhatsApp fails and SMS is
+   * configured. Ignored by verify/link.
+   */
+  @ApiPropertyOptional({ enum: OTP_CHANNELS, default: 'whatsapp' })
+  @IsOptional()
+  @IsIn(OTP_CHANNELS)
+  channel?: 'whatsapp' | 'sms';
 }
 
 export class VerifyPhoneOtpDto extends RequestPhoneOtpDto {
@@ -76,4 +91,29 @@ export class UpdateLocaleDto {
   @ApiProperty({ enum: SUPPORTED_LOCALES })
   @IsIn(SUPPORTED_LOCALES)
   locale!: string;
+}
+
+/** POST /auth/otp/proof — prove a phone without signing in (business app join form). */
+export class PhoneProofDto extends LinkPhoneDto {}
+
+export class DeletionCodeDto {
+  @ApiPropertyOptional({ enum: OTP_CHANNELS, default: 'whatsapp' })
+  @IsOptional()
+  @IsIn(OTP_CHANNELS)
+  channel?: 'whatsapp' | 'sms';
+}
+
+/** DELETE /auth/me: the code sent to the sign-in phone, or the password of an email-only account. */
+export class DeleteAccountDto {
+  @ApiPropertyOptional({ example: '123456' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? toAsciiDigits(value).trim() : value))
+  @Matches(/^\d{6}$/)
+  code?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
 }

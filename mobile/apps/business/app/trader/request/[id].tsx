@@ -9,16 +9,17 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Button, ErrorState, Loading, Screen, Text, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Button, ErrorState, Loading, Screen, Text, formatMoney, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
 import { buildOffer, initialState, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerForm';
 import { confirmAction } from '../../../src/features/trader/shared/confirm';
+import { ReportButton } from '../../../src/features/reports/ReportButton';
 import { actionErrorMessage, isConflict } from '../../../src/features/trader/shared/errors';
 
 export default function TraderRequestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const { data: request, error, loading, refreshing, refresh, reload } = useApi(() => marketApi.traderGetRequest(String(id)), [id], {
     enabled: !!id,
@@ -154,12 +155,25 @@ export default function TraderRequestScreen() {
       <Stack.Screen options={{ title: request.title || t('trader.screens.request') }} />
       <RequestDetails request={request} />
       {open ? (
-        <OfferForm request={request} state={form} onChange={setForm} errors={errors} />
+        <View style={{ gap: theme.spacing.sm }}>
+          <OfferForm request={request} state={form} onChange={setForm} errors={errors} />
+          {request.myOffer?.status === 'ACTIVE' ? (
+            <Text variant="small">
+              {t('trader.offer.priceChangeHint')}
+              {request.myOffer.previousMinPrice != null
+                ? ` ${t('trader.offer.previousPrice', {
+                    price: formatMoney(request.myOffer.previousMinPrice, request.myOffer.currency, request.country.currencyDecimals, locale),
+                  })}`
+                : ''}
+            </Text>
+          ) : null}
+        </View>
       ) : (
         <View style={{ padding: theme.spacing.lg, borderRadius: theme.radius.lg, backgroundColor: theme.colors.muted }}>
           <Text variant="body">{t('trader.request.closed')}</Text>
         </View>
       )}
+      <ReportButton requestId={request.id} />
     </Screen>
   );
 }

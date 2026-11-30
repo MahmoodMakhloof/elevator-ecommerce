@@ -11,6 +11,10 @@
  *  - unpriced (finalPrice 0) → "add to quote request": the cart is then sent
  *    to the Montra team, who call back with a price.
  *  - lead time 999 is the backend's "no listing" sentinel, never shown.
+ *  - outside store countries (useStoreAvailability) the purchase footer is
+ *    replaced by the open-market banner; browsing stays open.
+ *  - verified technicians/companies may get a lower price: `proPrice` →
+ *    «سعر الفنيين» badge with the regular price struck through.
  */
 
 import { useState } from 'react';
@@ -41,6 +45,10 @@ import { SpecsTable } from '../../../src/features/store/components/SpecsTable';
 import { productDescription, productName, useMoney } from '../../../src/features/store/lib/format';
 import { itemWebUrl, shareViaWhatsApp } from '../../../src/features/store/lib/share';
 import { specRows } from '../../../src/features/store/lib/specs';
+import { useStoreAvailability } from '../../../src/features/store/availability/useStoreAvailability';
+import { StoreUnavailableBanner } from '../../../src/features/store/availability/StoreUnavailableBanner';
+import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
+import { ProPriceBadge } from '../../../src/features/store/components/ProPriceBadge';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -53,6 +61,7 @@ export default function ShopItemIdScreen() {
   });
   const [qty, setQty] = useState(1);
   const inCart = useCart((s) => (item ? s.lines.find((l) => l.itemId === item.id)?.quantity ?? 0 : 0));
+  const store = useStoreAvailability();
 
   if (loading) {
     return (
@@ -99,7 +108,9 @@ export default function ShopItemIdScreen() {
     void shareViaWhatsApp(t('store.item.shareText', { name, price: priceText, url: itemWebUrl(item) }));
   };
 
-  const footer = (
+  const footer = !store.available ? (
+    <StoreUnavailableBanner />
+  ) : (
     <View style={styles.footer}>
       <QuantityStepper value={Math.min(qty, maxQty)} onChange={setQty} max={maxQty} />
       <View style={styles.flex}>
@@ -118,7 +129,17 @@ export default function ShopItemIdScreen() {
 
   return (
     <Screen scroll padded={false} refreshing={refreshing} onRefresh={refresh} footer={footer}>
-      <Stack.Screen options={{ title: t('store.screens.item'), headerRight: () => <CartButton /> }} />
+      <Stack.Screen
+        options={{
+          title: t('store.screens.item'),
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <FavoriteButton itemId={item.id} returnTo={`/shop/item/${item.slug || item.id}`} />
+              <CartButton />
+            </View>
+          ),
+        }}
+      />
       <ImageGallery images={item.images ?? []} name={name} />
 
       <View style={styles.body}>
@@ -149,6 +170,7 @@ export default function ShopItemIdScreen() {
         <Card style={styles.priceCard}>
           {priced ? (
             <>
+              {item.proPrice && item.regularPrice ? <ProPriceBadge regularPrice={item.regularPrice} /> : null}
               <Text variant="title" tone="primary">
                 {money(item.finalPrice)}
               </Text>
@@ -209,5 +231,6 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   guarantee: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
 });

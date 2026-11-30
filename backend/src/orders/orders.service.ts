@@ -1,3 +1,5 @@
+import { assertStoreShipsTo } from "../geo/store-countries";
+import { effectiveSupplierPrice } from "../pricing-engine/pro-pricing";
 import {
   Injectable,
   NotFoundException,
@@ -129,8 +131,11 @@ export class OrdersService {
     // front so no pricing, planning or supplier work is wasted on the attempt.
     const customer = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, trustStatus: true },
+      select: { id: true, name: true, trustStatus: true, proVerifiedAt: true },
     });
+    // Verified technician/company: priced with listings' pro prices and the
+    // suppliers are paid those (pricing-engine/pro-pricing.ts).
+    const proPricing = !!customer?.proVerifiedAt;
     if (customer?.trustStatus === "BLOCKED") {
       throw new ForbiddenException(
         "حسابك موقوف مؤقتاً عن إنشاء طلبات جديدة بسبب تكرار فشل التوصيل بسببك. تواصل مع خدمة العملاء لإعادة التفعيل."
@@ -191,7 +196,8 @@ export class OrdersService {
       // Get pricing from pricing engine
       const pricing = await this.pricingEngine.getItemPrice(
         item.itemId,
-        userId
+        userId,
+        { pro: proPricing }
       );
       pricingByItem.set(item.itemId, pricing);
 
@@ -237,7 +243,7 @@ export class OrdersService {
     const priceCeilings = new Map<string, Decimal>(
       [...pricingByItem.entries()].map(([itemId, p]) => [itemId, toDecimal(p.finalPrice)])
     );
-    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings);
+    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings, proPricing);
 
     // Process new item-based orders
     for (const item of itemBasedOrders) {
@@ -373,6 +379,10 @@ export class OrdersService {
     // checkout (SectionsService.findAll ordersEnabled filter) and rejected
     // here as a defense-in-depth server-side gate.
     await this.assertOrdersEnabled(destinationSectionId);
+
+    // The store only ships inside store countries (geo_countries.storeEnabled,
+    // Egypt for now); elsewhere customers use the open market.
+    await assertStoreShipsTo(this.prisma as any, destinationSectionId, dto.shippingAddress?.countryCode);
 
     // Shipping is not charged at checkout. The supplier picks a shipment size
     // when shipping, the platform rate table prices it, and the customer pays
@@ -528,6 +538,7 @@ export class OrdersService {
           depositAmount: deposit.depositAmount,
           loyaltyTier,
           loyaltyDiscount: loyaltyDiscount.toNumber(),
+          ...(proPricing ? { proPricing: true } : {}),
           orderItems: {
             create: orderItemsData.map((oi) => ({
               ...oi,
@@ -1447,7 +1458,9 @@ export class OrdersService {
   // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
   private async planSuppliersForOrder(
     items: { itemId: string; quantity: number }[],
-    priceCeilings?: Map<string, Decimal>
+    priceCeilings?: Map<string, Decimal>,
+    /** Pro order: suppliers cost their listing proPrice (pro-pricing.ts). */
+    pro = false
   ): Promise<
     Map<
       string,
@@ -1476,7 +1489,7 @@ export class OrdersService {
       if (!l.supplier?.isActive || !l.supplier?.isVerified) return false;
       // Never plan a supplier who costs more than the customer pays.
       const ceiling = priceCeilings?.get(l.itemId);
-      if (ceiling && toDecimal(l.supplierPrice).gt(ceiling)) return false;
+      if (ceiling && effectiveSupplierPrice(l, pro).gt(ceiling)) return false;
       const available = (l.stock || 0) - (l.reservedStock || 0);
       return available >= (qtyMap.get(l.itemId) || 1);
     });
@@ -1507,7 +1520,7 @@ export class OrdersService {
       const existing = m.get(l.supplierId);
       const candidate = {
         listingId: l.id,
-        price: toDecimal(l.supplierPrice),
+        price: effectiveSupplierPrice(l, pro),
         shippingCost: toDecimal(l.shippingCost ?? 0),
         score: l.supplierScore || 0,
       };

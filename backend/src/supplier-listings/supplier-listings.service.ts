@@ -14,6 +14,7 @@ import { CatalogSheetRow, ExcelService, ListingRow } from "../excel/excel.servic
 import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
+import { normalizeProPrice } from "../pricing-engine/pro-pricing";
 import { PageRequest, PagedWithCounts, pagedWithCounts, statusCounts, totalFromCounts } from "../common/pagination.util";
 
 /**
@@ -216,11 +217,13 @@ export class SupplierListingsService {
       dto.supplierPrice
     );
 
+    const proPrice = this.validProPrice(dto.proPrice, dto.supplierPrice);
     const listing = await this.prisma.supplierListing.create({
       data: {
         itemId: dto.itemId,
         supplierId: user.traderProfile.id,
         supplierPrice: dto.supplierPrice,
+        ...(proPrice ? { proPrice } : {}),
         stock: dto.stock,
         leadTimeDays: dto.leadTimeDays,
         status:
@@ -404,6 +407,15 @@ export class SupplierListingsService {
     return listing;
   }
 
+  /** Pro price («سعر الفنيين») checked against the regular price; 400 when invalid. */
+  private validProPrice(proPrice: number | null | undefined, supplierPrice: DecimalLike) {
+    try {
+      return normalizeProPrice(proPrice, supplierPrice);
+    } catch (e: any) {
+      throw new BadRequestException(e?.message ?? "Invalid pro price");
+    }
+  }
+
   async update(userId: string, id: string, dto: UpdateSupplierListingDto) {
     const listing = await this.findOne(userId, id);
 
@@ -428,6 +440,18 @@ export class SupplierListingsService {
     // Build update data - only include fields that are provided
     const updateData: any = {};
     if (dto.supplierPrice !== undefined) updateData.supplierPrice = dto.supplierPrice;
+    if (dto.proPrice !== undefined) {
+      updateData.proPrice = this.validProPrice(dto.proPrice, dto.supplierPrice ?? listing.supplierPrice);
+    } else if (
+      dto.supplierPrice !== undefined &&
+      listing.proPrice !== null &&
+      listing.proPrice !== undefined &&
+      toDecimal(listing.proPrice as any).gte(toDecimal(dto.supplierPrice))
+    ) {
+      // A regular price cut to or below the pro price makes the pro price
+      // meaningless: drop it rather than keep a stale "discount".
+      updateData.proPrice = null;
+    }
     if (dto.stock !== undefined) updateData.stock = dto.stock;
     if (dto.leadTimeDays !== undefined) updateData.leadTimeDays = dto.leadTimeDays;
     if (dto.status !== undefined && listing.status !== "PENDING_REVIEW") {

@@ -12,10 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RequesterBadge } from "@/components/market/RequesterBadge";
+import { ReportButton } from "@/components/market/ReportButton";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { flag, localName, placeLabel, type MarketRequest } from "@/lib/market";
+import { flag, formatMoney, localName, placeLabel, type MarketRequest } from "@/lib/market";
 
 const VALIDITY = [
   { hours: 24, key: "hours24" },
@@ -268,7 +269,23 @@ function MarketRequestView() {
             <div className="space-y-1.5">
               <Label htmlFor="offer-note">{m.note}</Label>
               <Textarea id="offer-note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+              {/\d[\d\s()\-]{7,}\d|[\u0660-\u0669]{9,}|@|wa\.me|whatsapp\.com/i.test(note) && (
+                <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{m.noteHint}</p>
+              )}
             </div>
+            {hasOffer && (
+              <p className="text-xs text-muted-foreground">
+                {m.priceUpdatedNote}
+                {req.myOffer?.previousMinPrice != null && (
+                  <>
+                    {" "}
+                    {interpolate(m.previousPrice, {
+                      price: formatMoney(req.myOffer.previousMinPrice, req.myOffer.currency, req.country.currencyDecimals, locale),
+                    })}
+                  </>
+                )}
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-3">
               <Button type="submit" variant="electric" disabled={!validRows.length || saving}>
@@ -286,6 +303,7 @@ function MarketRequestView() {
                   {m.decline}
                 </Button>
               )}
+              <ReportButton requestId={id} />
             </div>
           </form>
         </Section>

@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { WhatsAppLinkCard } from "@/components/whatsapp/WhatsAppLinkCard";
+import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
@@ -265,6 +266,17 @@ export default function ProfilePage() {
             </form>
           </CardContent>
         </Card>
+
+        {/* Self-service account deletion (App Store / Google Play requirement) */}
+        <DeleteAccountCard />
+
+        <p className="text-center text-xs text-muted-foreground">
+          <Link href="/privacy" className="hover:underline">{isAr ? "سياسة الخصوصية" : "Privacy policy"}</Link>
+          {" · "}
+          <Link href="/terms" className="hover:underline">{isAr ? "شروط الاستخدام" : "Terms of use"}</Link>
+          {" · "}
+          <Link href="/account/delete" className="hover:underline">{isAr ? "حذف الحساب" : "Account deletion"}</Link>
+        </p>
       </div>
     </PageContainer>
   );

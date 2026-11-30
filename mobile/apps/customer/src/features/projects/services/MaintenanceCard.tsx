@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { Card, Price, Text, formatDate, useI18n, useTheme, type projectsApi } from '@montra/core';
+import { Card, Price, Text, formatDate, useI18n, useTheme, projectsApi } from '@montra/core';
 import { StatusBadge } from '../shared/StatusBadge';
 
 /** A maintenance contract: period, monthly price, and whether an invoice is waiting. */
@@ -22,7 +22,7 @@ export function MaintenanceCard({ contract, onPress }: { contract: projectsApi.M
         </Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text variant="caption">{t('projects.maintenance.perMonth')}</Text>
-          <Price amount={contract.monthlyPrice} currency="EGP" variant="label" />
+          <Price amount={contract.monthlyPrice} currency={projectsApi.DEFAULT_CURRENCY} variant="label" />
         </View>
         {unpaid > 0 ? (
           <Text variant="label" tone="warning">

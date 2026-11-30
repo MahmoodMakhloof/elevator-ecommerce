@@ -7,8 +7,14 @@ import { useSyncExternalStore } from "react";
  * studio in a react-native-webview (mobile/apps/customer/app/project/studio.tsx).
  *
  * Before the page's own code runs, and only on the storefront origin, the app
- * injects `window.__MONTRA_APP__` (no secrets) and, when signed in, a
- * fetch/XHR patch that adds the Bearer header to API calls. The page talks back
+ * injects `window.__MONTRA_APP__` (no secrets). When the user is signed in it
+ * does NOT hand the page its session token: it injects a one-time, 10-minute
+ * exchange token (POST /cabin/studio-token) that the injected script trades
+ * at POST /auth/exchange for an httpOnly, studio-scoped session cookie
+ * (backend cabin/studio-session.ts: cabin routes + GET /auth/me only, a few
+ * hours, never renewed). Until that exchange settles, the script holds back
+ * the page's API requests (fetch/XHR), so the first /auth/me already sees the
+ * session; `appSessionReady()` exposes the same promise. The page talks back
  * with JSON strings `{ source: "montra-studio", type, payload }`, validated by
  * the app's `parseStudioMessage` (mobile/apps/customer/src/features/projects/
  * cabin/studioBridge.ts) — keep the messages below in step with it.
@@ -25,6 +31,8 @@ export interface MontraAppInfo {
   locale?: string;
   signedIn?: boolean;
   bridgeVersion?: number;
+  /** bridgeVersion ≥ 2: settles once the studio session cookie is set (true) or the exchange failed (false). */
+  session?: Promise<boolean>;
   /** The app's own sender: wraps `{ source: "montra-studio", type, payload }`. */
   postMessage?: (type: string, payload?: Record<string, unknown> | null) => void;
 }
@@ -76,6 +84,17 @@ export function postToApp(message: AppMessage): void {
   } catch {
     // The bridge is best-effort: the page must keep working without it.
   }
+}
+
+/**
+ * Resolves when the app's studio session is in place: true once the cookie is
+ * set, false when there is none (guest, website, or a failed exchange — the
+ * page then behaves as signed out and `auth-required` asks the app again).
+ */
+export function appSessionReady(): Promise<boolean> {
+  if (!isInMontraApp()) return Promise.resolve(false);
+  const p = window.__MONTRA_APP__?.session;
+  return p && typeof p.then === "function" ? p.then((ok) => ok === true, () => false) : Promise.resolve(false);
 }
 
 const subscribe = () => () => {};

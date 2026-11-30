@@ -14,6 +14,7 @@ import { ClientItemsService } from './client-items.service';
 import { CheckAvailabilityDto } from './dto/check-availability.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 
 /** Integer query param clamped to [min, max]; missing/NaN falls back. */
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -64,36 +65,41 @@ export class ClientItemsController {
     return { items: await this.clientItemsService.findAllForSitemap() };
   }
 
+  // Optional auth: a signed-in verified pro gets the pro price checkout will
+  // charge (pricing-engine/pro-pricing.ts), so the cart and order agree.
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Post('availability')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Check live stock availability for a set of cart lines (public)',
   })
-  async checkAvailability(@Body() dto: CheckAvailabilityDto) {
+  async checkAvailability(@Body() dto: CheckAvailabilityDto, @CurrentUser('id') userId?: string) {
     return {
-      items: await this.clientItemsService.checkAvailability(dto.items),
+      items: await this.clientItemsService.checkAvailability(dto.items, userId),
     };
   }
 
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('slug/:slug')
-  @ApiOperation({ summary: 'Get item by SEO slug with pricing (public)' })
+  @ApiOperation({ summary: 'Get item by SEO slug with pricing (public; pro price for signed-in verified pros)' })
   async findBySlug(
     @Param('slug') slug: string,
+    @CurrentUser('id') userId?: string,
   ) {
-    return this.clientItemsService.findBySlug(decodeURIComponent(slug), undefined);
+    return this.clientItemsService.findBySlug(decodeURIComponent(slug), userId);
   }
 
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
-  @ApiOperation({ summary: 'Get item by ID with pricing (public)' })
+  @ApiOperation({ summary: 'Get item by ID with pricing (public; pro price for signed-in verified pros)' })
   async findOne(
     @Param('id') id: string,
+    @CurrentUser('id') userId?: string,
   ) {
-    // Note: For personalized pricing, client can pass token in header
-    // but endpoint remains public for unauthenticated users
-    return this.clientItemsService.findOne(id, undefined);
+    return this.clientItemsService.findOne(id, userId);
   }
 }
 

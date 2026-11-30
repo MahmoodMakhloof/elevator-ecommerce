@@ -1,11 +1,17 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, PartnerApplication } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { TraderAccountsService } from '../traders/trader-accounts.service';
+import { GeoService } from '../geo/geo.service';
+import { verifyPhoneProof } from '../auth/otp/phone-proof';
+import { rejectionReason, storedPhoneForms } from './partner-application.util';
 import {
+  ApprovePartnerApplicationDto,
   CreatePartnerApplicationDto,
   PartnerApplicationListQueryDto,
+  PartnerApplicationStatusQueryDto,
   UpdatePartnerApplicationDto,
 } from './dto/partner-application.dto';
 
@@ -32,6 +38,8 @@ export class PartnerApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly traderAccounts: TraderAccountsService,
+    private readonly geo: GeoService,
   ) {}
 
   /** Public: records an application and tells the admins. Never creates an account. */
@@ -41,6 +49,16 @@ export class PartnerApplicationsService {
       this.logger.warn('Partner application honeypot filled; dropped');
       return { ok: true, reference: newReference() };
     }
+
+    // Phone ownership (business app): a bad proof is refused, none is allowed (web form).
+    const phoneVerified = dto.phoneProof ? verifyPhoneProof(dto.phoneProof, dto.phone) : false;
+    if (dto.phoneProof && !phoneVerified) {
+      throw new BadRequestException('Phone verification expired or does not match; request a new code');
+    }
+    const countryCode = dto.countryCode ?? 'EG';
+    const region = dto.regionId ? await this.geo.assertRegion(countryCode, dto.regionId) : null;
+    const governorate = dto.governorate ?? region?.nameAr;
+    if (!governorate) throw new BadRequestException('governorate or regionId is required');
 
     const repeat = await this.prisma.partnerApplication.findFirst({
       where: {
@@ -54,13 +72,28 @@ export class PartnerApplicationsService {
     });
     if (repeat) return { ok: true, reference: repeat.reference };
 
+    // Unknown or retired categories are dropped rather than refusing the application.
+    const categoryIds = dto.categoryIds?.length
+      ? (
+          await this.prisma.category.findMany({
+            where: { id: { in: [...new Set(dto.categoryIds)] }, isActive: true },
+            select: { id: true },
+          })
+        ).map((c) => c.id)
+      : [];
+    const served = [...new Set(dto.servedCountries ?? [])].filter((c) => c !== countryCode);
     const data = {
       kind: dto.kind,
       companyName: dto.companyName,
       contactName: dto.contactName,
       phone: dto.phone,
       email: dto.email ?? null,
-      governorate: dto.governorate,
+      countryCode,
+      regionId: region?.id ?? null,
+      phoneVerifiedAt: phoneVerified ? now : null,
+      categoryIds: categoryIds.length ? categoryIds : undefined,
+      servedCountries: served.length ? served : undefined,
+      governorate,
       city: dto.city ?? null,
       commercialRecord: dto.commercialRecord ?? null,
       specialties: dto.specialties ?? null,
@@ -80,7 +113,7 @@ export class PartnerApplicationsService {
       .create({
         type: 'PARTNER_APPLICATION_SUBMITTED',
         title: 'طلب انضمام جديد',
-        message: `${KIND_LABEL[created.kind]}: ${created.companyName} (${created.governorate}) — ${created.reference}`,
+        message: `${KIND_LABEL[created.kind]}: ${created.companyName} (${created.governorate}، ${created.countryCode}) — ${created.reference}`,
         link: '/dashboard/partner-applications',
         metadata: { partnerApplicationId: created.id, kind: created.kind },
       })
@@ -89,12 +122,47 @@ export class PartnerApplicationsService {
     return { ok: true, reference: created.reference };
   }
 
+  /**
+   * Public: where an application stands, for the applicant (reference + the
+   * phone it was sent with). Only the status, dates and the rejection reason.
+   */
+  async status(q: PartnerApplicationStatusQueryDto) {
+    const app = await this.prisma.partnerApplication.findFirst({
+      where: { reference: q.ref, phone: { in: storedPhoneForms(q.phone) } },
+      select: {
+        reference: true,
+        kind: true,
+        status: true,
+        countryCode: true,
+        createdAt: true,
+        reviewedAt: true,
+        phoneVerifiedAt: true,
+        adminNotes: true,
+        traderId: true,
+      },
+    });
+    if (!app) throw new NotFoundException('Partner application not found');
+    return {
+      reference: app.reference,
+      kind: app.kind,
+      status: app.status,
+      countryCode: app.countryCode,
+      submittedAt: app.createdAt,
+      reviewedAt: app.reviewedAt,
+      phoneVerified: !!app.phoneVerifiedAt,
+      /** Approved with an account: sign in to the business app with this phone. */
+      accountReady: app.status === 'APPROVED' && !!app.traderId,
+      rejectionReason: app.status === 'REJECTED' ? rejectionReason(app.adminNotes) : null,
+    };
+  }
+
   async list(query: PartnerApplicationListQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const where: Prisma.PartnerApplicationWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.kind ? { kind: query.kind } : {}),
+      ...(query.countryCode ? { countryCode: query.countryCode } : {}),
     };
     const [rows, total, grouped] = await Promise.all([
       this.prisma.partnerApplication.findMany({
@@ -106,7 +174,10 @@ export class PartnerApplicationsService {
       this.prisma.partnerApplication.count({ where }),
       this.prisma.partnerApplication.groupBy({
         by: ['status'],
-        where: query.kind ? { kind: query.kind } : {},
+        where: {
+          ...(query.kind ? { kind: query.kind } : {}),
+          ...(query.countryCode ? { countryCode: query.countryCode } : {}),
+        },
         _count: { _all: true },
       }),
     ]);
@@ -128,6 +199,45 @@ export class PartnerApplicationsService {
       },
     });
     return (await this.withReviewers([row]))[0];
+  }
+
+  /**
+   * Approves a supplier application by creating its trader account: the
+   * applicant's phone becomes the sign-in phone (business app, WhatsApp code),
+   * with the application's country, categories and export countries unless
+   * the admin overrides them. Cabin factories still go through their own page.
+   */
+  async approve(id: string, dto: ApprovePartnerApplicationDto, adminId: string, now = new Date()) {
+    const app = await this.prisma.partnerApplication.findUnique({ where: { id } });
+    if (!app) throw new NotFoundException('Partner application not found');
+    if (app.kind !== 'SUPPLIER') throw new BadRequestException('Create cabin factories from the cabin manufacturers page');
+    if (app.traderId || app.status === 'APPROVED') throw new ConflictException('This application was already approved');
+
+    const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    const result = await this.traderAccounts.createTrader({
+      name: dto.name ?? app.contactName,
+      companyName: dto.companyName ?? app.companyName,
+      phone: app.phone,
+      email: dto.email ?? app.email ?? undefined,
+      countryCode: dto.countryCode ?? app.countryCode,
+      interestCategoryIds: dto.interestCategoryIds ?? asList(app.categoryIds),
+      servedCountries: dto.servedCountries ?? asList(app.servedCountries),
+      commercialRecord: app.commercialRecord ?? undefined,
+      governorate: app.governorate || undefined,
+      city: app.city ?? undefined,
+      description: app.specialties ?? undefined,
+    });
+    const row = await this.prisma.partnerApplication.update({
+      where: { id },
+      data: {
+        status: 'APPROVED',
+        traderId: result.traderProfile?.id ?? null,
+        reviewedById: adminId,
+        reviewedAt: now,
+        ...(dto.adminNotes !== undefined ? { adminNotes: dto.adminNotes || null } : {}),
+      },
+    });
+    return { application: (await this.withReviewers([row]))[0], trader: result.traderProfile, loginPhone: result.user.loginPhone, warnings: result.warnings };
   }
 
   private async withReviewers(rows: PartnerApplication[]) {

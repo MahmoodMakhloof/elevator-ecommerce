@@ -98,6 +98,13 @@ export interface StoreItem {
   images?: string[];
   /** Customer unit price; 0 means "no price yet" (send as a quote request). */
   finalPrice: number;
+  /**
+   * Verified pro pricing («سعر الفنيين», backend pricing-engine/pro-pricing.ts):
+   * true for a signed-in verified technician/company whose price is lower;
+   * finalPrice is then the pro price and regularPrice what others pay.
+   */
+  proPrice?: boolean;
+  regularPrice?: number;
   stockAvailability: StockAvailability;
 }
 
@@ -151,7 +158,8 @@ export function getItem(idOrSlug: string, signal?: AbortSignal): Promise<StoreIt
   const path = UUID.test(idOrSlug)
     ? `/client/items/${encodeURIComponent(idOrSlug)}`
     : `/client/items/slug/${encodeURIComponent(idOrSlug)}`;
-  return http.get<StoreItem>(path, undefined, { signal, auth: false });
+  // Signed in when possible: a verified pro gets their pro price (optional auth server-side).
+  return http.get<StoreItem>(path, undefined, { signal });
 }
 
 export interface CartLineAvailability {
@@ -172,7 +180,8 @@ export function checkAvailability(
   items: Array<{ itemId: string; quantity: number }>,
   signal?: AbortSignal,
 ): Promise<{ items: CartLineAvailability[] }> {
-  return http.post('/client/items/availability', { items }, { signal, auth: false });
+  // Signed in when possible: the cart must show the price checkout charges (pro price for verified pros).
+  return http.post('/client/items/availability', { items }, { signal });
 }
 
 /** Parent categories with their (active) children. */
@@ -650,4 +659,105 @@ export interface CartQuoteInput {
 
 export function submitCartQuote(input: CartQuoteInput): Promise<{ reference: string; token: string }> {
   return http.post('/quote-requests', input);
+}
+
+// ─────────────────────────────────────────────────────────── store countries
+
+/**
+ * Where the store ships (backend geo_countries.storeEnabled; Egypt for now).
+ * Older APIs without the flag: Egypt only. Unknown country → available
+ * (never block on a guess); the API refuses checkout elsewhere anyway
+ * (code STORE_NOT_AVAILABLE).
+ */
+export function storeAvailableIn(
+  countryCode: string | null | undefined,
+  countries: Array<{ code: string; storeEnabled?: boolean }>,
+): boolean {
+  if (!countryCode) return true;
+  const row = countries.find((c) => c.code === countryCode.toUpperCase());
+  if (!row) return true;
+  return row.storeEnabled ?? row.code === 'EG';
+}
+
+export const STORE_NOT_AVAILABLE = 'STORE_NOT_AVAILABLE';
+
+// ─────────────────────────────────────────────────────────── favorites (backend/src/favorites)
+
+export interface FavoriteRow {
+  id: string;
+  itemId: string;
+  createdAt: IsoDate;
+  item: StoreItem;
+}
+
+export function listFavorites(signal?: AbortSignal): Promise<FavoriteRow[]> {
+  return http.get('/favorites', undefined, { signal });
+}
+
+export function addFavorite(itemId: string): Promise<unknown> {
+  return http.post(`/favorites/${encodeURIComponent(itemId)}`);
+}
+
+export function removeFavorite(itemId: string): Promise<unknown> {
+  return http.delete(`/favorites/${encodeURIComponent(itemId)}`);
+}
+
+// ─────────────────────────────────────────────────────────── order reviews (backend/src/reviews)
+
+/** A delivered order not reviewed yet (supplier identity stripped server-side). */
+export interface ReviewableOrder {
+  id: string;
+  orderNumber?: string | null;
+  total?: Money;
+  currency?: string | null;
+  updatedAt: IsoDate;
+  orderItems: Array<{ id: string; quantity: number; item?: { id: string; name: string; nameAr?: string | null } | null }>;
+}
+
+export interface OrderReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: IsoDate;
+}
+
+export function reviewableOrders(signal?: AbortSignal): Promise<ReviewableOrder[]> {
+  return http.get('/reviews/reviewable-orders', undefined, { signal });
+}
+
+export function orderReviews(orderId: string, signal?: AbortSignal): Promise<OrderReview[]> {
+  return http.get(`/reviews/order/${encodeURIComponent(orderId)}`, undefined, { signal });
+}
+
+/** One review per order: Montra is rated, never a named supplier. */
+export function reviewOrder(input: { orderId: string; rating: number; comment?: string }): Promise<unknown> {
+  return http.post('/reviews', input);
+}
+
+// ─────────────────────────────────────────────────────────── cart sharing (backend/src/cart-shares)
+
+export interface SharedCartItem {
+  itemId: string;
+  slug: string | null;
+  name: string;
+  nameAr: string | null;
+  image: string | null;
+  price: number;
+  quantity: number;
+  inStock: boolean;
+}
+
+export interface SharedCart {
+  items: SharedCartItem[];
+  droppedCount: number;
+  expiresAt: IsoDate;
+}
+
+/** Ready cart link (7 days, ≤ 20 lines); `url` is the storefront /cart/share/<token> page. */
+export function shareCart(items: Array<{ itemId: string; quantity: number }>): Promise<SharedCart & { token: string; url: string }> {
+  return http.post('/client/cart-shares', { items });
+}
+
+export function getSharedCart(token: string, signal?: AbortSignal): Promise<SharedCart> {
+  return http.get(`/client/cart-shares/${encodeURIComponent(token)}`, undefined, { signal, auth: false });
 }

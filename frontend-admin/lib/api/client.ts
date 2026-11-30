@@ -1258,8 +1258,140 @@ class ApiClient {
     return (await this.client.get("/admin/geo/countries")).data;
   }
 
-  async updateCountry(code: string, data: { isEnabled?: boolean; vatRate?: number }) {
+  async updateCountry(
+    code: string,
+    data: {
+      isEnabled?: boolean;
+      vatRate?: number;
+      weekendDays?: number[];
+      currencyDecimals?: number;
+      sortOrder?: number;
+      proDocs?: Record<string, string[]>;
+    },
+  ) {
     return (await this.client.patch(`/admin/geo/countries/${encodeURIComponent(code)}`, data)).data;
+  }
+
+  // ── Open market admin operations (moderation, reports, KPIs, regions) ────
+
+  async getCountryRegions(code: string) {
+    return (await this.client.get(`/admin/geo/countries/${encodeURIComponent(code)}/regions`)).data;
+  }
+
+  async addRegion(code: string, data: { nameAr: string; nameEn: string }) {
+    return (await this.client.post(`/admin/geo/countries/${encodeURIComponent(code)}/regions`, data)).data;
+  }
+
+  async updateRegion(id: string, data: { nameAr?: string; nameEn?: string; sortOrder?: number; isActive?: boolean }) {
+    return (await this.client.patch(`/admin/geo/regions/${encodeURIComponent(id)}`, data)).data;
+  }
+
+  async deleteRegion(id: string) {
+    return (await this.client.delete(`/admin/geo/regions/${encodeURIComponent(id)}`)).data;
+  }
+
+  async getMarketKpis(params: { from?: string; to?: string; countryCode?: string } = {}) {
+    return (await this.client.get("/admin/market/kpis", { params: compactParams(params) })).data;
+  }
+
+  async hidePartRequest(id: string, reason: string) {
+    return (await this.client.post(`/admin/market/requests/${encodeURIComponent(id)}/hide`, { reason })).data;
+  }
+
+  async unhidePartRequest(id: string) {
+    return (await this.client.post(`/admin/market/requests/${encodeURIComponent(id)}/unhide`)).data;
+  }
+
+  async closePartRequest(id: string, reason?: string) {
+    return (await this.client.post(`/admin/market/requests/${encodeURIComponent(id)}/close`, reason ? { reason } : {})).data;
+  }
+
+  async redispatchPartRequest(id: string): Promise<{ newTraders: number; reminded: number }> {
+    return (await this.client.post(`/admin/market/requests/${encodeURIComponent(id)}/redispatch`)).data;
+  }
+
+  async getInviteCandidates(id: string, params: { search?: string; countryCode?: string; categoryId?: string; limit?: number } = {}) {
+    return (await this.client.get(`/admin/market/requests/${encodeURIComponent(id)}/invite-candidates`, { params: compactParams(params) })).data;
+  }
+
+  async inviteTraders(id: string, traderIds: string[]): Promise<{ invited: number; skipped: number }> {
+    return (await this.client.post(`/admin/market/requests/${encodeURIComponent(id)}/invite`, { traderIds })).data;
+  }
+
+  async hidePartOffer(id: string, reason: string) {
+    return (await this.client.post(`/admin/market/offers/${encodeURIComponent(id)}/hide`, { reason })).data;
+  }
+
+  async unhidePartOffer(id: string) {
+    return (await this.client.post(`/admin/market/offers/${encodeURIComponent(id)}/unhide`)).data;
+  }
+
+  async getMutedTraders(countryCode?: string) {
+    return (await this.client.get("/admin/market/traders/muted", { params: compactParams({ countryCode }) })).data;
+  }
+
+  async muteTrader(id: string, data: { reason: string; until?: string }) {
+    return (await this.client.post(`/admin/market/traders/${encodeURIComponent(id)}/mute`, data)).data;
+  }
+
+  async unmuteTrader(id: string) {
+    return (await this.client.post(`/admin/market/traders/${encodeURIComponent(id)}/unmute`)).data;
+  }
+
+  async getMarketReports(params: { status?: string; targetType?: string; countryCode?: string; page?: number; limit?: number } = {}) {
+    return (await this.client.get("/admin/market/reports", { params: compactParams(params) })).data;
+  }
+
+  async resolveMarketReport(id: string, data: { action: string; note?: string; muteUntil?: string; reviewId?: string }) {
+    return (await this.client.post(`/admin/market/reports/${encodeURIComponent(id)}/resolve`, data)).data;
+  }
+
+  async getMarketReviews(params: { page?: number; limit?: number; hidden?: boolean; countryCode?: string } = {}) {
+    return (await this.client.get("/admin/reviews/market", { params: compactParams(params) })).data;
+  }
+
+  async setMarketReviewVisibility(id: string, isPublic: boolean) {
+    return (await this.client.patch(`/admin/reviews/market/${encodeURIComponent(id)}/visibility`, { isPublic })).data;
+  }
+
+  /** Trader with phone sign-in, country, categories and export countries (POST /traders/admin). */
+  async createTraderAdmin(data: {
+    name: string;
+    companyName: string;
+    phone: string;
+    countryCode: string;
+    email?: string;
+    password?: string;
+    description?: string;
+    commercialRecord?: string;
+    taxId?: string;
+    address?: string;
+    city?: string;
+    governorate?: string;
+    interestCategoryIds?: string[];
+    servedCountries?: string[];
+    partnerApplicationId?: string;
+  }) {
+    return (await this.client.post("/traders/admin", data)).data as { warnings: string[]; traderProfile: { id: string } | null };
+  }
+
+  async getTraderMarketProfile(id: string) {
+    return (await this.client.get(`/traders/admin/${encodeURIComponent(id)}/market`)).data;
+  }
+
+  async updateTraderMarketProfile(id: string, data: { countryCode?: string; interestCategoryIds?: string[]; servedCountries?: string[] }) {
+    return (await this.client.patch(`/traders/admin/${encodeURIComponent(id)}`, data)).data as { warnings?: string[] };
+  }
+
+  async approvePartnerApplication(
+    id: string,
+    data: { countryCode?: string; interestCategoryIds?: string[]; servedCountries?: string[]; email?: string; adminNotes?: string } = {},
+  ) {
+    return (await this.client.post(`/admin/partner-applications/${encodeURIComponent(id)}/approve`, data)).data as {
+      loginPhone: string | null;
+      warnings: string[];
+      trader: { id: string } | null;
+    };
   }
 
   /** A path the API returned ("/api/v1/files/…") as an absolute URL on the API host. */
@@ -2426,6 +2558,13 @@ class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+/** Drops undefined / null / "" so they are not sent as query params. */
+function compactParams(params: Record<string, unknown>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") out[k] = v as string | number | boolean;
+  return out;
+}
 
 /** A delivered sub-order whose held money is not payable until the delivery is confirmed. */
 export interface SupplierPendingRelease {

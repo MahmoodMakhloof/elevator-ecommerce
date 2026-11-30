@@ -31,6 +31,7 @@ import { ContactSheet } from '../../../src/features/market/ContactSheet';
 import { OfferCard } from '../../../src/features/market/OfferCard';
 import { RateForm } from '../../../src/features/market/RateForm';
 import { useContactFlow } from '../../../src/features/market/useContactFlow';
+import { ReportButton } from '../../../src/features/reports/ReportButton';
 
 export default function RequestOfferOfferIdScreen() {
   const theme = useTheme();
@@ -137,6 +138,7 @@ export default function RequestOfferOfferIdScreen() {
         fullWidth
         onPress={() => router.replace({ pathname: '/request/[id]', params: { id: data.id } })}
       />
+      <ReportButton offerId={offer.id} traderName={offer.trader.companyName} />
       <ContactSheet
         visible={!!flow.sheet}
         onClose={flow.closeSheet}

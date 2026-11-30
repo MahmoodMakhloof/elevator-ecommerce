@@ -5,6 +5,7 @@ import { AuthProvider } from "@/components/providers/auth-provider";
 import { ADMIN_DIRECTION } from "@/lib/i18n";
 import { THEME_INIT_SCRIPT } from "@/lib/theme/theme-constants";
 import "./globals.css";
+import { MonitoringInit } from "@/lib/monitoring";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -37,6 +38,7 @@ export default function RootLayout({
       <body
         className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}
       >
+        <MonitoringInit />
         <AuthProvider>
           {children}
         </AuthProvider>

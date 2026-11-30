@@ -83,6 +83,10 @@ export default function TraderProductsScreen() {
           {t('trader.products.itemRequestsLink')}
         </Text>
       </Pressable>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+        <Chip label={t('trader.bulk.link')} icon="pricetags-outline" onPress={() => router.push('/trader/products/bulk')} />
+        <Chip label={t('trader.coverage.link')} icon="map-outline" onPress={() => router.push('/trader/coverage')} />
+      </View>
     </View>
   );
 

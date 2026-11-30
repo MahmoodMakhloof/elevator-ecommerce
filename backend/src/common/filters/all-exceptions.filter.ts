@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
+import { reportServerError } from '../../monitoring/monitoring';
 
 /**
  * Catches every unhandled exception and returns a consistent, safe error shape.
@@ -35,6 +36,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         `${request.method} ${request.url} -> ${status}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
+      // No-op unless SENTRY_DSN is set (docs/MONITORING.md).
+      reportServerError(exception, request, status);
     } else {
       this.logger.warn(
         `${request.method} ${request.url} -> ${status}: ${

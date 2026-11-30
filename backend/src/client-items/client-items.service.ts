@@ -27,6 +27,13 @@ export interface ClientItemDto {
   images?: string[];
   // Client-visible pricing
   finalPrice: number;
+  /**
+   * Verified pro pricing (pricing-engine/pro-pricing.ts): present only for a
+   * signed-in verified technician/company when their price is lower. Then
+   * finalPrice is the pro price and regularPrice what others pay.
+   */
+  proPrice?: boolean;
+  regularPrice?: number;
   stockAvailability: {
     totalStock: number;
     lowestLeadTime: number;
@@ -274,7 +281,8 @@ export class ClientItemsService {
    */
   async enrichItem(item: any, clientId?: string): Promise<ClientItemDto> {
     try {
-      const pricing = await this.pricingEngine.getItemPrice(item.id, clientId);
+      // Customer price: a verified pro gets listings' pro prices.
+      const pricing = await this.pricingEngine.getCustomerItemPrice(item.id, clientId);
       return this.mapToClientDto(item, pricing);
     } catch (error) {
       return this.mapToClientDto(item, {
@@ -362,7 +370,8 @@ export class ClientItemsService {
     for (const id of ids) {
       if (!itemById.has(id)) continue;
       try {
-        const pricing = await this.pricingEngine.getItemPrice(id, clientId);
+        // Same customer price checkout charges (pro price for verified pros).
+        const pricing = await this.pricingEngine.getCustomerItemPrice(id, clientId);
         stockById.set(id, Math.max(0, pricing.stockAvailability.totalStock));
         priceById.set(id, toDecimal(pricing.finalPrice).toNumber());
       } catch {
@@ -396,12 +405,16 @@ export class ClientItemsService {
     item: any,
     pricing: {
       finalPrice: DecimalLike;
+      regularPrice?: number;
       stockAvailability: {
         totalStock: number;
         lowestLeadTime: number;
       };
     },
   ): ClientItemDto {
+    const finalPrice = toDecimal(pricing.finalPrice).toNumber();
+    const proDiscount =
+      pricing.regularPrice !== undefined && finalPrice > 0 && finalPrice < pricing.regularPrice;
     return {
       id: item.id,
       slug: item.slug ?? undefined,
@@ -425,7 +438,8 @@ export class ClientItemsService {
       seoDescription: item.seoDescription ?? null,
       specifications: item.specifications as Record<string, any> | undefined,
       images: (item.images as string[]) || [],
-      finalPrice: toDecimal(pricing.finalPrice).toNumber(),
+      finalPrice,
+      ...(proDiscount ? { proPrice: true, regularPrice: pricing.regularPrice } : {}),
       stockAvailability: {
         totalStock: pricing.stockAvailability.totalStock,
         lowestLeadTime: pricing.stockAvailability.lowestLeadTime,

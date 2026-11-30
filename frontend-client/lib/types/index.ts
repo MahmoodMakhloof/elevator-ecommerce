@@ -109,6 +109,13 @@ export interface Item {
   masked?: boolean;
   // Client-visible pricing (from pricing engine)
   finalPrice: number;
+  /**
+   * Verified pro pricing («سعر الفنيين»): set for a signed-in verified
+   * technician/company when their price is lower; finalPrice is then the pro
+   * price and regularPrice what everyone else pays.
+   */
+  proPrice?: boolean;
+  regularPrice?: number;
   stockAvailability: {
     totalStock: number;
     lowestLeadTime: number;

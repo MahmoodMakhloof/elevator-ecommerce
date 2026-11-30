@@ -35,7 +35,7 @@ export const ProjectRow = memo(function ProjectRow({ project, onPress }: { proje
           <Text variant="small">{t('trader.common.items', { count: order.itemsCount })}</Text>
           <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline' }}>
             <Text variant="small">{t('trader.projects.yourTotal')}</Text>
-            <Price amount={order.total} currency={order.currency || traderApi.STORE_CURRENCY} variant="label" />
+            <Price amount={order.total} currency={traderApi.currencyOf(order)} variant="label" />
           </View>
         </View>
       ) : (

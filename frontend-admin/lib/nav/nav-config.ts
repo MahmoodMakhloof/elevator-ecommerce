@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  FileQuestion, Zap, Globe2,
+  FileQuestion, Zap, Globe2, Flag,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -62,6 +62,8 @@ export const NAV_ITEMS: NavItem[] = [
   page("returns", "المرتجعات", "/returns", RotateCcw, "operations", { keywords: ["استرجاع", "استبدال"] }),
   hidden("returns-analytics", "تحليلات المرتجعات", "/returns/analytics", LineChart, "operations"),
   page("part-requests", "السوق المفتوح", "/part-requests", Zap, "operations", { keywords: ["طلبات القطع", "عروض التجار", "سوق"] }),
+  page("market-dashboard", "مؤشرات السوق المفتوح", "/market-dashboard", LineChart, "operations", { keywords: ["السوق المفتوح", "مؤشرات", "إحصائيات", "KPI"] }),
+  page("market-reports", "بلاغات السوق المفتوح", "/market-reports", Flag, "operations", { keywords: ["بلاغ", "شكوى", "نزاع", "إيقاف تاجر"] }),
   page("quote-requests", "طلبات عرض السعر", "/quote-requests", FileQuestion, "operations", { keywords: ["تسعير", "عرض سعر", "منتجات غير متاحة"] }),
   page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
   page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),

@@ -142,6 +142,20 @@ export default function TabsProjectsScreen() {
       </HubSection>
 
       <HubSection
+        icon="calculator-outline"
+        title={t('projects.calculator.title')}
+        subtitle={t('projects.calculator.hubHint')}
+        action={{ label: t('projects.calculator.open'), icon: 'calculator-outline', variant: 'outline', onPress: () => go('/project/calculator') }}
+      />
+
+      <HubSection
+        icon="images-outline"
+        title={t('projects.gallery.title')}
+        subtitle={t('projects.gallery.hubHint')}
+        action={{ label: t('projects.gallery.open'), icon: 'images-outline', variant: 'outline', onPress: () => go('/project/gallery') }}
+      />
+
+      <HubSection
         icon="chatbubbles-outline"
         title={t('projects.hub.assistant')}
         subtitle={t('projects.hub.assistantHint')}

@@ -18,6 +18,8 @@ import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceh
 import { useI18n } from "@/lib/i18n";
 import { formatCurrency, tFmt } from "@/lib/utils";
 import { PriceChangeNotice } from "@/components/cart/PriceChangeNotice";
+import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
+import { useStoreAvailability } from "@/lib/store/store-availability";
 import { productPath } from "@/lib/seo/site";
 import { cartNeedsQuote, lineNeedsQuote } from "@/lib/quotes/quote-request";
 import { QuoteRequestForm } from "@/components/quote/QuoteRequestForm";
@@ -41,6 +43,7 @@ import {
 export default function CartPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
+  const store = useStoreAvailability();
   const [mounted, setMounted] = useState(false);
   const {
     items,
@@ -115,6 +118,8 @@ export default function CartPage() {
   );
 
   const handleCheckout = () => {
+    // Store countries only (Egypt for now); elsewhere: the open market.
+    if (!store.available) return;
     if (hasStockIssues) {
       toast.error(t.cart.stockIssueTitle);
       return;
@@ -591,6 +596,8 @@ export default function CartPage() {
                 </div>
               )}
 
+              {!store.available && <StoreAvailabilityBanner className="mt-6" />}
+              {store.available && (
               <Button
                 size="xl"
                 variant="electric"
@@ -607,6 +614,7 @@ export default function CartPage() {
                   ? t.cart.checkingStock
                   : t.cart.proceedToCheckout}
               </Button>
+              )}
 
               {/* Trust microcopy */}
               <ul className="mt-6 space-y-3 border-t border-border pt-6 text-xs text-muted-foreground">

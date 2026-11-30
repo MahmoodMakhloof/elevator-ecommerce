@@ -1,5 +1,6 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import Link from "next/link";
 import { Zap } from "lucide-react";
@@ -18,6 +19,7 @@ interface Row {
   status: string;
   offersCount: number;
   countryCode: string;
+  hiddenAt?: string | null;
   city: string | null;
   createdAt: string;
   region: { nameAr: string } | null;
@@ -77,46 +79,47 @@ export default function PartRequestsPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
-                <tr>
-                  <th className="p-3 text-start">الطلب</th>
-                  <th className="p-3 text-start">العميل</th>
-                  <th className="p-3 text-start">المكان</th>
-                  <th className="p-3 text-start">أُرسل إلى</th>
-                  <th className="p-3 text-start">العروض</th>
-                  <th className="p-3 text-start">الحالة</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="w-full text-sm">
+              <TableHeader className="bg-muted/50 text-xs text-muted-foreground">
+                <TableRow>
+                  <TableHead className="p-3 text-start">الطلب</TableHead>
+                  <TableHead className="p-3 text-start">العميل</TableHead>
+                  <TableHead className="p-3 text-start">المكان</TableHead>
+                  <TableHead className="p-3 text-start">أُرسل إلى</TableHead>
+                  <TableHead className="p-3 text-start">العروض</TableHead>
+                  <TableHead className="p-3 text-start">الحالة</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.items.map((r) => (
-                  <tr key={r.id} className="border-t hover:bg-muted/30">
-                    <td className="p-3">
+                  <TableRow key={r.id} className="border-t hover:bg-muted/30">
+                    <TableCell className="p-3">
                       <Link href={`/dashboard/part-requests/${r.id}`} className="font-semibold hover:underline">
                         {r.title}
                       </Link>
+                      {r.hiddenAt && <span className="ms-2 text-xs font-semibold text-destructive">مخفي</span>}
                       <div className="text-xs text-muted-foreground">
                         {r.reference} · <DateText value={r.createdAt} relative />
                         {r.category && <> · {r.category.nameAr || r.category.name}</>}
                       </div>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell className="p-3">
                       <div>{r.user.name}</div>
                       <div className="text-xs text-muted-foreground" dir="ltr">{r.user.loginPhone ?? r.user.phone}</div>
                       {r.user.proType && (
-                        <span className="text-xs font-semibold text-emerald-600">
+                        <span className="text-xs font-semibold text-success">
                           {PRO_TYPE[r.user.proType]} موثّق{r.user.proCompanyName ? ` · ${r.user.proCompanyName}` : ""}
                         </span>
                       )}
-                    </td>
-                    <td className="p-3">{flag(r.countryCode)} {place(r)}</td>
-                    <td className="p-3">{r._count.dispatches} تاجر</td>
-                    <td className={`p-3 font-semibold ${r.offersCount === 0 ? "text-amber-600" : ""}`}>{r.offersCount}</td>
-                    <td className="p-3">{PART_REQUEST_STATUS[r.status] ?? r.status}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="p-3">{flag(r.countryCode)} {place(r)}</TableCell>
+                    <TableCell className="p-3">{r._count.dispatches} تاجر</TableCell>
+                    <TableCell className={`p-3 font-semibold ${r.offersCount === 0 ? "text-warning-text" : ""}`}>{r.offersCount}</TableCell>
+                    <TableCell className="p-3">{PART_REQUEST_STATUS[r.status] ?? r.status}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           <Pagination page={page} pageSize={limit} total={data.total} onPageChange={setPage} onPageSizeChange={(s) => { setLimit(s); setPage(1); }} />
         </>

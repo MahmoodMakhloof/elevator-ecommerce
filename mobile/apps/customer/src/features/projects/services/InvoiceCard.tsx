@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, Price, Text, formatDate, useI18n, useTheme, type projectsApi } from '@montra/core';
+import { Button, Card, Price, Text, formatDate, useI18n, useTheme, projectsApi } from '@montra/core';
 import { ReceiptForm } from '../shared/ReceiptForm';
 import { StatusBadge } from '../shared/StatusBadge';
 
@@ -36,7 +36,7 @@ export function InvoiceCard({
           <Text variant="caption" tone={overdue ? 'danger' : 'muted'}>
             {t('projects.maintenance.due', { date: formatDate(invoice.dueDate, locale) })}
           </Text>
-          <Price amount={invoice.amountDue} currency="EGP" />
+          <Price amount={invoice.amountDue} currency={projectsApi.DEFAULT_CURRENCY} />
         </View>
         {Number(invoice.creditApplied) > 0 ? (
           <Text variant="caption">{t('projects.maintenance.credit')}</Text>

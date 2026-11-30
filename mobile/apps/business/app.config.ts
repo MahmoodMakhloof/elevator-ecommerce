@@ -14,6 +14,64 @@ const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries
 const PROJECT_ID = process.env.EAS_PROJECT_ID ?? 'REPLACE_WITH_EAS_PROJECT_ID';
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 
+/**
+ * App Store privacy manifest (PrivacyInfo.xcprivacy). Required-reason APIs are
+ * the four Expo / React Native use (expo docs "Privacy manifests"); the
+ * collected types mirror the privacy policy (frontend-client/app/privacy):
+ * linked to the user's identity, used for app functionality only, never for
+ * tracking. Keep App Store Connect's "App Privacy" answers in step with this.
+ */
+const collected = (type: string) => ({
+  NSPrivacyCollectedDataType: type,
+  NSPrivacyCollectedDataTypeLinked: true,
+  NSPrivacyCollectedDataTypeTracking: false,
+  NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+});
+const PRIVACY_MANIFESTS = {
+  NSPrivacyTracking: false,
+  NSPrivacyTrackingDomains: [],
+  NSPrivacyAccessedAPITypes: [
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
+  ],
+  NSPrivacyCollectedDataTypes: [
+  collected('NSPrivacyCollectedDataTypePhoneNumber'),
+  collected('NSPrivacyCollectedDataTypeName'),
+  collected('NSPrivacyCollectedDataTypePhotosorVideos'),
+  collected('NSPrivacyCollectedDataTypeAudioData'),
+  collected('NSPrivacyCollectedDataTypeDeviceID'),
+  collected('NSPrivacyCollectedDataTypeEmailAddress'),
+  ],
+};
+
+/**
+ * Android: only what the features need. Camera, photos and microphone come from
+ * the expo-image-picker / expo-audio plugins; these extras are never used
+ * (no video or audio library reads, no photo GPS, no overlays).
+ */
+const BLOCKED_ANDROID_PERMISSIONS = [
+  'android.permission.RECORD_AUDIO_BACKGROUND',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.READ_MEDIA_VIDEO',
+  'android.permission.READ_MEDIA_AUDIO',
+  'android.permission.ACCESS_MEDIA_LOCATION',
+];
+
+/**
+ * App links: trader-portal URLs (WhatsApp "new request" template, dashboard
+ * links) open in the app, rewritten to app routes by app/+native-intent.tsx.
+ * The host follows EXPO_PUBLIC_TRADER_WEB_URL so staging builds claim the
+ * staging portal. The portal must serve /.well-known/apple-app-site-association
+ * and /.well-known/assetlinks.json (README "App links (business app)").
+ */
+const TRADER_WEB_HOST = (() => {
+  const m = /^https?:\/\/([^/:?#]+)/i.exec(process.env.EXPO_PUBLIC_TRADER_WEB_URL || 'https://trader.montralift.com');
+  return (m?.[1] ?? 'trader.montralift.com').toLowerCase();
+})();
+const TRADER_LINK_PATH_PREFIXES = ['/market/', '/dashboard'];
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'مونترا للأعمال',
@@ -28,10 +86,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: 'com.montralift.business',
     supportsTablet: false,
+    associatedDomains: [`applinks:${TRADER_WEB_HOST}`],
+    // HTTPS only (exempt): answers App Store Connect's export-compliance question (ITSAppUsesNonExemptEncryption).
+    config: { usesNonExemptEncryption: false },
+    privacyManifests: PRIVACY_MANIFESTS,
     infoPlist: {
       CFBundleDevelopmentRegion: 'ar',
       CFBundleLocalizations: ['ar', 'en'],
       CFBundleAllowMixedLocalizations: true,
+      // Default (Arabic) permission prompts; locales/*.json translate them per device language.
+      NSCameraUsageDescription: 'تحتاج مونترا للأعمال إلى الكاميرا لتصوير منتجاتك.',
+      NSPhotoLibraryUsageDescription: 'تحتاج مونترا للأعمال إلى الوصول إلى صورك لإضافة صور منتجاتك وعروضك.',
+      NSMicrophoneUsageDescription: 'تحتاج مونترا للأعمال إلى الميكروفون لتسجيل رسالة صوتية.',
       // Lets the "open the customer app" button detect it.
       LSApplicationQueriesSchemes: ['montra', 'whatsapp'],
     },
@@ -43,8 +109,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#2748A5' }
         : undefined,
     }),
-    // Only what the features need: camera/photos/mic come from the plugins below.
-    blockedPermissions: ['android.permission.RECORD_AUDIO_BACKGROUND', 'android.permission.SYSTEM_ALERT_WINDOW'],
+    blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
+    intentFilters: [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: TRADER_LINK_PATH_PREFIXES.map((pathPrefix) => ({ scheme: 'https', host: TRADER_WEB_HOST, pathPrefix })),
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ],
   },
   plugins: [
     'expo-router',

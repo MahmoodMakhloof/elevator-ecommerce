@@ -17,6 +17,9 @@ import { RequestPartCta } from '../../src/features/store/components/RequestPartC
 import { SearchLauncher } from '../../src/features/store/components/SearchBar';
 import { ShopLinks } from '../../src/features/store/components/ShopLinks';
 import { ItemGridSkeleton, SkeletonBox } from '../../src/features/store/components/Skeleton';
+import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
+import { StoreUnavailableBanner } from '../../src/features/store/availability/StoreUnavailableBanner';
+import { InviteTraderCard } from '../../src/features/growth/InviteTraderCard';
 
 const FEATURED_WIDTH = 168;
 
@@ -25,6 +28,8 @@ export default function TabsStoreScreen() {
   const categories = useApi((signal) => storeApi.listCategories(signal), []);
   const featured = useApi((signal) => storeApi.listItems({ featured: true, limit: 10 }, signal), []);
   const brands = useApi((signal) => storeApi.listBrands(signal), []);
+  // Outside store countries the catalogue stays browsable, purchases go to the open market.
+  const store = useStoreAvailability();
 
   const refreshing = categories.refreshing || featured.refreshing || brands.refreshing;
   const refresh = () => {
@@ -38,6 +43,8 @@ export default function TabsStoreScreen() {
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Tabs.Screen options={{ headerRight: () => <CartButton /> }} />
+
+      {!store.available ? <StoreUnavailableBanner /> : null}
 
       <SearchLauncher onPress={() => router.push('/shop/search')} />
 
@@ -99,6 +106,8 @@ export default function TabsStoreScreen() {
 
       <SectionHeader title={t('store.home.myStore')} />
       <ShopLinks />
+
+      <InviteTraderCard />
     </Screen>
   );
 }

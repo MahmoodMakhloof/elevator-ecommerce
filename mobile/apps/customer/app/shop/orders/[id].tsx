@@ -40,6 +40,7 @@ import { OrderItemRow } from '../../../src/features/store/components/OrderItemRo
 import { OrderPaymentCard } from '../../../src/features/store/components/OrderPaymentCard';
 import { OrderTimeline } from '../../../src/features/store/components/OrderTimeline';
 import { orderRef, toNumber, useMoney } from '../../../src/features/store/lib/format';
+import { OrderReviewCard } from '../../../src/features/store/reviews/OrderReviewCard';
 import { canCancelOrder, canRequestReturn, orderTone, returnTone, subOrderTone } from '../../../src/features/store/lib/status';
 
 const inactiveSub = (s: storeApi.SubOrderStatus) => s === 'REJECTED' || s === 'CANCELLED';
@@ -237,6 +238,8 @@ export default function ShopOrdersIdScreen() {
           <Text variant="body">{order.notes}</Text>
         </Card>
       ) : null}
+
+      {delivered ? <OrderReviewCard orderId={order.id} /> : null}
 
       {delivered ? (
         <>

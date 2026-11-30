@@ -38,6 +38,7 @@ export * as cabinApi from './api/cabin';
 
 // Domain types, re-exported flat for convenience
 export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';
+export type { OtpChannel, AccountDeletionIssue, AccountDeletionPreview } from './api/auth';
 export type { Country, Region, GeoDetection } from './api/geo';
 export type {
   PartRequestStatus,
@@ -61,6 +62,8 @@ export type {
   TraderCategory,
   ServedCountries,
   MarketCategory,
+  UpdatePartRequestInput,
+  TraderMarketStats,
 } from './api/market';
 export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
@@ -71,6 +74,7 @@ export type { DevicePlatform } from './api/devices';
 export { useSession, getSession, isSignedIn, onBeforeSignOut, type SessionState, type SessionStatus } from './auth/session';
 export * from './auth/roles';
 export { PhoneOtpForm, type PhoneOtpFormProps } from './auth/PhoneOtpForm';
+export { DeleteAccountForm, type DeleteAccountFormProps } from './auth/DeleteAccountForm';
 
 // i18n
 export * from './i18n';
@@ -102,6 +106,9 @@ export {
   type UnreadNotificationsState,
 } from './hooks/useUnreadNotifications';
 export { useCountries, useRegions, getCountries, getRegions, detectCountry } from './hooks/useGeo';
+
+// Error reporting (agent QUALITY; off unless EXPO_PUBLIC_SENTRY_DSN is set)
+export { installMobileMonitoring, captureError, AppErrorBoundary, getMonitoringReporter } from './monitoring';
 
 // UI kit
 export * from './ui';

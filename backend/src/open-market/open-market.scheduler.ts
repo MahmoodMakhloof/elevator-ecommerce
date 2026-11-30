@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { VISIBLE_REQUEST, notMutedTrader } from './open-market-admin.filters';
 import { Interval } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { CronLockService } from '../common/cron-lock.service';
@@ -9,6 +10,7 @@ import { PushService } from './push.service';
 import { GeoService } from '../geo/geo.service';
 import { placeLabel } from './open-market.service';
 import { t, whatsappLang } from '../i18n/i18n';
+import { maskText } from './contact-mask';
 import {
   CUSTOMER_WHATSAPP_BATCH_MS,
   REVIEW_REQUEST_DELAY_MS,
@@ -40,7 +42,7 @@ const BATCH = 50;
  *  1. WhatsApp fallback for traders who did not open a pushed request (or have no app);
  *  2. one push reminder for traders who opened a request but did nothing;
  *  3. batched WhatsApp "you got N offers" for customers without the app;
- *  4. expiry of requests and offers;
+ *  4. expiry of requests and offers, and "expired without offers — repost?" to the customer;
  *  5. "rate the trader" a few days after a contact was revealed;
  *  6. an admin alert for requests still without offers.
  * Each step is idempotent (timestamps on the rows), so a crash only delays it.
@@ -77,6 +79,7 @@ export class OpenMarketScheduler {
   async runOnce(now = new Date()): Promise<void> {
     const steps: Array<[string, () => Promise<unknown>]> = [
       ['expire', () => this.expire(now)],
+      ['expiry-notice', () => this.expiryNotice(now)],
       ['trader-whatsapp', () => this.traderWhatsAppFallback(now)],
       ['trader-reminder', () => this.traderReminder(now)],
       ['customer-whatsapp', () => this.customerWhatsApp(now)],
@@ -136,6 +139,43 @@ export class OpenMarketScheduler {
     }
   }
 
+  /**
+   * A request that expired without a single offer: tell the customer (in-app +
+   * push) and offer a one-tap repost. No WhatsApp: there is no approved
+   * template for it yet (see docs/OPEN_MARKET.md).
+   */
+  async expiryNotice(now: Date) {
+    const due = await this.prisma.partRequest.findMany({
+      where: { status: 'EXPIRED', expiryNoticeAt: null, offers: { none: {} } },
+      take: BATCH,
+      orderBy: { expiresAt: 'asc' },
+      select: { id: true, reference: true, title: true, userId: true, user: { select: { locale: true } } },
+    });
+    for (const r of due) {
+      const texts = (locale: string) => ({
+        title: t(locale, 'market.expired.title'),
+        body: t(locale, 'market.expired.body', { title: r.title }),
+      });
+      const inApp = texts(r.user?.locale ?? 'ar');
+      await this.notifications
+        .create({
+          userId: r.userId,
+          // No dedicated type (enum change avoided); `metadata.kind` tells them apart.
+          type: 'PART_OFFER_RECEIVED',
+          title: inApp.title,
+          message: inApp.body,
+          link: `/market/requests/${r.id}`,
+          metadata: { partRequestId: r.id, reference: r.reference, kind: 'REQUEST_EXPIRED', action: 'repost' },
+        })
+        .catch(() => undefined);
+      await this.push.sendToUsers([r.userId], (locale) => ({
+        ...texts(locale),
+        data: { screen: 'request', id: r.id, action: 'repost' },
+      }));
+      await this.prisma.partRequest.update({ where: { id: r.id }, data: { expiryNoticeAt: now } });
+    }
+  }
+
   async traderWhatsAppFallback(now: Date) {
     const quiet = await this.quietCountries(now);
     const due = await this.prisma.partRequestDispatch.findMany({
@@ -143,8 +183,10 @@ export class OpenMarketScheduler {
         seenAt: null,
         whatsappAt: null,
         declinedAt: null,
-        request: { status: 'OPEN', expiresAt: { gt: now } },
-        ...(quiet.length ? { trader: { countryCode: { notIn: quiet } } } : {}),
+        // Rows still queued for the dispatcher have not had their push yet.
+        notifyPending: false,
+        request: { status: 'OPEN', expiresAt: { gt: now }, ...VISIBLE_REQUEST },
+        trader: { ...notMutedTrader(now), ...(quiet.length ? { countryCode: { notIn: quiet } } : {}) },
         // No app: right away. App: after the push had its chance.
         OR: [{ pushSentAt: null }, { createdAt: { lte: new Date(now.getTime() - WHATSAPP_FALLBACK_MS) } }],
       },
@@ -171,7 +213,7 @@ export class OpenMarketScheduler {
       await this.template(
         chatIdFor(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone),
         TEMPLATES.partRequest,
-        [d.request.title, placeLabel(d.request, locale)],
+        [maskText(d.request.title, t(locale, 'market.contactHidden')) ?? '', placeLabel(d.request, locale)],
         d.request.id,
         locale,
       );
@@ -186,7 +228,8 @@ export class OpenMarketScheduler {
         seenAt: { lte: new Date(now.getTime() - TRADER_REMINDER_MS) },
         remindedAt: null,
         declinedAt: null,
-        request: { status: 'OPEN', expiresAt: { gt: now } },
+        request: { status: 'OPEN', expiresAt: { gt: now }, ...VISIBLE_REQUEST },
+        trader: notMutedTrader(now),
       },
       take: BATCH,
       select: {
@@ -201,7 +244,7 @@ export class OpenMarketScheduler {
       if (!offered) {
         await this.push.sendToUsers([d.trader.userId], (locale) => ({
           title: t(locale, 'market.traderReminder.title'),
-          body: d.request.title,
+          body: maskText(d.request.title, t(locale, 'market.contactHidden')) ?? '',
           data: { screen: 'trader-request', id: d.request.id },
         }));
       }

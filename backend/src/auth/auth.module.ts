@@ -10,6 +10,8 @@ import { LoginLockoutService } from './login-lockout.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { PhoneAuthService } from './phone-auth.service';
+import { AccountDeletionService } from './account-deletion.service';
+import { SmsOtpChannel } from './otp/otp-channel';
 import { getJwtSecret } from '../common/config/jwt.config';
 import { DEFAULT_JWT_EXPIRE } from '../common/auth/session-cookie';
 import { SessionRefreshInterceptor } from '../common/interceptors/session-refresh.interceptor';
@@ -37,6 +39,8 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
   providers: [
     AuthService,
     PhoneAuthService,
+    SmsOtpChannel,
+    AccountDeletionService,
     JwtStrategy,
     LoginLockoutService,
     {

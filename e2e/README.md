@@ -104,8 +104,8 @@ take it. CI uses 1 worker.
 | ------------------ | ---------------------- | ----------------------------------------------------- |
 | `chromium`         | Desktop Chrome         | every spec except the admin and critical ones         |
 | `chromium-admin`   | Desktop Chrome + gate  | `admin-smoke`, `admin-localization`                   |
-| `critical-desktop` | Desktop Chrome, `ar-EG`| `critical-money-flows` (isolated stack only)          |
-| `critical-mobile`  | Pixel 7, `ar-EG`       | `critical-money-flows` (isolated stack only)          |
+| `critical-desktop` | Desktop Chrome, `ar-EG`| `critical-money-flows`, `trader-quick-edit`, `quote-requests`, `open-market` (isolated stack only) |
+| `critical-mobile`  | Pixel 7, `ar-EG`       | the same, on a phone (isolated stack only)            |
 
 The critical-* projects are defined only when `MONTRA_ISOLATED_STACK=1`, which
 `browser-stack.sh test` sets: they write orders, receipts, settlements,
@@ -137,6 +137,19 @@ shared stack never runs them.
 5. **Service quote revision** — the admin revises the quote while the customer
    has revision 1 on screen; accepting answers 409 `QUOTE_CHANGED`, the page
    says so and shows the new lines; accepting again sends `{ revision: 2 }`.
+
+### `tests/open-market.spec.ts` — open market (storefront + trader portal, isolated stack only)
+
+A fresh customer signs in with e-mail (the WhatsApp code is never sent on the
+test stack), posts a part request on `/market` (delivery country pre-selected:
+Egypt is the only open country), lands on `/market/requests/:id`. `trader1`
+(whose market categories the test sets through the API) opens
+`/dashboard/market/:id` in the trader portal and offers two prices. The
+customer sees the offer (API: two options, no trader phone before contact),
+taps «تواصل مع التاجر» and the contact dialog opens; the reveal is recorded.
+Rating is refused with `RATING_TOO_SOON` (the window opens 24 h after the
+contact), so the rating form is covered by the backend e2e
+(`backend/test/e2e/open-market.e2e-spec.ts`), not here.
 
 ### `tests/client-flows.spec.ts` — customer marketplace (3004)
 

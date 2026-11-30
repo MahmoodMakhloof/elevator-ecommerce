@@ -458,7 +458,13 @@ export interface PlatformPaymentDetails {
   isConfigured: boolean;
 }
 
-/** The ledger and invoices are kept in the platform currency; the API sends no currency field. */
+/**
+ * Commission ledger, invoices and settlements: kept in the platform currency
+ * and the API sends no currency field. Settlements and payments are
+ * Egypt-only (docs/OPEN_MARKET.md "Open items"), so EGP is this domain's real
+ * currency; anything that carries its own currency (a cabin pricing profile,
+ * an order) must use that instead.
+ */
 export const PLATFORM_CURRENCY = 'EGP';
 
 export function getPosition(signal?: AbortSignal): Promise<AccountPosition> {

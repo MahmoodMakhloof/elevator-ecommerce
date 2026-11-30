@@ -1,6 +1,7 @@
 /**
  * OWNER: agent "customer-market" — Request detail with offers (cheapest first), close/cancel, polling for new offers.
  * Params: `id` request id; optional `rate` offer id → open the rating sheet (from push 'rate-offer')
+ * Lifecycle (MARKET-CORE): edit details before the first offer, extend once, repost an ended request.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,12 +11,15 @@ import {
   Button,
   Card,
   ErrorState,
+  Input,
   Loading,
+  Modal,
   Screen,
   SectionHeader,
   Text,
   errorMessage,
   marketApi,
+  normalizeDigits,
   toast,
   useApi,
   useI18n,
@@ -29,6 +33,8 @@ import { ContactSheet } from '../../src/features/market/ContactSheet';
 import { OfferCard } from '../../src/features/market/OfferCard';
 import { RequestSummary } from '../../src/features/market/RequestSummary';
 import { useContactFlow } from '../../src/features/market/useContactFlow';
+import { ShareRequestButton } from '../../src/features/growth/ShareRequestButton';
+import { looksLikeContact } from '../../src/features/market/contactHint';
 
 /** Offers arrive within minutes; 30 s is live enough without draining data on 3G. */
 const POLL_MS = 30_000;
@@ -51,7 +57,8 @@ export default function RequestIdScreen() {
     enabled: signedIn && !!id,
   });
   const flow = useContactFlow(setData);
-  const [acting, setActing] = useState<'close' | 'cancel' | null>(null);
+  const [acting, setActing] = useState<'close' | 'cancel' | 'extend' | 'repost' | 'edit' | null>(null);
+  const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: string } | null>(null);
   const rateHandled = useRef(false);
 
   usePolling(refresh, POLL_MS, data?.status === 'OPEN');
@@ -93,6 +100,52 @@ export default function RequestIdScreen() {
     ]);
   };
 
+  const extend = async () => {
+    setActing('extend');
+    try {
+      await marketApi.extendRequest(String(id));
+      toast.success(t('market.detail.extended'));
+      void refresh();
+    } catch (err) {
+      toast.error(`${t('market.detail.actionFailed')} ${errorMessage(err, t)}`);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const repost = async () => {
+    setActing('repost');
+    try {
+      const created = await marketApi.repostRequest(String(id));
+      toast.success(t('market.detail.reposted'));
+      router.replace({ pathname: '/request/[id]', params: { id: created.id } });
+    } catch (err) {
+      toast.error(`${t('market.detail.actionFailed')} ${errorMessage(err, t)}`);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    setActing('edit');
+    try {
+      const updated = await marketApi.updateRequest(String(id), {
+        title: editing.title.trim(),
+        description: editing.description.trim(),
+        brand: editing.brand.trim(),
+        quantity: Math.max(1, Number(normalizeDigits(editing.quantity)) || 1),
+      });
+      setData(() => updated);
+      setEditing(null);
+      toast.success(t('market.detail.saved'));
+    } catch (err) {
+      toast.error(`${t('market.detail.actionFailed')} ${errorMessage(err, t)}`);
+    } finally {
+      setActing(null);
+    }
+  };
+
   const title = <Stack.Screen options={{ title: t('market.screens.request') }} />;
   if (!signedIn) {
     return (
@@ -123,7 +176,12 @@ export default function RequestIdScreen() {
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()}>
-      {title}
+      <Stack.Screen
+        options={{
+          title: t('market.screens.request'),
+          headerRight: () => <ShareRequestButton requestId={data.id} reference={data.reference} />,
+        }}
+      />
       <RequestSummary request={data} />
 
       <View style={styles.gap}>
@@ -153,14 +211,85 @@ export default function RequestIdScreen() {
         ))}
       </View>
 
+      {data.status === 'EXPIRED' && offers.length === 0 ? (
+        <Card>
+          <Text variant="bodyStrong">{t('market.detail.expiredNoOffersTitle')}</Text>
+          <Text variant="small">{t('market.detail.expiredNoOffers')}</Text>
+        </Card>
+      ) : null}
+
+      {data.canEdit || data.canExtend || data.canRepost ? (
+        <View style={styles.gap}>
+          {data.canRepost ? (
+            <Button label={t('market.detail.repost')} variant="electric" icon="refresh" fullWidth loading={acting === 'repost'} disabled={!!acting} onPress={() => void repost()} />
+          ) : null}
+          {data.canExtend ? (
+            <Button
+              label={t(data.status === 'OPEN' ? 'market.detail.extend' : 'market.detail.reopen')}
+              variant="outline"
+              icon="calendar-outline"
+              fullWidth
+              loading={acting === 'extend'}
+              disabled={!!acting}
+              onPress={() => void extend()}
+            />
+          ) : null}
+          {data.canEdit ? (
+            <Button
+              label={t('market.detail.edit')}
+              variant="outline"
+              icon="create-outline"
+              fullWidth
+              disabled={!!acting}
+              onPress={() =>
+                setEditing({ title: data.title, description: data.description ?? '', brand: data.brand ?? '', quantity: String(data.quantity) })
+              }
+            />
+          ) : null}
+        </View>
+      ) : null}
+
       {data.status === 'OPEN' ? (
         <View style={[styles.actions, { borderTopColor: theme.colors.border }]}>
           <Button label={t('market.detail.close')} variant="outline" icon="checkmark-done" fullWidth loading={acting === 'close'} disabled={!!acting} onPress={() => runAction('close')} />
           <Button label={t('market.detail.cancel')} variant="ghost" fullWidth loading={acting === 'cancel'} disabled={!!acting} onPress={() => runAction('cancel')} />
         </View>
       ) : (
-        <Button label={t('market.detail.requestAgain')} variant="electric" icon="camera" fullWidth onPress={() => router.push('/request/new')} />
+        <Button label={t('market.detail.requestAgain')} variant="outline" icon="camera" fullWidth onPress={() => router.push('/request/new')} />
       )}
+
+      <Modal visible={!!editing} onClose={() => setEditing(null)} title={t('market.detail.editTitle')}>
+        {editing ? (
+          <View style={styles.gap}>
+            <Input label={t('market.new.titleLabel')} value={editing.title} maxLength={200} onChangeText={(v) => setEditing({ ...editing, title: v })} />
+            <Input
+              label={t('market.detail.descriptionLabel')}
+              value={editing.description}
+              multiline
+              maxLength={4000}
+              hint={looksLikeContact(editing.description) ? t('market.new.contactHint') : undefined}
+              onChangeText={(v) => setEditing({ ...editing, description: v })}
+            />
+            <Input label={t('market.detail.brandLabel')} value={editing.brand} maxLength={100} onChangeText={(v) => setEditing({ ...editing, brand: v })} />
+            <Input
+              label={t('market.detail.quantityLabel')}
+              value={editing.quantity}
+              keyboardType="number-pad"
+              maxLength={5}
+              onChangeText={(v) => setEditing({ ...editing, quantity: v })}
+            />
+            <Text variant="small">{t('market.detail.editHint')}</Text>
+            <Button
+              label={t('market.detail.save')}
+              variant="electric"
+              fullWidth
+              loading={acting === 'edit'}
+              disabled={!!acting || editing.title.trim().length < 2}
+              onPress={() => void saveEdit()}
+            />
+          </View>
+        ) : null}
+      </Modal>
 
       <ContactSheet
         visible={!!flow.sheet}

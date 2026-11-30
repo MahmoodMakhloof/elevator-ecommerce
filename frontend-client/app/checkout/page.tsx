@@ -43,10 +43,14 @@ import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { checkoutSignature, keyForAttempt, type CheckoutAttempt } from "@/lib/checkout/checkout-key";
 import type { PaymentOptions } from "@/lib/types";
 import { apiErrorMessage, transferAmounts } from "@/lib/payments/payment-options";
+import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
+import { useStoreAvailability } from "@/lib/store/store-availability";
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
+  // Store countries only (Egypt for now); the API refuses other addresses too.
+  const store = useStoreAvailability();
   const {
     items,
     getTotal,
@@ -250,6 +254,7 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!store.available) return;
     setLoading(true);
     setOrderSubmitted(true); // Mark that order is being submitted
     const toastId = toast.loading(
@@ -437,6 +442,8 @@ export default function CheckoutPage() {
         priceChanges={priceChanges}
         className="mt-6"
       />
+
+      {!store.available && <StoreAvailabilityBanner className="mt-6" />}
 
       <form onSubmit={handleSubmit} className="mt-8">
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_340px] lg:gap-5 xl:grid-cols-[1fr_380px]">
@@ -868,7 +875,7 @@ export default function CheckoutPage() {
                   size="xl"
                   variant="electric"
                   className="mt-5 w-full"
-                  disabled={loading}
+                  disabled={loading || !store.available}
                 >
                   {loading ? (
                     <>

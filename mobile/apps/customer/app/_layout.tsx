@@ -10,8 +10,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
+  AppErrorBoundary,
   configureApi,
   I18nProvider,
+  installMobileMonitoring,
   ToastHost,
   useNotificationRouting,
   usePushRegistration,
@@ -24,6 +26,8 @@ import { useTrackCurrentPath } from '../src/lib/auth';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'customer-app' });
+// Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
+installMobileMonitoring({ app: 'customer' });
 
 export default function RootLayout() {
   // Start reading the stored session while the language loads.
@@ -34,7 +38,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <I18nProvider catalogs={catalogs}>
-        <AppShell />
+        <AppErrorBoundary>
+          <AppShell />
+        </AppErrorBoundary>
       </I18nProvider>
     </SafeAreaProvider>
   );

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PurgeTargetKind } from '@prisma/client';
 import { Blocker, PurgeCounts, PurgeTarget, PurgeTx, pruneCounts } from '../purge.types';
 import { UserOwned, collectUserOwned, purgeUserOwned, snapshotUserOwned } from './user-owned';
+import { anonymizeUserAccount } from '../../users/account-anonymizer';
 
 export interface UserScope {
   owned: UserOwned;
@@ -179,45 +180,9 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
   }
 
   async anonymize(tx: PurgeTx, s: UserScope): Promise<PurgeCounts> {
-    const id = s.owned.userId;
-
-    // The row survives because Order.userId is non-null: there is nothing to
-    // detach the purchase history to. tokenVersion++ revokes any JWT already
-    // issued, which deactivation alone would not do until expiry.
-    await tx.user.update({
-      where: { id },
-      data: {
-        email: `deleted-${id}@montralift.invalid`,
-        name: 'حساب محذوف',
-        phone: null,
-        whatsappChatId: null,
-        whatsappPhone: null,
-        whatsappNotify: false,
-        whatsappLinkCode: null,
-        whatsappLinkCodeExpires: null,
-        // Phone sign-in identity and the verified badge are personal data too;
-        // a kept loginPhone would also lock the number out of signing up again.
-        loginPhone: null,
-        loginPhoneVerifiedAt: null,
-        proType: null,
-        proCompanyName: null,
-        proVerifiedAt: null,
-        password: `!anonymized-${id}`,
-        isActive: false,
-        anonymizedAt: new Date(),
-        tokenVersion: { increment: 1 },
-      },
-    });
-
-    const counts: PurgeCounts = { users: 1 };
-    counts.addresses = (await tx.address.deleteMany({ where: { userId: id } })).count;
-    counts.favorites = (await tx.favorite.deleteMany({ where: { userId: id } })).count;
-    counts.chatConversations = (
-      await tx.chatConversation.deleteMany({ where: { userId: id } })
-    ).count;
-    counts.notifications = (await tx.notification.deleteMany({ where: { userId: id } })).count;
-    counts.deviceTokens = (await tx.deviceToken.deleteMany({ where: { userId: id } })).count;
-
-    return pruneCounts(counts);
+    // Same scrub as the self-service deletion (DELETE /auth/me): one shared
+    // definition of what "anonymized" leaves behind. Orders, invoices and the
+    // wallet stay attached to the anonymized row because Order.userId is non-null.
+    return pruneCounts(await anonymizeUserAccount(tx, s.owned.userId));
   }
 }

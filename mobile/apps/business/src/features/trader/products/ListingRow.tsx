@@ -10,6 +10,7 @@ import {
   Text,
   assetUrl,
   currencyLabel,
+  formatMoney,
   localizedName,
   toast,
   traderApi,
@@ -20,6 +21,11 @@ import { StatusBadge } from '../shared/StatusBadge';
 import { actionErrorMessage } from '../shared/errors';
 import { firstImage, itemName, parseDecimal, parseWhole, sanitizeDecimalInput, sanitizeWholeInput, toAmount } from '../shared/format';
 import { LOW_STOCK, priceGuardToast } from './listingLogic';
+
+/** Pro price as the editor shows it: blank when there is none. */
+function proText(v: traderApi.Listing['proPrice']): string {
+  return v == null || toAmount(v) <= 0 ? '' : String(toAmount(v));
+}
 
 export interface ListingRowProps {
   listing: traderApi.Listing;
@@ -45,7 +51,9 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
   const image = firstImage(listing.item?.images);
   const [price, setPrice] = useState(String(toAmount(listing.supplierPrice)));
   const [stock, setStock] = useState(String(listing.stock));
-  const [errors, setErrors] = useState<{ price?: string; stock?: string }>({});
+  // «سعر الفنيين»: optional, for verified technicians/companies; blank = none.
+  const [proPrice, setProPrice] = useState(proText(listing.proPrice));
+  const [errors, setErrors] = useState<{ price?: string; stock?: string; proPrice?: string }>({});
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
 
@@ -53,8 +61,9 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
   useEffect(() => {
     setPrice(String(toAmount(listing.supplierPrice)));
     setStock(String(listing.stock));
+    setProPrice(proText(listing.proPrice));
     setErrors({});
-  }, [expanded, listing.supplierPrice, listing.stock]);
+  }, [expanded, listing.supplierPrice, listing.stock, listing.proPrice]);
 
   const save = async () => {
     const p = parseDecimal(price);
@@ -62,12 +71,16 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
     const errs: typeof errors = {};
     if (!Number.isFinite(p) || p <= 0) errs.price = t('trader.products.priceInvalid');
     if (Number.isNaN(s)) errs.stock = t('trader.products.stockInvalid');
+    const pro = proPrice.trim() ? parseDecimal(proPrice) : null;
+    if (pro !== null && (!Number.isFinite(pro) || pro <= 0 || pro >= p)) errs.proPrice = t('trader.products.proPriceInvalid');
     setErrors(errs);
-    if (errs.price || errs.stock) return;
+    if (errs.price || errs.stock || errs.proPrice) return;
     const input: traderApi.UpdateListingInput = { expectedStock: listing.stock };
     if (p !== toAmount(listing.supplierPrice)) input.supplierPrice = p;
     if (s !== listing.stock) input.stock = s;
-    if (input.supplierPrice === undefined && input.stock === undefined) {
+    const currentPro = listing.proPrice == null ? null : toAmount(listing.proPrice);
+    if (pro !== currentPro) input.proPrice = pro;
+    if (input.supplierPrice === undefined && input.stock === undefined && input.proPrice === undefined) {
       toast.info(t('trader.products.noChanges'));
       onToggleExpand(listing.id);
       return;
@@ -127,6 +140,9 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm }}>
             <Price amount={listing.supplierPrice} currency={traderApi.STORE_CURRENCY} variant="label" tone="primary" />
+            {listing.proPrice != null && toAmount(listing.proPrice) > 0 ? (
+              <Badge label={t('trader.products.proPriceBadge', { price: formatMoney(toAmount(listing.proPrice), traderApi.STORE_CURRENCY, null, locale) })} tone="success" />
+            ) : null}
             <Text variant="small" tone={lowStock ? 'warning' : 'muted'}>
               {t('trader.products.stockValue', { count: listing.stock })}
             </Text>
@@ -187,6 +203,17 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
               onSubmitEditing={() => void save()}
             />
           </View>
+          <Input
+            label={t('trader.products.proPrice', { currency: currencyLabel(traderApi.STORE_CURRENCY, locale) })}
+            hint={t('trader.products.proPriceHint')}
+            accessibilityLabel={t('trader.products.proPriceA11y', { name })}
+            value={proPrice}
+            ltr
+            keyboardType="decimal-pad"
+            selectTextOnFocus
+            error={errors.proPrice}
+            onChangeText={(v: string) => setProPrice(sanitizeDecimalInput(v, 2))}
+          />
           <Button label={t('trader.products.save')} icon="checkmark" variant="electric" loading={saving} onPress={() => void save()} />
         </View>
       ) : null}

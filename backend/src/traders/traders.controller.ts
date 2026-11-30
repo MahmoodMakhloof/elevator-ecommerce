@@ -13,6 +13,8 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagg
 import { TradersService } from "./traders.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
+import { AdminCreateTraderDto, AdminUpdateTraderDto } from "./dto/admin-trader.dto";
+import { TraderAccountsService } from "./trader-accounts.service";
 import {
   DeprecatedSettlementDto,
   TraderAnalyticsQueryDto,
@@ -32,6 +34,7 @@ export class TradersController {
     private readonly tradersService: TradersService,
     private readonly financialService: FinancialService,
     private readonly sectionsService: SectionsService,
+    private readonly traderAccounts: TraderAccountsService,
   ) {}
 
   // The supplier directory is internal: customers only ever see Montra.
@@ -157,13 +160,37 @@ export class TradersController {
     return this.tradersService.findAllAdmin();
   }
 
+  @Post("admin")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Create a trader (Admin): phone sign-in, country, categories and export countries",
+  })
+  createByAdmin(@Body() dto: AdminCreateTraderDto) {
+    return this.traderAccounts.createTrader(dto);
+  }
+
+  @Get("admin/:id/market")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "A trader's open-market matching: country, categories, export countries, mute" })
+  getMarketProfile(@Param("id") id: string) {
+    return this.traderAccounts.getMarketProfile(id);
+  }
+
   @Patch("admin/:id")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("ADMIN")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Update trader by admin" })
-  updateByAdmin(@Param("id") id: string, @Body() dto: UpdateTraderDto) {
-    return this.tradersService.updateByAdmin(id, dto);
+  @ApiOperation({ summary: "Update trader by admin (also country, categories, export countries)" })
+  async updateByAdmin(@Param("id") id: string, @Body() dto: AdminUpdateTraderDto) {
+    const { countryCode, interestCategoryIds, servedCountries, ...profile } = dto;
+    const updated = await this.tradersService.updateByAdmin(id, profile);
+    if (countryCode === undefined && interestCategoryIds === undefined && servedCountries === undefined) return updated;
+    const { warnings } = await this.traderAccounts.setMarketProfile(id, { countryCode, interestCategoryIds, servedCountries });
+    return { ...updated, countryCode: countryCode ?? (updated as { countryCode?: string }).countryCode, warnings };
   }
 
   @Delete("admin/:id")

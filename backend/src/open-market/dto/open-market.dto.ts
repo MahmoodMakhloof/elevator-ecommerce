@@ -64,7 +64,7 @@ export class CreatePartRequestDto {
   @MaxLength(4000)
   description?: string;
 
-  @ApiPropertyOptional({ type: [String], description: 'URLs from POST /upload/image' })
+  @ApiPropertyOptional({ type: [String], description: 'URLs from POST /upload/image (our storage only; anything else is 400)' })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_IMAGES)
@@ -72,7 +72,7 @@ export class CreatePartRequestDto {
   @MaxLength(500, { each: true })
   images?: string[];
 
-  @ApiPropertyOptional({ description: 'URL of an uploaded voice note' })
+  @ApiPropertyOptional({ description: 'URL from POST /upload/voice-note (uploads/voice/… on our storage only)' })
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -125,6 +125,68 @@ export class CreatePartRequestDto {
   @IsOptional()
   @IsIn(['APP', 'WEB'])
   source?: 'APP' | 'WEB';
+}
+
+/**
+ * Editable details of an open request without offers. Category and country
+ * stay fixed (they decide who was notified): repost to change them.
+ */
+export class UpdatePartRequestDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(4000)
+  description?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_IMAGES)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  images?: string[];
+
+  @ApiPropertyOptional({ description: 'Empty string removes the voice note' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  voiceNoteUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  brand?: string;
+
+  @ApiPropertyOptional({ type: PartRequestSpecsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PartRequestSpecsDto)
+  specs?: PartRequestSpecsDto;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  quantity?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  city?: string;
 }
 
 export class OfferOptionDto {
@@ -251,10 +313,11 @@ export class ListQueryDto {
 }
 
 export class TraderInboxQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ enum: ['new', 'offered'] })
+  /** new/offered: open requests; closed: no longer open; history: every request I offered on. */
+  @ApiPropertyOptional({ enum: ['new', 'offered', 'closed', 'history'] })
   @IsOptional()
-  @IsIn(['new', 'offered'])
-  tab?: 'new' | 'offered';
+  @IsIn(['new', 'offered', 'closed', 'history'])
+  tab?: 'new' | 'offered' | 'closed' | 'history';
 }
 
 export class AdminPartRequestQueryDto extends ListQueryDto {

@@ -8,6 +8,7 @@ import {
   parseCommissionBands,
 } from "./commission-bands";
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
+import { effectiveSupplierPrice, hasProPrice } from "./pro-pricing";
 
 export interface PricingContext {
   itemId: string;
@@ -32,6 +33,14 @@ export interface PricingResult {
     totalStock: number;
     lowestLeadTime: number;
   };
+  /**
+   * Set only when priced for a verified pro (getItemPrice opts.pro): the
+   * price everyone else pays. finalPrice < regularPrice means a pro discount
+   * («سعر الفنيين»); see pro-pricing.ts.
+   */
+  regularPrice?: number;
+  /** True when the result was computed with listings' pro prices. */
+  proPricing?: boolean;
 }
 
 @Injectable()
@@ -387,9 +396,39 @@ export class PricingEngineService {
    * Get pricing for an item (public API)
    * This method fetches all supplier listings and calculates the final price
    */
+  /** Short cache of "is this user a verified pro?" (one read per user per minute, not per item). */
+  private static readonly PRO_CACHE_TTL_MS = 60_000;
+  private proCache = new Map<string, { pro: boolean; until: number }>();
+
+  /** Whether the customer is a verified technician/company (User.proVerifiedAt). */
+  async isProCustomer(userId?: string | null): Promise<boolean> {
+    if (!userId) return false;
+    const hit = this.proCache.get(userId);
+    if (hit && hit.until > Date.now()) return hit.pro;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { proVerifiedAt: true },
+    });
+    const pro = !!user?.proVerifiedAt;
+    if (this.proCache.size > 5000) this.proCache.clear();
+    this.proCache.set(userId, { pro, until: Date.now() + PricingEngineService.PRO_CACHE_TTL_MS });
+    return pro;
+  }
+
+  /**
+   * Price for a customer: like getItemPrice, but a verified pro customer gets
+   * listings' pro prices (see pro-pricing.ts). Use for every customer-facing
+   * price that checkout must honour (catalogue, cart check, checkout).
+   */
+  async getCustomerItemPrice(itemId: string, clientId?: string | null): Promise<PricingResult> {
+    const pro = await this.isProCustomer(clientId);
+    return this.getItemPrice(itemId, clientId ?? undefined, { pro });
+  }
+
   async getItemPrice(
     itemId: string,
-    clientId?: string
+    clientId?: string,
+    opts: { pro?: boolean } = {}
   ): Promise<PricingResult> {
     // Fetch all active supplier listings for this item
     const allListings = await this.prisma.supplierListing.findMany({
@@ -443,6 +482,36 @@ export class PricingEngineService {
       })),
     };
 
-    return this.calculatePrice(context);
+    const regular = await this.calculatePrice(context);
+    if (!opts.pro) return regular;
+    // A verified pro: same algorithm on each listing's effective price. No
+    // listing with a pro price → nothing changes, but the result is still
+    // flagged so checkout pays suppliers consistently.
+    if (!listings.some((l) => hasProPrice(l as any))) {
+      return { ...regular, proPricing: true, regularPrice: regular.finalPrice };
+    }
+    const pro = await this.calculatePrice({
+      ...context,
+      supplierListings: listings.map((l) => ({
+        supplierId: l.supplierId,
+        supplierPrice: effectiveSupplierPrice(l as any, true),
+        stock: l.stock,
+        reservedStock: l.reservedStock,
+        leadTimeDays: l.leadTimeDays,
+      })),
+    });
+    // Never more than the regular price: that price also clears every
+    // supplier's effective price, so it is equally safe (pro-pricing.ts).
+    const finalPrice = Math.min(pro.finalPrice, regular.finalPrice);
+    return {
+      ...pro,
+      finalPrice,
+      adminMargin:
+        pro.internalSupplierPrice !== undefined
+          ? round2(toDecimal(finalPrice).minus(pro.internalSupplierPrice)).toNumber()
+          : pro.adminMargin,
+      proPricing: true,
+      regularPrice: regular.finalPrice,
+    };
   }
 }

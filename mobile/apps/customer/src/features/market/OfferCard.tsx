@@ -13,6 +13,7 @@ import {
   Divider,
   Icon,
   Price,
+  formatMoney,
   Stars,
   Text,
   flag,
@@ -81,7 +82,14 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
               ) : null}
             </View>
             <View style={styles.metaRow}>
-              {offer.trader.rating > 0 ? <Stars rating={offer.trader.rating} size={13} /> : <Text variant="small">{t('market.offer.newTrader')}</Text>}
+              {offer.trader.rating > 0 ? (
+                <View style={styles.nameRow}>
+                  <Stars rating={offer.trader.rating} size={13} />
+                  {offer.trader.ratingCount ? <Text variant="small">{t('market.offer.ratingCount', { count: offer.trader.ratingCount })}</Text> : null}
+                </View>
+              ) : (
+                <Text variant="small">{t('market.offer.newTrader')}</Text>
+              )}
               <Text variant="small">{t('market.offer.received', { time: relativeTime(offer.createdAt, t) })}</Text>
             </View>
             {foreign ? (
@@ -91,6 +99,17 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
           {best ? <Badge label={t('market.offer.best')} tone="success" icon="trending-down" /> : null}
           {!active ? <Badge label={t(offer.status === 'WITHDRAWN' ? 'market.offer.withdrawn' : 'market.offer.expired')} /> : null}
         </View>
+
+        {offer.priceUpdatedAt ? (
+          <View style={styles.metaRow}>
+            <Badge label={t('market.offer.priceUpdated')} tone="warning" icon="refresh" />
+            {offer.previousMinPrice != null ? (
+              <Text variant="small" style={styles.strike}>
+                {t('market.offer.previousPrice', { price: formatMoney(offer.previousMinPrice, offer.currency, decimals, locale) })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={[styles.options, { borderColor: c.border, borderRadius: theme.radius.md }]}>
           {offer.options.map((o, i) => (
@@ -119,6 +138,7 @@ export function OfferCard({ offer, place, best, onContact, revealing }: Props) {
             {offer.note}
           </Text>
         ) : null}
+        {offer.contactMasked ? <Text variant="small">{t('market.offer.maskedNote')}</Text> : null}
 
         {onContact ? (
           <Button
@@ -156,4 +176,5 @@ const styles = StyleSheet.create({
   terms: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 },
   term: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   note: { padding: 10 },
+  strike: { textDecorationLine: 'line-through' },
 });

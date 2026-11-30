@@ -8,13 +8,15 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle } from '@nestjs/throttler';
+import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -31,22 +33,33 @@ import {
   SetTraderCategoriesDto,
   SubmitOfferDto,
   TraderInboxQueryDto,
+  UpdatePartRequestDto,
 } from './dto/open-market.dto';
 
-/** Posting requests: generous for a technician on a busy day, tight enough to stop spam to every trader. */
-const CREATE_THROTTLE = { default: { limit: 20, ttl: 3_600_000 } };
+/**
+ * Rate limits per signed-in user, not per IP (carrier NAT puts many phones on
+ * one address): the global IP throttler is skipped on these controllers and
+ * UserThrottleGuard counts per user id. Daily caps on requests/offers are
+ * enforced in the service (market-policy.ts).
+ */
+const MARKET_READ_THROTTLE = { limit: 120, ttl: 60_000, name: 'market-read' };
+const MARKET_WRITE_THROTTLE = { limit: 30, ttl: 60_000, name: 'market-write' };
+/** Posting requests: generous for a technician on a busy day, tight enough to stop bursts. */
+const CREATE_THROTTLE = { limit: 20, ttl: 3_600_000, name: 'market-create' };
 
 /** Customers (technicians, installers, anyone): post requests, compare offers, contact, rate. */
 @ApiTags('open-market')
 @Controller('market')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@SkipThrottle()
+@UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
+@UserThrottle(MARKET_READ_THROTTLE)
 @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class OpenMarketCustomerController {
   constructor(private readonly market: OpenMarketService) {}
 
   @Post('requests')
-  @Throttle(CREATE_THROTTLE)
+  @UserThrottle(CREATE_THROTTLE)
   @ApiOperation({ summary: 'Post a part request; interested traders are notified' })
   create(@CurrentUser('id') userId: string, @Body() dto: CreatePartRequestDto) {
     return this.market.createRequest(userId, dto);
@@ -62,6 +75,28 @@ export class OpenMarketCustomerController {
   @ApiOperation({ summary: 'One of my requests with its offers, cheapest first' })
   get(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.market.getMyRequest(userId, id);
+  }
+
+  @Patch('requests/:id')
+  @UserThrottle(MARKET_WRITE_THROTTLE)
+  @ApiOperation({ summary: 'Edit the details of my open request (only before the first offer)' })
+  update(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePartRequestDto) {
+    return this.market.updateRequest(userId, id, dto);
+  }
+
+  @Post('requests/:id/extend')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(MARKET_WRITE_THROTTLE)
+  @ApiOperation({ summary: 'Extend my request once (open, or expired in the last 7 days)' })
+  extend(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.market.extendRequest(userId, id);
+  }
+
+  @Post('requests/:id/repost')
+  @UserThrottle(CREATE_THROTTLE)
+  @ApiOperation({ summary: 'Post an expired/closed request again as a new one' })
+  repost(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.market.repostRequest(userId, id);
   }
 
   @Post('requests/:id/close')
@@ -80,12 +115,14 @@ export class OpenMarketCustomerController {
 
   @Post('offers/:offerId/contact')
   @HttpCode(HttpStatus.OK)
+  @UserThrottle(MARKET_WRITE_THROTTLE)
   @ApiOperation({ summary: "The trader's phone and WhatsApp for an offer on my request" })
   contact(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
     return this.market.revealContact(userId, offerId);
   }
 
   @Post('offers/:offerId/review')
+  @UserThrottle(MARKET_WRITE_THROTTLE)
   @ApiOperation({ summary: 'Rate the trader of an offer I contacted' })
   rate(
     @CurrentUser('id') userId: string,
@@ -99,7 +136,9 @@ export class OpenMarketCustomerController {
 /** Traders: choose categories, see requests sent to them, answer with offers. */
 @ApiTags('open-market')
 @Controller('trader/market')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@SkipThrottle()
+@UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
+@UserThrottle(MARKET_READ_THROTTLE)
 @Roles('TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class OpenMarketTraderController {
@@ -129,8 +168,14 @@ export class OpenMarketTraderController {
     return this.market.setServedCountries(await this.market.traderIdFor(userId), dto.countryCodes);
   }
 
+  @Get('stats')
+  @ApiOperation({ summary: 'My market numbers: requests received, offers sent, contacted, response rate, rating' })
+  async stats(@CurrentUser('id') userId: string) {
+    return this.market.traderStats(await this.market.traderIdFor(userId));
+  }
+
   @Get('requests')
-  @ApiOperation({ summary: 'Open requests sent to me (tab: new | offered)' })
+  @ApiOperation({ summary: 'Requests sent to me (tab: new | offered | closed | history)' })
   async inbox(@CurrentUser('id') userId: string, @Query() q: TraderInboxQueryDto) {
     return this.market.traderInbox(await this.market.traderIdFor(userId), q);
   }
@@ -142,6 +187,7 @@ export class OpenMarketTraderController {
   }
 
   @Put('requests/:id/offer')
+  @UserThrottle(MARKET_WRITE_THROTTLE)
   @ApiOperation({ summary: 'Send or update my offer (one or more prices)' })
   async offer(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SubmitOfferDto) {
     return this.market.submitOffer(await this.market.traderIdFor(userId), id, dto);

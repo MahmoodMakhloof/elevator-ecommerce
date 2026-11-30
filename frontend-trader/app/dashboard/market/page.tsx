@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ImageOff, Settings2, Zap } from "lucide-react";
+import { ImageOff, Settings2, Star, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { RequesterBadge } from "@/components/market/RequesterBadge";
 import { apiClient } from "@/lib/api/client";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { flag, formatMoney, placeLabel, type InboxItem } from "@/lib/market";
+import { flag, formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
 
 const POLL_MS = 30_000;
 
@@ -26,7 +26,10 @@ export default function MarketInboxPage() {
 function MarketInbox() {
   const { t, locale } = useI18n();
   const m = t.market;
-  const [tab, setTab] = React.useState<"new" | "offered">("new");
+  const statusLabel = (s: NonNullable<InboxItem["status"]>) =>
+    ({ OPEN: m.statusOpen, CLOSED: m.statusClosed, EXPIRED: m.statusExpired, CANCELLED: m.statusCancelled })[s];
+  const [tab, setTab] = React.useState<InboxTab>("new");
+  const [stats, setStats] = React.useState<MarketStats | null>(null);
   const [items, setItems] = React.useState<InboxItem[] | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [hasCategories, setHasCategories] = React.useState(true);
@@ -44,9 +47,18 @@ function MarketInbox() {
   React.useEffect(() => {
     setItems(null);
     void load();
+    // Ended requests and past offers do not change: no live refresh there.
+    if (tab === "closed" || tab === "history") return;
     const timer = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(timer);
   }, [load]);
+
+  React.useEffect(() => {
+    apiClient
+      .getMarketStats()
+      .then(setStats)
+      .catch(() => undefined);
+  }, []);
 
   React.useEffect(() => {
     apiClient
@@ -82,12 +94,16 @@ function MarketInbox() {
         </div>
       )}
 
+      {stats && <StatsRow stats={stats} />}
+
       <FilterTabs
         value={tab}
         onChange={setTab}
         options={[
           { value: "new", label: m.tabNew },
           { value: "offered", label: m.tabOffered },
+          { value: "closed", label: m.tabClosed },
+          { value: "history", label: m.tabHistory },
         ]}
       />
 
@@ -98,7 +114,7 @@ function MarketInbox() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Zap className="size-6" />}
-          title={tab === "new" ? m.emptyNew : m.emptyOffered}
+          title={tab === "new" ? m.emptyNew : tab === "offered" ? m.emptyOffered : tab === "closed" ? m.emptyClosed : m.emptyHistory}
           description={tab === "new" ? m.emptyNewHint : undefined}
         />
       ) : (
@@ -120,7 +136,11 @@ function MarketInbox() {
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold">{r.title}</p>
-                    {!r.seen && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{m.newBadge}</span>}
+                    {r.status && r.status !== "OPEN" ? (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{statusLabel(r.status)}</span>
+                    ) : (
+                      !r.seen && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{m.newBadge}</span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {flag(r.countryCode)} {placeLabel(r, locale)} · <DateText value={r.createdAt} relative />
@@ -128,7 +148,19 @@ function MarketInbox() {
                   </p>
                   <RequesterBadge requester={r.requester} />
                   <p className="text-sm">
-                    {r.myOffer && r.myOffer.status === "ACTIVE" ? (
+                    {r.myOffer?.contacted && (
+                      <span className="me-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                        {m.contactedBadge}
+                      </span>
+                    )}
+                    {r.myOffer && r.myOffer.status !== "ACTIVE" && (tab === "history" || tab === "closed") ? (
+                      <span className="text-muted-foreground">
+                        {interpolate(m.yourOffer, {
+                          price: formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale),
+                        })}{" "}
+                        · {r.myOffer.status === "WITHDRAWN" ? m.offerStatusWithdrawn : m.offerStatusExpired}
+                      </span>
+                    ) : r.myOffer && r.myOffer.status === "ACTIVE" ? (
                       <span className="font-semibold text-primary">
                         {interpolate(m.yourOffer, {
                           price: formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale),
@@ -146,6 +178,39 @@ function MarketInbox() {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Offers sent, requests received, response rate, customers who made contact, rating (N). */
+function StatsRow({ stats }: { stats: MarketStats }) {
+  const { t } = useI18n();
+  const m = t.market;
+  const cells: Array<{ label: string; value: React.ReactNode; hint?: string }> = [
+    { label: m.statsOffers, value: stats.offersSent, hint: interpolate(m.last30, { count: stats.offersSent30d }) },
+    { label: m.statsReceived, value: stats.requestsReceived, hint: interpolate(m.last30, { count: stats.requestsReceived30d }) },
+    { label: m.statsResponse, value: stats.responseRate == null ? "—" : `${stats.responseRate}%` },
+    { label: m.statsContacted, value: stats.contacted, hint: stats.contactRate == null ? undefined : `${stats.contactRate}%` },
+    {
+      label: m.statsRating,
+      value: (
+        <span className="inline-flex items-center gap-1">
+          <Star className="size-4 fill-amber-400 text-amber-400" />
+          {stats.ratingCount ? stats.rating.toFixed(1) : "—"}
+          <span className="text-xs font-normal text-muted-foreground">{interpolate(m.ratingCount, { count: stats.ratingCount })}</span>
+        </span>
+      ),
+    },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {cells.map((c) => (
+        <div key={c.label} className="rounded-lg border bg-card p-3">
+          <p className="text-xs text-muted-foreground">{c.label}</p>
+          <p className="text-lg font-bold">{c.value}</p>
+          {c.hint && <p className="text-xs text-muted-foreground">{c.hint}</p>}
+        </div>
+      ))}
     </div>
   );
 }

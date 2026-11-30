@@ -77,8 +77,8 @@ export default function MaintenanceContractScreen() {
             <StatusBadge kind="maintenance" status={m.status} />
           </View>
           <InfoRow label={t('projects.maintenance.period')} value={`${formatDate(m.startDate, locale)} – ${formatDate(m.endDate, locale)}`} />
-          <InfoRow label={t('projects.maintenance.perMonth')} value={<Price amount={m.monthlyPrice} currency="EGP" />} />
-          <InfoRow label={t('projects.maintenance.contractTotal')} value={<Price amount={m.contractTotal} currency="EGP" />} />
+          <InfoRow label={t('projects.maintenance.perMonth')} value={<Price amount={m.monthlyPrice} currency={projectsApi.DEFAULT_CURRENCY} />} />
+          <InfoRow label={t('projects.maintenance.contractTotal')} value={<Price amount={m.contractTotal} currency={projectsApi.DEFAULT_CURRENCY} />} />
           <InfoRow label={t('projects.maintenance.terms')} value={t('projects.maintenance.termsValue', { months: m.contractMonths, visits: m.visitsPerMonth })} />
           <Text variant="caption">{[m.street, m.landmark, m.city, m.governorate].filter(Boolean).join(listSeparator())}</Text>
           {m.cancelReason ? <Text variant="caption" tone="danger">{m.cancelReason}</Text> : null}

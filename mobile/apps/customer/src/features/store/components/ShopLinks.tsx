@@ -15,6 +15,7 @@ const LINKS: Array<{ path: string; icon: IconName; key: string }> = [
   { path: '/shop/returns', icon: 'return-down-back-outline', key: 'store.links.returns' },
   { path: '/shop/wallet', icon: 'wallet-outline', key: 'store.links.wallet' },
   { path: '/shop/loyalty', icon: 'ribbon-outline', key: 'store.links.loyalty' },
+  { path: '/shop/favorites', icon: 'heart-outline', key: 'store.links.favorites' },
 ];
 
 export function ShopLinks() {

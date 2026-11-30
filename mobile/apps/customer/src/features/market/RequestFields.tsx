@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Icon, Input, Text, normalizeDigits, useI18n, useTheme } from '@montra/core';
 import type { RequestDraft } from './draft';
+import { looksLikeContact } from './contactHint';
 
 type Update = (patch: Partial<RequestDraft>) => void;
 
@@ -27,7 +28,8 @@ export function TitleField({ value, onChange, error }: { value: string; onChange
         onChangeText={onChange}
         maxLength={200}
         error={error}
-        hint={t('market.new.titleHint')}
+        // Phones typed here are hidden from traders anyway; say so gently.
+        hint={looksLikeContact(value) ? t('market.new.contactHint') : t('market.new.titleHint')}
         returnKeyType="done"
       />
       <View style={styles.chips}>

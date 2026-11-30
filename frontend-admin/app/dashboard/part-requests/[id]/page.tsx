@@ -1,11 +1,14 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { flag, money, PART_REQUEST_STATUS, place, PRO_TYPE } from "@/lib/market";
 import { DateText, ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
+import { HiddenBanner, OfferModerationButton, RequestModerationBar } from "@/components/market/request-moderation";
 
 interface Detail {
   id: string;
@@ -18,9 +21,13 @@ interface Detail {
   quantity: number;
   status: string;
   countryCode: string;
+  categoryId: string | null;
   city: string | null;
   createdAt: string;
   expiresAt: string;
+  hiddenAt: string | null;
+  hiddenReason: string | null;
+  redispatchedAt: string | null;
   region: { nameAr: string } | null;
   country: { nameAr: string; currency: string; currencyDecimals: number };
   category: { name: string; nameAr: string | null } | null;
@@ -31,6 +38,8 @@ interface Detail {
     currency: string;
     status: string;
     createdAt: string;
+    hiddenAt: string | null;
+    hiddenReason: string | null;
     trader: { id: string; companyName: string; countryCode: string };
     reveals: Array<{ createdAt: string }>;
     reviews: Array<{ rating: number; comment: string | null }>;
@@ -42,6 +51,7 @@ interface Detail {
     seenAt: string | null;
     whatsappAt: string | null;
     declinedAt: string | null;
+    invitedById?: string | null;
     trader: { id: string; companyName: string };
   }>;
 }
@@ -62,14 +72,17 @@ export default function PartRequestDetailPage() {
         title={r.title}
         backHref="/dashboard/part-requests"
         description={`${r.reference} · ${flag(r.countryCode)} ${place(r)} · ${PART_REQUEST_STATUS[r.status] ?? r.status}`}
+        actions={<RequestModerationBar request={r} onChanged={reload} />}
       />
+
+      <HiddenBanner hiddenAt={r.hiddenAt} reason={r.hiddenReason} what="الطلب" />
 
       <Section title="الطلب">
         <div className="space-y-3 text-sm">
           <p>
             <span className="font-semibold">{r.user.name}</span> · <span dir="ltr">{r.user.loginPhone ?? r.user.phone}</span>
             {r.user.proType && (
-              <span className="ms-2 text-emerald-600">
+              <span className="ms-2 text-success">
                 {PRO_TYPE[r.user.proType]} موثّق{r.user.proCompanyName ? ` (${r.user.proCompanyName})` : ""}
               </span>
             )}
@@ -102,15 +115,20 @@ export default function PartRequestDetailPage() {
               <li key={o.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
                 <div>
                   <p className="font-semibold">
-                    {o.trader.companyName} {o.trader.countryCode !== r.countryCode && flag(o.trader.countryCode)}
+                    <Link href={`/dashboard/traders/${o.trader.id}`} className="hover:underline">
+                      {o.trader.companyName}
+                    </Link>{" "}
+                    {o.trader.countryCode !== r.countryCode && flag(o.trader.countryCode)}
+                    {o.hiddenAt && <span className="ms-2 text-xs font-semibold text-destructive">مخفي{o.hiddenReason ? `: ${o.hiddenReason}` : ""}</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     <DateText value={o.createdAt} relative /> · {o.status}
-                    {o.reveals.length > 0 && <span className="ms-2 font-semibold text-emerald-600">تواصل معه العميل</span>}
+                    {o.reveals.length > 0 && <span className="ms-2 font-semibold text-success">تواصل معه العميل</span>}
                     {o.reviews[0] && <span className="ms-2">تقييم {o.reviews[0].rating}/5</span>}
                   </p>
                 </div>
                 <div className="text-end">
+                  <OfferModerationButton offer={o} onChanged={reload} />
                   {o.options.map((opt, i) => (
                     <div key={i}>
                       {opt.label && <span className="text-muted-foreground">{opt.label}: </span>}
@@ -126,28 +144,32 @@ export default function PartRequestDetailPage() {
 
       <Section title={`التجار الذين وصلهم الطلب (${r.dispatches.length})`}>
         {r.dispatches.length === 0 ? (
-          <p className="text-sm text-amber-600">لم يصل الطلب لأي تاجر — لا يوجد تاجر نشط اختار هذا القسم في هذه الدولة.</p>
+          <p className="text-sm text-warning-text">لم يصل الطلب لأي تاجر — لا يوجد تاجر نشط اختار هذا القسم في هذه الدولة.</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th className="py-2 text-start">التاجر</th>
-                <th className="py-2 text-start">إشعار التطبيق</th>
-                <th className="py-2 text-start">واتساب</th>
-                <th className="py-2 text-start">فتح الطلب</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="w-full text-sm">
+            <TableHeader className="text-xs text-muted-foreground">
+              <TableRow>
+                <TableHead className="py-2 text-start">التاجر</TableHead>
+                <TableHead className="py-2 text-start">إشعار التطبيق</TableHead>
+                <TableHead className="py-2 text-start">واتساب</TableHead>
+                <TableHead className="py-2 text-start">فتح الطلب</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {r.dispatches.map((d) => (
-                <tr key={d.id} className="border-t">
-                  <td className="py-2">{d.trader.companyName}{d.declinedAt && <span className="ms-2 text-xs text-muted-foreground">(غير متوفر)</span>}</td>
-                  <td className="py-2">{d.pushSentAt ? <DateText value={d.pushSentAt} relative /> : "—"}</td>
-                  <td className="py-2">{d.whatsappAt ? <DateText value={d.whatsappAt} relative /> : "—"}</td>
-                  <td className="py-2">{d.seenAt ? <DateText value={d.seenAt} relative /> : "—"}</td>
-                </tr>
+                <TableRow key={d.id} className="border-t">
+                  <TableCell className="py-2">
+                    {d.trader.companyName}
+                    {d.invitedById && <span className="ms-2 text-xs text-primary">(دعوة من الإدارة)</span>}
+                    {d.declinedAt && <span className="ms-2 text-xs text-muted-foreground">(غير متوفر)</span>}
+                  </TableCell>
+                  <TableCell className="py-2">{d.pushSentAt ? <DateText value={d.pushSentAt} relative /> : "—"}</TableCell>
+                  <TableCell className="py-2">{d.whatsappAt ? <DateText value={d.whatsappAt} relative /> : "—"}</TableCell>
+                  <TableCell className="py-2">{d.seenAt ? <DateText value={d.seenAt} relative /> : "—"}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
       </Section>
     </div>

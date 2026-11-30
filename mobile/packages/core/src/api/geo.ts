@@ -13,6 +13,8 @@ export interface Country {
   /** Minor units: 3 for KWD/BHD/OMR/JOD, 0 for IQD, else 2. */
   currencyDecimals: number;
   isEnabled: boolean;
+  /** The parts store ships here (backend geo_countries.storeEnabled; Egypt for now). */
+  storeEnabled?: boolean;
   proDocs: Record<ProType, string[]>;
   translations?: Record<string, string> | null;
 }

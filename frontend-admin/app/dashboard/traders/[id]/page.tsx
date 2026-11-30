@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Image from "next/image";
+import { TraderMarketSection } from "@/components/market/trader-market-section";
 
 export default function TraderDetailsPage() {
   const params = useParams();
@@ -840,6 +841,8 @@ export default function TraderDetailsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <TraderMarketSection traderId={trader.id} />
     </div>
   );
 }

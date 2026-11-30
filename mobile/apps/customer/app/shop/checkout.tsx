@@ -50,6 +50,8 @@ import { OptionCard } from '../../src/features/store/components/OptionCard';
 import { checkoutSignature, keyForAttempt, type CheckoutAttempt } from '../../src/features/store/lib/checkoutKey';
 import { productName, useMoney } from '../../src/features/store/lib/format';
 import { estimatedLoyaltyDiscount, transferAmounts } from '../../src/features/store/lib/payment';
+import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
+import { StoreUnavailableBanner } from '../../src/features/store/availability/StoreUnavailableBanner';
 
 export default function ShopCheckoutScreen() {
   const { t, locale } = useI18n();
@@ -60,6 +62,8 @@ export default function ShopCheckoutScreen() {
   const lines = useCart((s) => s.lines);
   const notes = useCart((s) => s.notes);
   const hydrated = useCart((s) => s.hydrated);
+  // Store countries only (Egypt today); the API refuses other countries too (STORE_NOT_AVAILABLE).
+  const store = useStoreAvailability();
 
   const options = useApi((signal) => storeApi.paymentOptions(signal), []);
   const sections = useApi((signal) => storeApi.shippingSections(signal), []);
@@ -204,6 +208,8 @@ export default function ShopCheckoutScreen() {
         useCart.getState().applyServerShortfalls(storeApi.unavailableItems(isApiError(err) ? err.body : null));
         toast.error(t('store.cart.stockIssues', { count: 1 }));
         router.replace('/shop/cart');
+      } else if (isApiError(err) && (err.body as { code?: string } | null)?.code === storeApi.STORE_NOT_AVAILABLE) {
+        toast.error(t('store.availability.banner'));
       } else if (code === 'IDEMPOTENCY_KEY_REUSED') {
         attempt.current = null;
         toast.error(t('store.checkout.errors.retry'));
@@ -219,6 +225,9 @@ export default function ShopCheckoutScreen() {
     <Screen
       scroll
       footer={
+        !store.available ? (
+          <StoreUnavailableBanner />
+        ) : (
         <View style={styles.footer}>
           <View style={styles.row}>
             <Text variant="bodyStrong">{t('store.checkout.payNow')}</Text>
@@ -226,6 +235,7 @@ export default function ShopCheckoutScreen() {
           </View>
           <Button label={t('store.checkout.placeOrder')} variant="electric" size="lg" icon="checkmark-circle-outline" loading={submitting} onPress={placeOrder} fullWidth />
         </View>
+        )
       }
     >
       <Stack.Screen options={{ title: t('store.screens.checkout') }} />

@@ -1,0 +1,327 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CronLockService } from '../common/cron-lock.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PushService } from './push.service';
+import { t, localizedName } from '../i18n/i18n';
+import { notMutedTrader } from './open-market-admin.filters';
+import { maskText } from './contact-mask';
+import { marketLimits } from './market-policy';
+
+/** What the dispatcher needs of a request to pick its traders. */
+export interface DispatchTarget {
+  id: string;
+  userId: string;
+  categoryId: string | null;
+  countryCode: string;
+}
+
+type Place = { city: string | null; region: { nameAr: string; nameEn: string } | null; country: { nameAr: string; nameEn: string } };
+
+function placeOf(p: Place, locale: string): string {
+  const parts = [p.city, p.region ? localizedName(p.region, locale) : null, localizedName(p.country, locale)].filter(Boolean);
+  return [...new Set(parts)].join(locale === 'ar' ? '، ' : ', ');
+}
+
+const TICK_MS = 15_000;
+const BATCH = 500;
+const BACKFILL_TRADERS = 20;
+
+/**
+ * Fan-out of new requests, off the request path.
+ *
+ * POST /market/requests only picks the traders and inserts their dispatch rows
+ * in one createMany (notifyPending = true), then returns. This worker (every
+ * 15 s, and kicked right after each post) sends the in-app notices and pushes,
+ * stamps pushSentAt / notifiedAt and clears notifyPending. The WhatsApp
+ * fallback and reminders in OpenMarketScheduler only look at rows that are no
+ * longer pending, so the semantics are unchanged: push first, WhatsApp after
+ * 20 min (or right away for traders without the app), never in quiet hours.
+ *
+ * It also runs the backfill: a trader whose categories/countries changed
+ * (TraderProfile.marketBackfillDueAt) gets the matching requests that are still
+ * open, as dispatch rows with backfill = true, announced in one summary notice.
+ * Only the newest backfilled row may trigger a WhatsApp fallback.
+ */
+@Injectable()
+export class OpenMarketDispatcher {
+  private readonly logger = new Logger(OpenMarketDispatcher.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cronLock: CronLockService,
+    private readonly notifications: NotificationsService,
+    private readonly push: PushService,
+  ) {}
+
+  /**
+   * The traders a new request goes to: active, not muted, in the request's
+   * country or exporting to it, interested in its category (or the parent).
+   * A request without a category goes to at most `uncategorizedFanout` traders
+   * (verified first, then best rated) instead of everyone.
+   */
+  async matchTraders(request: DispatchTarget, now = new Date()): Promise<string[]> {
+    let categoryIds: string[] | null = null;
+    if (request.categoryId) {
+      const cat = await this.prisma.category.findUnique({
+        where: { id: request.categoryId },
+        select: { id: true, parentId: true },
+      });
+      // A trader interested in the parent category gets its sub-categories too.
+      categoryIds = [request.categoryId, ...(cat?.parentId ? [cat.parentId] : [])];
+    }
+    const traders = await this.prisma.traderProfile.findMany({
+      where: {
+        isActive: true,
+        userId: { not: request.userId },
+        user: { isActive: true },
+        AND: [
+          { OR: [{ countryCode: request.countryCode }, { servedCountries: { some: { countryCode: request.countryCode } } }] },
+          notMutedTrader(now),
+        ],
+        interestCategories: categoryIds ? { some: { categoryId: { in: categoryIds } } } : { some: {} },
+      },
+      ...(categoryIds
+        ? {}
+        : { orderBy: [{ isVerified: 'desc' as const }, { rating: 'desc' as const }], take: marketLimits().uncategorizedFanout }),
+      select: { id: true },
+    });
+    return traders.map((tr) => tr.id);
+  }
+
+  /** Inserts the dispatch rows (one statement) and wakes the worker. Returns how many traders will be told. */
+  async enqueue(request: DispatchTarget, now = new Date()): Promise<number> {
+    const traderIds = await this.matchTraders(request, now);
+    if (!traderIds.length) return 0;
+    await this.prisma.partRequestDispatch.createMany({
+      data: traderIds.map((traderId) => ({ requestId: request.id, traderId, notifyPending: true })),
+      skipDuplicates: true,
+    });
+    this.kick();
+    return traderIds.length;
+  }
+
+  /** Runs the worker soon, outside the caller's request. */
+  kick(): void {
+    setImmediate(() => {
+      this.runLocked().catch((err) => this.logger.warn(`Dispatch kick failed: ${(err as Error).message}`));
+    });
+  }
+
+  @Interval('open-market-dispatch', TICK_MS)
+  async tick(): Promise<void> {
+    await this.runLocked();
+  }
+
+  runLocked(): Promise<unknown> {
+    return this.cronLock.withLock('open-market-dispatch', 2 * 60_000, () => this.runOnce());
+  }
+
+  async runOnce(now = new Date()): Promise<void> {
+    for (const [name, step] of [
+      ['backfill', () => this.backfill(now)],
+      ['notify', () => this.notifyPending(now)],
+    ] as Array<[string, () => Promise<unknown>]>) {
+      try {
+        await step();
+      } catch (err) {
+        this.logger.error(`open-market dispatch ${name} failed: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  /** Marks a trader for backfill (categories/countries changed, created or re-activated). */
+  async queueBackfill(traderId: string, now = new Date()): Promise<void> {
+    await this.prisma.traderProfile.update({ where: { id: traderId }, data: { marketBackfillDueAt: now } });
+    this.kick();
+  }
+
+  async backfill(now: Date): Promise<number> {
+    const max = marketLimits().backfillMax;
+    const traders = await this.prisma.traderProfile.findMany({
+      where: { marketBackfillDueAt: { not: null, lte: now } },
+      take: BACKFILL_TRADERS,
+      orderBy: { marketBackfillDueAt: 'asc' },
+      select: {
+        id: true,
+        userId: true,
+        isActive: true,
+        countryCode: true,
+        marketBackfillDueAt: true,
+        marketMutedAt: true,
+        marketMutedUntil: true,
+        user: { select: { isActive: true } },
+        servedCountries: { select: { countryCode: true } },
+        interestCategories: { select: { categoryId: true } },
+      },
+    });
+    let created = 0;
+    for (const tr of traders) {
+      const muted = !!tr.marketMutedAt && (!tr.marketMutedUntil || tr.marketMutedUntil > now);
+      const catIds = tr.interestCategories.map((c) => c.categoryId);
+      if (tr.isActive && tr.user?.isActive !== false && !muted && catIds.length) {
+        // Requests in one of my categories or in a sub-category of one.
+        const children = await this.prisma.category.findMany({ where: { parentId: { in: catIds } }, select: { id: true } });
+        const ids = [...new Set([...catIds, ...children.map((c) => c.id)])];
+        const countries = [...new Set([tr.countryCode, ...tr.servedCountries.map((c) => c.countryCode)])];
+        const open = await this.prisma.partRequest.findMany({
+          where: {
+            status: 'OPEN',
+            expiresAt: { gt: now },
+            hiddenAt: null,
+            userId: { not: tr.userId },
+            countryCode: { in: countries },
+            categoryId: { in: ids },
+            dispatches: { none: { traderId: tr.id } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: max,
+          select: { id: true },
+        });
+        if (open.length) {
+          await this.prisma.partRequestDispatch.createMany({
+            data: open.map((r) => ({ requestId: r.id, traderId: tr.id, notifyPending: true, backfill: true })),
+            skipDuplicates: true,
+          });
+          created += open.length;
+        }
+      }
+      // Cleared only if nothing changed meanwhile (a newer change runs again).
+      await this.prisma.traderProfile.updateMany({
+        where: { id: tr.id, marketBackfillDueAt: tr.marketBackfillDueAt },
+        data: { marketBackfillDueAt: null },
+      });
+    }
+    return created;
+  }
+
+  async notifyPending(now: Date): Promise<number> {
+    // Rows whose request closed before we got to them: nothing to announce.
+    await this.prisma.partRequestDispatch.updateMany({
+      where: {
+        notifyPending: true,
+        OR: [{ request: { status: { not: 'OPEN' } } }, { request: { expiresAt: { lte: now } } }, { request: { hiddenAt: { not: null } } }],
+      },
+      data: { notifyPending: false, notifiedAt: now },
+    });
+    const rows = await this.prisma.partRequestDispatch.findMany({
+      where: { notifyPending: true },
+      orderBy: { createdAt: 'asc' },
+      take: BATCH,
+      select: {
+        id: true,
+        traderId: true,
+        backfill: true,
+        createdAt: true,
+        trader: { select: { userId: true, user: { select: { locale: true } } } },
+        request: {
+          select: {
+            id: true,
+            reference: true,
+            title: true,
+            createdAt: true,
+            city: true,
+            region: { select: { nameAr: true, nameEn: true } },
+            country: { select: { nameAr: true, nameEn: true } },
+          },
+        },
+      },
+    });
+    if (!rows.length) return 0;
+
+    type Row = (typeof rows)[number];
+    const byTrader = new Map<string, Row[]>();
+    for (const r of rows) byTrader.set(r.traderId, [...(byTrader.get(r.traderId) ?? []), r]);
+
+    // Live requests: one notice per (request, trader). Backfill: one summary per trader.
+    const single = new Map<string, Row[]>(); // requestId → rows
+    const summaries: Row[][] = [];
+    for (const list of byTrader.values()) {
+      const backfilled = list.filter((r) => r.backfill);
+      const live = list.filter((r) => !r.backfill);
+      if (backfilled.length === 1) live.push(backfilled[0]);
+      else if (backfilled.length > 1) summaries.push(backfilled);
+      for (const r of live) single.set(r.request.id, [...(single.get(r.request.id) ?? []), r]);
+    }
+
+    const pushed: string[] = [];
+    const quietBackfill: string[] = [];
+
+    for (const list of single.values()) {
+      const req = list[0].request;
+      const texts = (locale: string) => ({
+        title: t(locale, 'market.newRequest.title'),
+        body: t(locale, 'market.newRequest.body', {
+          title: maskText(req.title, t(locale, 'market.contactHidden')) ?? '',
+          place: placeOf(req, locale),
+        }),
+      });
+      await this.inApp(
+        list.map((r) => ({ traderId: r.traderId, locale: r.trader.user?.locale ?? 'ar' })),
+        (locale) => ({ ...texts(locale), link: `/dashboard/market/${req.id}`, metadata: { partRequestId: req.id, reference: req.reference } }),
+      );
+      const reached = await this.push.sendToUsers(
+        list.map((r) => r.trader.userId),
+        (locale) => ({ ...texts(locale), data: { screen: 'trader-request', id: req.id } }),
+      );
+      for (const r of list) if (reached.has(r.trader.userId)) pushed.push(r.id);
+    }
+
+    for (const list of summaries) {
+      const sorted = [...list].sort((a, b) => b.request.createdAt.getTime() - a.request.createdAt.getTime());
+      const newest = sorted[0];
+      const texts = (locale: string) => ({
+        title: t(locale, 'market.backfill.title'),
+        body: t(locale, 'market.backfill.body', {
+          count: list.length,
+          title: maskText(newest.request.title, t(locale, 'market.contactHidden')) ?? '',
+        }),
+      });
+      await this.inApp([{ traderId: newest.traderId, locale: newest.trader.user?.locale ?? 'ar' }], (locale) => ({
+        ...texts(locale),
+        link: '/dashboard/market',
+        metadata: { backfill: true, count: list.length, partRequestId: newest.request.id },
+      }));
+      const reached = await this.push.sendToUsers([newest.trader.userId], (locale) => ({
+        ...texts(locale),
+        data: { screen: 'trader-request' },
+      }));
+      if (reached.has(newest.trader.userId)) pushed.push(...list.map((r) => r.id));
+      // At most one WhatsApp fallback for a backfill batch: the newest request.
+      quietBackfill.push(...sorted.slice(1).map((r) => r.id));
+    }
+
+    const ids = rows.map((r) => r.id);
+    if (pushed.length) {
+      await this.prisma.partRequestDispatch.updateMany({ where: { id: { in: pushed } }, data: { pushSentAt: now } });
+    }
+    if (quietBackfill.length) {
+      await this.prisma.partRequestDispatch.updateMany({ where: { id: { in: quietBackfill } }, data: { whatsappAt: now } });
+    }
+    await this.prisma.partRequestDispatch.updateMany({
+      where: { id: { in: ids } },
+      data: { notifyPending: false, notifiedAt: now },
+    });
+    return ids.length;
+  }
+
+  /** In-app notices, a few at a time (each create also fires the notification hooks). */
+  private async inApp(
+    to: Array<{ traderId: string; locale: string }>,
+    build: (locale: string) => { title: string; body: string; link: string; metadata: Prisma.InputJsonValue },
+  ): Promise<void> {
+    const CHUNK = 20;
+    for (let i = 0; i < to.length; i += CHUNK) {
+      await Promise.all(
+        to.slice(i, i + CHUNK).map(({ traderId, locale }) => {
+          const n = build(locale);
+          return this.notifications
+            .create({ traderId, type: 'PART_REQUEST_NEW', title: n.title, message: n.body, link: n.link, metadata: n.metadata })
+            .catch((err) => this.logger.warn(`In-app notice failed for trader ${traderId}: ${(err as Error).message}`));
+        }),
+      );
+    }
+  }
+}

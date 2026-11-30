@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { BadgeCheck, Clock, Globe2, Loader2, MessageCircle, Phone, ShieldCheck, Truck } from "lucide-react";
+import { BadgeCheck, CalendarPlus, Clock, Globe2, Loader2, MessageCircle, Pencil, Phone, RefreshCw, Share2, ShieldCheck, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Stars } from "@/components/trust/Stars";
 import { RateTrader } from "@/components/market/RateTrader";
+import { ReportButton } from "@/components/market/ReportButton";
+import { ContactHint } from "@/components/market/ContactHint";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { apiError, flag, useMarket } from "@/components/market/shared";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -18,6 +22,12 @@ import type { PartOffer, PartRequestDetail, TraderContact } from "@/lib/market/t
 import { StatusBadge } from "../MyRequestsClient";
 
 const POLL_MS = 30_000;
+
+/** Ratings open a while after the contact reveal (server: MARKET_RATING_MIN_DELAY_HOURS). */
+function rateLater(o: PartOffer): boolean {
+  if (!o.contactedAt) return true; // contacted just now
+  return !!o.rateableAt && new Date(o.rateableAt).getTime() > Date.now();
+}
 
 /**
  * One request and every offer on it, cheapest first. "Contact" reveals the
@@ -32,6 +42,8 @@ export function RequestDetailClient() {
   const [error, setError] = useState<string | null>(null);
   const [contact, setContact] = useState<{ offer: PartOffer; data: TraderContact } | null>(null);
   const [revealing, setRevealing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: number } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -62,7 +74,15 @@ export function RequestDetailClient() {
     try {
       const data = await apiClient.revealOfferContact(offer.id);
       setContact({ offer, data });
-      setReq((r) => (r ? { ...r, offers: r.offers.map((o) => (o.id === offer.id ? { ...o, contacted: true } : o)) } : r));
+      // The reveal returns the offer text unmasked (phones in the note were hidden until now).
+      const unmasked = {
+        contacted: true,
+        contactMasked: false,
+        ...(data.note !== undefined ? { note: data.note } : {}),
+        ...(data.origin !== undefined ? { origin: data.origin } : {}),
+        ...(data.options ? { options: data.options } : {}),
+      };
+      setReq((r) => (r ? { ...r, offers: r.offers.map((o) => (o.id === offer.id ? { ...o, ...unmasked, contactedAt: o.contactedAt ?? new Date().toISOString() } : o)) } : r));
     } catch (err) {
       toast.error(apiError(err, L("تعذّر جلب بيانات التاجر", "Could not get the trader's details")));
     } finally {
@@ -80,6 +100,57 @@ export function RequestDetailClient() {
     }
   };
 
+  const extend = async () => {
+    setBusy(true);
+    try {
+      await apiClient.extendPartRequest(id);
+      await load();
+      toast.success(L("تم تمديد الطلب", "Request extended"));
+    } catch (err) {
+      toast.error(apiError(err, L("تعذّر تمديد الطلب", "Could not extend the request")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const repost = async () => {
+    setBusy(true);
+    try {
+      const created = await apiClient.repostPartRequest(id);
+      toast.success(
+        created.tradersNotified > 0
+          ? L(`تمت إعادة النشر وإرساله إلى ${created.tradersNotified} تاجر`, `Reposted and sent to ${created.tradersNotified} traders`)
+          : L("تمت إعادة نشر الطلب", "Request reposted"),
+      );
+      router.push(`/market/requests/${created.id}`);
+    } catch (err) {
+      toast.error(apiError(err, L("تعذّر إعادة النشر", "Could not repost")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    setBusy(true);
+    try {
+      setReq(
+        await apiClient.updatePartRequest(id, {
+          title: editing.title.trim(),
+          description: editing.description.trim(),
+          brand: editing.brand.trim(),
+          quantity: editing.quantity,
+        }),
+      );
+      setEditing(null);
+      toast.success(L("تم حفظ التعديلات", "Changes saved"));
+    } catch (err) {
+      toast.error(apiError(err, L("تعذّر حفظ التعديلات", "Could not save the changes")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (error) return <p className="mx-auto max-w-3xl px-4 py-10 text-destructive">{error}</p>;
   if (!req) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
 
@@ -87,6 +158,22 @@ export function RequestDetailClient() {
   const dec = req.country.currencyDecimals;
   const active = req.offers.filter((o) => o.status === "ACTIVE");
   const best = active[0]?.id;
+
+  // Public-safe teaser link (/market/r/:id shows reference, category, country, offer count only).
+  const shareRequest = async () => {
+    const url = `${window.location.origin}/market/r/${req.id}`;
+    const text = L(`ساعدني في العثور على هذه القطعة على مونترا (${req.reference})`, `Help me find this part on Montra (${req.reference})`);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: req.title, text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success(L("تم نسخ رابط الطلب", "Request link copied"));
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") toast.error(L("تعذّرت مشاركة الرابط", "Could not share the link"));
+    }
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
@@ -100,7 +187,13 @@ export function RequestDetailClient() {
             {req.reference} · {flag(req.countryCode)} {place(req)} · {ago(req.createdAt)}
           </p>
         </div>
-        <StatusBadge status={req.status} />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => void shareRequest()}>
+            <Share2 className="h-4 w-4" />
+            {L("شارك الطلب", "Share request")}
+          </Button>
+          <StatusBadge status={req.status} />
+        </div>
       </div>
 
       <Card className="flex flex-wrap gap-4 p-4">
@@ -162,11 +255,28 @@ export function RequestDetailClient() {
                     )}
                   </p>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {o.trader.rating > 0 && <Stars value={o.trader.rating} />}
+                    {o.trader.rating > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        <Stars value={o.trader.rating} />
+                        {o.trader.ratingCount ? <span>({o.trader.ratingCount})</span> : null}
+                      </span>
+                    )}
                     <span>{ago(o.createdAt)}</span>
                   </div>
                 </div>
-                {o.id === best && <Badge variant="success">{L("أقل سعر", "Best price")}</Badge>}
+                <div className="flex flex-wrap gap-1.5">
+                  {o.id === best && <Badge variant="success">{L("أقل سعر", "Best price")}</Badge>}
+                  {o.priceUpdatedAt && (
+                    <Badge variant="warning" title={new Date(o.priceUpdatedAt).toLocaleString()}>
+                      {L("السعر محدَّث", "Price updated")}
+                      {o.previousMinPrice != null && (
+                        <span className="ms-1 font-normal">
+                          · {L("كان", "was")} <s>{money(o.previousMinPrice, o.currency, dec)}</s>
+                        </span>
+                      )}
+                    </Badge>
+                  )}
+                </div>
                 {expired && <Badge variant="outline">{L("انتهت صلاحيته", "Expired")}</Badge>}
               </div>
 
@@ -201,7 +311,12 @@ export function RequestDetailClient() {
                   {L("صالح حتى", "Valid until")} {new Date(o.validUntil).toLocaleString()}
                 </span>
               </div>
-              {o.note && <p className="rounded-md bg-muted/50 p-2 text-sm">{o.note}</p>}
+              {o.note && <p className="whitespace-pre-line rounded-md bg-muted/50 p-2 text-sm">{o.note}</p>}
+              {o.contactMasked && (
+                <p className="text-xs text-muted-foreground">
+                  {L("أخفينا بيانات التواصل المكتوبة في العرض. اضغط «تواصل مع التاجر» لتظهر.", "Contact details typed in the offer are hidden. Tap “Contact the trader” to see them.")}
+                </p>
+              )}
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant={o.id === best ? "electric" : "outline"} disabled={revealing === o.id} onClick={() => void reveal(o)}>
@@ -212,11 +327,50 @@ export function RequestDetailClient() {
                   <span className="text-xs text-muted-foreground">{L("اشتريت منه؟ قيّمه من بيانات التواصل.", "Bought from them? Rate them in contact details.")}</span>
                 )}
                 {o.myReview && <Stars value={o.myReview.rating} />}
+                <ReportButton offerId={o.id} traderName={o.trader.companyName} />
               </div>
             </Card>
           );
         })}
       </div>
+
+      {req.status === "EXPIRED" && req.offers.length === 0 && (
+        <Card className="space-y-2 border-amber-300 p-4 text-sm">
+          <p className="font-semibold">{L("انتهت مدة طلبك دون عروض", "Your request expired without offers")}</p>
+          <p className="text-muted-foreground">
+            {L(
+              "أعد نشره ليصل إلى التجار من جديد، ويُفضَّل اختيار القسم وإضافة صورة واضحة.",
+              "Repost it to reach traders again; choosing a category and adding a clear photo helps.",
+            )}
+          </p>
+        </Card>
+      )}
+
+      {(req.canEdit || req.canExtend || req.canRepost) && (
+        <div className="flex flex-wrap gap-3">
+          {req.canEdit && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                setEditing({ title: req.title, description: req.description ?? "", brand: req.brand ?? "", quantity: req.quantity })
+              }
+            >
+              <Pencil /> {L("تعديل التفاصيل", "Edit details")}
+            </Button>
+          )}
+          {req.canExtend && (
+            <Button variant="outline" disabled={busy} onClick={() => void extend()}>
+              <CalendarPlus /> {req.status === "OPEN" ? L("تمديد المدة (مرة واحدة)", "Extend (once)") : L("إعادة فتح الطلب", "Reopen the request")}
+            </Button>
+          )}
+          {req.canRepost && (
+            <Button variant="electric" disabled={busy} onClick={() => void repost()}>
+              <RefreshCw /> {L("إعادة نشر كطلب جديد", "Repost as a new request")}
+            </Button>
+          )}
+        </div>
+      )}
 
       {req.status === "OPEN" && (
         <div className="flex flex-wrap gap-3 border-t pt-4">
@@ -228,6 +382,49 @@ export function RequestDetailClient() {
           </Button>
         </div>
       )}
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{L("تعديل تفاصيل الطلب", "Edit request details")}</DialogTitle>
+          </DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <Input value={editing.title} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+              <Textarea
+                rows={4}
+                maxLength={4000}
+                placeholder={L("تفاصيل إضافية", "More details")}
+                value={editing.description}
+                onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+              />
+              <ContactHint text={editing.description} side="customer" />
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  placeholder={L("الماركة", "Brand")}
+                  value={editing.brand}
+                  maxLength={100}
+                  onChange={(e) => setEditing({ ...editing, brand: e.target.value })}
+                />
+                <Input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={editing.quantity}
+                  onChange={(e) => setEditing({ ...editing, quantity: Math.max(1, Number(e.target.value) || 1) })}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {L("يمكن التعديل حتى وصول أول عرض. لتغيير القسم أو الدولة أعد نشر الطلب.", "Editable until the first offer. To change category or country, repost.")}
+              </p>
+              <Button variant="electric" className="w-full" disabled={busy || editing.title.trim().length < 2} onClick={() => void saveEdit()}>
+                {busy && <Loader2 className="animate-spin" />}
+                {L("حفظ", "Save")}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!contact} onOpenChange={(o) => !o && setContact(null)}>
         <DialogContent>
@@ -260,7 +457,17 @@ export function RequestDetailClient() {
                   </Button>
                 )}
                 {contact.data.trader.address && <p className="text-sm text-muted-foreground">{contact.data.trader.address}</p>}
-                {!contact.offer.myReview && (
+                {!contact.offer.myReview && rateLater(contact.offer) && (
+                  <p className="border-t pt-3 text-xs text-muted-foreground">
+                    {contact.offer.rateableAt
+                      ? L(
+                          `يمكنك تقييم التاجر بعد التعامل معه، ابتداءً من ${new Date(contact.offer.rateableAt).toLocaleString("ar-EG")}.`,
+                          `You can rate the trader after dealing with them, from ${new Date(contact.offer.rateableAt).toLocaleString("en-US")}.`,
+                        )
+                      : L("يمكنك تقييم التاجر لاحقًا، بعد التعامل معه. سنذكّرك بذلك.", "You can rate the trader later, after dealing with them. We will remind you.")}
+                  </p>
+                )}
+                {!contact.offer.myReview && !rateLater(contact.offer) && (
                   <div className="border-t pt-3">
                     <RateTrader
                       offerId={contact.offer.id}

@@ -59,6 +59,8 @@ export interface PartRequestSummary extends PlaceInfo {
   offersCount: number;
   bestPrice: string | number | null;
   expiresAt: string;
+  extendedAt?: string | null;
+  repostOfId?: string | null;
   createdAt: string;
 }
 
@@ -81,12 +83,21 @@ export interface PartOffer {
   status: PartOfferStatus;
   createdAt: string;
   contacted: boolean;
-  myReview: { rating: number; comment: string | null } | null;
+  contactedAt?: string | null;
+  /** The customer may rate from this time on (a gap after the reveal). */
+  rateableAt?: string | null;
+  /** Prices changed after the offer was sent: when, and the lowest price before. */
+  priceUpdatedAt?: string | null;
+  previousMinPrice?: number | null;
+  /** Phones/links in the note were hidden until "contact". */
+  contactMasked?: boolean;
+  myReview: { rating: number; comment: string | null; excludedReason?: string | null } | null;
   trader: {
     id: string;
     companyName: string;
     logo: string | null;
     rating: number;
+    ratingCount?: number;
     isVerified: boolean;
     countryCode: string;
     city: string | null;
@@ -109,13 +120,30 @@ export interface PartRequestDetail extends PlaceInfo {
   createdAt: string;
   category: { id: string; name: string; nameAr: string | null } | null;
   offers: PartOffer[];
+  editedAt?: string | null;
+  extendedAt?: string | null;
+  canEdit?: boolean;
+  canExtend?: boolean;
+  canRepost?: boolean;
+}
+
+export interface UpdatePartRequestInput {
+  title?: string;
+  description?: string;
+  brand?: string;
+  quantity?: number;
+  city?: string;
 }
 
 export interface TraderContact {
-  trader: { id: string; companyName: string; logo: string | null; rating: number; isVerified: boolean; address: string | null };
+  trader: { id: string; companyName: string; logo: string | null; rating: number; ratingCount?: number; isVerified: boolean; address: string | null };
   phone: string | null;
   whatsapp: string | null;
   whatsappUrl: string | null;
+  /** The offer text without masking, now that the customer chose to contact. */
+  note?: string | null;
+  options?: OfferOption[];
+  origin?: string | null;
 }
 
 export interface Paged<T> {

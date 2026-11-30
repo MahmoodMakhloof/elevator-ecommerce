@@ -28,6 +28,7 @@ import {
 } from '@montra/core';
 import { InfoRow } from '../../src/features/shared/InfoRow';
 import { confirmSignOut } from '../../src/features/shared/signOut';
+import { LegalLinks } from '../../src/features/account/LegalLinks';
 
 export default function AccountSettingsScreen() {
   const { t, locale, locales, setLocale } = useI18n();
@@ -112,6 +113,19 @@ export default function AccountSettingsScreen() {
             />
           ))}
         </View>
+      </Card>
+
+      {/* Legal + self-service deletion (App Store 5.1.1(v) / Google Play) — owner: ACCOUNT */}
+      <Card style={styles.card}>
+        <SectionHeader title={t('shared.legal.title')} />
+        <LegalLinks />
+        <Button
+          label={t('common.deleteAccount.title')}
+          variant="ghost"
+          icon="trash-outline"
+          accessibilityLabel={t('common.deleteAccount.title')}
+          onPress={() => router.push('/account/delete')}
+        />
       </Card>
 
       <Button label={t('common.signOut')} variant="destructive" icon="log-out-outline" onPress={() => void confirmSignOut()} fullWidth />

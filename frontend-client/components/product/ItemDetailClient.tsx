@@ -39,6 +39,9 @@ import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { realSpecs } from "@/lib/catalog/specs";
 import { MontraRatingLine } from "@/components/trust/MontraRatingLine";
 import type { ReviewSummary } from "@/lib/trust/types";
+import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
+import { useStoreAvailability } from "@/lib/store/store-availability";
+import { useAuthStore } from "@/lib/store/auth.store";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -67,6 +70,23 @@ export function ItemDetailClient({
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
+  const store = useStoreAvailability();
+  // Verified technicians/companies (proType is set only once verified) may
+  // have a lower price: the page is rendered anonymously, so re-read it.
+  const proUser = useAuthStore((s) => !!(s.user as { proType?: string | null } | null)?.proType);
+  useEffect(() => {
+    if (!proUser) return;
+    let off = false;
+    apiClient
+      .getItem(initialItem.id)
+      .then((fresh: Item) => {
+        if (!off && fresh?.id === initialItem.id) setItem((cur) => ({ ...cur, finalPrice: fresh.finalPrice, proPrice: fresh.proPrice, regularPrice: fresh.regularPrice }));
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [proUser, initialItem.id]);
 
   useEffect(() => {
     setMounted(true);
@@ -386,6 +406,14 @@ export function ItemDetailClient({
             </div>
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              {item.proPrice && item.regularPrice ? (
+                <p className="mb-1 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
+                    {isAr ? "سعر الفنيين" : "Pro price"}
+                  </span>
+                  <span className="text-muted-foreground line-through tabular-nums">{formatCurrency(item.regularPrice)}</span>
+                </p>
+              ) : null}
               <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums md:text-4xl">
                 {formatCurrency(item.finalPrice || 0)}
               </p>
@@ -396,6 +424,9 @@ export function ItemDetailClient({
                   : "VAT included · one fair price for everyone"}
               </p>
 
+              {!store.available ? (
+                <StoreAvailabilityBanner className="mt-5" />
+              ) : (
               <div className="mt-5 flex items-center gap-3">
                 <QuantityStepper
                   value={quantity}
@@ -414,6 +445,7 @@ export function ItemDetailClient({
                   <span className="truncate">{t.items.addToCart}</span>
                 </Button>
               </div>
+              )}
             </div>
           )}
 

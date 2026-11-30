@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ContactHint } from "./ContactHint";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
@@ -245,6 +246,7 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
         <div className="space-y-2">
           <Label htmlFor="pr-desc">{L("تفاصيل إضافية (اختياري)", "More details (optional)")}</Label>
           <Textarea id="pr-desc" rows={3} maxLength={4000} value={d.description} onChange={(e) => set("description", e.target.value)} />
+          <ContactHint text={d.description} side="customer" />
         </div>
       )}
 
@@ -264,7 +266,8 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
             value={d.categoryId}
             onChange={(e) => set("categoryId", e.target.value)}
           >
-            <option value="">{L("غير محدد — أرسل لكل التجار", "Not sure — send to all traders")}</option>
+            {/* Without a category the request reaches a limited number of top traders (server cap). */}
+            <option value="">{L("غير محدد — أرسل لأفضل التجار", "Not sure — send to top traders")}</option>
             {categories.map((c) =>
               c.children?.length ? (
                 <optgroup key={c.id} label={name({ nameAr: c.nameAr, nameEn: c.name })}>

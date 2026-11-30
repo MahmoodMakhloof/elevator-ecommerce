@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_PRO_DOCS, PRO_DOC_KINDS } from './countries.data';
@@ -17,6 +17,9 @@ export interface CountryView {
   vatRate: number;
   weekendDays: number[];
   isEnabled: boolean;
+  /** The parts store ships here (catalogue checkout). Only EG for now. */
+  storeEnabled: boolean;
+  sortOrder: number;
   proDocs: Record<'TECHNICIAN' | 'COMPANY', string[]>;
 }
 
@@ -50,6 +53,8 @@ export class GeoService {
         .map((d) => Number(d))
         .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
       isEnabled: c.isEnabled,
+      storeEnabled: c.storeEnabled === true,
+      sortOrder: c.sortOrder ?? 0,
       proDocs: {
         TECHNICIAN: docs.TECHNICIAN?.length ? docs.TECHNICIAN : [...DEFAULT_PRO_DOCS.TECHNICIAN],
         COMPANY: docs.COMPANY?.length ? docs.COMPANY : [...DEFAULT_PRO_DOCS.COMPANY],
@@ -124,7 +129,15 @@ export class GeoService {
 
   async adminUpdateCountry(
     code: string,
-    data: { isEnabled?: boolean; vatRate?: number; proDocs?: Record<string, string[]>; sortOrder?: number },
+    data: {
+      isEnabled?: boolean;
+      storeEnabled?: boolean;
+      vatRate?: number;
+      proDocs?: Record<string, string[]>;
+      sortOrder?: number;
+      weekendDays?: number[];
+      currencyDecimals?: number;
+    },
   ) {
     const c = await this.country(code);
     if (!c) throw new NotFoundException('Unknown country');
@@ -141,13 +154,55 @@ export class GeoService {
       where: { code: c.code },
       data: {
         ...(data.isEnabled !== undefined ? { isEnabled: data.isEnabled } : {}),
+        ...(data.storeEnabled !== undefined ? { storeEnabled: data.storeEnabled } : {}),
         ...(data.vatRate !== undefined ? { vatRate: data.vatRate } : {}),
         ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
         ...(data.proDocs ? { proDocs: data.proDocs as Prisma.InputJsonValue } : {}),
+        ...(data.weekendDays ? { weekendDays: weekendDaysValue(data.weekendDays) } : {}),
+        ...(data.currencyDecimals !== undefined ? { currencyDecimals: data.currencyDecimals } : {}),
       },
     });
     this.cache = null;
     return this.country(c.code);
+  }
+
+  async adminRegions(countryCode: string) {
+    const c = await this.country(countryCode);
+    if (!c) throw new NotFoundException('Unknown country');
+    const rows = await this.prisma.region.findMany({
+      where: { countryCode: c.code },
+      orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
+      select: { id: true, nameAr: true, nameEn: true, sortOrder: true, isActive: true, _count: { select: { partRequests: true } } },
+    });
+    return rows.map(({ _count, ...r }) => ({ ...r, requestsCount: _count.partRequests }));
+  }
+
+  async adminUpdateRegion(id: string, data: { nameAr?: string; nameEn?: string; sortOrder?: number; isActive?: boolean }) {
+    const r = await this.prisma.region.findUnique({ where: { id }, select: { id: true } });
+    if (!r) throw new NotFoundException('Region not found');
+    try {
+      return await this.prisma.region.update({
+        where: { id },
+        data: {
+          ...(data.nameAr !== undefined ? { nameAr: data.nameAr } : {}),
+          ...(data.nameEn !== undefined ? { nameEn: data.nameEn } : {}),
+          ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') throw new BadRequestException('This region already exists');
+      throw err;
+    }
+  }
+
+  /** Deletes an unused region; one that requests point at is deactivated instead (409). */
+  async adminDeleteRegion(id: string) {
+    const r = await this.prisma.region.findUnique({ where: { id }, select: { id: true, _count: { select: { partRequests: true } } } });
+    if (!r) throw new NotFoundException('Region not found');
+    if (r._count.partRequests > 0) throw new ConflictException('Requests use this region: deactivate it instead');
+    await this.prisma.region.delete({ where: { id } });
+    return { id, deleted: true };
   }
 
   async adminAddRegion(countryCode: string, nameAr: string, nameEn: string) {
@@ -166,4 +221,9 @@ export class GeoService {
 export function roundToCurrency(amount: number, decimals: number): number {
   const f = 10 ** decimals;
   return Math.round(amount * f) / f;
+}
+
+/** [6, 5, 5] → "5,6": the stored form of weekend days (sorted, unique, 0–6). */
+export function weekendDaysValue(days: number[]): string {
+  return [...new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b).join(',');
 }

@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -20,6 +22,7 @@ import {
   RateOfferDto,
   SubmitOfferDto,
   TraderInboxQueryDto,
+  UpdatePartRequestDto,
 } from './dto/open-market.dto';
 import {
   REQUEST_TTL_MS,
@@ -29,19 +32,28 @@ import {
   newRequestReference,
   offerValidUntil,
 } from './open-market.util';
+import {
+  DAY_MS,
+  appendPriceHistory,
+  aggregateRatings,
+  marketLimits,
+  offerCap,
+  percent,
+  previousMinPrice,
+  rateableAt,
+  ratingDecision,
+  requestCap,
+  samePrices,
+} from './market-policy';
+import { maskContacts, maskText } from './contact-mask';
+import { foreignMedia, isOwnMediaUrl, mediaBases } from './media-url';
+import { OpenMarketDispatcher } from './open-market.dispatcher';
+import { VISIBLE_OFFER, assertCanOffer, assertRequestVisibleToTrader } from './open-market-admin.filters';
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
-interface DispatchableRequest {
-  id: string;
-  reference: string;
-  title: string;
-  categoryId: string | null;
-  countryCode: string;
-  city: string | null;
-  region: { id: string; nameAr: string; nameEn: string } | null;
-  country: { code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number };
-}
+/** An expired request may be extended (once) up to this long after it expired. */
+const EXTEND_EXPIRED_WINDOW_MS = 7 * DAY_MS;
 
 /** What a customer sees of a trader before and after tapping "contact". */
 const TRADER_PUBLIC = {
@@ -49,6 +61,7 @@ const TRADER_PUBLIC = {
   companyName: true,
   logo: true,
   rating: true,
+  ratingCount: true,
   isVerified: true,
   countryCode: true,
   governorate: true,
@@ -98,6 +111,19 @@ export function placeLabel(p: Place, locale: string): string {
   return [...new Set(parts)].join(locale === 'ar' ? '، ' : ', ');
 }
 
+type Options = Array<{ label: string; price: number }>;
+
+/** Offer text the customer sees before "contact": phones/links/e-mails masked. */
+function maskOffer<T extends { note: string | null; origin: string | null; options: unknown }>(o: T, placeholder: string) {
+  const note = o.note ? maskContacts(o.note, placeholder) : null;
+  const origin = o.origin ? maskContacts(o.origin, placeholder) : null;
+  const options = Array.isArray(o.options)
+    ? (o.options as Options).map((op) => ({ ...op, label: maskText(op.label, placeholder) ?? '' }))
+    : o.options;
+  const masked = !!note?.masked || !!origin?.masked || JSON.stringify(options) !== JSON.stringify(o.options);
+  return { ...o, note: note?.text ?? null, origin: origin?.text ?? null, options, contactMasked: masked };
+}
+
 /**
  * The open market: customers post part requests, interested traders answer
  * with offers, the customer compares and contacts the one they like. Montra
@@ -112,11 +138,48 @@ export class OpenMarketService {
     private readonly notifications: NotificationsService,
     private readonly push: PushService,
     private readonly geo: GeoService,
+    private readonly dispatcher: OpenMarketDispatcher,
   ) {}
+
+  private async localeOf(userId: string): Promise<string> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
+    return u?.locale ?? 'ar';
+  }
+
+  private async traderLocale(traderId: string): Promise<string> {
+    const tr = await this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { user: { select: { locale: true } } } });
+    return tr?.user?.locale ?? 'ar';
+  }
+
+  /** 400 unless every photo/voice note is one of our own uploads. */
+  private assertOwnMedia(images: string[] | undefined, voiceNoteUrl: string | undefined | null, locale: string) {
+    const bad = foreignMedia(images, voiceNoteUrl, mediaBases());
+    if (bad.length) {
+      throw new BadRequestException({ statusCode: 400, code: 'MEDIA_NOT_ALLOWED', message: t(locale, 'market.media.invalid'), urls: bad });
+    }
+  }
 
   // ── customer ──────────────────────────────────────────────────────────────
 
-  async createRequest(userId: string, dto: CreatePartRequestDto, now = new Date()) {
+  async createRequest(userId: string, dto: CreatePartRequestDto, now = new Date(), opts: { repostOfId?: string } = {}) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { locale: true, proType: true, proVerifiedAt: true },
+    });
+    const locale = user?.locale ?? 'ar';
+
+    // Daily cap (rolling 24 h), higher for verified technicians/companies.
+    const limits = marketLimits();
+    const cap = requestCap(limits, !!(user?.proType && user?.proVerifiedAt));
+    const used = await this.prisma.partRequest.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
+    if (used >= cap) {
+      throw new HttpException(
+        { statusCode: 429, code: 'MARKET_REQUEST_CAP', message: t(locale, 'market.cap.requests', { limit: cap }), limit: cap },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale);
+
     const country = await this.geo.enabledCountry(dto.countryCode);
     await this.geo.assertRegion(country.code, dto.regionId);
     if (dto.categoryId) {
@@ -127,7 +190,7 @@ export class OpenMarketService {
       throw new BadRequestException('Add a photo, a voice note or a short description so traders know what you need');
     }
 
-    let request: DispatchableRequest | null = null;
+    let request: { id: string; reference: string; title: string; categoryId: string | null } & Record<string, unknown> | null = null;
     for (let attempt = 0; attempt < 5 && !request; attempt++) {
       try {
         request = await this.prisma.partRequest.create({
@@ -147,6 +210,7 @@ export class OpenMarketService {
             city: dto.city ?? null,
             source: dto.source ?? 'APP',
             expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
+            repostOfId: opts.repostOfId ?? null,
           },
           select: { id: true, reference: true, title: true, categoryId: true, ...REQUEST_PLACE },
         });
@@ -161,74 +225,112 @@ export class OpenMarketService {
       .update({ where: { id: userId }, data: { countryCode: country.code } })
       .catch(() => undefined);
 
-    const traders = await this.dispatch(request, userId);
+    // Picks the traders and queues their rows; notices go out from the dispatcher.
+    const traders = await this.dispatcher.enqueue(
+      { id: request.id, userId, categoryId: request.categoryId, countryCode: country.code },
+      now,
+    );
     return { ...request, tradersNotified: traders };
   }
 
+  /** Edits the details of an open request that has not received any offer yet. */
+  async updateRequest(userId: string, id: string, dto: UpdatePartRequestDto, now = new Date()) {
+    const locale = await this.localeOf(userId);
+    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale);
+    const data: Prisma.PartRequestUpdateManyMutationInput = { editedAt: now };
+    if (dto.title !== undefined) data.title = dto.title;
+    if (dto.description !== undefined) data.description = dto.description || null;
+    if (dto.images !== undefined) data.images = dto.images.length ? dto.images : Prisma.DbNull;
+    if (dto.voiceNoteUrl !== undefined) data.voiceNoteUrl = dto.voiceNoteUrl || null;
+    if (dto.brand !== undefined) data.brand = dto.brand || null;
+    if (dto.specs !== undefined) data.specs = dto.specs as unknown as Prisma.InputJsonValue;
+    if (dto.quantity !== undefined) data.quantity = dto.quantity;
+    if (dto.city !== undefined) data.city = dto.city || null;
+    const r = await this.prisma.partRequest.updateMany({
+      where: { id, userId, status: 'OPEN', expiresAt: { gt: now }, offers: { none: {} } },
+      data,
+    });
+    if (r.count !== 1) {
+      const exists = await this.prisma.partRequest.findFirst({ where: { id, userId }, select: { id: true } });
+      if (!exists) throw new NotFoundException('Request not found');
+      throw new ConflictException({ statusCode: 409, code: 'REQUEST_LOCKED', message: t(locale, 'market.edit.locked') });
+    }
+    return this.getMyRequest(userId, id);
+  }
+
   /**
-   * Tells every interested, active trader about a new request: a dispatch row
-   * each (drives the WhatsApp fallback and the reminder), an in-app
-   * notification, and a push to their devices. Returns how many were told.
+   * One more request period (REQUEST_TTL_MS), once: an open request gets it on
+   * top of its current expiry; a request that expired in the last 7 days opens
+   * again (its traders see it again).
    */
-  private async dispatch(request: DispatchableRequest, requesterId: string): Promise<number> {
-    let categoryIds: string[] | null = null;
-    if (request.categoryId) {
-      const cat = await this.prisma.category.findUnique({
-        where: { id: request.categoryId },
-        select: { id: true, parentId: true },
-      });
-      // A trader interested in the parent category gets its sub-categories too.
-      categoryIds = [request.categoryId, ...(cat?.parentId ? [cat.parentId] : [])];
-    }
-    const traders = await this.prisma.traderProfile.findMany({
-      where: {
-        isActive: true,
-        userId: { not: requesterId },
-        user: { isActive: true },
-        // Traders of the request's country, or exporting to it.
-        OR: [{ countryCode: request.countryCode }, { servedCountries: { some: { countryCode: request.countryCode } } }],
-        // No category: everyone who opted in to anything sees it (the market is small).
-        interestCategories: categoryIds ? { some: { categoryId: { in: categoryIds } } } : { some: {} },
+  async extendRequest(userId: string, id: string, now = new Date()) {
+    const locale = await this.localeOf(userId);
+    const r = await this.prisma.partRequest.findFirst({
+      where: { id, userId },
+      select: { id: true, status: true, expiresAt: true, closedAt: true, extendedAt: true },
+    });
+    if (!r) throw new NotFoundException('Request not found');
+    const used = () => new ConflictException({ statusCode: 409, code: 'EXTEND_USED', message: t(locale, 'market.extend.used') });
+    if (r.extendedAt) throw used();
+    const recentlyExpired =
+      r.status === 'EXPIRED' && (r.closedAt ?? r.expiresAt).getTime() >= now.getTime() - EXTEND_EXPIRED_WINDOW_MS;
+    if (r.status !== 'OPEN' && !recentlyExpired) throw new ConflictException('Only an open or recently expired request can be extended');
+    const base = Math.max(now.getTime(), r.expiresAt.getTime());
+    const expiresAt = new Date(base + REQUEST_TTL_MS);
+    const res = await this.prisma.partRequest.updateMany({
+      where: { id, userId, extendedAt: null, status: r.status },
+      data: { expiresAt, extendedAt: now, status: 'OPEN', closedAt: null, expiryNoticeAt: null },
+    });
+    if (res.count !== 1) throw used();
+    return { id, status: 'OPEN' as const, expiresAt };
+  }
+
+  /** Posts an ended request (expired, closed or cancelled) again as a new one. */
+  async repostRequest(userId: string, id: string, now = new Date()) {
+    const r = await this.prisma.partRequest.findFirst({
+      where: { id, userId },
+      select: {
+        status: true,
+        title: true,
+        description: true,
+        images: true,
+        voiceNoteUrl: true,
+        categoryId: true,
+        brand: true,
+        specs: true,
+        quantity: true,
+        countryCode: true,
+        regionId: true,
+        city: true,
+        source: true,
       },
-      select: { id: true, userId: true, user: { select: { locale: true } } },
     });
-    if (!traders.length) return 0;
-
-    await this.prisma.partRequestDispatch.createMany({
-      data: traders.map((tr) => ({ requestId: request.id, traderId: tr.id })),
-      skipDuplicates: true,
-    });
-
-    const texts = (locale: string) => ({
-      title: t(locale, 'market.newRequest.title'),
-      body: t(locale, 'market.newRequest.body', { title: request.title, place: placeLabel(request, locale) }),
-    });
-    for (const tr of traders) {
-      const { title, body } = texts(tr.user?.locale ?? 'ar');
-      await this.notifications
-        .create({
-          traderId: tr.id,
-          type: 'PART_REQUEST_NEW',
-          title,
-          message: body,
-          link: `/dashboard/market/${request.id}`,
-          metadata: { partRequestId: request.id, reference: request.reference },
-        })
-        .catch((err) => this.logger.warn(`In-app notice failed for trader ${tr.id}: ${(err as Error).message}`));
+    if (!r) throw new NotFoundException('Request not found');
+    if (r.status === 'OPEN') throw new ConflictException('This request is still open');
+    const bases = mediaBases();
+    // Old rows may hold links from before the allow-list: keep only our own files.
+    const images = (Array.isArray(r.images) ? (r.images as string[]) : []).filter((u) => isOwnMediaUrl(u, 'image', bases));
+    const voice = r.voiceNoteUrl && isOwnMediaUrl(r.voiceNoteUrl, 'voice', bases) ? r.voiceNoteUrl : undefined;
+    let categoryId: string | undefined;
+    if (r.categoryId) {
+      const cat = await this.prisma.category.findFirst({ where: { id: r.categoryId, isActive: true }, select: { id: true } });
+      categoryId = cat?.id;
     }
-
-    const reached = await this.push.sendToUsers(
-      traders.map((tr) => tr.userId),
-      (locale) => ({ ...texts(locale), data: { screen: 'trader-request', id: request.id } }),
-    );
-    const pushed = traders.filter((tr) => reached.has(tr.userId)).map((tr) => tr.id);
-    if (pushed.length) {
-      await this.prisma.partRequestDispatch.updateMany({
-        where: { requestId: request.id, traderId: { in: pushed } },
-        data: { pushSentAt: new Date() },
-      });
-    }
-    return traders.length;
+    const dto: CreatePartRequestDto = {
+      title: r.title,
+      description: r.description ?? undefined,
+      images: images.length ? images : undefined,
+      voiceNoteUrl: voice,
+      categoryId,
+      brand: r.brand ?? undefined,
+      specs: (r.specs as unknown as CreatePartRequestDto['specs']) ?? undefined,
+      quantity: r.quantity,
+      countryCode: r.countryCode,
+      regionId: r.regionId ?? undefined,
+      city: r.city ?? undefined,
+      source: r.source === 'WEB' ? 'WEB' : 'APP',
+    };
+    return this.createRequest(userId, dto, now, { repostOfId: id });
   }
 
   async listMyRequests(userId: string, q: ListQueryDto) {
@@ -247,12 +349,16 @@ export class OpenMarketService {
           title: true,
           images: true,
           status: true,
-          offersCount: true,
+          // Counted live so offers hidden by moderation are left out
+          // (the stored offersCount includes them).
+          _count: { select: { offers: { where: { status: 'ACTIVE', ...VISIBLE_OFFER } } } },
           expiresAt: true,
+          extendedAt: true,
+          repostOfId: true,
           createdAt: true,
           ...REQUEST_PLACE,
           offers: {
-            where: { status: 'ACTIVE' },
+            where: { status: 'ACTIVE', ...VISIBLE_OFFER },
             orderBy: { minPrice: 'asc' },
             take: 1,
             select: { minPrice: true, currency: true },
@@ -262,39 +368,60 @@ export class OpenMarketService {
       this.prisma.partRequest.count({ where }),
     ]);
     return {
-      items: items.map(({ offers, ...r }) => ({ ...r, bestPrice: offers[0]?.minPrice ?? null })),
+      items: items.map(({ offers, _count, ...r }) => ({ ...r, offersCount: _count.offers, bestPrice: offers[0]?.minPrice ?? null })),
       total,
       page,
       limit,
     };
   }
 
-  async getMyRequest(userId: string, id: string) {
-    const request = await this.prisma.partRequest.findFirst({
-      where: { id, userId },
-      include: {
-        category: { select: { id: true, name: true, nameAr: true } },
-        region: REQUEST_PLACE.region,
-        country: REQUEST_PLACE.country,
-        offers: {
-          where: { status: { in: ['ACTIVE', 'EXPIRED'] } },
-          orderBy: [{ status: 'asc' }, { minPrice: 'asc' }],
-          include: {
-            trader: { select: TRADER_PUBLIC },
-            reveals: { where: { userId }, select: { createdAt: true } },
-            reviews: { where: { userId }, select: { rating: true, comment: true } },
+  async getMyRequest(userId: string, id: string, now = new Date()) {
+    const [request, locale] = await Promise.all([
+      this.prisma.partRequest.findFirst({
+        where: { id, userId },
+        include: {
+          category: { select: { id: true, name: true, nameAr: true } },
+          region: REQUEST_PLACE.region,
+          country: REQUEST_PLACE.country,
+          _count: { select: { offers: true } },
+          offers: {
+            where: { status: { in: ['ACTIVE', 'EXPIRED'] }, ...VISIBLE_OFFER },
+            orderBy: [{ status: 'asc' }, { minPrice: 'asc' }],
+            include: {
+              trader: { select: TRADER_PUBLIC },
+              reveals: { where: { userId }, select: { createdAt: true } },
+              reviews: { where: { userId }, select: { rating: true, comment: true, excludedReason: true } },
+            },
           },
         },
-      },
-    });
+      }),
+      this.localeOf(userId),
+    ]);
     if (!request) throw new NotFoundException('Request not found');
+    const limits = marketLimits();
+    const placeholder = t(locale, 'market.contactHidden');
+    const { _count, offers, ...rest } = request;
+    const ended = (request.closedAt ?? request.expiresAt).getTime();
     return {
-      ...request,
-      offers: request.offers.map(({ reveals, reviews, ...o }) => ({
-        ...o,
-        contacted: reveals.length > 0,
-        myReview: reviews[0] ?? null,
-      })),
+      ...rest,
+      canEdit: request.status === 'OPEN' && request.expiresAt > now && _count.offers === 0,
+      canExtend:
+        !request.extendedAt &&
+        (request.status === 'OPEN' || (request.status === 'EXPIRED' && ended >= now.getTime() - EXTEND_EXPIRED_WINDOW_MS)),
+      canRepost: request.status !== 'OPEN',
+      offers: offers.map(({ reveals, reviews, priceHistory, ...o }) => {
+        const contactedAt = reveals[0]?.createdAt ?? null;
+        const base = {
+          ...o,
+          contacted: !!contactedAt,
+          contactedAt,
+          rateableAt: contactedAt ? rateableAt(contactedAt, limits) : null,
+          previousMinPrice: o.priceUpdatedAt ? previousMinPrice(priceHistory) : null,
+          myReview: reviews[0] ?? null,
+        };
+        // Phones typed in the note show only once the customer chose to contact.
+        return contactedAt ? { ...base, contactMasked: false } : maskOffer(base, placeholder);
+      }),
     };
   }
 
@@ -315,7 +442,7 @@ export class OpenMarketService {
         },
       },
     });
-    if (!offer || offer.request.userId !== userId) throw new NotFoundException('Offer not found');
+    if (!offer || offer.request.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
 
     await this.prisma.partOfferContactReveal
       .create({ data: { offerId, userId } })
@@ -333,6 +460,7 @@ export class OpenMarketService {
         companyName: tr.companyName,
         logo: tr.logo,
         rating: tr.rating,
+        ratingCount: tr.ratingCount,
         isVerified: tr.isVerified,
         countryCode: tr.countryCode,
         address: tr.address,
@@ -340,6 +468,10 @@ export class OpenMarketService {
       phone,
       whatsapp,
       whatsappUrl: whatsapp ? waLink(whatsapp) : null,
+      // The offer text unmasked, now that the customer chose this trader.
+      note: offer.note,
+      options: offer.options,
+      origin: offer.origin,
     };
   }
 
@@ -352,13 +484,52 @@ export class OpenMarketService {
     return { id, status };
   }
 
-  /** Rates the trader of an offer the customer contacted. One review per offer. */
-  async rateOffer(userId: string, offerId: string, dto: RateOfferDto) {
+  /**
+   * Rates the trader of an offer the customer contacted. One review per
+   * (customer, offer). See market-policy.ts `ratingDecision` for who may rate
+   * and which ratings count.
+   */
+  async rateOffer(userId: string, offerId: string, dto: RateOfferDto, now = new Date()) {
     const reveal = await this.prisma.partOfferContactReveal.findUnique({
       where: { offerId_userId: { offerId, userId } },
-      include: { offer: { select: { traderId: true } } },
+      select: {
+        createdAt: true,
+        user: { select: { id: true, createdAt: true, proVerifiedAt: true, loginPhone: true, phone: true, locale: true } },
+        offer: {
+          select: {
+            traderId: true,
+            trader: { select: { userId: true, phone: true, whatsappPhone: true, user: { select: { loginPhone: true, phone: true } } } },
+          },
+        },
+      },
     });
     if (!reveal) throw new ForbiddenException('You can rate a trader after contacting them');
+    const limits = marketLimits();
+    const tr = reveal.offer.trader;
+    const locale = reveal.user.locale ?? 'ar';
+    const decision = ratingDecision(
+      {
+        now,
+        revealedAt: reveal.createdAt,
+        rater: {
+          id: reveal.user.id,
+          createdAt: reveal.user.createdAt,
+          proVerifiedAt: reveal.user.proVerifiedAt,
+          phones: [reveal.user.loginPhone, reveal.user.phone],
+        },
+        trader: { userId: tr.userId, phones: [tr.phone, tr.whatsappPhone, tr.user?.loginPhone, tr.user?.phone] },
+      },
+      limits,
+    );
+    if (!decision.allowed) {
+      const message =
+        decision.reason === 'TOO_SOON'
+          ? t(locale, 'market.rating.tooSoon', { hours: Math.round(limits.ratingMinDelayMs / 3_600_000) })
+          : decision.reason === 'OWN_TRADER'
+            ? t(locale, 'market.rating.ownTrader')
+            : t(locale, 'market.rating.samePhone');
+      throw new ForbiddenException({ statusCode: 403, code: `RATING_${decision.reason}`, message, retryAt: decision.retryAt ?? null });
+    }
     try {
       await this.prisma.review.create({
         data: {
@@ -368,6 +539,7 @@ export class OpenMarketService {
           rating: dto.rating,
           comment: dto.comment ?? null,
           isVerified: true,
+          excludedReason: decision.excludedReason,
         },
       });
     } catch (err) {
@@ -377,12 +549,22 @@ export class OpenMarketService {
     await this.refreshTraderRating(reveal.offer.traderId).catch((err) =>
       this.logger.warn(`Trader rating refresh failed: ${(err as Error).message}`),
     );
-    return { rated: true };
+    return { rated: true, counted: !decision.excludedReason };
   }
 
-  private async refreshTraderRating(traderId: string) {
-    const agg = await this.prisma.review.aggregate({ where: { traderId }, _avg: { rating: true } });
-    await this.prisma.traderProfile.update({ where: { id: traderId }, data: { rating: agg._avg.rating ?? 0 } });
+  /**
+   * Recomputes TraderProfile.rating and ratingCount: hidden (isPublic=false)
+   * and excluded reviews are left out, each customer counts once. Public so
+   * moderation (hide/unhide a review) can call it.
+   */
+  async refreshTraderRating(traderId: string): Promise<{ average: number; count: number }> {
+    const rows = await this.prisma.review.findMany({
+      where: { traderId },
+      select: { userId: true, rating: true, createdAt: true, isPublic: true, excludedReason: true },
+    });
+    const agg = aggregateRatings(rows);
+    await this.prisma.traderProfile.update({ where: { id: traderId }, data: { rating: agg.average, ratingCount: agg.count } });
+    return agg;
   }
 
   // ── trader ────────────────────────────────────────────────────────────────
@@ -391,6 +573,15 @@ export class OpenMarketService {
     const trader = await this.prisma.traderProfile.findUnique({ where: { userId }, select: { id: true, isActive: true } });
     if (!trader || !trader.isActive) throw new NotFoundException('Trader profile not found');
     return trader.id;
+  }
+
+  /**
+   * Sends a trader the open requests matching its categories/countries (after
+   * sign-up, activation or a settings change). Bounded and asynchronous: the
+   * dispatcher picks it up within seconds.
+   */
+  async queueBackfill(traderId: string): Promise<void> {
+    await this.dispatcher.queueBackfill(traderId);
   }
 
   async getTraderCategories(traderId: string) {
@@ -412,6 +603,7 @@ export class OpenMarketService {
         skipDuplicates: true,
       }),
     ]);
+    await this.queueBackfill(traderId).catch((err) => this.logger.warn(`Backfill queue failed: ${(err as Error).message}`));
     return this.getTraderCategories(traderId);
   }
 
@@ -436,23 +628,47 @@ export class OpenMarketService {
         skipDuplicates: true,
       }),
     ]);
+    await this.queueBackfill(traderId).catch((err) => this.logger.warn(`Backfill queue failed: ${(err as Error).message}`));
     return this.getServedCountries(traderId);
   }
 
-  /** Open requests sent to this trader, newest first, with whether they already offered. */
+  /**
+   * Requests sent to this trader, newest first.
+   *  - (no tab) open requests; `new`: open, not offered yet; `offered`: open, with my offer;
+   *  - `closed`: requests that are no longer open (expired, closed, cancelled);
+   *  - `history`: every request I sent an offer on, any status (my past offers).
+   */
   async traderInbox(traderId: string, q: TraderInboxQueryDto, now = new Date()) {
     const page = q.page ?? 1;
     const limit = q.limit ?? 20;
+    const open: Prisma.PartRequestWhereInput = { status: 'OPEN', expiresAt: { gt: now } };
+    const ended: Prisma.PartRequestWhereInput = { OR: [{ status: { not: 'OPEN' } }, { expiresAt: { lte: now } }] };
+    let request: Prisma.PartRequestWhereInput;
+    let declinedAt: null | undefined = null;
+    switch (q.tab) {
+      case 'new':
+        request = { ...open, offers: { none: { traderId } } };
+        break;
+      case 'offered':
+        request = { ...open, offers: { some: { traderId } } };
+        break;
+      case 'closed':
+        request = ended;
+        declinedAt = undefined;
+        break;
+      case 'history':
+        request = { offers: { some: { traderId } } };
+        declinedAt = undefined;
+        break;
+      default:
+        request = open;
+    }
     const where: Prisma.PartRequestDispatchWhereInput = {
       traderId,
-      declinedAt: null,
-      request: {
-        status: 'OPEN',
-        expiresAt: { gt: now },
-        offers: q.tab === 'offered' ? { some: { traderId } } : q.tab === 'new' ? { none: { traderId } } : undefined,
-      },
+      ...(declinedAt === null ? { declinedAt: null } : {}),
+      request: { ...request, hiddenAt: null },
     };
-    const [rows, total] = await Promise.all([
+    const [rows, total, locale] = await Promise.all([
       this.prisma.partRequestDispatch.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -460,6 +676,8 @@ export class OpenMarketService {
         take: limit,
         select: {
           seenAt: true,
+          declinedAt: true,
+          backfill: true,
           request: {
             select: {
               id: true,
@@ -468,34 +686,95 @@ export class OpenMarketService {
               images: true,
               brand: true,
               quantity: true,
+              status: true,
               ...REQUEST_PLACE,
               offersCount: true,
               expiresAt: true,
               createdAt: true,
               user: REQUESTER_BADGE,
-              offers: { where: { traderId }, select: { id: true, minPrice: true, currency: true, status: true } },
+              offers: {
+                where: { traderId },
+                select: {
+                  id: true,
+                  minPrice: true,
+                  currency: true,
+                  status: true,
+                  createdAt: true,
+                  priceUpdatedAt: true,
+                  _count: { select: { reveals: true } },
+                },
+              },
             },
           },
         },
       }),
       this.prisma.partRequestDispatch.count({ where }),
+      this.traderLocale(traderId),
     ]);
+    const placeholder = t(locale, 'market.contactHidden');
     return {
-      items: rows.map(({ seenAt, request: { offers, user, ...r } }) => ({
-        ...r,
-        requester: requesterView(user as Badge),
-        seen: !!seenAt,
-        myOffer: offers[0] ?? null,
-      })),
+      items: rows.map(({ seenAt, declinedAt: declined, backfill, request: { offers, user, title, ...r } }) => {
+        const mine = offers[0];
+        return {
+          ...r,
+          title: maskText(title, placeholder) ?? '',
+          status: r.status === 'OPEN' && r.expiresAt <= now ? ('EXPIRED' as const) : r.status,
+          requester: requesterView(user as Badge),
+          seen: !!seenAt,
+          declined: !!declined,
+          backfill,
+          myOffer: mine
+            ? {
+                id: mine.id,
+                minPrice: mine.minPrice,
+                currency: mine.currency,
+                status: mine.status,
+                createdAt: mine.createdAt,
+                priceUpdatedAt: mine.priceUpdatedAt,
+                contacted: mine._count.reveals > 0,
+              }
+            : null,
+        };
+      }),
       total,
       page,
       limit,
     };
   }
 
+  /** Simple numbers for the trader's market page. */
+  async traderStats(traderId: string, now = new Date()) {
+    const since30 = new Date(now.getTime() - 30 * DAY_MS);
+    const [received, received30, declined, offersSent, offers30, contacted, profile] = await Promise.all([
+      this.prisma.partRequestDispatch.count({ where: { traderId } }),
+      this.prisma.partRequestDispatch.count({ where: { traderId, createdAt: { gte: since30 } } }),
+      this.prisma.partRequestDispatch.count({ where: { traderId, declinedAt: { not: null }, request: { offers: { none: { traderId } } } } }),
+      this.prisma.partOffer.count({ where: { traderId } }),
+      this.prisma.partOffer.count({ where: { traderId, createdAt: { gte: since30 } } }),
+      this.prisma.partOffer.count({ where: { traderId, reveals: { some: {} } } }),
+      this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { rating: true, ratingCount: true } }),
+    ]);
+    return {
+      requestsReceived: received,
+      requestsReceived30d: received30,
+      offersSent,
+      offersSent30d: offers30,
+      declined,
+      /** Offers that the customer opened the contact of. */
+      contacted,
+      /** Share of received requests answered with an offer, %. */
+      responseRate: percent(offersSent, received),
+      /** Share of my offers whose contact was revealed, %. */
+      contactRate: percent(contacted, offersSent),
+      rating: profile?.rating ?? 0,
+      ratingCount: profile?.ratingCount ?? 0,
+    };
+  }
+
   /**
-   * One request as a trader sees it (never the customer's identity or phone).
-   * Opening it marks the dispatch seen, which cancels the WhatsApp fallback.
+   * One request as a trader sees it (never the customer's identity or phone;
+   * phones typed in the text are masked). Opening it marks the dispatch seen,
+   * which cancels the WhatsApp fallback.
    */
   async traderGetRequest(traderId: string, id: string, now = new Date()) {
     const dispatch = await this.prisma.partRequestDispatch.findUnique({
@@ -503,37 +782,50 @@ export class OpenMarketService {
       select: { seenAt: true },
     });
     if (!dispatch) throw new NotFoundException('Request not found');
+    await assertRequestVisibleToTrader(this.prisma, id);
     if (!dispatch.seenAt) {
       await this.prisma.partRequestDispatch.update({
         where: { requestId_traderId: { requestId: id, traderId } },
         data: { seenAt: now },
       });
     }
-    const request = await this.prisma.partRequest.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        reference: true,
-        title: true,
-        description: true,
-        images: true,
-        voiceNoteUrl: true,
-        brand: true,
-        specs: true,
-        quantity: true,
-        ...REQUEST_PLACE,
-        user: REQUESTER_BADGE,
-        status: true,
-        offersCount: true,
-        expiresAt: true,
-        createdAt: true,
-        category: { select: { id: true, name: true, nameAr: true } },
-        offers: { where: { traderId } },
-      },
-    });
+    const [request, locale] = await Promise.all([
+      this.prisma.partRequest.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          reference: true,
+          title: true,
+          description: true,
+          images: true,
+          voiceNoteUrl: true,
+          brand: true,
+          specs: true,
+          quantity: true,
+          ...REQUEST_PLACE,
+          user: REQUESTER_BADGE,
+          status: true,
+          offersCount: true,
+          expiresAt: true,
+          editedAt: true,
+          createdAt: true,
+          category: { select: { id: true, name: true, nameAr: true } },
+          offers: { where: { traderId } },
+        },
+      }),
+      this.traderLocale(traderId),
+    ]);
     if (!request) throw new NotFoundException('Request not found');
-    const { offers, user, ...rest } = request;
-    return { ...rest, requester: requesterView(user as Badge), myOffer: offers[0] ?? null };
+    const placeholder = t(locale, 'market.contactHidden');
+    const { offers, user, title, description, ...rest } = request;
+    const mine = offers[0];
+    return {
+      ...rest,
+      title: maskText(title, placeholder) ?? '',
+      description: maskText(description, placeholder),
+      requester: requesterView(user as Badge),
+      myOffer: mine ? { ...mine, previousMinPrice: mine.priceUpdatedAt ? previousMinPrice(mine.priceHistory) : null } : null,
+    };
   }
 
   async submitOffer(traderId: string, requestId: string, dto: SubmitOfferDto, now = new Date()) {
@@ -555,11 +847,36 @@ export class OpenMarketService {
     if (!dispatch) throw new NotFoundException('Request not found');
     const req = dispatch.request;
     if (req.status !== 'OPEN' || req.expiresAt <= now) throw new ConflictException('This request no longer accepts offers');
+    await assertCanOffer(this.prisma, traderId, requestId, now);
 
     // Prices are always in the request country's currency.
     const { currency, currencyDecimals } = req.country;
     const options = cleanOptions(dto.options, currencyDecimals);
     if (!options.length) throw new BadRequestException('Add at least one price');
+
+    const existing = await this.prisma.partOffer.findUnique({
+      where: { requestId_traderId: { requestId, traderId } },
+      select: { id: true, status: true, options: true, minPrice: true, priceHistory: true, priceUpdatedAt: true },
+    });
+
+    const limits = marketLimits();
+    if (!existing) {
+      // Daily cap on new offers (edits are free).
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { id: traderId },
+        select: { isVerified: true, user: { select: { locale: true } } },
+      });
+      const cap = offerCap(limits, !!trader?.isVerified);
+      const used = await this.prisma.partOffer.count({ where: { traderId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
+      if (used >= cap) {
+        throw new HttpException(
+          { statusCode: 429, code: 'MARKET_OFFER_CAP', message: t(trader?.user?.locale, 'market.cap.offers', { limit: cap }), limit: cap },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
+    const priceChanged = !!existing && !samePrices(existing.options as unknown as Options, options);
     const data = {
       options: options as unknown as Prisma.InputJsonValue,
       minPrice: minPrice(options),
@@ -571,12 +888,18 @@ export class OpenMarketService {
       note: dto.note ?? null,
       validUntil: offerValidUntil(dto.validUntil, now),
       status: 'ACTIVE' as const,
+      ...(existing && priceChanged
+        ? {
+            priceHistory: appendPriceHistory(existing.priceHistory, {
+              at: now.toISOString(),
+              minPrice: Number(existing.minPrice),
+              options: existing.options as unknown as Options,
+            }) as unknown as Prisma.InputJsonValue,
+            priceUpdatedAt: now,
+          }
+        : {}),
     };
 
-    const existing = await this.prisma.partOffer.findUnique({
-      where: { requestId_traderId: { requestId, traderId } },
-      select: { id: true, status: true },
-    });
     let offer;
     if (existing) {
       offer = await this.prisma.partOffer.update({ where: { id: existing.id }, data });
@@ -603,41 +926,94 @@ export class OpenMarketService {
 
     // The customer hears right away on the app (free); WhatsApp is batched by the scheduler.
     if (!existing || existing.status !== 'ACTIVE') {
-      const texts = (locale: string) => {
-        const price = formatMoney(minPrice(options), currency, currencyDecimals, locale);
-        return {
-          title: t(locale, 'market.newOffer.title'),
-          body:
-            options.length > 1
-              ? t(locale, 'market.newOffer.bodyMany', { title: req.title, count: options.length, price })
-              : t(locale, 'market.newOffer.body', { title: req.title, price }),
-        };
-      };
-      const notified = await this.push.sendToUsers([req.userId], (locale) => ({
-        ...texts(locale),
-        data: { screen: 'request', id: requestId },
-      }));
-      const customer = await this.prisma.user.findUnique({ where: { id: req.userId }, select: { locale: true } });
-      const inApp = texts(customer?.locale ?? 'ar');
-      await this.notifications
-        .create({
-          userId: req.userId,
-          type: 'PART_OFFER_RECEIVED',
-          title: inApp.title,
-          message: inApp.body,
-          link: `/market/requests/${requestId}`,
-          metadata: { partRequestId: requestId, offerId: offer.id },
-        })
-        .catch(() => undefined);
-      if (notified.has(req.userId)) {
-        // Counted as announced so the WhatsApp batch skips it.
-        await this.prisma.partRequest.update({
-          where: { id: requestId },
-          data: { offersNotified: { increment: 1 }, lastCustomerNoticeAt: now },
-        });
+      await this.announceOffer(req, offer.id, options, currency, currencyDecimals, now);
+    } else if (priceChanged) {
+      // Prices of an offer the customer already saw (and maybe contacted) changed.
+      const recent = existing.priceUpdatedAt && now.getTime() - existing.priceUpdatedAt.getTime() < limits.priceNoticeMinGapMs;
+      if (!recent) {
+        await this.announcePriceChange(req, traderId, offer.id, Number(existing.minPrice), minPrice(options), currency, currencyDecimals).catch(
+          (err) => this.logger.warn(`Price-change notice failed: ${(err as Error).message}`),
+        );
       }
     }
     return offer;
+  }
+
+  private async announceOffer(
+    req: { id: string; userId: string; title: string },
+    offerId: string,
+    options: Options,
+    currency: string,
+    currencyDecimals: number,
+    now: Date,
+  ) {
+    const texts = (locale: string) => {
+      const price = formatMoney(minPrice(options), currency, currencyDecimals, locale);
+      return {
+        title: t(locale, 'market.newOffer.title'),
+        body:
+          options.length > 1
+            ? t(locale, 'market.newOffer.bodyMany', { title: req.title, count: options.length, price })
+            : t(locale, 'market.newOffer.body', { title: req.title, price }),
+      };
+    };
+    const notified = await this.push.sendToUsers([req.userId], (locale) => ({
+      ...texts(locale),
+      data: { screen: 'request', id: req.id },
+    }));
+    const inApp = texts(await this.localeOf(req.userId));
+    await this.notifications
+      .create({
+        userId: req.userId,
+        type: 'PART_OFFER_RECEIVED',
+        title: inApp.title,
+        message: inApp.body,
+        link: `/market/requests/${req.id}`,
+        metadata: { partRequestId: req.id, offerId },
+      })
+      .catch(() => undefined);
+    if (notified.has(req.userId)) {
+      // Counted as announced so the WhatsApp batch skips it.
+      await this.prisma.partRequest.update({
+        where: { id: req.id },
+        data: { offersNotified: { increment: 1 }, lastCustomerNoticeAt: now },
+      });
+    }
+  }
+
+  /** In-app + push (no WhatsApp template exists for this; see docs/OPEN_MARKET.md). */
+  private async announcePriceChange(
+    req: { id: string; userId: string; title: string },
+    traderId: string,
+    offerId: string,
+    previous: number,
+    current: number,
+    currency: string,
+    currencyDecimals: number,
+  ) {
+    const trader = await this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { companyName: true } });
+    const texts = (locale: string) => ({
+      title: t(locale, 'market.offerUpdated.title'),
+      body: t(locale, 'market.offerUpdated.body', {
+        title: req.title,
+        name: trader?.companyName ?? '',
+        price: formatMoney(current, currency, currencyDecimals, locale),
+        previous: formatMoney(previous, currency, currencyDecimals, locale),
+      }),
+    });
+    await this.push.sendToUsers([req.userId], (locale) => ({ ...texts(locale), data: { screen: 'request', id: req.id, offerId } }));
+    const inApp = texts(await this.localeOf(req.userId));
+    await this.notifications
+      .create({
+        userId: req.userId,
+        // No dedicated type (enum change avoided); `metadata.kind` tells them apart.
+        type: 'PART_OFFER_RECEIVED',
+        title: inApp.title,
+        message: inApp.body,
+        link: `/market/requests/${req.id}`,
+        metadata: { partRequestId: req.id, offerId, kind: 'OFFER_UPDATED', previousMinPrice: previous, minPrice: current },
+      })
+      .catch(() => undefined);
   }
 
   async withdrawOffer(traderId: string, requestId: string) {

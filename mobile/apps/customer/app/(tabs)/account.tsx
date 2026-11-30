@@ -100,6 +100,8 @@ export default function TabsAccountScreen() {
     { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: () => void openWebPage('/about') },
     { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: () => void openWebPage('/terms') },
     { key: 'privacy', icon: 'lock-closed-outline', title: t('account.menu.privacy'), onPress: () => void openWebPage('/privacy') },
+    // Public page (Google Play asks for one): how deletion works and what is kept.
+    ...(signedIn ? [] : [{ key: 'deletion-info', icon: 'information-circle-outline' as IconName, title: t('common.legal.deletion'), onPress: () => void openWebPage('/account/delete') }]),
   ];
 
   if (!signedIn || !user) {
@@ -165,6 +167,9 @@ export default function TabsAccountScreen() {
       <Section title={t('account.sections.more')} rows={more} />
       <Card padded={false}>
         <ListItem leading="log-out-outline" title={t('common.signOut')} destructive chevron={false} onPress={confirmSignOut} />
+        <Divider />
+        {/* Self-service deletion (App Store 5.1.1(v) / Google Play) — owner: ACCOUNT */}
+        <ListItem leading="trash-outline" title={t('common.deleteAccount.title')} destructive onPress={() => router.push('/settings/delete-account')} />
       </Card>
       {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
     </Screen>

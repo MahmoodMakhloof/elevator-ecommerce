@@ -1,7 +1,20 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { Public } from '../common/decorators/public.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -21,6 +34,11 @@ class UpdateCountryDto {
   @IsBoolean()
   isEnabled?: boolean;
 
+  /** Open the parts store (checkout) in this country. */
+  @IsOptional()
+  @IsBoolean()
+  storeEnabled?: boolean;
+
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -32,8 +50,52 @@ class UpdateCountryDto {
   proDocs?: Record<string, string[]>;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
   sortOrder?: number;
+
+  /** Days off, 0 = Sunday … 6 = Saturday (e.g. [5, 6] = Friday and Saturday). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(7)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  weekendDays?: number[];
+
+  /** Minor units of the currency (KWD 3, IQD 0). Offers are rounded to it. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3)
+  currencyDecimals?: number;
+}
+
+class UpdateRegionDto {
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  nameAr?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  nameEn?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  sortOrder?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 class AddRegionDto {
@@ -88,14 +150,32 @@ export class GeoAdminController {
   }
 
   @Patch('countries/:code')
-  @ApiOperation({ summary: 'Enable a country, set VAT or required verification documents' })
+  @ApiOperation({ summary: 'Enable a country; set VAT, weekend days, currency decimals, sort order or verification documents' })
   update(@Param('code') code: string, @Body() dto: UpdateCountryDto) {
     return this.geo.adminUpdateCountry(code, dto);
+  }
+
+  @Get('countries/:code/regions')
+  @ApiOperation({ summary: "A country's regions, inactive ones included, with how many requests use each" })
+  regions(@Param('code') code: string) {
+    return this.geo.adminRegions(code);
   }
 
   @Post('countries/:code/regions')
   @ApiOperation({ summary: 'Add a region to a country' })
   addRegion(@Param('code') code: string, @Body() dto: AddRegionDto) {
     return this.geo.adminAddRegion(code, dto.nameAr.trim(), dto.nameEn.trim());
+  }
+
+  @Patch('regions/:id')
+  @ApiOperation({ summary: 'Rename, reorder, activate or deactivate a region' })
+  updateRegion(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRegionDto) {
+    return this.geo.adminUpdateRegion(id, dto);
+  }
+
+  @Delete('regions/:id')
+  @ApiOperation({ summary: 'Delete a region no request uses (deactivate it otherwise)' })
+  deleteRegion(@Param('id', ParseUUIDPipe) id: string) {
+    return this.geo.adminDeleteRegion(id);
   }
 }

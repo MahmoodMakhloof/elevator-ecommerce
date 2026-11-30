@@ -1,4 +1,5 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
+import { effectiveSupplierPrice } from "../pricing-engine/pro-pricing";
 import { deriveOrderStatus } from "./order-status.util";
 import {
   Injectable,
@@ -1815,7 +1816,11 @@ export class SubOrdersService {
           `Trader ${traderId} does not have sufficient stock for item ${itemId} (required: ${quantity})`
         );
       }
-      traderCost = traderCost.plus(toDecimal(listing.supplierPrice).times(quantity));
+      // A verified pro's order pays the trader their listing proPrice
+      // (pricing-engine/pro-pricing.ts); otherwise their regular price.
+      traderCost = traderCost.plus(
+        effectiveSupplierPrice(listing, (subOrder.order as any)?.proPricing === true).times(quantity)
+      );
     }
 
     // The trader is owed their own price, and the platform keeps the rest. The

@@ -387,7 +387,9 @@ describe("OrdersService.create — fake-order protection", () => {
     },
     systemSetting: { findMany: jest.fn(), findUnique: jest.fn() },
     customerWallet: { findUnique: jest.fn().mockResolvedValue(null) },
-    section: { findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true }) },
+    section: { findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true, country: { code: "EG" } }) },
+    // Store country gate (geo/store-countries.ts): Egypt ships.
+    country: { findUnique: jest.fn().mockResolvedValue({ code: "EG", storeEnabled: true }) },
     $transaction: jest.fn((fn: any) => fn(mockPrisma)),
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
@@ -645,6 +647,16 @@ describe("OrdersService.create — fake-order protection", () => {
     await expect(
       service.create("user-1", { ...itemDto, destinationSectionId: "closed-section" }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses checkout to a country where the store is not available", async () => {
+    setItemPrice(10000);
+    mockPrisma.country.findUnique.mockResolvedValueOnce({ code: "EG", storeEnabled: false });
+
+    await expect(
+      service.create("user-1", { ...itemDto, destinationSectionId: "open-section" }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ code: "STORE_NOT_AVAILABLE" }) });
     expect(mockPrisma.order.create).not.toHaveBeenCalled();
   });
 

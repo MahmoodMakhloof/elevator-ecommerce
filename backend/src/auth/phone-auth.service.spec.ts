@@ -76,6 +76,73 @@ describe('PhoneAuthService', () => {
     });
   });
 
+  describe('SMS channel', () => {
+    const sms = () => ({ name: 'sms' as const, isEnabled: jest.fn(() => true), send: jest.fn(async () => undefined) });
+    const withSms = (channel: ReturnType<typeof sms>) =>
+      new PhoneAuthService(prisma as any, auth as any, provider, { ...readWhatsAppEnv({}), enabled: true }, channel as any);
+
+    beforeEach(() => {
+      prisma.phoneOtp.findMany.mockResolvedValue([]);
+      prisma.phoneOtp.create.mockResolvedValue({});
+    });
+
+    it('sends by SMS when asked, skipping WhatsApp', async () => {
+      const channel = sms();
+      const r = await withSms(channel).requestCode(PHONE, NOW, 'en', 'sms');
+      expect(r).toMatchObject({ channel: 'sms', smsAvailable: true });
+      expect(provider.calls).toHaveLength(0);
+      const [to, code, locale] = channel.send.mock.calls[0] as any[];
+      expect(to).toBe(PHONE);
+      expect(locale).toBe('en');
+      expect(prisma.phoneOtp.create.mock.calls[0][0].data.codeHash).toBe(hashOtp(PHONE, code));
+    });
+
+    it('falls back to SMS when WhatsApp fails', async () => {
+      const channel = sms();
+      provider.failSendText = new Error('meta down');
+      await expect(withSms(channel).requestCode(PHONE, NOW)).resolves.toMatchObject({ channel: 'sms' });
+      expect(channel.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses channel=sms when SMS is not configured, before storing a code', async () => {
+      await expect(service.requestCode(PHONE, NOW, 'ar', 'sms')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(prisma.phoneOtp.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps the cooldown for SMS too', async () => {
+      prisma.phoneOtp.findMany.mockResolvedValue([{ createdAt: new Date(NOW.getTime() - 30_000) }]);
+      await expect(withSms(sms()).requestCode(PHONE, NOW, 'ar', 'sms')).rejects.toBeInstanceOf(HttpException);
+    });
+  });
+
+  describe('store review sign-in', () => {
+    const REVIEW = '+201000000001';
+    afterEach(() => {
+      delete process.env.REVIEW_LOGIN_PHONES;
+      delete process.env.REVIEW_LOGIN_CODE;
+    });
+
+    it('stores the fixed code for a review number and sends nothing', async () => {
+      process.env.REVIEW_LOGIN_PHONES = REVIEW;
+      process.env.REVIEW_LOGIN_CODE = '246810';
+      const reviewService = new PhoneAuthService(prisma as any, auth as any, provider, { ...readWhatsAppEnv({}), enabled: true });
+      prisma.phoneOtp.findMany.mockResolvedValue([]);
+      prisma.phoneOtp.create.mockResolvedValue({});
+      await reviewService.requestCode(REVIEW, NOW);
+      expect(provider.calls).toHaveLength(0);
+      expect(prisma.phoneOtp.create.mock.calls[0][0].data.codeHash).toBe(hashOtp(REVIEW, '246810'));
+    });
+
+    it('is off when only one variable is set', async () => {
+      process.env.REVIEW_LOGIN_PHONES = REVIEW;
+      const reviewService = new PhoneAuthService(prisma as any, auth as any, provider, { ...readWhatsAppEnv({}), enabled: true });
+      prisma.phoneOtp.findMany.mockResolvedValue([]);
+      prisma.phoneOtp.create.mockResolvedValue({});
+      await reviewService.requestCode(REVIEW, NOW);
+      expect(provider.calls).toHaveLength(1);
+    });
+  });
+
   describe('verify', () => {
     const otp = (over: Record<string, unknown> = {}) => ({
       id: 'o1',

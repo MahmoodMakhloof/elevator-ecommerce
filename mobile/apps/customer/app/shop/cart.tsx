@@ -16,6 +16,9 @@ import { cartNeedsQuote, cartSubtotal, computeStockIssues, useCart, type CartLin
 import { CartLineRow } from '../../src/features/store/components/CartLineRow';
 import { useMoney } from '../../src/features/store/lib/format';
 import { useRequireAuth } from '../../src/lib/auth';
+import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
+import { StoreUnavailableBanner } from '../../src/features/store/availability/StoreUnavailableBanner';
+import { ShareCartButton } from '../../src/features/store/cartShare/ShareCartButton';
 
 export default function ShopCartScreen() {
   const { t } = useI18n();
@@ -28,6 +31,8 @@ export default function ShopCartScreen() {
   const checking = useCart((s) => s.checking);
   const notes = useCart((s) => s.notes);
   const priceChanges = useCart((s) => s.priceChanges);
+  // Store countries only (Egypt today): elsewhere the open market replaces checkout.
+  const store = useStoreAvailability();
 
   useFocusEffect(
     useCallback(() => {
@@ -44,6 +49,7 @@ export default function ShopCartScreen() {
   const hasPriceChanges = Object.keys(priceChanges).length > 0;
 
   const proceed = () => {
+    if (!store.available) return;
     if (needsQuote) {
       router.push('/shop/quote');
       return;
@@ -129,6 +135,9 @@ export default function ShopCartScreen() {
     <Screen
       padded={false}
       footer={
+        !store.available ? (
+          <StoreUnavailableBanner />
+        ) : (
         <Button
           label={needsQuote ? t('store.cart.sendQuote') : t('store.cart.checkout')}
           variant="electric"
@@ -139,9 +148,15 @@ export default function ShopCartScreen() {
           onPress={proceed}
           fullWidth
         />
+        )
       }
     >
-      <Stack.Screen options={{ title: t('store.cart.titleCount', { count: lines.length }) }} />
+      <Stack.Screen
+        options={{
+          title: t('store.cart.titleCount', { count: lines.length }),
+          headerRight: () => (needsQuote ? null : <ShareCartButton lines={lines} />),
+        }}
+      />
       <FlatList
         data={lines}
         keyExtractor={(l: CartLine) => l.itemId}

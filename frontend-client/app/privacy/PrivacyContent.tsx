@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,10 +12,14 @@ import {
   Target,
   Share2,
   Ban,
-  Landmark,
   Mail,
   CalendarDays,
   Check,
+  Clock,
+  Globe2,
+  MessageCircle,
+  ShieldCheck,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,8 +33,9 @@ const fadeUp = {
 interface PrivacySection {
   icon: LucideIcon;
   title: string;
-  paragraphs: string[];
+  paragraphs?: string[];
   bullets?: string[];
+  link?: { href: string; label: string };
 }
 
 export function PrivacyContent() {
@@ -40,74 +46,162 @@ export function PrivacyContent() {
 
   const sections: PrivacySection[] = [
     {
-      icon: Database,
-      title: L("١. البيانات اللي بنجمعها", "1. Data we collect"),
+      icon: Globe2,
+      title: L("١. من نحن ونطاق هذه السياسة", "1. Who we are and what this policy covers"),
       paragraphs: [
         L(
-          "بنجمع البيانات الضرورية لتشغيل حسابك وتنفيذ طلباتك فقط:",
-          "We collect only the data necessary to operate your account and fulfil your orders:"
+          "مونترا سوق لقطع غيار المصاعد يعمل في عدة دول عربية من خلال موقع montralift.com وتطبيقَي «مونترا» و«مونترا للأعمال» وبوابة التجار. تشرح هذه السياسة البيانات التي نجمعها عند استخدامك أيّاً منها، ولماذا نجمعها، ومع من نشاركها، وكيف تتحكم فيها.",
+          "Montra is an elevator-parts marketplace operating in several Arab countries through montralift.com, the Montra and Montra Business apps, and the trader portal. This policy explains what data we collect when you use any of them, why, who we share it with, and how you control it.",
         ),
       ],
+    },
+    {
+      icon: Database,
+      title: L("٢. البيانات التي نجمعها", "2. Data we collect"),
+      paragraphs: [L("نجمع ما يلزم لتشغيل حسابك وطلباتك فقط:", "We collect only what is needed to run your account and your requests:")],
       bullets: [
-        L("بيانات الحساب: الاسم، رقم الهاتف، البريد الإلكتروني.", "Account data: name, phone number, email address."),
-        L("بيانات الطلبات: المنتجات المطلوبة، تاريخ وقيمة كل طلب، وحالة التنفيذ.", "Order data: products ordered, date and value of each order, and fulfilment status."),
-        L("عناوين الشحن: العنوان، المدينة، المحافظة، وأي تفاصيل توصيل تضيفها.", "Shipping addresses: street address, city, governorate, and any delivery details you add."),
+        L("بيانات الحساب: الاسم، ورقم الهاتف الذي تدخل به، والبريد الإلكتروني إن وُجد، واللغة، والدولة.", "Account data: your name, the phone number you sign in with, your email if any, language and country."),
+        L(
+          "طلبات القطع: الصور والرسائل الصوتية والوصف والمواصفات التي تضيفها، ودولة التسليم ومنطقتها ومدينتها.",
+          "Part requests: the photos, voice notes, description and specifications you add, and the delivery country, region and city.",
+        ),
+        L("طلبات المتجر: المنتجات، وعناوين الشحن، وإيصالات التحويل، وحالة التنفيذ.", "Store orders: products, shipping addresses, transfer receipts and fulfilment status."),
+        L(
+          "وثائق التوثيق (للفنيين والشركات): صور الهوية أو السجل التجاري أو ما يثبت المهنة.",
+          "Verification documents (technicians and companies): photos of an ID, a commercial register or proof of profession.",
+        ),
+        L(
+          "بيانات الجهاز: رمز الإشعارات (Push token) ونوع النظام، لإرسال الإشعارات إلى جهازك.",
+          "Device data: your push-notification token and platform, to send notifications to your device.",
+        ),
+        L("التقييمات التي تكتبها للتجار، ورسائلك إلى الدعم أو إلى رقم واتساب مونترا.", "Ratings you write for traders, and your messages to support or to Montra's WhatsApp number."),
+        L("سجلات تقنية لأغراض الأمان: عنوان IP، ونوع المتصفح أو التطبيق، وأوقات الدخول.", "Technical logs for security: IP address, browser or app type, and sign-in times."),
       ],
     },
     {
       icon: Target,
-      title: L("٢. أغراض استخدام البيانات", "2. How we use your data"),
+      title: L("٣. أغراض استخدام البيانات", "3. How we use your data"),
+      bullets: [
+        L("إنشاء حسابك وتأمينه والتحقق من رقمك برمز دخول.", "Creating and securing your account and verifying your number with a sign-in code."),
+        L("إيصال طلبك إلى التجار المناسبين في دولة التسليم وإبلاغك بالعروض.", "Sending your request to suitable traders in the delivery country and telling you about offers."),
+        L("تنفيذ طلبات المتجر وتوصيلها ومعالجة الإرجاع.", "Fulfilling and delivering store orders and handling returns."),
+        L("مراجعة طلبات التوثيق ومنع الاحتيال وإساءة الاستخدام.", "Reviewing verification applications and preventing fraud and abuse."),
+        L("الرد على استفساراتك وتحسين المنصة.", "Answering your questions and improving the platform."),
+      ],
       paragraphs: [
         L(
-          "بنستخدم بياناتك حصرياً في الأغراض التالية:",
-          "We use your data exclusively for the following purposes:"
+          "لا نستخدم بياناتك للإعلانات، ولا نتتبعك عبر تطبيقات أو مواقع أخرى.",
+          "We do not use your data for advertising and do not track you across other apps or websites.",
         ),
       ],
-      bullets: [
-        L("إنشاء حسابك وإدارته وتأمينه.", "Creating, managing, and securing your account."),
-        L("تنفيذ طلباتك وتوصيلها والتواصل معك بخصوصها.", "Fulfilling and delivering your orders and contacting you about them."),
-        L("معالجة طلبات الإرجاع والنزاعات ضمن ضمان مونترا.", "Processing returns and disputes under the Montra Guarantee."),
-        L("تحسين تجربة استخدام المنصّة وخدمة العملاء.", "Improving the platform experience and customer service."),
+    },
+    {
+      icon: MessageCircle,
+      title: L("٤. واتساب والرسائل النصية", "4. WhatsApp and SMS"),
+      paragraphs: [
+        L(
+          "نرسل رموز الدخول والإشعارات (عرض جديد، طلب جديد للتاجر، طلب التقييم) عبر منصة WhatsApp Business التابعة لشركة Meta Platforms. لذلك تعالج Meta رقم هاتفك ومحتوى الرسالة وفق شروطها وسياسة خصوصيتها. لا نرسل رسائل واتساب غير ضرورية، ونراعي ساعات الهدوء (من 10 مساءً إلى 8 صباحاً بتوقيت دولة المستلم) في الإشعارات.",
+          "We send sign-in codes and notifications (a new offer, a new request for a trader, a rating request) through Meta Platforms' WhatsApp Business Platform, so Meta processes your phone number and the message content under its own terms and privacy policy. We avoid unnecessary messages and respect quiet hours (10 pm to 8 am in the recipient's country) for notifications.",
+        ),
+        L(
+          "إذا تعذّر وصول الرمز عبر واتساب أو طلبت إرساله برسالة SMS، نرسله عبر مزوّد رسائل نصية يتلقى رقمك ونص الرسالة فقط.",
+          "If a code cannot be delivered on WhatsApp, or you ask for it by SMS, we send it through an SMS provider, which receives only your number and the message text.",
+        ),
+        L(
+          "يمكنك إيقاف إشعارات واتساب الخاصة بالطلبات من إعدادات حسابك، وتبقى الإشعارات داخل التطبيق.",
+          "You can turn off WhatsApp order notifications in your account settings; in-app notifications continue.",
+        ),
       ],
     },
     {
       icon: Share2,
-      title: L("٣. مشاركة البيانات", "3. Data sharing"),
-      paragraphs: [
+      title: L("٥. مع من نشارك بياناتك", "5. Who we share your data with"),
+      bullets: [
         L(
-          "بنشارك بياناتك مع المورّد المنفّذ لطلبك فقط، وفي أضيق الحدود: تفاصيل التوصيل الضرورية لتسليم الطلب (الاسم، رقم الهاتف، عنوان الشحن). المورّد لا يحصل على أي بيانات أخرى عنك.",
-          "We share your data only with the supplier fulfilling your order, and only to the minimum extent necessary: the delivery details required to hand over the order (name, phone number, shipping address). The supplier receives no other data about you."
+          "التجار في السوق المفتوح: يرى التاجر محتوى طلبك (الصور، الرسالة الصوتية، الوصف، المدينة) وشارة مختصرة عنك (فني أو شركة موثّقة، اسم الشركة الموثّقة، عدد طلباتك)، ولا يرى اسمك أو رقمك.",
+          "Traders in the open market: a trader sees your request (photos, voice note, description, city) and a short badge about you (verified technician or company, the verified company name, how many requests you made), never your name or number.",
         ),
         L(
-          "قد نُفصح عن بيانات إذا ألزمنا القانون بذلك أو بناءً على طلب من جهة قضائية مختصة.",
-          "We may disclose data if required by law or upon request from a competent judicial authority."
+          "عند ضغطك «تواصل» على عرض: نُظهر لك رقم التاجر، ونسجّل أنك تواصلت معه، ونشارك اسمك ورقمك مع ذلك التاجر وحده ليتمكن من متابعة الصفقة معك.",
+          "When you tap \"Contact\" on an offer: we show you the trader's number, record that you contacted them, and share your name and number with that trader only, so they can follow up on the deal.",
         ),
+        L("المورّد المنفّذ لطلب المتجر: الاسم والهاتف وعنوان الشحن فقط.", "The supplier fulfilling a store order: name, phone and shipping address only."),
+        L(
+          "مزوّدو الخدمات الذين يشغّلون المنصة نيابةً عنا: الاستضافة السحابية، والتخزين السحابي للملفات (Cloudflare R2 أو خدمة متوافقة مع Amazon S3)، وMeta (واتساب)، ومزوّد الرسائل النصية، وخدمة إشعارات Expo مع Apple وGoogle لإيصال الإشعارات. يلتزم هؤلاء بمعالجة البيانات لأغراض الخدمة فقط.",
+          "Service providers that run the platform on our behalf: cloud hosting, cloud file storage (Cloudflare R2 or an Amazon S3-compatible service), Meta (WhatsApp), the SMS provider, and Expo push with Apple and Google to deliver notifications. They process data only to provide the service.",
+        ),
+        L("الجهات المختصة إذا ألزمنا القانون أو أمر قضائي بذلك.", "Competent authorities when the law or a court order requires it."),
       ],
     },
     {
       icon: Ban,
-      title: L("٤. لا نبيع بياناتك", "4. We never sell your data"),
+      title: L("٦. لا نبيع بياناتك", "6. We never sell your data"),
       paragraphs: [
         L(
-          "مونترا لا تبيع ولا تؤجّر ولا تتاجر ببياناتك الشخصية لأي طرف ثالث لأغراض تسويقية أو غيرها — نهائياً.",
-          "Montra never sells, rents, or trades your personal data to any third party for marketing or any other purposes — full stop."
+          "لا تبيع مونترا بياناتك الشخصية ولا تؤجّرها ولا تتاجر بها مع أي طرف لأغراض تسويقية أو غيرها.",
+          "Montra never sells, rents or trades your personal data with anyone, for marketing or any other purpose.",
         ),
       ],
     },
     {
-      icon: Landmark,
-      title: L(
-        "٥. الالتزام بقانون حماية البيانات المصري",
-        "5. Egyptian data protection law compliance"
-      ),
+      icon: ShieldCheck,
+      title: L("٧. وثائق التوثيق", "7. Verification documents"),
       paragraphs: [
         L(
-          "نلتزم بأحكام قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠، بما في ذلك معالجة بياناتك بشكل مشروع وعادل، وتأمينها ضد الفقد أو الوصول غير المصرح به، واحترام حقوقك في الاطلاع على بياناتك وتصحيحها وطلب حذفها.",
-          "We comply with Egypt's Personal Data Protection Law No. 151 of 2020, including processing your data lawfully and fairly, securing it against loss or unauthorised access, and respecting your rights to access, correct, and request deletion of your data."
+          "تُحفظ وثائق التوثيق في مساحة تخزين خاصة غير عامة، ولا يطّلع عليها إلا أنت وموظفو مونترا المخوّلون بمراجعة الطلبات، عبر روابط مؤقتة. لا تُعرض على التجار؛ يرى التاجر الشارة فقط.",
+          "Verification documents are stored in private, non-public storage and are seen only by you and the Montra staff authorised to review applications, through short-lived links. Traders never see them; they see the badge only.",
         ),
         L(
-          "تقدر في أي وقت تطلب نسخة من بياناتك أو تعديلها أو حذف حسابك من خلال إعدادات الحساب أو بالتواصل معنا.",
-          "You can request a copy of your data, amend it, or delete your account at any time through your account settings or by contacting us."
+          "نحتفظ بها ما دام حسابك قائماً لإثبات التوثيق، وتُحذف هي وملفاتها عند حذف حسابك.",
+          "We keep them while your account exists, as evidence for the badge; they and their files are deleted when you delete your account.",
+        ),
+      ],
+    },
+    {
+      icon: Globe2,
+      title: L("٨. الدول ونقل البيانات", "8. Countries and data transfers"),
+      paragraphs: [
+        L(
+          "تعمل مونترا في أكثر من دولة، وقد تُعالَج بياناتك أو تُخزَّن على خوادم خارج دولتك لدى مزوّدي الخدمة المذكورين. نطبق الضمانات المناسبة، ونلتزم بقوانين حماية البيانات السارية، ومنها قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020 ونظام حماية البيانات الشخصية في المملكة العربية السعودية، بحسب الدولة التي تستخدم المنصة فيها.",
+          "Montra operates in more than one country, and your data may be processed or stored on servers outside your country by the providers listed above. We apply appropriate safeguards and comply with the applicable data-protection laws, including Egypt's Personal Data Protection Law No. 151 of 2020 and Saudi Arabia's Personal Data Protection Law, depending on where you use the platform.",
+        ),
+      ],
+    },
+    {
+      icon: Clock,
+      title: L("٩. مدة الاحتفاظ", "9. How long we keep data"),
+      bullets: [
+        L("بيانات الحساب: ما دام الحساب قائماً.", "Account data: while the account exists."),
+        L("رموز الدخول: دقائق، ثم تنتهي صلاحيتها.", "Sign-in codes: minutes, then they expire."),
+        L(
+          "السجلات المالية (الطلبات والفواتير والمحفظة): المدة التي يفرضها القانون، عادةً حتى 5 سنوات، بعد إزالة اسمك ورقمك منها عند حذف الحساب.",
+          "Financial records (orders, invoices, wallet): as long as the law requires, usually up to 5 years, with your name and number removed when you delete your account.",
+        ),
+        L("النسخ الاحتياطية: حتى 30 يوماً.", "Backups: up to 30 days."),
+      ],
+    },
+    {
+      icon: Trash2,
+      title: L("١٠. حقوقك وحذف الحساب", "10. Your rights and account deletion"),
+      paragraphs: [
+        L(
+          "يحق لك الاطلاع على بياناتك وتصحيحها وطلب نسخة منها والاعتراض على معالجتها. ويمكنك حذف حسابك في أي وقت من التطبيق (الحساب ← حذف الحساب) أو من صفحة الملف الشخصي على الموقع، دون الحاجة إلى مراسلتنا.",
+          "You may access, correct and request a copy of your data, and object to its processing. You can delete your account at any time in the app (Account → Delete account) or from your profile on the website, without contacting us.",
+        ),
+      ],
+      link: { href: "/account/delete", label: L("كيف يُحذف الحساب وما الذي نحتفظ به", "How deletion works and what we keep") },
+    },
+    {
+      icon: Lock,
+      title: L("١١. الأمان والقُصّر", "11. Security and minors"),
+      paragraphs: [
+        L(
+          "نحمي بياناتك بالتشفير أثناء النقل، وبرموز دخول قصيرة العمر وتحديد عدد المحاولات، وبصلاحيات وصول محدودة للموظفين. المنصة موجهة إلى من بلغوا 18 عاماً، ولا نجمع عن قصد بيانات من هم أصغر سناً.",
+          "We protect your data with encryption in transit, short-lived sign-in codes with attempt limits, and restricted staff access. The platform is meant for people aged 18 or over, and we do not knowingly collect data from anyone younger.",
+        ),
+        L(
+          "قد نحدّث هذه السياسة، وسنبلغك داخل التطبيق أو الموقع بأي تغيير جوهري قبل سريانه.",
+          "We may update this policy and will tell you in the app or on the website before any material change takes effect.",
         ),
       ],
     },
@@ -129,14 +223,14 @@ export function PrivacyContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "بياناتك ملكك. هنا بنوضّح بشفافية إيه اللي بنجمعه، بنستخدمه في إيه، ومين بيشوفه.",
+                "بياناتك ملكك. نوضح هنا بشفافية ما نجمعه، ولماذا نستخدمه، ومن يطّلع عليه.",
                 "Your data belongs to you. Here we explain transparently what we collect, how we use it, and who sees it."
               )}
             </p>
             <div className="flex justify-center">
               <Badge variant="outline" className="border-ink-foreground/25 px-3 py-1.5 text-ink-foreground/80">
                 <CalendarDays className="size-3.5" />
-                {L("آخر تحديث: يونيو ٢٠٢٦", "Last updated: June 2026")}
+                {L("آخر تحديث: 30 نوفمبر 2026", "Last updated: 30 November 2026")}
               </Badge>
             </div>
           </div>
@@ -162,7 +256,7 @@ export function PrivacyContent() {
                     </h2>
                   </div>
                   <div className="space-y-3">
-                    {section.paragraphs.map((p, i) => (
+                    {section.paragraphs?.map((p, i) => (
                       <p key={i} className="text-sm leading-relaxed text-muted-foreground">
                         {p}
                       </p>
@@ -181,6 +275,14 @@ export function PrivacyContent() {
                       ))}
                     </ul>
                   )}
+                  {section.link && (
+                    <Link
+                      href={section.link.href}
+                      className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+                    >
+                      {section.link.label}
+                    </Link>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>
@@ -194,7 +296,7 @@ export function PrivacyContent() {
                   <Mail className="size-5 text-primary" />
                 </div>
                 <h2 className="text-lg font-semibold tracking-tight">
-                  {L("٦. تواصل معنا", "6. Contact us")}
+                  {L("١٢. تواصل معنا", "12. Contact us")}
                 </h2>
                 <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
                   {L(

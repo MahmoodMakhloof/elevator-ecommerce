@@ -65,6 +65,8 @@ export class SessionRefreshInterceptor implements NestInterceptor {
       return;
     }
     if (!payload?.exp || !payload?.sub) return;
+    // Scoped tokens (Cabin Studio) are never renewed into full sessions.
+    if (payload.scope) return;
     if (payload.exp * 1000 - Date.now() >= sessionTtlMs() * SessionRefreshInterceptor.RENEW_BELOW) return;
     const nowSec = Math.floor(Date.now() / 1000);
     const oiat = typeof payload.oiat === 'number' ? payload.oiat : nowSec;
@@ -117,6 +119,8 @@ export class SessionRefreshInterceptor implements NestInterceptor {
       return;
     }
     if (!payload?.exp || !payload?.sub) return;
+    // Scoped tokens (Cabin Studio, cabin/studio-session.ts) expire as issued.
+    if (payload.scope) return;
 
     const expiresInMs = payload.exp * 1000 - Date.now();
     const isStale =

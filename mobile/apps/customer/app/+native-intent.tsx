@@ -7,6 +7,9 @@
  *   https://montralift.com/items/<slug>          → /shop/item/<slug>   (the item screen accepts a slug as id)
  *   https://montralift.com/market/requests/<id>  → /request/<id>
  *   https://montralift.com/market/requests       → /requests
+ *   https://montralift.com/market/rate/<offerId> → /request/offer/<offerId>  (WhatsApp template montra_rate_trader)
+ *   https://montralift.com/market/r/<id>         → /request/<id>       (public share link of a request; owner view)
+ *   https://montralift.com/cart/share/<token>    → /shop/cart-share/<token>  (ready cart link)
  *
  * Anything else passes through unchanged (montra:// links already use app routes).
  * Parsed with a regex: React Native's URL polyfill does not implement pathname/hostname everywhere.
@@ -19,6 +22,9 @@ const SEGMENT = /^[A-Za-z0-9._~%-]{1,200}$/;
 export function appPathForWebPath(webPath: string): string | null {
   const parts = webPath.split('/').filter(Boolean);
   if (parts[0] === 'items' && parts.length === 2 && SEGMENT.test(parts[1])) return `/shop/item/${parts[1]}`;
+  if (parts[0] === 'market' && parts[1] === 'rate' && parts.length === 3 && SEGMENT.test(parts[2])) return `/request/offer/${parts[2]}`;
+  if (parts[0] === 'market' && parts[1] === 'r' && parts.length === 3 && SEGMENT.test(parts[2])) return `/request/${parts[2]}`;
+  if (parts[0] === 'cart' && parts[1] === 'share' && parts.length === 3 && SEGMENT.test(parts[2])) return `/shop/cart-share/${parts[2]}`;
   if (parts[0] === 'market' && parts[1] === 'requests') {
     if (parts.length === 2) return '/requests';
     if (parts.length === 3 && SEGMENT.test(parts[2])) return `/request/${parts[2]}`;

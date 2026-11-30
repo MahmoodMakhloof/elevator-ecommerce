@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, MessageCircle } from "lucide-react";
+import { Loader2, MessageCircle, MessageSquareText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,9 @@ export function PhoneOtpLogin({ onSuccess }: { onSuccess: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  // SMS fallback: offered after the cooldown when the API says it is configured.
+  const [smsAvailable, setSmsAvailable] = useState(false);
+  const [sentBy, setSentBy] = useState<"whatsapp" | "sms">("whatsapp");
 
   useEffect(() => {
     Promise.all([apiClient.getCountries(true), apiClient.detectCountry().catch(() => null)]).then(([list, geo]) => {
@@ -44,14 +47,17 @@ export function PhoneOtpLogin({ onSuccess }: { onSuccess: () => void }) {
 
   const dial = countries.find((c) => c.code === countryCode)?.dialCode;
 
-  const send = async () => {
+  const send = async (channel?: "sms") => {
     setError(null);
     setBusy(true);
     try {
-      const r = await apiClient.requestPhoneOtp(phone, countryCode);
+      const r = await apiClient.requestPhoneOtp(phone, countryCode, channel);
       setStep("code");
       setResendIn(r.resendInSeconds);
-      toast.success(L("أرسلنا الكود على واتساب", "We sent the code on WhatsApp"));
+      setSmsAvailable(!!r.smsAvailable);
+      const via = r.channel ?? "whatsapp";
+      setSentBy(via);
+      toast.success(via === "sms" ? L("أرسلنا الكود في رسالة SMS", "We sent the code by SMS") : L("أرسلنا الكود على واتساب", "We sent the code on WhatsApp"));
     } catch (err) {
       setError(apiError(err, L("تعذّر إرسال الكود. تأكد من الرقم.", "Could not send the code. Check the number.")));
     } finally {
@@ -175,6 +181,17 @@ export function PhoneOtpLogin({ onSuccess }: { onSuccess: () => void }) {
               {resendIn > 0 ? L(`إعادة الإرسال بعد ${resendIn} ث`, `Resend in ${resendIn}s`) : L("إعادة إرسال الكود", "Resend code")}
             </button>
           </div>
+          {smsAvailable && sentBy !== "sms" && resendIn <= 0 && (
+            <button
+              type="button"
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border py-2 text-sm font-medium text-primary disabled:text-muted-foreground"
+              disabled={busy}
+              onClick={() => void send("sms")}
+            >
+              <MessageSquareText className="size-4" />
+              {L("لم يصلك الكود؟ أرسل برسالة SMS", "Didn't get the code? Send it by SMS")}
+            </button>
+          )}
         </form>
       )}
     </div>

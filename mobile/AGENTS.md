@@ -85,6 +85,15 @@ needs a change to accept it, write a change request.
 | API | `packages/core/src/api/cabin.ts` (exported as `cabinApi`; also put finance/balance calls here) |
 | i18n | `apps/business/i18n/{ar,en}/factory.ts`, `shared.ts` |
 
+### Agent `ACCOUNT` (account deletion, legal links, join, store config)
+
+| Area | Files |
+| --- | --- |
+| Account deletion (shared flow) | `packages/core/src/auth/DeleteAccountForm.tsx`, deletion/proof calls in `packages/core/src/api/auth.ts`, `common.deleteAccount.*` / `common.legal.*` |
+| Customer | `apps/customer/app/settings/delete-account.tsx` (entry row at the bottom of the Account tab) |
+| Business | `apps/business/app/account/delete.tsx`, `apps/business/app/(auth)/join.tsx` («انضم كتاجر»), folder `apps/business/src/features/account/`, `shared.join.*` / `shared.legal.*` |
+| Store config | `apps/*/app.config.ts` (privacy manifest, encryption, permissions), `apps/*/assets/README.md` |
+
 ## 2. Routes (expo-router)
 
 Customer (`apps/customer/app`): guests can browse everything.
@@ -93,25 +102,30 @@ Customer (`apps/customer/app`): guests can browse everything.
 (tabs)/index | requests | store | projects | account      tabs (root Stack hides header for the group); Account carries the unread badge
 (auth)/sign-in                                            modal; params: returnTo, from (set by requireAuth)
 request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=
-notifications   settings/{verification,language,country,profile}
+notifications   settings/{verification,language,country,profile,delete-account}
 shop/{search,brands,cart,checkout,quote,wallet,loyalty}  shop/category/[id]  shop/item/[id] (id or slug)  shop/brand/[id]
 shop/orders/{index,[id]}  shop/returns/{index,new,[id]}
 project/new  project/list  project/[id]/{index,offers}  project/quotes/{index,new,[id]}  project/studio
 project/cabin-orders/{index,[id]}  project/services/{index,new,[id]}  project/maintenance/[id]  project/assistant
-+native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>
+project/calculator  project/gallery/{index,[id]}           price calculator; projects gallery (completed projects)
+shop/favorites  shop/cart-share/[token]                    saved items; import a ready cart link
++native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
+                     /market/rate/<offerId> → /request/offer/<offerId>, /market/r/<id> → /request/<id>, /cart/share/<token> → /shop/cart-share/<token>
 ```
 
 Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/market`,
 CABIN_MANUFACTURER → `/(factory)/cabin-orders`, anything else → `/unsupported`. Group layouts guard the mode.
 
 ```
-(auth)/sign-in   unsupported
+(auth)/sign-in  (auth)/join   unsupported
 (trader)/market | orders | products | finance | more     More carries the unread badge in both modes
 (factory)/cabin-orders | catalog | finance | more
 trader/request/[id]  trader/market-settings  trader/orders/[id]  trader/sub-orders/[id] (→ orders/[id])
 trader/products/{new,[id]}  trader/item-requests/{index,new}  trader/projects/{index,[id]}  trader/returns/{index,[id]}
 factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
-account/{notifications,settings,settlements,whatsapp,link-phone}  account/support/{index,new,[id]}  account/invoices/[id]
+account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account/support/{index,new,[id]}  account/invoices/[id]
+trader/products/bulk (bulk pricing)  trader/coverage (store coverage governorates)
++native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)")
 ```
 
 `/finance` and `/more` exist in both groups: always link to them group-qualified (`/(trader)/finance`).

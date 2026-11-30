@@ -59,6 +59,9 @@ export function PhoneOtpForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  // SMS fallback: offered after the cooldown when the API has it configured.
+  const [smsAvailable, setSmsAvailable] = useState(false);
+  const [sentBy, setSentBy] = useState<authApi.OtpChannel>('whatsapp');
 
   useEffect(() => {
     let alive = true;
@@ -85,15 +88,18 @@ export function PhoneOtpForm({
   const dial = countries.find((c) => c.code === countryCode)?.dialCode ?? '';
   const cleanPhone = normalizeDigits(phone).replace(/[^\d+]/g, '');
 
-  const send = async () => {
+  const send = async (channel?: authApi.OtpChannel) => {
     if (busy) return;
     setError(null);
     setBusy(true);
     try {
-      const r = await authApi.requestOtp(cleanPhone, countryCode);
+      const r = await authApi.requestOtp(cleanPhone, countryCode, channel);
       setStep('code');
       setResendIn(r.resendInSeconds);
-      toast.success(t('common.auth.codeSent'));
+      setSmsAvailable(!!r.smsAvailable);
+      const via = r.channel ?? 'whatsapp';
+      setSentBy(via);
+      toast.success(via === 'sms' ? t('common.auth.codeSentSms') : t('common.auth.codeSent'));
     } catch (err) {
       setError(apiErrorMessage(err, isApiError(err) && err.status === 0 ? t('common.errors.network') : t('common.auth.sendFailed')));
     } finally {
@@ -164,7 +170,7 @@ export function PhoneOtpForm({
             icon="logo-whatsapp"
             loading={busy}
             disabled={cleanPhone.length < 6}
-            onPress={send}
+            onPress={() => void send()}
             fullWidth
           />
         </>
@@ -202,9 +208,12 @@ export function PhoneOtpForm({
               variant="ghost"
               size="sm"
               disabled={resendIn > 0 || busy}
-              onPress={send}
+              onPress={() => void send()}
             />
           </View>
+          {smsAvailable && sentBy !== 'sms' && resendIn <= 0 ? (
+            <Button label={t('common.auth.sendSms')} variant="outline" size="sm" icon="chatbox-ellipses-outline" disabled={busy} onPress={() => void send('sms')} fullWidth />
+          ) : null}
         </>
       )}
     </View>

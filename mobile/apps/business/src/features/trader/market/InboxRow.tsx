@@ -26,6 +26,8 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
   const c = theme.colors;
   const thumb = item.images?.[0];
   const activeOffer = item.myOffer && item.myOffer.status === 'ACTIVE' ? item.myOffer : null;
+  // Ended requests (tabs closed/history) show why instead of the «new» pill.
+  const ended = item.status && item.status !== 'OPEN' ? item.status : null;
 
   const offerLine = activeOffer ? (
     <Text variant="label" tone="primary">
@@ -35,6 +37,8 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
     </Text>
   ) : item.myOffer?.status === 'WITHDRAWN' ? (
     <Text variant="caption">{t('trader.market.offerWithdrawn')}</Text>
+  ) : item.myOffer?.status === 'EXPIRED' ? (
+    <Text variant="caption">{t('trader.market.offerExpired')}</Text>
   ) : item.offersCount > 0 ? (
     <Text variant="caption">{t('trader.market.offers', { count: item.offersCount })}</Text>
   ) : (
@@ -77,7 +81,11 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
           <Text variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
             {item.title}
           </Text>
-          {!item.seen ? (
+          {ended ? (
+            <View style={{ backgroundColor: c.muted, borderRadius: theme.radius.full, paddingHorizontal: 8, paddingVertical: 2 }}>
+              <Text variant="small">{t(`trader.market.status${ended}`)}</Text>
+            </View>
+          ) : !item.seen ? (
             <View style={{ backgroundColor: c.electric, borderRadius: theme.radius.full, paddingHorizontal: 8, paddingVertical: 2 }}>
               <Text variant="small" style={{ color: c.onElectric, fontWeight: '700' }}>
                 {t('trader.market.newBadge')}
@@ -92,6 +100,11 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
         </Text>
         <RequesterBadge requester={item.requester} />
         {offerLine}
+        {item.myOffer?.contacted ? (
+          <Text variant="small" tone="success">
+            {t('trader.market.contacted')}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

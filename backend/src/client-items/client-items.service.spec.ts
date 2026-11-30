@@ -16,7 +16,7 @@ const dbItem = (id: string) => ({
 
 describe('ClientItemsService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
-  let pricingEngine: { getItemPrice: jest.Mock };
+  let pricingEngine: { getItemPrice: jest.Mock; getCustomerItemPrice: jest.Mock };
   let catalogSearch: { search: jest.Mock };
   let ranking: { rank: jest.Mock };
   let service: ClientItemsService;
@@ -31,7 +31,9 @@ describe('ClientItemsService', () => {
     prisma = createMockPrisma(['item', 'category']);
     // No children unless a test says otherwise, so the descendant walk terminates.
     prisma.category.findMany.mockResolvedValue([]);
-    pricingEngine = { getItemPrice: jest.fn() };
+    pricingEngine = { getItemPrice: jest.fn(), getCustomerItemPrice: jest.fn() };
+    // Customer prices delegate to the same stub (no pro pricing in these specs).
+    pricingEngine.getCustomerItemPrice.mockImplementation((id: string, c?: string) => pricingEngine.getItemPrice(id, c));
     catalogSearch = { search: jest.fn() };
     ranking = { rank: jest.fn().mockResolvedValue(rankingOf([])) };
     service = new ClientItemsService(

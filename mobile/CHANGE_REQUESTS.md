@@ -217,7 +217,10 @@ Format:
 - Why: the studio page holds the injected token in its JS context while open (third-party scripts on the storefront
   could in theory read it). Scoping/shortening it limits the blast radius. Until then the app injects the session
   token only on the storefront origin and only attaches it to requests for `config.apiUrl`.
-- Status: out of scope (backend); open. Until then the session token is injected on the storefront origin only.
+- Status: done (agent PARITY) — `POST /cabin/studio-token` returns a one-time 10-minute exchange token; the injected
+  script trades it at `POST /auth/exchange` for an httpOnly storefront cookie holding a studio-scoped token (cabin
+  routes + GET /auth/me, 4 h, never renewed; backend `cabin/studio-session.ts`). The session token no longer enters the
+  page. Guests clear a leftover studio cookie with `DELETE /auth/exchange`.
 
 ## customer-projects — backend + notificationRoutes: push taps for projects, quotes, services, cabin orders
 - File(s): backend notifications for project quotes (projects/project-quotes.service.ts publish), quote requests
@@ -237,3 +240,13 @@ Format:
   Part suggestion cards in the assistant open `/shop/item/[id]` (customer-store route from AGENTS.md).
 - Why: keep the route map complete for other agents (e.g. notifications, deep links).
 - Status: done — added to AGENTS.md §2.
+
+## PARITY → MARKET-CORE: «شارك الطلب» on the request detail
+- File(s): `apps/customer/app/request/[id].tsx` (header), web `frontend-client/app/market/requests/[id]/RequestDetailClient.tsx`.
+- Change: mount `<ShareRequestButton requestId={id} reference={data.reference} />` (from
+  `src/features/growth/ShareRequestButton.tsx`) in the request screen's `headerRight`, owner only. On the web, a share
+  button with `${origin}/market/r/${id}`.
+- Why: the share link (`/market/r/<id>`) shows only a public-safe teaser (backend `GET /public/market/requests/:id`:
+  reference, category, country, offer count) and opens the request in the app for its owner (+native-intent). The
+  component, link, web teaser page and app-link mapping are ready; only the button placement is in your screens.
+- Status: done — mounted by main (app header, web header button).
