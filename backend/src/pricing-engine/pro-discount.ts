@@ -36,6 +36,7 @@ export const PRO_DISCOUNT_KEYS = {
   TECHNICIAN_PCT: "pro.technicianCommissionWaiverPct",
   COMPANY_PCT: "pro.companyCommissionWaiverPct",
   MIN_MARGIN_PCT: "pro.minMarginPct",
+  MAX_COMBINED_PCT: "pro.maxCombinedDiscountPct",
 } as const;
 
 export interface ProDiscountSettings {
@@ -46,6 +47,8 @@ export interface ProDiscountSettings {
   companyPct: number;
   /** Minimum Montra margin on a pro sale, % of the supplier price (0–100). */
   minMarginPct: number;
+  /** Max pro + loyalty discount together, % of the regular items total (0 = no extra cap). */
+  maxCombinedPct: number;
 }
 
 export const DEFAULT_PRO_DISCOUNT_SETTINGS: ProDiscountSettings = {
@@ -53,6 +56,7 @@ export const DEFAULT_PRO_DISCOUNT_SETTINGS: ProDiscountSettings = {
   technicianPct: 0,
   companyPct: 0,
   minMarginPct: 0,
+  maxCombinedPct: 0,
 };
 
 function pct(raw: string | null | undefined): number {
@@ -76,6 +80,7 @@ export function parseProDiscountSettings(
     technicianPct: pct(values[PRO_DISCOUNT_KEYS.TECHNICIAN_PCT]),
     companyPct: pct(values[PRO_DISCOUNT_KEYS.COMPANY_PCT]),
     minMarginPct: pct(values[PRO_DISCOUNT_KEYS.MIN_MARGIN_PCT]),
+    maxCombinedPct: pct(values[PRO_DISCOUNT_KEYS.MAX_COMBINED_PCT]),
   };
 }
 
@@ -164,4 +169,44 @@ export function computeProPrice(input: ProPriceInput): ProPriceResult | null {
     commissionAfter: (cents(price) - cents(supplierPrice)) / 100,
     supplierCeiling,
   };
+}
+
+export interface CombinedDiscountInput {
+  /** Loyalty discount the loyalty service granted (already under its own guards). */
+  loyaltyDiscount: number;
+  /** Σ (regular − pro price) × qty on the order. */
+  proDiscount: number;
+  /** Σ regular price × qty (what a non-pro customer would pay for the items). */
+  regularTotal: number;
+  /** Montra's margin on the order after the pro discount, before loyalty. */
+  marginAfterPro: number;
+  /** Σ supplier price × qty. */
+  supplierCost: number;
+  maxCombinedPct: number;
+  minMarginPct: number;
+}
+
+/**
+ * A verified pro can also have a loyalty discount: both stack (e.g. 1% pro +
+ * 1% points), within two limits set by the admin:
+ * - pro + loyalty together never exceed `maxCombinedPct` of the regular items
+ *   total (0 = no extra cap);
+ * - Montra keeps at least `minMarginPct` of the supplier cost after both.
+ * Only the loyalty part is reduced: the pro price is already final per item
+ * (and shown to the customer). Returns the loyalty discount to apply, ≥ 0,
+ * rounded down to the cent.
+ */
+export function capLoyaltyForPro(input: CombinedDiscountInput): number {
+  const loyalty = Math.max(0, Number(input.loyaltyDiscount) || 0);
+  if (loyalty === 0) return 0;
+  let allowed = loyalty;
+  const maxPct = Math.min(100, Math.max(0, Number(input.maxCombinedPct) || 0));
+  if (maxPct > 0) {
+    allowed = Math.min(allowed, (Math.max(0, input.regularTotal) * maxPct) / 100 - Math.max(0, input.proDiscount));
+  }
+  const minPct = Math.min(100, Math.max(0, Number(input.minMarginPct) || 0));
+  if (minPct > 0) {
+    allowed = Math.min(allowed, input.marginAfterPro - (Math.max(0, input.supplierCost) * minPct) / 100);
+  }
+  return Math.max(0, Math.floor(cents(allowed) + EPS) / 100);
 }

@@ -35,6 +35,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { money, notificationI18n } from "../notifications/notification-i18n";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
+import { capLoyaltyForPro } from "../pricing-engine/pro-discount";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { FulfillmentSummary, SubOrdersService } from "../sub-orders/sub-orders.service";
 import { buildOrderTimeline } from "./order-timeline.util";
@@ -339,7 +340,32 @@ export class OrdersService {
         total,
         orderMarginForLoyalty
       );
-    const loyaltyDiscount = toDecimal(loyaltyDiscountNumber);
+    let loyaltyDiscount = toDecimal(loyaltyDiscountNumber);
+
+    // A verified pro keeps both discounts (pro price + loyalty points), within
+    // the admin's combined cap and minimum margin (pro-discount.ts).
+    if (proDiscountTotal.gt(0) && loyaltyDiscount.gt(0)) {
+      const proSettings = await this.pricingEngine.getProDiscountSettings();
+      const supplierCost = orderItemsData.reduce(
+        (acc, oi) => acc.plus(toDecimal(oi.internalSupplierPrice ?? 0).times(oi.quantity)),
+        toDecimal(0)
+      );
+      const capped = capLoyaltyForPro({
+        loyaltyDiscount: loyaltyDiscount.toNumber(),
+        proDiscount: proDiscountTotal.toNumber(),
+        regularTotal: total.plus(proDiscountTotal).toNumber(),
+        marginAfterPro: orderMarginForLoyalty.toNumber(),
+        supplierCost: supplierCost.toNumber(),
+        maxCombinedPct: proSettings.maxCombinedPct,
+        minMarginPct: proSettings.minMarginPct,
+      });
+      if (toDecimal(capped).lt(loyaltyDiscount)) {
+        this.logger.log(
+          `Loyalty discount ${loyaltyDiscount} capped to ${capped} for pro order (pro discount ${proDiscountTotal})`
+        );
+        loyaltyDiscount = toDecimal(capped);
+      }
+    }
 
     if (loyaltyDiscount.gt(0) && orderMarginForLoyalty.gt(0)) {
       let allocated = toDecimal(0);

@@ -1,6 +1,7 @@
 import {
   DEFAULT_PRO_DISCOUNT_SETTINGS,
   PRO_DISCOUNT_KEYS,
+  capLoyaltyForPro,
   computeProPrice,
   parseProDiscountSettings,
   proWaiverPct,
@@ -131,13 +132,13 @@ describe('pro discount settings', () => {
       [PRO_DISCOUNT_KEYS.COMPANY_PCT]: 'abc',
       [PRO_DISCOUNT_KEYS.MIN_MARGIN_PCT]: '-5',
     });
-    expect(s).toEqual({ enabled: true, technicianPct: 100, companyPct: 0, minMarginPct: 0 });
+    expect(s).toEqual({ enabled: true, technicianPct: 100, companyPct: 0, minMarginPct: 0, maxCombinedPct: 0 });
     expect(parseProDiscountSettings({ [PRO_DISCOUNT_KEYS.ENABLED]: 'true' }).enabled).toBe(true);
     expect(parseProDiscountSettings({ [PRO_DISCOUNT_KEYS.ENABLED]: '0' }).enabled).toBe(false);
   });
 
   it('picks the percentage by pro type; 0 when disabled, guest or unverified', () => {
-    const on = { enabled: true, technicianPct: 30, companyPct: 60, minMarginPct: 0 };
+    const on = { enabled: true, technicianPct: 30, companyPct: 60, minMarginPct: 0, maxCombinedPct: 0 };
     expect(proWaiverPct(on, 'TECHNICIAN')).toBe(30);
     expect(proWaiverPct(on, 'COMPANY')).toBe(60);
     expect(proWaiverPct(on, null)).toBe(0);
@@ -167,5 +168,33 @@ describe('pro discount settings', () => {
     expect(verifiedProType({ proVerifiedAt: new Date(), proType: 'OTHER' })).toBeNull();
     expect(verifiedProType({ proVerifiedAt: new Date(), proType: 'TECHNICIAN' })).toBe('TECHNICIAN');
     expect(verifiedProType({ proVerifiedAt: '2026-11-30', proType: 'COMPANY' })).toBe('COMPANY');
+  });
+
+  describe('pro + loyalty together (capLoyaltyForPro)', () => {
+    // 10,000 regular items; pro took 100 (1%); loyalty grants 100 (1%).
+    const base = { loyaltyDiscount: 100, proDiscount: 100, regularTotal: 10_000, marginAfterPro: 1_200, supplierCost: 8_700 };
+
+    it('stacks both when no limit is set', () => {
+      expect(capLoyaltyForPro({ ...base, maxCombinedPct: 0, minMarginPct: 0 })).toBe(100);
+    });
+
+    it('trims loyalty to the combined cap (1.5% of 10,000 = 150 total → 50 loyalty)', () => {
+      expect(capLoyaltyForPro({ ...base, maxCombinedPct: 1.5, minMarginPct: 0 })).toBe(50);
+    });
+
+    it('drops loyalty when the pro discount alone reaches the cap', () => {
+      expect(capLoyaltyForPro({ ...base, maxCombinedPct: 1, minMarginPct: 0 })).toBe(0);
+    });
+
+    it('keeps the minimum margin after both discounts', () => {
+      // keep 13% of 8,700 = 1,131 → only 69 of margin left for loyalty
+      expect(capLoyaltyForPro({ ...base, maxCombinedPct: 0, minMarginPct: 13 })).toBe(69);
+      expect(capLoyaltyForPro({ ...base, maxCombinedPct: 0, minMarginPct: 20 })).toBe(0);
+    });
+
+    it('applies the stricter of the two limits and never goes negative', () => {
+      expect(capLoyaltyForPro({ ...base, maxCombinedPct: 1.5, minMarginPct: 13 })).toBe(50);
+      expect(capLoyaltyForPro({ ...base, loyaltyDiscount: 0, maxCombinedPct: 5, minMarginPct: 0 })).toBe(0);
+    });
   });
 });

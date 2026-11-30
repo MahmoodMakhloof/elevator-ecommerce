@@ -192,6 +192,11 @@ export class PricingEngineService {
    * Verified pro discount settings (admin settings tab "pro"). A failed read
    * means no discount — never a wrong one.
    */
+  /** Also read by checkout to cap pro + loyalty together. */
+  getProDiscountSettings(): Promise<ProDiscountSettings> {
+    return this.loadProDiscountSettings();
+  }
+
   private async loadProDiscountSettings(): Promise<ProDiscountSettings> {
     try {
       const rows = await this.prisma.systemSetting.findMany({

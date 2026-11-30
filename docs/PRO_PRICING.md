@@ -63,3 +63,19 @@ the customer app show «سعر الفنيين» / «سعر الشركات» with
 
 The values are validated on save (`settings-registry.ts`). The pricing engine caches them
 for 30 s, together with the commission settings.
+
+## Pro discount + loyalty points together
+
+A verified pro keeps **both** discounts: the pro price on each item and the
+loyalty-points discount on the order (for example 1% + 1%). Two admin limits
+apply to the combination (settings tab «أسعار الفنيين والشركات»):
+
+| Setting | Meaning |
+|---|---|
+| `pro.maxCombinedDiscountPct` | Pro + loyalty together never exceed this % of the regular items total. 0 = no extra cap. |
+| `pro.minMarginPct` | Montra keeps at least this % of the supplier cost after **both** discounts. |
+
+Only the loyalty part is reduced when a limit is hit (the pro price is already
+shown per item). The loyalty service's own guards (margin guard, monthly cap)
+still apply first. Logic: `capLoyaltyForPro` in
+`backend/src/pricing-engine/pro-discount.ts`, applied in `OrdersService.create`.
