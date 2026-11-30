@@ -1,29 +1,26 @@
 /** Listing helpers shared by the products tab, quick edit and the edit screen. */
 
 import type { TFunction, traderApi } from '@montra/core';
-import { matchesQuery } from '../shared/format';
 
-/** "Low" in the portal = 5 pieces or fewer (listings page stat). */
+/** "Low" in the portal = 5 pieces or fewer (listings page stat; the server's `lowStock` filter uses the same bound). */
 export const LOW_STOCK = 5;
 
 export type ListingFilter = 'all' | traderApi.ListingStatus | 'lowStock';
 export const LISTING_FILTERS: ListingFilter[] = ['all', 'ACTIVE', 'INACTIVE', 'PENDING_REVIEW', 'lowStock'];
 
-export function filterListings(list: traderApi.Listing[], filter: ListingFilter, query: string): traderApi.Listing[] {
-  return list.filter((l) => {
-    if (filter === 'lowStock' ? l.stock > LOW_STOCK : filter !== 'all' && l.status !== filter) return false;
-    const cat = l.item?.category;
-    return matchesQuery(query, l.item?.name, l.item?.nameAr, l.item?.brand, cat?.name, cat?.nameAr);
-  });
+/** Server query for a filter chip: a status, low stock, or nothing (all). */
+export function filterQuery(filter: ListingFilter): { status?: traderApi.ListingStatus; lowStock?: boolean } {
+  if (filter === 'all') return {};
+  if (filter === 'lowStock') return { lowStock: true };
+  return { status: filter };
 }
 
-export function countFilters(list: traderApi.Listing[]): Record<ListingFilter, number> {
-  const c: Record<ListingFilter, number> = { all: list.length, ACTIVE: 0, INACTIVE: 0, PENDING_REVIEW: 0, lowStock: 0 };
-  for (const l of list) {
-    c[l.status] += 1;
-    if (l.stock <= LOW_STOCK) c.lowStock += 1;
-  }
-  return c;
+/** Chip totals from the server's counts (null until the first answer). */
+export function filterCounts(counts: Record<string, number> | null): Record<ListingFilter, number> | null {
+  if (!counts) return null;
+  const out = {} as Record<ListingFilter, number>;
+  for (const f of LISTING_FILTERS) out[f] = counts[f] ?? 0;
+  return out;
 }
 
 /**

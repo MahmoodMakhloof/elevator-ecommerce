@@ -88,10 +88,13 @@ export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';
 export { usePolling } from './hooks/usePolling';
 export { usePagedList, type PagedList, type PagedListOptions } from './hooks/usePagedList';
 export {
-  useProgressiveList,
-  type ProgressiveListOptions,
-  type ProgressiveListResult,
-} from './hooks/useProgressiveList';
+  useServerPagedList,
+  type ServerPagedList,
+  type ServerPagedListOptions,
+  type ServerPage,
+  type ServerPageQuery,
+  type ListCounts,
+} from './hooks/useServerPagedList';
 export {
   useUnreadNotifications,
   useUnreadNotificationsSync,

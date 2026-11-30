@@ -6,14 +6,13 @@
 
 import type { traderApi } from '@montra/core';
 import type { StepState } from '../shared/Steps';
-import { matchesQuery } from '../shared/format';
 
 type SubOrder = traderApi.TraderSubOrder;
 
 export const ORDER_TABS = ['needsShipping', 'onTheWay', 'delivered', 'deliveryIssues', 'cancelled', 'all'] as const;
 export type OrderTab = (typeof ORDER_TABS)[number];
 
-const TAB_STATUSES: Record<Exclude<OrderTab, 'all'>, string[]> = {
+const TAB_STATUSES: Record<Exclude<OrderTab, 'all'>, traderApi.SubOrderStatus[]> = {
   needsShipping: ['ASSIGNED', 'ACCEPTED', 'RE_SCHEDULED'],
   onTheWay: ['SHIPPED'],
   delivered: ['DELIVERED', 'CASH_RECEIVED'],
@@ -23,25 +22,29 @@ const TAB_STATUSES: Record<Exclude<OrderTab, 'all'>, string[]> = {
 
 export function tabOf(status: string): OrderTab {
   for (const tab of ORDER_TABS) {
-    if (tab !== 'all' && TAB_STATUSES[tab].includes(status)) return tab;
+    if (tab !== 'all' && (TAB_STATUSES[tab] as string[]).includes(status)) return tab;
   }
   return 'all';
 }
 
-export function countByTab(orders: Array<Pick<SubOrder, 'status'>>): Record<OrderTab, number> {
-  const counts = Object.fromEntries(ORDER_TABS.map((k) => [k, 0])) as Record<OrderTab, number>;
-  for (const o of orders) {
-    counts.all += 1;
-    const tab = tabOf(o.status);
-    if (tab !== 'all') counts[tab] += 1;
-  }
-  return counts;
+/** The `status` filter the server gets for a tab (undefined = every status the trader sees). */
+export function tabStatuses(tab: OrderTab): traderApi.SubOrderStatus[] | undefined {
+  return tab === 'all' ? undefined : TAB_STATUSES[tab];
 }
 
-export function filterOrders(orders: SubOrder[], tab: OrderTab, query: string): SubOrder[] {
-  return orders.filter(
-    (o) => (tab === 'all' || tabOf(o.status) === tab) && matchesQuery(query, o.order?.orderNumber, o.order?.user?.name),
-  );
+/** Tab totals from the server's per-status counts (null until the first answer). */
+export function tabCounts(counts: Record<string, number> | null): Record<OrderTab, number> | null {
+  if (!counts) return null;
+  const out = Object.fromEntries(ORDER_TABS.map((k) => [k, 0])) as Record<OrderTab, number>;
+  for (const tab of ORDER_TABS) {
+    out[tab] = tab === 'all' ? counts.all ?? 0 : TAB_STATUSES[tab].reduce((n, s) => n + (counts[s] ?? 0), 0);
+  }
+  return out;
+}
+
+/** Land on "to ship" when there is work there, otherwise on "all". */
+export function landingTab(counts: Record<string, number>): OrderTab {
+  return (tabCounts(counts)?.needsShipping ?? 0) > 0 ? 'needsShipping' : 'all';
 }
 
 export type PrimaryAction = 'ship' | 'deliver' | null;

@@ -32,7 +32,8 @@ import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
 import { DeliveryNotesService } from "../delivery-notes/delivery-notes.service";
-import { parsePageQuery } from "../common/pagination.util";
+import { parsePageQuery, parseSearchWords, parseStatusList } from "../common/pagination.util";
+import { SubOrderStatus } from "@prisma/client";
 
 @ApiTags("SubOrders")
 @Controller("sub-orders")
@@ -64,15 +65,20 @@ export class SubOrdersController {
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all SubOrders for current trader with optional status filter" })
   @ApiResponse({ status: 200, description: "SubOrders retrieved successfully" })
-  @ApiQuery({ name: "page", required: false, description: "1-based; when given the response is { items, total, page, limit }" })
+  @ApiQuery({ name: "status", required: false, description: "One SubOrderStatus or a comma-separated list (ASSIGNED,ACCEPTED)" })
+  @ApiQuery({ name: "search", required: false, description: "Every word (max 5, 100 chars) must match the order number, customer name/phone or an item name" })
+  @ApiQuery({ name: "page", required: false, description: "1-based; when given the response is { items, total, page, limit, counts } (counts per status + all, ignoring the status filter)" })
   @ApiQuery({ name: "limit", required: false, description: "Page size (default 20, max 100); used with page" })
   async getTraderSubOrders(
     @CurrentUser() user: any,
     @Query("status") status?: string,
+    @Query("search") search?: string,
     @Query("page") page?: string,
     @Query("limit") limit?: string
   ) {
     const paging = parsePageQuery(page, limit);
+    const statuses = parseStatusList(status, Object.values(SubOrderStatus));
+    const words = parseSearchWords(search);
     const trader = await this.prisma.traderProfile.findUnique({
       where: { userId: user.id },
     });
@@ -80,7 +86,7 @@ export class SubOrdersController {
       throw new NotFoundException("Trader profile not found");
     }
     // Without `page` the plain array is returned (the web trader portal reads it).
-    return this.subOrdersService.getSubOrdersForTrader(trader.id, status as any, paging);
+    return this.subOrdersService.getSubOrdersForTrader(trader.id, statuses, paging, { search: words });
   }
 
   @Get("order/:orderId")

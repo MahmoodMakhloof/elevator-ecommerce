@@ -1,45 +1,50 @@
 /**
  * OWNER: agent "business-trader" — Returns on my orders.
  *
- * GET /returns/trader (page by page, whole list kept for the buckets; only my lines at my prices). Buckets match
- * the portal: needs my reply → awaiting my receipt → with the platform → closed.
- * Lands on "needs reply" when something is waiting.
+ * GET /returns/trader (only my lines at my prices), server-paged infinite scroll (core
+ * useServerPagedList): search and the bucket are applied by the server, whose per-status
+ * `counts` label the buckets. Buckets match the portal: needs my reply → awaiting my
+ * receipt → with the platform → closed. Lands on "needs reply" when something is waiting.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Badge, Chip, EmptyState, ErrorState, Loading, Screen, Text, formatDate, formatMoney, traderApi, useI18n, useProgressiveList, useTheme, listSeparator } from '@montra/core';
-import { RETURN_BUCKETS, bucketOf, countBuckets, piecesCount, returnValue, type ReturnBucket } from '../../../src/features/trader/returns/returnLogic';
+import { Badge, Chip, EmptyState, ErrorState, Screen, Text, formatDate, formatMoney, traderApi, useI18n, useServerPagedList, useTheme, listSeparator } from '@montra/core';
+import {
+  RETURN_BUCKETS,
+  bucketCounts,
+  bucketOf,
+  bucketStatuses,
+  piecesCount,
+  returnValue,
+  type ReturnFilter,
+} from '../../../src/features/trader/returns/returnLogic';
+import { ListFooter, ListSkeleton } from '../../../src/features/trader/shared/PagedListParts';
+import { SearchBar } from '../../../src/features/trader/shared/SearchBar';
 import { StatusBadge } from '../../../src/features/trader/shared/StatusBadge';
-import { useErrorToast } from '../../../src/features/trader/shared/useErrorToast';
-
-type Filter = ReturnBucket | 'all';
 
 export default function TraderReturnsScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { data, error, loading, refreshing, refresh, reload } = useProgressiveList((q, signal) => traderApi.listReturnsPage(q, signal), []);
-  const [filter, setFilter] = useState<Filter | null>(null);
-  useErrorToast(error, !!data);
+  const list = useServerPagedList<traderApi.TraderReturn, ReturnFilter>(
+    (q, signal) => traderApi.listReturnsPage({ page: q.page, limit: q.limit, search: q.search, status: bucketStatuses(q.filter) }, signal),
+    { initialFilter: 'needsReply', landing: (counts) => ((bucketCounts(counts)?.needsReply ?? 0) > 0 ? 'needsReply' : 'all') },
+  );
 
+  // Back from a return whose status moved: page 1 and the counts again, quietly.
+  const silentRefresh = useRef(list.silentRefresh);
+  silentRefresh.current = list.silentRefresh;
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
       if (firstFocus.current) firstFocus.current = false;
-      else void refresh();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      else void silentRefresh.current();
     }, []),
   );
 
-  const all = useMemo(() => data ?? [], [data]);
-  const counts = useMemo(() => countBuckets(all), [all]);
-  const active: Filter = filter ?? (counts.needsReply ? 'needsReply' : 'all');
-  const shown = useMemo(() => (active === 'all' ? all : all.filter((r) => bucketOf(r.status) === active)), [all, active]);
-
+  const counts = bucketCounts(list.counts);
   const title = <Stack.Screen options={{ title: t('trader.screens.returns') }} />;
-  if (loading) return <Screen padded={false}>{title}<Loading /></Screen>;
-  if (!data) return <Screen padded={false}>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 
   const renderItem = ({ item: r }: { item: traderApi.TraderReturn }) => {
     const value = returnValue(r);
@@ -79,34 +84,55 @@ export default function TraderReturnsScreen() {
     );
   };
 
+  const header = (
+    <View style={{ gap: theme.spacing.md, paddingBottom: theme.spacing.sm }}>
+      <SearchBar value={list.search} onChange={list.setSearch} placeholder={t('trader.returns.searchPlaceholder')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
+        {(['all', ...RETURN_BUCKETS] as ReturnFilter[]).map((f) => (
+          <Chip
+            key={f}
+            label={counts?.[f] ? `${t(`trader.returns.buckets.${f}`)} (${counts[f]})` : t(`trader.returns.buckets.${f}`)}
+            selected={list.filter === f}
+            onPress={() => list.setFilter(f)}
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+
+  const empty = list.loading ? (
+    <ListSkeleton />
+  ) : list.error ? (
+    <ErrorState error={list.error} onRetry={() => void list.reload()} />
+  ) : list.appliedSearch ? (
+    <EmptyState icon="search-outline" title={t('trader.returns.noMatchTitle')} message={t('trader.returns.noMatchHint')} />
+  ) : counts && counts.all === 0 ? (
+    <EmptyState icon="return-down-back-outline" title={t('trader.returns.emptyTitle')} message={t('trader.returns.emptyHint')} />
+  ) : (
+    <EmptyState icon="file-tray-outline" title={t('trader.returns.emptyBucket')} />
+  );
+
   return (
     <Screen padded={false}>
       {title}
       <FlatList
-        data={shown}
+        data={list.items}
         keyExtractor={(r: traderApi.TraderReturn) => r.id}
         renderItem={renderItem}
         contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md, flexGrow: 1 }}
-        ListHeaderComponent={
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm, paddingBottom: theme.spacing.sm }}>
-            {(['all', ...RETURN_BUCKETS] as Filter[]).map((f) => (
-              <Chip
-                key={f}
-                label={counts[f] ? `${t(`trader.returns.buckets.${f}`)} (${counts[f]})` : t(`trader.returns.buckets.${f}`)}
-                selected={active === f}
-                onPress={() => setFilter(f)}
-              />
-            ))}
-          </ScrollView>
-        }
-        ListEmptyComponent={
-          all.length ? (
-            <EmptyState icon="file-tray-outline" title={t('trader.returns.emptyBucket')} />
-          ) : (
-            <EmptyState icon="return-down-back-outline" title={t('trader.returns.emptyTitle')} message={t('trader.returns.emptyHint')} />
-          )
-        }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.colors.electric} colors={[theme.colors.electric]} />}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={<ListFooter loadingMore={list.loadingMore} moreError={list.moreError} onRetry={() => void list.loadMore()} />}
+        onEndReached={() => {
+          // A failed page waits for the footer's retry instead of looping on every scroll.
+          if (!list.moreError) void list.loadMore();
+        }}
+        onEndReachedThreshold={0.5}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        initialNumToRender={8}
+        windowSize={7}
+        refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} tintColor={theme.colors.electric} colors={[theme.colors.electric]} />}
       />
     </Screen>
   );

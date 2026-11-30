@@ -6,7 +6,7 @@
  * into what is on screen so the list never jumps. Stale answers (tab switch,
  * refresh racing a load-more) are dropped.
  *
- * For lists that must be counted/searched as a whole, use useProgressiveList.
+ * For lists searched, filtered and counted server-side (tabs with counts), use useServerPagedList.
  */
 
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';

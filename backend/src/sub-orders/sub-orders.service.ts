@@ -14,7 +14,13 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma, SubOrderStatus, OrderStatus, ActivityType, NotificationType } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { emitNotificationCreated } from "../notifications/notification-events";
-import { PageRequest, Paged, paged } from "../common/pagination.util";
+import {
+  PageRequest,
+  PagedWithCounts,
+  pagedWithCounts,
+  statusCounts,
+  totalFromCounts,
+} from "../common/pagination.util";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
@@ -29,6 +35,11 @@ import {
 import { WalletService } from "../wallet/wallet.service";
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
+import {
+  TRADER_VISIBLE_SUB_ORDER_STATUSES,
+  TraderSubOrderListOptions,
+  traderSubOrderSearchWhere,
+} from "./trader-list.util";
 import { settlesOnDelivery } from "../orders/order-payment.util";
 import { toCustomerSubOrderView } from "./customer-view.util";
 
@@ -3840,48 +3851,59 @@ export class SubOrdersService {
   /**
    * Get all SubOrders for a trader with optional status filter
    */
-  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus): Promise<any[]>;
-  async getSubOrdersForTrader(traderId: string, status: SubOrderStatus | undefined, paging: PageRequest): Promise<Paged<any>>;
+  /**
+   * A trader's sub-orders. `status` narrows to one status or a list (an
+   * order-tab like "to ship" spans ASSIGNED, ACCEPTED, RE_SCHEDULED); without
+   * it every status the trader can see. `search` words must ALL match, each
+   * against the order number, customer name/phone or an item name.
+   *
+   * Without `paging` the plain array (web trader portal). With it the page
+   * plus `counts` per visible status: those respect `search` but not the
+   * status filter, so the app's tabs show their totals.
+   */
+  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus | SubOrderStatus[]): Promise<any[]>;
   async getSubOrdersForTrader(
     traderId: string,
-    status?: SubOrderStatus,
-    paging?: PageRequest | null,
-  ): Promise<any[] | Paged<any>>;
+    status: SubOrderStatus | SubOrderStatus[] | undefined,
+    paging: PageRequest,
+    opts?: TraderSubOrderListOptions,
+  ): Promise<PagedWithCounts<any>>;
   async getSubOrdersForTrader(
     traderId: string,
-    status?: SubOrderStatus,
+    status?: SubOrderStatus | SubOrderStatus[],
     paging?: PageRequest | null,
-  ): Promise<any[] | Paged<any>> {
-    const where: any = {
-      traderId,
-    };
-
-    // If status is provided, filter by it; otherwise get all suborders assigned to this trader
-    // (excluding PENDING and CONFIRMED as they're not yet assigned)
-    if (status) {
-      if (!Object.values(SubOrderStatus).includes(status)) {
-        throw new BadRequestException(`Unknown sub-order status: ${status}`);
+    opts?: TraderSubOrderListOptions,
+  ): Promise<any[] | PagedWithCounts<any>>;
+  async getSubOrdersForTrader(
+    traderId: string,
+    status?: SubOrderStatus | SubOrderStatus[],
+    paging?: PageRequest | null,
+    opts: TraderSubOrderListOptions = {},
+  ): Promise<any[] | PagedWithCounts<any>> {
+    const statuses = status === undefined ? [] : Array.isArray(status) ? status : [status];
+    for (const s of statuses) {
+      if (!Object.values(SubOrderStatus).includes(s)) {
+        throw new BadRequestException(`Unknown sub-order status: ${s}`);
       }
-      where.status = status;
-    } else {
-      // Get all suborders that have been assigned to the trader (not just accepted)
-      where.status = {
-        in: [
-          SubOrderStatus.ASSIGNED,
-          SubOrderStatus.ACCEPTED,
-          SubOrderStatus.SHIPPED,
-          SubOrderStatus.DELIVERED,
-          SubOrderStatus.CASH_RECEIVED,
-          SubOrderStatus.REJECTED,
-          SubOrderStatus.DELIVERY_FAILED,
-          SubOrderStatus.RE_SCHEDULED,
-          SubOrderStatus.CANCELLED,
-        ],
-      };
     }
 
+    const search = traderSubOrderSearchWhere(opts.search ?? []);
+    // Without a status filter: every sub-order assigned to the trader
+    // (PENDING / CONFIRMED are not assigned yet).
+    const visibleWhere: Prisma.SubOrderWhereInput = {
+      traderId,
+      status: { in: [...TRADER_VISIBLE_SUB_ORDER_STATUSES] },
+      ...search,
+    };
+    const where: Prisma.SubOrderWhereInput = statuses.length
+      ? { traderId, status: statuses.length === 1 ? statuses[0] : { in: statuses }, ...search }
+      : visibleWhere;
+
     if (paging) {
-      const [rows, total] = await Promise.all([
+      // The filter is inside the visible set (the app's tabs): the total is
+      // read off the per-status counts, so one groupBy replaces a COUNT.
+      const derivable = statuses.every((s) => TRADER_VISIBLE_SUB_ORDER_STATUSES.includes(s));
+      const [rows, groups, filteredTotal] = await Promise.all([
         this.prisma.subOrder.findMany({
           where,
           include: TRADER_SUB_ORDER_INCLUDE,
@@ -3890,9 +3912,12 @@ export class SubOrdersService {
           skip: paging.skip,
           take: paging.limit,
         }),
-        this.prisma.subOrder.count({ where }),
+        this.prisma.subOrder.groupBy({ by: ["status"], where: visibleWhere, _count: { _all: true } }),
+        derivable ? Promise.resolve(null) : this.prisma.subOrder.count({ where }),
       ]);
-      return paged(rows.map(toTraderSubOrderView), total, paging);
+      const counts = statusCounts(groups as any, TRADER_VISIBLE_SUB_ORDER_STATUSES);
+      const total = filteredTotal ?? totalFromCounts(counts, statuses);
+      return pagedWithCounts(rows.map(toTraderSubOrderView), total, paging, counts);
     }
 
     const subOrders = await this.prisma.subOrder.findMany({

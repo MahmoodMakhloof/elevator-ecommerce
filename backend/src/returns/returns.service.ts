@@ -28,7 +28,8 @@ import { retryOnUniqueCollision } from "../common/unique-retry.util";
 import { toNumber, toDecimal } from "../common/money.util";
 import { toCustomerSafe } from "../sub-orders/customer-view.util";
 import { toSupplierAddress } from "../common/supplier-address.util";
-import { PageRequest, Paged, paged } from "../common/pagination.util";
+import { PageRequest, PagedWithCounts, pagedWithCounts, statusCounts, totalFromCounts } from "../common/pagination.util";
+import { TRADER_RETURN_STATUSES, TraderReturnFilters, traderReturnSearchWhere } from "./trader-returns-list.util";
 
 /**
  * Enforced return-request state machine. Any transition not listed here is
@@ -627,67 +628,81 @@ export class ReturnsService {
   }
 
   /**
-   * Get trader returns
+   * A trader's returns, newest first. `status` narrows to one status or a list
+   * (the app's buckets span several); `search` words must ALL match, each
+   * against the return number, order number, customer name/phone or an item name.
+   *
+   * Without `paging` the plain array (web trader portal). With it the page
+   * plus `counts` per status and `all`: they respect `search` but not the
+   * status filter, so the app's tabs show their totals.
    */
-  async getTraderReturns(traderId: string, filters?: { status?: ReturnStatus }): Promise<any[]>;
-  async getTraderReturns(traderId: string, filters: { status?: ReturnStatus } | undefined, paging: PageRequest): Promise<Paged<any>>;
+  async getTraderReturns(traderId: string, filters?: TraderReturnFilters): Promise<any[]>;
+  async getTraderReturns(traderId: string, filters: TraderReturnFilters | undefined, paging: PageRequest): Promise<PagedWithCounts<any>>;
   async getTraderReturns(
     traderId: string,
-    filters?: { status?: ReturnStatus },
+    filters?: TraderReturnFilters,
     paging?: PageRequest | null,
-  ): Promise<any[] | Paged<any>>;
+  ): Promise<any[] | PagedWithCounts<any>>;
   async getTraderReturns(
     traderId: string,
-    filters?: { status?: ReturnStatus },
+    filters?: TraderReturnFilters,
     paging?: PageRequest | null,
-  ): Promise<any[] | Paged<any>> {
+  ): Promise<any[] | PagedWithCounts<any>> {
     try {
-      const where: any = { traderId };
-      if (filters?.status) {
-        where.status = filters.status;
-      }
+      const raw = filters?.status;
+      const statuses: ReturnStatus[] = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(Boolean);
+      const baseWhere: Prisma.ReturnRequestWhereInput = { traderId, ...traderReturnSearchWhere(filters?.search ?? []) };
+      const where: Prisma.ReturnRequestWhereInput = statuses.length
+        ? { ...baseWhere, status: statuses.length === 1 ? statuses[0] : { in: statuses } }
+        : baseWhere;
 
-      const total = paging ? await this.prisma.returnRequest.count({ where }) : 0;
-      const returns = await this.prisma.returnRequest.findMany({
-        where,
-        ...(paging ? { skip: paging.skip, take: paging.limit } : {}),
-        include: {
-          order: {
-            include: {
-              orderItems: {
-                include: { item: true },
+      // One groupBy gives the tab counts and (via the filter's statuses) the total.
+      const [groups, returns] = await Promise.all([
+        paging
+          ? this.prisma.returnRequest.groupBy({ by: ["status"], where: baseWhere, _count: { _all: true } })
+          : Promise.resolve(null),
+        this.prisma.returnRequest.findMany({
+          where,
+          ...(paging ? { skip: paging.skip, take: paging.limit } : {}),
+          include: {
+            order: {
+              include: {
+                orderItems: {
+                  include: { item: true },
+                },
+              },
+            },
+            returnItems: {
+              include: {
+                orderItem: {
+                  include: { item: true },
+                },
+                exchangeItem: true,
+              },
+            },
+            user: {
+              select: { id: true, name: true, email: true, phone: true },
+            },
+            trader: {
+              include: {
+                user: {
+                  select: { id: true, name: true, email: true },
+                },
+              },
+            },
+            exchangeOrder: {
+              include: {
+                orderItems: {
+                  include: { item: true },
+                },
               },
             },
           },
-          returnItems: {
-            include: {
-              orderItem: {
-                include: { item: true },
-              },
-              exchangeItem: true,
-            },
-          },
-          user: {
-            select: { id: true, name: true, email: true, phone: true },
-          },
-          trader: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true },
-              },
-            },
-          },
-          exchangeOrder: {
-            include: {
-              orderItems: {
-                include: { item: true },
-              },
-            },
-          },
-        },
-        // id breaks requestedAt ties so pages never overlap or skip rows.
-        orderBy: paging ? [{ requestedAt: "desc" }, { id: "desc" }] : { requestedAt: "desc" },
-      });
+          // id breaks requestedAt ties so pages never overlap or skip rows.
+          orderBy: paging ? [{ requestedAt: "desc" }, { id: "desc" }] : { requestedAt: "desc" },
+        }),
+      ]);
+      const counts = groups ? statusCounts(groups as any, TRADER_RETURN_STATUSES) : null;
 
       // For each return, attach this trader's suborder and scope the view to
       // their own lines at supplier prices (never other suppliers' lines or
@@ -702,7 +717,9 @@ export class ReturnsService {
         })
       );
 
-      return paging ? paged(returnsWithSubOrders, total, paging) : returnsWithSubOrders;
+      return paging && counts
+        ? pagedWithCounts(returnsWithSubOrders, totalFromCounts(counts, statuses), paging, counts)
+        : returnsWithSubOrders;
     } catch (error) {
       this.logger.error(`Error getting trader returns for traderId ${traderId}:`, error);
       throw error;

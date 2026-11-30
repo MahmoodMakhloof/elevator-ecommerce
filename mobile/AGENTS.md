@@ -143,8 +143,11 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
   Render `<Loading/>` while `loading`, `<ErrorState error={error} onRetry={reload}/>` on error, `<EmptyState …/>` when empty,
   and pass `refreshing`/`refresh` to `Screen`/`FlatList` pull-to-refresh. `usePolling(refresh, 15000, isOpen)` for live lists.
   Infinite scroll: `usePagedList((page, signal) => api.list({ page, limit }), deps, { enabled })` (`loadMore`, `moreError`,
-  `silentRefresh` for polling). Lists counted/searched as a whole (trader orders, listings, returns):
-  `useProgressiveList((q, signal) => api.listPage(q, signal), deps)` — page 1 paints first, the rest loads in the background.
+  `silentRefresh` for polling). Lists the server searches, filters and counts (trader orders, listings, returns):
+  `useServerPagedList((q, signal) => api.listPage({ page: q.page, limit: q.limit, search: q.search, …statusFor(q.filter) }, signal), { initialFilter, landing? })`
+  — bind `search`/`setSearch` to the field (debounced 350 ms) and `filter`/`setFilter` to the tabs (both restart at page 1,
+  stale answers dropped), label tabs from `counts` (server per-status totals for the search, ignoring the tab),
+  `loadMore` + `moreError` for the footer retry, `refresh` / `silentRefresh` / `reload`.
   Unread inbox count: `useUnreadNotifications((s) => s.count)` (kept in sync by the layouts; call `setCount`/`decrement` after marking read).
 - **Session**: `useSession((s) => s.user)`, `s.status`, `s.signOut()`, `s.refreshMe()`; role helpers `isTrader(user)`, `businessModeFor(user)`.
   Customer app: gate actions with `const requireAuth = useRequireAuth(); if (!requireAuth()) return;` (`src/lib/auth.ts`).

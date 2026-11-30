@@ -1,14 +1,15 @@
 /**
  * OWNER: agent "business-trader" — Orders and sub-orders assigned to me.
  *
- * A trader's "order" is their sub-order of a customer order (GET /sub-orders/trader,
- * fetched page by page with useProgressiveList — the whole list is kept for the status counts; FlatList virtualises). Status chips
- * with counts, local search, and shortcuts to project orders and returns
- * (the More tab belongs to another agent; see CHANGE_REQUESTS.md).
- * Lands on "to ship" when there is work there, otherwise on "all".
+ * A trader's "order" is their sub-order of a customer order (GET /sub-orders/trader).
+ * Server-paged infinite scroll (core useServerPagedList): search (order number, customer,
+ * item) and the status tab are applied by the server; the tab counts come from the
+ * server's per-status `counts`, so only the pages scrolled to are in memory.
+ * Shortcuts to project orders and returns (the More tab belongs to another agent; see
+ * CHANGE_REQUESTS.md). Lands on "to ship" when there is work there, otherwise on "all".
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import {
@@ -16,21 +17,21 @@ import {
   EmptyState,
   ErrorState,
   Icon,
-  Loading,
   Screen,
   Text,
   traderApi,
-  useProgressiveList,
+  useApi,
+  useServerPagedList,
   useI18n,
   useTheme,
   type IconName,
   listSeparator,
 } from '@montra/core';
 import { OrderRow } from '../../src/features/trader/orders/OrderRow';
-import { ORDER_TABS, countByTab, filterOrders, type OrderTab } from '../../src/features/trader/orders/orderLogic';
-import { countBuckets } from '../../src/features/trader/returns/returnLogic';
+import { ORDER_TABS, landingTab, tabCounts, tabStatuses, type OrderTab } from '../../src/features/trader/orders/orderLogic';
+import { bucketStatuses } from '../../src/features/trader/returns/returnLogic';
+import { ListFooter, ListSkeleton } from '../../src/features/trader/shared/PagedListParts';
 import { SearchBar } from '../../src/features/trader/shared/SearchBar';
-import { useErrorToast } from '../../src/features/trader/shared/useErrorToast';
 
 function Shortcut({ icon, label, hint, onPress, highlight }: { icon: IconName; label: string; hint?: string; onPress: () => void; highlight?: boolean }) {
   const theme = useTheme();
@@ -72,35 +73,34 @@ function Shortcut({ icon, label, hint, onPress, highlight }: { icon: IconName; l
 export default function TraderOrdersScreen() {
   const { t } = useI18n();
   const theme = useTheme();
-  // Paged download (page 1 paints first, the rest follows) but the whole list stays in memory: tabs count per status.
-  const { data, error, loading, refreshing, refresh, reload } = useProgressiveList((q, signal) => traderApi.listSubOrdersPage(q, signal), []);
-  // Returns badge is a nice-to-have: failures stay silent (data stays undefined).
-  const returns = useProgressiveList((q, signal) => traderApi.listReturnsPage(q, signal), []);
-  const [tab, setTab] = useState<OrderTab | null>(null);
-  const [query, setQuery] = useState('');
+  const list = useServerPagedList<traderApi.TraderSubOrder, OrderTab>(
+    (q, signal) => traderApi.listSubOrdersPage({ page: q.page, limit: q.limit, search: q.search, status: tabStatuses(q.filter) }, signal),
+    { initialFilter: 'needsShipping', landing: (counts) => landingTab(counts) },
+  );
+  // Returns badge: one tiny request whose total is the "needs my reply" bucket. Failures stay silent.
+  const returns = useApi(
+    (signal) => traderApi.listReturnsPage({ page: 1, limit: 1, status: bucketStatuses('needsReply') }, signal),
+    [],
+  );
   const [now, setNow] = useState(() => Date.now());
 
-  // Refresh after coming back from a detail screen where the status may have moved.
+  // Back from a detail screen where the status may have moved: page 1 and the counts again, quietly.
+  const latest = useRef({ silentRefresh: list.silentRefresh, refreshReturns: returns.refresh });
+  latest.current = { silentRefresh: list.silentRefresh, refreshReturns: returns.refresh };
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
       if (firstFocus.current) firstFocus.current = false;
       else {
-        void refresh();
-        void returns.refresh();
+        void latest.current.silentRefresh();
+        void latest.current.refreshReturns();
       }
       setNow(Date.now());
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
 
-  useErrorToast(error, !!data);
-  const all = useMemo(() => data ?? [], [data]);
-  const counts = useMemo(() => countByTab(all), [all]);
-  const activeTab: OrderTab = tab ?? (counts.needsShipping > 0 ? 'needsShipping' : 'all');
-  const filtered = useMemo(() => filterOrders(all, activeTab, query), [all, activeTab, query]);
-  const needReply = returns.data ? countBuckets(returns.data).needsReply : 0;
-
+  const counts = tabCounts(list.counts);
+  const needReply = returns.data?.total ?? 0;
   const openOrder = useCallback((id: string) => router.push({ pathname: '/trader/orders/[id]', params: { id } }), []);
 
   const header = (
@@ -115,27 +115,28 @@ export default function TraderOrdersScreen() {
           onPress={() => router.push('/trader/returns')}
         />
       </View>
-      <SearchBar value={query} onChange={setQuery} placeholder={t('trader.orders.searchPlaceholder')} />
+      <SearchBar value={list.search} onChange={list.setSearch} placeholder={t('trader.orders.searchPlaceholder')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
         {ORDER_TABS.map((k) => (
           <Chip
             key={k}
-            label={counts[k] ? `${t(`trader.orders.tabs.${k}`)} (${counts[k]})` : t(`trader.orders.tabs.${k}`)}
-            selected={activeTab === k}
-            onPress={() => setTab(k)}
+            label={counts?.[k] ? `${t(`trader.orders.tabs.${k}`)} (${counts[k]})` : t(`trader.orders.tabs.${k}`)}
+            selected={list.filter === k}
+            onPress={() => list.setFilter(k)}
           />
         ))}
       </ScrollView>
     </View>
   );
 
-  if (loading) return <Screen padded={false}><Loading /></Screen>;
-  if (error && !data) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
-
-  const empty = !all.length ? (
-    <EmptyState icon="bag-handle-outline" title={t('trader.orders.emptyTitle')} message={t('trader.orders.emptyHint')} />
-  ) : query ? (
+  const empty = list.loading ? (
+    <ListSkeleton />
+  ) : list.error ? (
+    <ErrorState error={list.error} onRetry={() => void list.reload()} />
+  ) : list.appliedSearch ? (
     <EmptyState icon="search-outline" title={t('trader.orders.noMatchTitle')} message={t('trader.orders.noMatchHint')} />
+  ) : counts && counts.all === 0 ? (
+    <EmptyState icon="bag-handle-outline" title={t('trader.orders.emptyTitle')} message={t('trader.orders.emptyHint')} />
   ) : (
     <EmptyState icon="file-tray-outline" title={t('trader.orders.emptyTabTitle')} message={t('trader.orders.emptyTabHint')} />
   );
@@ -143,21 +144,28 @@ export default function TraderOrdersScreen() {
   return (
     <Screen padded={false}>
       <FlatList
-        data={filtered}
+        data={list.items}
         keyExtractor={(o: traderApi.TraderSubOrder) => o.id}
         renderItem={({ item }: { item: traderApi.TraderSubOrder }) => <OrderRow order={item} onPress={openOrder} now={now} />}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
+        ListFooterComponent={<ListFooter loadingMore={list.loadingMore} moreError={list.moreError} onRetry={() => void list.loadMore()} />}
+        onEndReached={() => {
+          // A failed page waits for the footer's retry instead of looping on every scroll.
+          if (!list.moreError) void list.loadMore();
+        }}
+        onEndReachedThreshold={0.5}
         contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         initialNumToRender={10}
         windowSize={7}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
+            refreshing={list.refreshing}
             onRefresh={() => {
               setNow(Date.now());
-              void refresh();
+              void list.refresh();
               void returns.refresh();
             }}
             tintColor={theme.colors.electric}

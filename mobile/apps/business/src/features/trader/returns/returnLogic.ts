@@ -23,10 +23,19 @@ export function bucketOf(status: string): ReturnBucket {
   return 'closed';
 }
 
-export function countBuckets(list: Array<Pick<traderApi.TraderReturn, 'status'>>): Record<ReturnBucket | 'all', number> {
-  const counts = { all: list.length, needsReply: 0, awaitingReceipt: 0, awaitingPlatform: 0, closed: 0 };
-  for (const r of list) counts[bucketOf(r.status)] += 1;
-  return counts;
+export type ReturnFilter = ReturnBucket | 'all';
+
+/** The `status` filter the server gets for a bucket (undefined = all). */
+export function bucketStatuses(filter: ReturnFilter): traderApi.ReturnStatus[] | undefined {
+  return filter === 'all' ? undefined : BUCKET_STATUSES[filter];
+}
+
+/** Bucket totals from the server's per-status counts (null until the first answer). */
+export function bucketCounts(counts: Record<string, number> | null): Record<ReturnFilter, number> | null {
+  if (!counts) return null;
+  const out = { all: counts.all ?? 0, needsReply: 0, awaitingReceipt: 0, awaitingPlatform: 0, closed: 0 };
+  for (const b of RETURN_BUCKETS) out[b] = BUCKET_STATUSES[b].reduce((n, s) => n + (counts[s] ?? 0), 0);
+  return out;
 }
 
 const ACTIONS: Record<string, traderApi.TraderReturnAction[]> = {

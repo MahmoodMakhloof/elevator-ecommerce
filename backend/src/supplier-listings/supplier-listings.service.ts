@@ -6,7 +6,7 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { Prisma, SubOrderStatus, OrderStatus } from "@prisma/client";
+import { Prisma, SubOrderStatus, OrderStatus, ListingStatus } from "@prisma/client";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { QuickEditRowDto } from "./dto/quick-edit-listings.dto";
@@ -14,7 +14,7 @@ import { CatalogSheetRow, ExcelService, ListingRow } from "../excel/excel.servic
 import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
-import { PageRequest, paged } from "../common/pagination.util";
+import { PageRequest, PagedWithCounts, pagedWithCounts, statusCounts, totalFromCounts } from "../common/pagination.util";
 
 /**
  * Stable per-row import error codes. The portal localizes these; `message`
@@ -259,8 +259,28 @@ export class SupplierListingsService {
     return { ...listing, priceGuard: guard };
   }
 
-  /** Without `paging` the whole list (web portal); with it `{ items, total, page, limit }`. */
-  async findAll(userId: string, paging?: PageRequest | null) {
+  /**
+   * My listings, newest change first. Optional filters: `status` (one or more
+   * ListingStatus), `lowStock` (stock ≤ LISTING_LOW_STOCK) and `search` (every
+   * word must match the item's name, Arabic name, brand or category).
+   *
+   * Without `paging` the plain array (web trader portal). With it the page plus
+   * `counts` per status, `all` and `lowStock`: they respect `search` but not
+   * the status / lowStock filter, so the app's tabs show their totals.
+   */
+  async findAll(userId: string): Promise<ListingWithItem[]>;
+  async findAll(userId: string, paging: null | undefined, opts?: ListingListOptions): Promise<ListingWithItem[]>;
+  async findAll(userId: string, paging: PageRequest, opts?: ListingListOptions): Promise<PagedWithCounts<ListingWithItem>>;
+  async findAll(
+    userId: string,
+    paging?: PageRequest | null,
+    opts?: ListingListOptions,
+  ): Promise<ListingWithItem[] | PagedWithCounts<ListingWithItem>>;
+  async findAll(
+    userId: string,
+    paging?: PageRequest | null,
+    opts: ListingListOptions = {},
+  ): Promise<ListingWithItem[] | PagedWithCounts<ListingWithItem>> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { traderProfile: true },
@@ -270,11 +290,20 @@ export class SupplierListingsService {
       throw new ForbiddenException("Only suppliers can view listings");
     }
 
-    const where = { supplierId: user.traderProfile.id };
+    const statuses = opts.status ?? [];
+    const baseWhere: Prisma.SupplierListingWhereInput = {
+      supplierId: user.traderProfile.id,
+      ...listingSearchWhere(opts.search ?? []),
+    };
+    const where: Prisma.SupplierListingWhereInput = {
+      ...baseWhere,
+      ...(statuses.length ? { status: statuses.length === 1 ? statuses[0] : { in: statuses } } : {}),
+      ...(opts.lowStock ? { stock: { lte: LISTING_LOW_STOCK } } : {}),
+    };
     const include = { item: { include: { category: true } } };
 
     if (paging) {
-      const [items, total] = await Promise.all([
+      const [items, groups, lowStock, filteredTotal] = await Promise.all([
         this.prisma.supplierListing.findMany({
           where,
           include,
@@ -283,9 +312,14 @@ export class SupplierListingsService {
           skip: paging.skip,
           take: paging.limit,
         }),
-        this.prisma.supplierListing.count({ where }),
+        this.prisma.supplierListing.groupBy({ by: ["status"], where: baseWhere, _count: { _all: true } }),
+        this.prisma.supplierListing.count({ where: { ...baseWhere, stock: { lte: LISTING_LOW_STOCK } } }),
+        // Status-only filters read their total off the counts; lowStock combined with a status needs its own COUNT.
+        opts.lowStock && statuses.length ? this.prisma.supplierListing.count({ where }) : Promise.resolve(null),
       ]);
-      return paged(items, total, paging);
+      const counts = { ...statusCounts(groups as any, LISTING_STATUSES), lowStock };
+      const total = filteredTotal ?? (opts.lowStock ? lowStock : totalFromCounts(counts, statuses));
+      return pagedWithCounts(items, total, paging, counts);
     }
 
     return this.prisma.supplierListing.findMany({
@@ -1013,4 +1047,36 @@ export function availableItemsSearchWords(search?: string | null): string[] {
     .map((w) => w.slice(0, 50))
     .filter(Boolean)
     .slice(0, 5);
+}
+
+/** "Low" stock on the trader portal and app: 5 pieces or fewer. */
+export const LISTING_LOW_STOCK = 5;
+
+export const LISTING_STATUSES: readonly ListingStatus[] = [ListingStatus.ACTIVE, ListingStatus.INACTIVE, ListingStatus.PENDING_REVIEW];
+
+export type ListingWithItem = Prisma.SupplierListingGetPayload<{ include: { item: { include: { category: true } } } }>;
+
+export interface ListingListOptions {
+  status?: ListingStatus[];
+  lowStock?: boolean;
+  /** Words from parseSearchWords. */
+  search?: string[];
+}
+
+/** Every word must appear in the item's name, Arabic name, brand, or its category's (Arabic) name. */
+export function listingSearchWhere(words: string[]): Prisma.SupplierListingWhereInput {
+  if (!words.length) return {};
+  return {
+    AND: words.map((w) => ({
+      item: {
+        OR: [
+          { name: { contains: w } },
+          { nameAr: { contains: w } },
+          { brand: { contains: w } },
+          { category: { name: { contains: w } } },
+          { category: { nameAr: { contains: w } } },
+        ],
+      },
+    })),
+  };
 }

@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { Icon, Input, useI18n, useTheme } from '@montra/core';
 
-/** Search field with a clear button; filtering happens locally (lists are loaded whole). */
+/** Search field with a clear button. The caller decides where it filters (server-side and debounced in the paged trader lists). */
 export function SearchBar({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const { t } = useI18n();
   const theme = useTheme();

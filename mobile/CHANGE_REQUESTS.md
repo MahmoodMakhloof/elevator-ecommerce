@@ -98,7 +98,8 @@ Format:
 - Change: optional `page`/`limit` (+ `q` for available-items) returning `{ items, total, page, limit }` when given.
 - Why: these return whole lists; `available-items` is the entire catalog, a heavy download on weak mobile networks.
   The app filters locally and caps rendering at 200 catalog rows until this lands.
-- Status: done (app side) — `traderApi.list{SubOrders,Listings,Returns}Page(q, signal)` send `page`/`limit` and accept both the array and `{items,total,page,limit}`; the whole-list functions also accept both shapes. Orders, products and returns screens load page by page with core `useProgressiveList` (page 1 paints first; the whole list is kept because those screens count per status and search locally). `availableItems({ search, limit })` searches server-side (debounced) in `trader/products/new`.
+- Status: done (app side) — `traderApi.list{SubOrders,Listings,Returns}Page(q, signal)` send `page`/`limit` and accept both the array and `{items,total,page,limit}`; the whole-list functions also accept both shapes. `availableItems({ search, limit })` searches server-side (debounced) in `trader/products/new`.
+  Follow-up (done, backend + app): with `page` the three lists also take `search` and `status` (comma list; listings `lowStock=true`) and answer `counts` (per status + `all`, listings + `lowStock`; search applied, status filter not). Orders, products and returns are server-paged infinite scroll with core `useServerPagedList` (debounced server search, tabs from `counts`); `useProgressiveList` was removed.
 
 ## business-trader — printing delivery notes / invoices in the app
 - File(s): apps/business/package.json

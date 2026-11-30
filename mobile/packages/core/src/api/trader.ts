@@ -23,17 +23,35 @@ import type { IsoDate, Money, Paged } from './types';
 
 /**
  * GET /sub-orders/trader, /supplier/listings and /returns/trader accept optional
- * `page` & `limit`; only when `page` is sent do they answer `{ items, total, page, limit }`,
- * otherwise (and on older backends) the plain array. Both shapes are accepted everywhere.
+ * `page` & `limit` (max 100), `search` (every word must match; max 100 chars, 5 words)
+ * and `status` (one value or a comma-separated list; listings also `lowStock=true`).
+ * Only when `page` is sent do they answer `{ items, total, page, limit, counts }`,
+ * where `counts` holds per-status totals plus `all` (listings also `lowStock`) for
+ * the current search, ignoring the status filter — the screens' tab counts.
+ * Otherwise (and on older backends) the plain array. Both shapes are accepted everywhere.
  */
 export interface TraderPageQuery {
   page?: number;
   limit?: number;
 }
 
-export const TRADER_PAGE_SIZE = 20;
+export interface TraderListQuery extends TraderPageQuery {
+  /** Server-side search; trimmed and capped at TRADER_SEARCH_MAX_LENGTH. */
+  search?: string;
+}
 
-type ListOrPage<T> = T[] | Partial<Paged<T>> | null | undefined;
+export const TRADER_PAGE_SIZE = 20;
+export const TRADER_SEARCH_MAX_LENGTH = 100;
+
+/** Per-status totals for the current search (`all` = every status). */
+export type TraderListCounts = Record<string, number>;
+
+/** A page with the server's tab counts; `counts` is null on a backend that sends none. */
+export interface TraderPage<T> extends Paged<T> {
+  counts: TraderListCounts | null;
+}
+
+type ListOrPage<T> = T[] | Partial<Paged<T> & { counts: unknown }> | null | undefined;
 
 /** Normalises either answer shape to Paged<T> (an array means "everything, one page"). */
 export function toPaged<T>(body: ListOrPage<T>, q: TraderPageQuery = {}): Paged<T> {
@@ -49,6 +67,22 @@ export function toPaged<T>(body: ListOrPage<T>, q: TraderPageQuery = {}): Paged<
   };
 }
 
+/** Keeps only numeric counts; null when the answer has none (array / older backend). */
+export function parseCounts(body: unknown): TraderListCounts | null {
+  if (!body || Array.isArray(body) || typeof body !== 'object') return null;
+  const raw = (body as { counts?: unknown }).counts;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: TraderListCounts = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  }
+  return out;
+}
+
+function toTraderPage<T>(body: ListOrPage<T>, q: TraderPageQuery): TraderPage<T> {
+  return { ...toPaged(body, q), counts: parseCounts(body) };
+}
+
 /** Whole list from either shape (for screens that count and search locally). */
 function toList<T>(body: ListOrPage<T>): T[] {
   return Array.isArray(body) ? body : Array.isArray(body?.items) ? body!.items! : [];
@@ -57,6 +91,19 @@ function toList<T>(body: ListOrPage<T>): T[] {
 function pageParams(q: TraderPageQuery) {
   const page = Math.max(1, Math.floor(q.page ?? 1));
   return { page, limit: Math.min(100, Math.max(1, Math.floor(q.limit ?? TRADER_PAGE_SIZE))) };
+}
+
+/** Collapsed whitespace, capped length (the server answers 400 beyond it); undefined when blank. */
+function searchParam(search?: string): string | undefined {
+  const s = (search ?? '').trim().replace(/\s+/g, ' ').slice(0, TRADER_SEARCH_MAX_LENGTH).trim();
+  return s || undefined;
+}
+
+/** One status or several as the comma-separated list the server accepts. */
+function statusParam(status?: string | readonly string[]): string | undefined {
+  if (!status) return undefined;
+  const list = typeof status === 'string' ? [status] : status;
+  return list.length ? list.join(',') : undefined;
 }
 
 /** Store orders, listings and project orders are priced in EGP (Order.currency default; supplier views omit it). */
@@ -157,10 +204,18 @@ export async function listListings(): Promise<Listing[]> {
   return toList(await http.get<ListOrPage<Listing>>('/supplier/listings'));
 }
 
-/** One page of my listings (`{ items, total, page, limit }`; an older backend's array becomes one page). */
-export async function listListingsPage(q: TraderPageQuery = {}, signal?: AbortSignal): Promise<Paged<Listing>> {
+/**
+ * One page of my listings with the tab counts (`counts`: ACTIVE / INACTIVE /
+ * PENDING_REVIEW, `all`, `lowStock`). Filters: `status` (one or several), `lowStock`, `search`
+ * (item name, Arabic name, brand, category). An older backend's array becomes one page.
+ */
+export async function listListingsPage(
+  q: TraderListQuery & { status?: ListingStatus | readonly ListingStatus[]; lowStock?: boolean } = {},
+  signal?: AbortSignal,
+): Promise<TraderPage<Listing>> {
   const params = pageParams(q);
-  return toPaged(await http.get<ListOrPage<Listing>>('/supplier/listings', params, { signal }), params);
+  const query = { ...params, search: searchParam(q.search), status: statusParam(q.status), lowStock: q.lowStock ? 'true' : undefined };
+  return toTraderPage(await http.get<ListOrPage<Listing>>('/supplier/listings', query, { signal }), params);
 }
 
 export function getListing(id: string): Promise<Listing> {
@@ -328,10 +383,18 @@ export async function listSubOrders(status?: SubOrderStatus): Promise<TraderSubO
   return toList(await http.get<ListOrPage<TraderSubOrder>>('/sub-orders/trader', { status }));
 }
 
-/** One page of my sub-orders, optionally one status. */
-export async function listSubOrdersPage(q: TraderPageQuery & { status?: SubOrderStatus } = {}, signal?: AbortSignal): Promise<Paged<TraderSubOrder>> {
+/**
+ * One page of my sub-orders with per-status `counts` (+ `all`). `status`: one or several
+ * (a tab such as "to ship" spans ASSIGNED, ACCEPTED, RE_SCHEDULED); `search`: order number,
+ * customer name/phone, item name.
+ */
+export async function listSubOrdersPage(
+  q: TraderListQuery & { status?: SubOrderStatus | readonly SubOrderStatus[] } = {},
+  signal?: AbortSignal,
+): Promise<TraderPage<TraderSubOrder>> {
   const params = pageParams(q);
-  return toPaged(await http.get<ListOrPage<TraderSubOrder>>('/sub-orders/trader', { status: q.status, ...params }, { signal }), params);
+  const query = { ...params, search: searchParam(q.search), status: statusParam(q.status) };
+  return toTraderPage(await http.get<ListOrPage<TraderSubOrder>>('/sub-orders/trader', query, { signal }), params);
 }
 
 export function getSubOrder(id: string): Promise<TraderSubOrder> {
@@ -577,10 +640,17 @@ export async function listReturns(status?: ReturnStatus): Promise<TraderReturn[]
   return toList(await http.get<ListOrPage<TraderReturn>>('/returns/trader', { status }));
 }
 
-/** One page of returns on my items, optionally one status. */
-export async function listReturnsPage(q: TraderPageQuery & { status?: ReturnStatus } = {}, signal?: AbortSignal): Promise<Paged<TraderReturn>> {
+/**
+ * One page of returns on my items with per-status `counts` (+ `all`). `status`: one or
+ * several (a bucket); `search`: return number, order number, customer name/phone, item name.
+ */
+export async function listReturnsPage(
+  q: TraderListQuery & { status?: ReturnStatus | readonly ReturnStatus[] } = {},
+  signal?: AbortSignal,
+): Promise<TraderPage<TraderReturn>> {
   const params = pageParams(q);
-  return toPaged(await http.get<ListOrPage<TraderReturn>>('/returns/trader', { status: q.status, ...params }, { signal }), params);
+  const query = { ...params, search: searchParam(q.search), status: statusParam(q.status) };
+  return toTraderPage(await http.get<ListOrPage<TraderReturn>>('/returns/trader', query, { signal }), params);
 }
 
 export function getReturn(id: string): Promise<TraderReturn> {
