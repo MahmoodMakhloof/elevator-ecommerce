@@ -38,6 +38,8 @@ export class SettingsFacadeService {
         label: d.label,
         description: d.description ?? null,
         placeholder: d.placeholder ?? null,
+        min: d.min ?? null,
+        max: d.max ?? null,
       })),
       values,
     };

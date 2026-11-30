@@ -65,8 +65,8 @@ export class ClientItemsController {
     return { items: await this.clientItemsService.findAllForSitemap() };
   }
 
-  // Optional auth: a signed-in verified pro gets the pro price checkout will
-  // charge (pricing-engine/pro-pricing.ts), so the cart and order agree.
+  // Optional auth: a signed-in verified pro gets the discounted price checkout
+  // will charge (pricing-engine/pro-discount.ts), so the cart and order agree.
   @Public()
   @UseGuards(OptionalJwtAuthGuard)
   @Post('availability')

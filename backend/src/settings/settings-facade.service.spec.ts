@@ -145,7 +145,7 @@ describe("SettingsFacadeService", () => {
 
     const result = await facade.getAdminSettings();
 
-    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company", "services"]);
+    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company", "services", "pro"]);
     expect(result.values["contact.whatsapp"]).toBe("201016180477");
     // An unset key comes back as an empty string, so the form binds cleanly.
     expect(result.values["social.tiktok"]).toBe("");
@@ -255,6 +255,69 @@ describe("SettingsFacadeService", () => {
       const facade = new SettingsFacadeService(prisma as any);
       const values = await facade.getValues(['services.feeRepair']);
       expect(values).toEqual({ 'services.feeRepair': '500' });
+    });
+  });
+
+  describe("verified pro discount settings", () => {
+    const pctKeys = [
+      "pro.technicianCommissionWaiverPct",
+      "pro.companyCommissionWaiverPct",
+      "pro.minMarginPct",
+    ];
+
+    it("are private, system-stored and default to off", async () => {
+      const publicKeys = getPublicSettingKeys();
+      for (const key of ["pro.discountEnabled", ...pctKeys]) {
+        const d = getSettingDefinition(key)!;
+        expect(d.store).toBe("system");
+        expect(d.tab).toBe("pro");
+        expect(publicKeys).not.toContain(key);
+      }
+      const facade = new SettingsFacadeService(makePrisma() as any);
+      const values = await facade.getValues(["pro.discountEnabled", ...pctKeys]);
+      expect(values).toEqual({
+        "pro.discountEnabled": "0",
+        "pro.technicianCommissionWaiverPct": "0",
+        "pro.companyCommissionWaiverPct": "0",
+        "pro.minMarginPct": "0",
+      });
+    });
+
+    it("percentages accept 0–100 only", () => {
+      for (const key of pctKeys) {
+        const d = getSettingDefinition(key)!;
+        expect(validateSettingValue(d, "0")).toBeNull();
+        expect(validateSettingValue(d, "37.5")).toBeNull();
+        expect(validateSettingValue(d, "100")).toBeNull();
+        expect(validateSettingValue(d, "101")).not.toBeNull();
+        expect(validateSettingValue(d, "-1")).not.toBeNull();
+        expect(validateSettingValue(d, "abc")).not.toBeNull();
+      }
+    });
+
+    it("the switch accepts 0 or 1 only", () => {
+      const d = getSettingDefinition("pro.discountEnabled")!;
+      expect(validateSettingValue(d, "1")).toBeNull();
+      expect(validateSettingValue(d, "0")).toBeNull();
+      expect(validateSettingValue(d, "yes")).not.toBeNull();
+    });
+
+    it("refuses an out-of-range save before writing anything", async () => {
+      const prisma = makePrisma();
+      const facade = new SettingsFacadeService(prisma as any);
+      await expect(
+        facade.updateAdminSettings({ "pro.companyCommissionWaiverPct": "150" }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.systemUpserts).toHaveLength(0);
+    });
+
+    it("exposes the bounds to the admin screen", async () => {
+      const facade = new SettingsFacadeService(makePrisma() as any);
+      const { definitions } = await facade.getAdminSettings();
+      const d = definitions.find((x) => x.key === "pro.technicianCommissionWaiverPct")!;
+      expect(d.min).toBe(0);
+      expect(d.max).toBe(100);
+      expect(d.type).toBe("number");
     });
   });
 });

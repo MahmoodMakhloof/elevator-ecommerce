@@ -471,6 +471,8 @@ class ApiClient {
         label: string;
         description: string | null;
         placeholder: string | null;
+        min?: number | null;
+        max?: number | null;
       }>;
       values: Record<string, string>;
     };

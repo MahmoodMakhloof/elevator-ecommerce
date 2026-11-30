@@ -8,7 +8,16 @@ import {
   parseCommissionBands,
 } from "./commission-bands";
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
-import { effectiveSupplierPrice, hasProPrice } from "./pro-pricing";
+import {
+  DEFAULT_PRO_DISCOUNT_SETTINGS,
+  PRO_DISCOUNT_KEYS,
+  ProDiscountSettings,
+  ProType,
+  computeProPrice,
+  parseProDiscountSettings,
+  proWaiverPct,
+  verifiedProType,
+} from "./pro-discount";
 
 export interface PricingContext {
   itemId: string;
@@ -34,13 +43,25 @@ export interface PricingResult {
     lowestLeadTime: number;
   };
   /**
-   * Set only when priced for a verified pro (getItemPrice opts.pro): the
-   * price everyone else pays. finalPrice < regularPrice means a pro discount
-   * («سعر الفنيين»); see pro-pricing.ts.
+   * Set only when a verified pro got a discount (getItemPrice opts.proType;
+   * see pro-discount.ts): the price everyone else pays. finalPrice is then
+   * the pro price, always < regularPrice. Suppliers are unaffected: the
+   * difference comes out of Montra's commission.
    */
   regularPrice?: number;
-  /** True when the result was computed with listings' pro prices. */
-  proPricing?: boolean;
+  /** The verified pro type the discount was computed for. */
+  proType?: ProType;
+  /** % of Montra's commission waived (admin setting for proType). */
+  proDiscountPct?: number;
+  /** Per-unit discount (regularPrice − finalPrice). */
+  proDiscount?: number;
+  /** Montra's per-unit margin vs the selected supplier at the regular price. */
+  proCommissionBefore?: number;
+  /**
+   * Highest supplier price checkout may plan for this line so Montra keeps
+   * its minimum margin at the discounted price.
+   */
+  proSupplierCeiling?: number;
 }
 
 @Injectable()
@@ -76,6 +97,7 @@ export class PricingEngineService {
     maxCap: number;
     minimumMarginRate: number;
     bands: CommissionBand[] | null;
+    pro: ProDiscountSettings;
   } | null = null;
   private settingsCacheExpiresAt = 0;
 
@@ -87,6 +109,7 @@ export class PricingEngineService {
     maxCap: number;
     minimumMarginRate: number;
     bands: CommissionBand[] | null;
+    pro: ProDiscountSettings;
   }> {
     if (this.settingsCache && Date.now() < this.settingsCacheExpiresAt) {
       return this.settingsCache;
@@ -157,11 +180,33 @@ export class PricingEngineService {
       maxCap: capConfig ? parseFloat(capConfig.value) : 1000, // Default 1000 EGP (legacy fallback)
       minimumMarginRate: minimumMarginRateValue,
       bands,
+      pro: await this.loadProDiscountSettings(),
     };
     this.settingsCache = config;
     this.settingsCacheExpiresAt =
       Date.now() + PricingEngineService.SETTINGS_CACHE_TTL_MS;
     return config;
+  }
+
+  /**
+   * Verified pro discount settings (admin settings tab "pro"). A failed read
+   * means no discount — never a wrong one.
+   */
+  private async loadProDiscountSettings(): Promise<ProDiscountSettings> {
+    try {
+      const rows = await this.prisma.systemSetting.findMany({
+        where: { key: { in: Object.values(PRO_DISCOUNT_KEYS) } },
+      });
+      const values: Record<string, string> = {};
+      for (const row of rows ?? []) values[row.key] = row.value;
+      return parseProDiscountSettings(values);
+    } catch (error) {
+      console.warn(
+        "[PRICING] Failed to read pro discount settings, discount off:",
+        (error as Error)?.message ?? error
+      );
+      return DEFAULT_PRO_DISCOUNT_SETTINGS;
+    }
   }
 
   /**
@@ -396,39 +441,40 @@ export class PricingEngineService {
    * Get pricing for an item (public API)
    * This method fetches all supplier listings and calculates the final price
    */
-  /** Short cache of "is this user a verified pro?" (one read per user per minute, not per item). */
+  /** Short cache of a user's verified pro type (one read per user per minute, not per item). */
   private static readonly PRO_CACHE_TTL_MS = 60_000;
-  private proCache = new Map<string, { pro: boolean; until: number }>();
+  private proCache = new Map<string, { proType: ProType | null; until: number }>();
 
-  /** Whether the customer is a verified technician/company (User.proVerifiedAt). */
-  async isProCustomer(userId?: string | null): Promise<boolean> {
-    if (!userId) return false;
+  /** The customer's verified pro type (User.proVerifiedAt + proType), or null. */
+  async getProType(userId?: string | null): Promise<ProType | null> {
+    if (!userId) return null;
     const hit = this.proCache.get(userId);
-    if (hit && hit.until > Date.now()) return hit.pro;
+    if (hit && hit.until > Date.now()) return hit.proType;
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { proVerifiedAt: true },
+      select: { proVerifiedAt: true, proType: true },
     });
-    const pro = !!user?.proVerifiedAt;
+    const proType = verifiedProType(user);
     if (this.proCache.size > 5000) this.proCache.clear();
-    this.proCache.set(userId, { pro, until: Date.now() + PricingEngineService.PRO_CACHE_TTL_MS });
-    return pro;
+    this.proCache.set(userId, { proType, until: Date.now() + PricingEngineService.PRO_CACHE_TTL_MS });
+    return proType;
   }
 
   /**
-   * Price for a customer: like getItemPrice, but a verified pro customer gets
-   * listings' pro prices (see pro-pricing.ts). Use for every customer-facing
-   * price that checkout must honour (catalogue, cart check, checkout).
+   * Price for a customer: like getItemPrice, but a verified pro gets Montra's
+   * commission discount (pro-discount.ts). Use for customer-facing prices that
+   * checkout must honour (item detail, cart check). Checkout itself reads the
+   * user row uncached and calls getItemPrice with the proType.
    */
   async getCustomerItemPrice(itemId: string, clientId?: string | null): Promise<PricingResult> {
-    const pro = await this.isProCustomer(clientId);
-    return this.getItemPrice(itemId, clientId ?? undefined, { pro });
+    const proType = await this.getProType(clientId);
+    return this.getItemPrice(itemId, clientId ?? undefined, { proType });
   }
 
   async getItemPrice(
     itemId: string,
     clientId?: string,
-    opts: { pro?: boolean } = {}
+    opts: { proType?: ProType | null } = {}
   ): Promise<PricingResult> {
     // Fetch all active supplier listings for this item
     const allListings = await this.prisma.supplierListing.findMany({
@@ -483,35 +529,37 @@ export class PricingEngineService {
     };
 
     const regular = await this.calculatePrice(context);
-    if (!opts.pro) return regular;
-    // A verified pro: same algorithm on each listing's effective price. No
-    // listing with a pro price → nothing changes, but the result is still
-    // flagged so checkout pays suppliers consistently.
-    if (!listings.some((l) => hasProPrice(l as any))) {
-      return { ...regular, proPricing: true, regularPrice: regular.finalPrice };
-    }
-    const pro = await this.calculatePrice({
-      ...context,
-      supplierListings: listings.map((l) => ({
-        supplierId: l.supplierId,
-        supplierPrice: effectiveSupplierPrice(l as any, true),
-        stock: l.stock,
-        reservedStock: l.reservedStock,
-        leadTimeDays: l.leadTimeDays,
-      })),
-    });
-    // Never more than the regular price: that price also clears every
-    // supplier's effective price, so it is equally safe (pro-pricing.ts).
-    const finalPrice = Math.min(pro.finalPrice, regular.finalPrice);
-    return {
-      ...pro,
-      finalPrice,
-      adminMargin:
-        pro.internalSupplierPrice !== undefined
-          ? round2(toDecimal(finalPrice).minus(pro.internalSupplierPrice)).toNumber()
-          : pro.adminMargin,
-      proPricing: true,
+    if (!opts.proType) return regular;
+    return this.applyProDiscount(regular, opts.proType);
+  }
+
+  /**
+   * A verified pro's price: part of Montra's commission waived (pro-discount.ts).
+   * Suppliers and the selected supplier are untouched; only finalPrice and
+   * adminMargin go down. Unpriceable results (no stock) stay as they are.
+   */
+  async applyProDiscount(regular: PricingResult, proType: ProType): Promise<PricingResult> {
+    if (regular.internalSupplierPrice === undefined || regular.commission === undefined) return regular;
+    const config = await this.getCommissionConfig();
+    const pro = computeProPrice({
       regularPrice: regular.finalPrice,
+      supplierPrice: regular.internalSupplierPrice,
+      commission: regular.commission,
+      waiverPct: proWaiverPct(config.pro, proType),
+      minimumMarginRate: config.minimumMarginRate,
+      proMinMarginPct: config.pro.minMarginPct,
+    });
+    if (!pro) return regular;
+    return {
+      ...regular,
+      finalPrice: pro.price,
+      adminMargin: pro.commissionAfter,
+      regularPrice: pro.regularPrice,
+      proType,
+      proDiscountPct: pro.waiverPct,
+      proDiscount: pro.discount,
+      proCommissionBefore: pro.commissionBefore,
+      proSupplierCeiling: pro.supplierCeiling,
     };
   }
 }

@@ -516,8 +516,6 @@ class ApiClient {
     id: string,
     data: {
       supplierPrice?: number;
-      /** «سعر الفنيين» for verified pros; null clears it (must stay below supplierPrice). */
-      proPrice?: number | null;
       stock?: number;
       leadTimeDays?: number;
       status?: string;

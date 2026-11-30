@@ -159,9 +159,10 @@ bytes; max 5 MB).
   `whatsapp-order-notifier`, review requests) still send free text. They need templates.
 - The admin WhatsApp page still shows a QR/connect card. With the Cloud API, "connect"
   only re-checks the number.
-- Store pricing for verified technicians and companies: built. A listing may carry an
-  optional `proPrice` (`backend/src/pricing-engine/pro-pricing.ts`); verified customers see
-  «سعر الفنيين» and orders are flagged `proPricing` (suppliers paid their pro price).
+- Store pricing for verified technicians and companies: built, funded by Montra's
+  commission only (traders set no special price and are paid their normal price). Rule and
+  admin settings: `docs/PRO_PRICING.md`. In the open market nothing changes: traders only
+  see the verified badge and price freely.
 - The store, checkout, settlements and payments are still Egypt-only:
   `geo_countries.storeEnabled` (EG only) gates checkout server-side (`geo/store-countries.ts`,
   error code `STORE_NOT_AVAILABLE`), and the apps/web hide purchases elsewhere and point to

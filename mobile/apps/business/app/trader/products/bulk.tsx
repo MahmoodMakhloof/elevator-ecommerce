@@ -3,7 +3,7 @@
  * many listings in one list, or move every shown price by a percentage, then
  * review (dry run: the same price guard as one edit or an Excel import) and
  * save. Only changed rows are sent (POST /supplier/listings/bulk, ≤ 1000 per
- * request). Pro prices («سعر الفنيين») stay per listing (product screen).
+ * request).
  */
 
 import { useMemo, useState } from 'react';

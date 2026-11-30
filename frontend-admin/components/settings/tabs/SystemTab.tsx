@@ -25,7 +25,7 @@ import {
 } from "@/components/settings/SystemSettingsGroups";
 
 /** Categories that have their own top-level settings tab. */
-const OWN_TAB_CATEGORIES = new Set(["assignment", "shipping", "services"]);
+const OWN_TAB_CATEGORIES = new Set(["assignment", "shipping", "services", "pro"]);
 const isSystemCategory = (category: string) => !OWN_TAB_CATEGORIES.has(category);
 
 interface BankDetails {

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNumber, IsEnum, IsOptional, IsPositive, Min, ValidateIf } from 'class-validator';
+import { IsString, IsNumber, IsEnum, IsOptional, IsPositive, Min } from 'class-validator';
 
 // Define enum values for validation - must match Prisma schema
 export const LISTING_STATUS = {
@@ -18,17 +18,6 @@ export class CreateSupplierListingDto {
   @IsNumber()
   @IsPositive({ message: 'supplierPrice must be greater than 0' })
   supplierPrice: number;
-
-  @ApiPropertyOptional({
-    example: 900,
-    nullable: true,
-    description:
-      'Optional price for verified technicians/companies («سعر الفنيين»), same basis as supplierPrice and lower than it. null clears it.',
-  })
-  @ValidateIf((_, v) => v !== null && v !== undefined)
-  @IsNumber()
-  @IsPositive({ message: 'proPrice must be greater than 0' })
-  proPrice?: number | null;
 
   @ApiProperty({ example: 50, default: 0 })
   @IsNumber()

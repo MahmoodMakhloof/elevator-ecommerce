@@ -13,8 +13,9 @@
  *  - lead time 999 is the backend's "no listing" sentinel, never shown.
  *  - outside store countries (useStoreAvailability) the purchase footer is
  *    replaced by the open-market banner; browsing stays open.
- *  - verified technicians/companies may get a lower price: `proPrice` →
- *    «سعر الفنيين» badge with the regular price struck through.
+ *  - verified technicians/companies may get Montra's pro discount:
+ *    `proDiscountType` → «سعر الفنيين»/«سعر الشركات» badge with the regular
+ *    price struck through.
  */
 
 import { useState } from 'react';
@@ -48,7 +49,7 @@ import { specRows } from '../../../src/features/store/lib/specs';
 import { useStoreAvailability } from '../../../src/features/store/availability/useStoreAvailability';
 import { StoreUnavailableBanner } from '../../../src/features/store/availability/StoreUnavailableBanner';
 import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
-import { ProPriceBadge } from '../../../src/features/store/components/ProPriceBadge';
+import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -170,7 +171,9 @@ export default function ShopItemIdScreen() {
         <Card style={styles.priceCard}>
           {priced ? (
             <>
-              {item.proPrice && item.regularPrice ? <ProPriceBadge regularPrice={item.regularPrice} /> : null}
+              {item.proDiscountType && item.regularPrice && item.regularPrice > item.finalPrice ? (
+                <ProDiscountBadge regularPrice={item.regularPrice} type={item.proDiscountType} />
+              ) : null}
               <Text variant="title" tone="primary">
                 {money(item.finalPrice)}
               </Text>

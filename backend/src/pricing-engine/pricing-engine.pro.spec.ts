@@ -1,17 +1,20 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { PricingEngineService } from './pricing-engine.service';
-import { PrismaService } from '../prisma/prisma.service';
 import { createMockPrisma, MockPrisma } from '../../test/helpers/prisma.mock';
+import { PRO_DISCOUNT_KEYS } from './pro-discount';
 
-/** Verified pro pricing (pro-pricing.ts) through the real engine math. */
-describe('PricingEngineService — verified pro pricing', () => {
+/**
+ * Verified pro discount (pro-discount.ts) through the real engine: Montra
+ * waives part of its commission; the selected supplier and its price never
+ * change.
+ */
+describe('PricingEngineService — verified pro discount', () => {
   let service: PricingEngineService;
   let prisma: MockPrisma;
+  let proSettings: Record<string, string>;
 
-  const listing = (o: any) => ({
+  const listing = (o: any = {}) => ({
     supplierId: 's1',
     supplierPrice: 1000,
-    proPrice: null,
     stock: 5,
     reservedStock: 0,
     leadTimeDays: 2,
@@ -19,7 +22,7 @@ describe('PricingEngineService — verified pro pricing', () => {
     ...o,
   });
 
-  beforeEach(async () => {
+  beforeEach(() => {
     prisma = createMockPrisma(['systemSetting', 'supplierListing', 'user']);
     // Flat 5% commission, 1% minimum margin, bands off.
     prisma.systemSetting.findUnique.mockImplementation(({ where }: any) =>
@@ -29,51 +32,70 @@ describe('PricingEngineService — verified pro pricing', () => {
         ] ?? null,
       ),
     );
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [PricingEngineService, { provide: PrismaService, useValue: prisma }],
-    }).compile();
-    service = module.get(PricingEngineService);
+    proSettings = {
+      [PRO_DISCOUNT_KEYS.ENABLED]: '1',
+      [PRO_DISCOUNT_KEYS.TECHNICIAN_PCT]: '50',
+      [PRO_DISCOUNT_KEYS.COMPANY_PCT]: '100',
+      [PRO_DISCOUNT_KEYS.MIN_MARGIN_PCT]: '0',
+    };
+    prisma.systemSetting.findMany.mockImplementation(() =>
+      Promise.resolve(Object.entries(proSettings).map(([key, value]) => ({ key, value }))),
+    );
+    prisma.supplierListing.findMany.mockResolvedValue([listing()]);
+    service = new PricingEngineService(prisma as any);
   });
 
-  it('leaves everyone else on the regular price', async () => {
-    prisma.supplierListing.findMany.mockResolvedValue([listing({ proPrice: 900 })]);
+  it('guests and unverified customers pay the regular price', async () => {
     const r = await service.getItemPrice('i1');
     expect(r.finalPrice).toBe(1050);
-    expect(r.proPricing).toBeUndefined();
+    expect(r.regularPrice).toBeUndefined();
+    expect((await service.getItemPrice('i1', 'u1', { proType: null })).finalPrice).toBe(1050);
   });
 
-  it('prices a pro from the listing pro price (single supplier: full discount)', async () => {
-    prisma.supplierListing.findMany.mockResolvedValue([listing({ proPrice: 900 })]);
-    const r = await service.getItemPrice('i1', 'u1', { pro: true });
-    expect(r.finalPrice).toBe(945);
+  it('a technician gets half the commission off; the supplier is unchanged', async () => {
+    const r = await service.getItemPrice('i1', 'u1', { proType: 'TECHNICIAN' });
+    expect(r.finalPrice).toBe(1025);
     expect(r.regularPrice).toBe(1050);
-    expect(r.internalSupplierPrice).toBe(900);
-    expect(r.proPricing).toBe(true);
+    expect(r.internalSupplierPrice).toBe(1000);
+    expect(r.selectedSupplierId).toBe('s1');
+    expect(r.adminMargin).toBe(25);
+    expect(r.proType).toBe('TECHNICIAN');
+    expect(r.proDiscountPct).toBe(50);
+    expect(r.proDiscount).toBe(25);
+    expect(r.proCommissionBefore).toBe(50);
   });
 
-  it('keeps the floor above a dearer supplier without a pro price (never below cost)', async () => {
-    prisma.supplierListing.findMany.mockResolvedValue([
-      listing({ supplierId: 'a', proPrice: 900 }),
-      listing({ supplierId: 'b', supplierPrice: 1100 }),
-    ]);
-    const r = await service.getItemPrice('i1', 'u1', { pro: true });
-    // 1100 × 1.01 rounded up: supplier b stays covered if the order moves to it.
-    expect(r.finalPrice).toBe(1111);
-    expect(r.regularPrice).toBe(1111);
+  it('a company at 100% keeps Montra its minimum margin', async () => {
+    const r = await service.getItemPrice('i1', 'u1', { proType: 'COMPANY' });
+    expect(r.finalPrice).toBe(1010);
+    expect(r.adminMargin).toBe(10);
+    expect(r.proSupplierCeiling).toBe(1000);
   });
 
-  it('never charges a pro more than the regular price', async () => {
-    prisma.supplierListing.findMany.mockResolvedValue([listing({ proPrice: 999 })]);
-    const r = await service.getItemPrice('i1', 'u1', { pro: true });
-    expect(r.finalPrice <= r.regularPrice!).toBe(true);
+  it('disabled or 0% → regular price, no pro fields', async () => {
+    proSettings[PRO_DISCOUNT_KEYS.ENABLED] = '0';
+    const r = await service.getItemPrice('i1', 'u1', { proType: 'COMPANY' });
+    expect(r.finalPrice).toBe(1050);
+    expect(r.proType).toBeUndefined();
   });
 
-  it('getCustomerItemPrice looks the pro status up once per user', async () => {
-    prisma.supplierListing.findMany.mockResolvedValue([listing({ proPrice: 900 })]);
-    prisma.user.findUnique.mockResolvedValue({ proVerifiedAt: new Date() });
-    expect((await service.getCustomerItemPrice('i1', 'u1')).finalPrice).toBe(945);
-    expect((await service.getCustomerItemPrice('i1', 'u1')).finalPrice).toBe(945);
+  it('getCustomerItemPrice looks the pro type up once per user', async () => {
+    prisma.user.findUnique.mockResolvedValue({ proVerifiedAt: new Date(), proType: 'TECHNICIAN' });
+    expect((await service.getCustomerItemPrice('i1', 'u1')).finalPrice).toBe(1025);
+    expect((await service.getCustomerItemPrice('i1', 'u1')).finalPrice).toBe(1025);
     expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
     expect((await service.getCustomerItemPrice('i1', null)).finalPrice).toBe(1050);
+  });
+
+  it('an unverified applicant (type set, not verified) pays the regular price', async () => {
+    prisma.user.findUnique.mockResolvedValue({ proVerifiedAt: null, proType: 'COMPANY' });
+    expect((await service.getCustomerItemPrice('i1', 'u2')).finalPrice).toBe(1050);
+  });
+
+  it('out-of-stock items keep the display price untouched', async () => {
+    prisma.supplierListing.findMany.mockResolvedValue([listing({ stock: 0 })]);
+    const r = await service.getItemPrice('i1', 'u1', { proType: 'COMPANY' });
+    expect(r.finalPrice).toBe(1000);
+    expect(r.regularPrice).toBeUndefined();
   });
 });

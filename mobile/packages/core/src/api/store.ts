@@ -99,11 +99,12 @@ export interface StoreItem {
   /** Customer unit price; 0 means "no price yet" (send as a quote request). */
   finalPrice: number;
   /**
-   * Verified pro pricing («سعر الفنيين», backend pricing-engine/pro-pricing.ts):
-   * true for a signed-in verified technician/company whose price is lower;
-   * finalPrice is then the pro price and regularPrice what others pay.
+   * Verified pro discount (backend pricing-engine/pro-discount.ts): set for a
+   * signed-in verified technician/company when Montra waives part of its
+   * commission; finalPrice is then their price and regularPrice what others
+   * pay. Suppliers are not involved.
    */
-  proPrice?: boolean;
+  proDiscountType?: 'TECHNICIAN' | 'COMPANY';
   regularPrice?: number;
   stockAvailability: StockAvailability;
 }
@@ -158,7 +159,7 @@ export function getItem(idOrSlug: string, signal?: AbortSignal): Promise<StoreIt
   const path = UUID.test(idOrSlug)
     ? `/client/items/${encodeURIComponent(idOrSlug)}`
     : `/client/items/slug/${encodeURIComponent(idOrSlug)}`;
-  // Signed in when possible: a verified pro gets their pro price (optional auth server-side).
+  // Signed in when possible: a verified pro gets Montra's pro discount (optional auth server-side).
   return http.get<StoreItem>(path, undefined, { signal });
 }
 
@@ -170,6 +171,9 @@ export interface CartLineAvailability {
   available: number;
   /** The unit price the order endpoint will charge; null when unpriceable. */
   price: number | null;
+  /** Set only when `price` is a verified pro price (Montra's commission discount). */
+  regularPrice?: number;
+  proDiscountType?: 'TECHNICIAN' | 'COMPANY';
   exists: boolean;
   isAvailable: boolean;
   isEnough: boolean;
@@ -180,7 +184,7 @@ export function checkAvailability(
   items: Array<{ itemId: string; quantity: number }>,
   signal?: AbortSignal,
 ): Promise<{ items: CartLineAvailability[] }> {
-  // Signed in when possible: the cart must show the price checkout charges (pro price for verified pros).
+  // Signed in when possible: the cart must show the price checkout charges (pro discount for verified pros).
   return http.post('/client/items/availability', { items }, { signal });
 }
 

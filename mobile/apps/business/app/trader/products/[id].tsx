@@ -45,9 +45,7 @@ export default function TraderProductScreen() {
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
   const [lead, setLead] = useState('');
-  // «سعر الفنيين» (optional): price for verified technicians/companies; blank = none.
-  const [pro, setPro] = useState('');
-  const [errors, setErrors] = useState<{ price?: string; stock?: string; lead?: string; pro?: string }>({});
+  const [errors, setErrors] = useState<{ price?: string; stock?: string; lead?: string }>({});
   const [busy, setBusy] = useState<'save' | 'toggle' | 'delete' | null>(null);
 
   useEffect(() => {
@@ -55,7 +53,6 @@ export default function TraderProductScreen() {
     setPrice(String(toAmount(listing.supplierPrice)));
     setStock(String(listing.stock));
     setLead(String(listing.leadTimeDays));
-    setPro(listing.proPrice == null || toAmount(listing.proPrice) <= 0 ? '' : String(toAmount(listing.proPrice)));
   }, [listing]);
 
   const title = <Stack.Screen options={{ title: t('trader.screens.product') }} />;
@@ -74,15 +71,12 @@ export default function TraderProductScreen() {
     if (!Number.isFinite(p) || p <= 0) errs.price = t('trader.products.priceInvalid');
     if (Number.isNaN(s)) errs.stock = t('trader.products.stockInvalid');
     if (Number.isNaN(l)) errs.lead = t('trader.products.leadInvalid');
-    const proValue = pro.trim() ? parseDecimal(pro) : null;
-    if (proValue !== null && (!Number.isFinite(proValue) || proValue <= 0 || proValue >= p)) errs.pro = t('trader.products.proPriceInvalid');
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const input: traderApi.UpdateListingInput = { expectedStock: listing.stock };
     if (p !== toAmount(listing.supplierPrice)) input.supplierPrice = p;
     if (s !== listing.stock) input.stock = s;
     if (l !== listing.leadTimeDays) input.leadTimeDays = l;
-    if (proValue !== (listing.proPrice == null ? null : toAmount(listing.proPrice))) input.proPrice = proValue;
     if (Object.keys(input).length === 1) {
       toast.info(t('trader.products.noChanges'));
       return;
@@ -177,15 +171,6 @@ export default function TraderProductScreen() {
           <Input containerStyle={{ flex: 1 }} label={t('trader.products.stock')} value={stock} ltr keyboardType="number-pad" error={errors.stock} onChangeText={(v: string) => setStock(sanitizeWholeInput(v))} />
           <Input containerStyle={{ flex: 1 }} label={t('trader.products.leadTime')} value={lead} ltr keyboardType="number-pad" error={errors.lead} onChangeText={(v: string) => setLead(sanitizeWholeInput(v))} />
         </View>
-        <Input
-          label={t('trader.products.proPrice', { currency: cur })}
-          hint={t('trader.products.proPriceHint')}
-          value={pro}
-          ltr
-          keyboardType="decimal-pad"
-          error={errors.pro}
-          onChangeText={(v: string) => setPro(sanitizeDecimalInput(v, 2))}
-        />
       </Section>
 
       <Section title={t('trader.products.priceHistory')} icon="trending-up-outline">

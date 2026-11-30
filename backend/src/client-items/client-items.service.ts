@@ -28,11 +28,12 @@ export interface ClientItemDto {
   // Client-visible pricing
   finalPrice: number;
   /**
-   * Verified pro pricing (pricing-engine/pro-pricing.ts): present only for a
-   * signed-in verified technician/company when their price is lower. Then
-   * finalPrice is the pro price and regularPrice what others pay.
+   * Verified pro discount (pricing-engine/pro-discount.ts): present only for a
+   * signed-in verified technician/company when Montra waives part of its
+   * commission. Then finalPrice is their price and regularPrice what others
+   * pay; proDiscountType picks the badge («سعر الفنيين» / «سعر الشركات»).
    */
-  proPrice?: boolean;
+  proDiscountType?: "TECHNICIAN" | "COMPANY";
   regularPrice?: number;
   stockAvailability: {
     totalStock: number;
@@ -281,7 +282,7 @@ export class ClientItemsService {
    */
   async enrichItem(item: any, clientId?: string): Promise<ClientItemDto> {
     try {
-      // Customer price: a verified pro gets listings' pro prices.
+      // Customer price: a verified pro gets Montra's commission discount.
       const pricing = await this.pricingEngine.getCustomerItemPrice(item.id, clientId);
       return this.mapToClientDto(item, pricing);
     } catch (error) {
@@ -367,13 +368,17 @@ export class ClientItemsService {
     // total the order endpoint will not honour.
     const stockById = new Map<string, number>();
     const priceById = new Map<string, number>();
+    const proById = new Map<string, { regularPrice: number; proDiscountType: "TECHNICIAN" | "COMPANY" }>();
     for (const id of ids) {
       if (!itemById.has(id)) continue;
       try {
-        // Same customer price checkout charges (pro price for verified pros).
+        // Same customer price checkout charges (pro discount for verified pros).
         const pricing = await this.pricingEngine.getCustomerItemPrice(id, clientId);
         stockById.set(id, Math.max(0, pricing.stockAvailability.totalStock));
         priceById.set(id, toDecimal(pricing.finalPrice).toNumber());
+        if (pricing.proType && pricing.regularPrice !== undefined && pricing.regularPrice > pricing.finalPrice) {
+          proById.set(id, { regularPrice: pricing.regularPrice, proDiscountType: pricing.proType });
+        }
       } catch {
         // No active listing — same fallback the catalogue grid uses.
         stockById.set(id, 0);
@@ -390,6 +395,7 @@ export class ClientItemsService {
         requested: line.quantity,
         available,
         price: priceById.get(line.itemId) ?? null,
+        ...(proById.get(line.itemId) ?? {}),
         exists: !!item,
         isAvailable: !!item && available > 0,
         isEnough: !!item && available >= line.quantity,
@@ -406,6 +412,7 @@ export class ClientItemsService {
     pricing: {
       finalPrice: DecimalLike;
       regularPrice?: number;
+      proType?: "TECHNICIAN" | "COMPANY";
       stockAvailability: {
         totalStock: number;
         lowestLeadTime: number;
@@ -414,7 +421,10 @@ export class ClientItemsService {
   ): ClientItemDto {
     const finalPrice = toDecimal(pricing.finalPrice).toNumber();
     const proDiscount =
-      pricing.regularPrice !== undefined && finalPrice > 0 && finalPrice < pricing.regularPrice;
+      !!pricing.proType &&
+      pricing.regularPrice !== undefined &&
+      finalPrice > 0 &&
+      finalPrice < pricing.regularPrice;
     return {
       id: item.id,
       slug: item.slug ?? undefined,
@@ -439,7 +449,9 @@ export class ClientItemsService {
       specifications: item.specifications as Record<string, any> | undefined,
       images: (item.images as string[]) || [],
       finalPrice,
-      ...(proDiscount ? { proPrice: true, regularPrice: pricing.regularPrice } : {}),
+      ...(proDiscount
+        ? { proDiscountType: pricing.proType, regularPrice: pricing.regularPrice }
+        : {}),
       stockAvailability: {
         totalStock: pricing.stockAvailability.totalStock,
         lowestLeadTime: pricing.stockAvailability.lowestLeadTime,

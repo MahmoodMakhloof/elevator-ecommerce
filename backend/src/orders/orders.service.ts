@@ -1,5 +1,5 @@
 import { assertStoreShipsTo } from "../geo/store-countries";
-import { effectiveSupplierPrice } from "../pricing-engine/pro-pricing";
+import { verifiedProType } from "../pricing-engine/pro-discount";
 import {
   Injectable,
   NotFoundException,
@@ -131,11 +131,13 @@ export class OrdersService {
     // front so no pricing, planning or supplier work is wasted on the attempt.
     const customer = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, trustStatus: true, proVerifiedAt: true },
+      select: { id: true, name: true, trustStatus: true, proVerifiedAt: true, proType: true },
     });
-    // Verified technician/company: priced with listings' pro prices and the
-    // suppliers are paid those (pricing-engine/pro-pricing.ts).
-    const proPricing = !!customer?.proVerifiedAt;
+    // Verified technician/company: Montra waives part of its commission on
+    // each line (pricing-engine/pro-discount.ts). Read uncached here, so a
+    // revoked verification never keeps the discount at checkout. Suppliers
+    // are always paid their normal price.
+    const proType = verifiedProType(customer);
     if (customer?.trustStatus === "BLOCKED") {
       throw new ForbiddenException(
         "حسابك موقوف مؤقتاً عن إنشاء طلبات جديدة بسبب تكرار فشل التوصيل بسببك. تواصل مع خدمة العملاء لإعادة التفعيل."
@@ -171,6 +173,8 @@ export class OrdersService {
     let selectedSupplierId: string | null = null;
     let totalInternalSupplierPrice = toDecimal(0);
     const orderItemsData: any[] = [];
+    // Σ (regular − pro price) × qty over pro-discounted lines (Order.proDiscount).
+    let proDiscountTotal = toDecimal(0);
 
     // Build a grouped supplier plan to minimize number of suppliers and cost
     const itemsForPlan = itemBasedOrders.map((i) => ({
@@ -197,7 +201,7 @@ export class OrdersService {
       const pricing = await this.pricingEngine.getItemPrice(
         item.itemId,
         userId,
-        { pro: proPricing }
+        { proType }
       );
       pricingByItem.set(item.itemId, pricing);
 
@@ -240,10 +244,15 @@ export class OrdersService {
     // the planner prefers one supplier for the whole cart, and without the
     // ceiling it would pick a listing the pricing engine ignored as an
     // outlier (e.g. mis-keyed at 50×), selling that line below cost.
+    // A pro-discounted line uses the engine's tighter ceiling, so the planned
+    // supplier still leaves Montra its minimum margin at the lower price.
     const priceCeilings = new Map<string, Decimal>(
-      [...pricingByItem.entries()].map(([itemId, p]) => [itemId, toDecimal(p.finalPrice)])
+      [...pricingByItem.entries()].map(([itemId, p]) => [
+        itemId,
+        toDecimal(p.proSupplierCeiling ?? p.finalPrice),
+      ])
     );
-    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings, proPricing);
+    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings);
 
     // Process new item-based orders
     for (const item of itemBasedOrders) {
@@ -285,6 +294,17 @@ export class OrdersService {
         );
       }
 
+      // Verified pro discount audit (pro-discount.ts): the regular price, the
+      // % of commission waived and Montra's per-unit margin before it, against
+      // the supplier actually planned. adminMargin is the margin after.
+      const proLine =
+        pricing.regularPrice !== undefined && toDecimal(pricing.regularPrice).gt(finalPrice);
+      if (proLine) {
+        proDiscountTotal = proDiscountTotal.plus(
+          round2(toDecimal(pricing.regularPrice).minus(finalPrice).times(item.quantity))
+        );
+      }
+
       orderItemsData.push({
         itemId: item.itemId,
         quantity: item.quantity,
@@ -293,6 +313,13 @@ export class OrdersService {
         internalSupplierPrice: internalPrice,
         adminMargin: calculatedAdminMargin,
         reservedSupplierId: chosen.supplierId,
+        ...(proLine
+          ? {
+              regularPrice: toDecimal(pricing.regularPrice),
+              proDiscountPct: toDecimal(pricing.proDiscountPct ?? 0),
+              commissionBefore: toDecimal(pricing.regularPrice).minus(internalPrice),
+            }
+          : {}),
       });
     }
 
@@ -538,7 +565,9 @@ export class OrdersService {
           depositAmount: deposit.depositAmount,
           loyaltyTier,
           loyaltyDiscount: loyaltyDiscount.toNumber(),
-          ...(proPricing ? { proPricing: true } : {}),
+          ...(proDiscountTotal.gt(0)
+            ? { proPricing: true, proType, proDiscount: proDiscountTotal.toNumber() }
+            : {}),
           orderItems: {
             create: orderItemsData.map((oi) => ({
               ...oi,
@@ -546,6 +575,13 @@ export class OrdersService {
               subtotal: oi.subtotal.toNumber(),
               internalSupplierPrice: oi.internalSupplierPrice.toNumber(),
               adminMargin: oi.adminMargin?.toNumber() ?? null,
+              ...(oi.regularPrice !== undefined
+                ? {
+                    regularPrice: oi.regularPrice.toNumber(),
+                    proDiscountPct: oi.proDiscountPct.toNumber(),
+                    commissionBefore: oi.commissionBefore.toNumber(),
+                  }
+                : {}),
             })),
           },
         },
@@ -1458,9 +1494,7 @@ export class OrdersService {
   // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
   private async planSuppliersForOrder(
     items: { itemId: string; quantity: number }[],
-    priceCeilings?: Map<string, Decimal>,
-    /** Pro order: suppliers cost their listing proPrice (pro-pricing.ts). */
-    pro = false
+    priceCeilings?: Map<string, Decimal>
   ): Promise<
     Map<
       string,
@@ -1489,7 +1523,7 @@ export class OrdersService {
       if (!l.supplier?.isActive || !l.supplier?.isVerified) return false;
       // Never plan a supplier who costs more than the customer pays.
       const ceiling = priceCeilings?.get(l.itemId);
-      if (ceiling && effectiveSupplierPrice(l, pro).gt(ceiling)) return false;
+      if (ceiling && toDecimal(l.supplierPrice).gt(ceiling)) return false;
       const available = (l.stock || 0) - (l.reservedStock || 0);
       return available >= (qtyMap.get(l.itemId) || 1);
     });
@@ -1520,7 +1554,7 @@ export class OrdersService {
       const existing = m.get(l.supplierId);
       const candidate = {
         listingId: l.id,
-        price: effectiveSupplierPrice(l, pro),
+        price: toDecimal(l.supplierPrice),
         shippingCost: toDecimal(l.shippingCost ?? 0),
         score: l.supplierScore || 0,
       };

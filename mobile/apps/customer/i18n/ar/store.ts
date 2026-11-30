@@ -612,6 +612,7 @@ export const store = {
   },
   pro: {
     badge: 'سعر الفنيين',
+    companyBadge: 'سعر الشركات',
     regular: 'السعر العادي {price}',
   },
 } satisfies Messages;

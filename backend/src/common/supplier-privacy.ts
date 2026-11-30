@@ -58,6 +58,10 @@ export const INTERNAL_COST_FIELDS = [
   "commissionAccrued",
   "manufacturerPrice",
   "platformMarkup",
+  // Verified pro discount audit on OrderItem (pricing-engine/pro-discount.ts):
+  // Montra's margin before the discount and the share of commission waived.
+  "commissionBefore",
+  "proDiscountPct",
 ];
 
 const INTERNAL_COST = new Set(INTERNAL_COST_FIELDS);

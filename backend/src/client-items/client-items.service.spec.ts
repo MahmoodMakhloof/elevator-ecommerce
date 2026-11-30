@@ -379,9 +379,56 @@ describe('ClientItemsService', () => {
       expect(res.stockAvailability.isAvailable).toBe(false);
       expect(res.category).toEqual({ id: 'c1', name: 'Cat', nameAr: null });
     });
+
+    it('marks a verified pro price with the badge type and the regular price', async () => {
+      prisma.item.findFirst.mockResolvedValue(dbItem('i1'));
+      pricingEngine.getItemPrice.mockResolvedValue({
+        finalPrice: 1025,
+        regularPrice: 1050,
+        proType: 'COMPANY',
+        stockAvailability: { totalStock: 3, lowestLeadTime: 1 },
+      });
+
+      const res = await service.findOne('i1', 'client-9');
+
+      expect(res.finalPrice).toBe(1025);
+      expect(res.regularPrice).toBe(1050);
+      expect(res.proDiscountType).toBe('COMPANY');
+    });
+
+    it('shows no badge when the price is not actually lower', async () => {
+      prisma.item.findFirst.mockResolvedValue(dbItem('i1'));
+      pricingEngine.getItemPrice.mockResolvedValue({
+        finalPrice: 1050,
+        regularPrice: 1050,
+        proType: 'TECHNICIAN',
+        stockAvailability: { totalStock: 3, lowestLeadTime: 1 },
+      });
+
+      const res = await service.findOne('i1', 'client-9');
+
+      expect(res.proDiscountType).toBeUndefined();
+      expect(res.regularPrice).toBeUndefined();
+    });
   });
 
   describe('checkAvailability', () => {
+    it('returns the regular price next to a pro price for the cart', async () => {
+      prisma.item.findMany.mockResolvedValue([{ id: 'i1', name: 'Guide Shoe', nameAr: null }]);
+      pricingEngine.getItemPrice.mockResolvedValue({
+        finalPrice: 1025,
+        regularPrice: 1050,
+        proType: 'TECHNICIAN',
+        stockAvailability: { totalStock: 3, lowestLeadTime: 1 },
+      });
+
+      const [line] = await service.checkAvailability([{ itemId: 'i1', quantity: 1 }], 'client-9');
+
+      expect(line.price).toBe(1025);
+      expect(line.regularPrice).toBe(1050);
+      expect(line.proDiscountType).toBe('TECHNICIAN');
+    });
+
     it('flags the lines a stale cart can no longer fulfil', async () => {
       prisma.item.findMany.mockResolvedValue([
         { id: 'i1', name: 'Guide Shoe', nameAr: 'حذاء دليل' },

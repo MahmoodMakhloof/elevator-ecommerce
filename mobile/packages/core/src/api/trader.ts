@@ -169,12 +169,6 @@ export interface Listing {
   supplierId: string;
   /** Price the supplier sells to the platform (EGP, Decimal string). */
   supplierPrice: Money;
-  /**
-   * Optional price for verified technicians/companies («سعر الفنيين»), same
-   * basis as supplierPrice and lower than it; null = none
-   * (backend pricing-engine/pro-pricing.ts).
-   */
-  proPrice?: Money | null;
   stock: number;
   reservedStock: number;
   leadTimeDays: number;
@@ -190,8 +184,6 @@ export interface CreateListingInput {
   itemId: string;
   /** > 0 */
   supplierPrice: number;
-  /** Optional, < supplierPrice. */
-  proPrice?: number | null;
   stock: number;
   leadTimeDays: number;
   status?: 'ACTIVE' | 'INACTIVE';
@@ -199,8 +191,6 @@ export interface CreateListingInput {
 
 export interface UpdateListingInput {
   supplierPrice?: number;
-  /** null clears it; must stay below supplierPrice (400 otherwise). */
-  proPrice?: number | null;
   stock?: number;
   leadTimeDays?: number;
   /** Refused (400) while PENDING_REVIEW. */

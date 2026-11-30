@@ -611,7 +611,8 @@ export const store = {
     cartFull: 'Your cart is full: not every item was added.',
   },
   pro: {
-    badge: 'Pro price',
+    badge: 'Technician price',
+    companyBadge: 'Company price',
     regular: 'Regular price {price}',
   },
 } satisfies Messages;

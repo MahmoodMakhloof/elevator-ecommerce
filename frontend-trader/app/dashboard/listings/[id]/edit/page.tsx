@@ -25,7 +25,6 @@ import {
   StatusBadge,
 } from "@/components/portal";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ButtonLoading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -48,15 +47,6 @@ type Listing = Omit<SupplierListing, "item"> & {
 };
 
 type EditableStatus = "ACTIVE" | "INACTIVE";
-
-/**
- * «سعر الفنيين»: optional price for verified technicians/companies, same basis
- * as supplierPrice and lower than it (backend pricing-engine/pro-pricing.ts).
- */
-function proText(v: unknown): string {
-  const n = Number(v);
-  return v === null || v === undefined || !Number.isFinite(n) || n <= 0 ? "" : String(n);
-}
 
 function toNumbers(listing: Listing): ListingNumbers {
   return {
@@ -91,10 +81,6 @@ function EditListingContent() {
   const [loadedStock, setLoadedStock] = React.useState<number>(0);
   const [stockConflict, setStockConflict] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [proPrice, setProPrice] = React.useState("");
-  const [proError, setProError] = React.useState<string | null>(null);
-  const proId = React.useId();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const stockRef = React.useRef<HTMLInputElement>(null);
   const statusId = React.useId();
@@ -108,8 +94,6 @@ function EditListingContent() {
       setNumbers(toNumbers(data));
       setLoadedStock(data.stock);
       setStatus(data.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
-      setProPrice(proText((data as { proPrice?: unknown }).proPrice));
-      setProError(null);
       setErrors({});
     } catch (error) {
       setLoadError(error);
@@ -154,17 +138,8 @@ function EditListingContent() {
       return;
     }
 
-    const proValue = proPrice.trim() ? Number(proPrice.trim().replace(",", ".")) : null;
-    if (proValue !== null && (!Number.isFinite(proValue) || proValue <= 0 || proValue >= parsed.value.supplierPrice)) {
-      setProError(L("سعر الفنيين يجب أن يكون أكبر من صفر وأقل من السعر العادي.", "The pro price must be above zero and below the regular price."));
-      toast.error(t.listings.fixErrors);
-      return;
-    }
-    setProError(null);
-
     const payload: {
       supplierPrice?: number;
-      proPrice?: number | null;
       stock?: number;
       leadTimeDays?: number;
       status?: string;
@@ -179,10 +154,6 @@ function EditListingContent() {
     }
     if (parsed.value.leadTimeDays !== listing.leadTimeDays) {
       payload.leadTimeDays = parsed.value.leadTimeDays;
-    }
-    const currentPro = proText((listing as { proPrice?: unknown }).proPrice);
-    if ((proValue === null ? "" : String(proValue)) !== currentPro) {
-      payload.proPrice = proValue;
     }
     // Status is only sent when the supplier changed it, and never while under review.
     if (!underReview && status !== listing.status) {
@@ -291,28 +262,6 @@ function EditListingContent() {
                   onChange={handleNumberChange}
                   stockRef={stockRef}
                 />
-
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor={proId}>{L("سعر الفنيين (اختياري)", "Pro price (optional)")}</Label>
-                  <Input
-                    id={proId}
-                    dir="ltr"
-                    inputMode="decimal"
-                    className="w-full sm:w-72"
-                    value={proPrice}
-                    disabled={saving}
-                    aria-invalid={!!proError}
-                    aria-describedby={`${proId}-hint`}
-                    onChange={(e) => setProPrice(e.target.value.replace(/[^0-9.,]/g, ""))}
-                  />
-                  <p id={`${proId}-hint`} className="text-xs text-muted-foreground">
-                    {L(
-                      "سعر أقل يراه الفنيون والشركات الموثّقون بشارة «سعر الفنيين». اتركه فارغًا إن لم ترغب.",
-                      "A lower price verified technicians and companies see with a «Pro price» badge. Leave empty for none.",
-                    )}
-                  </p>
-                  {proError ? <p className="text-xs text-destructive">{proError}</p> : null}
-                </div>
 
                 {!underReview ? (
                   <div className="flex flex-col gap-2">

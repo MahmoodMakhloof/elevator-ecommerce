@@ -110,11 +110,12 @@ export interface Item {
   // Client-visible pricing (from pricing engine)
   finalPrice: number;
   /**
-   * Verified pro pricing («سعر الفنيين»): set for a signed-in verified
-   * technician/company when their price is lower; finalPrice is then the pro
-   * price and regularPrice what everyone else pays.
+   * Verified pro discount (backend pricing-engine/pro-discount.ts): set for a
+   * signed-in verified technician/company when Montra waives part of its
+   * commission; finalPrice is then their price and regularPrice what everyone
+   * else pays. Suppliers are not involved.
    */
-  proPrice?: boolean;
+  proDiscountType?: "TECHNICIAN" | "COMPANY";
   regularPrice?: number;
   stockAvailability: {
     totalStock: number;

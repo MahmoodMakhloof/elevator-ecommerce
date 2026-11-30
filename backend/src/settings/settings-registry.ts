@@ -18,7 +18,9 @@ export type SettingType =
   | "url"
   | "phone"
   | "image"
-  | "number";
+  | "number"
+  /** "1" / "0" — rendered as an on/off switch. */
+  | "boolean";
 
 export interface SettingDefinition {
   key: string;
@@ -33,9 +35,12 @@ export interface SettingDefinition {
   /** Exposed anonymously through GET /public/site-config. */
   isPublic?: boolean;
   defaultValue?: string;
+  /** Inclusive bounds for type "number" (checked on save). */
+  min?: number;
+  max?: number;
 }
 
-export type SettingTabId = "contact" | "company" | "services";
+export type SettingTabId = "contact" | "company" | "services" | "pro";
 
 export interface SettingTabDefinition {
   id: SettingTabId;
@@ -61,6 +66,12 @@ export const SETTING_TABS: SettingTabDefinition[] = [
     label: "الخدمات والمعاينات",
     description:
       "أسعار المعاينة لكل نوع خدمة (بتظهر للعملاء وقت الحجز)، ونسبة المقدم المطلوبة لبدء التنفيذ، ورقم الطوارئ.",
+  },
+  {
+    id: "pro",
+    label: "أسعار الفنيين والشركات",
+    description:
+      "خصم للفنيين والشركات الموثّقين على منتجات المتجر، تتحمّله مونترا بالتنازل عن جزء من عمولتها. لا يتغيّر ما يُدفع للمورّدين، ولا يُطبَّق على السوق المفتوح.",
   },
 ];
 
@@ -372,6 +383,57 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     placeholder: "+20 100 000 0000",
     isPublic: true,
   },
+
+  // ------------------------------------------- verified pro discount (store)
+  // Read by PricingEngineService (pricing-engine/pro-discount.ts). Private.
+  {
+    key: "pro.discountEnabled",
+    store: "system",
+    type: "boolean",
+    tab: "pro",
+    label: "تفعيل خصم الفنيين والشركات",
+    description:
+      "عند التفعيل يرى الفني أو الشركة الموثّقة سعرًا أقل على منتجات المتجر بعد تسجيل الدخول، ويُحتسب الخصم نفسه عند إتمام الطلب.",
+    defaultValue: "0",
+  },
+  {
+    key: "pro.technicianCommissionWaiverPct",
+    store: "system",
+    type: "number",
+    tab: "pro",
+    label: "نسبة التنازل عن العمولة للفنيين (%)",
+    description:
+      "النسبة من عمولة مونترا على المنتج التي تُخصم من سعر الفني الموثّق. 0 = بلا خصم، 100 = التنازل عن العمولة كاملة (مع بقاء الحد الأدنى للهامش).",
+    placeholder: "0",
+    defaultValue: "0",
+    min: 0,
+    max: 100,
+  },
+  {
+    key: "pro.companyCommissionWaiverPct",
+    store: "system",
+    type: "number",
+    tab: "pro",
+    label: "نسبة التنازل عن العمولة للشركات (%)",
+    description: "مثل نسبة الفنيين، لكنها تخص الشركات الموثّقة.",
+    placeholder: "0",
+    defaultValue: "0",
+    min: 0,
+    max: 100,
+  },
+  {
+    key: "pro.minMarginPct",
+    store: "system",
+    type: "number",
+    tab: "pro",
+    label: "الحد الأدنى لهامش مونترا بعد الخصم (% من سعر المورّد)",
+    description:
+      "لا ينزل سعر الفني أو الشركة عن سعر المورّد مضافًا إليه هذه النسبة، ولا عن الحد الأدنى العام للهامش في إعدادات التسعير أيهما أعلى.",
+    placeholder: "0",
+    defaultValue: "0",
+    min: 0,
+    max: 100,
+  },
 ];
 
 const REGISTRY_BY_KEY = new Map(SETTINGS_REGISTRY.map((d) => [d.key, d]));
@@ -426,10 +488,21 @@ export function validateSettingValue(
       return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(trimmed)
         ? null
         : `${definition.label}: الرابط غير صحيح`;
-    case "number":
-      return Number.isFinite(Number(trimmed))
+    case "number": {
+      const n = Number(trimmed);
+      if (!Number.isFinite(n)) return `${definition.label}: لازم يكون رقم`;
+      if (definition.min !== undefined && n < definition.min) {
+        return `${definition.label}: يجب ألا تقل القيمة عن ${definition.min}`;
+      }
+      if (definition.max !== undefined && n > definition.max) {
+        return `${definition.label}: يجب ألا تزيد القيمة عن ${definition.max}`;
+      }
+      return null;
+    }
+    case "boolean":
+      return trimmed === "0" || trimmed === "1"
         ? null
-        : `${definition.label}: لازم يكون رقم`;
+        : `${definition.label}: القيمة يجب أن تكون 0 أو 1`;
     default:
       return null;
   }

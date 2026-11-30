@@ -61,6 +61,11 @@ export function ItemDetailClient({
 }) {
   const { t, locale } = useI18n();
   const [item, setItem] = useState<Item>(initialItem);
+  // Pro badge only when the backend returned a lower price for this account.
+  const proDiscount =
+    !!item.proDiscountType &&
+    typeof item.regularPrice === "number" &&
+    item.regularPrice > (item.finalPrice || 0);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [relatedItems, setRelatedItems] = useState<Item[]>([]);
@@ -72,7 +77,7 @@ export function ItemDetailClient({
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const store = useStoreAvailability();
   // Verified technicians/companies (proType is set only once verified) may
-  // have a lower price: the page is rendered anonymously, so re-read it.
+  // get Montra's pro discount: the page is rendered anonymously, so re-read it.
   const proUser = useAuthStore((s) => !!(s.user as { proType?: string | null } | null)?.proType);
   useEffect(() => {
     if (!proUser) return;
@@ -80,7 +85,7 @@ export function ItemDetailClient({
     apiClient
       .getItem(initialItem.id)
       .then((fresh: Item) => {
-        if (!off && fresh?.id === initialItem.id) setItem((cur) => ({ ...cur, finalPrice: fresh.finalPrice, proPrice: fresh.proPrice, regularPrice: fresh.regularPrice }));
+        if (!off && fresh?.id === initialItem.id) setItem((cur) => ({ ...cur, finalPrice: fresh.finalPrice, proDiscountType: fresh.proDiscountType, regularPrice: fresh.regularPrice }));
       })
       .catch(() => undefined);
     return () => {
@@ -406,11 +411,14 @@ export function ItemDetailClient({
             </div>
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-              {item.proPrice && item.regularPrice ? (
+              {proDiscount ? (
                 <p className="mb-1 flex flex-wrap items-center gap-2 text-sm">
                   <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
-                    {isAr ? "سعر الفنيين" : "Pro price"}
+                    {item.proDiscountType === "COMPANY"
+                      ? isAr ? "سعر الشركات" : "Company price"
+                      : isAr ? "سعر الفنيين" : "Technician price"}
                   </span>
+                  <span className="sr-only">{isAr ? "السعر العادي" : "Regular price"}</span>
                   <span className="text-muted-foreground line-through tabular-nums">{formatCurrency(item.regularPrice)}</span>
                 </p>
               ) : null}
@@ -419,9 +427,13 @@ export function ItemDetailClient({
               </p>
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tag className="h-3.5 w-3.5 shrink-0" />
-                {isAr
-                  ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
-                  : "VAT included · one fair price for everyone"}
+                {proDiscount
+                  ? isAr
+                    ? "شامل ضريبة القيمة المضافة · سعر خاص بحسابك الموثّق"
+                    : "VAT included · a special price for your verified account"
+                  : isAr
+                    ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
+                    : "VAT included · one fair price for everyone"}
               </p>
 
               {!store.available ? (

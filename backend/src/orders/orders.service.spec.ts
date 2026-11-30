@@ -519,6 +519,96 @@ describe("OrdersService.create — fake-order protection", () => {
     expect(mockPrisma.order.create).not.toHaveBeenCalled();
   });
 
+  // ── Verified pro discount (pricing-engine/pro-discount.ts) ─────────────
+  // Montra waives part of its commission; the supplier is paid its normal
+  // price and Montra's margin on the line is what was actually charged.
+  const proPricing = {
+    finalPrice: 1025,
+    regularPrice: 1050,
+    internalSupplierPrice: 1000,
+    adminMargin: 25,
+    proType: "TECHNICIAN",
+    proDiscountPct: 50,
+    proDiscount: 25,
+    proCommissionBefore: 50,
+    proSupplierCeiling: 1014.85,
+    stockAvailability: { totalStock: 100 },
+  };
+  const listingAt = (supplierPrice: number) => ({
+    id: "listing-1",
+    itemId: "item-1",
+    supplierId: "trader-1",
+    supplierPrice,
+    shippingCost: 0,
+    stock: 100,
+    supplierScore: 50,
+    status: "ACTIVE",
+    supplier: { isActive: true, isVerified: true },
+  });
+
+  it("prices a verified technician with the commission discount and records the audit", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "Customer",
+      trustStatus: "NORMAL",
+      proVerifiedAt: new Date(),
+      proType: "TECHNICIAN",
+    });
+    mockPricingEngine.getItemPrice.mockResolvedValue(proPricing);
+    mockPrisma.supplierListing.findMany.mockResolvedValue([listingAt(1000)]);
+
+    await service.create("user-1", itemDto);
+
+    expect(mockPricingEngine.getItemPrice).toHaveBeenCalledWith("item-1", "user-1", { proType: "TECHNICIAN" });
+    const data = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(data.proPricing).toBe(true);
+    expect(data.proType).toBe("TECHNICIAN");
+    expect(data.proDiscount).toBe(25);
+    expect(data.total).toBe(1025);
+    const line = data.orderItems.create[0];
+    expect(line.price).toBe(1025);
+    // Supplier paid its normal price; Montra's margin is what was charged.
+    expect(line.internalSupplierPrice).toBe(1000);
+    expect(line.adminMargin).toBe(25);
+    expect(line.regularPrice).toBe(1050);
+    expect(line.proDiscountPct).toBe(50);
+    expect(line.commissionBefore).toBe(50);
+  });
+
+  it("never plans a supplier above the pro ceiling (Montra keeps its minimum margin)", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "Customer",
+      trustStatus: "NORMAL",
+      proVerifiedAt: new Date(),
+      proType: "TECHNICIAN",
+    });
+    mockPricingEngine.getItemPrice.mockResolvedValue(proPricing);
+    // 1020 is below the pro price (1025) but above the ceiling (1014.85).
+    mockPrisma.supplierListing.findMany.mockResolvedValue([listingAt(1020)]);
+
+    await expect(service.create("user-1", itemDto)).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockPrisma.order.create).not.toHaveBeenCalled();
+  });
+
+  it("an unverified applicant is priced as a regular customer", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "Customer",
+      trustStatus: "NORMAL",
+      proVerifiedAt: null,
+      proType: "COMPANY",
+    });
+    setItemPrice(1000);
+
+    await service.create("user-1", itemDto);
+
+    expect(mockPricingEngine.getItemPrice).toHaveBeenCalledWith("item-1", "user-1", { proType: null });
+    const data = mockPrisma.order.create.mock.calls[0][0].data;
+    expect(data.proPricing).toBeUndefined();
+    expect(data.orderItems.create[0].regularPrice).toBeUndefined();
+  });
+
   it("refuses cash on delivery before any pricing work", async () => {
     await expect(
       service.create("user-1", { ...itemDto, paymentMethod: "CASH_ON_DELIVERY" }),

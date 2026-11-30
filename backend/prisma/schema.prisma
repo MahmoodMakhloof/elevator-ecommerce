@@ -951,8 +951,11 @@ model Order {
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
   loyaltyDiscount Decimal @default(0) @db.Decimal(19, 4) // EGP discount applied to this order
-  /// Priced for a verified technician/company: suppliers are paid their listing proPrice.
+  /// Verified pro discount (pricing-engine/pro-discount.ts): Montra waived part of its
+  /// commission for a verified technician/company. Suppliers are paid their normal price.
   proPricing      Boolean @default(false)
+  proType         CustomerProType? // pro type the discount was given for (snapshot)
+  proDiscount     Decimal @default(0) @db.Decimal(19, 4) // Σ (regular − pro price) × qty
 
   notes                   String?
   shippingAddress         Json? // Store as JSON
@@ -1083,6 +1086,12 @@ model OrderItem {
   internalSupplierPrice Decimal? @db.Decimal(19, 4) // Internal supplier price
   adminMargin           Decimal? @db.Decimal(19, 4) // admin_margin = price - internalSupplierPrice
   reservedSupplierId    String? // Supplier whose listing reserved stock at checkout
+  // Verified pro discount audit (null = regular price): unit price a non-pro pays,
+  // % of Montra's commission waived, and Montra's per-unit margin before the
+  // discount (regularPrice − internalSupplierPrice). adminMargin is the margin after.
+  regularPrice          Decimal? @db.Decimal(19, 4)
+  proDiscountPct        Decimal? @db.Decimal(5, 2)
+  commissionBefore      Decimal? @db.Decimal(19, 4)
   createdAt             DateTime @default(now())
 
   // Relations
@@ -1478,9 +1487,6 @@ model SupplierListing {
   itemId           String
   supplierId       String // traderId (FK to TraderProfile)
   supplierPrice    Decimal       @db.Decimal(19, 4) // Price supplier sells to platform
-  /// Optional lower price for verified technicians/companies (User.proVerifiedAt).
-  /// Same basis as supplierPrice (before Montra's commission); null = no pro price.
-  proPrice         Decimal?      @db.Decimal(19, 4)
   stock            Int           @default(0)
   reservedStock    Int           @default(0) // Stock reserved for pending assignments
   shippingCost     Decimal       @default(0) @db.Decimal(19, 4) // Per-item shipping cost
