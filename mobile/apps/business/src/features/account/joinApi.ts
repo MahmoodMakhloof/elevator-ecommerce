@@ -5,8 +5,8 @@
  * creates the trader / factory account, after which the applicant signs in
  * with the same phone.
  *
- * The application has no public status endpoint, so the reference and the
- * submission time are kept on the device to show «تحت المراجعة».
+ * The reference and the submission time are kept on the device to show
+ * «تحت المراجعة» (GET /partner-applications/status?ref&phone also exists).
  */
 
 import { getJson, http, setJson } from '@montra/core';
@@ -19,6 +19,8 @@ export interface JoinApplicationInput {
   contactName: string;
   /** E.164 (already proven by OTP in the form). */
   phone: string;
+  /** From POST /auth/otp/proof: marks the application phone-verified (an expired proof is refused). */
+  phoneProof?: string;
   countryCode: string;
   /** Region / governorate (required by the API). */
   governorate: string;

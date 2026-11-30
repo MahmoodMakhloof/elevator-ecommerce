@@ -3,7 +3,7 @@
  * - A request: `${webUrl}/market/r/<id>` — the storefront shows a teaser only
  *   (reference, category, country, offer count; backend
  *   growth/public-request.view.ts). The owner and traders open the details;
- *   in this app the link opens /request/<id> (+native-intent).
+ *   the app does not claim this link (non-owners need the web teaser).
  * - «ادعُ تاجرًا»: the web partner application `${webUrl}/join?ref=<userId>`
  *   (the join page / partner-applications endpoint records the referrer).
  */

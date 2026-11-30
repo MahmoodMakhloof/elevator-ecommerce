@@ -5,6 +5,7 @@ import { PushService } from './push.service';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
 import { placeLabel } from './open-market.service';
 import { t } from '../i18n/i18n';
+import { maskText } from './contact-mask';
 import { isTraderMuted, mutedTrader, notMutedTrader } from './open-market-admin.filters';
 import { InviteCandidatesQueryDto } from './open-market-admin.dto';
 
@@ -275,7 +276,11 @@ export class OpenMarketAdminService {
   private texts(request: DispatchRequest, locale: string) {
     return {
       title: t(locale, 'market.newRequest.title'),
-      body: t(locale, 'market.newRequest.body', { title: request.title, place: placeLabel(request, locale) }),
+      // Traders never see the customer's typed contact details before they reveal (contact-mask.ts).
+      body: t(locale, 'market.newRequest.body', {
+        title: maskText(request.title, t(locale, 'market.contactHidden')) ?? '',
+        place: placeLabel(request, locale),
+      }),
     };
   }
 

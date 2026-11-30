@@ -97,34 +97,33 @@ export default function ProjectStudioScreen() {
   const sessionLoadAtRef = useRef(0);
   const savedToastRef = useRef<{ designId: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const busyFileRef = useRef(false);
-  /** One-time studio exchange token for the current mount (null: guest or not available). */
-  const [exchange, setExchange] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState(!!token);
+  /**
+   * One-time studio exchange token, tagged with the mount it was fetched for
+   * (`${token}|${nonce}`): a token from an earlier mount was already used, so
+   * the WebView waits until the current mount's token (or its failure) is in.
+   */
+  const [exchangeFor, setExchangeFor] = useState<{ key: string; token: string | null } | null>(null);
+  const mountKey = token ? `${token}|${nonce}` : null;
+  const preparing = !!mountKey && exchangeFor?.key !== mountKey;
+  const exchange = !mountKey || preparing ? null : exchangeFor?.token ?? null;
 
   // Every (re)mount needs a fresh exchange token: each is accepted once.
   useEffect(() => {
-    if (!token) {
-      setExchange(null);
-      setPreparing(false);
-      return;
-    }
+    if (!mountKey) return;
     let off = false;
-    setPreparing(true);
     projectsApi
       .studioToken()
-      .then((r) => {
-        if (!off) setExchange(typeof r?.token === 'string' ? r.token : null);
-      })
-      .catch(() => {
-        if (!off) setExchange(null);
-      })
-      .finally(() => {
-        if (!off) setPreparing(false);
+      .then(
+        (r) => (typeof r?.token === 'string' ? r.token : null),
+        () => null,
+      )
+      .then((value) => {
+        if (!off) setExchangeFor({ key: mountKey, token: value });
       });
     return () => {
       off = true;
     };
-  }, [token, nonce]);
+  }, [mountKey]);
 
   // A new token remounts the WebView (see its key): that is a reload-with-session.
   useEffect(() => {

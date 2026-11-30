@@ -1262,6 +1262,8 @@ class ApiClient {
     code: string,
     data: {
       isEnabled?: boolean;
+      /** The parts store (cart/checkout) ships to this country (backend geo/store-countries.ts). */
+      storeEnabled?: boolean;
       vatRate?: number;
       weekendDays?: number[];
       currencyDecimals?: number;

@@ -21,6 +21,8 @@ interface Country {
   timezone: string;
   vatRate: number;
   isEnabled: boolean;
+  /** The parts store ships here (Egypt only for now); the open market does not depend on it. */
+  storeEnabled?: boolean;
 }
 
 /** The Arab countries Montra can run in. Enabling one opens the open market there. */
@@ -51,6 +53,29 @@ export default function CountriesPage() {
     }
   };
 
+  const toggleStore = async (c: Country) => {
+    const on = !!c.storeEnabled;
+    const r = await confirm({
+      title: on ? `إيقاف المتجر في ${c.nameAr}؟` : `تفعيل المتجر في ${c.nameAr}؟`,
+      description: on
+        ? "لن يستطيع العملاء في هذه الدولة إتمام شراء من المتجر، وسيُوجَّهون إلى السوق المفتوح."
+        : `سيستطيع العملاء في ${c.nameAr} الشراء من المتجر والدفع عند الاستلام. تأكد من جاهزية الشحن والأسعار فيها.`,
+      confirmLabel: on ? "إيقاف" : "تفعيل",
+      tone: on ? "destructive" : "default",
+    });
+    if (!r.confirmed) return;
+    setSaving(c.code);
+    try {
+      await apiClient.updateCountry(c.code, { storeEnabled: !on });
+      setData((list) => list?.map((x) => (x.code === c.code ? { ...x, storeEnabled: !on } : x)));
+      toast.success(on ? "تم إيقاف المتجر" : "تم تفعيل المتجر");
+    } catch (err) {
+      toast.error(apiErrorText(err));
+    } finally {
+      setSaving(null);
+    }
+  };
+
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <LoadingState variant="table" />;
 
@@ -68,6 +93,7 @@ export default function CountriesPage() {
               <TableHead className="p-3 text-start">الضريبة</TableHead>
               <TableHead className="p-3 text-start">التوقيت</TableHead>
               <TableHead className="p-3 text-start">الحالة</TableHead>
+              <TableHead className="p-3 text-start">المتجر</TableHead>
               <TableHead className="p-3" />
             </TableRow>
           </TableHeader>
@@ -93,6 +119,18 @@ export default function CountriesPage() {
                     }`}
                   >
                     {c.isEnabled ? "مفعّلة" : "غير مفعّلة"}
+                  </button>
+                </TableCell>
+                <TableCell className="p-3">
+                  <button
+                    type="button"
+                    disabled={saving === c.code}
+                    onClick={() => void toggleStore(c)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      c.storeEnabled ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {c.storeEnabled ? "يشحن" : "غير متاح"}
                   </button>
                 </TableCell>
                 <TableCell className="p-3 text-end">

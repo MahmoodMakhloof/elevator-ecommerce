@@ -29,8 +29,10 @@ export function useStoreAvailability(): StoreAvailability {
   useEffect(() => {
     let off = false;
     (async () => {
-      let code = await getLastCountry().catch(() => null);
-      if (!code) code = accountCountry;
+      // Same order as the web storefront: account country, then the last
+      // open-market delivery country, then the detected one.
+      let code: string | null = accountCountry;
+      if (!code) code = await getLastCountry().catch(() => null);
       if (!code) code = (await detectCountry().catch(() => null))?.detected ?? null;
       const list = await getCountries(true).catch(() => []);
       if (!off) setState({ available: storeApi.storeAvailableIn(code, list), countryCode: code, ready: true });

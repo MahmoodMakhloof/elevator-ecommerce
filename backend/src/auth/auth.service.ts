@@ -549,6 +549,9 @@ export class AuthService {
       return;
     }
     if (!payload?.sub) return;
+    // Scoped tokens (Cabin Studio WebView, cabin/studio-session.ts) never
+    // revoke the user's real sessions; the cookie is still cleared.
+    if (payload.scope) return;
     await this.prisma.user.updateMany({
       where: { id: payload.sub, tokenVersion: payload.tokenVersion ?? 0 },
       data: { tokenVersion: { increment: 1 } },

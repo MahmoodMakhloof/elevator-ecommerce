@@ -411,7 +411,7 @@ export function RequestDetailClient() {
                   min={1}
                   max={10000}
                   value={editing.quantity}
-                  onChange={(e) => setEditing({ ...editing, quantity: Math.max(1, Number(e.target.value) || 1) })}
+                  onChange={(e) => setEditing({ ...editing, quantity: Math.min(10000, Math.max(1, Number(e.target.value) || 1)) })}
                 />
               </div>
               <p className="text-xs text-muted-foreground">

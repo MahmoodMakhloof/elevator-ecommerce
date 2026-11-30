@@ -124,6 +124,14 @@ function maskOffer<T extends { note: string | null; origin: string | null; optio
   return { ...o, note: note?.text ?? null, origin: origin?.text ?? null, options, contactMasked: masked };
 }
 
+/** Masks contact details in every string value of a free-form JSON (request specs). */
+function maskJsonStrings(value: unknown, placeholder: string, depth = 0): any {
+  if (typeof value === 'string') return maskText(value, placeholder);
+  if (depth > 4 || value == null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((v) => maskJsonStrings(v, placeholder, depth + 1));
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, maskJsonStrings(v, placeholder, depth + 1)]));
+}
+
 /**
  * The open market: customers post part requests, interested traders answer
  * with offers, the customer compares and contacts the one they like. Montra
@@ -400,7 +408,8 @@ export class OpenMarketService {
     if (!request) throw new NotFoundException('Request not found');
     const limits = marketLimits();
     const placeholder = t(locale, 'market.contactHidden');
-    const { _count, offers, ...rest } = request;
+    // hiddenById is an admin's user id: never sent to the customer.
+    const { _count, offers, hiddenById: _hiddenBy, ...rest } = request;
     const ended = (request.closedAt ?? request.expiresAt).getTime();
     return {
       ...rest,
@@ -817,12 +826,14 @@ export class OpenMarketService {
     ]);
     if (!request) throw new NotFoundException('Request not found');
     const placeholder = t(locale, 'market.contactHidden');
-    const { offers, user, title, description, ...rest } = request;
+    const { offers, user, title, description, brand, specs, ...rest } = request;
     const mine = offers[0];
     return {
       ...rest,
       title: maskText(title, placeholder) ?? '',
       description: maskText(description, placeholder),
+      brand: maskText(brand, placeholder),
+      specs: maskJsonStrings(specs, placeholder),
       requester: requesterView(user as Badge),
       myOffer: mine ? { ...mine, previousMinPrice: mine.priceUpdatedAt ? previousMinPrice(mine.priceHistory) : null } : null,
     };

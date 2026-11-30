@@ -25,7 +25,10 @@ const WEB_HOST = (() => {
   return (m?.[1] ?? 'montralift.com').toLowerCase().replace(/^www\./, '');
 })();
 const LINK_HOSTS = [WEB_HOST, `www.${WEB_HOST}`];
-const LINK_PATH_PREFIXES = ['/items/', '/market/requests', '/market/rate/', '/market/r/', '/cart/share/'];
+// Not /market/r/<id>: that share link is opened mostly by people who are not the
+// request's owner (traders, other customers); the web teaser serves them, while
+// the app's /request/<id> is owner-only and would show an error.
+const LINK_PATH_PREFIXES = ['/items/', '/market/requests', '/market/rate/', '/cart/share/'];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 
 /**

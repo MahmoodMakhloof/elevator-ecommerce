@@ -8,7 +8,7 @@
  *   https://montralift.com/market/requests/<id>  → /request/<id>
  *   https://montralift.com/market/requests       → /requests
  *   https://montralift.com/market/rate/<offerId> → /request/offer/<offerId>  (WhatsApp template montra_rate_trader)
- *   https://montralift.com/market/r/<id>         → /request/<id>       (public share link of a request; owner view)
+ *   https://montralift.com/market/r/<id>         → /request/<id>       (only if one arrives: not claimed as an app link, the web teaser serves non-owners)
  *   https://montralift.com/cart/share/<token>    → /shop/cart-share/<token>  (ready cart link)
  *
  * Anything else passes through unchanged (montra:// links already use app routes).

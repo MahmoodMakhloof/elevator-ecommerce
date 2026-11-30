@@ -65,6 +65,8 @@ export default function JoinScreen() {
   const [resendIn, setResendIn] = useState(0);
   const [smsAvailable, setSmsAvailable] = useState(false);
   const [verifiedPhone, setVerifiedPhone] = useState<string | null>(null);
+  /** 30-minute proof from POST /auth/otp/proof, sent with the application (phoneVerifiedAt). */
+  const [phoneProof, setPhoneProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +117,7 @@ export default function JoinScreen() {
     try {
       const r = await authApi.proveOtp({ phone: cleanPhone, countryCode, code });
       setVerifiedPhone(r.phone);
+      setPhoneProof(r.phoneProof);
       setCode('');
     } catch (err) {
       setError(apiErrorMessage(err, t('common.auth.verifyFailed')));
@@ -136,6 +139,7 @@ export default function JoinScreen() {
         companyName: companyName.trim(),
         contactName: contactName.trim(),
         phone: verifiedPhone,
+        phoneProof: phoneProof ?? undefined,
         countryCode,
         governorate: governorate.trim(),
         city: city.trim() || undefined,

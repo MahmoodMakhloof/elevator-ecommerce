@@ -73,7 +73,6 @@ Storefront links shared on WhatsApp open in the app when it is installed:
 | `https://montralift.com/market/requests/<id>` | `/request/<id>` |
 | `https://montralift.com/market/requests` | `/requests` |
 | `https://montralift.com/market/rate/<offerId>` | `/request/offer/<offerId>` (WhatsApp template `montra_rate_trader`) |
-| `https://montralift.com/market/r/<id>` | `/request/<id>` (public share link of a request; the web shows a teaser) |
 | `https://montralift.com/cart/share/<token>` | `/shop/cart-share/<token>` (ready cart link) |
 
 `apps/customer/app.config.ts` declares `ios.associatedDomains` (`applinks:montralift.com`, `applinks:www.montralift.com`)
@@ -95,7 +94,6 @@ HTTPS from both hosts with `Content-Type: application/json` and **no redirect**:
           { "/": "/market/requests" },
           { "/": "/market/requests/*" },
           { "/": "/market/rate/*" },
-          { "/": "/market/r/*" },
           { "/": "/cart/share/*" }
         ]
       }

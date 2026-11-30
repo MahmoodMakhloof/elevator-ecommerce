@@ -20,8 +20,8 @@
  *   /dashboard/support              → /account/support
  *   /dashboard                      → /
  *
- * Anything else passes through unchanged (montra-business:// links already
- * use app routes). A route of the other mode (e.g. a factory opening a trader
+ * Other portal URLs open the home screen; montra-business:// links pass
+ * through unchanged (they already use app routes). A route of the other mode (e.g. a factory opening a trader
  * link) is handled by the group layouts' guards.
  * Parsed with a regex: React Native's URL polyfill does not implement pathname/hostname everywhere.
  */
@@ -70,7 +70,9 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
   try {
     const m = WEB_URL.exec(path);
     if (!m) return path;
-    return appPathForTraderPath(m[1] ?? '/') ?? path;
+    // The app claims every /dashboard… and /market/… link (app.config.ts), so an
+    // unmapped portal page (settings, analytics…) opens the home screen instead of +not-found.
+    return appPathForTraderPath(m[1] ?? '/') ?? '/';
   } catch {
     return path;
   }

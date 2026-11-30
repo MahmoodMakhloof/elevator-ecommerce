@@ -110,7 +110,7 @@ project/cabin-orders/{index,[id]}  project/services/{index,new,[id]}  project/ma
 project/calculator  project/gallery/{index,[id]}           price calculator; projects gallery (completed projects)
 shop/favorites  shop/cart-share/[token]                    saved items; import a ready cart link
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
-                     /market/rate/<offerId> → /request/offer/<offerId>, /market/r/<id> → /request/<id>, /cart/share/<token> → /shop/cart-share/<token>
+                     /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>
 ```
 
 Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/market`,

@@ -21,7 +21,7 @@ export function ShareCartButton({ lines }: { lines: Array<{ itemId: string; quan
     if (!requireAuth('/shop/cart')) return;
     setBusy(true);
     try {
-      const res = await storeApi.shareCart(lines.slice(0, 20).map((l) => ({ itemId: l.itemId, quantity: l.quantity })));
+      const res = await storeApi.shareCart(lines.slice(0, 20).map((l) => ({ itemId: l.itemId, quantity: Math.min(999, Math.max(1, Math.floor(l.quantity))) })));
       await Share.share({ message: t('store.cartShare.message', { url: res.url }) });
     } catch {
       toast.error(t('store.cartShare.failed'));

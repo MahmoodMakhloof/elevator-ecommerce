@@ -24,6 +24,8 @@ export async function seedGeoCountries(prisma: PrismaClient): Promise<void> {
       vatRate: c.vatRate,
       weekendDays: c.weekendDays.join(','),
       isEnabled: c.enabled === true,
+      // Same as migration 20261201130000: the parts store ships to Egypt only.
+      storeEnabled: c.code === 'EG',
       sortOrder: i,
     })),
     skipDuplicates: true,

@@ -134,7 +134,7 @@ export default function RequestIdScreen() {
         title: editing.title.trim(),
         description: editing.description.trim(),
         brand: editing.brand.trim(),
-        quantity: Math.max(1, Number(normalizeDigits(editing.quantity)) || 1),
+        quantity: Math.min(10000, Math.max(1, Number(normalizeDigits(editing.quantity)) || 1)),
       });
       setData(() => updated);
       setEditing(null);
