@@ -268,6 +268,10 @@ export interface CabinOrder {
   depositStatus: CabinDepositStatus;
   depositPercent: number;
   depositAmount: number;
+  /** Part of the deposit paid from the wallet (rest by transfer). */
+  walletPaidAmount?: number | string;
+  customerConfirmedAt?: string | null;
+  disputeOpenedAt?: string | null;
   depositReceiptUrl?: string | null;
   depositReference?: string | null;
   depositSettledAt?: string | null;

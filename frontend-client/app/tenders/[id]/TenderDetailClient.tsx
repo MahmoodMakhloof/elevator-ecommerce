@@ -13,6 +13,7 @@ import { Stars } from "@/components/trust/Stars";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
 import type { OwnerBid, OwnerTender } from "@/lib/tenders/types";
+import { FollowUpBox, TeaserTrust } from "@/lib/tenders/trust";
 import { FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 
 /** The owner's tender: pay to publish, follow, close, compare the sealed bids after close, award, rate. */
@@ -245,10 +246,23 @@ export function TenderDetailClient() {
       )}
       {t.review && <p className="text-sm text-muted-foreground">{L("تقييمك: ", "Your rating: ")}{"★".repeat(t.review.rating)}</p>}
 
+      {t.status === "AWARDED" && t.followUp && (
+        <FollowUpBox
+          mine={t.followUp.mine}
+          other={t.followUp.company}
+          otherLabel={L("رأي الشركة", "The company says")}
+          submit={async (st) => setT(await tendersApi.progress(t.id, st))}
+        />
+      )}
+      {t.companyReview && (
+        <p className="text-sm text-muted-foreground">{L("تقييم الشركة لجديتك: ", "The company rated your reliability: ")}{"★".repeat(t.companyReview.rating)}</p>
+      )}
+
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">{L("تفاصيل المناقصة", "Tender details")}</h2>
         {t.description && <p className="whitespace-pre-line text-sm">{t.description}</p>}
         {t.siteVisitNote && <p className="text-sm"><strong>{L("معاينة الموقع: ", "Site visit: ")}</strong>{t.siteVisitNote}</p>}
+        <TeaserTrust scale={t.scale} currency={t.currency} />
         <FileList files={t.files} />
         {t.items.length > 0 && (
           <table className="w-full text-sm">

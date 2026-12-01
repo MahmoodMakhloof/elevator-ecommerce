@@ -14,6 +14,7 @@ import type {
   TenderFile,
   TenderItemInput,
   TenderPayment,
+  TenderProgress,
 } from "./types";
 
 const API_URL =
@@ -76,6 +77,8 @@ export const tendersApi = {
   cancel: async (id: string, reason?: string): Promise<OwnerTender> => (await http.post(`/tenders/${enc(id)}/cancel`, { reason })).data,
   award: async (id: string, bidId: string): Promise<OwnerTender> => (await http.post(`/tenders/${enc(id)}/award`, { bidId })).data,
   review: async (id: string, rating: number, comment?: string) => (await http.post(`/tenders/${enc(id)}/review`, { rating, comment })).data,
+  /** «المشروع ماشي؟» (owner, after the award). */
+  progress: async (id: string, status: TenderProgress): Promise<OwnerTender> => (await http.post(`/tenders/${enc(id)}/progress`, { status })).data,
   submitReceipt: async (paymentId: string, proofImageUrl: string): Promise<TenderPayment> =>
     (await http.post(`/tenders/payments/${enc(paymentId)}/receipt`, { proofImageUrl })).data,
   cancelPayment: async (paymentId: string) => (await http.post(`/tenders/payments/${enc(paymentId)}/cancel`)).data,
@@ -89,6 +92,9 @@ export const tendersApi = {
   join: async (id: string, method: PayMethod): Promise<PayResult & { detail: BidderTender }> => (await http.post(`/bidder/tenders/${enc(id)}/join`, { method })).data,
   bid: async (id: string, input: BidInput): Promise<BidderTender> => (await http.put(`/bidder/tenders/${enc(id)}/bid`, { ...input, ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}) })).data,
   withdraw: async (id: string): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/bid/withdraw`)).data,
+  /** Winner: «المشروع ماشي؟» and the rating of the customer (customer reliability). */
+  bidderProgress: async (id: string, status: TenderProgress): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/progress`, { status })).data,
+  rateCustomer: async (id: string, rating: number, comment?: string): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/rate-customer`, { rating, comment })).data,
 
   // files
   upload: async (file: File): Promise<TenderFile> => {

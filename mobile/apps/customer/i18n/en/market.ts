@@ -2,6 +2,32 @@
 import type { Messages } from '@montra/core';
 
 export const market = {
+  /** COMPLETE-MARKET: deal confirmation, alternatives, store link, badges. */
+  storeLink: { askTraders: 'Ask other traders for prices' },
+  deal: {
+    title: 'Did you buy?',
+    subtitle: 'From whom, and for about how much? Your answer helps others choose.',
+    BOUGHT: 'From a trader here',
+    NOT_YET: 'Not yet',
+    BOUGHT_ELSEWHERE: 'Bought elsewhere',
+    GAVE_UP: 'No longer needed',
+    fromWhom: 'Who did you buy from?',
+    amount: 'For about how much? (optional)',
+    send: 'Send',
+    thanks: 'Thanks, your answer is saved',
+    answered: 'Your answer: {answer}',
+    change: 'Change',
+  },
+  alt: {
+    title: 'Available now',
+    rescue: 'No offers yet. These parts may fit while we invite more traders.',
+    inStore: 'This part is in the store for {price}',
+    buyNow: 'Buy now',
+    usedTitle: 'Matching used listings',
+    usedHint: 'You accept used parts: matching sellers were told.',
+    wanted: 'Sellers\' replies',
+    negotiable: 'Negotiable',
+  },
   screens: {
     newRequest: 'Request a part',
     request: 'Request details',
@@ -20,6 +46,8 @@ export const market = {
     openSettings: 'Open settings',
   },
   new: {
+    acceptUsed: 'I accept used parts',
+    acceptUsedHint: 'We also tell used-market sellers with matching parts.',
     photosLabel: 'Photos of the part or its nameplate',
     photosHint: 'A clear photo saves you typing. Up to {max} photos.',
     camera: 'Camera',
@@ -146,6 +174,10 @@ export const market = {
     expiredNoOffers: 'Repost it to reach traders again. Choosing a category and adding a clear photo helps.',
   },
   offer: {
+    subscriber: 'Subscribed trader',
+    confirmedDeals: '{count} confirmed deals',
+    confirmedDeal: 'Confirmed deal',
+    nearMarket: 'Close to the market average',
     best: 'Best price',
     expired: 'Expired',
     withdrawn: 'Withdrawn',

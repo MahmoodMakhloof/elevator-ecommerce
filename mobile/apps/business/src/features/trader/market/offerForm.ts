@@ -1,12 +1,13 @@
 /**
  * Offer form state ↔ API (PUT /trader/market/requests/:id/offer). Pure so the
- * validation rules match the backend (open-market.dto) in one place:
- * 1–5 options with price > 0 in the request country's currency, warranty
- * 0–120 months, delivery 0–365 days, note ≤ 2000, validity ≤ 7 days.
+ * validation rules match the backend (open-market.dto) in one place: prices
+ * per request line (a single-part request is one line; the legacy several
+ * «options» per offer are no longer sent — the backend keeps accepting them
+ * from old app versions), price > 0 in the request country's currency,
+ * warranty 0–120 months, delivery 0–365 days, note ≤ 2000, validity ≤ 7 days.
  */
 
 import {
-  MAX_OFFER_OPTIONS,
   type MyOffer,
   type MarketFileRef,
   type OfferLineInput,
@@ -29,13 +30,6 @@ export const VALIDITY_OPTIONS = [
 export const MAX_WARRANTY_MONTHS = 120;
 export const MAX_DELIVERY_DAYS = 365;
 
-export interface OptionRow {
-  /** Stable key for list rendering while rows are added/removed. */
-  key: string;
-  label: string;
-  price: string;
-}
-
 /** One request line's price (multi-line requests). Empty price = not priced (partial offer). */
 export interface LinePriceRow {
   price: string;
@@ -45,9 +39,6 @@ export interface LinePriceRow {
 }
 
 export interface OfferFormState {
-  rows: OptionRow[];
-  /** Multi-line request: price line by line instead of options. */
-  lineMode: boolean;
   /** Keyed by line number. */
   linePrices: Record<string, LinePriceRow>;
   /** '' = the sum of the priced lines; a lower value is a bundle discount. */
@@ -62,12 +53,6 @@ export interface OfferFormState {
   validHours: number;
 }
 
-let rowSeq = 0;
-export function newRow(label = '', price = ''): OptionRow {
-  rowSeq += 1;
-  return { key: `row-${rowSeq}`, label, price };
-}
-
 /** Picks the validity chip closest to what the current offer has left (default 24 h). */
 function validityFrom(offer: MyOffer | null): number {
   if (!offer?.validUntil) return 24;
@@ -80,10 +65,23 @@ export const MAX_LEAD_DAYS = 365;
 
 const emptyLine = (): LinePriceRow => ({ price: '', alternative: false, note: '', lead: '' });
 
+/** The request's lines; an old API without `lines` reads as one line (title × quantity). */
+export function requestLinesOf(request: TraderMarketRequest): RequestLine[] {
+  if (request.lines?.length) return request.lines;
+  return [
+    { no: 1, kind: 'PART', name: request.title, quantity: request.quantity || 1, unit: null, brand: request.brand, partNumber: null, notes: null, images: [], categoryId: request.category?.id ?? null } as RequestLine,
+  ];
+}
+
 function lineState(request: TraderMarketRequest, o: MyOffer | null) {
-  const lineMode = (request.lines?.length ?? 1) > 1;
+  const lines = requestLinesOf(request);
   const linePrices: Record<string, LinePriceRow> = {};
-  for (const l of request.lines ?? []) linePrices[String(l.no)] = emptyLine();
+  for (const l of lines) linePrices[String(l.no)] = emptyLine();
+  // A legacy «options» offer on a one-line request: its cheapest price ÷ quantity becomes the unit price.
+  if (o && !o.lineItems?.length && lines.length === 1) {
+    const prices = (o.options?.length ? o.options.map((x) => Number(x.price)) : [Number(o.minPrice)]).filter((n) => n > 0);
+    if (prices.length) linePrices['1'] = { ...emptyLine(), price: String(Math.round((Math.min(...prices) / Math.max(1, lines[0].quantity)) * 10 ** request.country.currencyDecimals) / 10 ** request.country.currencyDecimals) };
+  }
   for (const i of o?.lineItems ?? []) {
     linePrices[String(i.line)] = {
       price: String(i.unitPrice),
@@ -94,7 +92,6 @@ function lineState(request: TraderMarketRequest, o: MyOffer | null) {
   }
   const discounted = o?.lineItems && o.discount && o.discount > 0;
   return {
-    lineMode,
     linePrices,
     total: discounted ? String(o!.total ?? Number(o!.minPrice)) : '',
     attachments: o?.attachment ? [o.attachment] : [],
@@ -116,9 +113,7 @@ export function linesSum(state: OfferFormState, lines: RequestLine[], decimals: 
 export function initialState(request: TraderMarketRequest): OfferFormState {
   const o = request.myOffer && request.myOffer.status === 'ACTIVE' ? request.myOffer : null;
   if (o) {
-    const options = o.options?.length ? o.options : [{ label: '', price: Number(o.minPrice) }];
     return {
-      rows: options.map((x) => newRow(x.label ?? '', String(x.price))),
       ...lineState(request, o),
       agent: o.isAgent === true ? 'yes' : o.isAgent === false ? 'no' : 'unset',
       origin: o.origin ?? '',
@@ -129,7 +124,6 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
     };
   }
   return {
-    rows: [newRow()],
     ...lineState(request, null),
     agent: request.specs?.agentOnly ? 'yes' : 'unset',
     origin: '',
@@ -142,7 +136,6 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
 
 export interface OfferErrors {
   prices?: string;
-  rowErrors?: Record<string, string>;
   /** Keyed by line number. */
   lineErrors?: Record<string, string>;
   total?: string;
@@ -202,21 +195,7 @@ export function buildOffer(
   requestLines: RequestLine[] = [],
 ): BuildResult {
   const errors: OfferErrors = {};
-  const rowErrors: Record<string, string> = {};
-  const options: NonNullable<SubmitOfferInput['options']> = [];
-  const priced = state.lineMode ? buildLines(state, requestLines, currency, decimals, t, errors) : null;
-
-  for (const row of state.lineMode ? [] : state.rows) {
-    const text = row.price.trim();
-    if (!text) continue; // an empty extra row is simply ignored
-    const price = parseDecimal(text);
-    if (!Number.isFinite(price) || price <= 0) rowErrors[row.key] = t('trader.offer.priceInvalid');
-    else if (decimalsOf(text.replace(',', '.')) > decimals) rowErrors[row.key] = t('trader.offer.tooManyDecimals', { currency, decimals });
-    else options.push({ label: row.label.trim() || undefined, price });
-  }
-  if (Object.keys(rowErrors).length) errors.rowErrors = rowErrors;
-  else if (!state.lineMode && !options.length) errors.prices = t('trader.offer.priceRequired');
-  if (options.length > MAX_OFFER_OPTIONS) errors.prices = t('trader.offer.maxOptions', { max: MAX_OFFER_OPTIONS });
+  const priced = buildLines(state, requestLines, currency, decimals, t, errors);
 
   const warranty = state.warranty.trim() ? parseWhole(state.warranty, MAX_WARRANTY_MONTHS) : undefined;
   if (warranty !== undefined && Number.isNaN(warranty)) errors.warranty = t('trader.offer.numberInvalid', { max: MAX_WARRANTY_MONTHS });
@@ -227,7 +206,8 @@ export function buildOffer(
   return {
     ok: true,
     input: {
-      ...(priced ? { lines: priced.lines, ...(priced.total !== undefined ? { total: priced.total } : {}) } : { options }),
+      lines: priced.lines,
+      ...(priced.total !== undefined ? { total: priced.total } : {}),
       // Always sent: [] removes the offer file, omitted would keep it (backend PUT rule).
       attachments: state.attachments.map((f) => f.url),
       isAgent: state.agent === 'unset' ? undefined : state.agent === 'yes',

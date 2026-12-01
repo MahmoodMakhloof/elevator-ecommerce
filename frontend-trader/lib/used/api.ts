@@ -7,6 +7,7 @@ import type {
   BrowseQuery,
   Contact,
   ContactRow,
+  UsedDealOutcome,
   Eligibility,
   Listing,
   ListingInput,
@@ -49,6 +50,8 @@ export const usedApi = {
   unfavorite: async (id: string) => (await usedHttp.delete<{ favorite: boolean }>(`/used/listings/${id}/favorite`)).data,
   contact: (id: string) => post<Contact>(`/used/listings/${id}/contact`),
   review: (revealId: string, rating: number, comment?: string) => post<{ ok: true; counted: boolean }>(`/used/reveals/${revealId}/review`, { rating, comment }),
+  /** «اشتريت الإعلان ده؟» — the buyer's answer after a reveal (amount optional, listing currency). */
+  answerDeal: (revealId: string, input: { outcome: UsedDealOutcome; amount?: number }) => post<{ outcome: UsedDealOutcome }>(`/used/reveals/${revealId}/deal`, input),
   report: (input: { targetType: "LISTING" | "SELLER" | "WANTED"; reason: ReportReason; note?: string; listingId?: string; sellerUserId?: string; wantedId?: string }) =>
     post<{ id: string }>("/used/reports", input),
   uploadImage: async (file: File) => {

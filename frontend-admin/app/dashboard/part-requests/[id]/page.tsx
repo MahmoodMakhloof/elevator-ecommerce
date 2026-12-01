@@ -3,7 +3,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 
 import { apiClient } from "@/lib/api/client";
@@ -11,6 +11,7 @@ import { useAsync } from "@/lib/use-async";
 import { usedAdminApi } from "@/lib/used-market";
 import { flag, money, PART_REQUEST_STATUS, place, PRO_TYPE } from "@/lib/market";
 import { DateText, ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
+import { DEAL_OUTCOME_AR } from "@/lib/market-complete";
 import { HiddenBanner, OfferModerationButton, RequestModerationBar } from "@/components/market/request-moderation";
 
 interface Detail {
@@ -39,6 +40,10 @@ interface Detail {
   lineCount: number;
   attachments: MarketFile[];
   user: { name: string; loginPhone: string | null; phone: string | null; proType: string | null; proCompanyName: string | null };
+  /** «هل اشتريت؟» answer (deal confirmation), and when the no-response rescue ran. */
+  deal?: { outcome: string; traderId: string | null; amount: number | null; currency: string | null; answeredAt: string } | null;
+  rescueAt?: string | null;
+  acceptUsed?: boolean;
   offers: Array<{
     id: string;
     options: Array<{ label: string; price: number }>;
@@ -130,6 +135,11 @@ function Files({ files }: { files: MarketFile[] }) {
 export default function PartRequestDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, loading, reload } = useAsync(() => apiClient.getPartRequest(id) as Promise<Detail>, [id]);
+  // ?invite=1 (no-response rescue alert): open the invite dialog right away.
+  const [openInvite, setOpenInvite] = useState(false);
+  useEffect(() => {
+    setOpenInvite(new URLSearchParams(window.location.search).get("invite") === "1");
+  }, []);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <LoadingState variant="detail" />;
@@ -142,8 +152,26 @@ export default function PartRequestDetailPage() {
         title={r.title}
         backHref="/dashboard/part-requests"
         description={`${r.reference} · ${flag(r.countryCode)} ${place(r)} · ${PART_REQUEST_STATUS[r.status] ?? r.status}`}
-        actions={<RequestModerationBar request={r} onChanged={reload} />}
+        actions={<RequestModerationBar key={openInvite ? "invite" : "bar"} request={r} onChanged={reload} openInvite={openInvite} />}
       />
+
+      {(r.rescueAt || r.acceptUsed || r.deal) && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          {r.rescueAt && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
+              بلا عروض: أُرسل تنبيه الإنقاذ <DateText value={r.rescueAt} withTime />
+            </span>
+          )}
+          {r.acceptUsed && <span className="rounded-full bg-muted px-2 py-0.5">يقبل قطعًا مستعملة</span>}
+          {r.deal && (
+            <span className={`rounded-full px-2 py-0.5 ${r.deal.outcome === "BOUGHT" ? "bg-emerald-100 text-emerald-900" : "bg-muted"}`}>
+              إجابة العميل: {DEAL_OUTCOME_AR[r.deal.outcome] ?? r.deal.outcome}
+              {r.deal.traderId ? ` — ${r.offers.find((o) => o.trader.id === r.deal!.traderId)?.trader.companyName ?? ""}` : ""}
+              {r.deal.amount != null ? ` · ${money(r.deal.amount, r.deal.currency ?? r.country.currency, dec)}` : ""}
+            </span>
+          )}
+        </div>
+      )}
 
       <HiddenBanner hiddenAt={r.hiddenAt} reason={r.hiddenReason} what="الطلب" />
 
@@ -255,12 +283,11 @@ export default function PartRequestDetailPage() {
                       </span>
                     </div>
                   ) : (
-                    o.options.map((opt, i) => (
-                      <div key={i}>
-                        {opt.label && <span className="text-muted-foreground">{opt.label}: </span>}
-                        <span className="font-semibold">{money(opt.price, o.currency, dec)}</span>
-                      </div>
-                    ))
+                    // Older offers (legacy per-offer «options», deprecated): one price, the total.
+                    <div>
+                      <span className="font-semibold">{money(o.total, o.currency, dec)}</span>
+                      {o.options?.length > 1 && <span className="block text-xs text-muted-foreground">عرض قديم بعدة أسعار؛ المعروض أقلها</span>}
+                    </div>
                   )}
                 </div>
                 {o.lineItems?.length ? (

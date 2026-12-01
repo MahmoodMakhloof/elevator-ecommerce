@@ -49,7 +49,8 @@ type Mode = 'camera' | 'gallery' | 'voice';
 export default function RequestNewScreen() {
   const theme = useTheme();
   const { t } = useI18n();
-  const params = useLocalSearchParams<{ mode?: string; photo?: string }>();
+  // `title`/`brand`: «اطلب عروض أسعار من تجار تانيين» from a store item (prefilled request).
+  const params = useLocalSearchParams<{ mode?: string; photo?: string; title?: string; brand?: string }>();
   const mode = (['camera', 'gallery', 'voice'] as const).find((m) => m === params.mode) as Mode | undefined;
   const signedIn = useSession((s) => s.status === 'signedIn');
   const requireAuth = useRequireAuth();
@@ -104,9 +105,12 @@ export default function RequestNewScreen() {
     if (!ready || modeHandled.current) return;
     modeHandled.current = true;
     if (typeof params.photo === 'string' && /^(file|content):/.test(params.photo)) addPicked([{ uri: params.photo }]);
+    if (typeof params.title === 'string' && params.title.trim()) {
+      update({ title: params.title.trim().slice(0, 200), ...(typeof params.brand === 'string' && params.brand.trim() ? { brand: params.brand.trim().slice(0, 100) } : {}) });
+    }
     if (mode === 'camera') void onCamera();
     else if (mode === 'gallery') void onGallery();
-  }, [ready, mode, params.photo, addPicked, onCamera, onGallery]);
+  }, [ready, mode, params.photo, params.title, params.brand, addPicked, onCamera, onGallery, update]);
 
   const doSubmit = useCallback(async () => {
     setSendWhenReady(false);

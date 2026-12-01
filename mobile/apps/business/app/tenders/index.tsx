@@ -22,6 +22,7 @@ import {
   useI18n,
 } from '@montra/core';
 import { ServiceBadges, ServicePicker, TenderStatusBadge } from '../../src/features/tenders/kit';
+import { TeaserTrust } from '../../src/features/provider/ContractKit';
 
 type Tab = 'open' | 'mine';
 
@@ -57,6 +58,7 @@ export default function BidderTendersScreen() {
           item.entryFee ? t('tenders.list.entryFee', { fee: formatMoney(item.entryFee, item.currency, item.currencyDecimals, locale) }) : t('tenders.list.entryFree')
         }`}
       </Text>
+      <TeaserTrust teaser={item} />
       {extra ? <Badge label={extra} tone="electric" /> : null}
     </Card>
   );

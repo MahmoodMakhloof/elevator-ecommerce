@@ -52,6 +52,16 @@ import {
 } from "./stock-error.util";
 import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 import { UploadedAssetService } from "../upload/uploaded-asset.service";
+import { ShippingEstimateService } from "../shipping/shipping-estimate.service";
+import { resolvePaymentProvider } from "../payments/payment-provider";
+import {
+  PREFER_PRICED_SUPPLIER_KEY,
+  displayedMarginOf,
+  marginRow,
+  pickPricedSuppliers,
+  readFlag,
+} from "./priced-supplier";
+import { WALLET_CHECKOUT_KEY, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -91,7 +101,8 @@ export class OrdersService {
     private invoiceService: InvoiceService,
     private loyaltyService: LoyaltyService,
     private walletService: WalletService,
-    private uploadedAssets: UploadedAssetService
+    private uploadedAssets: UploadedAssetService,
+    private shippingEstimates?: ShippingEstimateService
   ) {}
 
   /**
@@ -147,9 +158,9 @@ export class OrdersService {
 
     // No cash on delivery for new orders. The DTO already refuses anything but
     // BANK_TRANSFER; this also guards direct service callers.
-    if (dto.paymentMethod && dto.paymentMethod !== PaymentMethod.BANK_TRANSFER) {
-      throw new BadRequestException(COD_CLOSED_MESSAGE);
-    }
+    // Methods are pluggable (payments/payment-provider.ts); BANK_TRANSFER is
+    // the only one registered until a gateway is chosen.
+    const paymentProvider = resolvePaymentProvider(dto.paymentMethod, COD_CLOSED_MESSAGE);
 
     await this.assertWalletNotInDebt(userId);
 
@@ -253,7 +264,17 @@ export class OrdersService {
         toDecimal(p.proSupplierCeiling ?? p.finalPrice),
       ])
     );
-    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings);
+    // One supplier choice (priced-supplier.ts): the supplier each price was
+    // computed on is planned first; the regular planner covers the rest.
+    const pricedSupplierByItem = new Map<string, string | undefined>(
+      [...pricingByItem.entries()].map(([itemId, p]) => [itemId, p.selectedSupplierId])
+    );
+    const preferPriced = await readFlag(this.prisma as any, PREFER_PRICED_SUPPLIER_KEY, true);
+    const groupedPlan = await this.planSuppliersForOrder(
+      itemsForPlan,
+      priceCeilings,
+      preferPriced ? pricedSupplierByItem : undefined
+    );
 
     // Process new item-based orders
     for (const item of itemBasedOrders) {
@@ -314,6 +335,11 @@ export class OrdersService {
         internalSupplierPrice: internalPrice,
         adminMargin: calculatedAdminMargin,
         reservedSupplierId: chosen.supplierId,
+        pricedSupplierId: pricing.selectedSupplierId ?? null,
+        pricedSupplierPrice:
+          pricing.internalSupplierPrice !== undefined && pricing.internalSupplierPrice !== null
+            ? toDecimal(pricing.internalSupplierPrice)
+            : null,
         ...(proLine
           ? {
               regularPrice: toDecimal(pricing.regularPrice),
@@ -399,6 +425,17 @@ export class OrdersService {
       );
     }
 
+    // What the price on screen implied for Montra (vs the priced supplier),
+    // kept next to adminMargin (planned) and the sub-orders' (actual).
+    const displayedMargin = displayedMarginOf(
+      orderItemsData.map((oi) => ({
+        price: oi.price,
+        quantity: oi.quantity,
+        pricedSupplierPrice: oi.pricedSupplierPrice,
+        internalSupplierPrice: oi.internalSupplierPrice,
+      }))
+    );
+
     // Extract destination section from dto or shipping address
     let destinationSectionId = dto.destinationSectionId;
     if (!destinationSectionId && dto.shippingAddress?.governorate) {
@@ -440,6 +477,21 @@ export class OrdersService {
     // Shipping is not charged at checkout. The supplier picks a shipment size
     // when shipping, the platform rate table prices it, and the customer pays
     // it to the courier on a separate shipping invoice (SubOrder.deliveryFee).
+    // The ESTIMATE shown at checkout (same rate table, planned suppliers) is
+    // kept on the order so admins can compare it with the final fee.
+    let shippingEstimate: { total: number; detail: unknown } | null = null;
+    try {
+      if (this.shippingEstimates) {
+        const est = await this.shippingEstimates.estimateCart(
+          itemsForPlan,
+          destinationSectionId,
+          new Map([...groupedPlan.entries()].map(([itemId, c]) => [itemId, c.supplierId]))
+        );
+        shippingEstimate = { total: est.view.total, detail: est.detail };
+      }
+    } catch (err) {
+      this.logger.warn(`Shipping estimate failed at checkout: ${(err as Error).message}`);
+    }
 
     // Round total to integer
     total = round2(total);
@@ -457,7 +509,11 @@ export class OrdersService {
     const adminMargin = round2(total.minus(totalInternalSupplierPrice));
 
     const deposit = await this.resolvePaymentHold(total, dto.bankTransferAmount);
-    const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
+    let depositRequired = deposit.depositStatus === DepositStatus.PENDING;
+    const useWallet =
+      !!dto.useWallet && depositRequired && (await readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true));
+    let walletPaid = 0;
+    let walletCovered = false;
     // What the courier collects at the door once the deposit is in. Always 0
     // for a FULL hold — depositAmount there is `total` rounded to whole EGP,
     // which can round *up* past a fractional total (e.g. 1234.56 → 1235) and
@@ -580,6 +636,13 @@ export class OrdersService {
           status: initialOrderStatus,
           paymentStatus: initialPaymentStatus,
           stockReservedAtCheckout: true,
+          displayedMargin,
+          ...(shippingEstimate
+            ? {
+                shippingEstimate: shippingEstimate.total,
+                shippingEstimateDetail: shippingEstimate.detail as Prisma.InputJsonValue,
+              }
+            : {}),
           total: total.toNumber(),
           internalSupplierPrice:
             totalInternalSupplierPrice.gt(0)
@@ -601,6 +664,7 @@ export class OrdersService {
               subtotal: oi.subtotal.toNumber(),
               internalSupplierPrice: oi.internalSupplierPrice.toNumber(),
               adminMargin: oi.adminMargin?.toNumber() ?? null,
+              pricedSupplierPrice: oi.pricedSupplierPrice ? oi.pricedSupplierPrice.toNumber() : null,
               ...(oi.regularPrice !== undefined
                 ? {
                     regularPrice: oi.regularPrice.toNumber(),
@@ -658,6 +722,22 @@ export class OrdersService {
         });
       }
 
+      // Wallet pays first (order-wallet.ts), atomically with the order: a
+      // rolled-back checkout never debits, a retried one replays the key.
+      if (useWallet) {
+        const paid = await this.applyWalletToOrderTx(tx, {
+          orderId: createdOrder.id,
+          orderNumber: createdOrder.orderNumber,
+          userId,
+          hold: deposit.depositAmount,
+          alreadyPaid: 0,
+          cap: dto.walletAmount,
+          depositPercent: deposit.depositPercent,
+        });
+        walletPaid = paid.debit;
+        walletCovered = paid.coversAll;
+      }
+
       return createdOrder;
         });
         break; // success
@@ -694,6 +774,19 @@ export class OrdersService {
       );
     }
 
+    // Fully paid from the wallet: nothing to wait for (applyWalletToOrderTx
+    // already confirmed the hold inside the checkout transaction).
+    if (walletCovered) depositRequired = false;
+    if (walletPaid > 0) {
+      await this.logOrderEvent(order.id, userId, "paid_from_wallet", { amount: walletPaid, coversAll: walletCovered });
+      order.walletPaidAmount = walletPaid;
+      if (walletCovered) {
+        order.status = "CONFIRMED";
+        order.depositStatus = DepositStatus.CONFIRMED;
+        if (deposit.depositPercent >= 1) order.paymentStatus = "PAID";
+      }
+    }
+
     // Deposit-held orders DON'T create sub-orders or notify suppliers yet — no
     // supplier is committed until the money is confirmed. OrdersService.settleDeposit
     // releases this same fulfillment once an admin confirms the receipt.
@@ -714,6 +807,7 @@ export class OrdersService {
     // on invoice generation — it can be regenerated later from the order.
     try {
       await this.invoiceService.createInvoiceForOrder(order.id);
+      if (walletCovered) await this.invoiceService.updateInvoiceStatusByOrder(order.id);
     } catch (err) {
       this.logger.error(`Failed to create invoice for order ${order.id}:`, err);
     }
@@ -725,6 +819,8 @@ export class OrdersService {
       if (depositRequired) {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, {
           ...deposit,
+          // The transfer still due after the wallet part.
+          depositAmount: transferDue(deposit.depositAmount, walletPaid),
           balance: balanceOnDelivery,
         });
       } else {
@@ -769,14 +865,26 @@ export class OrdersService {
     // (Order/OrderItem.internalSupplierPrice/adminMargin) were never stripped
     // here — the same category of leak fixed on findAll/findOne, just caught
     // later, on the create path.
+    const payment = await paymentProvider.startPayment({
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      amount: transferDue(deposit.depositAmount, walletPaid),
+      currency: "EGP",
+    });
     return {
       order: stripInternalCostFields(stripSupplierIdentity(order)),
       paymentMethod: paymentMethod,
+      payment,
       depositRequired,
+      walletPaid,
+      transferDue: depositRequired ? transferDue(deposit.depositAmount, walletPaid) : 0,
+      shippingEstimate: shippingEstimate?.total ?? null,
       deposit: depositRequired
         ? {
             percent: deposit.depositPercent,
             amount: deposit.depositAmount,
+            walletPaid,
+            transferDue: transferDue(deposit.depositAmount, walletPaid),
             balance: balanceOnDelivery,
             message: paymentHoldMessageAr(deposit, balanceOnDelivery),
           }
@@ -847,6 +955,8 @@ export class OrdersService {
           }
         : null,
       companyAccount: depositRequired ? await getPlatformBankDetails(this.prisma) : null,
+      walletPaid: toNumber((order as any).walletPaidAmount ?? 0),
+      transferDue: depositRequired ? transferDue(deposit.depositAmount, (order as any).walletPaidAmount ?? 0) : 0,
       replayed: true,
     };
   }
@@ -859,6 +969,206 @@ export class OrdersService {
         "Your wallet has an outstanding balance. Please settle it before placing new orders.",
       );
     }
+  }
+
+  // ─────────────────────────── Wallet pays orders (order-wallet.ts) ───────────────────────────
+
+  /**
+   * Debits the wallet for (part of) an order's payment hold inside the
+   * caller's transaction, which must hold the order row (or have just created
+   * it). Overdraft-proof (wallet row FOR UPDATE), idempotent (key per order and
+   * amount already paid). When the wallet completes the hold the order is
+   * confirmed right here: CONFIRMED, deposit CONFIRMED, PAID for a FULL hold.
+   * Post-commit work (sub-orders, invoice, notices) is the caller's.
+   */
+  async applyWalletToOrderTx(
+    tx: Prisma.TransactionClient,
+    p: {
+      orderId: string;
+      orderNumber: string;
+      userId: string;
+      hold: DecimalLike;
+      alreadyPaid: DecimalLike;
+      cap?: number | null;
+      depositPercent: number;
+    }
+  ): Promise<{ debit: number; coversAll: boolean; transactionId: string | null; balanceAfter: number | null }> {
+    const wallet = await tx.customerWallet.upsert({
+      where: { userId: p.userId },
+      create: { userId: p.userId },
+      update: {},
+    });
+    if (String((wallet as any).currency ?? "EGP") !== "EGP") {
+      return { debit: 0, coversAll: false, transactionId: null, balanceAfter: null };
+    }
+    const rows = (await (tx as any).$queryRaw(
+      Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${wallet.id} FOR UPDATE`
+    )) as { balance: unknown }[];
+    const split = walletSplit(p.hold, p.alreadyPaid, rows[0]?.balance ?? 0, p.cap);
+    if (split.walletDebit <= 0) {
+      return { debit: 0, coversAll: false, transactionId: null, balanceAfter: null };
+    }
+    const entry = await this.walletService.applyEntryTx(tx, wallet.id, {
+      type: "DEBIT",
+      reason: "ADJUSTMENT",
+      amount: split.walletDebit,
+      reference: `order:${p.orderNumber}`,
+      idempotencyKey: orderWalletKeys.pay("order", p.orderId, p.alreadyPaid),
+      description: `دفع من المحفظة للطلب ${p.orderNumber}`,
+      createdById: p.userId,
+    });
+    if (!entry.replayed) {
+      await tx.order.update({
+        where: { id: p.orderId },
+        data: {
+          walletPaidAmount: { increment: split.walletDebit },
+          ...(split.coversAll
+            ? {
+                depositStatus: DepositStatus.CONFIRMED,
+                depositConfirmedAt: new Date(),
+                depositConfirmedBy: "WALLET",
+                status: "CONFIRMED" as const,
+                ...(p.depositPercent >= 1 ? { paymentStatus: "PAID" as const } : {}),
+                paymentReceiptRejectedReason: null,
+              }
+            : {}),
+        },
+      });
+    }
+    return {
+      debit: entry.replayed ? 0 : split.walletDebit,
+      coversAll: !entry.replayed && split.coversAll,
+      transactionId: entry.transactionId,
+      balanceAfter: entry.balanceAfter,
+    };
+  }
+
+  /**
+   * POST /orders/:id/pay-from-wallet — the customer pays (the rest of) a held
+   * order from the wallet after checkout. A full cover releases fulfillment
+   * exactly like a confirmed transfer.
+   */
+  async payOrderFromWallet(userId: string, orderId: string, amount?: number) {
+    if (!(await readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true))) {
+      throw new BadRequestException({ statusCode: 400, code: "WALLET_PAY_DISABLED", message: "الدفع من المحفظة غير متاح حالياً." });
+    }
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        select: {
+          id: true, userId: true, orderNumber: true, status: true, depositStatus: true,
+          depositAmount: true, depositPercent: true, walletPaidAmount: true,
+        },
+      });
+      if (!order || order.userId !== userId) throw new NotFoundException("Order not found");
+      if (order.status === "CANCELLED" || order.status === "DELIVERED") {
+        throw new BadRequestException("Cannot change payment for a terminal order");
+      }
+      if (order.depositStatus !== DepositStatus.PENDING && order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED) {
+        throw new BadRequestException(`Nothing to pay: the order payment is ${order.depositStatus}`);
+      }
+      const paid = await this.applyWalletToOrderTx(tx, {
+        orderId,
+        orderNumber: order.orderNumber,
+        userId,
+        hold: order.depositAmount,
+        alreadyPaid: order.walletPaidAmount,
+        cap: amount,
+        depositPercent: Number(order.depositPercent ?? 0),
+      });
+      if (paid.debit <= 0) {
+        throw new BadRequestException({ statusCode: 400, code: "INSUFFICIENT_BALANCE", message: "رصيد المحفظة لا يكفي." });
+      }
+      return { order, paid };
+    });
+
+    const { order, paid } = result;
+    await this.walletService.recordWalletAudit({
+      userId, actorId: userId, type: "DEBIT", reason: "ADJUSTMENT", amount: paid.debit,
+      transactionId: paid.transactionId!, balanceAfter: paid.balanceAfter ?? 0,
+      description: `دفع من المحفظة للطلب ${order.orderNumber}`,
+    });
+    await this.logOrderEvent(orderId, userId, "paid_from_wallet", { amount: paid.debit, coversAll: paid.coversAll });
+    let fulfillment: FulfillmentSettleOutcome | null = null;
+    if (paid.coversAll) {
+      fulfillment = await this.releaseAfterWalletCover(orderId, order.orderNumber, Number(order.depositPercent ?? 0) >= 1);
+    }
+    const walletPaid = toNumber(round2(toDecimal(order.walletPaidAmount).plus(paid.debit)));
+    return {
+      orderId,
+      walletDebited: paid.debit,
+      walletPaid,
+      transferDue: transferDue(order.depositAmount, walletPaid),
+      paidInFull: paid.coversAll,
+      fulfillment,
+    };
+  }
+
+  /** The wallet completed a hold after checkout: same release as a confirmed transfer. */
+  private async releaseAfterWalletCover(orderId: string, orderNumber: string, paidInFull: boolean) {
+    let fulfillment: FulfillmentSettleOutcome;
+    try {
+      if (paidInFull) {
+        fulfillment = (await this.releasePaidOrder(orderId)).fulfillment;
+      } else {
+        fulfillment = await this.subOrdersService.createSubOrdersForOrder(orderId);
+        await this.alertIfAwaitingAssignment(orderId, orderNumber, fulfillment);
+      }
+    } catch (err) {
+      this.logger.error(`Failed to release fulfillment for order ${orderId} after wallet payment:`, err);
+      fulfillment = failedFulfillment(err);
+      await this.alertIfAwaitingAssignment(orderId, orderNumber, fulfillment);
+    }
+    return fulfillment;
+  }
+
+  /**
+   * Admin margin report (priced-supplier.ts): displayed vs actual margin per
+   * order, newest first, with totals. supplierChanged = assignment left the
+   * supplier the price was computed on.
+   */
+  async marginReport(q: { from?: string; to?: string; take?: number; onlyChanged?: boolean } = {}) {
+    const take = Math.min(Math.max(q.take ?? 100, 1), 500);
+    const orders = await this.prisma.order.findMany({
+      where: {
+        displayedMargin: { not: null },
+        status: { not: "CANCELLED" },
+        ...(q.from || q.to
+          ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } }
+          : {}),
+      },
+      select: {
+        id: true, orderNumber: true, createdAt: true, total: true, status: true,
+        displayedMargin: true, adminMargin: true,
+        orderItems: { select: { pricedSupplierId: true, reservedSupplierId: true } },
+        subOrders: { select: { status: true, traderId: true, adminMargin: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take,
+    });
+    const rows = orders
+      .map((o) => ({
+        orderId: o.id,
+        orderNumber: o.orderNumber,
+        createdAt: o.createdAt,
+        status: o.status,
+        total: toNumber(o.total),
+        ...marginRow(o as any),
+      }))
+      .filter((r) => !q.onlyChanged || r.supplierChanged);
+    const sumOf = (k: "displayedMargin" | "actualMargin") =>
+      Math.round(rows.reduce((a, r) => a + (r[k] ?? 0), 0) * 100) / 100;
+    return {
+      rows,
+      totals: {
+        orders: rows.length,
+        supplierChanged: rows.filter((r) => r.supplierChanged).length,
+        displayedMargin: sumOf("displayedMargin"),
+        actualMargin: sumOf("actualMargin"),
+      },
+      preferPricedSupplier: await readFlag(this.prisma as any, PREFER_PRICED_SUPPLIER_KEY, true),
+    };
   }
 
   /**
@@ -1250,8 +1560,8 @@ export class OrdersService {
   }
 
   /**
-   * Release fulfillment for a card order once Paymob confirms payment.
-   * Idempotent: safe to call multiple times for the same order.
+   * Release fulfillment for an order paid in full (a confirmed 100% transfer,
+   * or a hold the wallet covered). Idempotent: safe to call multiple times.
    */
   async releasePaidOrder(orderId: string) {
     const order = await this.prisma.order.findUnique({
@@ -1520,7 +1830,8 @@ export class OrdersService {
   // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
   private async planSuppliersForOrder(
     items: { itemId: string; quantity: number }[],
-    priceCeilings?: Map<string, Decimal>
+    priceCeilings?: Map<string, Decimal>,
+    pricedSupplierByItem?: Map<string, string | undefined>
   ): Promise<
     Map<
       string,
@@ -1553,6 +1864,31 @@ export class OrdersService {
       const available = (l.stock || 0) - (l.reservedStock || 0);
       return available >= (qtyMap.get(l.itemId) || 1);
     });
+
+    // One supplier choice: lines whose priced supplier has a viable listing
+    // stay on it; only the rest go through the heuristic below.
+    if (pricedSupplierByItem) {
+      const { picked, rest } = pickPricedSuppliers(items, pricedSupplierByItem, viable);
+      if (picked.size > 0) {
+        const plan = new Map<
+          string,
+          { supplierId: string; listingId: string; internalSupplierPrice: number; supplierScore?: number }
+        >();
+        for (const [itemId, l] of picked) {
+          plan.set(itemId, {
+            supplierId: l.supplierId,
+            listingId: l.id,
+            internalSupplierPrice: toDecimal(l.supplierPrice).toNumber(),
+            supplierScore: l.supplierScore || 0,
+          });
+        }
+        if (rest.length) {
+          const restPlan = await this.planSuppliersForOrder(rest, priceCeilings);
+          for (const [itemId, c] of restPlan) plan.set(itemId, c);
+        }
+        return plan;
+      }
+    }
 
     // Build supplier -> items mapping and item -> supplier candidates
     const supplierToItems = new Map<string, Set<string>>();
@@ -2222,7 +2558,7 @@ export class OrdersService {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id} FOR UPDATE`;
       const fresh = await tx.order.findUnique({
         where: { id },
-        select: { status: true, depositStatus: true, depositAmount: true },
+        select: { status: true, depositStatus: true, depositAmount: true, walletPaidAmount: true },
       });
       if (!fresh) throw new NotFoundException("Order not found");
       if (fresh.status !== oldStatus) {
@@ -2265,6 +2601,26 @@ export class OrdersService {
         if (Number(order.depositPercent ?? 0) >= 1) {
           depositData.paymentStatus = "REFUNDED";
         }
+      }
+      // A hold paid partly from the wallet and never completed: the wallet
+      // part goes back to the wallet (the transfer part was never verified).
+      else if (releasingReservation && toDecimal((fresh as any).walletPaidAmount ?? 0).gt(0)) {
+        const amount = round2(toDecimal((fresh as any).walletPaidAmount)).toNumber();
+        const wallet = await tx.customerWallet.upsert({
+          where: { userId: order.userId },
+          create: { userId: order.userId },
+          update: {},
+        });
+        await this.walletService.applyEntryTx(tx, wallet.id, {
+          type: "CREDIT",
+          reason: "REFUND",
+          amount,
+          reference: `order:${order.orderNumber}`,
+          idempotencyKey: orderWalletKeys.refund("order", id),
+          description: `استرداد ما دُفع من المحفظة للطلب الملغي ${order.orderNumber}`,
+          createdById: userId,
+        });
+        refundedDeposit = amount;
       }
 
       await tx.order.update({

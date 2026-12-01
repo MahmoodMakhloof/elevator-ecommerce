@@ -81,7 +81,7 @@ describe('open market: the admin view of a multi-line request', () => {
       ],
       dispatches: [],
     };
-    const prisma = { partRequest: { findUnique: jest.fn(async () => row) } } as any;
+    const prisma = { partRequest: { findUnique: jest.fn(async () => row) }, marketDeal: { findUnique: jest.fn(async () => null) } } as any;
     const svc = new OpenMarketService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any);
     const v: any = await svc.adminGet('r1');
     expect(v.lines.map((l: any) => l.name)).toEqual(['Door 01012345678', 'Install']);

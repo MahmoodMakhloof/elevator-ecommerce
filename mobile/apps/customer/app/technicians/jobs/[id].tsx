@@ -22,6 +22,7 @@ import {
   Text,
   VoiceNotePlayer,
   apiErrorMessage,
+  contractsApi,
   formatMoney,
   localizedName,
   placeLabel,
@@ -37,6 +38,7 @@ import { ContactSheet } from '../../../src/features/services/ContactSheet';
 import { RateBox } from '../../../src/features/services/RateBox';
 import { ReportSheet } from '../../../src/features/services/ReportSheet';
 import { jobStatusTone } from '../../../src/features/services/status';
+import { DealBox } from '../../../src/features/services/ContractKit';
 
 export default function MyJobScreen() {
   const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
@@ -111,6 +113,7 @@ export default function MyJobScreen() {
         {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
         {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
 
+        <DealBox deal={job.deal} submit={(input) => contractsApi.answerJobDeal(job.id, input)} onDone={(d) => setData((prev) => (prev ? { ...prev, deal: d } : prev))} />
         <SectionHeader title={t('services.job.offersTitle')} />
         {!job.offers.length ? <Text tone="muted">{t('services.job.noOffers')}</Text> : null}
         {job.offers.map((o) => (

@@ -8,7 +8,7 @@ won it, and it triggers the "rate the trader" request.
 
 Built to run in any Arab country, in Arabic and English, and in more languages later.
 
-Backend: `backend/src/open-market/`, `geo/`, `i18n/`, `verification/` · Migrations: `20261129120000_open_market`, `20261201100000_market_core_integrity`, `20261201190000_market_quote_lines`.
+Backend: `backend/src/open-market/`, `geo/`, `i18n/`, `verification/` · Migrations: `20261129120000_open_market`, `20261201100000_market_core_integrity`, `20261201190000_market_quote_lines`, `20261202100000_market_complete` (see «Market completeness»).
 
 ## Flow
 
@@ -18,12 +18,12 @@ Backend: `backend/src/open-market/`, `geo/`, `i18n/`, `verification/` · Migrati
 | Customer posts | `POST /market/requests` with `countryCode` (+ `regionId`, `city`): **where the part is delivered, chosen by the customer**, never taken from their phone. Dispatch rows are created (one `createMany`, `notifyPending = true`) for every active, non-muted trader in the category (or its parent) **in that country or exporting to it**, and the call returns. `OpenMarketDispatcher` (every 15 s, and kicked right after the post) sends the in-app notices and Expo pushes and stamps `pushSentAt` / `notifiedAt`. **No category:** at most `MARKET_UNCATEGORIZED_FANOUT` (25) traders, verified first, then best rated. |
 | Trader not reached | No app: WhatsApp template right away. App but not opened within 20 min: WhatsApp template. |
 | Trader opens it | `GET /trader/market/requests/:id` marks it seen. If they neither offer nor decline within 3 h, they get one push reminder. |
-| Trader offers | `PUT /trader/market/requests/:id/offer` with `options: [{label, price}]`, plus agent / origin / warranty / delivery. Valid 24 h by default (7 days max). The customer gets a push right away. Customers without the app get a WhatsApp message at most every 30 min. |
+| Trader offers | `PUT /trader/market/requests/:id/offer` with `lines: [{line, unitPrice, …}]` (a single-part request is one line; the legacy `options: [{label, price}]` are deprecated, see «Legacy price options»), plus agent / origin / warranty / delivery. Valid 24 h by default (7 days max). The customer gets a push right away. Customers without the app get a WhatsApp message at most every 30 min. |
 | Customer contacts | `POST /market/offers/:id/contact` returns the phone, WhatsApp and a wa.me link, the offer text unmasked, and records the reveal. |
 | Trader changes prices | The previous prices go to `PartOffer.priceHistory` (last 10) and `priceUpdatedAt` is set. If the offer was already active (the customer saw it), the customer gets a push + in-app notice «عدّل التاجر سعر عرضه … بدلًا من …» (at most every 10 min per offer). The offer card shows «السعر محدَّث · كان X». |
 | Rating | 3 days after a reveal: push, or a WhatsApp template if push did not reach. `POST /market/offers/:id/review`, accepted from 24 h after the reveal (see «Limits and integrity»). |
 | Expired without offers | The customer gets an in-app notice + push «انتهت مدة طلبك دون عروض» with a repost action (no WhatsApp: there is no template for it). |
-| Admin | `GET /admin/part-requests?noOffers=true`. An admin alert is raised for any request still without offers after 2 h. |
+| Admin | `GET /admin/part-requests?noOffers=true`. The no-response rescue (below) alerts the admins about requests still without offers after `market.rescueHours` awake hours. |
 
 Traders choose their categories with `PUT /trader/market/categories` and the countries
 they export to with `PUT /trader/market/countries`. Their own country is
@@ -305,3 +305,99 @@ interestCategoryIds, servedCountries, email, adminNotes`) creates the trader acc
 | `/dashboard/traders/new`, `/dashboard/traders/:id` | Country, categories, export countries; mute from the market. |
 | `/dashboard/countries/:code` | VAT, weekend, currency decimals, order, verification documents, regions. |
 | `/dashboard/partner-applications` | Country filter, categories, «قبول وإنشاء الحساب». |
+
+## Market completeness (COMPLETE-MARKET)
+
+Backend: `open-market/market-complete.*` (module, controller, DTOs, scheduler), `market-deals.ts` + `market-deals.service.ts`,
+`market-match.ts` (text matching, rescue timing, price stats), `market-phase.ts` + `market-settings.ts` + `market-insights.service.ts` +
+`market-subscriptions.service.ts`, `market-alternatives.service.ts`, `market-price-intel.service.ts`, `chat/tools/market-chat-tools*`,
+`used-market/used-duplicates.ts`. Pure specs: `market-deals.spec.ts`, `market-match.spec.ts`, `market-phase.spec.ts`,
+`used-duplicates.spec.ts`, `chat/tools/market-chat-tools.spec.ts`. Migration `20261202100000_market_complete` (additive).
+
+### Deal confirmation («اشتريت؟ من مين؟ بكام تقريبًا؟»)
+
+Montra is not a party to the deal, so it asks. `MarketCompleteScheduler` (every 5 min, cron lock) sends an in-app notice + push
+(«هل اشتريت القطعة؟», `metadata.partRequestId` → the request screen) **24 h after the first contact reveal**, and once more when the
+request closes or expires without a final answer (`dealPromptDue`; at most 2 asks; never for cancelled requests). The request page
+shows the card (`dealCard: true`) from an hour after the reveal until a final answer.
+
+`POST /market/requests/:id/deal {outcome, traderId?, amount?}` — `BOUGHT` (one of the traders I revealed; automatic when only one;
+400 `DEAL_TRADER_REQUIRED` / `DEAL_TRADER_NOT_REVEALED`), `NOT_YET` (keeps the card), `BOUGHT_ELSEWHERE`, `GAVE_UP`. `amount` is optional
+(BOUGHT / BOUGHT_ELSEWHERE), rounded to the currency; 403 `DEAL_NO_REVEAL` before any reveal. One answer per request (`market_deals`,
+upsert: the customer may change it). `GET /market/requests/:id` adds `deal`, `dealCard`, `revealedTraders`, and per offer
+`trader.confirmedDeals`, `confirmedDeal` (my rating then carries «صفقة مؤكدة»).
+
+The trader: an in-app notice «صفقة مؤكدة» (push → the request); inbox/history rows carry `myOffer.deal` (`CONFIRMED` + amount, or `LOST`);
+`GET /trader/market/stats` adds `confirmedDeals`; `GET /trader/market/deals` lists them. Admin: `GET /admin/market/deals?market&outcome&countryCode`,
+`GET /admin/market/deals/kpis?from&to&countryCode` → per market (OPEN, USED): answers, counts per outcome, `conversionPct` (bought ÷ answers),
+`conversionOfRevealedPct` (bought ÷ requests with a reveal), `answerRatePct`, `gmv` per currency (self-reported). Admin reviews carry
+`confirmedDeal`. Screens: storefront/customer app `DealCard`; trader portal/business app inbox badges and stats; admin `/dashboard/market-deals`,
+two tiles on `/dashboard/market-dashboard`, the deal tag on the request page, «صفقة مؤكدة» in market reviews.
+
+### No-response rescue
+
+`OpenMarketScheduler.staleAlert` (every minute): an open, visible request with **0 offers after `market.rescueHours` (default 6) awake
+hours** — 08:00–22:00 in the request country (`rescueDue` / `awakeMsBetween`, 5-minute steps) — gets, once (`staleAlertedAt`, `rescueAt`):
+an admin alert whose link is `/dashboard/part-requests/:id?invite=1` (opens the invite dialog: one click to pick traders), and a customer
+notice + push «لم تصل عروض على طلبك بعد» that opens the request at its alternatives.
+
+### Alternatives and the store link
+
+`GET /market/requests/:id/alternatives` (owner) → `{storeAvailable, store: [{line, lineName, item: {id, slug, name, nameAr, image, price,
+currency, inStock}, score}], used: [listing…], acceptUsed, usedWantedId, rescueAt}`. Store matches use the **public storefront search**
+(`ClientItemsService.findAll`, the price this customer sees; no pricing code touched), one best item per PART line (name match ≥ 0.6), only
+where the store sells (`geo_countries.storeEnabled`). The request page shows «هذه القطعة متوفرة في المتجر بسعر X» + «اشترِ الآن» whenever a
+line matches, and matching used listings when the customer accepts used parts, the rescue ran, or there is no offer yet.
+Store item pages (storefront `/items/[slug]`, customer app `shop/item/[id]`) show «اطلب عروض أسعار من تجار آخرين» → the request form
+prefilled with the item name and brand (`/market?title=&brand=`, app `request/new?title=&brand=`). The saved draft shape
+(`montra.market.draft`) is unchanged apart from an optional `acceptUsed`.
+
+### «أقبل قطعًا مستعملة»
+
+`POST /market/requests` takes `acceptUsed: boolean` (kept on repost). The scheduler (`announceToUsedSellers`) opens a used-market «مطلوب» ad
+on the customer's behalf in the used category most common among matching live listings, so the wanted-ad matching tells those sellers
+(in-app + push); the request links to it (`usedWantedId`). Wanted-ad caps apply (then only the listings on the request page remain).
+
+### Legacy price options (deprecated)
+
+Every UI now prices **by line only** (a single-part request is one line; an old options-only offer is shown as one price, its total).
+The backend still accepts `options` from old app versions on single-line requests and still writes `options = [{price: total}]` on line
+offers so those versions show a price. Remove `options` from the DTO once app versions before this release are gone.
+
+### Trader profit switch (`market.phase`)
+
+Admin → «تحقيق الدخل في السوق المفتوح» (`/dashboard/market-settings`; `GET|PATCH /admin/market/settings`, SystemSetting rows
+`market.phase`, `market.freeOffersPerMonth` (20), `market.subscriptionPrices` ({EG: 500}), `market.rescueHours` (6)). Default **OPEN**:
+free and unlimited, no meter anywhere.
+- **QUOTA**: traders without a subscription send at most `freeOffersPerMonth` NEW offers per calendar month (UTC; edits stay free); then
+  402 `MARKET_QUOTA_EXCEEDED` with `{limit, resetsAt, upsell}` → the apps open the plan screen.
+- **SUBSCRIPTION**: the same quota, and subscribers' offers are **ranked first** (`rankOffers`, stable; badge «تاجر مشترك»).
+Subscriptions reuse the provider pattern and its pure rules (`providers/provider-policy.ts`: `effectiveTier`, `offerGate`, `quotaView`,
+`subscriptionPeriod`, `cleanPrices`; no provider file changed): `GET /trader/market/plan` (phase, usage meter shown only when phase ≠ OPEN,
+price, methods, bank details, history), `POST /trader/market/subscription {months, method: WALLET|BANK_TRANSFER}` (wallet: instant,
+EGP only; transfer: then `POST …/subscription/:id/receipt {proofImageUrl}`), `POST …/:id/cancel`. Admin: `GET /admin/market/subscriptions?status`,
+`POST …/:id/approve|reject`, `GET /admin/market/subscribers`, `GET|PATCH /admin/market/traders/:id/plan {tier: FREE|SUBSCRIBED|EXEMPT}`.
+Screens: trader portal `/dashboard/market/plan` + `UsageMeter`, business app `trader/market-plan` + `UsageMeter` (push `market-plan`),
+admin settings / subscriptions / subscribers tabs and the plan block on the trader page.
+
+### Price intelligence
+
+`GET /admin/market/prices?from&to&countryCode&q|itemId&key&limit` → groups by normalized part name (`partKey`) and currency: data points,
+distinct offers, min / median / max **unit** price (line offers: each priced line except alternatives; option offers: cheapest ÷ quantity);
+`key` adds the points behind one group (drill-down). `GET /admin/market/prices/export` → CSV (UTF-8 BOM, formula-injection safe), groups
+or one group's points. Up to 20,000 newest offers per query (`truncated`). Admin page `/dashboard/market-prices`.
+Customer hint: per offer `marketHints: [{line, near, median, count}]` when the country has **≥ 5 data points** (last 180 days, cached
+10 min) and the unit price is within 15 % of the median → «السعر قريب من متوسط السوق» on the offer card (storefront, customer app).
+
+### WhatsApp bot (`chat/tools/market-chat-tools*.ts`)
+
+Added to the bot's tools (`whatsapp/whatsapp-bot-tools.ts` composes them; ModuleRef lookup, no module cycle):
+`prepare_quote_request {lines[], description?, countryCode?, city?, category?, acceptUsed?, useChatPhotos?}` → `needs: [lines|countryCode|category]`
+or a draft summary; `confirm_quote_request {draftId}` → `OpenMarketService.createRequest` (source `WHATSAPP`, every cap applies);
+`prepare_technician_request` / `confirm_technician_request` → `ServiceJobsService.createJob` (resolved lazily; source `WEB` until
+service-jobs accepts `WHATSAPP`); `get_my_requests` («حالة طلباتي»: last 5 requests with offers and best price, last 5 jobs).
+Safety: a chat **linked** to a Montra account is required (else `howToLink`); the model never passes a user/chat id; photos the linked
+customer sends are uploaded and attached (last 2 h, ≤ 6); drafts live 30 min and are bound to the chat and account; **confirm is refused
+(`NEEDS_CONFIRMATION`) unless the customer wrote after the draft was prepared** (`confirmAllowed`, `lastInboundAt`), so prepare + confirm in one
+turn is impossible; each draft posts once. Note: `docs/SERVICES.md` does not yet document `createJob` as the stable public create method.
+

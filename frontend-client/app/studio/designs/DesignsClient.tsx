@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Boxes, Copy, FolderOpen, Link2, Loader2, Plus, Share2, Trash2 } from "lucide-react";
+import { Boxes, Copy, Factory, FolderOpen, Link2, Loader2, Plus, Share2, Trash2 } from "lucide-react";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { ShareDialog } from "@/components/studio/ShareDialog";
@@ -176,6 +176,20 @@ export default function DesignsClient() {
     }
   };
 
+  // «اطلب عروض من مصانع»: a tender draft (category cabin-manufacturing) from
+  // the design; the customer reviews and publishes it on the tender page.
+  const factoryOffers = async (design: CabinDesign) => {
+    setBusy(design.id);
+    try {
+      const { tenderId } = await apiClient.requestCabinFactoryOffers(design.id);
+      router.push(`/tenders/${tenderId}`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || (locale === "ar" ? "تعذّر إنشاء المناقصة" : "Could not create the tender"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const remove = async (design: CabinDesign) => {
     setBusy(design.id);
     try {
@@ -310,6 +324,20 @@ export default function DesignsClient() {
                         <Copy />
                         {t("designs.duplicate")}
                       </Button>
+                      {!ordered && (
+                        <Tip label={locale === "ar" ? "اطلب عروضاً من مصانع" : "Ask factories for offers"}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-9 px-0"
+                            aria-label={`${locale === "ar" ? "اطلب عروضاً من مصانع" : "Ask factories for offers"}: ${name}`}
+                            disabled={!!busy}
+                            onClick={() => void factoryOffers(design)}
+                          >
+                            <Factory />
+                          </Button>
+                        </Tip>
+                      )}
                       <Tip label={t("designs.share")}>
                         <Button
                           size="sm"

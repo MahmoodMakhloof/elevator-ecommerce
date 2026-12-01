@@ -3,7 +3,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import Link from "next/link";
-import { Activity, Clock, Eye, MessageSquareReply, Star, Zap } from "lucide-react";
+import { Activity, Banknote, Clock, Eye, MessageSquareReply, Percent, Star, Zap } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiClient } from "@/lib/api/client";
 import { durationText, flag, isoDay, percentText } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
+import { marketCompleteAdmin } from "@/lib/market-complete";
 
 interface Kpis {
   window: { from: string; to: string; days: number; countryCode: string | null };
@@ -62,6 +63,8 @@ export default function MarketDashboardPage() {
     () => apiClient.getMarketKpis({ from, to, countryCode: countryCode || undefined }) as Promise<Kpis>,
     [from, to, countryCode],
   );
+  // Deal confirmation (COMPLETE-MARKET): GMV and conversion for the same window.
+  const deals = useAsync(() => marketCompleteAdmin.dealKpis({ from, to, countryCode: countryCode || undefined }), [from, to, countryCode]);
 
   return (
     <div className="space-y-5">
@@ -117,6 +120,26 @@ export default function MarketDashboardPage() {
               icon={<Activity />}
             />
           </div>
+
+          {deals.data && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <StatCard
+                label="قيمة الصفقات المؤكدة (تقديري)"
+                value={deals.data.open.gmv.length ? deals.data.open.gmv.map((g) => `${g.amount.toLocaleString("ar-EG")} ${g.currency}`).join(" · ") : "—"}
+                hint={`${n(deals.data.open.byOutcome.BOUGHT ?? 0)} صفقة مؤكدة`}
+                icon={<Banknote />}
+                tone="success"
+                href="/dashboard/market-deals"
+              />
+              <StatCard
+                label="التحويل (اشترى من تاجر ÷ الطلبات التي تواصل فيها العميل)"
+                value={percentText(deals.data.open.conversionOfRevealedPct)}
+                hint={`أجاب ${percentText(deals.data.open.answerRatePct)} على «هل اشتريت؟»`}
+                icon={<Percent />}
+                href="/dashboard/market-deals"
+              />
+            </div>
+          )}
 
           <Section title="الطلبات يوميًا" description="عدد الطلبات المنشورة كل يوم. مرّر المؤشر على العمود لمعرفة التفاصيل.">
             <DailyBars days={data.perDay.days} />

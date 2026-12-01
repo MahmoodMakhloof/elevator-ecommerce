@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TendersService } from './tenders.service';
 import { TenderPaymentsService } from './tender-payments.service';
 import { notifyTender, tenderError } from './tenders.util';
-import { tenderTeaser } from './tender-policy';
+import { TenderStatus, customerTenderRecord, tenderTeaser } from './tender-policy';
 
 const num = (v: unknown) => Number((v as { toString(): string })?.toString?.() ?? v);
 
@@ -78,9 +78,10 @@ export class TendersAdminService {
       where: { id: { in: participants.map((p) => p.userId) } },
       select: { id: true, name: true, proCompanyName: true, loginPhone: true },
     });
+    const record = (await this.tenders.customerRecords([t.customerId])).get(t.customerId) ?? null;
     return {
       ...detail,
-      customer,
+      customer: customer ? { ...customer, record } : customer,
       // Who joined and whether they bid — never what they bid (see detail.bids after close).
       participants: participants.map((p) => ({
         ...p,
@@ -186,6 +187,39 @@ export class TendersAdminService {
       feesCollected: feeRows.map((r) => ({ currency: r.currency, purpose: r.purpose, amount: num(r._sum.amount ?? 0), count: r._count._all })),
       refunds: refundRows.map((r) => ({ currency: r.currency, amount: num(r._sum.amount ?? 0), count: r._count._all })),
       receiptsPending,
+      ...(await this.trustKpis(country, since)),
+    };
+  }
+
+  /**
+   * Seriousness and after-award KPIs: share of new tenders with scale filled,
+   * follow-up answers of both sides, company → customer ratings, customers'
+   * award rate («نسبة الترسية») over everyone who published.
+   */
+  private async trustKpis(country: { countryCode?: string }, since: Date) {
+    const [created, withScale, owner, bidder, followUpsAsked, custReviews, customers] = await Promise.all([
+      this.prisma.tender.count({ where: { ...country, createdAt: { gte: since }, publishedAt: { not: null } } }),
+      this.prisma.tender.count({ where: { ...country, createdAt: { gte: since }, publishedAt: { not: null }, OR: [{ buildingType: { not: null } }, { elevatorsCount: { not: null } }, { valueBand: { not: null } }, { floors: { not: null } }] } }),
+      this.prisma.tender.groupBy({ by: ['ownerProgress'], where: { ...country, ownerProgressAt: { gte: since } }, _count: { _all: true } }),
+      this.prisma.tender.groupBy({ by: ['bidderProgress'], where: { ...country, bidderProgressAt: { gte: since } }, _count: { _all: true } }),
+      this.prisma.tender.count({ where: { ...country, followUpAt: { gte: since } } }),
+      this.prisma.tenderCustomerReview.aggregate({ where: { createdAt: { gte: since }, tender: country }, _count: { _all: true }, _avg: { rating: true } }),
+      this.prisma.tender.findMany({ where: { ...country, publishedAt: { not: null } }, select: { customerId: true, status: true, publishedAt: true, closedAt: true, cancelledBy: true }, take: 20_000 }),
+    ]);
+    const byCustomer = new Map<string, typeof customers>();
+    for (const t of customers) byCustomer.set(t.customerId, [...(byCustomer.get(t.customerId) ?? []), t]);
+    const rates: number[] = [];
+    for (const rows of byCustomer.values()) {
+      const r = customerTenderRecord(rows.map((x) => ({ ...x, status: x.status as TenderStatus })), new Date());
+      if (r.awardRate != null) rates.push(r.awardRate);
+    }
+    const tally = (rows: Array<Record<string, unknown> & { _count: { _all: number } }>, key: string) =>
+      Object.fromEntries(rows.filter((r) => r[key]).map((r) => [String(r[key]), r._count._all]));
+    return {
+      scaleFilledRate: created ? Math.round((withScale / created) * 100) : null,
+      followUp: { asked: followUpsAsked, owner: tally(owner as any, 'ownerProgress'), company: tally(bidder as any, 'bidderProgress') },
+      customerRatings: { count: custReviews._count._all, average: custReviews._avg.rating ? Math.round(custReviews._avg.rating * 10) / 10 : null },
+      customers: { withHistory: rates.length, avgAwardRate: rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null },
     };
   }
 }

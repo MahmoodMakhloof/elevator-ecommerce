@@ -101,6 +101,17 @@ export default function TenderAdminDetailPage() {
         <InfoList>
           <InfoRow label="الحالة" value={<><StatusBadge status={t.status} label={TENDER_STATUS_LABELS[t.status]} />{t.hidden && <span className="ms-2 text-destructive">مخفية: {t.hideReason}</span>}</>} />
           <InfoRow label="العميل" value={<>{t.customer?.proCompanyName || t.customer?.name} <bdi dir="ltr" className="text-muted-foreground">{t.customer?.loginPhone ?? t.customer?.phone ?? ""}</bdi></>} />
+          <InfoRow
+            label="سجل العميل"
+            value={t.customer?.record ? `${t.customer.record.published} منشورة · رُسّيت ${t.customer.record.awarded} · أُلغيت ${t.customer.record.cancelled} · نسبة الترسية ${t.customer.record.awardRate ?? "—"}%${t.customer.record.reliability?.average ? ` · تقييم الشركات ${t.customer.record.reliability.average}/5` : ""}` : "—"}
+          />
+          <InfoRow
+            label="حجم المشروع"
+            value={[t.scale?.buildingType, t.scale?.floors ? `${t.scale.floors} دور` : null, t.scale?.elevatorsCount ? `${t.scale.elevatorsCount} مصعد` : null, t.scale?.valueBand].filter(Boolean).join(" · ") || "—"}
+          />
+          {t.followUp && (
+            <InfoRow label="«المشروع ماشي؟»" value={`العميل: ${t.followUp.mine ?? "—"} · الشركة: ${t.followUp.company ?? "—"}${t.companyReview ? ` · تقييم الشركة للعميل ${t.companyReview.rating}/5` : ""}`} />
+          )}
           <InfoRow label="الدولة / المنطقة" value={<>{t.countryCode} {t.region?.nameAr ? `— ${t.region.nameAr}` : ""}</>} />
           <InfoRow label="الموعد النهائي" value={<><DateText value={t.deadline} withTime /></>} />
           <InfoRow label="رسوم الإنشاء / الدخول" value={<>{money(t.creationFee)} / {money(t.entryFee)}</>} />

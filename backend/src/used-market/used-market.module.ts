@@ -19,6 +19,7 @@ import { UsedMarketScheduler } from './used-market.scheduler';
   imports: [PrismaModule, OpenMarketModule],
   controllers: [UsedPublicController, UsedMarketController, UsedAdminController],
   providers: [UsedMarketService, UsedWantedService, UsedAdminService, UsedMarketScheduler, UserThrottleGuard, userThrottleStorageProvider],
-  exports: [UsedMarketService],
+  // UsedWantedService: «أقبل قطع مستعملة» on open-market requests reuses the wanted-ad matching.
+  exports: [UsedMarketService, UsedWantedService],
 })
 export class UsedMarketModule {}

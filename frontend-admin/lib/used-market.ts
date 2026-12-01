@@ -92,6 +92,9 @@ export interface UsedAdminListing {
   category: { id: string; nameAr: string; nameEn: string; safetyCritical: boolean } | null;
   safetyCritical: boolean;
   safetyFlag?: boolean;
+  /** A photo identical (same bytes) to another seller's listing (COMPLETE-MARKET). */
+  duplicateFlag?: boolean;
+  duplicateOfId?: string | null;
   brand: string | null;
   model: string | null;
   year: number | null;

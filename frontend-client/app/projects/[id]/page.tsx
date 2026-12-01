@@ -2,7 +2,7 @@
 
 import { printElement } from "@/lib/print";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import type {
@@ -13,9 +13,12 @@ import type {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { BOMTable } from "@/components/projects/BOMTable";
+import { BomOutputs } from "@/components/projects/BomOutputs";
 import {
   downloadBlobFile,
   tenderFromProjectHref,
+  type BomEstimate,
+  type OutputLine,
 } from "@/lib/projects/bom-tool";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -98,6 +101,8 @@ export default function ProjectDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [estimate, setEstimate] = useState<BomEstimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
 
   const projectOrders = project?.projectOrders ?? [];
   // History only: Montra-managed awarding is retired (docs/BOM_TOOL.md), so
@@ -135,6 +140,43 @@ export default function ProjectDetailsPage() {
     loadProject();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // «تقديري» per line + total, refreshed whenever the BOM changes (edits reload the project).
+  useEffect(() => {
+    if (!id || !project?.bomItems?.length) {
+      setEstimate(null);
+      return;
+    }
+    let off = false;
+    setEstimating(true);
+    apiClient
+      .getProjectBomEstimate(id)
+      .then((res) => !off && setEstimate(res))
+      .catch(() => !off && setEstimate(null))
+      .finally(() => !off && setEstimating(false));
+    return () => {
+      off = true;
+    };
+  }, [id, project]);
+
+  const estimates = useMemo(
+    () => (estimate ? Object.fromEntries(estimate.lines.map((l) => [l.key, l.total])) : null),
+    [estimate],
+  );
+  const outputLines: OutputLine[] = useMemo(
+    () =>
+      (project?.bomItems ?? []).map((row) => {
+        const itemName = row.item ? (locale === "ar" ? row.item.nameAr || row.item.name : row.item.name) : "";
+        return {
+          key: row.id,
+          name: itemName || row.productRole,
+          quantity: row.quantity,
+          unit: row.unit,
+          specs: itemName && row.productRole !== itemName ? row.productRole : "",
+        };
+      }),
+    [project?.bomItems, locale],
+  );
 
   const handleExport = async () => {
     if (!id || !project) return;
@@ -428,6 +470,7 @@ export default function ProjectDetailsPage() {
                 projectId={id}
                 isConfirmed={hasAcceptedOffer}
                 onUpdate={loadProject}
+                estimates={estimates}
               />
 
               {!hasAcceptedOffer && bomCount === 0 && (
@@ -435,18 +478,17 @@ export default function ProjectDetailsPage() {
               )}
 
               {!hasAcceptedOffer && bomCount > 0 && (
-                <div className="rounded-md border border-electric/30 bg-electric/5 p-4">
-                  <p className="text-sm leading-relaxed text-muted-foreground">{t.bomTool.convertHint}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button onClick={handleConvertToTender} variant="electric" size="sm">
-                      <Gavel className="size-4" />
-                      {t.bomTool.convertToTender}
-                    </Button>
-                    <Button onClick={handleExport} variant="outline" size="sm" disabled={exporting}>
-                      <FileSpreadsheet className="size-4" />
-                      {t.bomTool.exportExcel}
-                    </Button>
-                  </div>
+                <div className="space-y-3 rounded-md border border-electric/30 bg-electric/5 p-4">
+                  <h3 className="text-lg font-semibold">{t.bomTool.outputsTitle}</h3>
+                  <BomOutputs
+                    lines={outputLines}
+                    estimate={estimate}
+                    estimateLoading={estimating}
+                    name={project.name}
+                    onExportExcel={handleExport}
+                    exporting={exporting}
+                    onConvertToTender={handleConvertToTender}
+                  />
                 </div>
               )}
 

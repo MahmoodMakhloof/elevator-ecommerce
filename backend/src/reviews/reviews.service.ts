@@ -419,7 +419,16 @@ export class ReviewsService {
       }),
       this.prisma.review.count({ where }),
     ]);
-    return { items: rows, total, page, limit: take };
+    // «صفقة مؤكدة» (COMPLETE-MARKET): the customer confirmed buying from this trader (market_deals).
+    const pairs = rows.filter((r) => r.user && r.trader);
+    const deals = pairs.length
+      ? await this.prisma.marketDeal.findMany({
+          where: { outcome: "BOUGHT", OR: pairs.map((r) => ({ userId: r.user!.id, traderId: r.trader!.id })) },
+          select: { userId: true, traderId: true },
+        })
+      : [];
+    const confirmed = new Set(deals.map((d) => `${d.userId}:${d.traderId}`));
+    return { items: rows.map((r) => ({ ...r, confirmedDeal: !!r.user && !!r.trader && confirmed.has(`${r.user.id}:${r.trader.id}`) })), total, page, limit: take };
   }
 
   private async updateItemRating(itemId: string) {

@@ -73,6 +73,7 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
     countryCode: d.countryCode,
     regionId: d.regionId || undefined,
     city: d.city.trim() || undefined,
+    ...(d.acceptUsed ? { acceptUsed: true } : {}),
   };
   return marketApi.createRequest(input);
 }

@@ -7,6 +7,7 @@
  * the seller), featured flag (no payment yet), mute / unmute the seller.
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DateText, ErrorState, LoadingState, PageHeader, useConfirm } from "@/components/admin";
 import { apiErrorText } from "@/lib/i18n";
 import { useAsync } from "@/lib/use-async";
+import { DEAL_OUTCOME_AR } from "@/lib/market-complete";
 import { USED_CONDITION, USED_SELLER_KIND, USED_STATUS, assetSrc, usedAdminApi, usedPrice, type UsedAdminListing } from "@/lib/used-market";
 
 interface Detail extends UsedAdminListing {
@@ -21,6 +23,10 @@ interface Detail extends UsedAdminListing {
   sellerMute: { mutedAt: string | null; mutedUntil: string | null; muteReason: string | null; mutedNow: boolean } | null;
   reports: Array<{ id: string; targetType: string; reason: string; note: string | null; status: string; createdAt: string }>;
   reveals: number;
+  /** Same photo as another listing (exact content hash, COMPLETE-MARKET). */
+  duplicateOf?: { id: string; reference: string; title: string; sellerUserId: string; status: string } | null;
+  /** «هل اشتريت الإعلان؟» answers of the buyers who revealed it. */
+  deals?: Array<{ outcome: string; amount: number | null; currency: string | null; answeredAt: string }>;
 }
 
 export default function UsedListingAdminPage() {
@@ -72,6 +78,24 @@ export default function UsedListingAdminPage() {
         <span className={`rounded px-2 py-0.5 ${l.safetyCritical ? "bg-amber-100 text-amber-800" : "bg-muted"}`}>{l.category?.nameAr ?? "—"}{l.safetyCritical ? " · قسم أمان" : ""}</span>
         {l.safetyFlag ? <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">كلمات أمان في النص (للعلم)</span> : null}
         {l.hiddenAt ? <span className="rounded bg-red-100 px-2 py-0.5 text-red-800">{l.fraudAt ? "احتيال" : "مخفي"}: {l.hiddenReason}</span> : null}
+        {l.duplicateFlag ? (
+          <span className="rounded bg-orange-100 px-2 py-0.5 text-orange-800">
+            صورة مطابقة لإعلان بائع آخر
+            {l.duplicateOf ? (
+              <>
+                {": "}
+                <Link className="underline" href={`/dashboard/used-market/${l.duplicateOf.id}`}>
+                  {l.duplicateOf.reference}
+                </Link>
+              </>
+            ) : null}
+          </span>
+        ) : null}
+        {l.deals?.length ? (
+          <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800">
+            إجابات المشترين: {l.deals.map((d) => `${DEAL_OUTCOME_AR[d.outcome] ?? d.outcome}${d.amount != null ? ` (${d.amount} ${d.currency ?? ""})` : ""}`).join("، ")}
+          </span>
+        ) : null}
         {l.featured ? <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-800">مميز حتى <DateText value={l.featuredUntil ?? ""} /></span> : null}
       </div>
 

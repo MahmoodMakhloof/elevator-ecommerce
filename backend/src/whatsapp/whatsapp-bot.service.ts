@@ -72,6 +72,8 @@ export class WhatsAppBotService {
     if (image) messages[messages.length - 1].image = image;
 
     try {
+      // A photo from a linked customer is kept for a quote request / technician job (COMPLETE-MARKET).
+      if (image) await this.botTools.rememberPhoto?.(conv.chatId, image).catch(() => undefined);
       // Bound to this chat: order lookups can only ever see the linked account.
       const tools = this.botTools.forChat(conv.chatId);
       const res = await this.chat.sendMessage({

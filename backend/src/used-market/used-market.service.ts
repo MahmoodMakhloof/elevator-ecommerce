@@ -10,6 +10,7 @@ import { aggregateRatings, marketLimits, rateableAt, ratingDecision } from '../o
 import { waLink } from '../common/phone/international-phone';
 import { t } from '../i18n/i18n';
 import { MAX_REPORTS_PER_DAY } from '../market-reports/reports.util';
+import { duplicateDecision, uploadFilename } from './used-duplicates';
 import {
   BrowseListingsDto,
   CreateListingDto,
@@ -269,6 +270,8 @@ export class UsedMarketService {
             canRenew: !l.removedAt && canRenew({ status: l.status as ListingStatus, expiresAt: l.expiresAt, hiddenAt: l.hiddenAt }, now),
             featuredUntil: l.featuredUntil,
             safetyFlag: l.safetyFlag,
+            // Admin hint only (the seller is not told which listing matched).
+            ...(viewer === 'admin' ? { duplicateFlag: l.duplicateFlag, duplicateOfId: l.duplicateOfId } : {}),
           }
         : {}),
     };
@@ -413,6 +416,68 @@ export class UsedMarketService {
     return [...new Set(images)];
   }
 
+  /** SHA-256 of each photo, read from uploaded_assets (every upload records it). Unknown files are skipped. */
+  private async photoHashes(images: string[]): Promise<string[]> {
+    const names = images.map(uploadFilename).filter((n): n is string => !!n);
+    if (!names.length) return [];
+    const rows = await this.prisma.uploadedAsset.findMany({ where: { filename: { in: names } }, select: { sha256: true } });
+    return [...new Set(rows.map((r) => r.sha256))];
+  }
+
+  /**
+   * Duplicate photos (used-duplicates.ts): 409 USED_DUPLICATE_PHOTO when the
+   * seller reuses a photo of one of their own live listings; otherwise the
+   * listing id of another seller's listing with the same photo (flag), or null.
+   */
+  private async checkDuplicates(userId: string, hashes: string[], locale: string, excludeId?: string): Promise<string | null> {
+    if (!hashes.length) return null;
+    const rows = await this.prisma.usedListingImageHash.findMany({
+      where: { sha256: { in: hashes }, ...(excludeId ? { listingId: { not: excludeId } } : {}) },
+      select: { listingId: true, sellerUserId: true, sha256: true },
+      take: 50,
+    });
+    if (!rows.length) return null;
+    const listings = await this.prisma.usedListing.findMany({
+      where: { id: { in: [...new Set(rows.map((r) => r.listingId))] } },
+      select: { id: true, reference: true, status: true, removedAt: true, hiddenAt: true },
+    });
+    const byId = new Map(listings.map((l) => [l.id, l]));
+    const decision = duplicateDecision(
+      hashes,
+      rows.map((r) => {
+        const l = byId.get(r.listingId);
+        return { ...r, live: !!l && LIVE_STATUSES.includes(l.status as ListingStatus) && !l.removedAt && !l.hiddenAt };
+      }),
+      userId,
+    );
+    if (decision.block) {
+      const ref = byId.get(decision.listingId)?.reference ?? '';
+      throw usedError(HttpStatus.CONFLICT, 'USED_DUPLICATE_PHOTO', locale, 'used.err.duplicatePhoto', { reference: ref }, { listingId: decision.listingId });
+    }
+    return decision.flagOf;
+  }
+
+  /** Stores the photo hashes of a listing; flags it (and tells the admins) when another seller has the same photo. */
+  private async recordPhotos(l: { id: string; sellerUserId: string; reference: string; title: string }, hashes: string[], flagOf: string | null) {
+    await this.prisma.usedListingImageHash.deleteMany({ where: { listingId: l.id, sha256: { notIn: hashes.length ? hashes : ['-'] } } });
+    if (hashes.length) {
+      await this.prisma.usedListingImageHash.createMany({
+        data: hashes.map((sha256) => ({ listingId: l.id, sellerUserId: l.sellerUserId, sha256 })),
+        skipDuplicates: true,
+      });
+    }
+    await this.prisma.usedListing.update({ where: { id: l.id }, data: { duplicateFlag: !!flagOf, duplicateOfId: flagOf } });
+    if (flagOf) {
+      await notifyAdmins(
+        this.prisma,
+        'صورة مكررة في سوق المستعمل',
+        `${l.reference} — ${l.title}: إحدى صوره مطابقة لإعلان بائع آخر`,
+        `/dashboard/used-market/${l.id}`,
+        { usedListingId: l.id, duplicateOfId: flagOf },
+      );
+    }
+  }
+
   private async checkCategory(categoryId: string, locale: string) {
     const c = await this.prisma.usedCategory.findUnique({ where: { id: categoryId }, select: { id: true, isActive: true, safetyCritical: true } });
     if (!c || !c.isActive) throw usedError(HttpStatus.BAD_REQUEST, 'UNKNOWN_CATEGORY', locale, 'used.err.category');
@@ -453,6 +518,8 @@ export class UsedMarketService {
     await this.assertNotMuted(userId, locale);
     const country = await this.countryFor(dto.countryCode, dto.regionId, locale);
     const images = this.checkImages(dto.images, locale);
+    const hashes = await this.photoHashes(images);
+    const duplicateOf = await this.checkDuplicates(userId, hashes, locale);
     const documents = await this.files.resolveOwn(userId, dto.documents, locale);
     const category = await this.checkCategory(dto.categoryId, locale);
     await this.assertUnderCap(userId, settings, locale, { countNew: true }, now);
@@ -495,6 +562,7 @@ export class UsedMarketService {
       }
     }
     if (status === 'PENDING_REVIEW') await this.alertPending(row!);
+    await this.recordPhotos(row!, hashes, duplicateOf).catch((err) => this.logger.warn(`Photo hashes for ${row!.id} failed: ${(err as Error).message}`));
     return (await this.views([row!], { id: userId }))[0];
   }
 
@@ -530,9 +598,14 @@ export class UsedMarketService {
     if (dto.regionId !== undefined && dto.regionId) await this.countryFor(l.countryCode, dto.regionId, locale);
     const category = await this.checkCategory(dto.categoryId ?? l.categoryId, locale);
     if (dto.categoryId !== undefined && dto.categoryId !== l.categoryId) set('categoryId', category.id);
+    let photos: { hashes: string[]; flagOf: string | null } | null = null;
     if (dto.images) {
       const images = this.checkImages(dto.images, locale);
-      if (JSON.stringify(images) !== JSON.stringify(l.images)) set('images', images);
+      if (JSON.stringify(images) !== JSON.stringify(l.images)) {
+        set('images', images);
+        const hashes = await this.photoHashes(images);
+        photos = { hashes, flagOf: await this.checkDuplicates(userId, hashes, locale, id) };
+      }
     }
     if (dto.documents !== undefined) {
       const documents = await this.files.resolveOwn(userId, dto.documents, locale);
@@ -567,6 +640,7 @@ export class UsedMarketService {
     }
     const row = await this.prisma.usedListing.update({ where: { id }, data });
     if (next === 'PENDING_REVIEW' && status !== 'PENDING_REVIEW') await this.alertPending(row);
+    if (photos) await this.recordPhotos(row, photos.hashes, photos.flagOf).catch((err) => this.logger.warn(`Photo hashes for ${id} failed: ${(err as Error).message}`));
     return (await this.views([row], { id: userId }))[0];
   }
 
@@ -630,7 +704,15 @@ export class UsedMarketService {
     ]);
     const counts: Record<string, number> = {};
     for (const g of grouped) counts[g.status] = g._count._all;
-    return { items: await this.views(rows, { id: userId }, { viewer: 'seller' }), total, page, limit, counts };
+    // «مباع» + the buyers' confirmation: how many buyers said they bought it.
+    const confirmed = await this.prisma.marketDeal.groupBy({
+      by: ['listingId'],
+      where: { listingId: { in: rows.map((r) => r.id) }, outcome: 'BOUGHT' },
+      _count: { _all: true },
+    });
+    const byListing = new Map(confirmed.map((c) => [c.listingId, c._count._all]));
+    const items = await this.views(rows, { id: userId }, { viewer: 'seller' });
+    return { items: items.map((v: any) => ({ ...v, confirmedBuyers: byListing.get(v.id) ?? 0 })), total, page, limit, counts };
   }
 
   // ── favorites ─────────────────────────────────────────────────────────────
@@ -736,6 +818,12 @@ export class UsedMarketService {
       this.prisma.usedSellerReview.findMany({ where: { revealId: { in: rows.map((r) => r.id) } }, select: { revealId: true, rating: true, comment: true } }),
       this.sellers(rows.map((r) => r.sellerUserId)),
     ]);
+    // «اشتريت الإعلان ده؟» answers (market_deals, one per listing and buyer).
+    const dealRows = await this.prisma.marketDeal.findMany({
+      where: { userId, listingId: { in: rows.map((r) => r.listingId).filter((x): x is string => !!x) } },
+      select: { listingId: true, outcome: true, amount: true, currency: true },
+    });
+    const dealByListing = new Map(dealRows.map((d) => [d.listingId, { ...d, amount: toNum(d.amount) }]));
     const byListing = new Map(listings.map((l) => [l.id, l]));
     const byReveal = new Map(reviews.map((r) => [r.revealId, r]));
     const limits = marketLimits();
@@ -750,6 +838,12 @@ export class UsedMarketService {
           listing: l ? { ...l, price: toNum(l.price), images: Array.isArray(l.images) ? (l.images as string[]).slice(0, 1) : [] } : null,
           seller: sellers.get(r.sellerUserId) ?? null,
           review: byReveal.get(r.id) ?? null,
+          deal: r.listingId ? dealByListing.get(r.listingId) ?? null : null,
+          // The «اشتريت الإعلان ده؟» card: listing reveals without a final answer, after an ask, an hour, or «مباع».
+          dealCard:
+            !!r.listingId &&
+            !['BOUGHT', 'BOUGHT_ELSEWHERE', 'GAVE_UP'].includes(dealByListing.get(r.listingId)?.outcome ?? '') &&
+            (r.dealAskCount > 0 || l?.status === 'SOLD' || Date.now() - r.createdAt.getTime() >= 3_600_000),
         };
       }),
       total,
@@ -852,6 +946,11 @@ export class UsedMarketService {
       data: { reporterUserId: userId, targetType: dto.targetType, reason: dto.reason, note: dto.note ?? null, ...target },
       select: { id: true, status: true, createdAt: true },
     });
+    // «اتباع خلاص»: ask the seller to mark it sold (the listing stays until they or an admin act).
+    if (dto.reason === 'ALREADY_SOLD' && target.listingId && target.sellerUserId) {
+      const l = await this.prisma.usedListing.findUnique({ where: { id: target.listingId }, select: { title: true, reference: true, status: true } });
+      if (l && l.status !== 'SOLD') await notifyUsed(this.prisma, target.sellerUserId, 'soldReported', { title: l.title, reference: l.reference }, { listingId: target.listingId });
+    }
     await notifyAdmins(
       this.prisma,
       'بلاغ جديد في سوق المستعمل',

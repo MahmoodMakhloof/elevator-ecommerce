@@ -230,9 +230,6 @@ export function Header() {
           <Link href="/market/requests">{ar ? "طلبات القطع وعروضها" : "Part requests & offers"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/quotes">{ar ? "طلبات عرض السعر" : "Quote requests"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
           <Link href="/projects">{t.nav.projects}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -257,6 +254,10 @@ export function Header() {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/maintenance">{ar ? "عقود الصيانة" : "Maintenance contracts"}</Link>
+        </DropdownMenuItem>
+        {/* COMPLETE-SERVICES: contracts with technicians/companies («عقودي») */}
+        <DropdownMenuItem asChild>
+          <Link href="/technicians/contracts">{ar ? "عقودي مع الفنيين والشركات" : "My contracts with providers"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/wallet">{t.nav.wallet}</Link>

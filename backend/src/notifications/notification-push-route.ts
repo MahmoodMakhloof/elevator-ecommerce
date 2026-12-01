@@ -6,15 +6,15 @@
  * mobile apps' `notificationRoutes.ts` resolvers:
  *
  *   customer app  — store-order, store-return, wallet, project, quote-request,
- *                   service-request, cabin-order, maintenance, verification,
+ *                   service-request, cabin-order, cabin-designs, maintenance, verification,
  *                   request, support-ticket, tender (owner), tender-bid (bidder: business app),
- *                   service-job, rate-provider, provider-profile (services, customer side),
- *                   provider-job, provider-subscription (services, provider side: a provider
+ *                   service-job, rate-provider, provider-profile, service-contract (services, customer side),
+ *                   provider-job, provider-subscription, provider-contract (services, provider side: a provider
  *                   is a customer account, so the business app receives these too)
  *   both apps     — used-listing, used-wanted, used-contacts (used market, used-market/: any
  *                   account buys and sells, so both apps resolve these)
  *   business app  — trader-order, trader-return, trader-project-order,
- *                   cabin-offer, cabin-order, support-ticket, trader-request
+ *                   cabin-offer, cabin-order, support-ticket, trader-request, market-plan
  *
  * `id` is always the id the app route needs. A few screens also carry the
  * same id under a descriptive key (orderId, returnId, projectId…) for
@@ -93,6 +93,9 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   if (providerJobId) return { screen: 'provider-job', id: providerJobId };
   const providerSubscriptionId = str(m.providerSubscriptionId);
   if (providerSubscriptionId) return { screen: 'provider-subscription', id: providerSubscriptionId };
+  // Maintenance contracts (service-jobs/service-contracts.service.ts): customer «عقودي» / provider «عقود الصيانة».
+  const serviceContractId = str(m.serviceContractId);
+  if (serviceContractId) return { screen: m.contractRole === 'provider' ? 'provider-contract' : 'service-contract', id: serviceContractId };
   const serviceJobId = str(m.serviceJobId);
   if (serviceJobId) {
     const offerId = str(m.offerId);
@@ -111,6 +114,10 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
 
   const ticketId = str(m.ticketId) ?? idFromLink(n.link, ['/support/']);
   if (ticketId) return { screen: 'support-ticket', id: ticketId };
+
+  // Abandoned cabin design reminder (cabin/cabin-commerce.service.ts): the saved-designs list.
+  const cabinDesignId = str(m.cabinDesignId);
+  if (cabinDesignId) return { screen: 'cabin-designs', id: cabinDesignId };
 
   const cabinOrderId = str(m.cabinOrderId) ?? idFromLink(n.link, ['/cabin-orders/']);
   if (cabinOrderId) return { screen: 'cabin-order', id: cabinOrderId };
@@ -191,6 +198,9 @@ function traderRoute(n: RoutableNotification): PushRoute | null {
 
   const partRequestId = str(m.partRequestId);
   if (partRequestId) return { screen: 'trader-request', id: partRequestId };
+
+  // Open-market subscription (profit switch, open-market/market-subscriptions.service.ts).
+  if (str(m.marketSubscriptionId)) return { screen: 'market-plan' };
 
   return null;
 }

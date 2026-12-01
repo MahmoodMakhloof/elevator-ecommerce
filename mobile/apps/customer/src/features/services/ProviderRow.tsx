@@ -2,6 +2,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { Avatar, Badge, Card, Icon, Stars, Text, localizedName, useI18n, useTheme, type servicesApi } from '@montra/core';
+import { TrustBadges } from './ContractKit';
 
 type ProviderCard = servicesApi.ProviderCard;
 
@@ -29,6 +30,7 @@ export function ProviderRow({ provider, onPress }: { provider: ProviderCard; onP
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {p.categories.map((c) => localizedName(c, locale)).join(' · ')}
           </Text>
+          <TrustBadges trust={p.trust} />
           <View style={styles.titleRow}>
             {p.ratingCount > 0 ? (
               <>

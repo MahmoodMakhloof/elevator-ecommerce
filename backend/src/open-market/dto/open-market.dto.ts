@@ -210,7 +210,35 @@ export class CreatePartRequestDto {
   @ApiPropertyOptional({ enum: ['APP', 'WEB'] })
   @IsOptional()
   @IsIn(['APP', 'WEB'])
-  source?: 'APP' | 'WEB';
+  /** WHATSAPP only from the bot (server side, never over HTTP). */
+  source?: 'APP' | 'WEB' | 'WHATSAPP';
+
+  /** «أقبل قطع مستعملة»: sellers of matching used listings are told too, and matching listings show on the request. */
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  acceptUsed?: boolean;
+}
+
+/** POST /market/requests/:id/deal — «اشتريت؟ من مين؟ بكام تقريبًا؟» */
+export class MarketDealAnswerDto {
+  @ApiProperty({ enum: ['BOUGHT', 'NOT_YET', 'BOUGHT_ELSEWHERE', 'GAVE_UP'] })
+  @IsIn(['BOUGHT', 'NOT_YET', 'BOUGHT_ELSEWHERE', 'GAVE_UP'])
+  outcome!: 'BOUGHT' | 'NOT_YET' | 'BOUGHT_ELSEWHERE' | 'GAVE_UP';
+
+  /** BOUGHT: one of the traders whose contact I revealed (optional when there is only one). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  traderId?: string;
+
+  /** Approximate amount paid, in the request currency (optional). */
+  @ApiPropertyOptional({ example: 12500 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(1e12)
+  amount?: number;
 }
 
 /**

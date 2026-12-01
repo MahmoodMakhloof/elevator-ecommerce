@@ -108,6 +108,7 @@ function ListingRow({ l }: { l: UsedAdminListing }) {
         <span className="rounded bg-muted px-2 py-0.5">{USED_STATUS[l.status] ?? l.status}</span>
         {l.safetyCritical ? <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">قسم أمان · {l.documents.length} مستند</span> : null}
         {l.safetyFlag ? <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">كلمات أمان في النص</span> : null}
+        {l.duplicateFlag ? <span className="rounded bg-orange-100 px-2 py-0.5 text-orange-800">صورة مكررة</span> : null}
         {l.hiddenAt ? <span className="rounded bg-red-100 px-2 py-0.5 text-red-800">{l.fraudAt ? "احتيال" : "مخفي"}</span> : null}
         {l.featured ? <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-800">مميز</span> : null}
       </div>
@@ -122,16 +123,17 @@ function Listings({ fixedStatus }: { fixedStatus?: string }) {
   const [countryCode, setCountryCode] = useState("");
   const [q, setQ] = useState("");
   const [safety, setSafety] = useState(false);
+  const [duplicates, setDuplicates] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(30);
   const data = useAsync(
     () =>
-      usedAdminApi.listings({ status: fixedStatus ?? (status || undefined), categoryId: categoryId || undefined, countryCode: countryCode || undefined, q: q || undefined, safety: safety ? "1" : undefined, page, limit }) as Promise<{
+      usedAdminApi.listings({ status: fixedStatus ?? (status || undefined), categoryId: categoryId || undefined, countryCode: countryCode || undefined, q: q || undefined, safety: safety ? "1" : undefined, duplicates: duplicates ? "1" : undefined, page, limit }) as Promise<{
         items: UsedAdminListing[];
         total: number;
         counts: Record<string, number>;
       }>,
-    [fixedStatus, status, categoryId, countryCode, q, safety, page, limit],
+    [fixedStatus, status, categoryId, countryCode, q, safety, duplicates, page, limit],
   );
   const sel = "h-10 rounded border border-input bg-card px-3 text-sm";
   return (
@@ -152,6 +154,9 @@ function Listings({ fixedStatus }: { fixedStatus?: string }) {
           <input className={sel} placeholder="بحث: عنوان، رقم، ماركة" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
           <label className="flex items-center gap-1 text-sm">
             <input type="checkbox" checked={safety} onChange={(e) => setSafety(e.target.checked)} /> أقسام الأمان والمعلَّمة فقط
+          </label>
+          <label className="flex items-center gap-1 text-sm">
+            <input type="checkbox" checked={duplicates} onChange={(e) => { setDuplicates(e.target.checked); setPage(1); }} /> صور مكررة من بائع آخر
           </label>
         </div>
       ) : (

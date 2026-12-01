@@ -2,6 +2,32 @@
 import type { Messages } from '@montra/core';
 
 export const market = {
+  /** COMPLETE-MARKET: deal confirmation, alternatives, store link, badges. */
+  storeLink: { askTraders: 'اطلب عروض أسعار من تجار آخرين' },
+  deal: {
+    title: 'هل اشتريت؟',
+    subtitle: 'ممّن؟ وبكم تقريبًا؟ إجابتك تساعد غيرك على اختيار التاجر المناسب.',
+    BOUGHT: 'اشتريت من تاجر هنا',
+    NOT_YET: 'ليس بعد',
+    BOUGHT_ELSEWHERE: 'اشتريت من مكان آخر',
+    GAVE_UP: 'لم أعد أحتاجها',
+    fromWhom: 'ممّن اشتريت؟',
+    amount: 'بكم تقريبًا؟ (اختياري)',
+    send: 'إرسال',
+    thanks: 'شكرًا، سجّلنا إجابتك',
+    answered: 'إجابتك: {answer}',
+    change: 'تعديل',
+  },
+  alt: {
+    title: 'بدائل متاحة الآن',
+    rescue: 'لم تصل عروض بعد. هذه قطع قد تناسبك، ونحن ندعو تجارًا آخرين.',
+    inStore: 'هذه القطعة متوفرة في المتجر بسعر {price}',
+    buyNow: 'اشترِ الآن',
+    usedTitle: 'إعلانات مستعملة مطابقة',
+    usedHint: 'طلبت قطعًا مستعملة أيضًا: أبلغنا البائعين المطابقين.',
+    wanted: 'ردود البائعين',
+    negotiable: 'قابل للتفاوض',
+  },
   screens: {
     newRequest: 'طلب قطعة',
     request: 'تفاصيل الطلب',
@@ -20,6 +46,8 @@ export const market = {
     openSettings: 'فتح الإعدادات',
   },
   new: {
+    acceptUsed: 'أقبل قطعًا مستعملة',
+    acceptUsedHint: 'نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.',
     photosLabel: 'صور القطعة أو لوحة البيانات',
     photosHint: 'الصورة الواضحة توفّر عليك الكتابة. حتى {max} صور.',
     camera: 'صوّر',
@@ -152,6 +180,10 @@ export const market = {
     expiredNoOffers: 'أعد نشره ليصل إلى التجار من جديد. اختيار القسم وإضافة صورة واضحة يساعدان.',
   },
   offer: {
+    subscriber: 'تاجر مشترك',
+    confirmedDeals: '{count} صفقات مؤكدة',
+    confirmedDeal: 'صفقة مؤكدة',
+    nearMarket: 'السعر قريب من متوسط السوق',
     best: 'أقل سعر',
     expired: 'انتهت صلاحيته',
     withdrawn: 'سحبه التاجر',

@@ -7,6 +7,7 @@ import type { Messages } from '@montra/core';
 
 export const trader = {
   screens: {
+    marketPlan: 'خطة السوق المفتوح',
     request: 'طلب قطعة',
     marketSettings: 'إعدادات الطلبات',
     order: 'تفاصيل الطلب',
@@ -105,6 +106,12 @@ export const trader = {
 
   // ------------------------------------------------------------ open market
   market: {
+    // COMPLETE-MARKET: deal confirmation, usage meter
+    dealConfirmed: 'صفقة مؤكدة',
+    dealConfirmedAmount: 'صفقة مؤكدة · {amount}',
+    dealLost: 'اشترى العميل من غيرك',
+    statsDeals: 'صفقات مؤكدة',
+    plan: 'خطتي',
     // History, stats (MARKET-CORE)
     tabClosed: 'منتهية',
     tabHistory: 'عروضي',
@@ -143,6 +150,37 @@ export const trader = {
     unseenA11y: 'طلب جديد لم تفتحه',
     openRequestA11y: 'فتح طلب {title}',
     newCountA11y: '{count} طلبات جديدة',
+  },
+
+  plan: {
+    intro: 'السوق المفتوح مجاني الآن. حين يُفعَّل الحد الشهري، يرسل غير المشتركين عددًا محددًا من العروض الجديدة كل شهر، والمشتركون بلا حد.',
+    usage: 'استخدمت {used} من {limit} عرضًا هذا الشهر',
+    unlimited: 'عروض بلا حد',
+    resets: 'يتجدد الحد في {date}',
+    subscribedUntil: 'اشتراكك ساري حتى {date}',
+    exempt: 'حسابك معفى من الحد',
+    free: 'مجاني: {count} عرضًا جديدًا كل شهر',
+    off: 'لا توجد اشتراكات الآن: السوق المفتوح مجاني للجميع.',
+    notAvailable: 'الاشتراك غير متاح في دولتك بعد.',
+    price: 'الاشتراك الشهري: {price}',
+    months: 'المدة',
+    monthsValue: { zero: '{count} شهر', one: 'شهر واحد', two: 'شهران', few: '{count} أشهر', many: '{count} شهرًا', other: '{count} شهر' },
+    total: 'الإجمالي: {amount}',
+    payWallet: 'ادفع من المحفظة',
+    walletBalance: 'رصيد المحفظة: {amount}',
+    payBank: 'تحويل بنكي',
+    bankTitle: 'حوّل المبلغ إلى الحساب التالي ثم ارفع صورة الإيصال:',
+    reference: 'اكتب الرقم المرجعي {code} في التحويل',
+    uploadReceipt: 'رفع صورة الإيصال',
+    receiptSent: 'وصل الإيصال، ستُراجعه الإدارة.',
+    cancel: 'إلغاء',
+    activated: 'تم تفعيل اشتراكك',
+    failed: 'تعذّر إتمام العملية.',
+    history: 'المدفوعات',
+    rejected: 'رُفض: {reason}',
+    status: { PENDING: 'بانتظار التحويل', RECEIPT_SUBMITTED: 'قيد المراجعة', ACTIVE: 'مفعّل', REJECTED: 'مرفوض', CANCELLED: 'ملغى' },
+    quotaTitle: 'انتهت عروضك المجانية لهذا الشهر',
+    upgrade: 'اشترك الآن',
   },
 
   requester: {

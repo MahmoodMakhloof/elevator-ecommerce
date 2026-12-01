@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrderPaymentReceiptCard } from "@/components/orders/OrderPaymentReceiptCard";
+import { WalletPayCard } from "@/components/orders/WalletPayCard";
 import { orderPaymentLabel } from "@/lib/payments/payment-options";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -481,6 +482,14 @@ export default function OrderDetailsPage() {
           )}
 
           {/* Bank-transfer receipt: where to send the money and how to upload proof */}
+          {(order.depositStatus === "PENDING" || order.depositStatus === "RECEIPT_SUBMITTED") && (
+            <WalletPayCard
+              due={Math.max(0, Number(order.depositAmount ?? 0) - Number(order.walletPaidAmount ?? 0))}
+              walletPaid={Number(order.walletPaidAmount ?? 0)}
+              pay={() => apiClient.payOrderFromWallet(order.id)}
+              onDone={loadOrder}
+            />
+          )}
           <OrderPaymentReceiptCard order={order} onDone={loadOrder} />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
@@ -622,6 +631,12 @@ export default function OrderDetailsPage() {
                                     : null;
                                 const shipInvoice = subOrder.invoices?.[0];
                                 if (fee == null) {
+                                  // Checkout estimate until the real fee is set.
+                                  if (subOrder.deliveryFeeEstimate != null) {
+                                    return isAr
+                                      ? `${formatCurrency(Number(subOrder.deliveryFeeEstimate))} · تقديري، يتأكد بعد الشحن`
+                                      : `${formatCurrency(Number(subOrder.deliveryFeeEstimate))} · estimate, confirmed after shipping`;
+                                  }
                                   return isAr ? "في انتظار التسعير" : "Awaiting pricing";
                                 }
                                 const state = shipFeeState(subOrder);

@@ -13,7 +13,7 @@
  * projectsApi.tenderPrefill(id) (POST /projects/:id/tender-prefill).
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, View } from 'react-native';
 import {
@@ -27,6 +27,7 @@ import {
   SectionHeader,
   Text,
   apiErrorMessage,
+  localizedName,
   projectsApi,
   toast,
   useApi,
@@ -43,6 +44,8 @@ import { ProjectOrdersList } from '../../../src/features/projects/project/Projec
 import { SpecSummary } from '../../../src/features/projects/project/SpecSummary';
 import { BomList } from '../../../src/features/projects/project/BomList';
 import { shareProject } from '../../../src/features/projects/project/projectShare';
+import { BomOutputsCard } from '../../../src/features/projects/project/BomOutputsCard';
+import type { OutputLine } from '../../../src/features/projects/project/bomOutputs';
 
 export default function ProjectIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -61,6 +64,28 @@ export default function ProjectIdScreen() {
     },
     [id],
     { enabled: !!id },
+  );
+
+  // «تقديري» per line + total; re-read whenever the project (its BOM) changes.
+  const bomItems = data?.project.bomItems;
+  const est = useApi((signal) => projectsApi.projectBomEstimate(id, signal), [id, bomItems], { enabled: !!id && !!bomItems?.length });
+  const estimates = useMemo(
+    () => (est.data ? Object.fromEntries(est.data.lines.map((l) => [l.key, l.total])) : null),
+    [est.data],
+  );
+  const outputLines: OutputLine[] = useMemo(
+    () =>
+      (bomItems ?? []).map((b) => {
+        const itemName = b.item ? localizedName(b.item, locale) : '';
+        return {
+          key: b.id,
+          name: itemName || b.productRole,
+          quantity: b.quantity,
+          unitLabel: t(`projects.spec.unit.${b.unit}`),
+          specs: itemName && itemName !== b.productRole ? b.productRole : '',
+        };
+      }),
+    [bomItems, locale, t],
   );
 
   const title = <Stack.Screen options={{ title: t('projects.screens.project') }} />;
@@ -172,19 +197,23 @@ export default function ProjectIdScreen() {
           {awarded ? <Badge label={t('projects.bom.locked')} tone="danger" /> : null}
         </View>
         {editable ? <Text variant="caption">{t('projects.bomTool.editableHint')}</Text> : null}
-        <BomList projectId={project.id} items={project.bomItems} editable={editable} onChanged={refresh} />
+        <BomList projectId={project.id} items={project.bomItems} editable={editable} onChanged={refresh} estimates={editable ? estimates : null} />
       </View>
 
       {editable && !hasLines ? <Text variant="caption">{t('projects.bomTool.emptyBom')}</Text> : null}
       {editable && hasLines ? (
-        <Card>
-          <View style={{ gap: theme.spacing.sm }}>
-            <Text variant="caption">{t('projects.bomTool.convertHint')}</Text>
-            <Button label={t('projects.bomTool.convertToTender')} variant="electric" icon="hammer-outline" onPress={convertToTender} disabled={!!busy} fullWidth />
-          </View>
-        </Card>
+        <BomOutputsCard
+          lines={outputLines}
+          estimate={est.data ?? null}
+          estimateLoading={est.loading}
+          name={project.name}
+          onExportExcel={() => void exportExcel()}
+          exporting={busy === 'export'}
+          onConvertToTender={convertToTender}
+          disabled={!!busy}
+        />
       ) : null}
-      {hasLines ? (
+      {hasLines && !editable ? (
         <Button
           label={t('projects.bomTool.exportExcel')}
           variant="outline"

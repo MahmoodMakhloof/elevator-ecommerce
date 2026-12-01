@@ -11,6 +11,9 @@ import { GeoService } from '../geo/geo.service';
 import { placeLabel } from './open-market.service';
 import { t, whatsappLang } from '../i18n/i18n';
 import { requestHeadline, traderHeadline } from './market-text';
+import { readMarketSettings } from './market-settings';
+import { rescueDue } from './market-match';
+import { notificationI18n } from '../notifications/notification-i18n';
 import {
   CUSTOMER_WHATSAPP_BATCH_MS,
   REVIEW_REQUEST_DELAY_MS,
@@ -341,28 +344,69 @@ export class OpenMarketScheduler {
     }
   }
 
+  /**
+   * No-response rescue: an open request still without offers after
+   * `market.rescueHours` (default 6) awake hours in its country
+   * (market-match.rescueDue) → an admin alert whose link opens the invite
+   * dialog («دعوة تجار» in one click), and the customer is told to look at the
+   * alternatives on the request page (store items, used listings). Once per
+   * request (staleAlertedAt / rescueAt).
+   */
   async staleAlert(now: Date) {
-    const stale = await this.prisma.partRequest.findMany({
+    const settings = await readMarketSettings(this.prisma);
+    const candidates = await this.prisma.partRequest.findMany({
       where: {
         status: 'OPEN',
         offersCount: 0,
         staleAlertedAt: null,
-        createdAt: { lte: new Date(now.getTime() - STALE_REQUEST_MS) },
+        hiddenAt: null,
+        expiresAt: { gt: now },
+        createdAt: { lte: new Date(now.getTime() - Math.max(STALE_REQUEST_MS, settings.rescueHours * 3_600_000)) },
       },
+      orderBy: { createdAt: 'asc' },
       take: BATCH,
-      select: { id: true, reference: true, title: true, lineCount: true, _count: { select: { dispatches: true } } },
+      select: {
+        id: true,
+        userId: true,
+        reference: true,
+        title: true,
+        lineCount: true,
+        status: true,
+        offersCount: true,
+        hiddenAt: true,
+        expiresAt: true,
+        createdAt: true,
+        staleAlertedAt: true,
+        country: { select: { timezone: true } },
+        _count: { select: { dispatches: true } },
+      },
     });
-    for (const r of stale) {
+    for (const r of candidates) {
+      if (!rescueDue(r, r.country.timezone, settings.rescueHours, now)) continue;
       await this.notifications
         .create({
           type: 'SYSTEM_ALERT',
           title: t('ar', 'market.stale.title'),
           message: t('ar', 'market.stale.body', { reference: r.reference, title: requestHeadline(r.title, r.lineCount, 'ar'), count: r._count.dispatches }),
-          link: `/dashboard/part-requests/${r.id}`,
-          metadata: { partRequestId: r.id },
+          // ?invite=1 opens the invite dialog on the admin request page.
+          link: `/dashboard/part-requests/${r.id}?invite=1`,
+          metadata: { partRequestId: r.id, kind: 'MARKET_RESCUE', action: 'invite' },
         })
         .catch(() => undefined);
-      await this.prisma.partRequest.update({ where: { id: r.id }, data: { staleAlertedAt: now } });
+      // The customer: «لم تصل عروض بعد — شوف البدائل» (in-app, mirrored as a push to the request screen).
+      const params = { title: requestHeadline(r.title, r.lineCount, 'ar') };
+      await this.notifications
+        .create({
+          userId: r.userId,
+          // SYSTEM_ALERT is mirrored as a push (PART_OFFER_RECEIVED is self-pushed); metadata.partRequestId → "request".
+          type: 'SYSTEM_ALERT',
+          title: t('ar', 'market.rescue.title'),
+          message: t('ar', 'market.rescue.body', params),
+          link: `/market/requests/${r.id}#alternatives`,
+          metadata: { partRequestId: r.id, reference: r.reference, kind: 'REQUEST_RESCUE', ...notificationI18n('market.rescue.title', 'market.rescue.body', params) } as any,
+        })
+        .catch(() => undefined);
+      await this.prisma.partRequest.update({ where: { id: r.id }, data: { staleAlertedAt: now, rescueAt: now } });
     }
   }
 }

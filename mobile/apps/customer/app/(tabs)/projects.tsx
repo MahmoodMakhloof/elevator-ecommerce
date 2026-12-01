@@ -54,7 +54,8 @@ export default function TabsProjectsScreen() {
         icon="business-outline"
         title={t('projects.hub.projects')}
         subtitle={t('projects.hub.projectsHint')}
-        action={{ label: t('projects.hub.newProject'), onPress: authed('/project/new') }}
+        // Guests run the free BOM tool locally (project/tool); signed-in users save a project.
+        action={{ label: t('projects.hub.newProject'), onPress: signedIn ? authed('/project/new') : () => go('/project/tool') }}
         seeAll={data?.projects?.length ? { label: t('common.seeAll'), onPress: () => go('/project/list') } : undefined}
       >
         {data?.projects?.slice(0, PREVIEW).map((p) => (
@@ -69,24 +70,26 @@ export default function TabsProjectsScreen() {
         ))}
       </HubSection>
 
-      <HubSection
-        icon="document-text-outline"
-        title={t('projects.hub.quotes')}
-        subtitle={t('projects.hub.quotesHint')}
-        action={{ label: t('projects.hub.newQuote'), onPress: () => go('/project/quotes/new') }}
-        secondary={{ label: t('projects.hub.trackQuote'), icon: 'search-outline', onPress: () => go('/project/quotes') }}
-      >
-        {data?.quotes?.slice(0, PREVIEW).map((q) => (
-          <HubPreviewRow
-            key={q.id}
-            title={q.reference}
-            subtitle={t('projects.quotes.lines', { count: q.lineCount })}
-            kind="quote"
-            status={q.status}
-            onPress={() => go({ pathname: '/project/quotes/[id]', params: { id: q.id } })}
-          />
-        ))}
-      </HubSection>
+      {/* Manual quote requests are retired (docs/STORE.md): only earlier ones stay readable. */}
+      {data?.quotes?.length ? (
+        <HubSection
+          icon="document-text-outline"
+          title={t('projects.hub.quotes')}
+          subtitle={t('projects.hub.quotesHint')}
+          action={{ label: t('projects.hub.quotesHistory'), icon: 'time-outline', onPress: () => go('/project/quotes') }}
+        >
+          {data?.quotes?.slice(0, PREVIEW).map((q) => (
+            <HubPreviewRow
+              key={q.id}
+              title={q.reference}
+              subtitle={t('projects.quotes.lines', { count: q.lineCount })}
+              kind="quote"
+              status={q.status}
+              onPress={() => go({ pathname: '/project/quotes/[id]', params: { id: q.id } })}
+            />
+          ))}
+        </HubSection>
+      ) : null}
 
       <HubSection
         icon="cube-outline"

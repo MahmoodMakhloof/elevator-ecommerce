@@ -27,6 +27,11 @@ interface BOMTableProps {
   projectId: string;
   isConfirmed?: boolean;
   onUpdate?: () => void;
+  /**
+   * «تقديري» line totals by bom item id (GET /projects/:id/bom-estimate).
+   * When given, an estimate column is shown; null value = «غير متاح».
+   */
+  estimates?: Record<string, number | null> | null;
 }
 
 const BOM_UNITS: BOMUnit[] = ["PCS", "SET", "M", "KG"];
@@ -61,6 +66,7 @@ export function BOMTable({
   projectId,
   isConfirmed = false,
   onUpdate,
+  estimates,
 }: BOMTableProps) {
   const { toast } = useToast();
   const { t, locale } = useLanguage();
@@ -250,6 +256,9 @@ export function BOMTable({
                 <th className="px-5 py-3.5 text-start font-semibold">
                   {t.projectDetails.bomTable.unit}
                 </th>
+                {estimates && (
+                  <th className="px-5 py-3.5 text-end font-semibold">{t.bomTool.estimateColumn}</th>
+                )}
                 {!isConfirmed && (
                   <th className="px-5 py-3.5 text-end font-semibold">
                     {t.projectDetails.bomTable.actions}
@@ -357,6 +366,15 @@ export function BOMTable({
                         <Badge variant="outline">{unitLabel(item.unit)}</Badge>
                       )}
                     </td>
+                    {estimates && (
+                      <td className="px-5 py-3.5 text-end tabular-nums">
+                        {typeof estimates[item.id] === "number" && (estimates[item.id] as number) > 0 ? (
+                          new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 }).format(estimates[item.id] as number)
+                        ) : (
+                          <span className="text-xs text-muted-foreground">{t.bomTool.notAvailable}</span>
+                        )}
+                      </td>
+                    )}
                     {!isConfirmed && (
                       <td className="px-5 py-3.5">
                         {isEditing ? (
@@ -455,6 +473,7 @@ export function BOMTable({
                       </SelectContent>
                     </Select>
                   </td>
+                  {estimates && <td className="px-5 py-3.5" />}
                   <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1">
                       <Button

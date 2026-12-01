@@ -22,7 +22,33 @@ export interface TenderItemInput {
   unit?: string;
 }
 
+/** Owner-provided scale (optional), shown in the teaser before companies pay. */
+export type BuildingType = "RESIDENTIAL" | "COMMERCIAL" | "ADMINISTRATIVE" | "HOSPITAL" | "HOTEL" | "MALL" | "INDUSTRIAL" | "GOVERNMENT" | "OTHER";
+export type ValueBand = "UNDER_100K" | "100K_500K" | "500K_2M" | "2M_10M" | "OVER_10M";
+export interface TenderScale {
+  buildingType: BuildingType | null;
+  floors: number | null;
+  elevatorsCount: number | null;
+  valueBand: ValueBand | null;
+}
+/** The customer's seriousness as companies see it before paying entry. */
+export interface CustomerRecord {
+  published: number;
+  awarded: number;
+  cancelled: number;
+  notAwarded: number;
+  /** «نسبة الترسية» (null without decided tenders). */
+  awardRate: number | null;
+  reliability: { count: number; average: number | null };
+  memberSince: string | null;
+}
+export type TenderProgress = "ON_TRACK" | "DELAYED" | "STOPPED";
+
 export interface CreateTenderInput {
+  buildingType?: BuildingType | null;
+  floors?: number | null;
+  elevatorsCount?: number | null;
+  valueBand?: ValueBand | null;
   title: string;
   description?: string;
   services: TenderService[];
@@ -81,6 +107,10 @@ export interface TenderTeaser {
   entryFee: number;
   currency: string;
   currencyDecimals: number;
+  scale?: TenderScale;
+  /** Bidder views: companies already in, and the customer's record. */
+  companiesJoined?: number;
+  customer?: CustomerRecord | null;
 }
 
 export interface MyTenderRow extends TenderTeaser {
@@ -175,6 +205,9 @@ export interface OwnerTender {
   winnerContact: Contact | null;
   payments: TenderPayment[];
   review: { rating: number; comment: string | null; createdAt: string; counted: boolean } | null;
+  scale?: TenderScale;
+  followUp?: { askedAt: string | null; mine: TenderProgress | null; mineAt: string | null; company: TenderProgress | null; companyAt: string | null } | null;
+  companyReview?: { rating: number; comment: string | null; createdAt: string } | null;
   canEdit: boolean;
   canPay: boolean;
   canCloseEarly: boolean;
@@ -236,6 +269,9 @@ export type BidderTender =
       canBid: boolean;
       outcome: "WON" | "LOST" | "CANCELLED" | "EXPIRED" | null;
       customerContact: Contact | null;
+      followUp?: { askedAt: string | null; mine: TenderProgress | null; mineAt: string | null; customer: TenderProgress | null; customerAt: string | null } | null;
+      myCustomerReview?: { rating: number; comment: string | null; createdAt: string } | null;
+      canRateCustomer?: boolean;
     };
 
 export interface BidInput {

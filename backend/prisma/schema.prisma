@@ -970,6 +970,16 @@ model Order {
   adminMargin             Decimal? @db.Decimal(19, 4) // admin_margin = total - internalSupplierPrice
   destinationSectionId    String? // Destination section for shipping calculation
   stockReservedAtCheckout Boolean  @default(false) // true when reservedStock was incremented at checkout
+  /// Part of the payment hold (depositAmount) paid from the customer wallet
+  /// (orders/order-wallet.ts); the rest is the bank transfer. Refunded to the wallet on cancel.
+  walletPaidAmount        Decimal  @default(0) @db.Decimal(19, 4)
+  /// Estimated delivery fees shown at checkout («تقديري، يتأكد بعد الشحن»);
+  /// detail = [{ supplierId, itemIds, shippingClass, estimate }]. The real fee is SubOrder.deliveryFee.
+  shippingEstimate        Decimal? @db.Decimal(19, 4)
+  shippingEstimateDetail  Json?
+  /// Platform margin against the pricing engine's priced supplier, after loyalty
+  /// (what the price on screen implied). Actual margin = Σ active sub-order adminMargin.
+  displayedMargin         Decimal? @db.Decimal(19, 4)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1097,6 +1107,9 @@ model OrderItem {
   regularPrice          Decimal? @db.Decimal(19, 4)
   proDiscountPct        Decimal? @db.Decimal(5, 2)
   commissionBefore      Decimal? @db.Decimal(19, 4)
+  /// The supplier the pricing engine priced this line on, and its unit price then.
+  pricedSupplierId      String?
+  pricedSupplierPrice   Decimal? @db.Decimal(19, 4)
   createdAt             DateTime @default(now())
 
   // Relations
@@ -1637,6 +1650,10 @@ model SubOrder {
   deliveryFeeSetAt        DateTime?
   /// Set when an admin overrides the fee; the supplier can no longer re-pick.
   deliveryFeeOverriddenAt DateTime?
+  /// Checkout estimate for this shipment, and |final − estimate| / estimate × 100
+  /// once the real fee is set (admin warning above shipping_estimate_warn_pct).
+  deliveryFeeEstimate     Decimal?       @db.Decimal(19, 4)
+  deliveryFeeVariancePct  Decimal?       @db.Decimal(9, 2)
   sourceSectionId         String? // Trader's section (where shipment originates)
   destinationSectionId    String? // Customer's section (where shipment goes)
   assignedAt              DateTime? // When assigned to trader
@@ -2029,6 +2046,9 @@ model CommissionInvoice {
   // Ledger Entries
   ledgerEntries CommissionLedgerEntry[]
 
+  // In-app payments of this invoice (receipt for finance, or netted from held money)
+  payments CommissionPayment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2037,6 +2057,45 @@ model CommissionInvoice {
   @@index([periodStart, periodEnd])
   @@index([dueDate])
   @@map("commission_invoices")
+}
+
+enum CommissionPaymentMethod {
+  BANK_TRANSFER // trader uploaded a transfer receipt; finance confirms
+  HELD_BALANCE // netted from money the platform holds for the trader
+}
+
+enum CommissionPaymentStatus {
+  PENDING_REVIEW
+  CONFIRMED
+  REJECTED
+}
+
+/// A trader paying a commission invoice in-app («سدّد المستحقات»). One receipt
+/// pays one payment (UploadedAsset.exclusiveTo); confirming it marks the invoice
+/// paid through CommissionInvoiceService.markInvoicePaid (PAID ledger entry).
+model CommissionPayment {
+  id              String                  @id @default(uuid())
+  traderId        String
+  invoiceId       String
+  method          CommissionPaymentMethod @default(BANK_TRANSFER)
+  status          CommissionPaymentStatus @default(PENDING_REVIEW)
+  amount          Decimal                 @db.Decimal(19, 4)
+  receiptUrl      String?                 @db.VarChar(500)
+  receiptAssetId  String?
+  reference       String?                 @db.VarChar(120)
+  submittedById   String
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?                 @db.Text
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  invoice CommissionInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([traderId])
+  @@index([invoiceId])
+  @@index([status])
+  @@map("commission_payments")
 }
 
 // Trader Ledger Model - Monthly accounting view for traders
@@ -2532,6 +2591,8 @@ model CabinDesign {
   // Set when the customer generates a share link for this design; null otherwise.
   shareToken     String?           @unique
   sharedAt       DateTime?
+  /// One «abandoned design» reminder (cabin-design-reminder.cron.ts), never twice.
+  reminderSentAt DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -2603,6 +2664,13 @@ model CabinOrder {
   depositReference   String? // customer-provided transfer reference number
   depositReceiptAt   DateTime?
   depositSettledAt   DateTime?
+  /// Part of the deposit paid from the customer wallet (rest by transfer).
+  walletPaidAmount    Decimal   @default(0) @db.Decimal(19, 4)
+  /// Customer pressed «استلمت الكابينة»; escrow auto-releases after the dispute window.
+  customerConfirmedAt DateTime?
+  /// Customer reported a problem: auto-release stops, admin settles by hand.
+  disputeOpenedAt     DateTime?
+  disputeReason       String?   @db.Text
 
   // Order status at the moment of cancellation — kept for the audit trail
   cancelledFromStatus String?
@@ -3646,6 +3714,15 @@ model PartRequest {
   hiddenById     String?
   /// Last time an admin sent it again to newly matching traders.
   redispatchedAt DateTime?
+  /// Deal confirmation («اشتريت؟»): last time the customer was asked, and how many times (≤ 2).
+  dealAskedAt    DateTime?
+  dealAskCount   Int              @default(0)
+  /// No-response rescue: the customer was shown alternatives (store items, used listings).
+  rescueAt       DateTime?
+  /// «أقبل قطع مستعملة»: sellers of matching used listings are told too (through a wanted ad).
+  acceptUsed     Boolean          @default(false)
+  usedWantedId   String?
+  usedNotifiedAt DateTime?
   /// Quote lines (parts/services), 1..30: [{ no, kind, name, quantity, unit, brand,
   /// partNumber, notes, images, categoryId }]. Null on single-part requests from
   /// before lines existed: read as one line (open-market/market-lines.ts).
@@ -3901,6 +3978,8 @@ enum MarketReportReason {
   NO_RESPONSE
   PROHIBITED
   OTHER
+  /// «اتباع خلاص»: the used listing is already sold (used market).
+  ALREADY_SOLD
 }
 
 enum MarketReportStatus {
@@ -4056,6 +4135,14 @@ model ServiceProviderProfile {
   jobsReceived    Int             @default(0)
   offersSent      Int             @default(0)
   statsUpdatedAt  DateTime?
+  /// Trust badges (providers/trust-badges.ts), refreshed nightly and on change:
+  /// deals customers confirmed as HIRED with this provider,
+  confirmedDeals  Int             @default(0)
+  /// % of counted ratings that come from a confirmed deal («صفقة مؤكدة»),
+  dealRatingShare Int?
+  /// ACTIVE maintenance contracts.
+  activeContracts Int             @default(0)
+  badgesUpdatedAt DateTime?
   /// The provider paused new jobs (vacation…). Still listed.
   acceptingJobs   Boolean         @default(true)
   tier            ProviderTier    @default(FREE)
@@ -4080,6 +4167,8 @@ model ServiceProviderProfile {
   reveals       ServiceContactReveal[]
   reviews       ServiceProviderReview[]
   subscriptions ProviderSubscription[]
+  contracts     ServiceContract[]
+  deals         ServiceDeal[]
 
   @@index([countryCode, hiddenAt])
   @@index([rating])
@@ -4496,15 +4585,28 @@ model Tender {
   hiddenAt         DateTime?
   hiddenById       String?
   hideReason       String?      @db.Text
+  /// Owner-provided scale for the teaser (tender-policy.ts TENDER_BUILDING_TYPES / TENDER_VALUE_BANDS), optional.
+  buildingType     String?      @db.VarChar(20)
+  floors           Int?
+  elevatorsCount   Int?
+  valueBand        String?      @db.VarChar(12)
+  /// «المشروع ماشي؟» asked of both sides tenders.followUpDays after the award (once).
+  followUpAt       DateTime?
+  /// ON_TRACK | DELAYED | STOPPED (TENDER_PROGRESS), each side's latest answer.
+  ownerProgress    String?      @db.VarChar(12)
+  ownerProgressAt  DateTime?
+  bidderProgress   String?      @db.VarChar(12)
+  bidderProgressAt DateTime?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
-  items        TenderItem[]
-  files        TenderFile[]
-  participants TenderParticipant[]
-  bids         TenderBid[]
-  payments     TenderPayment[]
-  review       TenderReview?
+  items          TenderItem[]
+  files          TenderFile[]
+  participants   TenderParticipant[]
+  bids           TenderBid[]
+  payments       TenderPayment[]
+  review         TenderReview?
+  customerReview TenderCustomerReview?
 
   @@index([status, deadline])
   @@index([customerId, createdAt])
@@ -4651,6 +4753,168 @@ model TenderReview {
   @@map("tender_reviews")
 }
 
+/// The winning company rates the customer (shown to companies as customer reliability).
+model TenderCustomerReview {
+  id           String   @id @default(uuid())
+  tenderId     String   @unique
+  customerId   String
+  bidderUserId String
+  rating       Int
+  comment      String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  tender Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("tender_customer_reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance contracts (عقود الصيانة) and service deal confirmation —
+// docs/SERVICES.md. Customer ids are plain columns (no relation to User).
+// ---------------------------------------------------------------------------
+
+enum ServiceContractStatus {
+  PROPOSED
+  ACTIVE
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+  CANCELLED
+  COMPLETED
+}
+
+enum ServiceContractVisitStatus {
+  SCHEDULED
+  LOGGED
+  CONFIRMED
+  DISPUTED
+  MISSED
+  CANCELLED
+}
+
+/// A provider's maintenance contract with a customer. Money is off-platform
+/// (agreed price recorded only); `billing` IN_APP is reserved for later.
+model ServiceContract {
+  id               String                @id @default(uuid())
+  /// SC-XXXXXX
+  reference        String                @unique @db.VarChar(20)
+  providerId       String
+  customerId       String
+  /// Proposed from this job (optional).
+  jobId            String?
+  /// Renewal of this contract.
+  renewalOfId      String?
+  status           ServiceContractStatus @default(PROPOSED)
+  elevatorsCount   Int
+  buildingAddress  String                @db.VarChar(300)
+  brand            String?               @db.VarChar(100)
+  countryCode      String                @db.Char(2)
+  regionId         String?
+  city             String?               @db.VarChar(100)
+  monthlyPrice     Decimal               @db.Decimal(15, 3)
+  currency         String                @db.VarChar(3)
+  currencyDecimals Int                   @default(2)
+  visitsPerMonth   Int
+  months           Int
+  startDate        DateTime
+  /// Exclusive: startDate + months.
+  endDate          DateTime
+  terms            String?               @db.Text
+  /// OFF_PLATFORM | IN_APP (contract-policy.ts; admin switch providers.contractBilling).
+  billing          String                @default("OFF_PLATFORM") @db.VarChar(20)
+  acceptedAt       DateTime?
+  declinedAt       DateTime?
+  declineReason    String?               @db.Text
+  withdrawnAt      DateTime?
+  expiredAt        DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  /// CUSTOMER | PROVIDER | ADMIN
+  cancelledBy      String?               @db.VarChar(10)
+  cancelReason     String?               @db.Text
+  /// "Ends soon — renew?" sent to both sides (once).
+  renewalNoticeAt  DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  visits   ServiceContractVisit[]
+
+  @@index([customerId, status])
+  @@index([providerId, status])
+  @@index([status, endDate])
+  @@index([status, createdAt])
+  @@index([countryCode, status])
+  @@map("service_contracts")
+}
+
+model ServiceContractVisit {
+  id          String                     @id @default(uuid())
+  contractId  String
+  seq         Int
+  dueDate     DateTime
+  status      ServiceContractVisitStatus @default(SCHEDULED)
+  visitedAt   DateTime?
+  notes       String?                    @db.Text
+  /// Our uploads: ["https://…/uploads/…"].
+  photos      Json?
+  /// [{ title, description, needsPart, partRequestId }] (contract-policy.ts VisitIssue).
+  issues      Json?
+  loggedAt    DateTime?
+  confirmedAt DateTime?
+  /// CUSTOMER | AUTO
+  confirmedBy String?                    @db.VarChar(10)
+  disputeNote String?                    @db.Text
+  /// "Visit tomorrow" reminder sent to both sides.
+  reminderAt  DateTime?
+  createdAt   DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+
+  contract ServiceContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, seq])
+  @@index([status, dueDate])
+  @@index([status, loggedAt])
+  @@map("service_contract_visits")
+}
+
+enum ServiceDealAnswer {
+  HIRED
+  HIRED_ELSEWHERE
+  NOT_YET
+  NO_DEAL
+}
+
+/// «اتفقت مع مين؟ بكام؟» — one row per job (jobId) or per profile contact (revealId).
+model ServiceDeal {
+  id          String             @id @default(uuid())
+  userId      String
+  jobId       String?            @unique
+  revealId    String?            @unique
+  /// Profile contact: the provider contacted. Job: the provider hired (HIRED).
+  providerId  String?
+  answer      ServiceDealAnswer?
+  price       Decimal?           @db.Decimal(15, 3)
+  currency    String?            @db.VarChar(3)
+  note        String?            @db.VarChar(500)
+  countryCode String?            @db.Char(2)
+  asks        Int                @default(0)
+  askedAt     DateTime?
+  nextAskAt   DateTime?
+  answeredAt  DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  provider ServiceProviderProfile? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([userId, answeredAt])
+  @@index([nextAskAt])
+  @@index([providerId, answer])
+  @@index([createdAt])
+  @@map("service_deals")
+}
+
 // ---------------------------------------------------------------------------
 // Used / surplus market (سوق المستعمل) — docs/USED_MARKET.md. Classifieds:
 // Montra is not a party. User ids are plain columns (no relation to User) so
@@ -4764,6 +5028,9 @@ model UsedListing {
   featuredUntil     DateTime?
   /// Deleted by the seller (kept for reveals, reviews and reports).
   removedAt         DateTime?
+  /// A photo is byte-identical to one in another seller's listing (admin hint; see used_listing_image_hashes).
+  duplicateFlag     Boolean            @default(false)
+  duplicateOfId     String?
   viewsCount        Int                @default(0)
   revealsCount      Int                @default(0)
   favoritesCount    Int                @default(0)
@@ -4804,6 +5071,9 @@ model UsedContactReveal {
   wantedReplyId     String?
   createdAt         DateTime  @default(now())
   reviewRequestedAt DateTime?
+  /// «اشتريت الإعلان ده؟» asked (24 h after the reveal, again when the seller marks it sold).
+  dealAskedAt       DateTime?
+  dealAskCount      Int       @default(0)
 
   @@unique([buyerUserId, listingId])
   @@unique([buyerUserId, wantedReplyId])
@@ -4921,4 +5191,129 @@ model UsedReport {
   @@index([sellerUserId])
   @@index([listingId])
   @@map("used_reports")
+}
+
+// ─── Market completeness (agent COMPLETE-MARKET, migration 20261202100000) ───
+
+enum MarketDealOutcome {
+  BOUGHT
+  NOT_YET
+  BOUGHT_ELSEWHERE
+  GAVE_UP
+}
+
+/// «اشتريت؟ من مين؟ بكام تقريبًا؟»: the buyer's answer after a contact reveal.
+/// Open market: one row per request (requestId). Used market: one per (listing, buyer).
+/// Montra is not a party to the deal: this is self-reported data (GMV, conversion, «صفقة مؤكدة»).
+model MarketDeal {
+  id           String            @id @default(uuid())
+  /// OPEN (part request) | USED (used listing)
+  market       String            @db.VarChar(10)
+  userId       String
+  requestId    String?           @unique
+  /// BOUGHT on the open market: the revealed offer / trader the customer bought from.
+  offerId      String?
+  traderId     String?
+  listingId    String?
+  sellerUserId String?
+  outcome      MarketDealOutcome
+  /// Approximate amount the buyer paid (optional), in `currency`.
+  amount       Decimal?          @db.Decimal(15, 3)
+  currency     String?           @db.VarChar(3)
+  countryCode  String            @db.Char(2)
+  /// PROMPT (card/push) | SOLD (asked after the seller marked the listing «مباع»)
+  source       String            @default("PROMPT") @db.VarChar(10)
+  answeredAt   DateTime
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([listingId, userId])
+  @@index([traderId, outcome])
+  @@index([sellerUserId, outcome])
+  @@index([market, countryCode, answeredAt])
+  @@map("market_deals")
+}
+
+/// A trader's open-market plan for the profit switch `market.phase` (created on first need).
+model MarketTraderPlan {
+  traderId        String    @id
+  /// FREE | SUBSCRIBED | EXEMPT (never limited; set by an admin)
+  tier            String    @default("FREE") @db.VarChar(12)
+  subscribedUntil DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("market_trader_plans")
+}
+
+/// A paid month (or more) of the open-market SUBSCRIPTION phase: wallet (instant)
+/// or a bank-transfer receipt approved by an admin (same flow as ProviderSubscription).
+model MarketSubscription {
+  id                  String                     @id @default(uuid())
+  traderId            String
+  months              Int
+  amount              Decimal                    @db.Decimal(15, 3)
+  currency            String                     @db.VarChar(3)
+  countryCode         String                     @db.Char(2)
+  /// WALLET | BANK_TRANSFER
+  method              String                     @db.VarChar(20)
+  status              ProviderSubscriptionStatus @default(PENDING)
+  referenceCode       String                     @unique
+  proofImageUrl       String?                    @db.VarChar(500)
+  proofAssetId        String?                    @unique
+  walletTransactionId String?                    @unique
+  startsAt            DateTime?
+  endsAt              DateTime?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  rejectionReason     String?                    @db.Text
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+
+  @@index([status, createdAt])
+  @@index([traderId, createdAt])
+  @@map("market_subscriptions")
+}
+
+/// Content hash (SHA-256) of every photo of a used listing: blocks a seller from
+/// reposting the same photo, flags the same photo in another seller's listing.
+model UsedListingImageHash {
+  id           String   @id @default(uuid())
+  listingId    String
+  sellerUserId String
+  sha256       String   @db.Char(64)
+  createdAt    DateTime @default(now())
+
+  @@unique([listingId, sha256])
+  @@index([sha256])
+  @@map("used_listing_image_hashes")
+}
+
+/// A photo a WhatsApp chat sent (saved to our uploads) so the bot can attach it to a quote request.
+model ChatMarketPhoto {
+  id        String   @id @default(uuid())
+  chatId    String   @db.VarChar(64)
+  url       String   @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  @@index([chatId, createdAt])
+  @@map("chat_market_photos")
+}
+
+/// A request the WhatsApp bot prepared and is waiting for the customer's «تمام» to post.
+model ChatMarketDraft {
+  id        String    @id @default(uuid())
+  chatId    String    @db.VarChar(64)
+  userId    String
+  /// MARKET (quote request) | SERVICE («اطلب فني»)
+  kind      String    @db.VarChar(10)
+  payload   Json
+  expiresAt DateTime
+  postedAt  DateTime?
+  /// The id of the posted request/job.
+  postedId  String?
+  createdAt DateTime  @default(now())
+
+  @@index([chatId, createdAt])
+  @@map("chat_market_drafts")
 }

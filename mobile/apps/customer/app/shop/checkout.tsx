@@ -5,7 +5,11 @@
  *  - Address: recipient, phone, governorate (shipping section, Egypt), city,
  *    street (+ landmark). Saved addresses fill it; "save this address" stores it.
  *  - Delivery: no options at checkout — the fee is priced per shipment after
- *    the order and paid to the courier (the API ignores shippingCost).
+ *    the order and paid to the courier (the API ignores shippingCost). Once a
+ *    governorate is picked an ESTIMATE per shipment is shown from the same
+ *    rate table (POST /shipping/estimate), labelled «تقديري، يتأكد بعد الشحن».
+ *  - Wallet: the hold can be paid from the wallet first (useWallet); the rest
+ *    is the transfer (docs/STORE.md "Wallet").
  *  - Payment: BANK_TRANSFER only (cash on delivery is closed; the wallet is
  *    not a checkout method). FULL total, or a DEPOSIT when the admin enabled
  *    it (balance cash on delivery). The transfer details and receipt upload
@@ -70,12 +74,20 @@ export default function ShopCheckoutScreen() {
   const sections = useApi((signal) => storeApi.shippingSections(signal), []);
   const saved = useApi((signal) => storeApi.savedAddresses(signal), [signedIn], { enabled: signedIn });
   const loyalty = useApi((signal) => storeApi.loyalty(signal), [signedIn], { enabled: signedIn });
+  const walletInfo = useApi((signal) => storeApi.wallet(signal), [signedIn], { enabled: signedIn });
+  const [useWallet, setUseWallet] = useState(false);
 
   const [address, setAddress] = useState<AddressFormValue>(EMPTY_ADDRESS);
   const [errors, setErrors] = useState<AddressErrors>({});
   const [saveIt, setSaveIt] = useState(false);
   const [amount, setAmount] = useState<storeApi.BankTransferAmount>('FULL');
   const [submitting, setSubmitting] = useState(false);
+  const estimateKey = `${address.sectionId}|${lines.map((l) => `${l.itemId}:${l.quantity}`).join(',')}`;
+  const estimate = useApi(
+    (signal) => storeApi.shippingEstimate(lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })), address.sectionId ?? '', signal),
+    [estimateKey],
+    { enabled: !!address.sectionId && lines.length > 0 },
+  );
   const attempt = useRef<CheckoutAttempt | null>(null);
 
   useEffect(() => {
@@ -137,6 +149,10 @@ export default function ShopCheckoutScreen() {
   const percent = options.data?.depositPercent ?? 0;
   const amounts = transferAmounts(total, percent);
   const chosen: storeApi.BankTransferAmount = depositEnabled ? amount : 'FULL';
+  const holdNow = chosen === 'DEPOSIT' ? amounts.deposit : amounts.full;
+  const walletBalance = Math.max(0, walletInfo.data?.balance ?? 0);
+  const walletAvailable = options.data?.walletEnabled !== false && walletBalance > 0;
+  const walletPart = useWallet && walletAvailable ? Math.min(walletBalance, holdNow) : 0;
   const sectionList = sections.data ?? [];
 
   const set = (patch: Partial<AddressFormValue>) => {
@@ -182,6 +198,7 @@ export default function ShopCheckoutScreen() {
         billingAddress: shipping,
         destinationSectionId: shipping.destinationSectionId,
         notes: current.notes.trim() || undefined,
+        ...(walletPart > 0 ? { useWallet: true } : {}),
       };
       attempt.current = keyForAttempt(attempt.current, checkoutSignature(request));
       const result = await storeApi.createOrder({ ...request, idempotencyKey: attempt.current.key });
@@ -236,7 +253,7 @@ export default function ShopCheckoutScreen() {
         <View style={styles.footer}>
           <View style={styles.row}>
             <Text variant="bodyStrong">{t('store.checkout.payNow')}</Text>
-            <Text variant="heading">{money(chosen === 'DEPOSIT' ? amounts.deposit : amounts.full)}</Text>
+            <Text variant="heading">{money(holdNow - walletPart)}</Text>
           </View>
           <Button label={t('store.checkout.placeOrder')} variant="electric" size="lg" icon="checkmark-circle-outline" loading={submitting} onPress={placeOrder} fullWidth />
         </View>
@@ -285,6 +302,21 @@ export default function ShopCheckoutScreen() {
       <SectionHeader title={t('store.checkout.deliveryTitle')} />
       <Card style={styles.info}>
         <Text variant="body">{t('store.checkout.deliveryInfo')}</Text>
+        {estimate.data && estimate.data.shipments.length > 0 ? (
+          <>
+            {estimate.data.shipments.map((sh) => (
+              <View key={sh.index} style={styles.row}>
+                <Text variant="caption" style={styles.flex}>
+                  {t('store.estimate.shipment', { n: sh.index })}
+                </Text>
+                <Text variant="label">{money(sh.estimate)}</Text>
+              </View>
+            ))}
+            <Text variant="small" tone="warning">
+              {t('store.estimate.label')}
+            </Text>
+          </>
+        ) : null}
       </Card>
 
       <SectionHeader title={t('store.checkout.paymentTitle')} />
@@ -297,6 +329,17 @@ export default function ShopCheckoutScreen() {
           selected={chosen === 'DEPOSIT'}
           onPress={() => setAmount('DEPOSIT')}
         />
+      ) : null}
+      {walletAvailable ? (
+        <Chip
+          label={t('store.walletPay.useAtCheckout', { amount: money(Math.min(walletBalance, holdNow)) })}
+          selected={useWallet}
+          onPress={() => setUseWallet((v) => !v)}
+          icon="wallet-outline"
+        />
+      ) : null}
+      {walletPart > 0 ? (
+        <Text variant="caption">{t('store.walletPay.split', { wallet: money(walletPart), transfer: money(holdNow - walletPart) })}</Text>
       ) : null}
       <Text variant="caption">{t('store.checkout.noCod')}</Text>
 
@@ -340,7 +383,9 @@ export default function ShopCheckoutScreen() {
         ) : null}
         <View style={styles.row}>
           <Text variant="body">{t('store.checkout.shipping')}</Text>
-          <Text variant="caption">{t('store.checkout.shippingLater')}</Text>
+          <Text variant="caption">
+            {estimate.data && estimate.data.total > 0 ? t('store.estimate.total', { amount: money(estimate.data.total) }) : t('store.checkout.shippingLater')}
+          </Text>
         </View>
         <Divider />
         <View style={styles.row}>

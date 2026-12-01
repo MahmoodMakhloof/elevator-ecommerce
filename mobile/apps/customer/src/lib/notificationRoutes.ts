@@ -54,6 +54,9 @@ export const resolveNotification: NotificationResolver = (data) => {
     }
     case 'provider-profile':
       return detail('/technicians/[id]', pick(data, 'id'), '/technicians');
+    // Maintenance contracts (COMPLETE-SERVICES): «عقودي». provider-contract belongs to the business app.
+    case 'service-contract':
+      return detail('/technicians/contracts/[id]', pick(data, 'id'), '/technicians/contracts');
 
     // Used market (USED-MARKET, سوق المستعمل): listing (buyer or seller), wanted ad, contacts (rate the seller).
     case 'used-listing':
@@ -91,6 +94,9 @@ export const resolveNotification: NotificationResolver = (data) => {
       return detail('/project/maintenance/[id]', pick(data, 'id', 'maintenanceSubscriptionId'), '/project/services');
     case 'cabin-order':
       return detail('/project/cabin-orders/[id]', pick(data, 'id', 'cabinOrderId'), '/project/cabin-orders');
+    case 'cabin-designs':
+      // Abandoned-design reminder: the designs tab («اطلب الآن» / «اطلب عروض من مصانع»).
+      return { pathname: '/project/cabin-orders', params: { tab: 'designs' } } as Href;
 
     // The customer app has no support screens: the inbox shows the reply.
     case 'support-ticket':

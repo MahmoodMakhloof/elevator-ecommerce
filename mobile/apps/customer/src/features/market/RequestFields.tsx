@@ -60,7 +60,14 @@ export function QuickOptions({ draft, update }: { draft: RequestDraft; update: U
           selected={draft.withInstallation}
           onPress={() => update({ withInstallation: !draft.withInstallation })}
         />
+        <Chip
+          label={t('market.new.acceptUsed')}
+          icon="repeat-outline"
+          selected={!!draft.acceptUsed}
+          onPress={() => update({ acceptUsed: !draft.acceptUsed })}
+        />
       </View>
+      {draft.acceptUsed ? <Text variant="caption">{t('market.new.acceptUsedHint')}</Text> : null}
     </View>
   );
 }

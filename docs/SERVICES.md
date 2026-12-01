@@ -130,4 +130,75 @@ from `GET /service-categories?countryCode` grouped (ELEVATOR, SITE_WORKS, ENGINE
 OTHER: storefront `lib/tenders/services.tsx`, apps `features/tenders/kit.tsx` (`ServicePicker`,
 `useServiceLabel`), trader portal `components/tenders/kit.tsx`, admin `lib/tender-services.ts`.
 
-Open: Meta approval of the `montra_service_job` template; the phase 3 payment flow.
+## Public entry for other modules (WhatsApp bot)
+
+`ServiceJobsService.createJob(userId, dto: CreateServiceJobDto, now?)` is the **stable public method** to post a
+«اطلب فني» job on behalf of a user (same validation, caps, matching and notifications as `POST /service-jobs`).
+`ProvidersModule` exports `ServiceJobsService`; import the module and inject the service. Returns the job view +
+`providersNotified`; throws the same HTTP errors (`SERVICE_JOB_CAP`, `MEDIA_NOT_ALLOWED`, …).
+
+## Maintenance contracts (عقود الصيانة) — COMPLETE-SERVICES
+
+Recurring maintenance between a provider and a customer. Montra records the agreement and the visits; **money is
+off-platform** (only the agreed monthly price is stored). Rules: `service-jobs/contract-policy.ts` (specs);
+service `service-contracts.service.ts`; scheduler `service-contracts.scheduler.ts`; migration
+`20261202120000_services_contracts_trust` (`service_contracts`, `service_contract_visits`).
+
+| Step | Endpoint | Rule |
+|---|---|---|
+| Who can I offer to | `GET /provider/contracts/candidates` | Customers who revealed my contact on a job or my profile (180 days), anonymous for profile contacts. |
+| Propose | `POST /provider/contracts {jobId \| revealId \| customerPhone, elevatorsCount 1–200, buildingAddress, brand?, countryCode?, regionId?, city?, monthlyPrice, visitsPerMonth 1–8, months 1–36, startDate (−31…+180 days), terms?}` | Verified provider (`requireProvider forOffer`), 20 proposals/day. `customerPhone` must be a Montra account (404 `CONTRACT_CUSTOMER_NOT_FOUND`). Currency = the country's. → `PROPOSED` (expires after 14 days). |
+| Customer answers | `POST /service-contracts/:id/accept` · `…/decline {reason?}` | Accept → `ACTIVE`, visit schedule generated (`buildVisitSchedule`: N visits per contract month, spread evenly), both contacts shown. |
+| Provider withdraws | `POST /provider/contracts/:id/withdraw` | `PROPOSED` only. |
+| Log a visit | `PUT /provider/contracts/:id/visits/:visitId {visitedAt, notes?, photos? (our uploads), issues?: [{title, description?, needsPart?}]}` | `ACTIVE`; from 15 days before the due date; re-log allowed while not confirmed. |
+| Customer confirms | `POST /service-contracts/:id/visits/:visitId/confirm` · `…/dispute {note}` | Unanswered for 7 days → `CONFIRMED` (`confirmedBy AUTO`). Scheduled visits 10 days overdue → `MISSED`. |
+| Issue needs a part | `partRequestDraft` on the customer's view of each issue | The apps put it into the open-market request form's **saved draft** (web `sessionStorage montra.market.draft`, app `MarketKeys.draft`; skipped when another request is in progress) and open the form pre-filled (`/market?title=&brand=`, app `/request/new?title=&brand=`). The customer adds photos and sends it. Optional link back: `POST /service-contracts/:id/visits/:visitId/issues/:index/part-request {partRequestId}`. |
+| Cancel | `POST /service-contracts/:id/cancel {reason}` · `POST /provider/contracts/:id/cancel {reason}` · admin `POST /admin/services/contracts/:id/cancel` | `ACTIVE` only, reason ≥ 3 chars; future scheduled visits → `CANCELLED`, logged ones stay confirmable. |
+| Renew | `POST /provider/contracts/:id/renew {monthlyPrice?, visitsPerMonth?, months?, terms?}` | From 60 days before the end to 30 days after it, one pending renewal; a new `PROPOSED` contract (`renewalOfId`) starting at the end. |
+| Lists | `GET /service-contracts?status&page` («عقودي»), `GET /provider/contracts?status&page` («عقود الصيانة»), `GET …/:id` | |
+
+Scheduler (every 10 min, cron lock): proposal expiry, completion at `endDate`, renewal notice 30 days before the end
+(both sides, once), "visit tomorrow" reminder (both sides, once per visit), auto-confirm / missed, deal questions.
+Notifications: `SERVICE_REQUEST_UPDATED` with `metadata { kind: SERVICE_CONTRACT_*, serviceContractId, contractRole }`
+→ push `data.screen` `service-contract` (customer app `/technicians/contracts/[id]`) or `provider-contract`
+(business app `/provider/contract/[id]`). i18n `contracts.*`.
+
+**Profit switch** `providers.contractBilling` (default OFF) + `providers.contractCommissionPercent` (5): ON tags new
+contracts `billing = IN_APP`. **TODO** before turning it on: collect the monthly price (wallet/receipt patterns),
+settle to the provider minus the commission, refunds on cancel.
+
+## Deal confirmation («اتفقت مع مين؟ بكام؟»)
+
+`service-jobs/deal-policy.ts` (specs), `service-deals.service.ts`, table `service_deals`. A row is created on the
+customer's first reveal on a job (one per job) or on each profile contact (one per reveal); asked ~24 h later
+(in-app + push, `metadata.kind SERVICE_DEAL`), `NOT_YET` re-asked after 3 days, at most 3 asks.
+Answers: `HIRED {providerId? (one of the revealed providers; optional when only one), price?}`, `HIRED_ELSEWHERE {price?}`,
+`NOT_YET`, `NO_DEAL` (= "gave up"). Endpoints: `GET /service-jobs/:id` carries `deal {pending, answer, options[], …}`;
+`POST /service-jobs/:id/deal`; `POST /providers/reveals/:revealId/deal` (profile contacts; `GET /providers/:id` → `me.deal`);
+`GET /service-jobs/deals/pending`. Feeds the trust badges and the admin KPIs (answer rate, hired-here rate, median price).
+
+## Trust badges
+
+`providers/trust-badges.ts` (specs). Columns on `service_provider_profiles` (`confirmedDeals`, `dealRatingShare`,
+`activeContracts`, `badgesUpdatedAt`) refreshed nightly (02:40) and on change (deal answered, contract
+accepted/cancelled/completed) by `ProvidersService.refreshBadges`. Every public provider view carries
+`trust {memberSince, confirmedDeals (HIRED answers + tender wins), responseMinutes, response (UNDER_HOUR|SAME_DAY|WITHIN_DAYS, ≥ 5 jobs),
+dealRatingShare (% of counted ratings from a confirmed deal), activeContracts, badges[]}`; reviews carry `confirmedDeal`
+(«صفقة مؤكدة»). Shown on directory cards and profiles (web, customer app) and on the provider's own profile (business app).
+
+## Admin KPIs (services)
+
+`GET /admin/services/kpis` adds `contracts` (by status, proposed/accepted/accept rate, active contracts/elevators/monthly
+value per currency, visit done rate, missed, disputed), `deals` and `trust`. Contracts: `GET /admin/services/contracts`,
+`GET /admin/services/contracts/:id` (pages `/dashboard/providers/contracts[/id]`). Settings page explains each phase and switch.
+
+## Screens (contracts, deals, badges)
+
+| Surface | Customer «عقودي» | Provider «عقود الصيانة» |
+|---|---|---|
+| Storefront | `/technicians/contracts[/id]` (header menu, drawer, my jobs); deal box on `/technicians/jobs/[id]` and `/technicians/[id]` | `/provider/contracts` (propose form, `?jobId=`), `/provider/contracts/[id]`; link from the job page |
+| Customer app | `technicians/contracts[/id]` (Account row, my jobs); deal box on job + profile | — |
+| Business app | — | `provider/contracts`, `provider/contract/new?jobId=`, `provider/contract/[id]` (More, job page) |
+| Admin | `/dashboard/providers/contracts[/id]`, KPIs on `/dashboard/providers/settings` | |
+
+Open: Meta approval of the `montra_service_job` template; the phase 3 payment flow; in-app contract billing.

@@ -191,6 +191,7 @@ export const used = {
       NO_RESPONSE: 'Does not respond',
       PROHIBITED: 'Prohibited content',
       OTHER: 'Other',
+      ALREADY_SOLD: 'Already sold',
     },
   },
   seller: {
@@ -233,6 +234,18 @@ export const used = {
     close: 'Close the ad',
     closed: 'Ad closed',
     expires: 'Expires {date}',
+  },
+  deal: {
+    title: 'Did you buy this listing?',
+    BOUGHT: 'Yes, I bought it',
+    NOT_YET: 'Not yet',
+    BOUGHT_ELSEWHERE: 'Bought elsewhere',
+    GAVE_UP: 'No longer needed',
+    amount: 'For about how much? (optional)',
+    send: 'Send',
+    thanks: 'Thanks, your answer is saved',
+    answered: 'Your answer: {answer}',
+    confirmedBuyers: '{count} buyer(s) confirmed buying',
   },
   errors: { load: 'Could not load' },
 };

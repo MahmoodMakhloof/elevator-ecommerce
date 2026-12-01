@@ -28,6 +28,7 @@ import {
   useI18n,
 } from '@montra/core';
 import { FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
+import { FollowUpBox, TeaserTrust } from '../../src/features/services/ContractKit';
 
 export default function TenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -207,7 +208,18 @@ export default function TenderScreen() {
         </Card>
       ) : null}
 
+      {tn.status === 'AWARDED' && tn.followUp ? (
+        <FollowUpBox
+          mine={tn.followUp.mine}
+          other={tn.followUp.company}
+          otherKey="otherCompany"
+          submit={async (s) => setData(await tendersApi.progress(tn.id, s))}
+        />
+      ) : null}
+      {tn.companyReview ? <Text variant="small" tone="muted">{t('contracts.tender.companyRatedYou', { rating: tn.companyReview.rating })}</Text> : null}
+
       <SectionHeader title={t('tenders.detail.details')} />
+      <TeaserTrust teaser={tn} />
       {tn.description ? <Text>{tn.description}</Text> : null}
       {tn.siteVisitNote ? <Text variant="small">{t('tenders.detail.siteVisit', { value: tn.siteVisitNote })}</Text> : null}
       <TenderFiles files={tn.files} />

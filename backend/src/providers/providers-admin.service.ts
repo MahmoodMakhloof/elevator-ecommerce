@@ -309,6 +309,25 @@ export class ProvidersAdminService {
 
   // ── KPIs ──────────────────────────────────────────────────────────────────
 
+  /** Trust badges across listed providers (columns refreshed nightly / on change). */
+  async trustKpis(countryCode?: string) {
+    const where: Prisma.ServiceProviderProfileWhereInput = { hiddenAt: null, ...(countryCode ? { countryCode } : {}) };
+    const [listed, withDeals, withContracts, agg] = await Promise.all([
+      this.prisma.serviceProviderProfile.count({ where }),
+      this.prisma.serviceProviderProfile.count({ where: { ...where, confirmedDeals: { gt: 0 } } }),
+      this.prisma.serviceProviderProfile.count({ where: { ...where, activeContracts: { gt: 0 } } }),
+      this.prisma.serviceProviderProfile.aggregate({ where, _sum: { confirmedDeals: true, activeContracts: true }, _avg: { dealRatingShare: true } }),
+    ]);
+    return {
+      listed,
+      withConfirmedDeals: withDeals,
+      withActiveContracts: withContracts,
+      confirmedDeals: agg._sum.confirmedDeals ?? 0,
+      activeContracts: agg._sum.activeContracts ?? 0,
+      avgDealRatingShare: agg._avg.dealRatingShare != null ? Math.round(agg._avg.dealRatingShare) : null,
+    };
+  }
+
   async kpis(q: AdminKpisQueryDto, now = new Date()) {
     const to = q.to ? new Date(`${q.to}T23:59:59.999Z`) : now;
     const from = q.from ? new Date(`${q.from}T00:00:00.000Z`) : new Date(to.getTime() - 30 * DAY);

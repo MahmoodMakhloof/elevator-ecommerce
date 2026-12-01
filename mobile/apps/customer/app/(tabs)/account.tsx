@@ -131,7 +131,7 @@ export default function TabsAccountScreen() {
 
   const projects: Row[] = [
     { key: 'projects', icon: 'business-outline', title: t('projects.hub.projects'), onPress: () => router.push('/project/list') },
-    { key: 'quotes', icon: 'document-text-outline', title: t('projects.hub.quotes'), onPress: () => router.push('/project/quotes') },
+    // Quote requests are retired for new use; earlier ones stay under projects.hub (history).
     { key: 'cabin-orders', icon: 'cube-outline', title: t('projects.hub.cabinOrders'), onPress: () => router.push('/project/cabin-orders') },
     { key: 'services', icon: 'construct-outline', title: t('projects.hub.services'), onPress: () => router.push('/project/services') },
   ];
@@ -140,6 +140,7 @@ export default function TabsAccountScreen() {
     { key: 'requests', icon: 'chatbubbles-outline', title: t('account.menu.myRequests'), onPress: () => router.push('/requests') },
     // PROVIDERS: «اطلب فني» jobs
     { key: 'service-jobs', icon: 'construct-outline', title: t('services.hub.mine'), onPress: () => router.push('/technicians/jobs') },
+    { key: 'service-contracts', icon: 'document-text-outline', title: t('contracts.action.myContracts'), onPress: () => router.push('/technicians/contracts') },
     // TENDERS: my tenders (also in the Projects tab)
     { key: 'tenders', icon: 'hammer-outline', title: t('tenders.hub.mine'), onPress: () => router.push('/tender') },
     {

@@ -10,6 +10,14 @@ import { ServiceJobsController } from '../service-jobs/service-jobs.controller';
 import { ServiceJobsDispatcher } from '../service-jobs/service-jobs.dispatcher';
 import { ServiceJobsScheduler } from '../service-jobs/service-jobs.scheduler';
 import { ServiceJobsService } from '../service-jobs/service-jobs.service';
+import { ServiceContractsService } from '../service-jobs/service-contracts.service';
+import { ServiceContractsScheduler } from '../service-jobs/service-contracts.scheduler';
+import { ServiceDealsService } from '../service-jobs/service-deals.service';
+import {
+  ProviderContractsController,
+  ServiceContractsAdminController,
+  ServiceContractsCustomerController,
+} from '../service-jobs/service-contracts.controller';
 import {
   ProviderSelfController,
   ProviderSubscriptionsAdminController,
@@ -43,6 +51,9 @@ import { ServiceReportsService } from './service-reports.service';
     ServiceReportsController,
     ProvidersAdminController,
     ProviderSubscriptionsAdminController,
+    ServiceContractsCustomerController,
+    ProviderContractsController,
+    ServiceContractsAdminController,
   ],
   providers: [
     ServiceCategoriesService,
@@ -53,9 +64,13 @@ import { ServiceReportsService } from './service-reports.service';
     ServiceJobsService,
     ServiceJobsDispatcher,
     ServiceJobsScheduler,
+    ServiceContractsService,
+    ServiceContractsScheduler,
+    ServiceDealsService,
     UserThrottleGuard,
     userThrottleStorageProvider,
   ],
-  exports: [ProvidersService, ServiceCategoriesService],
+  // ServiceJobsService.createJob(userId, dto) is the stable entry for other modules (e.g. the WhatsApp bot).
+  exports: [ProvidersService, ServiceCategoriesService, ServiceJobsService],
 })
 export class ProvidersModule {}

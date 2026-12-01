@@ -25,6 +25,7 @@ import {
   formatDate,
   localizedName,
   servicesApi,
+  contractsApi,
   toast,
   useApi,
   useI18n,
@@ -32,6 +33,7 @@ import {
 } from '@montra/core';
 import { ContactSheet } from '../../src/features/services/ContactSheet';
 import { RateBox } from '../../src/features/services/RateBox';
+import { DealBox, TrustBadges } from '../../src/features/services/ContractKit';
 import { ReportSheet } from '../../src/features/services/ReportSheet';
 import { useRequireAuth } from '../../src/lib/auth';
 
@@ -96,6 +98,7 @@ export default function ProviderProfileScreen() {
             ) : null}
           </View>
         </View>
+        <TrustBadges trust={p.trust} full />
         {p.bio ? <Text>{p.bio}</Text> : null}
         {!p.acceptingJobs ? <Badge label={t('services.profile.notAccepting')} tone="warning" /> : null}
 
@@ -117,6 +120,13 @@ export default function ProviderProfileScreen() {
             myReview={p.me.myReview}
             submit={(input) => servicesApi.rateProvider(p.id, input)}
             onDone={(review) => setData((prev) => (prev && prev.me ? { ...prev, me: { ...prev.me, myReview: { ...review, excludedReason: null } } } : prev))}
+          />
+        ) : null}
+        {p.me?.deal?.revealId ? (
+          <DealBox
+            deal={p.me.deal}
+            submit={(input) => contractsApi.answerRevealDeal(p.me!.deal!.revealId!, input)}
+            onDone={(d) => setData((prev) => (prev && prev.me ? { ...prev, me: { ...prev.me, deal: { ...d, revealId: prev.me.deal?.revealId } } } : prev))}
           />
         ) : null}
 
@@ -162,6 +172,7 @@ export default function ProviderProfileScreen() {
                   <Text variant="small" tone="muted">
                     {r.authorName ?? ''} · {formatDate(r.createdAt, locale)}
                   </Text>
+                  {r.confirmedDeal ? <Badge label={t('contracts.deal.confirmed')} tone="success" /> : null}
                 </View>
                 {r.comment ? <Text>{r.comment}</Text> : null}
               </View>

@@ -65,6 +65,26 @@ export interface NamedRegion {
   nameEn: string;
 }
 
+/** Owner-provided scale and the customer's seriousness (COMPLETE-SERVICES; see docs/TENDERS.md). */
+export type BuildingType = "RESIDENTIAL" | "COMMERCIAL" | "ADMINISTRATIVE" | "HOSPITAL" | "HOTEL" | "MALL" | "INDUSTRIAL" | "GOVERNMENT" | "OTHER";
+export type ValueBand = "UNDER_100K" | "100K_500K" | "500K_2M" | "2M_10M" | "OVER_10M";
+export interface TenderScale {
+  buildingType: BuildingType | null;
+  floors: number | null;
+  elevatorsCount: number | null;
+  valueBand: ValueBand | null;
+}
+export interface CustomerRecord {
+  published: number;
+  awarded: number;
+  cancelled: number;
+  notAwarded: number;
+  awardRate: number | null;
+  reliability: { count: number; average: number | null };
+  memberSince: string | null;
+}
+export type TenderProgress = "ON_TRACK" | "DELAYED" | "STOPPED";
+
 export interface TenderTeaser {
   id: string;
   reference: string;
@@ -81,6 +101,9 @@ export interface TenderTeaser {
   entryFee: number;
   currency: string;
   currencyDecimals: number;
+  scale?: TenderScale;
+  companiesJoined?: number;
+  customer?: CustomerRecord | null;
 }
 
 export interface MyTenderRow extends TenderTeaser {
@@ -236,6 +259,9 @@ export type BidderTender =
       canBid: boolean;
       outcome: "WON" | "LOST" | "CANCELLED" | "EXPIRED" | null;
       customerContact: Contact | null;
+      followUp?: { askedAt: string | null; mine: TenderProgress | null; mineAt: string | null; customer: TenderProgress | null; customerAt: string | null } | null;
+      myCustomerReview?: { rating: number; comment: string | null; createdAt: string } | null;
+      canRateCustomer?: boolean;
     };
 
 export interface BidInput {

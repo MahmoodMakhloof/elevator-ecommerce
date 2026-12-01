@@ -20,6 +20,7 @@ describe('pushRouteFor — customer', () => {
     ['maintenance', c('SERVICE_REQUEST_UPDATED', { maintenanceSubscriptionId: 'm1' }), { screen: 'maintenance', id: 'm1' }],
     ['cabin order', c('ORDER_STATUS_CHANGED', { cabinOrderId: 'cab1' }), { screen: 'cabin-order', id: 'cab1' }],
     ['cabin order by link only', c('SYSTEM_ALERT', {}, '/cabin-orders/cab2'), { screen: 'cabin-order', id: 'cab2' }],
+    ['abandoned cabin design', c('SYSTEM_ALERT', { cabinDesignId: 'd1', kind: 'CABIN_DESIGN_REMINDER' }, '/studio/designs?design=d1'), { screen: 'cabin-designs', id: 'd1' }],
     ['verification', c('PRO_VERIFICATION_REVIEWED', null), { screen: 'verification' }],
     ['part request offers', c('PART_OFFER_RECEIVED', { partRequestId: 'pr1', offerId: 'of1' }), { screen: 'request', id: 'pr1' }],
     ['support reply', c('SUPPORT_TICKET_UPDATED', { ticketId: 't1', messageId: 'm' }), { screen: 'support-ticket', id: 't1' }],
@@ -104,5 +105,13 @@ describe('pushRouteFor — tenders for a trader bidder', () => {
   it('routes a trader-addressed tender notice to the bidder screen', () => {
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { tenderId: 't1', tenderRole: 'bidder', bidderKind: 'TRADER' } }, 'trader')).toEqual({ screen: 'tender-bid', id: 't1' });
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', link: '/dashboard/tenders/t2' }, 'trader')).toEqual({ screen: 'tender-bid', id: 't2' });
+  });
+});
+
+describe('pushRouteFor — open-market subscription (profit switch)', () => {
+  it('routes a trader subscription notice to the plan screen', () => {
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { marketSubscriptionId: 'ms1' } }, 'trader')).toEqual({ screen: 'market-plan' });
+    // A deal confirmation on one of my requests still opens the request.
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { partRequestId: 'r1', kind: 'market.dealConfirmed' } }, 'trader')).toEqual({ screen: 'trader-request', id: 'r1' });
   });
 });

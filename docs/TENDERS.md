@@ -18,7 +18,7 @@ Backend: `backend/src/tenders/` · Migration: `20261201170000_tenders` · Specs:
 | Create | `POST /tenders` | Contract below. Saved as `DRAFT`. Country must be enabled and have fees configured. Deadline within `minDurationHours`…`maxDurationDays`. 10 per customer per day. |
 | Edit | `PATCH /tenders/:id` | `DRAFT`, or `PENDING_PAYMENT` with no receipt under review (`canEdit`). Country change only in `DRAFT`. Web `/tenders/new?edit=<id>`, app `tender/new?edit=<id>`. |
 | Publish | `POST /tenders/:id/pay {method}` | `WALLET`: debited now (no overdraft, wallet currency must match) → `OPEN`. `BANK_TRANSFER`: a `PENDING` payment + bank details → `PENDING_PAYMENT`; `POST /tenders/payments/:pid/receipt {proofImageUrl}` (from `POST /upload/receipt`, claimed for that payment only); finance confirms → `OPEN`. Fee 0 → `OPEN` at once. The entry fee is frozen when the tender opens. |
-| Join | `POST /bidder/tenders/:id/join {method}` | Same payment options. Before joining a bidder sees a **teaser** only: title, services, region, deadline, number of lines/files, entry fee, creation date. |
+| Join | `POST /bidder/tenders/:id/join {method}` | Same payment options. Before joining a bidder sees a **teaser** only: title, services, region, deadline, number of lines/files, entry fee, creation date, plus (COMPLETE-SERVICES) the owner's optional `scale` (`buildingType`, `floors`, `elevatorsCount`, `valueBand`), `companiesJoined`, and `customer` (seriousness: published, awarded, cancelled, `awardRate`, `reliability` from companies' ratings, member since). |
 | Bid | `PUT /bidder/tenders/:id/bid` | `totalAmount`, optional per-service `breakdown`, per-line `lines` (when the tender has items), `executionDays`, `warranty`, `paymentTerms`, `notes`, `attachments`. Edit or `POST …/bid/withdraw` until the deadline. |
 | Close early | `POST /tenders/:id/close` | Needs ≥ 1 bid. Companies that joined but had not bid get their entry fee back. |
 | Deadline | scheduler | With bids → `CLOSED`. Without → `EXPIRED_NO_BIDS` and the creation fee is refunded. |
@@ -119,3 +119,21 @@ after close), `hide` / `unhide` / `cancel {reason, refundCreationFee?}`, `/admin
   the customer's contact when won (`lib/tenders/api.ts`, `components/tenders/kit.tsx`).
 
 Services wanted: see docs/SERVICES.md "Tenders and categories" (slugs + SUPPLY / OTHER, legacy mapping).
+
+## Seriousness, follow-up and mutual ratings (COMPLETE-SERVICES)
+
+Pure rules in `tender-policy.ts` (spec `tender-trust.spec.ts`); migration `20261202120000_services_contracts_trust`.
+
+- **Scale** (optional, create/edit): `buildingType` (`TENDER_BUILDING_TYPES`), `floors` 1–200, `elevatorsCount` 1–500,
+  `valueBand` (`UNDER_100K | 100K_500K | 500K_2M | 2M_10M | OVER_10M`, in the tender's currency) → 400 `TENDER_SCALE`.
+- **Customer record** (`customerTenderRecord`): award rate = awarded ÷ (awarded + cancelled by the customer after
+  publishing + closed with bids but not awarded for 30 days). Expired without bids is not counted. Shown on teasers
+  (web `/provider/tenders`, trader portal, business app) and in the admin tender detail.
+- **Follow-up** «المشروع ماشي؟»: `tenders.followUpDays` (30; 0 = off) after the award both sides are asked once
+  (`followUpAt`). Owner `POST /tenders/:id/progress {status ON_TRACK|DELAYED|STOPPED}`, winner
+  `POST /bidder/tenders/:id/progress`. Views carry `followUp`.
+- **Company rates the customer**: winner `POST /bidder/tenders/:id/rate-customer {rating, comment?}` (24 h after the
+  award, once: `tender_customer_reviews`) → customer `reliability`; the owner sees `companyReview`. The owner still rates
+  the company with `POST /tenders/:id/review`.
+- **Admin KPIs** (`GET /admin/tenders/kpis`): `scaleFilledRate`, `followUp {asked, owner, company}`,
+  `customerRatings {count, average}`, `customers {withHistory, avgAwardRate}`.

@@ -36,17 +36,21 @@ import { RequestSummary } from '../../src/features/market/RequestSummary';
 import { useContactFlow } from '../../src/features/market/useContactFlow';
 import { ShareRequestButton } from '../../src/features/growth/ShareRequestButton';
 import { looksLikeContact } from '../../src/features/market/contactHint';
+import { DealCard } from '../../src/features/market/DealCard';
+import { Alternatives } from '../../src/features/market/Alternatives';
 
 /** Offers arrive within minutes; 30 s is live enough without draining data on 3G. */
 const POLL_MS = 30_000;
 
-/** Active first, then cheapest (the API already does this; re-sorting keeps it true after local updates). */
+/**
+ * Active first, keeping the server's order otherwise (cheapest total first, and
+ * subscribed traders first when the profit switch is in SUBSCRIPTION).
+ */
 function sortOffers(offers: PartOffer[]): PartOffer[] {
-  return [...offers].sort((a, b) => {
-    const aa = a.status === 'ACTIVE' ? 0 : 1;
-    const bb = b.status === 'ACTIVE' ? 0 : 1;
-    return aa !== bb ? aa - bb : Number(a.minPrice) - Number(b.minPrice);
-  });
+  return offers
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => (a.o.status === 'ACTIVE' ? 0 : 1) - (b.o.status === 'ACTIVE' ? 0 : 1) || a.i - b.i)
+    .map((x) => x.o);
 }
 
 export default function RequestIdScreen() {
@@ -186,6 +190,9 @@ export default function RequestIdScreen() {
       />
       <RequestSummary request={data} />
 
+      {/* «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» after a contact reveal (deal confirmation). */}
+      <DealCard request={data} onAnswered={() => void refresh()} />
+
       <View style={styles.gap}>
         <SectionHeader title={t('market.detail.offersTitle', { count: activeCount })} />
         {data.status === 'OPEN' ? (
@@ -216,6 +223,9 @@ export default function RequestIdScreen() {
           />
         ))}
       </View>
+
+      {/* Store link + used listings (alternatives / no-response rescue). */}
+      <Alternatives request={data} />
 
       {data.status === 'EXPIRED' && offers.length === 0 ? (
         <Card>

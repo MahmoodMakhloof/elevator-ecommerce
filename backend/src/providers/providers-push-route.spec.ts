@@ -31,6 +31,13 @@ describe('services push routes (data.screen)', () => {
     });
   });
 
+  it('maintenance contracts open «عقودي» (customer) or «عقود الصيانة» (provider); deal questions open the job / profile', () => {
+    expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_CONTRACT_PROPOSED', serviceContractId: 'c1', contractRole: 'customer' } }, 'customer')).toEqual({ screen: 'service-contract', id: 'c1' });
+    expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_CONTRACT_ACCEPTED', serviceContractId: 'c1', contractRole: 'provider' } }, 'customer')).toEqual({ screen: 'provider-contract', id: 'c1' });
+    expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_DEAL', serviceJobId: 'j3' } }, 'customer')).toEqual({ screen: 'service-job', id: 'j3' });
+    expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_DEAL', serviceProviderId: 'p2' } }, 'customer')).toEqual({ screen: 'provider-profile', id: 'p2' });
+  });
+
   it('the existing Montra service requests keep their route', () => {
     expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { serviceRequestId: 'sr1' } }, 'customer')).toEqual({ screen: 'service-request', id: 'sr1' });
   });

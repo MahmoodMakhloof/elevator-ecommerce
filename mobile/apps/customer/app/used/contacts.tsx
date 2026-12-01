@@ -1,13 +1,14 @@
 /**
  * OWNER: agent "USED-MARKET". Sellers I contacted («تواصل» on a listing or a
  * wanted-ad reply), with the rating action once it opens (24 h after contact).
- * Target of the «قيّم البائع» push (data.screen used-contacts).
+ * Target of the «قيّم البائع» push (data.screen used-contacts), and of «هل اشتريت
+ * هذا الإعلان؟» (deal confirmation card per contact).
  */
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
 import { Button, Card, EmptyState, ErrorState, Loading, Stars, Text, formatDate, useI18n, usePagedList, usedApi } from '@montra/core';
-import { RateSheet, SellerLine, usePriceLabel, useSignedInUser } from '../../src/features/used/kit';
+import { RateSheet, SellerLine, UsedDealCard, usePriceLabel, useSignedInUser } from '../../src/features/used/kit';
 
 export default function UsedContactsScreen() {
   const { t, locale } = useI18n();
@@ -40,6 +41,8 @@ export default function UsedContactsScreen() {
                 {item.listing ? <Text tone="primary">{price(item.listing)}</Text> : null}
                 <SellerLine seller={item.seller} />
                 <Text variant="caption" tone="muted">{formatDate(item.createdAt, locale)}</Text>
+                {/* «اشتريت الإعلان ده؟» (deal confirmation) */}
+                <UsedDealCard row={item} onDone={() => void list.refresh()} />
                 {item.review ? (
                   <Stars rating={item.review.rating} />
                 ) : open ? (

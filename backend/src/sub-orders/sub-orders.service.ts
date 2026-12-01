@@ -42,6 +42,14 @@ import {
 } from "./trader-list.util";
 import { settlesOnDelivery } from "../orders/order-payment.util";
 import { toCustomerSubOrderView } from "./customer-view.util";
+import {
+  SHIPPING_ESTIMATE_WARN_DEFAULT,
+  SHIPPING_ESTIMATE_WARN_KEY,
+  estimateForShipment,
+  exceedsWarn,
+  variancePct,
+} from "../shipping/shipping-estimate";
+import { PREFER_PRICED_SUPPLIER_KEY, groupByPreferredSupplier, readFlag } from "../orders/priced-supplier";
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -118,8 +126,9 @@ export class SubOrdersService {
       return this.getFulfillmentSummary(orderId);
     }
 
-    // Get optimal groupings (minimize suborder count)
-    const groupings = await this.createOptimalSubOrdersGrouping(allItems);
+    // Priced supplier first (orders/priced-supplier.ts), then the regular
+    // grouping (minimize suborder count) for whatever it cannot take.
+    const groupings = await this.groupWithPreferredSuppliers(order.orderItems as any[], allItems);
 
     if (groupings.length === 0) {
       // Nobody can take these items right now — typically stock sold out while
@@ -198,6 +207,11 @@ export class SubOrdersService {
         total: round2(total).toNumber(),
         internalPrice: round2(internalPrice).toNumber(),
         adminMargin: round2(adminMargin).toNumber(),
+        // Checkout estimate for this shipment (shown until the real fee is set).
+        deliveryFeeEstimate: estimateForShipment((order as any).shippingEstimateDetail, {
+          traderId: grouping.traderId,
+          itemIds: grouping.itemIds ?? [],
+        }),
         subOrderItems: {
           create: grouping.orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -235,6 +249,52 @@ export class SubOrdersService {
     }
 
     return this.getFulfillmentSummary(orderId);
+  }
+
+  /**
+   * One supplier choice (docs/STORE.md): each order item goes to the supplier
+   * it was reserved on at checkout (planned priced-supplier first), or the
+   * supplier its price was computed on, while that supplier still passes the
+   * usual gates (active, verified, credit limit, reliability) with stock.
+   * Everything else falls back to createOptimalSubOrdersGrouping. Off when
+   * assignment_prefer_priced_supplier is false.
+   */
+  private async groupWithPreferredSuppliers(
+    orderItems: Array<{ id: string; itemId: string | null; quantity: number; reservedSupplierId?: string | null; pricedSupplierId?: string | null }>,
+    allItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>
+  ) {
+    if (!(await readFlag(this.prisma, PREFER_PRICED_SUPPLIER_KEY, true))) {
+      return this.createOptimalSubOrdersGrouping(allItems);
+    }
+    const candidates = orderItems.map((oi) => ({
+      id: oi.id,
+      itemId: oi.itemId,
+      quantity: oi.quantity,
+      preferredSupplierId: oi.reservedSupplierId ?? oi.pricedSupplierId ?? null,
+    }));
+    const pairs = candidates.filter((c) => c.itemId && c.preferredSupplierId);
+    if (pairs.length === 0) return this.createOptimalSubOrdersGrouping(allItems);
+    const raw = await this.prisma.supplierListing.findMany({
+      where: {
+        status: "ACTIVE",
+        OR: pairs.map((p) => ({ itemId: p.itemId!, supplierId: p.preferredSupplierId! })),
+        supplier: { isActive: true, isVerified: true },
+      },
+      include: { supplier: true },
+    });
+    const eligible = this.filterAndScoreListings(raw, await this.getSupplierGatingContext());
+    const { groups, rest } = groupByPreferredSupplier(candidates, eligible);
+    const restIds = new Set(rest.map((r) => r.id));
+    const restGroupings = rest.length
+      ? await this.createOptimalSubOrdersGrouping(allItems.filter((i) => restIds.has(i.id)))
+      : [];
+    if (rest.length) {
+      this.logger.log(`Priced supplier unavailable for ${rest.length} item(s); regular grouping used for them`);
+    }
+    return [
+      ...groups.map((g) => ({ ...g, itemCount: g.itemIds.length, totalPrice: toDecimal(0), avgScore: 0 })),
+      ...restGroupings,
+    ];
   }
 
   /**
@@ -3187,6 +3247,52 @@ export class SubOrdersService {
       this.logger.error(`Shipping invoice failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
     }
     if (opts.notify) await this.notifyDeliveryFee(subOrderId, invoiceId);
+    await this.compareDeliveryFeeWithEstimate(subOrderId);
+  }
+
+  /**
+   * Final fee vs the checkout estimate (docs/STORE.md "Shipping estimate"):
+   * stores the estimate and the variance on the sub-order and alerts admins
+   * above shipping_estimate_warn_pct. Best-effort; never fails the fee change.
+   */
+  async compareDeliveryFeeWithEstimate(subOrderId: string): Promise<void> {
+    try {
+      const so = await this.prisma.subOrder.findUnique({
+        where: { id: subOrderId },
+        select: {
+          traderId: true,
+          deliveryFee: true,
+          deliveryFeeEstimate: true,
+          order: { select: { orderNumber: true, shippingEstimateDetail: true } },
+          subOrderItems: { select: { orderItem: { select: { itemId: true } } } },
+        },
+      });
+      if (!so || so.deliveryFee === null) return;
+      const estimate =
+        so.deliveryFeeEstimate !== null
+          ? Number(so.deliveryFeeEstimate)
+          : estimateForShipment(so.order?.shippingEstimateDetail, {
+              traderId: so.traderId,
+              itemIds: so.subOrderItems.map((l) => l.orderItem.itemId).filter(Boolean) as string[],
+            });
+      if (estimate === null) return; // placed before estimates existed
+      const pct = variancePct(estimate, so.deliveryFee);
+      await this.prisma.subOrder.update({
+        where: { id: subOrderId },
+        data: { deliveryFeeEstimate: estimate, deliveryFeeVariancePct: pct },
+      });
+      const threshold = await getNumericSetting(this.prisma, SHIPPING_ESTIMATE_WARN_KEY, SHIPPING_ESTIMATE_WARN_DEFAULT);
+      if (exceedsWarn(pct, threshold)) {
+        await this.notificationsService.create({
+          type: NotificationType.SYSTEM_ALERT,
+          title: "رسوم شحن تختلف عن التقدير",
+          message: `رسوم شحن شحنة من الطلب ${so.order?.orderNumber ?? ""} (${Number(so.deliveryFee)} ج) تختلف عن التقدير وقت الطلب (${estimate} ج) بنسبة ${pct}%.`,
+          metadata: { subOrderId, estimate, final: Number(so.deliveryFee), variancePct: pct },
+        });
+      }
+    } catch (error) {
+      this.logger.warn(`Estimate comparison failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
+    }
   }
 
   /**

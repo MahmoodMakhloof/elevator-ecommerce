@@ -175,6 +175,9 @@ export default function ProviderJobScreen() {
         <SectionHeader title={t('provider.job.offerTitle')} />
         {offer?.hiddenAt ? <Badge label={t('provider.job.offerHidden', { reason: offer.hiddenReason ?? '' })} tone="warning" /> : null}
         {offer?.contacted ? <Badge label={t('provider.inbox.contacted')} tone="success" /> : null}
+        {offer?.contacted ? (
+          <Button label={t('contracts.action.proposeFromJob')} variant="outline" size="sm" icon="document-text-outline" onPress={() => router.push({ pathname: '/provider/contract/new', params: { jobId: job.id } })} />
+        ) : null}
         {!open ? <Text tone="muted">{t('provider.job.closed')}</Text> : null}
         {open && !job.canOffer && !offer ? <QuotaBanner plan={{ phase: 'SUBSCRIPTION', tier: 'FREE', limited: true, used: 0, limit: job.quota.limit ?? 0, remaining: 0, resetsAt: job.quota.resetsAt ?? null }} /> : null}
         {open && (job.canOffer || offer) ? (

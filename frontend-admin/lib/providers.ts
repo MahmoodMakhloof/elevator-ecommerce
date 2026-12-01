@@ -24,6 +24,9 @@ export interface ProviderSettings {
   subscriptionPrices: Record<string, number>;
   bookingCommissionPercent: number;
   jobTtlDays: number;
+  /** Profit switch (default off): maintenance contracts billed in-app. */
+  contractBilling: boolean;
+  contractCommissionPercent: number;
 }
 
 export type CategoryGroup = "ELEVATOR" | "SITE_WORKS" | "ENGINEERING" | "LOGISTICS";
@@ -73,6 +76,27 @@ export const providersAdmin = {
   subscriptions: (q: Q) => d(http.get("/admin/services/subscriptions", { params: q })),
   approveSubscription: (id: string) => d(http.post(`/admin/services/subscriptions/${id}/approve`)),
   rejectSubscription: (id: string, reason: string) => d(http.post(`/admin/services/subscriptions/${id}/reject`, { reason })),
+  // Maintenance contracts (COMPLETE-SERVICES)
+  contracts: (q: Q) => d(http.get("/admin/services/contracts", { params: q })),
+  contract: (id: string) => d(http.get(`/admin/services/contracts/${id}`)),
+  cancelContract: (id: string, reason: string) => d(http.post(`/admin/services/contracts/${id}/cancel`, { reason })),
+};
+export const CONTRACT_STATUS_AR: Record<string, string> = {
+  PROPOSED: "عرض بانتظار العميل",
+  ACTIVE: "ساري",
+  DECLINED: "مرفوض",
+  WITHDRAWN: "مسحوب",
+  EXPIRED: "انتهت صلاحية العرض",
+  CANCELLED: "ملغى",
+  COMPLETED: "انتهت مدته",
+};
+export const VISIT_STATUS_AR: Record<string, string> = {
+  SCHEDULED: "مجدولة",
+  LOGGED: "بانتظار تأكيد العميل",
+  CONFIRMED: "مؤكدة",
+  DISPUTED: "معترض عليها",
+  MISSED: "فائتة",
+  CANCELLED: "ملغاة",
 };
 
 export const GROUP_AR: Record<CategoryGroup, string> = {

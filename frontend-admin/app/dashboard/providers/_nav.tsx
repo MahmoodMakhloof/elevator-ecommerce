@@ -8,6 +8,7 @@ const LINKS: Array<[string, string]> = [
   ["/dashboard/providers", "مقدّمو الخدمة"],
   ["/dashboard/providers/categories", "أقسام الخدمات"],
   ["/dashboard/providers/jobs", "طلبات الفنيين"],
+  ["/dashboard/providers/contracts", "عقود الصيانة"],
   ["/dashboard/providers/subscriptions", "الاشتراكات"],
   ["/dashboard/providers/reviews", "التقييمات"],
   ["/dashboard/providers/reports", "البلاغات"],

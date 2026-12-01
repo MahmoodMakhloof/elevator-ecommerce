@@ -65,6 +65,7 @@ import { GrowthModule } from "./growth/growth.module";
 import { ProvidersModule } from "./providers/providers.module";
 import { TendersModule } from "./tenders/tenders.module";
 import { UsedMarketModule } from "./used-market/used-market.module";
+import { MarketCompleteModule } from "./open-market/market-complete.module";
 
 @Module({
   imports: [
@@ -140,6 +141,7 @@ import { UsedMarketModule } from "./used-market/used-market.module";
     ProvidersModule,
     TendersModule,
     UsedMarketModule,
+    MarketCompleteModule,
   ],
   providers: [
     {

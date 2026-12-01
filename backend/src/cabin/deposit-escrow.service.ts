@@ -270,6 +270,24 @@ export class DepositEscrowService {
     return updated;
   }
 
+  /**
+   * The wallet completed the deposit (cabin-commerce.service.ts): tell the
+   * customer as an admin confirm would, and offer the job to factories.
+   */
+  async startChainAfterFunding(orderId: string): Promise<void> {
+    const order = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
+    if (!order) return;
+    await this.notify(
+      order.userId,
+      'تم تأكيد استلام العربون',
+      `تم دفع عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) من محفظتك وهو محجوز لدى المنصة. جاري بدء التصنيع.`,
+      `/cabin-orders/${order.id}`,
+      order.id,
+      notificationI18n('cabin.depositConfirmed.title', 'cabin.depositConfirmed.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
+    ).catch(() => undefined);
+    await this.startAssignmentChain(orderId);
+  }
+
   /** Row-locks the order (the lock every deposit/cancel writer takes) and returns its fresh state. */
   private async lockDeposit(tx: Prisma.TransactionClient, orderId: string) {
     await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
@@ -501,6 +519,110 @@ export class DepositEscrowService {
       `Deposit settled for cabin order ${order.orderNumber}: payout ${toNumber(payout)}, dues ${toNumber(dues)} (by ${adminUserId})`,
     );
     return updated;
+  }
+
+  // ─────────────── Customer-confirmed delivery: automatic release ───────────────
+
+  /**
+   * Releases a delivered order's escrow once the customer confirmed receipt
+   * and the dispute window passed (cabin-commerce.service.ts runs it). Unlike
+   * settleDeposit nothing is transferred here: the dues are taken from the
+   * deposit and the rest stays on the factory's ledger as owed by the platform
+   * (DEPOSIT_PAYABLE), so it shows in supplier payables and finance pays it
+   * through recordSupplierPayout with a real transfer reference.
+   *
+   * Skips (returns null) when the order is not eligible any more — disputed,
+   * already settled, commission on an invoice, or dues above the deposit;
+   * those stay on the admin path (settleDeposit).
+   */
+  async releaseToPayables(orderId: string, actorId = 'SYSTEM'): Promise<{ payout: number; dues: number } | null> {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.cabinOrder.findUnique({ where: { id: orderId } });
+      if (
+        !order ||
+        order.status !== 'DELIVERED' ||
+        order.depositStatus !== 'CONFIRMED' ||
+        !order.customerConfirmedAt ||
+        order.disputeOpenedAt ||
+        !order.manufacturerId
+      ) {
+        return null;
+      }
+      const traderId = order.manufacturerId;
+      await lockTraderLedger(tx, traderId);
+      await tx.$queryRaw`SELECT id FROM commission_records WHERE cabinOrderId = ${orderId} FOR UPDATE`;
+      const record = await tx.commissionRecord.findFirst({ where: { cabinOrderId: orderId } });
+      if (!record || record.status === 'INVOICED') return null;
+      const collect = record.status === 'ACCRUED';
+      const dues = collect ? toDecimal(record.margin).minus(record.reversedAmount ?? 0) : toDecimal(0);
+      if (gt(dues, order.depositAmount)) return null;
+      const payout = round2(toDecimal(order.depositAmount).minus(dues));
+
+      if (collect) {
+        await tx.commissionRecord.update({
+          where: { id: record.id },
+          data: { status: 'PAID', paidAt: new Date(), notes: 'Collected from deposit escrow (customer-confirmed delivery)' },
+        });
+      }
+      const payableBooked = await tx.commissionLedgerEntry.findFirst({
+        where: { commissionRecordId: record.id, entryType: 'DEPOSIT_PAYABLE' },
+      });
+      if (!payableBooked) {
+        // Legacy accrual (dues only on the ledger): book the deposit as owed to
+        // the factory so the net is «platform owes payout».
+        const balanceBefore = await latestLedgerBalance(tx, traderId);
+        const amount = toDecimal(order.depositAmount);
+        await tx.traderProfile.update({ where: { id: traderId }, data: { commissionBalance: { decrement: toNumber(amount) } } });
+        await tx.commissionLedgerEntry.create({
+          data: {
+            traderId,
+            entryType: 'DEPOSIT_PAYABLE',
+            amount: amount.neg(),
+            balanceBefore,
+            balanceAfter: round2(balanceBefore.minus(amount)),
+            commissionRecordId: record.id,
+            description: `Deposit for CabinOrder ${order.orderNumber} released to the factory — owed by the platform`,
+            metadata: { source: 'CABIN_ESCROW_RELEASE', cabinOrderId: orderId },
+            createdAt: await nextLedgerTimestamp(tx, traderId),
+          },
+        });
+      }
+      await tx.depositTransaction.create({
+        data: {
+          cabinOrderId: orderId,
+          type: 'SETTLED',
+          amount: payout,
+          duesCollected: dues,
+          reference: `AUTO-${order.orderNumber}`.slice(0, 120),
+          performedById: actorId,
+          notes: 'Released after the customer confirmed delivery and the dispute window passed; payout queued in supplier payables.',
+        },
+      });
+      await tx.cabinOrder.update({
+        where: { id: orderId },
+        data: { depositStatus: 'SETTLED', depositSettledAt: new Date(), paymentStatus: 'PAID' },
+      });
+      return { order, traderId, payout, dues };
+    });
+    if (!result) return null;
+    await this.commissionService.checkCreditLimit(result.traderId).catch(() => undefined);
+    try {
+      const now = new Date();
+      await this.traderLedgerService.updateLedgerForPeriod(result.traderId, startOfMonth(now), endOfMonth(now));
+    } catch (err) {
+      this.logger.error(`Ledger period update failed after escrow release: ${(err as Error).message}`);
+    }
+    await this.notifyManufacturer(
+      result.traderId,
+      'تم تحرير العربون',
+      `أكد العميل استلام كابينة الطلب ${result.order.orderNumber}، وتم تحرير ${toNumber(result.payout)} ج لصالحك. سيتم تحويلها ضمن مستحقاتك.`,
+      `/dashboard/cabin-orders/${orderId}`,
+      orderId,
+      notificationI18n('cabin.depositReleased.title', 'cabin.depositReleased.body', { orderNumber: result.order.orderNumber, amount: money(toNumber(result.payout), 'EGP') }),
+    );
+    this.logger.log(`Escrow released to payables for cabin order ${result.order.orderNumber}: payout ${toNumber(result.payout)}`);
+    return { payout: toNumber(result.payout), dues: toNumber(result.dues) };
   }
 
   // ─────────────────────────── Admin: refund / forfeit ───────────────────────────

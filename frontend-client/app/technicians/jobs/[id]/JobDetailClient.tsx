@@ -20,6 +20,8 @@ import { servicesApi, type Contact, type JobDetail, type JobOffer } from "../../
 import { KIND_LABEL } from "../../_lib/labels";
 import { ContactDialog, RateBox, ReportDialog, Stars } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
+import { DealBox } from "../../_ui/trust";
+import { contractsApi } from "../../_lib/contracts";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
@@ -102,6 +104,7 @@ export function JobDetailClient() {
         {job.voiceNoteUrl && <audio controls src={job.voiceNoteUrl} className="mt-2 w-full" />}
       </div>
 
+      <DealBox deal={job.deal ?? null} submit={(b) => contractsApi.answerJobDeal(job.id, b)} onDone={(d) => setJob((prev) => (prev ? { ...prev, deal: d } : prev))} />
       <h2 className="font-semibold">{L("العروض", "Offers")}</h2>
       {job.offers.length === 0 && <p className="text-sm text-muted-foreground">{L("لم تصل عروض بعد. سنبلغك فور وصول أول عرض.", "No offers yet. We will tell you as soon as the first one arrives.")}</p>}
       {job.offers.map((o) => (

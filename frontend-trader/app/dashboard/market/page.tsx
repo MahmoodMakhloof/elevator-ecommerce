@@ -7,6 +7,7 @@ import { ImageOff, Settings2, Star, Zap } from "lucide-react";
 import { RoleGate } from "@/components/RoleGate";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
 import { Button } from "@/components/ui/button";
+import { UsageMeter } from "@/components/market/UsageMeter";
 import { RequesterBadge } from "@/components/market/RequesterBadge";
 import { apiClient } from "@/lib/api/client";
 import { interpolate, useI18n } from "@/lib/i18n";
@@ -73,14 +74,22 @@ function MarketInbox() {
         title={m.title}
         description={m.subtitle}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/dashboard/market/settings">
-              <Settings2 className="size-4" />
-              {m.settings}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/dashboard/market/plan">{m.plan}</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/dashboard/market/settings">
+                <Settings2 className="size-4" />
+                {m.settings}
+              </Link>
+            </Button>
+          </div>
         }
       />
+
+      {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر». */}
+      <UsageMeter />
 
       {!hasCategories && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
@@ -157,6 +166,15 @@ function MarketInbox() {
                         {m.contactedBadge}
                       </span>
                     )}
+                    {/* Deal confirmation: the customer said they bought from me / elsewhere. */}
+                    {r.myOffer?.deal?.status === "CONFIRMED" && (
+                      <span className="me-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
+                        {r.myOffer.deal.amount != null
+                          ? interpolate(m.dealConfirmedAmount, { amount: formatMoney(r.myOffer.deal.amount, r.myOffer.deal.currency ?? r.myOffer.currency, r.country.currencyDecimals, locale) })
+                          : m.dealConfirmed}
+                      </span>
+                    )}
+                    {r.myOffer?.deal?.status === "LOST" && <span className="me-2 text-xs text-muted-foreground">{m.dealLost}</span>}
                     {r.myOffer && r.myOffer.status !== "ACTIVE" && (tab === "history" || tab === "closed") ? (
                       <span className="text-muted-foreground">
                         {interpolate(m.yourOffer, {
@@ -195,6 +213,7 @@ function StatsRow({ stats }: { stats: MarketStats }) {
     { label: m.statsReceived, value: stats.requestsReceived, hint: interpolate(m.last30, { count: stats.requestsReceived30d }) },
     { label: m.statsResponse, value: stats.responseRate == null ? "—" : `${stats.responseRate}%` },
     { label: m.statsContacted, value: stats.contacted, hint: stats.contactRate == null ? undefined : `${stats.contactRate}%` },
+    ...(stats.confirmedDeals ? [{ label: m.statsDeals, value: stats.confirmedDeals }] : []),
     {
       label: m.statsRating,
       value: (

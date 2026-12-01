@@ -8,7 +8,9 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
 import { RateProviderDto } from '../providers/dto/providers.dto';
 import { CreateServiceJobDto, JobListQueryDto } from './dto/service-jobs.dto';
+import { AnswerDealDto } from './dto/contracts.dto';
 import { ServiceJobsService } from './service-jobs.service';
+import { ServiceDealsService } from './service-deals.service';
 
 const READ = { limit: 120, ttl: 60_000, name: 'jobs-read' };
 const WRITE = { limit: 30, ttl: 60_000, name: 'jobs-write' };
@@ -23,7 +25,10 @@ const CREATE = { limit: 10, ttl: 3_600_000, name: 'jobs-create' };
 @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class ServiceJobsController {
-  constructor(private readonly jobs: ServiceJobsService) {}
+  constructor(
+    private readonly jobs: ServiceJobsService,
+    private readonly deals: ServiceDealsService,
+  ) {}
 
   @Post()
   @UserThrottle(CREATE)
@@ -38,10 +43,25 @@ export class ServiceJobsController {
     return this.jobs.listMyJobs(userId, q);
   }
 
+  @Get('deals/pending')
+  @ApiOperation({ summary: '«اتفقت مع مين؟ بكام؟» questions waiting for my answer (jobs and profile contacts)' })
+  pendingDeals(@CurrentUser('id') userId: string) {
+    return this.deals.pending(userId);
+  }
+
   @Get(':id')
-  @ApiOperation({ summary: 'One of my jobs with its offers (contact details masked until I reveal)' })
-  get(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.jobs.getMyJob(userId, id);
+  @ApiOperation({ summary: 'One of my jobs with its offers (contact details masked until I reveal) and the deal question' })
+  async get(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    const job = await this.jobs.getMyJob(userId, id);
+    return { ...job, deal: await this.deals.forJob(userId, id) };
+  }
+
+  @Post(':id/deal')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Answer «اتفقت مع مين؟ بكام؟»: HIRED {providerId?, price?} | HIRED_ELSEWHERE {price?} | NOT_YET | NO_DEAL' })
+  answerDeal(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AnswerDealDto) {
+    return this.deals.answerForJob(userId, id, dto);
   }
 
   @Post(':id/close')

@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -71,6 +72,9 @@ import {
 import { MarketFileRef } from './market-files';
 import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
+import { MarketInsightsService } from './market-insights.service';
+import { endedAt, showDealCard } from './market-deals';
+import { rankOffers } from './market-phase';
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
@@ -224,6 +228,8 @@ export class OpenMarketService {
     private readonly geo: GeoService,
     private readonly dispatcher: OpenMarketDispatcher,
     private readonly files: MarketFilesService,
+    // Optional so unit tests that build the service by hand keep working.
+    @Optional() private readonly insights?: MarketInsightsService,
   ) {}
 
   private async localeOf(userId: string): Promise<string> {
@@ -312,6 +318,7 @@ export class OpenMarketService {
             regionId: dto.regionId ?? null,
             city: dto.city ?? null,
             source: dto.source ?? 'APP',
+            acceptUsed: !!dto.acceptUsed,
             expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
             repostOfId: opts.repostOfId ?? null,
           },
@@ -427,6 +434,7 @@ export class OpenMarketService {
         source: true,
         lines: true,
         attachments: true,
+        acceptUsed: true,
         categories: { select: { categoryId: true } },
       },
     });
@@ -477,6 +485,7 @@ export class OpenMarketService {
       regionId: r.regionId ?? undefined,
       city: r.city ?? undefined,
       source: r.source === 'WEB' ? 'WEB' : 'APP',
+      acceptUsed: r.acceptUsed,
     };
     return this.createRequest(userId, dto, now, { repostOfId: id });
   }
@@ -550,11 +559,18 @@ export class OpenMarketService {
     const limits = marketLimits();
     const placeholder = t(locale, 'market.contactHidden');
     // hiddenById is an admin's user id: never sent to the customer.
-    const { _count, offers, hiddenById: _hiddenBy, lines: storedLines, attachments, ...rest } = request;
+    const { _count, offers: sortedOffers, hiddenById: _hiddenBy, lines: storedLines, attachments, ...rest } = request;
     const ended = (request.closedAt ?? request.expiresAt).getTime();
+    const reqLines = requestLines({ ...request, lines: storedLines });
+    // Profit switch (SUBSCRIPTION): subscribed traders first; deal confirmation; price hints.
+    const extras = await this.customerExtras(request, reqLines, sortedOffers, now);
+    const offers = extras.offers;
     return {
       ...rest,
-      lines: requestLines({ ...request, lines: storedLines }),
+      deal: extras.deal,
+      dealCard: extras.dealCard,
+      revealedTraders: extras.revealedTraders,
+      lines: reqLines,
       attachments: fileRefs(attachments),
       canEdit: request.status === 'OPEN' && request.expiresAt > now && _count.offers === 0,
       canExtend:
@@ -571,12 +587,77 @@ export class OpenMarketService {
           previousMinPrice: o.priceUpdatedAt ? previousMinPrice(priceHistory) : null,
           myReview: reviews[0] ?? null,
           ...offerFigures(o, request.lineCount),
+          subscriber: extras.subscribers.has(o.traderId),
+          // «صفقة مؤكدة»: I confirmed buying from this trader (my rating carries the badge).
+          confirmedDeal: extras.deal?.outcome === 'BOUGHT' && extras.deal.traderId === o.traderId,
+          trader: { ...o.trader, confirmedDeals: extras.confirmed.get(o.traderId) ?? 0 },
+          marketHints: extras.hintsFor(o),
         };
         // Phones typed in the note show only once the customer chose to contact.
         return contactedAt
           ? { ...base, lineItems: storedOfferLines(o.lineItems), attachment: fileRefs(o.attachment)[0] ?? null, contactMasked: false }
           : maskOffer(base, placeholder);
       }),
+    };
+  }
+
+  /**
+   * What the request page adds around the offers: subscriber ranking (phase
+   * SUBSCRIPTION), the deal-confirmation answer and card, revealed traders
+   * (the «من مين؟» choices), confirmed deals per trader and the «قريب من متوسط
+   * السوق» hint per priced line. Without MarketInsightsService (unit tests)
+   * everything is neutral.
+   */
+  private async customerExtras<
+    O extends { traderId: string; lineItems: unknown; options: unknown; reveals: Array<{ createdAt: Date }>; trader: { id: string; companyName: string } },
+  >(
+    request: { id: string; status: string; expiresAt: Date; closedAt: Date | null; countryCode: string; quantity: number; dealAskCount: number },
+    lines: RequestLine[],
+    offers: O[],
+    now: Date,
+  ) {
+    const revealed = offers.filter((o) => o.reveals.length);
+    const revealedTraders = revealed.map((o) => ({ id: o.traderId, companyName: o.trader.companyName }));
+    const firstRevealAt = revealed.length ? new Date(Math.min(...revealed.map((o) => o.reveals[0].createdAt.getTime()))) : null;
+    if (!this.insights) {
+      return { offers, deal: null, dealCard: false, revealedTraders, subscribers: new Set<string>(), confirmed: new Map<string, number>(), hintsFor: () => [] as unknown[] };
+    }
+    const traderIds = offers.map((o) => o.traderId);
+    const [settings, subscribers, confirmed, deal, stats] = await Promise.all([
+      this.insights.settings(),
+      this.insights.subscriberIds(traderIds, now),
+      this.insights.confirmedDeals(traderIds),
+      this.prisma.marketDeal.findUnique({
+        where: { requestId: request.id },
+        select: { outcome: true, traderId: true, offerId: true, amount: true, currency: true, answeredAt: true },
+      }),
+      offers.length ? this.insights.lineMarketStats(request.countryCode, lines, now) : Promise.resolve({} as Record<number, { median: number; count: number; currency: string }>),
+    ]);
+    const hintsFor = (o: O) => {
+      const items = storedOfferLines(o.lineItems);
+      const out: Array<{ line: number; near: true; median: number; count: number }> = [];
+      if (items) {
+        for (const it of items) {
+          const h = it.alternative ? null : this.insights!.hintFor(it.unitPrice, stats[it.line]);
+          if (h) out.push({ line: it.line, ...h });
+        }
+      } else if (lines.length === 1) {
+        const prices = (Array.isArray(o.options) ? (o.options as Array<{ price: number }>) : []).map((x) => Number(x.price)).filter((n) => n > 0);
+        if (prices.length) {
+          const h = this.insights!.hintFor(Math.min(...prices) / Math.max(1, request.quantity || 1), stats[1]);
+          if (h) out.push({ line: 1, ...h });
+        }
+      }
+      return out;
+    };
+    return {
+      offers: rankOffers(offers, settings.phase, subscribers),
+      deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
+      dealCard: showDealCard({ firstRevealAt, outcome: deal?.outcome ?? null, status: endedAt(request, now) && request.status === 'OPEN' ? 'EXPIRED' : request.status, dealAskCount: request.dealAskCount }, now),
+      revealedTraders,
+      subscribers,
+      confirmed,
+      hintsFor,
     };
   }
 
@@ -871,9 +952,16 @@ export class OpenMarketService {
       this.traderLocale(traderId),
     ]);
     const placeholder = t(locale, 'market.contactHidden');
+    // «صفقة مؤكدة»: the customer said they bought from me.
+    const dealRows = await this.prisma.marketDeal.findMany({
+      where: { requestId: { in: rows.filter((x) => x.request.offers.length).map((x) => x.request.id) } },
+      select: { requestId: true, traderId: true, outcome: true, amount: true, currency: true },
+    });
+    const deals = new Map(dealRows.map((d) => [d.requestId, d]));
     return {
       items: rows.map(({ seenAt, declinedAt: declined, backfill, request: { offers, user, title, ...r } }) => {
         const mine = offers[0];
+        const deal = deals.get(r.id);
         return {
           ...r,
           title: maskText(title, placeholder) ?? '',
@@ -891,6 +979,17 @@ export class OpenMarketService {
                 createdAt: mine.createdAt,
                 priceUpdatedAt: mine.priceUpdatedAt,
                 contacted: mine._count.reveals > 0,
+                // BOUGHT from me → confirmed (with the amount when given); BOUGHT from someone else → lost.
+                deal: deal
+                  ? deal.outcome === 'BOUGHT'
+                    ? deal.traderId === traderId
+                      ? { status: 'CONFIRMED' as const, amount: deal.amount === null ? null : Number(deal.amount), currency: deal.currency }
+                      : { status: 'LOST' as const }
+                    : deal.outcome === 'BOUGHT_ELSEWHERE' || deal.outcome === 'GAVE_UP'
+                      ? { status: 'LOST' as const }
+                      : null
+                  : null,
+                dealConfirmed: deal?.outcome === 'BOUGHT' && deal.traderId === traderId,
                 total: Number(mine.minPrice),
                 coverage: coverage(mine.lineItems, r.lineCount),
               }
@@ -915,7 +1014,10 @@ export class OpenMarketService {
       this.prisma.partOffer.count({ where: { traderId, reveals: { some: {} } } }),
       this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { rating: true, ratingCount: true } }),
     ]);
+    const confirmedDeals = await this.prisma.marketDeal.count({ where: { traderId, outcome: 'BOUGHT' } });
     return {
+      /** Customers who confirmed they bought from me («صفقات مؤكدة»). */
+      confirmedDeals,
       requestsReceived: received,
       requestsReceived30d: received30,
       offersSent,
@@ -1067,6 +1169,8 @@ export class OpenMarketService {
 
     const limits = marketLimits();
     if (!existing) {
+      // Profit switch (market.phase QUOTA/SUBSCRIPTION): monthly quota on NEW offers, 402 with an upsell.
+      await this.insights?.assertCanSendNew(traderId, locale, now);
       // Daily cap on new offers (edits are free).
       const trader = await this.prisma.traderProfile.findUnique({
         where: { id: traderId },
@@ -1320,8 +1424,10 @@ export class OpenMarketService {
     // Admins see everything unmasked: the lines (legacy rows read as one line),
     // the customer's files, and per offer its line prices, totals and file.
     const { attachments, offers, ...rest } = request;
+    const deal = await this.prisma.marketDeal.findUnique({ where: { requestId: id } });
     return {
       ...rest,
+      deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
       lines: requestLines(request),
       attachments: fileRefs(attachments),
       offers: offers.map((o) => ({

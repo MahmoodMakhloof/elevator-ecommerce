@@ -4,8 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CronLockService } from '../common/cron-lock.service';
 import { TendersService } from './tenders.service';
 import { TenderFilesService } from './tender-files.service';
-import { notifyTender } from './tenders.util';
-import { traderMuted } from './tender-policy';
+import { notifyTender, readTenderSettings } from './tenders.util';
+import { followUpDue, traderMuted } from './tender-policy';
 
 const TICK_MS = 60_000;
 const BATCH = 50;
@@ -21,7 +21,8 @@ const RATE_REMINDER_MS = 3 * 86_400_000;
  *     transaction per tender, idempotent (re-checks status under the row lock);
  *  2. announce newly published tenders to eligible bidders in the country (once: announcedAt);
  *  3. remind the customer to rate the winner (once: rateRequestedAt);
- *  4. delete uploads never attached to a tender or bid (after 7 days).
+ *  4. delete uploads never attached to a tender or bid (after 7 days);
+ *  5. «المشروع ماشي؟» to both sides tenders.followUpDays after the award (once: followUpAt).
  */
 @Injectable()
 export class TendersScheduler {
@@ -40,6 +41,7 @@ export class TendersScheduler {
       await this.step('deadlines', () => this.closeDue());
       await this.step('announce', () => this.announce());
       await this.step('rate', () => this.rateReminders());
+      await this.step('follow-up', () => this.followUps());
       await this.step('orphans', () => this.files.sweepOrphans());
     });
   }
@@ -109,6 +111,27 @@ export class TendersScheduler {
       for (const userId of ids) await notifyTender(this.prisma, userId, 'bidder', t, 'newTender');
     }
     return fresh.length;
+  }
+
+  /** «المشروع ماشي؟» to the owner and the winner, once, tenders.followUpDays after the award (0 = off). */
+  async followUps(now = new Date()) {
+    const s = await readTenderSettings(this.prisma);
+    if (s.followUpDays <= 0) return 0;
+    const due = await this.prisma.tender.findMany({
+      where: { status: 'AWARDED', followUpAt: null, awardedAt: { lte: new Date(now.getTime() - s.followUpDays * 86_400_000) } },
+      take: BATCH,
+    });
+    for (const t of due) {
+      if (!followUpDue({ status: 'AWARDED', awardedAt: t.awardedAt, followUpAt: t.followUpAt }, s.followUpDays, now)) continue;
+      const { count } = await this.prisma.tender.updateMany({ where: { id: t.id, followUpAt: null }, data: { followUpAt: now } });
+      if (!count) continue;
+      await notifyTender(this.prisma, t.customerId, 'owner', t, 'followUp');
+      if (t.awardedBidId) {
+        const bid = await this.prisma.tenderBid.findUnique({ where: { id: t.awardedBidId }, select: { participant: { select: { userId: true } } } });
+        if (bid) await notifyTender(this.prisma, bid.participant.userId, 'bidder', t, 'followUp');
+      }
+    }
+    return due.length;
   }
 
   async rateReminders(now = new Date()) {

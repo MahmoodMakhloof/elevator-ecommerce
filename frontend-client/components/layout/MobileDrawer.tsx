@@ -25,7 +25,6 @@ import {
   X,
   type LucideIcon,
   LayoutDashboard,
-  Receipt,
   Zap,
   Bell,
   Gavel,
@@ -161,7 +160,6 @@ export function MobileDrawer({
       ? []
       : [
           { href: "/favorites", label: t.nav.favorites, icon: Heart },
-          { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
         ]),
   ];
 
@@ -170,7 +168,6 @@ export function MobileDrawer({
         { href: "/orders", label: t.nav.orders, icon: Package },
         { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
         { href: "/market/requests", label: L("طلبات القطع وعروضها", "Part requests & offers"), icon: Zap },
-        { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
         { href: "/projects", label: t.nav.projects, icon: FileText },
         {
           href: "/service-requests",
@@ -183,6 +180,7 @@ export function MobileDrawer({
           icon: ClipboardList,
         },
         { href: "/technicians/jobs", label: L("طلبات الفنيين", "Technician requests"), icon: Wrench },
+        { href: "/technicians/contracts", label: L("عقودي مع الفنيين والشركات", "My contracts with providers"), icon: ClipboardList },
         { href: "/tenders", label: L("مناقصاتي", "My tenders"), icon: Gavel },
         { href: "/used/mine", label: L("إعلاناتي في سوق المستعمل", "My used-market ads"), icon: Package },
         // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.

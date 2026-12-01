@@ -51,6 +51,7 @@ import { StoreUnavailableBanner } from '../../../src/features/store/availability
 import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
 import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
 import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
+import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -199,6 +200,8 @@ export default function ShopItemIdScreen() {
         </Card>
 
         <Button label={t('store.item.shareWhatsapp')} variant="whatsapp" icon="logo-whatsapp" onPress={share} fullWidth />
+        {/* COMPLETE-MARKET: compare traders' prices in the open market (prefilled request). */}
+        <QuoteFromTradersButton name={name} brand={item.brand} />
 
         {priced && !inStock ? <RequestPartCta compact /> : null}
 

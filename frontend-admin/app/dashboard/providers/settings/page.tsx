@@ -64,19 +64,43 @@ export default function ProvidersSettingsPage() {
               <select id="phase" value={form.phase} onChange={(e) => setForm({ ...form, phase: e.target.value as Phase })} className="h-10 w-full rounded border border-input bg-card px-3 text-sm">
                 {(Object.keys(PHASE_AR) as Phase[]).map((p) => <option key={p} value={p}>{PHASE_AR[p]}</option>)}
               </select>
+              <p className="text-xs text-muted-foreground">
+                {form.phase === "OPEN"
+                  ? "مفتوح: كل فني وشركة يرد على الطلبات مجانًا وبلا حد. مناسب لبناء السوق وجمع البيانات."
+                  : form.phase === "SUBSCRIPTION"
+                    ? "اشتراكات: غير المشترك يرد على عدد محدود من الطلبات الجديدة كل شهر (الحقل أدناه)، والمشترك بلا حد ويظهر أولًا في الدليل. يدفع مقدّم الخدمة من المحفظة أو بتحويل بنكي."
+                    : "الحجز عبر مونترا: كالمرحلة 2، ويظهر للعميل زر حجز المعاينة عبر مونترا وتأخذ مونترا العمولة أدناه من رسوم المعاينة."}
+              </p>
               {form.phase === "BOOKING" && <p className="text-xs text-warning">الحجز والدفع عبر مونترا لم يُبنَ بعد: يظهر للعميل زر «قريبًا» فقط، وتعمل قواعد الاشتراك كما في المرحلة 2.</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="free">ردود مجانية شهريًا بدون اشتراك</Label>
               <Input id="free" dir="ltr" inputMode="numeric" value={String(form.freeJobsPerMonth)} onChange={(e) => setForm({ ...form, freeJobsPerMonth: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+              <p className="text-xs text-muted-foreground">يُطبَّق في المرحلتين 2 و3 فقط. 0 = الرد على الطلبات للمشتركين وحدهم. تعديل عرض سابق لا يُحتسب.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="ttl">مدة استقبال العروض على الطلب (أيام)</Label>
               <Input id="ttl" dir="ltr" inputMode="numeric" value={String(form.jobTtlDays)} onChange={(e) => setForm({ ...form, jobTtlDays: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) })} />
+              <p className="text-xs text-muted-foreground">بعدها يُغلق طلب «اطلب فني» تلقائيًا ويُبلَّغ العميل إن لم تصله عروض.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="commission">عمولة مونترا على رسوم المعاينة المحجوزة (%)</Label>
               <Input id="commission" dir="ltr" inputMode="decimal" value={String(form.bookingCommissionPercent)} onChange={(e) => setForm({ ...form, bookingCommissionPercent: Math.min(100, Number(e.target.value) || 0) })} />
+              <p className="text-xs text-muted-foreground">تُطبَّق في المرحلة 3 فقط، على رسوم المعاينة التي يدفعها العميل عبر مونترا.</p>
+            </div>
+            <div className="space-y-2 rounded-md border p-3 sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={!!form.contractBilling} onChange={(e) => setForm({ ...form, contractBilling: e.target.checked })} />
+                تحصيل عقود الصيانة عبر مونترا (مفتاح ربح — مُطفأ افتراضيًا)
+              </label>
+              <p className="text-xs text-muted-foreground">
+                مُطفأ: يتفق الفني أو الشركة مع العميل ويُدفع المبلغ مباشرةً بينهما، وتسجّل مونترا السعر الشهري المتفق عليه فقط لأغراض البيانات.
+                مُشغَّل: تُوسَم العقود الجديدة بـ«تحصيل داخل التطبيق» تمهيدًا لتحصيل الاشتراك الشهري من العميل وخصم العمولة أدناه. تدفق الدفع نفسه لم يُبنَ بعد، فلا تُشغّله قبل إطلاقه.
+              </p>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="ccommission" className="shrink-0">عمولة مونترا على العقود (%)</Label>
+                <Input id="ccommission" className="w-28" dir="ltr" inputMode="decimal" value={String(form.contractCommissionPercent ?? 0)} onChange={(e) => setForm({ ...form, contractCommissionPercent: Math.min(100, Number(e.target.value) || 0) })} />
+              </div>
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label>سعر الاشتراك الشهري لكل دولة (بعملتها)</Label>
@@ -134,6 +158,26 @@ export default function ProvidersSettingsPage() {
               <StatCard label="إيصالات اشتراك تنتظر المراجعة" value={k.subscriptions.pendingReceipts} />
               <StatCard label="بلاغات مفتوحة" value={k.openReports} />
             </div>
+            {k.contracts && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <StatCard label="عقود صيانة سارية" value={Object.values((k.contracts.active ?? []) as any[]).reduce((s: number, r: any) => s + r.contracts, 0)} hint={(k.contracts.active ?? []).map((r: any) => `${r.elevators} مصعد · ${money(r.monthlyValue, r.currency)} شهريًا`).join(" · ") || undefined} />
+                <StatCard label="عروض عقود في الفترة" value={k.contracts.proposed} hint={k.contracts.acceptRate == null ? undefined : `نسبة القبول ${k.contracts.acceptRate}%`} />
+                <StatCard label="زيارات الصيانة المنفّذة" value={k.contracts.visits.doneRate == null ? "—" : `${k.contracts.visits.doneRate}%`} hint={`فائتة ${k.contracts.visits.missed} · معترض عليها ${k.contracts.visits.disputed}`} />
+              </div>
+            )}
+            {k.deals && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <StatCard label="«اتفقت مع مين؟» — نسبة الإجابة" value={k.deals.answerRate == null ? "—" : `${k.deals.answerRate}%`} hint={`سُئل ${k.deals.asked} · أجاب ${k.deals.answered}`} />
+                <StatCard label="تعاقدوا عبر مونترا" value={k.deals.hiredHereRate == null ? "—" : `${k.deals.hiredHereRate}%`} hint={`هنا ${k.deals.byAnswer.HIRED} · من الخارج ${k.deals.byAnswer.HIRED_ELSEWHERE} · لم يتعاقدوا ${k.deals.byAnswer.NO_DEAL} · لم يتفقوا بعد ${k.deals.byAnswer.NOT_YET}`} />
+                <StatCard label="متوسط سعر الصفقة (الوسيط)" value={(k.deals.medianPrice ?? []).map((m: any) => money(m.median, m.currency)).join(" · ") || "—"} />
+              </div>
+            )}
+            {k.trust && (
+              <p className="text-sm text-muted-foreground">
+                شارات الثقة: {k.trust.withConfirmedDeals} مقدّم خدمة لديه صفقات مؤكدة ({k.trust.confirmedDeals} صفقة) · {k.trust.withActiveContracts} لديه عقود سارية ·
+                متوسط تقييمات «صفقة مؤكدة» {k.trust.avgDealRatingShare == null ? "—" : `${k.trust.avgDealRatingShare}%`}
+              </p>
+            )}
             {k.subscriptions.revenue.length > 0 && (
               <p className="text-sm">إيرادات الاشتراكات في الفترة: {k.subscriptions.revenue.map((r: any) => `${money(r.amount, r.currency)} (${r.count})`).join(" · ")}</p>
             )}

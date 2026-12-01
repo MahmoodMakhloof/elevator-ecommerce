@@ -35,6 +35,8 @@ import {
   readProviderSettings,
 } from './providers.common';
 import { ServiceCategoriesService } from './service-categories';
+import { dealRatingShare } from './trust-badges';
+import { DEAL_ASK_DELAY_MS } from '../service-jobs/deal-policy';
 
 /** Profile contacts (without a job) one customer may reveal per rolling day. */
 const PROFILE_CONTACTS_PER_DAY = 20;
@@ -149,12 +151,18 @@ export class ProvidersService {
         skip: (page - 1) * limit,
         take: limit,
         // First name only: reviews are public.
-        select: { id: true, rating: true, comment: true, createdAt: true, jobId: true, user: { select: { name: true } } },
+        select: { id: true, rating: true, comment: true, createdAt: true, jobId: true, revealId: true, user: { select: { name: true } } },
       }),
       this.prisma.serviceProviderReview.count({ where }),
     ]);
+    const confirmed = await this.confirmedDealKeys(providerId, items);
     return {
-      items: items.map(({ user, ...r }) => ({ ...r, authorName: (user?.name ?? '').split(/\s+/)[0] || null })),
+      items: items.map(({ user, revealId, ...r }) => ({
+        ...r,
+        authorName: (user?.name ?? '').split(/\s+/)[0] || null,
+        /** «صفقة مؤكدة»: the customer confirmed hiring this provider (or awarded them a tender). */
+        confirmedDeal: confirmed.has(revealId) || (!!r.jobId && confirmed.has(`job:${r.jobId}`)),
+      })),
       total,
       page,
       limit,
@@ -200,12 +208,13 @@ export class ProvidersService {
         throw new HttpException({ statusCode: 429, code: 'PROVIDER_CONTACT_CAP', message: 'Too many contacts today', limit: PROFILE_CONTACTS_PER_DAY }, HttpStatus.TOO_MANY_REQUESTS);
       }
       reveal = await this.prisma.serviceContactReveal.create({ data: { userId, providerId }, select: { id: true, createdAt: true } });
+      await this.trackDeal({ userId, revealId: reveal.id, providerId, countryCode: null }, now);
     }
     return { ...(await this.providerContact(providerId)), revealId: reveal.id, rateableAt: rateableAt(reveal.createdAt, marketLimits()) };
   }
 
   /** Contact for an offer (called by the jobs service after it checked ownership). */
-  async contactForOffer(userId: string, offer: { id: string; providerId: string; jobId: string }) {
+  async contactForOffer(userId: string, offer: { id: string; providerId: string; jobId: string }, now = new Date()) {
     let reveal = await this.prisma.serviceContactReveal.findUnique({
       where: { userId_offerId: { userId, offerId: offer.id } },
       select: { id: true, createdAt: true },
@@ -216,6 +225,7 @@ export class ProvidersService {
           data: { userId, providerId: offer.providerId, jobId: offer.jobId, offerId: offer.id },
           select: { id: true, createdAt: true },
         });
+        await this.trackDeal({ userId, jobId: offer.jobId, countryCode: null }, now);
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
         reveal = await this.prisma.serviceContactReveal.findUniqueOrThrow({
@@ -349,7 +359,8 @@ export class ProvidersService {
         offersSent: true,
       },
     });
-    const { mutedAt, mutedUntil, muteReason, hiddenAt, hiddenReason, jobsReceived, offersSent, ...pub } = p;
+    const { mutedAt, mutedUntil, muteReason, hiddenAt, hiddenReason, offersSent, ...pub } = p;
+    const jobsReceived = p.jobsReceived;
     const tier = effectiveTier(p, now);
     const used = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, quotaCounted: true, createdAt: { gte: monthStart(now) } } });
     return {
@@ -431,6 +442,82 @@ export class ProvidersService {
       this.prisma.serviceProviderReview.count({ where }),
     ]);
     return { items, total, page, limit };
+  }
+
+  // ── deal confirmation and trust badges ───────────────────────────────────
+
+  /**
+   * «اتفقت مع مين؟ بكام؟»: one ServiceDeal per job (first reveal) or per
+   * profile contact, asked DEAL_ASK_DELAY_MS later by the scheduler. Never throws.
+   */
+  async trackDeal(d: { userId: string; jobId?: string; revealId?: string; providerId?: string; countryCode: string | null }, now = new Date()) {
+    try {
+      const countryCode =
+        d.countryCode ??
+        (d.jobId
+          ? (await this.prisma.serviceJob.findUnique({ where: { id: d.jobId }, select: { countryCode: true } }))?.countryCode
+          : d.providerId
+            ? (await this.prisma.serviceProviderProfile.findUnique({ where: { id: d.providerId }, select: { countryCode: true } }))?.countryCode
+            : null) ??
+        null;
+      await this.prisma.serviceDeal.create({
+        data: {
+          userId: d.userId,
+          jobId: d.jobId ?? null,
+          revealId: d.jobId ? null : d.revealId ?? null,
+          providerId: d.jobId ? null : d.providerId ?? null,
+          countryCode,
+          nextAskAt: new Date(now.getTime() + DEAL_ASK_DELAY_MS),
+        },
+      });
+    } catch (err) {
+      if (!isUniqueViolation(err)) this.logger.warn(`Deal tracking failed: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * Keys of this provider's confirmed deals among some reviews: `job:<id>` for
+   * jobs answered HIRED with it, reveal ids for profile contacts answered HIRED
+   * and for tenders awarded to it (an award is a confirmed deal).
+   */
+  private async confirmedDealKeys(providerId: string, reviews: Array<{ jobId: string | null; revealId: string }>): Promise<Set<string>> {
+    const out = new Set<string>();
+    if (!reviews.length) return out;
+    const jobIds = reviews.map((r) => r.jobId).filter(Boolean) as string[];
+    const revealIds = reviews.map((r) => r.revealId);
+    const [deals, tenders] = await Promise.all([
+      this.prisma.serviceDeal.findMany({
+        where: { providerId, answer: 'HIRED', OR: [...(jobIds.length ? [{ jobId: { in: jobIds } }] : []), { revealId: { in: revealIds } }] },
+        select: { jobId: true, revealId: true },
+      }),
+      this.prisma.tender.findMany({ where: { status: 'AWARDED', winnerRevealId: { in: revealIds } }, select: { winnerRevealId: true } }),
+    ]);
+    for (const d of deals) {
+      if (d.jobId) out.add(`job:${d.jobId}`);
+      if (d.revealId) out.add(d.revealId);
+    }
+    for (const t of tenders) if (t.winnerRevealId) out.add(t.winnerRevealId);
+    return out;
+  }
+
+  /** Recomputes the trust badge columns (nightly and on change: deal answered, contract accepted/ended). */
+  async refreshBadges(providerId: string, now = new Date()) {
+    const [hiredDeals, reveals, reviews, activeContracts] = await Promise.all([
+      this.prisma.serviceDeal.count({ where: { providerId, answer: 'HIRED' } }),
+      this.prisma.serviceContactReveal.findMany({ where: { providerId, jobId: null, offerId: null }, select: { id: true }, take: 5000 }),
+      this.prisma.serviceProviderReview.findMany({ where: { providerId }, select: { jobId: true, revealId: true, isPublic: true, excludedReason: true } }),
+      this.prisma.serviceContract.count({ where: { providerId, status: 'ACTIVE' } }),
+    ]);
+    const tenderWins = reveals.length
+      ? await this.prisma.tender.count({ where: { status: 'AWARDED', winnerRevealId: { in: reveals.map((r) => r.id) } } })
+      : 0;
+    const confirmed = await this.confirmedDealKeys(providerId, reviews);
+    const share = dealRatingShare(
+      reviews.map((r) => ({ counted: r.isPublic && !r.excludedReason, confirmedDeal: confirmed.has(r.revealId) || (!!r.jobId && confirmed.has(`job:${r.jobId}`)) })),
+    );
+    const data = { confirmedDeals: hiredDeals + tenderWins, dealRatingShare: share, activeContracts, badgesUpdatedAt: now };
+    await this.prisma.serviceProviderProfile.update({ where: { id: providerId }, data });
+    return data;
   }
 
   // ── response stats ────────────────────────────────────────────────────────

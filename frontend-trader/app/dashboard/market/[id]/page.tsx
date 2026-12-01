@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { EyeOff, Plus, Send, Trash2, X } from "lucide-react";
+import { EyeOff, Send, Trash2 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DateText, ErrorState, LoadingState, PageHeader, Section, useConfirm } from "@/components/portal";
@@ -18,6 +18,7 @@ import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { flag, formatMoney, localName, placeLabel, type MarketFileRef, type MarketRequest } from "@/lib/market";
 import { MarketFileList, OfferFilePicker } from "@/components/market/MarketFiles";
+import { UsageMeter } from "@/components/market/UsageMeter";
 
 const VALIDITY = [
   { hours: 24, key: "hours24" },
@@ -25,11 +26,6 @@ const VALIDITY = [
   { hours: 72, key: "days3" },
   { hours: 168, key: "days7" },
 ] as const;
-
-interface OptionRow {
-  label: string;
-  price: string;
-}
 
 /** One request line's price; an empty price means "not priced" (partial offer). */
 interface LineRow {
@@ -59,6 +55,9 @@ export default function MarketRequestPage() {
   );
 }
 
+/** Rounded to the currency's minor units (a legacy total ÷ quantity can have more). */
+const roundTo = (n: number, decimals: number) => Math.round(n * 10 ** decimals) / 10 ** decimals;
+
 function MarketRequestView() {
   const { t, locale } = useI18n();
   const m = t.market;
@@ -67,7 +66,6 @@ function MarketRequestView() {
   const { confirm, confirmDialog } = useConfirm();
   const [req, setReq] = React.useState<MarketRequest | null>(null);
   const [error, setError] = React.useState<unknown>(null);
-  const [rows, setRows] = React.useState<OptionRow[]>([{ label: "", price: "" }]);
   const [isAgent, setIsAgent] = React.useState<"" | "yes" | "no">("");
   const [origin, setOrigin] = React.useState("");
   const [warranty, setWarranty] = React.useState("");
@@ -82,8 +80,13 @@ function MarketRequestView() {
   const fill = React.useCallback((r: MarketRequest) => {
     const o = r.myOffer;
     if (o && o.status === "ACTIVE") {
-      setRows((o.options ?? []).map((x) => ({ label: x.label, price: String(x.price) })));
       const lr: Record<number, LineRow> = {};
+      // A legacy «options» offer on a one-line request: its cheapest price ÷ quantity becomes the unit price.
+      const single = (r.lines?.length ?? 1) <= 1;
+      if (single && !o.lineItems?.length) {
+        const prices = (o.options?.length ? o.options.map((x) => Number(x.price)) : [Number(o.minPrice)]).filter((n) => n > 0);
+        if (prices.length) lr[1] = { ...EMPTY_LINE, price: String(roundTo(Math.min(...prices) / Math.max(1, r.lines?.[0]?.quantity ?? r.quantity ?? 1), r.country.currencyDecimals)) };
+      }
       for (const i of o.lineItems ?? []) {
         lr[i.line] = { price: String(i.unitPrice), alternative: i.alternative, note: i.note ?? "", lead: i.leadTimeDays != null ? String(i.leadTimeDays) : "" };
       }
@@ -117,35 +120,33 @@ function MarketRequestView() {
   const step = req.country.currencyDecimals > 0 ? String(10 ** -req.country.currencyDecimals) : "1";
   const open = req.status === "OPEN" && new Date(req.expiresAt) > new Date();
   const hasOffer = req.myOffer?.status === "ACTIVE";
-  const validRows = rows.filter((r) => Number(r.price) > 0);
-  const lines = req.lines ?? [];
+  // Prices by line only (a single-part request is one line); the legacy «options» are no longer sent.
+  const lines: NonNullable<MarketRequest["lines"]> = req.lines?.length
+    ? req.lines
+    : [{ no: 1, kind: "PART", name: req.title, quantity: req.quantity || 1, unit: null, brand: req.brand, partNumber: null, notes: null, images: [], categoryId: null } as NonNullable<MarketRequest["lines"]>[number]];
   const lineMode = lines.length > 1;
   const pricedLines = lines.filter((l) => Number(lineRows[l.no]?.price) > 0);
   const linesTotal = sumLines(lineRows, lines, req.country.currencyDecimals);
   const totalNum = total.trim() ? Number(total) : null;
   const totalError = totalNum != null && (!(totalNum > 0) || totalNum > linesTotal) ? m.lineTotalAboveSum : null;
-  const canSend = lineMode ? pricedLines.length > 0 && !totalError : validRows.length > 0;
+  const canSend = pricedLines.length > 0 && !totalError;
   const setLine = (no: number, patch: Partial<LineRow>) => setLineRows((r) => ({ ...r, [no]: { ...(r[no] ?? EMPTY_LINE), ...patch } }));
 
   const send = async () => {
     setSaving(true);
     try {
       await apiClient.submitMarketOffer(id, {
-        ...(lineMode
-          ? {
-              lines: pricedLines.map((l) => {
-                const r = lineRows[l.no] ?? EMPTY_LINE;
-                return {
-                  line: l.no,
-                  unitPrice: Number(r.price),
-                  ...(r.alternative ? { alternative: true } : {}),
-                  ...(r.note.trim() ? { note: r.note.trim().slice(0, 300) } : {}),
-                  ...(r.lead !== "" ? { leadTimeDays: Math.min(365, Math.max(0, Math.round(Number(r.lead)) || 0)) } : {}),
-                };
-              }),
-              ...(totalNum != null && totalNum < linesTotal ? { total: totalNum } : {}),
-            }
-          : { options: validRows.map((r) => ({ label: r.label.trim() || undefined, price: Number(r.price) })) }),
+        lines: pricedLines.map((l) => {
+          const r = lineRows[l.no] ?? EMPTY_LINE;
+          return {
+            line: l.no,
+            unitPrice: Number(r.price),
+            ...(r.alternative ? { alternative: true } : {}),
+            ...(r.note.trim() ? { note: r.note.trim().slice(0, 300) } : {}),
+            ...(r.lead !== "" ? { leadTimeDays: Math.min(365, Math.max(0, Math.round(Number(r.lead)) || 0)) } : {}),
+          };
+        }),
+        ...(totalNum != null && totalNum < linesTotal ? { total: totalNum } : {}),
         // Always sent: [] removes the offer file, omitted would keep it (backend PUT rule).
         attachments: file ? [file.url] : [],
         isAgent: isAgent === "" ? undefined : isAgent === "yes",
@@ -158,6 +159,12 @@ function MarketRequestView() {
       toast.success(hasOffer ? m.updated : m.sent);
       router.push("/dashboard/market");
     } catch (err) {
+      // Profit switch: monthly quota of new offers used up (402) → upsell on the plan page.
+      if ((err as { response?: { status?: number } })?.response?.status === 402) {
+        toast.error(m.quotaTitle);
+        router.push("/dashboard/market/plan");
+        return;
+      }
       toast.error(getErrorMessage(err, t));
     } finally {
       setSaving(false);
@@ -269,7 +276,8 @@ function MarketRequestView() {
               if (canSend && !saving) void send();
             }}
           >
-            {lineMode ? (
+            {!hasOffer && <UsageMeter />}
+            {(
               <div className="space-y-3">
                 <div>
                   <Label>{m.linePricesTitle}</Label>
@@ -331,48 +339,6 @@ function MarketRequestView() {
                   <span className={`block text-xs ${totalError ? "text-destructive" : "text-muted-foreground"}`}>{totalError ?? m.lineTotalHint}</span>
                 </label>
               </div>
-            ) : (
-            <div className="space-y-2">
-              <Label>{m.prices}</Label>
-              <p className="text-xs text-muted-foreground">{m.pricesHint}</p>
-              {rows.map((row, i) => (
-                <div key={i} className="flex items-end gap-2">
-                  <div className="flex-1 space-y-1">
-                    {i === 0 && <span className="text-xs text-muted-foreground">{m.optionLabel}</span>}
-                    <Input
-                      maxLength={80}
-                      placeholder={m.optionLabelPlaceholder}
-                      value={row.label}
-                      onChange={(e) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, label: e.target.value } : r)))}
-                    />
-                  </div>
-                  <div className="w-40 space-y-1">
-                    {i === 0 && <span className="text-xs text-muted-foreground">{interpolate(m.price, { currency: cur })}</span>}
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step={step}
-                      required={i === 0}
-                      dir="ltr"
-                      value={row.price}
-                      onChange={(e) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, price: e.target.value } : r)))}
-                    />
-                  </div>
-                  {rows.length > 1 && (
-                    <Button type="button" variant="ghost" size="icon" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
-                      <X className="size-4" />
-                    </Button>
-                  )}
-                </div>
-              ))}
-              {rows.length < 5 && (
-                <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, { label: "", price: "" }])}>
-                  <Plus className="size-4" />
-                  {m.addOption}
-                </Button>
-              )}
-            </div>
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">

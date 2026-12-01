@@ -16,6 +16,7 @@ const REASON_AR: Record<string, string> = {
   NO_RESPONSE: 'لا يرد / لم يلتزم',
   PROHIBITED: 'محتوى ممنوع',
   OTHER: 'سبب آخر',
+  ALREADY_SOLD: 'بِيع بالفعل',
 };
 const TARGET_AR: Record<string, string> = { OFFER: 'عرض', TRADER: 'تاجر', REQUEST: 'طلب', CUSTOMER: 'عميل' };
 

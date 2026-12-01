@@ -46,6 +46,7 @@ export const REPORT_REASONS: Record<ReportReason, [string, string]> = {
   ABUSIVE: ["إساءة", "Abusive"],
   PROHIBITED: ["محتوى ممنوع", "Prohibited content"],
   OTHER: ["سبب آخر", "Other"],
+  ALREADY_SOLD: ["بِيع بالفعل", "Already sold"],
 };
 
 /** Bilingual copy helpers (Arabic default, English). */
@@ -380,7 +381,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget | null;
   return (
     <Dialog open={!!target} onClose={onClose} title={title}>
       <div className="flex flex-wrap gap-2">
-        {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+        {(Object.keys(REPORT_REASONS) as ReportReason[]).filter((r) => r !== "ALREADY_SOLD" || target?.targetType === "LISTING").map((r) => (
           <Chip key={r} active={reason === r} onClick={() => setReason(r)}>
             {c.reason(r)}
           </Chip>

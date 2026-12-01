@@ -47,6 +47,8 @@ export interface RequestDraft {
   lines: DraftLine[];
   /** Private files already uploaded (POST /market/files); sent as `attachments`. */
   files: MarketFileRef[];
+  /** «أقبل قطعًا مستعملة» (optional for older stored drafts). */
+  acceptUsed?: boolean;
 }
 
 export const EMPTY_DRAFT: RequestDraft = {
@@ -66,6 +68,7 @@ export const EMPTY_DRAFT: RequestDraft = {
   city: '',
   lines: [],
   files: [],
+  acceptUsed: false,
 };
 
 let keySeq = 0;

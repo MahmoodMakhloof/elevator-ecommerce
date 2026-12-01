@@ -344,6 +344,18 @@ export class AdminProviderSettingsDto {
   @Min(1)
   @Max(60)
   jobTtlDays?: number;
+
+  @ApiPropertyOptional({ description: 'Profit switch: maintenance contracts billed in-app (default false)' })
+  @IsOptional()
+  @IsBoolean()
+  contractBilling?: boolean;
+
+  @ApiPropertyOptional({ example: 5 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  contractCommissionPercent?: number;
 }
 
 export class AdminJobsQueryDto extends PageQueryDto {

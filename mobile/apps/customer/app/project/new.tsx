@@ -51,6 +51,7 @@ export default function ProjectNewScreen() {
       <Screen>
         <Stack.Screen options={{ title: t('projects.screens.newProject') }} />
         <SignInPrompt message={t('projects.form.signInHint')} />
+        <Button label={t('projects.bomTool.tryWithoutSignIn')} variant="outline" icon="list-outline" onPress={() => router.replace('/project/tool')} fullWidth />
       </Screen>
     );
   }

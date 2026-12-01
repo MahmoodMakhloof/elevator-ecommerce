@@ -37,6 +37,8 @@ export * as traderApi from './api/trader';
 export * as cabinApi from './api/cabin';
 // PROVIDERS: technicians directory, «اطلب فني» jobs, provider mode (business app «خدمات»)
 export * as servicesApi from './api/services';
+// COMPLETE-SERVICES: maintenance contracts, «اتفقت مع مين؟» deal confirmation, trust badges
+export * as contractsApi from './api/contracts';
 // TENDERS: مناقصات (customer app create/manage/award; business app bidders)
 export * as tendersApi from './api/tenders';
 // USED-MARKET: سوق المستعمل (both apps: browse, list, «تواصل», wanted ads)
@@ -77,6 +79,15 @@ export type {
   OfferLineInput,
   LineCoverage,
   MarketFileRef,
+  // COMPLETE-MARKET
+  DealOutcome,
+  MarketDeal,
+  MarketHint,
+  RequestAlternatives,
+  StoreMatch,
+  UsedMatch,
+  MarketPhase,
+  TraderMarketPlan,
 } from './api/market';
 export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES, MAX_REQUEST_FILES, MAX_OFFER_FILES, MARKET_FILE_MAX_MB } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';

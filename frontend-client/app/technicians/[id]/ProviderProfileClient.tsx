@@ -19,6 +19,8 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type ProviderProfile } from "../_lib/api";
 import { KIND_LABEL } from "../_lib/labels";
 import { ContactDialog, RateBox, ReportDialog, Stars } from "../_ui/bits";
+import { DealBox, TrustBadges } from "../_ui/trust";
+import { contractsApi } from "../_lib/contracts";
 
 export function ProviderProfileClient() {
   const { id } = useParams<{ id: string }>();
@@ -88,6 +90,7 @@ export function ProviderProfileClient() {
         </div>
       </div>
 
+      <TrustBadges trust={p.trust} full />
       {p.bio && <p className="whitespace-pre-line">{p.bio}</p>}
       {!p.acceptingJobs && <Badge variant="warning">{L("لا يستقبل طلبات جديدة حاليًا", "Not taking new jobs right now")}</Badge>}
 
@@ -113,6 +116,13 @@ export function ProviderProfileClient() {
               myReview={p.me.myReview}
               submit={(b) => servicesApi.rateProvider(p.id, b)}
               onDone={(r) => setP((prev) => (prev && prev.me ? { ...prev, me: { ...prev.me, myReview: r } } : prev))}
+            />
+          )}
+          {p.me?.deal?.revealId && (
+            <DealBox
+              deal={p.me.deal}
+              submit={(b) => contractsApi.answerRevealDeal(p.me!.deal!.revealId!, b)}
+              onDone={(d) => setP((prev) => (prev && prev.me ? { ...prev, me: { ...prev.me, deal: { ...d, revealId: prev.me.deal?.revealId } } } : prev))}
             />
           )}
         </Card>
@@ -154,6 +164,7 @@ export function ProviderProfileClient() {
           <Card key={r.id} className="space-y-1 p-3">
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <Stars value={r.rating} size={3} /> {r.authorName ?? ""} · {new Date(r.createdAt).toLocaleDateString()}
+              {r.confirmedDeal && <Badge variant="success">{L("صفقة مؤكدة", "Confirmed deal")}</Badge>}
             </p>
             {r.comment && <p className="text-sm">{r.comment}</p>}
           </Card>

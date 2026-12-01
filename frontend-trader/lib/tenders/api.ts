@@ -40,6 +40,9 @@ export const tendersApi = {
   join: async (id: string, method: PayMethod): Promise<PayResult & { detail: BidderTender }> => (await http.post(`/bidder/tenders/${enc(id)}/join`, { method })).data,
   bid: async (id: string, input: BidInput): Promise<BidderTender> => (await http.put(`/bidder/tenders/${enc(id)}/bid`, { ...input, ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}) })).data,
   withdraw: async (id: string): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/bid/withdraw`)).data,
+  /** Winner: «المشروع ماشي؟» (ON_TRACK | DELAYED | STOPPED) and the rating of the customer. */
+  progress: async (id: string, status: "ON_TRACK" | "DELAYED" | "STOPPED"): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/progress`, { status })).data,
+  rateCustomer: async (id: string, rating: number, comment?: string): Promise<BidderTender> => (await http.post(`/bidder/tenders/${enc(id)}/rate-customer`, { rating, comment })).data,
   submitReceipt: async (paymentId: string, proofImageUrl: string): Promise<TenderPayment> =>
     (await http.post(`/tenders/payments/${enc(paymentId)}/receipt`, { proofImageUrl })).data,
   uploadReceipt: async (file: File): Promise<{ url: string }> => {

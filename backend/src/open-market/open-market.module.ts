@@ -9,6 +9,7 @@ import { NotificationPushService } from './notification-push.service';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 import { MarketFilesService } from './market-files.service';
+import { MarketInsightsService } from './market-insights.service';
 import {
   DevicesController,
   MarketFileLinksController,
@@ -32,12 +33,13 @@ import {
     OpenMarketScheduler,
     OpenMarketDispatcher,
     MarketFilesService,
+    MarketInsightsService,
     PushService,
     NotificationPushService,
     UserThrottleGuard,
     userThrottleStorageProvider,
   ],
   // MarketFilesService: also the used market's private documents (inspection certificates).
-  exports: [OpenMarketService, OpenMarketDispatcher, PushService, MarketFilesService],
+  exports: [OpenMarketService, OpenMarketDispatcher, PushService, MarketFilesService, MarketInsightsService],
 })
 export class OpenMarketModule {}

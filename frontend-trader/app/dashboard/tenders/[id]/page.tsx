@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { tendersApi } from "@/lib/tenders/api";
 import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/types";
+import { FollowUpBox, TeaserTrust } from "@/components/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/kit";
 
 interface BidForm {
@@ -130,6 +131,7 @@ function TraderTender() {
           {t.reference} · {[name(t.region ?? null), t.countryCode].filter(Boolean).join("، ")} · {L("نُشرت", "Published")} {date(t.createdAt)} ·{" "}
           {L("آخر موعد", "Deadline")}: {date(t.deadline)} {t.status === "OPEN" && `(${left(t.deadline)})`}
         </p>
+        <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />
       </div>
 
       {!d.joined && (
@@ -174,6 +176,14 @@ function TraderTender() {
                 {d.customerContact.whatsappUrl && (<Button asChild size="sm" variant="outline"><a href={d.customerContact.whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />WhatsApp</a></Button>)}
               </div>
             </Card>
+          )}
+          {d.outcome === "WON" && d.followUp && (
+            <FollowUpBox
+              mine={d.followUp.mine}
+              other={d.followUp.customer}
+              submit={async (st) => setD(await tendersApi.progress(t.id, st))}
+              rate={{ allowed: !!d.canRateCustomer, done: d.myCustomerReview ?? null, submit: async (r, c) => setD(await tendersApi.rateCustomer(t.id, r, c)) }}
+            />
           )}
           {d.outcome === "LOST" && <Card className="p-4 text-sm">{L("رست المناقصة على مشارك آخر. شكرًا لمشاركتك.", "The tender was awarded to another bidder. Thank you for taking part.")}</Card>}
           {d.outcome === "CANCELLED" && <Card className="p-4 text-sm">{L("أُلغيت المناقصة.", "The tender was cancelled.")}{d.participantStatus === "REFUNDED" && L(" أُعيدت رسوم الدخول إلى محفظتك.", " Your entry fee went back to your wallet.")}</Card>}

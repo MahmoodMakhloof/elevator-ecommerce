@@ -71,6 +71,9 @@ export interface MyOffer {
   discount?: number;
   coverage?: { priced: number; of: number; full: boolean };
   attachment?: MarketFileRef | null;
+  /** History: the customer confirmed buying from me (CONFIRMED) or bought elsewhere / gave up (LOST). */
+  deal?: { status: "CONFIRMED"; amount: number | null; currency: string | null } | { status: "LOST" } | null;
+  dealConfirmed?: boolean;
 }
 
 export type InboxTab = "new" | "offered" | "closed" | "history";
@@ -86,6 +89,44 @@ export interface MarketStats {
   contactRate: number | null;
   rating: number;
   ratingCount: number;
+  /** Customers who confirmed buying from me. */
+  confirmedDeals?: number;
+}
+
+/** GET /trader/market/plan — the profit switch (market.phase) as the trader sees it. */
+export interface TraderMarketPlan {
+  phase: "OPEN" | "QUOTA" | "SUBSCRIPTION";
+  usage: {
+    show: boolean;
+    tier: "FREE" | "SUBSCRIBED" | "EXEMPT";
+    limited: boolean;
+    used: number;
+    limit: number | null;
+    remaining: number | null;
+    resetsAt: string | null;
+    subscribedUntil: string | null;
+  };
+  freeOffersPerMonth: number;
+  available: boolean;
+  monthlyPrice: number | null;
+  currency: string | null;
+  currencyDecimals: number;
+  methods: { wallet: boolean; bankTransfer: boolean };
+  walletBalance: number;
+  walletCurrency: string;
+  bankDetails: Record<string, string | null> | null;
+  history: Array<{
+    id: string;
+    months: number;
+    amount: number;
+    currency: string;
+    method: "WALLET" | "BANK_TRANSFER";
+    status: "PENDING" | "RECEIPT_SUBMITTED" | "ACTIVE" | "REJECTED" | "CANCELLED";
+    referenceCode: string;
+    endsAt: string | null;
+    rejectionReason: string | null;
+    createdAt: string;
+  }>;
 }
 
 export interface InboxItem extends Place {

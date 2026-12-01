@@ -3,6 +3,7 @@
  * Params: `id`. Supplier-safe payload (no selling prices or margin), see
  * CommissionInvoiceService.toTraderInvoiceDetail. The PDF stays on the trader portal:
  * downloading a blob needs a file-system module the app does not ship.
+ * «سدّد المستحقات» (PayDuesCard): receipt for finance, or settle from held money.
  */
 
 import { StyleSheet, View } from 'react-native';
@@ -25,6 +26,7 @@ import { InfoRow } from '../../../src/features/shared/InfoRow';
 import { INVOICE_TONES, isOverdue } from '../../../src/features/shared/InvoiceRow';
 import { usePlatformMoney } from '../../../src/features/shared/money';
 import { PaymentDetailsCard } from '../../../src/features/shared/PaymentDetailsCard';
+import { PayDuesCard } from '../../../src/features/shared/PayDuesCard';
 
 export default function InvoiceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -94,7 +96,12 @@ export default function InvoiceDetailScreen() {
             )}
           </Card>
 
-          {data.status === 'ISSUED' || data.status === 'OVERDUE' ? <PaymentDetailsCard /> : null}
+          {data.status === 'ISSUED' || data.status === 'OVERDUE' ? (
+            <>
+              <PayDuesCard invoiceId={data.id} onPaid={() => void refresh()} />
+              <PaymentDetailsCard />
+            </>
+          ) : null}
         </>
       ) : null}
     </Screen>

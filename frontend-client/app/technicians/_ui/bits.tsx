@@ -15,6 +15,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type MyReview, type ProviderCard, type ReportReason } from "../_lib/api";
 import { CATEGORY_GROUPS, servicesApi as sApi, type ServiceCategory } from "../_lib/api";
 import { GROUP_LABEL, KIND_LABEL, REASON_LABEL } from "../_lib/labels";
+import { TrustBadges } from "./trust";
 
 export function Stars({ value, size = 4 }: { value: number; size?: number }) {
   return (
@@ -60,6 +61,7 @@ export function ProviderCardView({ p }: { p: ProviderCard }) {
             )}
             {p.responseRate != null && <span>· {L(`معدل الرد ${p.responseRate}%`, `${p.responseRate}% response rate`)}</span>}
           </p>
+          <TrustBadges trust={p.trust} />
         </div>
       </Card>
     </Link>

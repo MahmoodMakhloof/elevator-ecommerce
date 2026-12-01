@@ -8,6 +8,7 @@ import {
   Text,
   apiErrorMessage,
   assetUrl,
+  formatMoney,
   localizedName,
   projectsApi,
   toast,
@@ -27,11 +28,14 @@ export function BomList({
   items,
   editable,
   onChanged,
+  estimates,
 }: {
   projectId: string;
   items: projectsApi.BomItem[];
   editable: boolean;
   onChanged: () => Promise<void> | void;
+  /** «تقديري» line totals by bom item id (null = «غير متاح»); omit to hide. */
+  estimates?: Record<string, number | null> | null;
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
@@ -84,6 +88,13 @@ export function BomList({
                     {title}
                   </Text>
                   <Text variant="caption">{t(`projects.spec.category.${line.category}`)}</Text>
+                  {estimates ? (
+                    <Text variant="caption">
+                      {typeof estimates[line.id] === 'number' && (estimates[line.id] as number) > 0
+                        ? t('projects.bomTool.lineEstimate', { value: formatMoney(estimates[line.id] as number, projectsApi.DEFAULT_CURRENCY, 0, locale) })
+                        : t('projects.bomTool.lineEstimateNa')}
+                    </Text>
+                  ) : null}
                 </View>
                 <Text variant="label" style={{ writingDirection: 'ltr' }}>
                   {qty}

@@ -31,6 +31,7 @@ import {
   usePagedList,
 } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
+import { UsageMeter } from '../../src/features/trader/market/UsageMeter';
 
 const POLL_MS = 30_000;
 const PAGE_SIZE = 20;
@@ -127,12 +128,15 @@ export default function TraderMarketScreen() {
   const top = (
     <View style={{ gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
       {banner}
+      {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» → plan / subscription. */}
+      <UsageMeter />
       {stats ? (
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
           {[
             { label: t('trader.market.statsOffers'), value: String(stats.offersSent) },
             { label: t('trader.market.statsResponse'), value: stats.responseRate == null ? '—' : `${stats.responseRate}%` },
             { label: t('trader.market.statsContacted'), value: String(stats.contacted) },
+            ...(stats.confirmedDeals ? [{ label: t('trader.market.statsDeals'), value: String(stats.confirmedDeals) }] : []),
           ].map((x) => (
             <View key={x.label} style={{ flex: 1, padding: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }}>
               <Text variant="small" numberOfLines={1}>

@@ -1,5 +1,6 @@
 /**
- * OWNER: agent "business-trader" — One market request (marks seen) with the offer form: prices/options, agent, origin, warranty, delivery, note; withdraw; decline.
+ * OWNER: agent "business-trader" — One market request (marks seen) with the offer form: prices per line (a single-part request is one line), agent, origin, warranty, delivery, note; withdraw; decline.
+ * COMPLETE-MARKET: usage meter + 402 upsell (profit switch), see trader/market-plan.tsx.
  * Params: `id` part request id (also opened from push 'trader-request' via src/lib/notificationRoutes.ts)
  *
  * Opening the request (GET /trader/market/requests/:id) marks it seen server-side.
@@ -9,10 +10,11 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Button, ErrorState, Loading, Screen, Text, formatMoney, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Button, ErrorState, Loading, Screen, Text, formatMoney, isApiError, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
-import { buildOffer, initialState, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerForm';
+import { buildOffer, initialState, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerForm';
+import { UsageMeter } from '../../../src/features/trader/market/UsageMeter';
 import { confirmAction } from '../../../src/features/trader/shared/confirm';
 import { ReportButton } from '../../../src/features/reports/ReportButton';
 import { actionErrorMessage, isConflict } from '../../../src/features/trader/shared/errors';
@@ -56,7 +58,7 @@ export default function TraderRequestScreen() {
   const backToInbox = () => (router.canGoBack() ? router.back() : router.replace('/(trader)/market'));
 
   const send = async () => {
-    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), request.lines ?? []);
+    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), requestLinesOf(request));
     if (!built.ok) {
       setErrors(built.errors);
       return;
@@ -68,6 +70,12 @@ export default function TraderRequestScreen() {
       toast.success(hasOffer ? t('trader.offer.updated') : t('trader.offer.sent'));
       backToInbox();
     } catch (err) {
+      // Profit switch: monthly quota of new offers used up → upsell (plan / subscription screen).
+      if (isApiError(err) && err.status === 402) {
+        toast.error(t('trader.plan.quotaTitle'));
+        router.push('/trader/market-plan');
+        return;
+      }
       toast.error(actionErrorMessage(err, t));
       if (isConflict(err)) void reload();
     } finally {
@@ -156,6 +164,8 @@ export default function TraderRequestScreen() {
       <RequestDetails request={request} />
       {open ? (
         <View style={{ gap: theme.spacing.sm }}>
+          {/* «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» — only when the profit switch is on. */}
+          {!hasOffer ? <UsageMeter /> : null}
           <OfferForm request={request} state={form} onChange={setForm} errors={errors} />
           {request.myOffer?.status === 'ACTIVE' ? (
             <Text variant="small">

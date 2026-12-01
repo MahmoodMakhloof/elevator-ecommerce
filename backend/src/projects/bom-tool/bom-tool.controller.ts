@@ -43,9 +43,36 @@ export class BomToolController {
   @Post("bom/export-excel")
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: "Excel (.xlsx) of BOM lines sent in the body (guest export)" })
-  exportGuest(@Body() body: { name?: string; lines?: unknown[]; lang?: string }, @Res() res: Response) {
-    sendXlsx(res, this.bomTool.exportGuest(body ?? {}));
+  @ApiOperation({ summary: "Excel (.xlsx) of BOM lines sent in the body (guest export); ?format=base64 → JSON for the app share sheet" })
+  async exportGuest(
+    @Body() body: { name?: string; lines?: unknown[]; lang?: string },
+    @Query("format") format: string | undefined,
+    @Res() res: Response,
+  ) {
+    const file = await this.bomTool.exportGuest(body ?? {});
+    if (format === "base64") {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ filename: file.filename, mime: file.mime, size: file.buffer.length, base64: file.buffer.toString("base64") });
+      return;
+    }
+    sendXlsx(res, file);
+  }
+
+  @Post("bom/estimate")
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: "«تقديري» cost of guest BOM lines from public catalog prices: body { lines: [{ key, itemId?, quantity }] }" })
+  estimateGuest(@Body() body: { lines?: unknown[] }) {
+    return this.bomTool.estimateGuest(body ?? {});
+  }
+
+  @Get(":id/bom-estimate")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: "«تقديري» cost of my project's BOM (lines keyed by bom item id, with raw catalog ids)" })
+  estimateProject(@Param("id") id: string, @CurrentUser() user: any) {
+    return this.bomTool.estimateProject(id, user.id);
   }
 
   @Get(":id/bom.xlsx")

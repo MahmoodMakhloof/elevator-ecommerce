@@ -19,7 +19,15 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { TENDER_FILES_MAX, TENDER_SERVICE_PATTERN, TENDER_SERVICES_MAX } from '../tender-policy';
+import {
+  TENDER_BUILDING_TYPES,
+  TENDER_FILES_MAX,
+  TENDER_PROGRESS,
+  TENDER_SCALE_LIMITS,
+  TENDER_SERVICE_PATTERN,
+  TENDER_SERVICES_MAX,
+  TENDER_VALUE_BANDS,
+} from '../tender-policy';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const upper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
@@ -157,6 +165,12 @@ export class CreateTenderDto {
   @IsOptional()
   @IsUUID()
   sourceProjectId?: string;
+
+  // Optional scale shown in the teaser before companies pay the entry fee.
+  @ApiPropertyOptional({ enum: TENDER_BUILDING_TYPES }) @IsOptional() @IsIn(TENDER_BUILDING_TYPES as unknown as string[]) buildingType?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(TENDER_SCALE_LIMITS.floorsMax) floors?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(TENDER_SCALE_LIMITS.elevatorsMax) elevatorsCount?: number;
+  @ApiPropertyOptional({ enum: TENDER_VALUE_BANDS, description: "Project value band in the tender's currency" }) @IsOptional() @IsIn(TENDER_VALUE_BANDS as unknown as string[]) valueBand?: string;
 }
 
 /** Edit a DRAFT (or unpaid PENDING_PAYMENT) tender; fields as in create, all optional. */
@@ -194,6 +208,19 @@ export class UpdateTenderDto {
   @ValidateNested({ each: true })
   @Type(() => TenderItemDto)
   items?: TenderItemDto[];
+
+  // Optional scale shown in the teaser before companies pay the entry fee.
+  @ApiPropertyOptional({ enum: TENDER_BUILDING_TYPES }) @IsOptional() @IsIn(TENDER_BUILDING_TYPES as unknown as string[]) buildingType?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(TENDER_SCALE_LIMITS.floorsMax) floors?: number | null;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(TENDER_SCALE_LIMITS.elevatorsMax) elevatorsCount?: number | null;
+  @ApiPropertyOptional({ enum: TENDER_VALUE_BANDS, description: "Project value band in the tender's currency" }) @IsOptional() @IsIn(TENDER_VALUE_BANDS as unknown as string[]) valueBand?: string | null;
+}
+
+/** «المشروع ماشي؟» — POST /tenders/:id/progress (owner) and /bidder/tenders/:id/progress (winner). */
+export class ProgressDto {
+  @ApiProperty({ enum: TENDER_PROGRESS })
+  @IsIn(TENDER_PROGRESS as unknown as string[])
+  status!: (typeof TENDER_PROGRESS)[number];
 }
 
 export class PayDto {

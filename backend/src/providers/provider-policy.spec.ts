@@ -24,7 +24,8 @@ const DAY = 86_400_000;
 describe('settings', () => {
   it('defaults to the OPEN phase and sane numbers', () => {
     const s = parseProviderSettings({});
-    expect(s).toEqual({ phase: 'OPEN', freeJobsPerMonth: 5, subscriptionPrices: {}, bookingCommissionPercent: 10, jobTtlDays: 7 });
+    expect(s).toEqual({ phase: 'OPEN', freeJobsPerMonth: 5, subscriptionPrices: {}, bookingCommissionPercent: 10, jobTtlDays: 7, contractBilling: false, contractCommissionPercent: 5 });
+    expect(parseProviderSettings({ 'providers.contractBilling': '1', 'providers.contractCommissionPercent': '7.5' })).toMatchObject({ contractBilling: true, contractCommissionPercent: 7.5 });
   });
 
   it('reads stored values and ignores garbage', () => {

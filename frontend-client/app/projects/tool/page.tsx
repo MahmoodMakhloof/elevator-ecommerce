@@ -9,11 +9,12 @@
  * /tenders/new?fromDraft=<token> (via sign-in when needed).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileSpreadsheet, Gavel, Loader2, Plus, RotateCcw, Trash2, Wrench } from "lucide-react";
+import { Plus, RotateCcw, Trash2, Wrench } from "lucide-react";
 import { ProjectForm } from "@/components/projects/ProjectForm";
+import { BomOutputs } from "@/components/projects/BomOutputs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,13 +26,17 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { toast } from "react-hot-toast";
 import {
   downloadBlobFile,
+  formatEstimateMoney,
+  guestEstimateKey,
   guestLinesToTenderItems,
   loadGuestDraft,
   previewToGuestLines,
   saveGuestDraft,
   stashTenderDraft,
   tenderFromDraftHref,
+  type BomEstimate,
   type GuestBomDraft,
+  type OutputLine,
 } from "@/lib/projects/bom-tool";
 
 const UNITS = ["PCS", "SET", "M", "KG"] as const;
@@ -45,9 +50,50 @@ export default function BomToolPage() {
   const [exporting, setExporting] = useState(false);
   const [newLine, setNewLine] = useState("");
 
+  const [estimate, setEstimate] = useState<BomEstimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
+
   useEffect(() => {
     setDraft(loadGuestDraft());
   }, []);
+
+  // «تقديري»: re-estimated (debounced) whenever the lines change.
+  const estimateInput = useMemo(
+    () => (draft?.lines ?? []).map((l, i) => ({ key: guestEstimateKey(i), itemId: l.itemId ?? null, quantity: l.quantity })),
+    [draft?.lines],
+  );
+  useEffect(() => {
+    if (!estimateInput.length) {
+      setEstimate(null);
+      return;
+    }
+    let off = false;
+    setEstimating(true);
+    const timer = setTimeout(() => {
+      apiClient
+        .estimateGuestBom(estimateInput)
+        .then((res) => !off && setEstimate(res))
+        .catch(() => !off && setEstimate(null))
+        .finally(() => !off && setEstimating(false));
+    }, 400);
+    return () => {
+      off = true;
+      clearTimeout(timer);
+    };
+  }, [estimateInput]);
+
+  const outputLines: OutputLine[] = useMemo(
+    () =>
+      (draft?.lines ?? []).map((l, i) => ({
+        key: guestEstimateKey(i),
+        name: l.itemName || l.productRole,
+        quantity: l.quantity,
+        unit: l.unit,
+        specs: [l.itemName && l.productRole !== l.itemName ? l.productRole : "", l.specs ?? ""].filter(Boolean).join(" — "),
+      })),
+    [draft?.lines],
+  );
+  const lineTotal = (i: number) => estimate?.lines.find((e) => e.key === guestEstimateKey(i))?.total ?? null;
 
   const update = (next: GuestBomDraft | null) => {
     setDraft(next);
@@ -145,14 +191,6 @@ export default function BomToolPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{draft.name}</h2>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={exportExcel} disabled={exporting || !draft.lines.length}>
-                    {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
-                    {exporting ? b.exporting : b.exportExcel}
-                  </Button>
-                  <Button size="sm" variant="electric" onClick={convertToTender} disabled={!draft.lines.length}>
-                    <Gavel className="size-4" />
-                    {b.convertToTender}
-                  </Button>
                   <Button size="sm" variant="ghost" onClick={() => update(null)}>
                     <RotateCcw className="size-4" />
                     {b.startOver}
@@ -169,6 +207,7 @@ export default function BomToolPage() {
                       <th className="px-3 py-2 text-start font-medium">{b.item}</th>
                       <th className="px-3 py-2 text-start font-medium">{b.quantity}</th>
                       <th className="px-3 py-2 text-start font-medium">{b.unit}</th>
+                      <th className="px-3 py-2 text-end font-medium">{b.estimateColumn}</th>
                       <th className="px-3 py-2" />
                     </tr>
                   </thead>
@@ -199,6 +238,9 @@ export default function BomToolPage() {
                             ))}
                           </select>
                         </td>
+                        <td className="px-3 py-2 text-end tabular-nums">
+                          {formatEstimateMoney(lineTotal(i), locale) ?? <span className="text-xs text-muted-foreground">{b.notAvailable}</span>}
+                        </td>
                         <td className="px-3 py-2 text-end">
                           <Button size="sm" variant="ghost" onClick={() => removeLine(i)} aria-label={b.remove}>
                             <Trash2 className="size-4" />
@@ -224,6 +266,19 @@ export default function BomToolPage() {
                   {b.addLine}
                 </Button>
               </div>
+
+              <section className="space-y-3 border-t border-border pt-4">
+                <h3 className="text-lg font-semibold">{b.outputsTitle}</h3>
+                <BomOutputs
+                  lines={outputLines}
+                  estimate={estimate}
+                  estimateLoading={estimating}
+                  name={draft.name}
+                  onExportExcel={exportExcel}
+                  exporting={exporting}
+                  onConvertToTender={convertToTender}
+                />
+              </section>
 
               {!user && (
                 <div className="rounded-md border border-electric/30 bg-electric/5 p-4 text-sm">

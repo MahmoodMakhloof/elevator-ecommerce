@@ -33,6 +33,9 @@ export function checkoutRequestFingerprint(dto: CreateOrderDto): string {
     billingAddress: dto.billingAddress ?? null,
     destinationSectionId: dto.destinationSectionId ?? null,
     notes: dto.notes ?? null,
+    // Only when used, so keys from before the wallet option hash the same.
+    useWallet: dto.useWallet ? true : undefined,
+    walletAmount: dto.useWallet && dto.walletAmount !== undefined ? dto.walletAmount : undefined,
   });
   return createHash("sha256").update(JSON.stringify(body)).digest("hex");
 }

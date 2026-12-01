@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, type ShippingEstimate } from "@/lib/api/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,6 +98,35 @@ export default function CheckoutPage() {
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("");
   const [showSaveAddress, setShowSaveAddress] = useState(false);
+  // Delivery-fee ESTIMATE per supplier shipment for the chosen governorate
+  // (same rate table as the real fee; «تقديري، يتأكد بعد الشحن», docs/STORE.md).
+  const [shippingEstimate, setShippingEstimate] = useState<ShippingEstimate | null>(null);
+  const estimateKey = `${formData.destinationSectionId}|${items.map((ci) => `${ci.item.id}:${ci.quantity}`).join(",")}`;
+  useEffect(() => {
+    if (!formData.destinationSectionId || items.length === 0) {
+      setShippingEstimate(null);
+      return;
+    }
+    let off = false;
+    apiClient
+      .getShippingEstimate(items.map((ci) => ({ itemId: ci.item.id, quantity: ci.quantity })), formData.destinationSectionId)
+      .then((e) => !off && setShippingEstimate(e))
+      .catch(() => !off && setShippingEstimate(null));
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estimateKey]);
+  // Wallet pays the hold first (fully or partly); the rest is the transfer.
+  const [useWallet, setUseWallet] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(0);
+  useEffect(() => {
+    if (!user) return;
+    apiClient
+      .getWallet()
+      .then((w: { balance?: number }) => setWalletBalance(Math.max(0, Number(w?.balance ?? 0))))
+      .catch(() => setWalletBalance(0));
+  }, [user]);
   useEffect(() => {
     if (user?.id) apiClient.getSavedAddresses().then(setSavedAddresses).catch(() => {});
   }, [user?.id]);
@@ -234,6 +263,9 @@ export default function CheckoutPage() {
   const amounts = transferAmounts(checkoutTotal, paymentOptions?.depositPercent ?? 0);
   const depositPercentLabel = Math.round((paymentOptions?.depositPercent ?? 0) * 100);
   const chosenAmount: "FULL" | "DEPOSIT" = depositEnabled ? bankTransferAmount : "FULL";
+  const holdNow = chosenAmount === "DEPOSIT" ? amounts.deposit : amounts.full;
+  const walletAvailable = paymentOptions?.walletEnabled !== false && walletBalance > 0;
+  const walletPart = useWallet && walletAvailable ? Math.min(walletBalance, holdNow) : 0;
 
   // Loading skeleton while hydrating / checking auth / empty cart
   if (!mounted || !user || items.length === 0) {
@@ -303,6 +335,7 @@ export default function CheckoutPage() {
         shippingAddress: formData,
         billingAddress: formData,
         destinationSectionId: formData.destinationSectionId || undefined,
+        ...(walletPart > 0 ? { useWallet: true } : {}),
       };
       checkoutAttempt.current = keyForAttempt(checkoutAttempt.current, checkoutSignature(request));
       const response = await apiClient.createOrder({
@@ -758,6 +791,23 @@ export default function CheckoutPage() {
                     );
                   })}
                 </div>
+                {walletAvailable && (
+                  <label className="mt-3 flex items-center gap-2 rounded-xl border border-border p-3 text-sm">
+                    <input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
+                    <span className="flex-1">
+                      {ar
+                        ? `استخدم رصيد المحفظة (حتى ${formatCurrency(Math.min(walletBalance, holdNow))})`
+                        : `Use wallet balance (up to ${formatCurrency(Math.min(walletBalance, holdNow))})`}
+                    </span>
+                  </label>
+                )}
+                {walletPart > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {ar
+                      ? `من المحفظة ${formatCurrency(walletPart)}، وبالتحويل ${formatCurrency(holdNow - walletPart)}.`
+                      : `Wallet ${formatCurrency(walletPart)}, transfer ${formatCurrency(holdNow - walletPart)}.`}
+                  </p>
+                )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   {ar
                     ? "بعد تأكيد الطلب هتلاقي بيانات حساب المنصة وزرار الدفع بإنستاباي ورفع الإيصال في صفحة الطلب."
@@ -860,9 +910,18 @@ export default function CheckoutPage() {
                       {t.cart.shipping}
                     </dt>
                     <dd className="text-end text-muted-foreground">
-                      {t.checkout.shippingLater}
+                      {shippingEstimate && shippingEstimate.total > 0
+                        ? `${formatCurrency(shippingEstimate.total)} (${ar ? shippingEstimate.label.ar : shippingEstimate.label.en})`
+                        : t.checkout.shippingLater}
                     </dd>
                   </div>
+                  {shippingEstimate && shippingEstimate.shipments.length > 1 &&
+                    shippingEstimate.shipments.map((sh) => (
+                      <div key={sh.index} className="flex items-center justify-between text-xs text-muted-foreground">
+                        <dt>{ar ? `شحنة ${sh.index} (تقديري)` : `Shipment ${sh.index} (estimate)`}</dt>
+                        <dd className="tabular-nums">{formatCurrency(sh.estimate)}</dd>
+                      </div>
+                    ))}
                 </dl>
 
                 <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
@@ -874,7 +933,7 @@ export default function CheckoutPage() {
                 <div className="mt-2 flex items-baseline justify-between text-sm">
                   <span className="text-muted-foreground">{ar ? "هتحوّل دلوقتي" : "Transfer now"}</span>
                   <span className="font-semibold tabular-nums text-foreground">
-                    {formatCurrency(chosenAmount === "DEPOSIT" ? amounts.deposit : amounts.full)}
+                    {formatCurrency(holdNow - walletPart)}
                   </span>
                 </div>
 

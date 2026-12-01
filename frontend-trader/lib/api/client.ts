@@ -800,6 +800,28 @@ class ApiClient {
     return (await this.client.get(`/trader/commissions/invoices/${id}`)).data;
   }
 
+  /** «سدّد المستحقات»: amount, held money, pending payment for one invoice. */
+  async getDuesPayOptions(id: string): Promise<DuesPayOptions> {
+    return (await this.client.get(`/trader/commissions/invoices/${id}/pay-options`)).data;
+  }
+
+  /** Private receipt upload (served to the owner and finance only). */
+  async uploadReceipt(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return (await this.client.post("/upload/receipt", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Transfer receipt for one invoice; finance confirms it in admin. */
+  async payDuesByTransfer(id: string, input: { receiptUrl: string; reference?: string }) {
+    return (await this.client.post(`/trader/commissions/invoices/${id}/pay`, input)).data;
+  }
+
+  /** Close one invoice against money the platform holds for this account. */
+  async payDuesFromHeld(id: string) {
+    return (await this.client.post(`/trader/commissions/invoices/${id}/pay-from-held`)).data;
+  }
+
   async downloadMyCommissionInvoicePdf(id: string): Promise<Blob> {
     return (await this.client.get(`/trader/commissions/invoices/${id}/pdf`, { responseType: "blob" })).data;
   }
@@ -904,6 +926,23 @@ class ApiClient {
     return (await this.client.get("/trader/market/stats")).data;
   }
 
+  /** Profit switch: phase, usage meter (shown when phase ≠ OPEN), subscription price and history. */
+  async getMarketPlan(): Promise<import("@/lib/market").TraderMarketPlan> {
+    return (await this.client.get("/trader/market/plan")).data;
+  }
+
+  async subscribeMarket(months: number, method: "WALLET" | "BANK_TRANSFER") {
+    return (await this.client.post("/trader/market/subscription", { months, method })).data;
+  }
+
+  async submitMarketReceipt(subscriptionId: string, proofImageUrl: string) {
+    return (await this.client.post(`/trader/market/subscription/${encodeURIComponent(subscriptionId)}/receipt`, { proofImageUrl })).data;
+  }
+
+  async cancelMarketSubscription(subscriptionId: string) {
+    return (await this.client.post(`/trader/market/subscription/${encodeURIComponent(subscriptionId)}/cancel`)).data;
+  }
+
   async getMarketRequest(id: string) {
     return (await this.client.get(`/trader/market/requests/${encodeURIComponent(id)}`)).data;
   }
@@ -911,9 +950,9 @@ class ApiClient {
   async submitMarketOffer(
     id: string,
     data: {
-      /** Single-line requests: one or more prices. */
+      /** @deprecated Legacy several prices per part: no longer sent (a single-part request is one line). */
       options?: Array<{ label?: string; price: number }>;
-      /** Multi-line requests: per-line prices for any subset of lines. */
+      /** Per-line prices for any subset of lines (a single-part request is one line). */
       lines?: Array<{ line: number; unitPrice: number; alternative?: boolean; note?: string; leadTimeDays?: number }>;
       /** Defaults to the sum of priced lines; may be lower, never higher. */
       total?: number;
@@ -1030,4 +1069,18 @@ export interface MarketReportInput {
   offerId?: string;
   requestId?: string;
   traderId?: string;
+}
+
+
+/** GET /trader/commissions/invoices/:id/pay-options */
+export interface DuesPayOptions {
+  invoiceId: string;
+  invoiceNumber: string;
+  status: string;
+  amount: number;
+  payable: boolean;
+  heldForYou: number;
+  canPayFromHeld: boolean;
+  pendingPayment: { id: string; status: string; amount: number; createdAt: string } | null;
+  lastRejection: { reason: string | null; at: string | null } | null;
 }

@@ -5,7 +5,7 @@
  * routes under /trader/market.
  */
 
-import { http } from './http';
+import { http, upload, type UploadFile } from './http';
 import { uploadDocument, type PickedDocument } from '../media/documents';
 import type { ProType } from './auth';
 import type { IsoDate, Money, PageQuery, Paged } from './types';
@@ -180,6 +180,8 @@ export interface CreatePartRequestInput {
   regionId?: string;
   city?: string;
   source?: 'APP' | 'WEB';
+  /** «أقبل قطع مستعملة»: sellers of matching used listings are told too. */
+  acceptUsed?: boolean;
 }
 
 /** Mirrors backend open-market.util MAX_IMAGES / MAX_OPTIONS. */
@@ -217,6 +219,16 @@ export interface OfferTrader {
   isVerified: boolean;
   countryCode: string;
   city: string | null;
+  /** Customers who confirmed buying from this trader («صفقات مؤكدة»). */
+  confirmedDeals?: number;
+}
+
+/** «السعر ده قريب من متوسط السوق» for one priced line (≥ 5 data points). */
+export interface MarketHint {
+  line: number;
+  near: true;
+  median: number;
+  count: number;
 }
 
 export interface PartOffer {
@@ -253,6 +265,22 @@ export interface PartOffer {
   attachment?: MarketFileRef | null;
   myReview: { rating: number; comment: string | null; excludedReason?: string | null } | null;
   trader: OfferTrader;
+  /** Subscribed trader (profit switch SUBSCRIPTION ranks them first). */
+  subscriber?: boolean;
+  /** I confirmed buying from this trader: my rating carries «صفقة مؤكدة». */
+  confirmedDeal?: boolean;
+  marketHints?: MarketHint[];
+}
+
+export type DealOutcome = 'BOUGHT' | 'NOT_YET' | 'BOUGHT_ELSEWHERE' | 'GAVE_UP';
+
+export interface MarketDeal {
+  outcome: DealOutcome;
+  traderId: string | null;
+  offerId?: string | null;
+  amount: number | null;
+  currency: string | null;
+  answeredAt: IsoDate;
 }
 
 export interface PartRequestDetail extends PlaceInfo {
@@ -283,6 +311,46 @@ export interface PartRequestDetail extends PlaceInfo {
   canExtend?: boolean;
   /** Expired, closed or cancelled. */
   canRepost?: boolean;
+  /** «اشتريت؟ من مين؟ بكام تقريبًا؟»: my answer, and whether to show the card. */
+  deal?: MarketDeal | null;
+  dealCard?: boolean;
+  /** Traders whose contact I revealed (the «من مين؟» choices). */
+  revealedTraders?: Array<{ id: string; companyName: string }>;
+  acceptUsed?: boolean;
+  /** Set when the no-response rescue ran (show the alternatives prominently). */
+  rescueAt?: IsoDate | null;
+}
+
+export interface StoreMatch {
+  line: number;
+  lineName: string;
+  item: { id: string; slug: string | null; name: string; nameAr: string | null; image: string | null; price: number; currency: string; inStock: boolean };
+  score: number;
+}
+
+export interface UsedMatch {
+  id: string;
+  reference: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  image: string | null;
+  price: number | null;
+  priceMode: 'FIXED' | 'NEGOTIABLE';
+  currency: string;
+  currencyDecimals: number;
+  condition: string | null;
+  city: string | null;
+  score: number;
+}
+
+export interface RequestAlternatives {
+  storeAvailable: boolean;
+  store: StoreMatch[];
+  used: UsedMatch[];
+  acceptUsed: boolean;
+  usedWantedId: string | null;
+  rescueAt: IsoDate | null;
 }
 
 /** Details editable before the first offer (category/country: repost instead). */
@@ -364,6 +432,16 @@ export function revealContact(offerId: string): Promise<TraderContact> {
 }
 
 /** 403 RATING_TOO_SOON before `rateableAt`; `counted` is false for very new accounts. */
+/** POST /market/requests/:id/deal — BOUGHT needs one of `revealedTraders` (auto when only one). */
+export function answerDeal(requestId: string, input: { outcome: DealOutcome; traderId?: string; amount?: number }): Promise<MarketDeal> {
+  return http.post(`/market/requests/${requestId}/deal`, input);
+}
+
+/** Store items (price + «اشتري الآن») and used listings matching my request. */
+export function requestAlternatives(requestId: string): Promise<RequestAlternatives> {
+  return http.get(`/market/requests/${requestId}/alternatives`);
+}
+
 export function rateOffer(offerId: string, input: { rating: number; comment?: string }): Promise<{ rated: true; counted?: boolean }> {
   return http.post(`/market/offers/${offerId}/review`, input);
 }
@@ -399,6 +477,9 @@ export interface MyOffer {
   discount?: number;
   coverage?: LineCoverage;
   attachment?: MarketFileRef | null;
+  /** History: the customer confirmed buying from me (CONFIRMED) or from someone else / gave up (LOST). */
+  deal?: { status: 'CONFIRMED'; amount: number | null; currency: string | null } | { status: 'LOST' } | null;
+  dealConfirmed?: boolean;
 }
 
 export interface InboxItem extends PlaceInfo {
@@ -445,7 +526,10 @@ export interface TraderMarketRequest extends PlaceInfo {
 }
 
 export interface SubmitOfferInput {
-  /** Several prices for the one part: single-line requests only. */
+  /**
+   * @deprecated Legacy several-prices-per-part. New UIs price by `lines` (a
+   * single-line request is one line); the backend still accepts it for old app versions.
+   */
   options?: Array<{ label?: string; price: number }>;
   /** Per-line prices for any subset of the lines (multi-line requests need these). */
   lines?: OfferLineInput[];
@@ -488,6 +572,72 @@ export interface TraderMarketStats {
   contactRate: number | null;
   rating: number;
   ratingCount: number;
+  /** Customers who confirmed buying from me. */
+  confirmedDeals?: number;
+}
+
+export type MarketPhase = 'OPEN' | 'QUOTA' | 'SUBSCRIPTION';
+
+/** GET /trader/market/plan — the profit switch as the trader sees it. */
+export interface TraderMarketPlan {
+  phase: MarketPhase;
+  usage: {
+    phase: MarketPhase;
+    /** Show the meter («استخدمت ٧ من ٢٠ عرض هذا الشهر») only when true (phase ≠ OPEN). */
+    show: boolean;
+    tier: 'FREE' | 'SUBSCRIBED' | 'EXEMPT';
+    limited: boolean;
+    used: number;
+    limit: number | null;
+    remaining: number | null;
+    resetsAt: IsoDate | null;
+    subscribedUntil: IsoDate | null;
+  };
+  freeOffersPerMonth: number;
+  available: boolean;
+  monthlyPrice: number | null;
+  currency: string | null;
+  currencyDecimals: number;
+  methods: { wallet: boolean; bankTransfer: boolean };
+  walletBalance: number;
+  walletCurrency: string;
+  bankDetails: Record<string, string | null> | null;
+  history: Array<{
+    id: string;
+    months: number;
+    amount: number;
+    currency: string;
+    method: 'WALLET' | 'BANK_TRANSFER';
+    status: 'PENDING' | 'RECEIPT_SUBMITTED' | 'ACTIVE' | 'REJECTED' | 'CANCELLED';
+    referenceCode: string;
+    proofImageUrl: string | null;
+    startsAt: IsoDate | null;
+    endsAt: IsoDate | null;
+    rejectionReason: string | null;
+    createdAt: IsoDate;
+  }>;
+}
+
+export function traderPlan(): Promise<TraderMarketPlan> {
+  return http.get('/trader/market/plan');
+}
+
+export function subscribeMarket(input: { months: number; method: 'WALLET' | 'BANK_TRANSFER' }): Promise<{ subscription: TraderMarketPlan['history'][number]; bankDetails?: Record<string, string | null> | null }> {
+  return http.post('/trader/market/subscription', input);
+}
+
+/** POST /upload/receipt (private): the bank-transfer receipt photo. */
+export function uploadReceipt(file: UploadFile): Promise<{ url: string }> {
+  return upload('/upload/receipt', file);
+}
+
+/** Attach the bank-transfer receipt (upload it with uploadReceipt first). */
+export function submitMarketReceipt(subscriptionId: string, proofImageUrl: string): Promise<TraderMarketPlan['history'][number]> {
+  return http.post(`/trader/market/subscription/${subscriptionId}/receipt`, { proofImageUrl });
+}
+
+export function cancelMarketSubscription(subscriptionId: string): Promise<TraderMarketPlan['history'][number]> {
+  return http.post(`/trader/market/subscription/${subscriptionId}/cancel`);
 }
 
 export function traderStats(): Promise<TraderMarketStats> {

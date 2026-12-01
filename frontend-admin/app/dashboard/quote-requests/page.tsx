@@ -62,7 +62,7 @@ export default function QuoteRequestsPage() {
     <div>
       <PageHeader
         title="طلبات عرض السعر"
-        description={`${formatNumber(counts.NEW ?? 0)} طلب محتاج تسعير — سلات فيها منتجات مالهاش سعر، مونترا بتوفّرها بنفسها`}
+        description={`أرشيف: الطلبات الجديدة متوقفة، والقطع غير المسعّرة تُرسل الآن إلى السوق المفتوح. ${formatNumber(counts.NEW ?? 0)} طلب سابق ما زال بانتظار التسعير.`}
       />
 
       <div className="mb-4 flex flex-col gap-3">

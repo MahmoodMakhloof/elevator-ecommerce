@@ -24,7 +24,7 @@ import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBan
 import { useStoreAvailability } from "@/lib/store/store-availability";
 import { productPath } from "@/lib/seo/site";
 import { cartNeedsQuote, lineNeedsQuote } from "@/lib/quotes/quote-request";
-import { QuoteRequestForm } from "@/components/quote/QuoteRequestForm";
+import { SendUnpricedToMarket } from "@/components/quote/SendUnpricedToMarket";
 import {
   Trash2,
   ShoppingBag,
@@ -252,13 +252,13 @@ export default function CartPage() {
           <div className="min-w-0 text-sm leading-relaxed">
             <p className="font-semibold text-foreground">
               {locale === "ar"
-                ? "سلتك هتتبعت كطلب عرض سعر"
-                : "Your cart will be sent as a quote request"}
+                ? "في سلتك قطع بلا سعر"
+                : "Your cart has unpriced parts"}
             </p>
             <p className="mt-1 text-muted-foreground">
               {locale === "ar"
-                ? "فيها منتجات سعرها مش متاح أونلاين. ابعت الطلب وفريق مونترا هيدوّر عليها ويكلّمك بعرض سعر للسلة كلها — من غير ما تدفع حاجة دلوقتي."
-                : "Some products have no online price. Send the request and the Montra team will source them and call you with a quote for the whole cart — nothing to pay now."}
+                ? "أرسل القطع غير المسعّرة إلى السوق المفتوح ليرسل لك التجار عروضهم. تبقى المنتجات المسعّرة في السلة لإتمام شرائها."
+                : "Post the unpriced parts to the open market and traders send you offers. Priced products stay in the cart to buy."}
             </p>
           </div>
         </div>
@@ -517,26 +517,26 @@ export default function CartPage() {
             <Card className="overflow-hidden">
               <div className="bg-ink px-6 py-5 text-ink-foreground">
                 <h2 className="text-base font-semibold tracking-tight">
-                  {locale === "ar" ? "طلب عرض سعر" : "Request a quote"}
+                  {locale === "ar" ? "اطلب القطع غير المسعّرة" : "Ask for unpriced parts"}
                 </h2>
                 <p className="mt-0.5 text-sm text-ink-foreground/70">
                   {locale === "ar"
-                    ? "من غير حساب — بالاسم والموبايل بس"
-                    : "No account needed — just your name and mobile"}
+                    ? "طلب واحد بعدة بنود في السوق المفتوح"
+                    : "One multi-line request on the open market"}
                 </p>
               </div>
               <CardContent className="p-4 pt-6">
                 <ol className="mb-6 space-y-2 border-b border-border pb-6 text-xs text-muted-foreground">
                   {(locale === "ar"
                     ? [
-                        "بتبعت السلة وبياناتك.",
-                        "فريق مونترا بيسعّر كل المنتجات ويكلّمك.",
-                        "بيوصلك عرض السعر على واتساب ولينك الطلب — توافق وبعدها تدفع.",
+                        "ترسل القطع غير المسعّرة طلباً واحداً.",
+                        "يصل الطلب إلى تجار بلدك المختصين.",
+                        "تقارن العروض وتتواصل مع التاجر الذي تختاره.",
                       ]
                     : [
-                        "You send the cart and your details.",
-                        "The Montra team prices every product and calls you.",
-                        "You get the quote on WhatsApp and your request link — accept, then pay.",
+                        "You post the unpriced parts as one request.",
+                        "Traders in your country who carry them are notified.",
+                        "You compare offers and contact the trader you choose.",
                       ]
                   ).map((step, i) => (
                     <li key={i} className="flex items-start gap-2">
@@ -553,13 +553,13 @@ export default function CartPage() {
                     <span>{t.cart.checkoutBlocked}</span>
                   </div>
                 ) : (
-                  <QuoteRequestForm lines={items} />
+                  <SendUnpricedToMarket lines={items as any} />
                 )}
                 <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
                   <PhoneCall className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   {locale === "ar"
-                    ? "بنكلّمك عادةً في نفس اليوم في مواعيد العمل."
-                    : "We usually call back the same working day."}
+                    ? "تصلك العروض عادةً خلال ساعات في أوقات العمل."
+                    : "Offers usually arrive within hours during working time."}
                 </p>
               </CardContent>
             </Card>

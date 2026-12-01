@@ -34,6 +34,7 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import type { CabinOrder } from "@/lib/types/index";
 import { cabinFinishGroupAr } from "@/lib/orders/cabin-finish-label";
+import { CabinDeliveryAdminPanel } from "@/components/commerce/CabinDeliveryAdminPanel";
 
 /** Width of the control panel opening (mirrors backend COP_WIDTH_MM). */
 const COP_WIDTH_MM = 300;
@@ -414,6 +415,8 @@ export default function AdminCabinOrderDetail() {
       </Card>
 
       <AssignmentPanel order={order} onChanged={loadOrder} />
+
+      <CabinDeliveryAdminPanel orderId={order.id} onChanged={loadOrder} />
 
       {/* Deposit escrow panel */}
       {order.depositStatus && (

@@ -33,6 +33,8 @@ export const SUPPLIER_IDENTITY_FIELDS = [
   // identifies a specific trader, not a cost, so it belongs here rather than
   // in INTERNAL_COST_FIELDS below.
   "reservedSupplierId",
+  // The supplier the pricing engine priced an OrderItem on (orders/priced-supplier.ts).
+  "pricedSupplierId",
 ];
 
 const IDENTITY = new Set(SUPPLIER_IDENTITY_FIELDS);
@@ -62,6 +64,11 @@ export const INTERNAL_COST_FIELDS = [
   // Montra's margin before the discount and the share of commission waived.
   "commissionBefore",
   "proDiscountPct",
+  // One supplier choice audit (orders/priced-supplier.ts) and the per-supplier
+  // shipping estimate rows (they name suppliers).
+  "pricedSupplierPrice",
+  "displayedMargin",
+  "shippingEstimateDetail",
 ];
 
 const INTERNAL_COST = new Set(INTERNAL_COST_FIELDS);

@@ -13,6 +13,7 @@ import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
 import { TRADER_WARNING } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
+import { MARKET_PHASE_AR, marketCompleteAdmin, type MarketPhase } from "@/lib/market-complete";
 import { CategoryChips, CountryChips, CountrySelect, useCountries, useFlatCategories } from "./pickers";
 
 interface MarketProfile {
@@ -178,7 +179,69 @@ export function TraderMarketSection({ traderId }: { traderId: string }) {
             </div>
           )}
         </div>
+
+        <TraderMarketPlan traderId={traderId} />
       </div>
     </Section>
+  );
+}
+
+/**
+ * The trader's open-market plan (profit switch, COMPLETE-MARKET): phase,
+ * offers used this month, subscription end, and EXEMPT (never limited).
+ */
+function TraderMarketPlan({ traderId }: { traderId: string }) {
+  const plan = useAsync(
+    () =>
+      marketCompleteAdmin.traderUsage(traderId) as Promise<{
+        phase: MarketPhase;
+        tier: "FREE" | "SUBSCRIBED" | "EXEMPT";
+        used: number;
+        limit: number | null;
+        subscribedUntil: string | null;
+      }>,
+    [traderId],
+  );
+  const [busy, setBusy] = useState(false);
+  if (!plan.data) return null;
+  const p = plan.data;
+  const setTier = async (tier: "FREE" | "EXEMPT") => {
+    setBusy(true);
+    try {
+      await marketCompleteAdmin.setTraderTier(traderId, tier);
+      toast.success(tier === "EXEMPT" ? "أُعفي التاجر من الحد الشهري" : "أُلغي الإعفاء");
+      plan.reload();
+    } catch (e) {
+      toast.error(apiErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 text-sm">
+      <div className="space-y-1">
+        <p className="font-semibold">خطة السوق المفتوح</p>
+        <p className="text-muted-foreground">
+          المرحلة: {MARKET_PHASE_AR[p.phase] ?? p.phase} · عروض جديدة هذا الشهر: {p.used}
+          {p.limit != null && p.tier === "FREE" ? ` من ${p.limit}` : ""} ·{" "}
+          {p.tier === "EXEMPT" ? "معفى" : p.tier === "SUBSCRIBED" ? "مشترك" : "مجاني"}
+          {p.subscribedUntil && (
+            <>
+              {" "}
+              (الاشتراك حتى <DateText value={p.subscribedUntil} />)
+            </>
+          )}
+        </p>
+      </div>
+      {p.tier === "EXEMPT" ? (
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void setTier("FREE")}>
+          إلغاء الإعفاء
+        </Button>
+      ) : (
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void setTier("EXEMPT")}>
+          إعفاء من الحد الشهري
+        </Button>
+      )}
+    </div>
   );
 }

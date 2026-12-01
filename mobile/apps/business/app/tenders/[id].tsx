@@ -26,6 +26,7 @@ import {
   useI18n,
 } from '@montra/core';
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
+import { FollowUpBox, TeaserTrust } from '../../src/features/provider/ContractKit';
 
 interface Form {
   total: string;
@@ -125,6 +126,7 @@ export default function BidderTenderScreen() {
       <Text variant="caption" tone="muted">
         {`${[localizedName(tz.region ?? null, locale), tz.countryCode].filter(Boolean).join(' · ')} · ${t('tenders.list.deadlineAt', { date: formatDate(tz.deadline, locale, true) })}`}
       </Text>
+      <TeaserTrust teaser={tz} />
 
       {!d.joined ? (
         <>
@@ -165,6 +167,15 @@ export default function BidderTenderScreen() {
                 <Button label={d.customerContact.phone} variant="outline" icon="call-outline" accessibilityLabel={t('tenders.bidder.call')} onPress={() => void Linking.openURL(`tel:${d.customerContact!.phone}`)} />
               ) : null}
             </Card>
+          ) : null}
+          {d.outcome === 'WON' && d.followUp ? (
+            <FollowUpBox
+              mine={d.followUp.mine}
+              other={d.followUp.customer}
+              otherKey="otherCustomer"
+              submit={async (s) => setData(await tendersApi.bidderProgress(tz.id, s))}
+              rate={{ allowed: !!d.canRateCustomer, done: d.myCustomerReview ?? null, submit: async (r, c) => setData(await tendersApi.rateCustomer(tz.id, r, c)) }}
+            />
           ) : null}
           {d.outcome === 'LOST' ? <Card><Text>{t('tenders.bidder.lost')}</Text></Card> : null}
           {d.outcome === 'CANCELLED' ? (

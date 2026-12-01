@@ -109,6 +109,18 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
             {t('trader.market.contacted')}
           </Text>
         ) : null}
+        {/* Deal confirmation: the customer said they bought from me (or from someone else). */}
+        {item.myOffer?.deal?.status === 'CONFIRMED' ? (
+          <Text variant="small" tone="success">
+            {item.myOffer.deal.amount != null
+              ? t('trader.market.dealConfirmedAmount', { amount: formatMoney(item.myOffer.deal.amount, item.myOffer.deal.currency ?? item.myOffer.currency, item.country.currencyDecimals, locale) })
+              : t('trader.market.dealConfirmed')}
+          </Text>
+        ) : item.myOffer?.deal?.status === 'LOST' ? (
+          <Text variant="small" tone="muted">
+            {t('trader.market.dealLost')}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

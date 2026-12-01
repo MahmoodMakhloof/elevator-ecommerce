@@ -3,6 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const trader = {
   screens: {
+    marketPlan: 'Open market plan',
     request: 'Part request',
     marketSettings: 'Request settings',
     order: 'Order details',
@@ -100,6 +101,12 @@ export const trader = {
   },
 
   market: {
+    // COMPLETE-MARKET: deal confirmation, usage meter
+    dealConfirmed: 'Deal confirmed',
+    dealConfirmedAmount: 'Deal confirmed · {amount}',
+    dealLost: 'The customer bought elsewhere',
+    statsDeals: 'Confirmed deals',
+    plan: 'My plan',
     // History, stats (MARKET-CORE)
     tabClosed: 'Ended',
     tabHistory: 'My offers',
@@ -138,6 +145,37 @@ export const trader = {
     unseenA11y: 'New request you have not opened',
     openRequestA11y: 'Open request {title}',
     newCountA11y: '{count} new requests',
+  },
+
+  plan: {
+    intro: 'The open market is free now. When the monthly limit is on, traders without a subscription send a set number of new offers each month; subscribers are unlimited.',
+    usage: 'You used {used} of {limit} offers this month',
+    unlimited: 'Unlimited offers',
+    resets: 'The limit resets on {date}',
+    subscribedUntil: 'Subscribed until {date}',
+    exempt: 'Your account is exempt from the limit',
+    free: 'Free: {count} new offers per month',
+    off: 'No subscriptions now: the open market is free for everyone.',
+    notAvailable: 'Subscriptions are not available in your country yet.',
+    price: 'Monthly subscription: {price}',
+    months: 'Duration',
+    monthsValue: { zero: '{count} months', one: '1 month', two: '2 months', few: '{count} months', many: '{count} months', other: '{count} months' },
+    total: 'Total: {amount}',
+    payWallet: 'Pay from wallet',
+    walletBalance: 'Wallet balance: {amount}',
+    payBank: 'Bank transfer',
+    bankTitle: 'Transfer the amount to this account, then upload the receipt photo:',
+    reference: 'Write the reference {code} on the transfer',
+    uploadReceipt: 'Upload receipt photo',
+    receiptSent: 'Receipt received; an admin will review it.',
+    cancel: 'Cancel',
+    activated: 'Your subscription is active',
+    failed: 'Could not complete this.',
+    history: 'Payments',
+    rejected: 'Rejected: {reason}',
+    status: { PENDING: 'Awaiting transfer', RECEIPT_SUBMITTED: 'Under review', ACTIVE: 'Active', REJECTED: 'Rejected', CANCELLED: 'Cancelled' },
+    quotaTitle: 'Your free offers for this month are used up',
+    upgrade: 'Subscribe now',
   },
 
   requester: {

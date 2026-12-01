@@ -39,6 +39,8 @@ interface Draft {
   /** Extra items: with any, the request is sent as a multi-line quote request. */
   lines: DraftLine[];
   files: MarketFileRef[];
+  /** «أقبل قطعًا مستعملة» (COMPLETE-MARKET). */
+  acceptUsed: boolean;
 }
 
 const EMPTY: Draft = {
@@ -54,6 +56,7 @@ const EMPTY: Draft = {
   images: [],
   lines: [],
   files: [],
+  acceptUsed: false,
 };
 
 /**
@@ -86,6 +89,14 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
       }
     } catch {
       /* no draft */
+    }
+    // «اطلب عروض أسعار من تجار آخرين» from a store item: /market?title=…&brand=… prefills the request.
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const title = q.get("title")?.trim();
+      if (title) setD((x) => ({ ...x, title: title.slice(0, 200), brand: q.get("brand")?.trim().slice(0, 100) || x.brand }));
+    } catch {
+      /* no query */
     }
   }, []);
 
@@ -174,6 +185,7 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
         countryCode: place.countryCode,
         regionId: place.regionId || undefined,
         city: place.city.trim() || undefined,
+        ...(d.acceptUsed ? { acceptUsed: true } : {}),
       });
       try {
         sessionStorage.removeItem(DRAFT_KEY);
@@ -289,7 +301,13 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
         <div className="flex flex-wrap gap-2">
           {chip(d.agentOnly, L("وكيل فقط", "Authorised agent only"), () => set("agentOnly", !d.agentOnly))}
           {chip(d.withInstallation, L("مع التركيب", "With installation"), () => set("withInstallation", !d.withInstallation))}
+          {chip(d.acceptUsed, L("أقبل قطعًا مستعملة", "I accept used parts"), () => set("acceptUsed", !d.acceptUsed))}
         </div>
+        {d.acceptUsed && (
+          <p className="text-xs text-muted-foreground">
+            {L("نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.", "We also tell used-market sellers with matching parts.")}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">

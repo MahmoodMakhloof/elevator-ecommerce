@@ -15,6 +15,8 @@ import { ReportButton } from "@/components/market/ReportButton";
 import { ContactHint } from "@/components/market/ContactHint";
 import { CompareOffersTable, OfferLinesTable, RequestLinesTable, useCoverageLabel } from "@/components/market/QuoteLines";
 import { MarketFileList } from "@/components/market/MarketFiles";
+import { DealCard } from "@/components/market/DealCard";
+import { Alternatives } from "@/components/market/Alternatives";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, flag, useMarket } from "@/components/market/shared";
@@ -227,6 +229,9 @@ export function RequestDetailClient() {
         </div>
       </Card>
 
+      {/* «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» after a contact reveal (deal confirmation). */}
+      <DealCard req={req} onAnswered={() => void load()} />
+
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">
@@ -285,6 +290,15 @@ export function RequestDetailClient() {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {o.id === best && <Badge variant="success">{multi ? L("أقل إجمالي", "Lowest total") : L("أقل سعر", "Best price")}</Badge>}
+                  {o.subscriber && <Badge variant="electric">{L("تاجر مشترك", "Subscribed trader")}</Badge>}
+                  {!!o.trader.confirmedDeals && (
+                    <Badge variant="success">{L(`${o.trader.confirmedDeals} صفقات مؤكدة`, `${o.trader.confirmedDeals} confirmed deals`)}</Badge>
+                  )}
+                  {!!o.marketHints?.length && (
+                    <Badge variant="secondary" title={L(`بناءً على ${o.marketHints[0].count} سعرًا في السوق`, `Based on ${o.marketHints[0].count} market prices`)}>
+                      {L("السعر قريب من متوسط السوق", "Close to the market average")}
+                    </Badge>
+                  )}
                   {coverageLabel(o) && <Badge variant={o.coverage?.full ? "success" : "warning"}>{coverageLabel(o)}</Badge>}
                   {o.priceUpdatedAt && (
                     <Badge variant="warning" title={new Date(o.priceUpdatedAt).toLocaleString()}>
@@ -303,14 +317,11 @@ export function RequestDetailClient() {
               {o.lineItems && lines.length ? (
                 <OfferLinesTable offer={o} lines={lines} decimals={dec} />
               ) : (
-                <ul className="divide-y rounded-md border">
-                  {o.options.map((opt, i) => (
-                    <li key={i} className="flex items-center justify-between px-3 py-2 text-sm">
-                      <span>{opt.label || L("السعر", "Price")}</span>
-                      <span className="font-bold">{money(opt.price, o.currency, dec)}</span>
-                    </li>
-                  ))}
-                </ul>
+                // Older offers (legacy per-offer «options») read as one price: the total.
+                <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
+                  <span>{L("السعر", "Price")}</span>
+                  <span className="font-bold">{money(o.total ?? Number(o.minPrice), o.currency, dec)}</span>
+                </div>
               )}
 
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -352,12 +363,16 @@ export function RequestDetailClient() {
                   <span className="text-xs text-muted-foreground">{L("اشتريت منه؟ قيّمه من بيانات التواصل.", "Bought from them? Rate them in contact details.")}</span>
                 )}
                 {o.myReview && <Stars value={o.myReview.rating} />}
+                {o.myReview && o.confirmedDeal && <Badge variant="success">{L("صفقة مؤكدة", "Confirmed deal")}</Badge>}
                 <ReportButton offerId={o.id} traderName={o.trader.companyName} />
               </div>
             </Card>
           );
         })}
       </div>
+
+      {/* Store link + used listings (alternatives / no-response rescue). */}
+      <Alternatives req={req} />
 
       {req.status === "EXPIRED" && req.offers.length === 0 && (
         <Card className="space-y-2 border-amber-300 p-4 text-sm">

@@ -279,6 +279,70 @@ export function exportBom(projectId: string, lang?: string): Promise<BomExportFi
   return http.get(`/projects/${encodeURIComponent(projectId)}/bom-export`, lang ? { lang } : undefined);
 }
 
+/** POST /projects/bom/preview line (guest tool; nothing saved). `itemId` is a public catalog id. */
+export interface BomPreviewLine {
+  key: string;
+  category: BomCategory | string;
+  productRole: string;
+  quantity: number;
+  unit: BomUnit | string;
+  requiredAttributes: Record<string, unknown>;
+  itemId: string | null;
+  item: { id: string; name: string; nameAr: string | null; image: string | null } | null;
+}
+
+export function previewBom(input: CreateProjectInput): Promise<{ lines: BomPreviewLine[] }> {
+  return http.post('/projects/bom/preview', input);
+}
+
+/** A guest line kept on the device and sent to the guest export / estimate. */
+export interface GuestBomLine {
+  itemId?: string | null;
+  productRole: string;
+  itemName?: string;
+  category?: string;
+  quantity: number;
+  unit: string;
+  requiredAttributes?: Record<string, unknown>;
+}
+
+/** Guest Excel export as base64 (POST /projects/bom/export-excel?format=base64), for the share sheet. */
+export function exportGuestBom(body: { name?: string; lang?: string; lines: GuestBomLine[] }): Promise<BomExportFile> {
+  return http.post('/projects/bom/export-excel', body, { query: { format: 'base64' } });
+}
+
+/** «تقديري» estimate (backend projects/bom-tool/bom-estimate.ts). */
+export interface BomEstimate {
+  lines: Array<{
+    key: string;
+    itemId: string | null;
+    source: 'CATALOG' | 'NONE';
+    unitPrice: number | null;
+    total: number | null;
+    inStock: boolean;
+  }>;
+  summary: {
+    currency: string;
+    subtotal: number;
+    low: number;
+    high: number;
+    spread: number;
+    pricedLines: number;
+    unpricedLines: number;
+    totalLines: number;
+    marketHistory: 'UNAVAILABLE';
+  };
+}
+
+export function estimateGuestBom(lines: Array<{ key: string; itemId?: string | null; quantity: number }>): Promise<BomEstimate> {
+  return http.post('/projects/bom/estimate', { lines });
+}
+
+/** My saved project's estimate: lines keyed by bom item id, with raw catalog ids. */
+export function projectBomEstimate(projectId: string, signal?: AbortSignal): Promise<BomEstimate> {
+  return http.get(`/projects/${encodeURIComponent(projectId)}/bom-estimate`, undefined, { signal });
+}
+
 export interface TenderAttachmentRef {
   /** TenderFile id (tenders module). */
   id?: string;
@@ -442,10 +506,8 @@ export interface PaymentOptions {
   depositPercent: number;
 }
 
-/** Signed in: the request is linked to the account (the token is still returned). */
-export function submitQuoteRequest(input: CreateQuoteRequestInput): Promise<QuoteRequestCreated> {
-  return http.post('/quote-requests', input);
-}
+// POST /quote-requests is retired (410 QUOTE_REQUESTS_RETIRED): unpriced cart
+// items go to the open market through store.cartToMarket. History stays readable.
 
 export function viewQuoteRequest(access: QuoteAccess, signal?: AbortSignal): Promise<QuoteRequestView> {
   return http.post('/quote-requests/access', access, { signal });
@@ -573,6 +635,53 @@ export interface CabinOrder {
   depositReceiptAt: IsoDate | null;
   depositSettledAt: IsoDate | null;
   cabinDesign?: CabinDesign | null;
+  /** Part of the deposit paid from the wallet (rest by transfer). */
+  walletPaidAmount?: Money;
+  /** «استلمت الكابينة» — escrow releases after the dispute window unless disputed. */
+  customerConfirmedAt?: IsoDate | null;
+  disputeOpenedAt?: IsoDate | null;
+  disputeReason?: string | null;
+}
+
+export interface CabinDeliveryState {
+  id: string;
+  status: OrderStatus;
+  depositStatus: CabinDepositStatus;
+  customerConfirmedAt: IsoDate | null;
+  disputeOpenedAt: IsoDate | null;
+  disputeReason: string | null;
+  walletPaidAmount: number;
+  depositAmount: number;
+  transferDue: number;
+  disputeWindowDays: number;
+  releaseAt: IsoDate | null;
+}
+
+export function cabinDelivery(id: string, signal?: AbortSignal): Promise<CabinDeliveryState> {
+  return http.get(`/cabin/orders/${encodeURIComponent(id)}/delivery`, undefined, { signal });
+}
+
+/** «استلمت الكابينة» (SHIPPED or DELIVERED orders). */
+export function confirmCabinReceived(id: string): Promise<CabinDeliveryState> {
+  return http.post(`/cabin/orders/${encodeURIComponent(id)}/confirm-received`);
+}
+
+/** Report a problem: stops the automatic release; Montra reviews it. */
+export function disputeCabinOrder(id: string, reason: string): Promise<CabinDeliveryState> {
+  return http.post(`/cabin/orders/${encodeURIComponent(id)}/dispute`, { reason });
+}
+
+/** Pay (the rest of) the deposit from the wallet. */
+export function payCabinDepositFromWallet(
+  id: string,
+  amount?: number,
+): Promise<{ orderId: string; walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean }> {
+  return http.post(`/cabin/orders/${encodeURIComponent(id)}/pay-from-wallet`, amount ? { amount } : {});
+}
+
+/** «اطلب عروض من مصانع»: a tender draft (category cabin-manufacturing) from a design. */
+export function requestCabinFactoryOffers(designId: string, input: { countryCode?: string; deadlineDays?: number } = {}): Promise<{ tenderId: string }> {
+  return http.post(`/cabin/designs/${encodeURIComponent(designId)}/factory-offers`, input);
 }
 
 export function cabinDesigns(signal?: AbortSignal): Promise<CabinDesign[]> {

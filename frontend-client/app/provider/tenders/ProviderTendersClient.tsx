@@ -11,6 +11,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import { TenderServiceOptions } from "@/lib/tenders/services";
 import { type BrowseRow, type Eligibility, type ParticipationRow, type TenderTeaser } from "@/lib/tenders/types";
 import { ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { TeaserTrust } from "@/lib/tenders/trust";
 
 /** Companies (and traders, for supply): open tenders as teasers, and the ones I joined. */
 export function ProviderTendersClient() {
@@ -57,6 +58,7 @@ export function ProviderTendersClient() {
             {L(`${t.linesCount} بند · ${t.filesCount} ملف`, `${t.linesCount} lines · ${t.filesCount} files`)} ·{" "}
             {L("رسوم الدخول", "Entry fee")}: {t.entryFee ? money(t.entryFee, t.currency, t.currencyDecimals) : L("مجانًا", "free")}
           </p>
+          <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />
           {extra}
         </Card>
       </Link>

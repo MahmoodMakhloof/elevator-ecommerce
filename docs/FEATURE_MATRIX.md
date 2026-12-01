@@ -17,7 +17,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Part request: photos, voice, details, country/region | C, A | ✓ `request/new` | — | ✓ `/market` | — | ✓ `/part-requests` |
 | Multi-line quote request («بنود أخرى») | C, T, A | ✓ | ✓ view + per-line prices | ✓ | ✓ | ✚ lines table on `/part-requests/[id]`, «البنود (N)» in the list |
 | Request attachments (Excel/PDF/Word/CSV/images, `POST /market/files`, ≤ 5, 10 MB) | C, T, A | ✚ `AttachFiles` (core `pickDocuments` → `marketApi.uploadMarketFile`) | ✓ open | ✓ | ✓ | ✚ open (5-min link) |
-| Offers: several prices (single-line) / per-line prices + total | T, C, A | ✓ compare | ✓ | ✓ | ✓ | ✚ per-line prices, coverage, discount |
+| Offers: per-line prices + total (a single-part request is one line; legacy «options» shown as one price, deprecated) | T, C, A | ✓ compare | ✓ | ✓ | ✓ | ✓ per-line prices, coverage, discount |
 | Offer file (≤ 1) | T, C, A | ✓ open | ✚ `OfferFile` in the offer form | ✓ open | ✓ | ✚ open |
 | Reveal contact / WhatsApp | C | ✓ | — | ✓ | — | ✓ (who was contacted) |
 | Rating after reveal (24 h, integrity rules) | C, A | ✓ | — | ✓ `/market/rate/[offerId]` | — | ✓ market reviews |
@@ -25,6 +25,12 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Edit / extend / repost / close / cancel | C, A | ✓ | — | ✓ | — | ✓ hide, close, re-dispatch, invite |
 | Trader history and stats, decline, withdraw | T, A | — | ✓ | — | ✓ | ✓ `/market-dashboard` |
 | Market settings (categories, export countries) | T, A | — | ✓ `trader/market-settings` | — | ✓ `/dashboard/market/settings` | ✓ trader page |
+| Deal confirmation «هل اشتريت؟ ممّن؟ وبكم؟» (push + card; «صفقة مؤكدة» history/badge; GMV) | C, T, A | ✓ `DealCard` | ✓ inbox «صفقة مؤكدة», stats | ✓ `DealCard` | ✓ inbox, stats | ✓ `/market-deals`, KPIs on `/market-dashboard`, request page, reviews badge |
+| No-response rescue (admin alert → invite; customer alternatives) | C, A | ✓ `Alternatives` | — | ✓ `Alternatives` | — | ✓ alert → `/part-requests/[id]?invite=1` |
+| Store link (request → «متوفرة في المتجر بسعر X»; item → «اطلب عروض أسعار من تجار آخرين») | C | ✓ `Alternatives`, `QuoteFromTradersButton` | — | ✓ `Alternatives`, `AskTradersLink` | — | — |
+| «أقبل قطعًا مستعملة» (used sellers told; matching listings on the request) | C, A | ✓ | — | ✓ | — | ✓ request tag |
+| Trader profit switch `market.phase` (usage meter, upsell, subscription) | T, A | — | ✓ `trader/market-plan`, `UsageMeter` | — | ✓ `/dashboard/market/plan`, `UsageMeter` | ✓ `/market-settings`, trader page plan/exempt |
+| Price intelligence (+ «السعر قريب من متوسط السوق» hint) | C, A | ✓ offer badge | — | ✓ offer badge | — | ✓ `/market-prices` (drill-down, CSV) |
 
 ## Accounts and trust
 
@@ -79,6 +85,8 @@ F cabin factory, P provider (verified technician / company), A admin.
 |---|---|---|---|---|---|---|
 | Free BOM tool → edit → Excel → «حوّلها لمناقصة» | C, A | ✓ Projects tab | — | ✓ `/projects/tool` (✚ header «الخدمات», drawer, footer, home card) | — | ✓ `/bom-patterns` |
 | Used market (browse, post, mine, saved, contacts, seller, «مطلوب») | C, T, F, P, A | ✓ Account «المزيد» | ✓ More (every mode) | ✓ `/used` (✚ header menu / drawer «إعلاناتي»; provider nav ✓) | ✓ sidebar | ✓ `/used-market` |
+| Used deal confirmation «هل اشتريت هذا الإعلان؟» + seller «مباع» (confirmed buyers) | C, T, F, P, A | ✓ contacts / mine | ✓ contacts / mine | ✓ `/used/contacts`, `/used/mine` | ✓ same components | ✓ listing page, `/market-deals` |
+| Used duplicate photos (block own, flag others) and report reason «بِيع بالفعل» | C, T, F, P, A | ✓ error + reason | ✓ | ✓ | ✓ | ✓ «صور مكررة» filter, listing badge |
 
 ## Counts
 

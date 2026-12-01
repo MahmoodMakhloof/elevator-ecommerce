@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Chip, EmptyState, ErrorState, Loading, useI18n, usePagedList, usedApi } from '@montra/core';
+import { Badge, Chip, EmptyState, ErrorState, Loading, useI18n, usePagedList, usedApi } from '@montra/core';
 import { ListingCard, OwnerQuickActions, useSignedInUser } from '../../src/features/used/kit';
 
 const TABS: Array<usedApi.ListingStatus | 'ALL'> = ['ALL', 'ACTIVE', 'PENDING_REVIEW', 'RESERVED', 'SOLD', 'EXPIRED', 'REJECTED'];
@@ -51,6 +51,8 @@ export default function MyUsedListingsScreen() {
         renderItem={({ item }) => (
           <View style={styles.item}>
             <ListingCard item={item} showStatus />
+            {/* «مباع» + the buyers' confirmation (deal confirmation) */}
+            {item.confirmedBuyers ? <Badge label={t('used.deal.confirmedBuyers', { count: item.confirmedBuyers })} tone="success" /> : null}
             <OwnerQuickActions item={item} onChanged={(l) => list.setItems((prev) => prev.map((x) => (x.id === l.id ? l : x)))} />
           </View>
         )}

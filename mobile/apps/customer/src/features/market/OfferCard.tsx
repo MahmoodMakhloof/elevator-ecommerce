@@ -1,5 +1,5 @@
 /**
- * One trader's offer: prices per option, trust signals (verified, rating,
+ * One trader's offer: prices per line (older offers: one price), trust signals (verified, rating,
  * foreign trader), terms (agent, origin, warranty, delivery, validity) and
  * the contact action. The cheapest active offer is highlighted.
  */
@@ -10,7 +10,6 @@ import {
   Badge,
   Button,
   Card,
-  Divider,
   Icon,
   Price,
   formatMoney,
@@ -107,6 +106,15 @@ export function OfferCard({ offer, place, best, onContact, revealing, lines }: P
 
         <CoverageBadge offer={offer} />
 
+        {offer.subscriber || offer.trader.confirmedDeals || offer.marketHints?.length ? (
+          <View style={styles.metaRow}>
+            {offer.subscriber ? <Badge label={t('market.offer.subscriber')} tone="primary" icon="star" /> : null}
+            {offer.trader.confirmedDeals ? <Badge label={t('market.offer.confirmedDeals', { count: offer.trader.confirmedDeals })} tone="success" icon="checkmark-done" /> : null}
+            {/* «السعر قريب من متوسط السوق» (≥ 5 data points in the country). */}
+            {offer.marketHints?.length ? <Text variant="caption" tone="muted">{t('market.offer.nearMarket')}</Text> : null}
+          </View>
+        ) : null}
+
         {offer.priceUpdatedAt ? (
           <View style={styles.metaRow}>
             <Badge label={t('market.offer.priceUpdated')} tone="warning" icon="refresh" />
@@ -121,18 +129,14 @@ export function OfferCard({ offer, place, best, onContact, revealing, lines }: P
         {offer.lineItems && lines?.length ? (
           <OfferLines offer={offer} lines={lines} decimals={decimals} best={best} />
         ) : (
+        // Older offers (legacy per-offer «options») read as one price: the total.
         <View style={[styles.options, { borderColor: c.border, borderRadius: theme.radius.md }]}>
-          {offer.options.map((o, i) => (
-            <View key={`${o.label}-${i}`}>
-              {i > 0 ? <Divider /> : null}
-              <View style={styles.optionRow}>
-                <Text variant="body" style={styles.flex}>
-                  {o.label || t('market.offer.price')}
-                </Text>
-                <Price amount={o.price} currency={offer.currency} decimals={decimals} variant="subheading" tone={best && i === 0 ? 'success' : 'default'} />
-              </View>
-            </View>
-          ))}
+          <View style={styles.optionRow}>
+            <Text variant="body" style={styles.flex}>
+              {t('market.offer.price')}
+            </Text>
+            <Price amount={offer.total ?? Number(offer.minPrice)} currency={offer.currency} decimals={decimals} variant="subheading" tone={best ? 'success' : 'default'} />
+          </View>
         </View>
         )}
 
@@ -166,6 +170,7 @@ export function OfferCard({ offer, place, best, onContact, revealing, lines }: P
           <View style={styles.metaRow}>
             <Text variant="small">{t('market.offer.yourRating')}</Text>
             <Stars rating={offer.myReview.rating} size={14} />
+            {offer.confirmedDeal ? <Badge label={t('market.offer.confirmedDeal')} tone="success" /> : null}
           </View>
         ) : offer.contacted ? (
           <Text variant="small">{t('market.offer.rateHint')}</Text>

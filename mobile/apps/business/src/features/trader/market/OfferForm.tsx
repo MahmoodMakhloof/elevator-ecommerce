@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
-  Button,
   Chip,
   Icon,
   Input,
-  MAX_OFFER_OPTIONS,
   Text,
-  currencyLabel,
   useI18n,
   useTheme,
   type TraderMarketRequest,
@@ -15,10 +12,10 @@ import {
 } from '@montra/core';
 import { Section } from '../shared/Section';
 import { looksLikeContact } from './contactHint';
-import { sanitizeDecimalInput, sanitizeWholeInput } from '../shared/format';
+import { sanitizeWholeInput } from '../shared/format';
 import { LinePricesForm } from './LinePricesForm';
 import { OfferFile } from './OfferFile';
-import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, newRow, type AgentChoice, type OfferErrors, type OfferFormState } from './offerForm';
+import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, type AgentChoice, type OfferErrors, type OfferFormState } from './offerForm';
 
 export interface OfferFormProps {
   request: TraderMarketRequest;
@@ -33,18 +30,14 @@ export interface OfferFormProps {
  * trader cannot enter a value the customer's currency cannot show.
  */
 export function OfferForm({ request, state, onChange, errors }: OfferFormProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const theme = useTheme();
   const [showMore, setShowMore] = useState(!!(state.origin || state.warranty || state.delivery || state.note));
   // Reveal the folded fields when one of them fails validation.
   useEffect(() => {
     if (errors.warranty || errors.delivery) setShowMore(true);
   }, [errors.warranty, errors.delivery]);
-  const currency = request.country.currency;
-  const decimals = request.country.currencyDecimals;
   const set = (patch: Partial<OfferFormState>) => onChange({ ...state, ...patch });
-  const setRow = (key: string, patch: { label?: string; price?: string }) =>
-    set({ rows: state.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) });
 
   const agentChoices: Array<{ key: AgentChoice; label: string }> = [
     { key: 'yes', label: t('trader.offer.agentYes') },
@@ -54,63 +47,8 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
 
   return (
     <Section title={request.myOffer?.status === 'ACTIVE' ? t('trader.offer.editOfferTitle') : t('trader.offer.yourOfferTitle')} icon="pricetag-outline">
-      {state.lineMode ? <LinePricesForm request={request} state={state} onChange={onChange} errors={errors} /> : null}
-
-      {state.lineMode ? null : (
-      <>
-      <View style={{ gap: 4 }}>
-        <Text variant="label">{t('trader.offer.prices')}</Text>
-        <Text variant="caption">{t('trader.offer.pricesHint')}</Text>
-      </View>
-
-      {state.rows.map((row, i) => (
-        <View key={row.key} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm }}>
-          <Input
-            containerStyle={{ flex: 1 }}
-            label={i === 0 ? t('trader.offer.optionLabel') : undefined}
-            placeholder={t('trader.offer.optionLabelPlaceholder')}
-            accessibilityLabel={t('trader.offer.labelA11y', { index: i + 1 })}
-            value={row.label}
-            maxLength={80}
-            onChangeText={(v: string) => setRow(row.key, { label: v })}
-          />
-          <Input
-            containerStyle={{ width: 130 }}
-            label={i === 0 ? t('trader.offer.price', { currency: currencyLabel(currency, locale) }) : undefined}
-            accessibilityLabel={t('trader.offer.priceA11y', { index: i + 1 })}
-            value={row.price}
-            ltr
-            keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
-            inputMode={decimals > 0 ? 'decimal' : 'numeric'}
-            placeholder={decimals > 0 ? `0.${'0'.repeat(decimals)}` : '0'}
-            error={errors.rowErrors?.[row.key]}
-            onChangeText={(v: string) => setRow(row.key, { price: sanitizeDecimalInput(v, decimals) })}
-          />
-          {state.rows.length > 1 ? (
-            <Pressable
-              onPress={() => set({ rows: state.rows.filter((r) => r.key !== row.key) })}
-              accessibilityRole="button"
-              accessibilityLabel={t('trader.offer.removeOption', { index: i + 1 })}
-              hitSlop={6}
-              style={{ width: 44, height: 48, marginTop: i === 0 ? 26 : 0, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Icon name="close-circle-outline" size={24} color={theme.colors.danger} />
-            </Pressable>
-          ) : null}
-        </View>
-      ))}
-      {errors.prices ? (
-        <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
-          {errors.prices}
-        </Text>
-      ) : null}
-      {state.rows.length < MAX_OFFER_OPTIONS ? (
-        <Button label={t('trader.offer.addOption')} icon="add" variant="outline" size="sm" onPress={() => set({ rows: [...state.rows, newRow()] })} style={{ alignSelf: 'flex-start' }} />
-      ) : (
-        <Text variant="caption">{t('trader.offer.maxOptions', { max: MAX_OFFER_OPTIONS })}</Text>
-      )}
-      </>
-      )}
+      {/* Prices per line (a single-part request is one line); the legacy «options» are gone. */}
+      <LinePricesForm request={request} state={state} onChange={onChange} errors={errors} />
 
       <View style={{ gap: 6 }}>
         <Text variant="label">{t('trader.offer.isAgent')}</Text>

@@ -237,6 +237,8 @@ export function RateSheet({ revealId, onClose, onDone }: { revealId: string | nu
 }
 
 const REASONS: usedApi.ReportReason[] = ['MISLEADING', 'FRAUD', 'SPAM', 'NO_RESPONSE', 'ABUSIVE', 'PROHIBITED', 'OTHER'];
+/** «اتباع خلاص» only makes sense for a listing. */
+const LISTING_REASONS: usedApi.ReportReason[] = ['ALREADY_SOLD', ...REASONS];
 
 export type ReportTarget = { targetType: 'LISTING'; listingId: string } | { targetType: 'SELLER'; sellerUserId: string; listingId?: string } | { targetType: 'WANTED'; wantedId: string };
 
@@ -270,13 +272,58 @@ export function ReportSheet({ target, onClose }: { target: ReportTarget | null; 
     >
       <View style={styles.list}>
         <View style={styles.rowWrap}>
-          {REASONS.map((r) => (
+          {(target?.targetType === 'LISTING' ? LISTING_REASONS : REASONS).map((r) => (
             <Chip key={r} label={t(`used.report.reasons.${r}`)} selected={reason === r} onPress={() => setReason(r)} />
           ))}
         </View>
         <Input label={t('used.report.note')} value={note} onChangeText={setNote} multiline maxLength={1000} />
       </View>
     </Modal>
+  );
+}
+
+const DEAL_OUTCOMES: usedApi.UsedDealOutcome[] = ['BOUGHT', 'NOT_YET', 'BOUGHT_ELSEWHERE', 'GAVE_UP'];
+
+/**
+ * «اشتريت الإعلان ده؟» on a contact row (deal confirmation, COMPLETE-MARKET):
+ * BOUGHT / NOT_YET / BOUGHT_ELSEWHERE / GAVE_UP + an optional approximate amount.
+ */
+export function UsedDealCard({ row, onDone }: { row: usedApi.ContactRow; onDone: () => void }) {
+  const { t } = useI18n();
+  const [outcome, setOutcome] = useState<usedApi.UsedDealOutcome | null>(null);
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (row.deal && row.deal.outcome !== 'NOT_YET') {
+    return <Badge label={t('used.deal.answered', { answer: t(`used.deal.${row.deal.outcome}`) })} tone={row.deal.outcome === 'BOUGHT' ? 'success' : 'neutral'} />;
+  }
+  if (!row.dealCard) return null;
+  const send = async () => {
+    if (!outcome) return;
+    const n = Number(amount.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[,\s]/g, ''));
+    setBusy(true);
+    try {
+      await usedApi.answerDeal(row.id, { outcome, amount: outcome !== 'NOT_YET' && outcome !== 'GAVE_UP' && n > 0 ? n : undefined });
+      toast.success(t('used.deal.thanks'));
+      onDone();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('used.listing.failed')));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.list}>
+      <Text variant="label">{t('used.deal.title')}</Text>
+      <View style={styles.rowWrap}>
+        {DEAL_OUTCOMES.map((o) => (
+          <Chip key={o} label={t(`used.deal.${o}`)} selected={outcome === o} onPress={() => setOutcome(o)} />
+        ))}
+      </View>
+      {outcome === 'BOUGHT' || outcome === 'BOUGHT_ELSEWHERE' ? (
+        <Input label={t('used.deal.amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={12} />
+      ) : null}
+      <Button label={t('used.deal.send')} size="sm" disabled={!outcome} loading={busy} onPress={() => void send()} />
+    </View>
   );
 }
 

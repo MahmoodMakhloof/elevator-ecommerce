@@ -78,6 +78,15 @@ export default function TendersAdminPage() {
             value={(k.feesCollected ?? []).map((f: { currency: string; purpose: string; amount: number }) => `${f.purpose === "CREATION" ? "إنشاء" : "دخول"}: ${fmtAmount(f.amount, f.currency)}`).join(" · ") || "—"}
           />
           <StatCard label="مبالغ مستردة (30 يومًا)" value={(k.refunds ?? []).map((r: { currency: string; amount: number }) => fmtAmount(r.amount, r.currency)).join(" · ") || "—"} />
+          {/* Seriousness and after-award KPIs (COMPLETE-SERVICES). */}
+          <StatCard label="مناقصات بحجم مشروع مُعبّأ" value={k.scaleFilledRate == null ? "—" : `${k.scaleFilledRate}%`} hint="نوع المبنى أو الأدوار أو المصاعد أو القيمة" />
+          <StatCard label="متوسط نسبة الترسية للعملاء" value={k.customers?.avgAwardRate == null ? "—" : `${k.customers.avgAwardRate}%`} hint={`عملاء لهم سجل: ${k.customers?.withHistory ?? 0}`} />
+          <StatCard
+            label="«المشروع ماشي؟» (30 يومًا)"
+            value={k.followUp?.asked ?? 0}
+            hint={`العملاء: يسير ${k.followUp?.owner?.ON_TRACK ?? 0} · متأخر ${k.followUp?.owner?.DELAYED ?? 0} · متوقف ${k.followUp?.owner?.STOPPED ?? 0} — الشركات: يسير ${k.followUp?.company?.ON_TRACK ?? 0} · متأخر ${k.followUp?.company?.DELAYED ?? 0} · متوقف ${k.followUp?.company?.STOPPED ?? 0}`}
+          />
+          <StatCard label="تقييم الشركات للعملاء" value={k.customerRatings?.count ?? 0} hint={k.customerRatings?.average ? `المتوسط ${k.customerRatings.average}/5` : undefined} />
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">

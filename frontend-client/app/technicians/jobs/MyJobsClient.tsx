@@ -42,12 +42,17 @@ export function MyJobsClient() {
     <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-6 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{L("طلبات الفنيين", "Technician requests")}</h1>
+        <div className="flex gap-2">
+        <Button asChild variant="outline">
+          <Link href="/technicians/contracts">{L("عقودي", "My contracts")}</Link>
+        </Button>
         <Button asChild variant="electric">
           <Link href="/technicians/request">
             <Plus />
             {L("طلب جديد", "New request")}
           </Link>
         </Button>
+        </div>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}

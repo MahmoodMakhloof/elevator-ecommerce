@@ -26,6 +26,8 @@ export const PROVIDER_SETTING_KEYS = {
   subscriptionPrices: 'providers.subscriptionPrices',
   bookingCommissionPercent: 'providers.bookingCommissionPercent',
   jobTtlDays: 'providers.jobTtlDays',
+  contractBilling: 'providers.contractBilling',
+  contractCommissionPercent: 'providers.contractCommissionPercent',
 } as const;
 
 export interface ProviderSettings {
@@ -36,6 +38,14 @@ export interface ProviderSettings {
   bookingCommissionPercent: number;
   /** Days a job stays open for offers. */
   jobTtlDays: number;
+  /**
+   * Profit switch (default OFF): maintenance contracts billed in-app (Montra
+   * collects the monthly price and keeps `contractCommissionPercent`). OFF =
+   * money stays off-platform; only the agreed price is recorded. The payment
+   * flow is a TODO (docs/SERVICES.md): ON only tags new contracts IN_APP.
+   */
+  contractBilling: boolean;
+  contractCommissionPercent: number;
 }
 
 export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
@@ -44,6 +54,8 @@ export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
   subscriptionPrices: {},
   bookingCommissionPercent: 10,
   jobTtlDays: 7,
+  contractBilling: false,
+  contractCommissionPercent: 5,
 };
 
 function num(v: string | undefined, def: number, min: number, max: number): number {
@@ -70,6 +82,8 @@ export function parseProviderSettings(raw: Record<string, string | undefined>): 
     subscriptionPrices: prices,
     bookingCommissionPercent: num(raw[PROVIDER_SETTING_KEYS.bookingCommissionPercent], DEFAULT_PROVIDER_SETTINGS.bookingCommissionPercent, 0, 100),
     jobTtlDays: Math.floor(num(raw[PROVIDER_SETTING_KEYS.jobTtlDays], DEFAULT_PROVIDER_SETTINGS.jobTtlDays, 1, 60)),
+    contractBilling: ['1', 'true', 'on'].includes(String(raw[PROVIDER_SETTING_KEYS.contractBilling] ?? '').trim().toLowerCase()),
+    contractCommissionPercent: num(raw[PROVIDER_SETTING_KEYS.contractCommissionPercent], DEFAULT_PROVIDER_SETTINGS.contractCommissionPercent, 0, 100),
   };
 }
 

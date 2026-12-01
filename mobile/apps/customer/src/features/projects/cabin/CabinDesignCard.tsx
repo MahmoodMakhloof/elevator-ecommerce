@@ -10,12 +10,15 @@ export function CabinDesignCard({
   onOrder,
   onShare,
   onDelete,
+  onFactoryOffers,
   busy,
 }: {
   design: projectsApi.CabinDesign;
   onOrder: () => void;
   onShare: () => void;
   onDelete: () => void;
+  /** «اطلب عروض من مصانع»: a tender draft from this design. */
+  onFactoryOffers?: () => void;
   busy?: boolean;
 }) {
   const { t, locale } = useI18n();
@@ -40,6 +43,9 @@ export function CabinDesignCard({
           {draft ? <Button label={t('projects.cabin.order')} size="sm" variant="electric" icon="cart-outline" onPress={onOrder} disabled={busy} accessibilityLabel={`${t('projects.cabin.order')} ${name}`} /> : (
             <Text variant="label" tone="success">{t('projects.cabin.ordered')}</Text>
           )}
+          {draft && onFactoryOffers ? (
+            <Button label={t('projects.cabin.factoryOffers')} size="sm" variant="outline" icon="business-outline" onPress={onFactoryOffers} disabled={busy} accessibilityLabel={`${t('projects.cabin.factoryOffers')} ${name}`} />
+          ) : null}
           <Button label={t('common.share')} size="sm" variant="outline" icon="share-outline" onPress={onShare} disabled={busy} accessibilityLabel={`${t('common.share')} ${name}`} />
           {draft ? <Button label={t('common.delete')} size="sm" variant="ghost" icon="trash-outline" onPress={onDelete} disabled={busy} accessibilityLabel={`${t('common.delete')} ${name}`} /> : null}
         </View>

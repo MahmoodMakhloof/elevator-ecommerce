@@ -25,6 +25,7 @@ import {
   useTheme,
 } from '@montra/core';
 import { ModerationBanner, ProviderSetup } from '../../src/features/provider/ProviderGate';
+import { TrustBadges } from '../../src/features/provider/ContractKit';
 
 export default function ProviderProfileTab() {
   const { t, locale } = useI18n();
@@ -55,6 +56,7 @@ export default function ProviderProfileTab() {
     <Screen scroll refreshing={me.refreshing} onRefresh={me.refresh}>
       <View style={styles.gap}>
         <ModerationBanner me={me.data} />
+        <TrustBadges trust={me.data.profile?.trust} full />
         <View style={styles.head}>
           <Avatar name={p.displayName} uri={p.logo} size={64} />
           <View style={styles.flex}>

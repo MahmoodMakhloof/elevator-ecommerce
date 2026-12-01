@@ -19,7 +19,9 @@ export type PriceMode = (typeof PRICE_MODES)[number];
 
 export type ListingStatus = 'PENDING_REVIEW' | 'ACTIVE' | 'RESERVED' | 'SOLD' | 'EXPIRED' | 'REJECTED';
 export type SellerKind = 'TRADER' | 'FACTORY' | 'COMPANY' | 'TECHNICIAN' | 'INDIVIDUAL';
-export type ReportReason = 'SPAM' | 'MISLEADING' | 'ABUSIVE' | 'FRAUD' | 'NO_RESPONSE' | 'PROHIBITED' | 'OTHER';
+/** ALREADY_SOLD = «اتباع خلاص» (listing reports only). */
+export type ReportReason = 'SPAM' | 'MISLEADING' | 'ABUSIVE' | 'FRAUD' | 'NO_RESPONSE' | 'PROHIBITED' | 'OTHER' | 'ALREADY_SOLD';
+export type UsedDealOutcome = 'BOUGHT' | 'NOT_YET' | 'BOUGHT_ELSEWHERE' | 'GAVE_UP';
 
 export const MAX_IMAGES = 10;
 export const MAX_DOCUMENTS = 3;
@@ -93,6 +95,8 @@ export interface Listing {
   hiddenAt?: string | null;
   hiddenReason?: string | null;
   canRenew?: boolean;
+  /** Seller («مباع» + buyer confirmation): buyers who said they bought it. */
+  confirmedBuyers?: number;
 }
 
 export interface Page<T> {
@@ -187,6 +191,9 @@ export interface ContactRow {
   listing: { id: string; reference: string; title: string; images: string[]; status: ListingStatus; price: number | null; priceMode: PriceMode; currency: string; currencyDecimals: number } | null;
   seller: Seller | null;
   review: { rating: number; comment: string | null } | null;
+  /** «اشتريت الإعلان ده؟» (deal confirmation): my answer and whether to show the card. */
+  deal?: { outcome: UsedDealOutcome; amount: number | null; currency: string | null } | null;
+  dealCard?: boolean;
 }
 
 export interface SellerPage {

@@ -193,6 +193,9 @@ export default function OrderDetailsPage() {
       deliveryFee: fromOrder?.deliveryFee ?? subOrder.deliveryFee ?? null,
       shippingClass: fromOrder?.shippingClass ?? subOrder.shippingClass ?? null,
       invoice: (fromOrder?.invoices ?? subOrder.invoices ?? [])[0],
+      // Checkout estimate vs final (docs/STORE.md "Shipping estimate").
+      estimate: fromOrder?.deliveryFeeEstimate ?? subOrder.deliveryFeeEstimate ?? null,
+      variancePct: fromOrder?.deliveryFeeVariancePct ?? subOrder.deliveryFeeVariancePct ?? null,
     };
   };
 
@@ -449,6 +452,12 @@ export default function OrderDetailsPage() {
                 <p className="font-medium text-sm">{orderPaymentLabelAr(order)}</p>
               </div>
             )}
+            {Number((order as any).walletPaidAmount ?? 0) > 0 && (
+              <div>
+                <p className="text-sm text-muted-foreground">مدفوع من المحفظة</p>
+                <p className="font-medium text-sm">{formatEGP(Number((order as any).walletPaidAmount))}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -537,9 +546,13 @@ export default function OrderDetailsPage() {
                     .filter((so: any) => String(so.status || "").toUpperCase() !== "CANCELLED")
                     .map((so: any) => shippingInfo(so).deliveryFee)
                     .filter((f: any) => f != null);
+                  const est = (order as any)?.shippingEstimate;
                   return fees.length > 0
-                    ? formatEGP(fees.reduce((a: number, f: any) => a + Number(f), 0))
-                    : "لم يُحدَّد بعد";
+                    ? formatEGP(fees.reduce((a: number, f: any) => a + Number(f), 0)) +
+                        (est != null ? ` (التقدير ${formatEGP(Number(est))})` : "")
+                    : est != null
+                      ? `لم يُحدَّد بعد — التقدير ${formatEGP(Number(est))}`
+                      : "لم يُحدَّد بعد";
                 })()}
               </span>
             </div>
@@ -706,6 +719,12 @@ export default function OrderDetailsPage() {
                             {ship.deliveryFee != null ? (
                               <>
                                 <span className="font-medium tabular-nums">{formatEGP(Number(ship.deliveryFee))}</span>
+                                {ship.estimate != null && (
+                                  <span className="text-xs text-muted-foreground">
+                                    (التقدير وقت الطلب {formatEGP(Number(ship.estimate))}
+                                    {ship.variancePct != null ? ` · فرق ${Number(ship.variancePct)}%` : ""})
+                                  </span>
+                                )}
                                 {ship.shippingClass && (
                                   <Badge variant="outline">{SHIPPING_CLASS_AR[ship.shippingClass] ?? ship.shippingClass}</Badge>
                                 )}

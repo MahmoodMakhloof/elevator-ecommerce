@@ -29,6 +29,8 @@ describe("PaymentOptionsService", () => {
       depositEnabled: true,
       depositPercent: 0.25,
       bank: { ...bank, isConfigured: true },
+      walletEnabled: true,
+      methods: ["BANK_TRANSFER"],
     });
   });
 

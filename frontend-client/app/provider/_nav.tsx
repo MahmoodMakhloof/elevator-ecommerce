@@ -15,6 +15,7 @@ const LINKS: Array<{ href: string; ar: string; en: string; exact?: boolean }> = 
   { href: "/provider", ar: "الطلبات", en: "Jobs", exact: true },
   { href: "/provider/profile", ar: "ملفي", en: "My profile" },
   { href: "/provider/reviews", ar: "التقييمات", en: "Reviews" },
+  { href: "/provider/contracts", ar: "عقود الصيانة", en: "Contracts" },
   { href: "/provider/subscription", ar: "الاشتراك", en: "Subscription" },
   { href: "/provider/tenders", ar: "المناقصات", en: "Tenders" },
   { href: "/used", ar: "سوق المستعمل", en: "Used market" },

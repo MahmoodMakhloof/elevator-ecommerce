@@ -13,6 +13,7 @@ import { toNumber, useMoney } from '../lib/format';
 import { canSubmitReceipt, depositTone } from '../lib/status';
 import { BankDetailsCard } from './BankDetailsCard';
 import { ReceiptUpload } from './ReceiptUpload';
+import { WalletPayButton } from './WalletPayButton';
 
 function methodLabel(o: storeApi.StoreOrder, t: TFunction): string {
   if (o.paymentMethod !== 'BANK_TRANSFER') return t(`store.paymentMethod.${o.paymentMethod ?? 'MANUAL'}`);
@@ -26,7 +27,10 @@ export function OrderPaymentCard({ order, onChanged }: { order: storeApi.StoreOr
   const { t } = useI18n();
   const money = useMoney();
   const owed = canSubmitReceipt(order);
-  const amount = money(order.depositAmount, order.currency);
+  // The wallet may already have paid part of the hold; the transfer is the rest.
+  const walletPaid = toNumber(order.walletPaidAmount);
+  const due = Math.max(0, toNumber(order.depositAmount) - walletPaid);
+  const amount = money(due, order.currency);
   const percent = toNumber(order.depositPercent);
   const balance = percent > 0 && percent < 1 ? Math.max(0, toNumber(order.total) - toNumber(order.depositAmount)) : 0;
 
@@ -41,6 +45,7 @@ export function OrderPaymentCard({ order, onChanged }: { order: storeApi.StoreOr
           ) : null}
           <Badge label={t(`store.paymentStatus.${order.paymentStatus}`)} tone={order.paymentStatus === 'PAID' ? 'success' : 'neutral'} />
         </View>
+        {walletPaid > 0 ? <Text variant="caption">{t('store.walletPay.paidLine', { amount: money(walletPaid, order.currency) })}</Text> : null}
         {owed ? <Text variant="bodyStrong">{t('store.payment.transferAmount', { amount })}</Text> : null}
         {balance > 0 ? <Text variant="caption">{t('store.payment.balanceOnDelivery', { amount: money(balance, order.currency) })}</Text> : null}
         {order.paymentReceiptRejectedReason && order.depositStatus === 'PENDING' ? (
@@ -51,6 +56,9 @@ export function OrderPaymentCard({ order, onChanged }: { order: storeApi.StoreOr
         {order.depositStatus === 'RECEIPT_SUBMITTED' ? <Text variant="caption">{t('store.payment.underReview')}</Text> : null}
       </Card>
 
+      {owed ? (
+        <WalletPayButton due={due} currency={order.currency} pay={() => storeApi.payOrderFromWallet(order.id)} onPaid={onChanged} />
+      ) : null}
       {owed && order.companyAccount ? (
         <BankDetailsCard account={order.companyAccount} amountLabel={amount} reference={order.orderNumber} />
       ) : null}

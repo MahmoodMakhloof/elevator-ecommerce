@@ -46,7 +46,35 @@ export interface TenderItemInput {
   unit?: string;
 }
 
+/** Owner-provided scale (optional), shown in the teaser before companies pay (COMPLETE-SERVICES). */
+export type TenderBuildingType = 'RESIDENTIAL' | 'COMMERCIAL' | 'ADMINISTRATIVE' | 'HOSPITAL' | 'HOTEL' | 'MALL' | 'INDUSTRIAL' | 'GOVERNMENT' | 'OTHER';
+export const TENDER_BUILDING_TYPES: TenderBuildingType[] = ['RESIDENTIAL', 'COMMERCIAL', 'ADMINISTRATIVE', 'HOSPITAL', 'HOTEL', 'MALL', 'INDUSTRIAL', 'GOVERNMENT', 'OTHER'];
+export type TenderValueBand = 'UNDER_100K' | '100K_500K' | '500K_2M' | '2M_10M' | 'OVER_10M';
+export const TENDER_VALUE_BANDS: TenderValueBand[] = ['UNDER_100K', '100K_500K', '500K_2M', '2M_10M', 'OVER_10M'];
+export interface TenderScale {
+  buildingType: TenderBuildingType | null;
+  floors: number | null;
+  elevatorsCount: number | null;
+  valueBand: TenderValueBand | null;
+}
+/** The customer's seriousness as companies see it: history, award rate «نسبة الترسية», reliability. */
+export interface TenderCustomerRecord {
+  published: number;
+  awarded: number;
+  cancelled: number;
+  notAwarded: number;
+  awardRate: number | null;
+  reliability: { count: number; average: number | null };
+  memberSince: IsoDate | null;
+}
+export type TenderProgress = 'ON_TRACK' | 'DELAYED' | 'STOPPED';
+export const TENDER_PROGRESS: TenderProgress[] = ['ON_TRACK', 'DELAYED', 'STOPPED'];
+
 export interface CreateTenderInput {
+  buildingType?: TenderBuildingType | null;
+  floors?: number | null;
+  elevatorsCount?: number | null;
+  valueBand?: TenderValueBand | null;
   title: string;
   description?: string;
   services: TenderService[];
@@ -105,6 +133,10 @@ export interface TenderTeaser {
   entryFee: number;
   currency: string;
   currencyDecimals: number;
+  scale?: TenderScale;
+  /** Bidder views only. */
+  companiesJoined?: number;
+  customer?: TenderCustomerRecord | null;
 }
 
 export interface MyTenderRow extends TenderTeaser {
@@ -197,6 +229,9 @@ export interface OwnerTender {
   canAward: boolean;
   canRate: boolean;
   rateableAt: IsoDate | null;
+  scale?: TenderScale;
+  followUp?: { askedAt: IsoDate | null; mine: TenderProgress | null; mineAt: IsoDate | null; company: TenderProgress | null; companyAt: IsoDate | null } | null;
+  companyReview?: { rating: number; comment: string | null; createdAt: IsoDate } | null;
   cancelPolicy: { refundCreation: boolean; refundEntries: 'ALL' | 'NONE' | 'WITHOUT_BID' } | null;
 }
 
@@ -237,6 +272,9 @@ export type BidderTender =
       canBid: boolean;
       outcome: 'WON' | 'LOST' | 'CANCELLED' | 'EXPIRED' | null;
       customerContact: TenderContact | null;
+      followUp?: { askedAt: IsoDate | null; mine: TenderProgress | null; mineAt: IsoDate | null; customer: TenderProgress | null; customerAt: IsoDate | null } | null;
+      myCustomerReview?: { rating: number; comment: string | null; createdAt: IsoDate } | null;
+      canRateCustomer?: boolean;
     };
 
 export interface BidInput {
@@ -312,6 +350,10 @@ export const bidderGet = (id: string) => http.get<BidderTender>(`/bidder/tenders
 export const join = (id: string, method: TenderPayMethod) => http.post<TenderPayResult & { detail: BidderTender }>(`/bidder/tenders/${enc(id)}/join`, { method });
 export const bid = (id: string, input: BidInput) => http.put<BidderTender>(`/bidder/tenders/${enc(id)}/bid`, { ...input, ...(input.attachments ? { attachments: input.attachments.map(fileBody) } : {}) });
 export const withdraw = (id: string) => http.post<BidderTender>(`/bidder/tenders/${enc(id)}/bid/withdraw`);
+/** «المشروع ماشي؟» after the award: owner / winner; the winner rates the customer (reliability). */
+export const progress = (id: string, status: TenderProgress) => http.post<OwnerTender>(`/tenders/${enc(id)}/progress`, { status });
+export const bidderProgress = (id: string, status: TenderProgress) => http.post<BidderTender>(`/bidder/tenders/${enc(id)}/progress`, { status });
+export const rateCustomer = (id: string, rating: number, comment?: string) => http.post<BidderTender>(`/bidder/tenders/${enc(id)}/rate-customer`, { rating, comment });
 
 // files
 /** Uploads a picked document (any supported format, 15 MB) as a tender/bid file. */

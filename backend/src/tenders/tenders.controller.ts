@@ -45,6 +45,7 @@ import {
   ReasonDto,
   ReceiptDto,
   RequiredReasonDto,
+  ProgressDto,
   ReviewDto,
   SubmitBidDto,
   UpdateTenderDto,
@@ -150,6 +151,14 @@ export class TendersCustomerController {
   review(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReviewDto) {
     return this.tenders.review(userId, id, dto.rating, dto.comment);
   }
+
+  @Post(':id/progress')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: '«المشروع ماشي؟» after the award: ON_TRACK | DELAYED | STOPPED' })
+  progress(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ProgressDto) {
+    return this.tenders.ownerProgress(userId, id, dto.status);
+  }
 }
 
 /** Companies (and traders for SUPPLY): browse teasers, join (entry fee), bid. */
@@ -204,6 +213,22 @@ export class TendersBidderController {
   @UserThrottle(WRITE)
   withdraw(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.tenders.withdrawBid(userId, id);
+  }
+
+  @Post(':id/progress')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Winner: «المشروع ماشي؟» ON_TRACK | DELAYED | STOPPED' })
+  progress(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ProgressDto) {
+    return this.tenders.bidderProgress(userId, id, dto.status);
+  }
+
+  @Post(':id/rate-customer')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Winner rates the customer (24 h after the award, once): shown to companies as customer reliability' })
+  rateCustomer(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReviewDto) {
+    return this.tenders.rateCustomer(userId, id, dto.rating, dto.comment);
   }
 }
 

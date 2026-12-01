@@ -56,6 +56,7 @@ export const REPORT_REASON: Record<string, string> = {
   NO_RESPONSE: "لا يرد أو لم يلتزم",
   PROHIBITED: "محتوى ممنوع",
   OTHER: "سبب آخر",
+  ALREADY_SOLD: "بِيع بالفعل",
 };
 
 export const REPORT_TARGET: Record<string, string> = {

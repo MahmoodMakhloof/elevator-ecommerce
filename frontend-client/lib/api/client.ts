@@ -23,7 +23,7 @@ import type {
   SharedCabinDesign,
 } from "@/lib/cabin/types";
 import type { EstimateResponse } from "@/lib/calculator/types";
-import type { BomPreviewLine, GuestBomLine, TenderPrefill } from "@/lib/projects/bom-tool";
+import type { BomEstimate, BomPreviewLine, GuestBomLine, TenderPrefill } from "@/lib/projects/bom-tool";
 import type { ChatTurn, ChatResponse, RecentProduct } from "@/lib/chat/types";
 import type { MaintenanceSubscription } from "@/lib/maintenance/types";
 import type {
@@ -37,8 +37,6 @@ import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/jo
 import type {
   MyQuoteRequest,
   QuoteAccess,
-  QuoteRequestCreated,
-  QuoteRequestInput,
   QuoteView,
 } from "@/lib/quotes/quote-request";
 import type {
@@ -339,6 +337,8 @@ class ApiClient {
     bankTransferAmount: "FULL" | "DEPOSIT";
     /** Same value on every retry of one checkout attempt (see lib/checkout/checkout-key). */
     idempotencyKey?: string;
+    /** Pay the hold from the wallet first; the rest is the transfer (docs/STORE.md). */
+    useWallet?: boolean;
   }) {
     const response = await this.client.post("/orders", data);
     return response.data;
@@ -348,6 +348,21 @@ class ApiClient {
   async getPaymentOptions(): Promise<PaymentOptions> {
     const response = await this.client.get("/public/payment-options");
     return response.data;
+  }
+
+  /** Estimated delivery fee per supplier shipment — an estimate («تقديري، يتأكد بعد الشحن»). Anonymous. */
+  async getShippingEstimate(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string): Promise<ShippingEstimate> {
+    return (await this.client.post("/shipping/estimate", { items, destinationSectionId })).data;
+  }
+
+  /** Pay (the rest of) a held order from the wallet balance. */
+  async payOrderFromWallet(orderId: string, amount?: number): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; paidInFull: boolean }> {
+    return (await this.client.post(`/orders/${orderId}/pay-from-wallet`, amount ? { amount } : {})).data;
+  }
+
+  /** Unpriced cart items → one open-market multi-line request (sign-in required). */
+  async cartToMarket(input: { items: Array<{ itemId: string; quantity: number }>; countryCode: string; notes?: string; source?: "WEB" }): Promise<{ requestId: string | null; reference: string | null; lines: number }> {
+    return (await this.client.post("/quote-requests/to-market", input)).data;
   }
 
   async getOrders() {
@@ -464,6 +479,18 @@ class ApiClient {
   async exportGuestBom(body: { name?: string; lang?: string; lines: GuestBomLine[] }): Promise<Blob> {
     const response = await this.client.post("/projects/bom/export-excel", body, { responseType: "blob" });
     return response.data as Blob;
+  }
+
+  /** «تقديري» cost of guest BOM lines (public catalog prices). */
+  async estimateGuestBom(lines: Array<{ key: string; itemId?: string | null; quantity: number }>): Promise<BomEstimate> {
+    const response = await this.client.post("/projects/bom/estimate", { lines });
+    return response.data;
+  }
+
+  /** «تقديري» cost of my saved project's BOM (lines keyed by bom item id, raw catalog ids). */
+  async getProjectBomEstimate(projectId: string): Promise<BomEstimate> {
+    const response = await this.client.get(`/projects/${projectId}/bom-estimate`);
+    return response.data;
   }
 
   /** My saved project's BOM → .xlsx. */
@@ -917,6 +944,29 @@ class ApiClient {
     return res.data;
   }
 
+  /** Pay (the rest of) the cabin deposit from the wallet. */
+  async payCabinDepositFromWallet(orderId: string): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean }> {
+    return (await this.client.post(`/cabin/orders/${orderId}/pay-from-wallet`, {})).data;
+  }
+
+  async getCabinDelivery(orderId: string): Promise<CabinDeliveryState> {
+    return (await this.client.get(`/cabin/orders/${orderId}/delivery`)).data;
+  }
+
+  /** «استلمت الكابينة». */
+  async confirmCabinReceived(orderId: string): Promise<CabinDeliveryState> {
+    return (await this.client.post(`/cabin/orders/${orderId}/confirm-received`)).data;
+  }
+
+  async disputeCabinOrder(orderId: string, reason: string): Promise<CabinDeliveryState> {
+    return (await this.client.post(`/cabin/orders/${orderId}/dispute`, { reason })).data;
+  }
+
+  /** «اطلب عروض من مصانع»: tender draft (category cabin-manufacturing) from a design. */
+  async requestCabinFactoryOffers(designId: string): Promise<{ tenderId: string }> {
+    return (await this.client.post(`/cabin/designs/${designId}/factory-offers`, {})).data;
+  }
+
   // Wallet methods
   async getWallet() {
     return (await this.client.get("/wallet")).data;
@@ -972,11 +1022,8 @@ class ApiClient {
     return response.data;
   }
 
-  // Quote requests: a cart with unpriced items goes to the Montra team — public, guests welcome.
-  /** 201 { reference, token }. 400 when an item is gone; 429 when rate-limited. */
-  async submitQuoteRequest(input: QuoteRequestInput): Promise<QuoteRequestCreated> {
-    return (await this.client.post("/quote-requests", input)).data;
-  }
+  // Quote requests (history only): POST /quote-requests is retired (410
+  // QUOTE_REQUESTS_RETIRED); unpriced cart items go through cartToMarket.
 
   /** 404 for any wrong token / reference + mobile / id. */
   async getQuoteRequest(access: QuoteAccess): Promise<QuoteView> {
@@ -1109,6 +1156,16 @@ class ApiClient {
     return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/${how}`)).data;
   }
 
+  /** «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» (deal confirmation, COMPLETE-MARKET). */
+  async answerMarketDeal(requestId: string, input: { outcome: string; traderId?: string; amount?: number }) {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(requestId)}/deal`, input)).data;
+  }
+
+  /** Store items and used listings matching my request (store link, no-response rescue). */
+  async getRequestAlternatives(requestId: string): Promise<import("@/lib/market/types").RequestAlternatives> {
+    return (await this.client.get(`/market/requests/${encodeURIComponent(requestId)}/alternatives`)).data;
+  }
+
   async revealOfferContact(offerId: string): Promise<TraderContact> {
     return (await this.client.post(`/market/offers/${encodeURIComponent(offerId)}/contact`)).data;
   }
@@ -1176,4 +1233,28 @@ export interface MarketReportInput {
   offerId?: string;
   requestId?: string;
   traderId?: string;
+}
+
+
+/** POST /shipping/estimate — an estimate only; the real fee is set per shipment after shipping. */
+export interface ShippingEstimate {
+  shipments: Array<{ index: number; itemIds: string[]; shippingClass: string | null; estimate: number; minCost: number | null; maxCost: number | null }>;
+  total: number;
+  currency: "EGP";
+  isEstimate: true;
+  label: { ar: string; en: string };
+}
+
+export interface CabinDeliveryState {
+  id: string;
+  status: string;
+  depositStatus: string;
+  customerConfirmedAt: string | null;
+  disputeOpenedAt: string | null;
+  disputeReason: string | null;
+  walletPaidAmount: number;
+  depositAmount: number;
+  transferDue: number;
+  disputeWindowDays: number;
+  releaseAt: string | null;
 }

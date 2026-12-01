@@ -230,6 +230,10 @@ export interface PaymentOptions {
   /** Fraction, e.g. 0.25; 0 when deposits are off. */
   depositPercent: number;
   bank: CompanyAccount | null;
+  /** Holds can be paid (fully or partly) from the wallet (admin switch). */
+  walletEnabled?: boolean;
+  /** Methods checkout accepts; BANK_TRANSFER only today. */
+  methods?: string[];
 }
 
 export function paymentOptions(signal?: AbortSignal): Promise<PaymentOptions> {
@@ -313,14 +317,51 @@ export interface CreateOrderInput {
   notes?: string;
   /** Same value on every retry of one checkout attempt (16–100 url-safe chars). */
   idempotencyKey?: string;
+  /** Pay the hold from the wallet first; the rest is the transfer (docs/STORE.md). */
+  useWallet?: boolean;
+  walletAmount?: number;
 }
 
 export interface CreateOrderResult {
   order: StoreOrder;
   paymentMethod: PaymentMethod;
   depositRequired: boolean;
-  deposit: { percent: number; amount: number; balance: number; message: string } | null;
+  deposit: { percent: number; amount: number; balance: number; message: string; walletPaid?: number; transferDue?: number } | null;
   companyAccount: CompanyAccount | null;
+  /** Paid from the wallet at checkout, and the transfer still due. */
+  walletPaid?: number;
+  transferDue?: number;
+  shippingEstimate?: number | null;
+}
+
+/** Estimated delivery fees per supplier shipment — an ESTIMATE, confirmed after shipping. */
+export interface ShippingEstimate {
+  shipments: Array<{ index: number; itemIds: string[]; shippingClass: string | null; estimate: number; minCost: number | null; maxCost: number | null }>;
+  total: number;
+  currency: 'EGP';
+  isEstimate: true;
+  label: { ar: string; en: string };
+}
+
+export function shippingEstimate(
+  items: Array<{ itemId: string; quantity: number }>,
+  destinationSectionId: string,
+  signal?: AbortSignal,
+): Promise<ShippingEstimate> {
+  return http.post('/shipping/estimate', { items, destinationSectionId }, { signal, auth: false });
+}
+
+export interface WalletPayResult {
+  orderId: string;
+  walletDebited: number;
+  walletPaid: number;
+  transferDue: number;
+  paidInFull: boolean;
+}
+
+/** Pay (the rest of) a held order from the wallet balance. */
+export function payOrderFromWallet(orderId: string, amount?: number): Promise<WalletPayResult> {
+  return http.post(`/orders/${encodeURIComponent(orderId)}/pay-from-wallet`, amount ? { amount } : {});
 }
 
 /**
@@ -402,6 +443,8 @@ export interface StoreSubOrder {
   total?: Money;
   /** Set later by Montra, paid to the courier on delivery. Null until priced. */
   deliveryFee?: Money | null;
+  /** Checkout estimate for this shipment (shown until the real fee is set). */
+  deliveryFeeEstimate?: Money | null;
   invoices?: Array<{ id: string; invoiceNumber: string; status: string; total: Money; paidAt: IsoDate | null }>;
   assignedAt?: IsoDate | null;
   shippedAt?: IsoDate | null;
@@ -437,6 +480,10 @@ export interface StoreOrder {
   subOrders?: StoreSubOrder[];
   /** Only on GET /orders/:id while money is still owed. */
   companyAccount?: CompanyAccount | null;
+  /** Part of the hold paid from the wallet; the rest is the transfer. */
+  walletPaidAmount?: Money;
+  /** Delivery fee estimate at checkout (all shipments). */
+  shippingEstimate?: Money | null;
 }
 
 /** All my orders, newest first (the API does not paginate this list). */
@@ -663,8 +710,17 @@ export interface CartQuoteInput {
   paymentPreference: QuotePaymentPreference;
 }
 
-export function submitCartQuote(input: CartQuoteInput): Promise<{ reference: string; token: string }> {
-  return http.post('/quote-requests', input);
+
+/** Unpriced cart lines → one open-market multi-line request (sign-in required). */
+export function cartToMarket(input: {
+  items: Array<{ itemId: string; quantity: number }>;
+  countryCode: string;
+  regionId?: string;
+  city?: string;
+  notes?: string;
+  source?: 'APP' | 'WEB';
+}): Promise<{ requestId: string | null; reference: string | null; lines: number; skippedItemIds: string[] }> {
+  return http.post('/quote-requests/to-market', input);
 }
 
 // ─────────────────────────────────────────────────────────── store countries

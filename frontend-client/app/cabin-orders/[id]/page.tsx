@@ -18,6 +18,8 @@ import {
   type CabinSummaryRow,
 } from "@/components/cabin/CabinDesignSummary";
 import { CabinDepositCard } from "@/components/cabin/CabinDepositCard";
+import { CabinDeliveryCard } from "@/components/cabin/CabinDeliveryCard";
+import { WalletPayCard } from "@/components/orders/WalletPayCard";
 import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
@@ -108,7 +110,16 @@ export default function CabinOrderPage() {
             </CardContent>
           </Card>
 
+          {order.status !== "CANCELLED" && (order.depositStatus === "PENDING" || order.depositStatus === "RECEIPT_SUBMITTED") && (
+            <WalletPayCard
+              due={Math.max(0, Number(order.depositAmount) - Number(order.walletPaidAmount ?? 0))}
+              walletPaid={Number(order.walletPaidAmount ?? 0)}
+              pay={() => apiClient.payCabinDepositFromWallet(order.id)}
+              onDone={loadOrder}
+            />
+          )}
           <CabinDepositCard order={order} onUpdated={setOrder} />
+          <CabinDeliveryCard orderId={order.id} status={order.status} onChanged={loadOrder} />
 
           <Card>
             <CardContent className="p-5">

@@ -7,6 +7,7 @@
  */
 
 import axios from "axios";
+import type { DealView, TrustView } from "./contracts";
 
 const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
@@ -73,6 +74,8 @@ export interface ProviderCard {
   regions: Named[];
   brands: string[];
   featured: boolean;
+  /** Trust badges (COMPLETE-SERVICES): confirmed deals, member since, response time, «صفقة مؤكدة» share, contracts. */
+  trust?: TrustView;
 }
 export interface Review {
   id: string;
@@ -81,6 +84,8 @@ export interface Review {
   createdAt: string;
   authorName?: string | null;
   isPublic?: boolean;
+  /** «صفقة مؤكدة»: the customer confirmed hiring this provider. */
+  confirmedDeal?: boolean;
 }
 export interface MyReview {
   rating: number;
@@ -89,7 +94,7 @@ export interface MyReview {
 }
 export interface ProviderProfile extends ProviderCard {
   reviews: Paged<Review>;
-  me: { isOwner: boolean; contactedAt: string | null; revealId: string | null; rateableAt: string | null; myReview: MyReview | null } | null;
+  me: { isOwner: boolean; contactedAt: string | null; revealId: string | null; rateableAt: string | null; myReview: MyReview | null; deal?: DealView | null } | null;
 }
 export interface Contact {
   provider: { id: string; displayName: string; logo: string | null };
@@ -149,6 +154,8 @@ export interface JobDetail extends Place {
   canClose: boolean;
   phase: Phase;
   offers: JobOffer[];
+  /** «اتفقت مع مين؟ بكام؟» (null until I contacted a provider). */
+  deal?: DealView | null;
 }
 export interface CreateJobInput {
   categoryId: string;

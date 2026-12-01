@@ -44,6 +44,7 @@ export class UsedAdminService {
       ...(q.countryCode ? { countryCode: q.countryCode } : {}),
       ...(q.sellerId ? { sellerUserId: q.sellerId } : {}),
       ...(truthy(q.safety) ? { OR: [{ safetyCritical: true }, { safetyFlag: true }] } : {}),
+      ...(truthy(q.duplicates) ? { duplicateFlag: true } : {}),
     };
     if (q.q) where.AND = [{ OR: [{ title: { contains: q.q } }, { reference: { contains: q.q } }, { brand: { contains: q.q } }] }];
     if (q.status === 'HIDDEN') where.hiddenAt = { not: null };
@@ -77,6 +78,12 @@ export class UsedAdminService {
       sellerMute: mute ? { mutedAt: mute.mutedAt, mutedUntil: mute.mutedUntil, muteReason: mute.muteReason, mutedNow: sellerMuted(mute) } : null,
       reports,
       reveals,
+      // Duplicate photos (exact content hash): the other listing, if any.
+      duplicateFlag: l.duplicateFlag,
+      duplicateOf: l.duplicateOfId
+        ? await this.prisma.usedListing.findUnique({ where: { id: l.duplicateOfId }, select: { id: true, reference: true, title: true, sellerUserId: true, status: true } })
+        : null,
+      deals: await this.prisma.marketDeal.findMany({ where: { listingId: id }, select: { outcome: true, amount: true, currency: true, answeredAt: true } }),
     };
   }
 

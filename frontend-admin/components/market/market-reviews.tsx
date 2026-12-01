@@ -22,6 +22,8 @@ interface MarketReview {
   user: { id: string; name: string; loginPhone: string | null } | null;
   trader: { id: string; companyName: string; rating: number; countryCode: string } | null;
   partOffer: { id: string; request: { id: string; reference: string; title: string; countryCode: string } } | null;
+  /** The customer confirmed buying from this trader («صفقة مؤكدة»). */
+  confirmedDeal?: boolean;
 }
 
 type Filter = "ALL" | "VISIBLE" | "HIDDEN";
@@ -93,6 +95,7 @@ export function MarketReviewsPanel() {
                   <p>
                     <span className="font-semibold text-warning">{"★".repeat(r.rating)}</span>
                     <span className="text-muted-foreground">{"★".repeat(5 - r.rating)}</span>
+                    {r.confirmedDeal && <span className="ms-2 rounded bg-emerald-100 px-1.5 text-xs font-semibold text-emerald-800">صفقة مؤكدة</span>}
                     {!r.isPublic && <span className="ms-2 text-xs font-semibold text-destructive">مخفي</span>}
                   </p>
                   {r.comment && <p className="whitespace-pre-line">{r.comment}</p>}

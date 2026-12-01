@@ -28,6 +28,8 @@ export default function ProviderMoreScreen() {
           chevron
           onPress={() => router.push('/account/notifications')}
         />
+        {/* COMPLETE-SERVICES: maintenance contracts */}
+        <ListItem leading="document-text-outline" title={t('contracts.screens.provider')} chevron onPress={() => router.push('/provider/contracts')} />
         {/* TENDERS: verified companies bid on customers' tenders */}
         <ListItem leading="hammer-outline" title={t('tenders.entry.title')} subtitle={t('tenders.entry.hint')} chevron onPress={() => router.push('/tenders')} />
         {/* USED-MARKET: سوق المستعمل */}

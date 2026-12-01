@@ -9,6 +9,7 @@ import {
   toTenderItems,
 } from "./bom-lines";
 import { BomToolService, XLSX_MIME, normalizeLang } from "./bom-tool.service";
+import { estimateBom, estimateRange, itemIdsToPrice, normalizeEstimateLines } from "./bom-estimate";
 
 const rows = [
   {
@@ -166,11 +167,91 @@ describe("BomToolService", () => {
     expect(prefill.bomExcel.name).toBe("montra-bom-prj-1a2b3c4d.xlsx");
   });
 
-  it("guest export validates lines (400) and returns a workbook", () => {
-    expect(() => service.exportGuest({ lines: [] })).toThrow("empty");
-    const file = service.exportGuest({ name: "My building", lines: [{ name: "Door", quantity: 2, unit: "SET" }], lang: "en" });
+  it("guest export validates lines (400) and returns a workbook", async () => {
+    await expect(service.exportGuest({ lines: [] })).rejects.toThrow("empty");
+    const file = await service.exportGuest({ name: "My building", lines: [{ name: "Door", quantity: 2, unit: "SET" }], lang: "en" });
     expect(readSheet(file.buffer)[1].slice(0, 6)).toEqual([1, "Door", "", "", 2, "set"]);
     expect(normalizeLang("en-US")).toBe("en");
     expect(normalizeLang(undefined)).toBe("ar");
+  });
+});
+
+describe("BOM estimate («تقديري»)", () => {
+  const prices = new Map([
+    ["a", { unitPrice: 1000, stock: 10 }],
+    ["b", { unitPrice: 250.555, stock: 1 }],
+    ["c", { unitPrice: null, stock: 0 }],
+  ]);
+
+  it("prices catalog lines, leaves the rest «غير متاح», and gives a ± range", () => {
+    const est = estimateBom(
+      [
+        { key: "l1", itemId: "a", quantity: 2 },
+        { key: "l2", itemId: "b", quantity: 4 },
+        { key: "l3", itemId: "c", quantity: 1 },
+        { key: "l4", itemId: null, quantity: 3 },
+      ],
+      prices,
+    );
+    expect(est.lines[0]).toEqual({ key: "l1", itemId: "a", source: "CATALOG", unitPrice: 1000, total: 2000, inStock: true });
+    expect(est.lines[1]).toMatchObject({ source: "CATALOG", unitPrice: 250.56, total: 1002.24, inStock: false });
+    expect(est.lines[2]).toMatchObject({ source: "NONE", unitPrice: null, total: null });
+    expect(est.lines[3]).toMatchObject({ source: "NONE", itemId: null });
+    expect(est.summary).toMatchObject({ currency: "EGP", subtotal: 3002.24, pricedLines: 2, unpricedLines: 2, totalLines: 4, marketHistory: "UNAVAILABLE" });
+    expect(est.summary.low).toBe(Math.floor(3002.24 * 0.9));
+    expect(est.summary.high).toBe(Math.ceil(3002.24 * 1.1));
+  });
+
+  it("range is clamped and safe on bad input", () => {
+    expect(estimateRange(0)).toEqual({ low: 0, high: 0 });
+    expect(estimateRange(NaN)).toEqual({ low: 0, high: 0 });
+    expect(estimateRange(100, 0)).toEqual({ low: 100, high: 100 });
+    expect(estimateRange(100, 5)).toEqual({ low: 10, high: 190 });
+  });
+
+  it("only prices distinct ids of lines with a quantity", () => {
+    expect(itemIdsToPrice([{ key: "1", itemId: "a", quantity: 1 }, { key: "2", itemId: "a", quantity: 2 }, { key: "3", itemId: "b", quantity: 0 }, { key: "4", quantity: 1 }])).toEqual(["a"]);
+  });
+
+  it("validates the estimate body", () => {
+    expect(() => normalizeEstimateLines("x")).toThrow("array");
+    expect(() => normalizeEstimateLines([{ quantity: 1 }, { quantity: 1 }], 1)).toThrow("at most 1");
+    expect(() => normalizeEstimateLines([{ quantity: -2 }])).toThrow("quantity");
+    expect(normalizeEstimateLines([{ itemId: "x' OR 1", quantity: 2 }, { key: " k ", itemId: "id-1", quantity: "3" }])).toEqual([
+      { key: "l1", itemId: null, quantity: 2 },
+      { key: "k", itemId: "id-1", quantity: 3 },
+    ]);
+  });
+
+  it("service: regular public price via the pricing engine, failures → «غير متاح», estimate columns in the export only", async () => {
+    const engine = {
+      getItemPrice: jest.fn(async (id: string, clientId?: string) => {
+        expect(clientId).toBeUndefined();
+        if (id === "item-1") return { finalPrice: 500, stockAvailability: { totalStock: 100, lowestLeadTime: 1 } };
+        throw new Error("No active supplier listings found for this item");
+      }),
+    };
+    const prisma = { project: { findFirst: jest.fn() } };
+    const tenderFiles = { storeBuffer: jest.fn(async (_u: string, buf: Buffer, name: string) => ({ id: "t", url: "/x", name, size: buf.length, mime: XLSX_MIME })) };
+    const svc = new BomToolService(prisma as any, tenderFiles as any, engine as any);
+    const est = await svc.estimateGuest({ lines: [{ key: "a", itemId: "item-1", quantity: 6 }, { key: "b", itemId: "gone", quantity: 1 }] });
+    expect(est.lines.map((l) => l.total)).toEqual([3000, null]);
+    expect(est.summary).toMatchObject({ subtotal: 3000, low: 2700, high: 3300 });
+    await expect(svc.estimateGuest({ lines: "nope" })).rejects.toThrow("array");
+
+    const project = { id: "p1", installerId: "u1", name: "P", description: null, specifications: [], bomItems: rows.map((r, i) => ({ ...r, id: `bi${i}` })) };
+    prisma.project.findFirst.mockResolvedValue(project);
+    const own = await svc.estimateProject("p1", "u1");
+    expect(own.lines.map((l) => [l.key, l.itemId, l.total])).toEqual([["bi0", "item-1", 3000], ["bi1", null, null]]);
+
+    const sheet = readSheet((await svc.exportProject("p1", "u1", "ar")).buffer);
+    expect(sheet[0].slice(10)).toEqual(["سعر الوحدة (تقديري)", "الإجمالي (تقديري)"]);
+    expect(sheet[1].slice(10)).toEqual([500, 3000]);
+    expect(sheet[2].slice(10)).toEqual(["غير متاح", "غير متاح"]);
+    expect(readSheet((await svc.exportProject("p1", "u1", "ar")).buffer, 1).some((r) => r[0] === "التكلفة التقديرية")).toBe(true);
+
+    await svc.tenderPrefill("p1", "u1", { lang: "ar" });
+    const attached = readSheet(tenderFiles.storeBuffer.mock.calls[0][1]);
+    expect(attached[0]).toHaveLength(10); // bidders price from scratch: no estimate in the tender sheet
   });
 });

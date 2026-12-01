@@ -25,6 +25,8 @@ import { CabinManufacturersAdminService } from './cabin-manufacturers-admin.serv
 import { UpdateCabinManufacturerDto } from './dto/admin-cabin-manufacturer.dto';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
+import { CabinCommerceService } from './cabin-commerce.service';
+import { ResolveCabinDisputeDto } from './dto/cabin-commerce.dto';
 import {
   CreateCabinOptionGroupDto,
   UpdateCabinOptionGroupDto,
@@ -51,6 +53,7 @@ export class CabinAdminController {
     private readonly manufacturersService: CabinManufacturersAdminService,
     private readonly standardCatalog: CabinStandardCatalogService,
     private readonly assignment: CabinAssignmentService,
+    private readonly commerce: CabinCommerceService,
   ) {}
 
   // ── Standard catalog: option groups ──
@@ -165,11 +168,15 @@ export class CabinAdminController {
       'customer, or FORFEIT the deposit to the factory when the customer is at fault. ' +
       'The transfer itself is then recorded via refund-deposit / forfeit-deposit.',
   })
-  cancelOrder(
+  async cancelOrder(
+    @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelCabinOrderDto,
   ) {
-    return this.assignment.adminCancel(id, dto.reason, dto.outcome);
+    const result = await this.assignment.adminCancel(id, dto.reason, dto.outcome);
+    // An unconfirmed deposit's wallet part goes straight back to the wallet.
+    await this.commerce.refundWalletPart(id, user?.id ?? 'ADMIN');
+    return result;
   }
 
   // ── Cabin factories ──
@@ -270,12 +277,15 @@ export class CabinAdminController {
 
   @Patch('orders/:id/refund-deposit')
   @ApiOperation({ summary: 'Refund deposit to customer (any cancellation whose outcome is REFUND)' })
-  refundDeposit(
+  async refundDeposit(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DepositTransferDto,
   ) {
-    return this.escrowService.refundDeposit(id, user.id, dto.reference);
+    const order = await this.escrowService.refundDeposit(id, user.id, dto.reference);
+    // The wallet part returns to the wallet; the reference covers the transfer part.
+    const walletRefunded = await this.commerce.refundWalletPart(id, user.id);
+    return { ...(order as any), walletRefunded };
   }
 
   @Patch('orders/:id/forfeit-deposit')
@@ -286,5 +296,25 @@ export class CabinAdminController {
     @Body() dto: DepositTransferDto,
   ) {
     return this.escrowService.forfeitDeposit(id, user.id, dto.reference);
+  }
+
+  // ── Customer-confirmed delivery, disputes, designs → orders ──
+
+  @Get('orders/:id/delivery')
+  @ApiOperation({ summary: 'Delivery confirmation / dispute state of a cabin order' })
+  delivery(@Param('id', ParseUUIDPipe) id: string) {
+    return this.commerce.deliveryState(id);
+  }
+
+  @Post('orders/:id/resolve-dispute')
+  @ApiOperation({ summary: 'Close a cabin dispute: RELEASE the escrow to payables now, or KEEP it for a manual settle' })
+  resolveDispute(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveCabinDisputeDto) {
+    return this.commerce.resolveDispute(id, user.id, dto.action);
+  }
+
+  @Get('conversion')
+  @ApiOperation({ summary: 'Designs → orders conversion (studio funnel)' })
+  conversion(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.commerce.conversion({ from, to });
   }
 }

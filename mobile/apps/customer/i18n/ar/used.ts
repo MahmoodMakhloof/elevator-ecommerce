@@ -191,6 +191,7 @@ export const used = {
       NO_RESPONSE: 'لا يرد',
       PROHIBITED: 'محتوى ممنوع',
       OTHER: 'سبب آخر',
+      ALREADY_SOLD: 'بِيع بالفعل',
     },
   },
   seller: {
@@ -233,6 +234,18 @@ export const used = {
     close: 'إغلاق الإعلان',
     closed: 'أُغلق الإعلان',
     expires: 'ينتهي {date}',
+  },
+  deal: {
+    title: 'هل اشتريت هذا الإعلان؟',
+    BOUGHT: 'نعم، اشتريته',
+    NOT_YET: 'ليس بعد',
+    BOUGHT_ELSEWHERE: 'اشتريت من مكان آخر',
+    GAVE_UP: 'لم أعد أحتاجه',
+    amount: 'بكم تقريبًا؟ (اختياري)',
+    send: 'إرسال',
+    thanks: 'شكرًا، سجّلنا إجابتك',
+    answered: 'إجابتك: {answer}',
+    confirmedBuyers: 'أكّد {count} مشترٍ الشراء',
   },
   errors: { load: 'تعذّر التحميل' },
 };

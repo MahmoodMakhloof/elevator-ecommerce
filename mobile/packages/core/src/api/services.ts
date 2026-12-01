@@ -9,6 +9,7 @@ import { http, upload, type UploadFile } from './http';
 import type { IsoDate, Money, PageQuery, Paged } from './types';
 import type { PlaceInfo } from './market';
 import type { ProType } from './auth';
+import type { DealView, TrustView } from './contracts';
 
 /** Families of admin-managed service categories (the directory groups its filters by them). */
 export type ServiceCategoryGroup = 'ELEVATOR' | 'SITE_WORKS' | 'ENGINEERING' | 'LOGISTICS';
@@ -62,6 +63,8 @@ export interface ProviderCard {
   /** Subscriber (ranked higher in paid phases). */
   featured: boolean;
   createdAt: IsoDate;
+  /** Trust badges (COMPLETE-SERVICES). */
+  trust?: TrustView;
 }
 
 export interface ProviderReview {
@@ -70,6 +73,8 @@ export interface ProviderReview {
   comment: string | null;
   createdAt: IsoDate;
   authorName: string | null;
+  /** «صفقة مؤكدة»: the customer confirmed hiring this provider. */
+  confirmedDeal?: boolean;
 }
 
 export interface ProviderProfile extends ProviderCard {
@@ -81,6 +86,8 @@ export interface ProviderProfile extends ProviderCard {
     revealId: string | null;
     rateableAt: IsoDate | null;
     myReview: { rating: number; comment: string | null; excludedReason: string | null } | null;
+    /** «اتفقت مع مين؟ بكام؟» for my latest profile contact. */
+    deal?: DealView | null;
   } | null;
 }
 
@@ -229,6 +236,8 @@ export interface JobDetail extends PlaceInfo {
   phase: ProviderPhase;
   canClose: boolean;
   offers: JobOffer[];
+  /** «اتفقت مع مين؟ بكام؟» (null until I contacted a provider). */
+  deal?: DealView | null;
 }
 
 export function createJob(input: CreateJobInput): Promise<JobDetail & { providersNotified: number }> {

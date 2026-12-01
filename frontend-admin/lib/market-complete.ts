@@ -1,0 +1,99 @@
+/**
+ * COMPLETE-MARKET admin API (backend/src/open-market/market-complete.controller.ts):
+ * profit switch settings, trader subscriptions, deal confirmation (GMV /
+ * conversion) and price intelligence. Its own axios instance with the admin
+ * session headers (same pattern as lib/providers.ts) so the shared client stays untouched.
+ */
+import axios from "axios";
+
+const API_URL = (typeof window === "undefined" ? process.env.API_URL : null) || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
+
+const http = axios.create({
+  baseURL: API_URL,
+  timeout: 60_000,
+  withCredentials: true,
+  headers: { "Content-Type": "application/json", "X-Montra-App": "admin" },
+});
+const d = <T = any>(p: Promise<{ data: T }>) => p.then((r) => r.data);
+type Q = Record<string, string | number | undefined>;
+
+export type MarketPhase = "OPEN" | "QUOTA" | "SUBSCRIPTION";
+export const MARKET_PHASE_AR: Record<MarketPhase, string> = {
+  OPEN: "مفتوح ومجاني (الافتراضي)",
+  QUOTA: "حد شهري للعروض المجانية ثم اشتراك",
+  SUBSCRIPTION: "حد شهري + المشتركون يظهرون أولًا",
+};
+export interface MarketSettings {
+  phase: MarketPhase;
+  freeOffersPerMonth: number;
+  subscriptionPrices: Record<string, number>;
+  rescueHours: number;
+}
+
+export const DEAL_OUTCOME_AR: Record<string, string> = {
+  BOUGHT: "اشترى من تاجر/بائع على مونترا",
+  NOT_YET: "ليس بعد",
+  BOUGHT_ELSEWHERE: "اشترى من مكان آخر",
+  GAVE_UP: "لم يعد يحتاجها",
+};
+
+export interface DealKpiBlock {
+  answered: number;
+  byOutcome: Record<string, number>;
+  conversionPct: number | null;
+  conversionOfRevealedPct: number | null;
+  answerRatePct: number | null;
+  gmv: Array<{ currency: string; amount: number; deals: number; withAmount: number }>;
+}
+export interface DealKpis {
+  window: { from: string; to: string; countryCode: string | null };
+  open: DealKpiBlock;
+  used: DealKpiBlock;
+}
+
+export interface PriceGroup {
+  key: string;
+  name: string;
+  currency: string;
+  count: number;
+  offers: number;
+  min: number;
+  median: number;
+  max: number;
+}
+export interface PricePoint {
+  key: string;
+  name: string;
+  unitPrice: number;
+  currency: string;
+  at: string;
+  countryCode: string;
+  requestId: string;
+  reference: string;
+  traderId: string;
+  traderName: string | null;
+}
+
+export const marketCompleteAdmin = {
+  settings: () => d<MarketSettings>(http.get("/admin/market/settings")),
+  saveSettings: (body: Partial<MarketSettings>) => d<MarketSettings>(http.patch("/admin/market/settings", body)),
+  subscriptions: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/subscriptions", { params: q })),
+  subscribers: () => d<Array<{ traderId: string; tier: string; subscribedUntil: string | null; trader: { id: string; companyName: string; countryCode: string } | null }>>(http.get("/admin/market/subscribers")),
+  approveSubscription: (id: string) => d(http.post(`/admin/market/subscriptions/${id}/approve`)),
+  rejectSubscription: (id: string, reason: string) => d(http.post(`/admin/market/subscriptions/${id}/reject`, { reason })),
+  setTraderTier: (traderId: string, tier: "FREE" | "SUBSCRIBED" | "EXEMPT") => d(http.patch(`/admin/market/traders/${traderId}/plan`, { tier })),
+  traderUsage: (traderId: string) => d<any>(http.get(`/admin/market/traders/${traderId}/plan`)),
+  deals: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/deals", { params: q })),
+  dealKpis: (q: Q) => d<DealKpis>(http.get("/admin/market/deals/kpis", { params: q })),
+  prices: (q: Q) => d<{ window: any; query: string | null; truncated: boolean; totalPoints: number; groups: PriceGroup[]; points: PricePoint[] | null }>(http.get("/admin/market/prices", { params: q })),
+  /** CSV download (the admin session cookie travels with the request). */
+  pricesCsv: async (q: Q) => {
+    const res = await http.get("/admin/market/prices/export", { params: q, responseType: "blob" });
+    const url = URL.createObjectURL(res.data as Blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `montra-market-prices${q.key ? "-detail" : ""}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5_000);
+  },
+};

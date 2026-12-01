@@ -138,6 +138,11 @@ export function ProviderJobClient() {
         <h2 className="font-semibold">{L("عرضك", "Your offer")}</h2>
         {offer?.hiddenAt && <Badge variant="warning">{L(`أخفت الإدارة عرضك: ${offer.hiddenReason ?? ""}`, `Montra hid your offer: ${offer.hiddenReason ?? ""}`)}</Badge>}
         {offer?.contacted && <Badge variant="success">{L("تواصل معك العميل", "The customer contacted you")}</Badge>}
+        {offer?.contacted && (
+          <Link className="text-sm text-primary underline" href={`/provider/contracts?jobId=${job.id}`}>
+            {L("اعرض عليه عقد صيانة شهريًا", "Offer them a monthly maintenance contract")}
+          </Link>
+        )}
         {!open && <p className="text-sm text-muted-foreground">{L("هذا الطلب لم يعد يستقبل عروضًا.", "This job no longer accepts offers.")}</p>}
         {open && !job.canOffer && !offer && (
           <div className="space-y-2 text-sm">

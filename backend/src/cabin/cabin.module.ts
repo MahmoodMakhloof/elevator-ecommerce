@@ -19,9 +19,12 @@ import { CabinManufacturerController } from './cabin-manufacturer.controller';
 import { CabinAdminController } from './cabin-admin.controller';
 import { StudioSessionController } from './studio-session.controller';
 import { UploadModule } from '../upload/upload.module';
+import { WalletModule } from '../wallet/wallet.module';
+import { TendersModule } from '../tenders/tenders.module';
+import { CabinCommerceService } from './cabin-commerce.service';
 
 @Module({
-  imports: [PrismaModule, CommissionsModule, AuthModule, TradersModule, UploadModule],
+  imports: [PrismaModule, CommissionsModule, AuthModule, TradersModule, UploadModule, WalletModule, TendersModule],
   controllers: [
     CabinPublicController,
     CabinClientController,
@@ -40,6 +43,7 @@ import { UploadModule } from '../upload/upload.module';
     CabinDesignsService,
     CabinOrdersService,
     DepositEscrowService,
+    CabinCommerceService,
   ],
   exports: [
     CabinPricingService,

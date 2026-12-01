@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, FlatList, RefreshControl, Share, View } from 'react-native';
 import {
   Button,
@@ -35,7 +35,8 @@ export default function ProjectCabinOrdersScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
-  const [tab, setTab] = useState<Tab>('orders');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'designs' ? 'designs' : 'orders');
   const [orderDesignId, setOrderDesignId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -50,6 +51,20 @@ export default function ProjectCabinOrdersScreen() {
       await Share.share({ message: `${d.name || t('projects.cabin.untitled')}\n${config.webUrl}/studio/shared/${encodeURIComponent(token)}` });
     } catch (err) {
       toast.error(apiErrorMessage(err, t('projects.cabin.shareFailed')));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // «اطلب عروض من مصانع»: a tender draft (category cabin-manufacturing); the
+  // customer reviews and publishes it on the tender screen.
+  const factoryOffers = async (d: projectsApi.CabinDesign) => {
+    setBusyId(d.id);
+    try {
+      const { tenderId } = await projectsApi.requestCabinFactoryOffers(d.id);
+      router.push({ pathname: '/tender/[id]', params: { id: tenderId } });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('projects.cabin.factoryOffersFailed')));
     } finally {
       setBusyId(null);
     }
@@ -118,7 +133,7 @@ export default function ProjectCabinOrdersScreen() {
           contentContainerStyle={listStyle}
           refreshControl={refreshControl}
           renderItem={({ item }: { item: projectsApi.CabinDesign }) => (
-            <CabinDesignCard design={item} busy={busyId === item.id} onOrder={() => setOrderDesignId(item.id)} onShare={() => void share(item)} onDelete={() => remove(item)} />
+            <CabinDesignCard design={item} busy={busyId === item.id} onOrder={() => setOrderDesignId(item.id)} onShare={() => void share(item)} onDelete={() => remove(item)} onFactoryOffers={() => void factoryOffers(item)} />
           )}
           ListEmptyComponent={<EmptyState icon="color-palette-outline" title={t('projects.cabin.noDesigns')} message={t('projects.cabin.noDesignsHint')} action={studioAction} />}
         />

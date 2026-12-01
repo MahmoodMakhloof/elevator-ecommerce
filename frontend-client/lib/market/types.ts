@@ -108,6 +108,8 @@ export interface CreatePartRequestInput {
   regionId?: string;
   city?: string;
   source?: "WEB" | "APP";
+  /** «أقبل قطعًا مستعملة»: matching used-market sellers are told too. */
+  acceptUsed?: boolean;
 }
 
 export interface PartRequestSummary extends PlaceInfo {
@@ -169,7 +171,48 @@ export interface PartOffer {
     isVerified: boolean;
     countryCode: string;
     city: string | null;
+    /** Customers who confirmed buying from this trader («صفقات مؤكدة»). */
+    confirmedDeals?: number;
   };
+  /** Subscribed trader (profit switch SUBSCRIPTION ranks them first). */
+  subscriber?: boolean;
+  /** I confirmed buying from this trader: my rating carries «صفقة مؤكدة». */
+  confirmedDeal?: boolean;
+  /** «السعر قريب من متوسط السوق» per priced line (≥ 5 data points). */
+  marketHints?: Array<{ line: number; near: true; median: number; count: number }>;
+}
+
+export type DealOutcome = "BOUGHT" | "NOT_YET" | "BOUGHT_ELSEWHERE" | "GAVE_UP";
+
+export interface MarketDeal {
+  outcome: DealOutcome;
+  traderId: string | null;
+  amount: number | null;
+  currency: string | null;
+  answeredAt: string;
+}
+
+export interface RequestAlternatives {
+  storeAvailable: boolean;
+  store: Array<{
+    line: number;
+    lineName: string;
+    item: { id: string; slug: string | null; name: string; nameAr: string | null; image: string | null; price: number; currency: string; inStock: boolean };
+    score: number;
+  }>;
+  used: Array<{
+    id: string;
+    reference: string;
+    title: string;
+    image: string | null;
+    price: number | null;
+    priceMode: "FIXED" | "NEGOTIABLE";
+    currency: string;
+    currencyDecimals: number;
+  }>;
+  acceptUsed: boolean;
+  usedWantedId: string | null;
+  rescueAt: string | null;
 }
 
 export interface PartRequestDetail extends PlaceInfo {
@@ -196,6 +239,12 @@ export interface PartRequestDetail extends PlaceInfo {
   canEdit?: boolean;
   canExtend?: boolean;
   canRepost?: boolean;
+  /** «هل اشتريت؟»: my answer, whether to show the card, and the «ممّن؟» choices. */
+  deal?: MarketDeal | null;
+  dealCard?: boolean;
+  revealedTraders?: Array<{ id: string; companyName: string }>;
+  acceptUsed?: boolean;
+  rescueAt?: string | null;
 }
 
 export interface UpdatePartRequestInput {

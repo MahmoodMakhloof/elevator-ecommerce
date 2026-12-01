@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  FileQuestion, Zap, Globe2, Flag, Gavel, Recycle, Layers,
+  FileQuestion, Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -64,6 +64,10 @@ export const NAV_ITEMS: NavItem[] = [
   page("part-requests", "السوق المفتوح", "/part-requests", Zap, "operations", { keywords: ["طلبات القطع", "عروض التجار", "سوق"] }),
   page("market-dashboard", "مؤشرات السوق المفتوح", "/market-dashboard", LineChart, "operations", { keywords: ["السوق المفتوح", "مؤشرات", "إحصائيات", "KPI"] }),
   page("market-reports", "بلاغات السوق المفتوح", "/market-reports", Flag, "operations", { keywords: ["بلاغ", "شكوى", "نزاع", "إيقاف تاجر"] }),
+  // COMPLETE-MARKET: deal confirmation (GMV), price intelligence, profit switch
+  page("market-deals", "الصفقات المؤكدة", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "تحويل", "صفقة مؤكدة", "مستعمل"] }),
+  page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
+  page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»
   page("providers", "الفنيون والشركات", "/providers", Users, "operations", { keywords: ["فني", "شركة صيانة", "اطلب فني", "مقدّم خدمة", "دليل"] }),
   hidden("providers-jobs", "طلبات الفنيين", "/providers/jobs", Wrench, "operations", { keywords: ["اطلب فني", "طلب فني"] }),
@@ -82,6 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
   // الكبائن
   page("cabin-orders", "طلبات الكبائن", "/cabin-orders", Box, "cabins", { keywords: ["كابينة"] }),
   page("cabin-deposits", "عربون الكبائن", "/cabin-orders/deposits", Wallet, "cabins"),
+  page("cabin-conversion", "تحويل التصاميم إلى طلبات", "/cabin-orders/conversion", Percent, "cabins", { keywords: ["استوديو", "تصميم", "تذكير"] }),
   page("cabin-catalog", "كتالوج الكبائن", "/cabin-catalog", BookOpen, "cabins", { keywords: ["تشطيبات", "خامات"] }),
   page("cabin-manufacturers", "مصانع الكبائن", "/cabin-manufacturers", Factory, "cabins", { keywords: ["مصنع"] }),
   // المشاريع
@@ -101,6 +106,9 @@ export const NAV_ITEMS: NavItem[] = [
   page("commission-ledger", "دفتر العمولات", "/commissions/ledger", BookText, "finance"),
   page("invoices", "الفواتير", "/invoices", FileText, "finance"),
   page("supplier-payouts", "مستحقات الموردين", "/commissions/supplier-payouts", HandCoins, "finance"),
+  page("commission-payments", "سداد المستحقات", "/commissions/payments", Receipt, "finance", { keywords: ["إيصال", "تحويل", "مورد", "فاتورة"] }),
+  page("margin-report", "الهامش المعروض والفعلي", "/financial/margins", Scale, "finance", { keywords: ["هامش", "مورد مسعر", "ربح"] }),
+  page("shipping-estimates", "تقدير الشحن مقابل الفعلي", "/shipping-estimates", Truck, "finance", { keywords: ["شحن", "تقدير"] }),
   page("trader-balances", "أرصدة التجار", "/financial/traders", Landmark, "finance", { keywords: ["الشؤون المالية"] }),
   page("wallets", "محافظ العملاء", "/wallet", PiggyBank, "finance", { keywords: ["رصيد"] }),
   page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"] }),

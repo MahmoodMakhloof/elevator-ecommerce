@@ -39,10 +39,11 @@ export function HiddenBanner({ hiddenAt, reason, what }: { hiddenAt?: string | n
 }
 
 /** Admin actions on one part request: hide/unhide, close, send again, invite traders. */
-export function RequestModerationBar({ request, onChanged }: { request: ModeratedRequest; onChanged: () => void }) {
+export function RequestModerationBar({ request, onChanged, openInvite = false }: { request: ModeratedRequest; onChanged: () => void; openInvite?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const [busy, setBusy] = useState<string | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // `openInvite`: the no-response rescue alert links here with ?invite=1 (one click to invite traders).
+  const [inviteOpen, setInviteOpen] = useState(openInvite && !request.hiddenAt);
   const open = request.status === "OPEN" && new Date(request.expiresAt) > new Date();
 
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {

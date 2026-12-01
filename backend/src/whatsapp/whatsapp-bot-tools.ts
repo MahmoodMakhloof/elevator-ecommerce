@@ -1,4 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { MarketChatToolsService } from '../chat/tools/market-chat-tools.service';
+import { MARKET_CHAT_TOOL_NAMES } from '../chat/tools/market-chat-tools';
 import { PrismaService } from '../prisma/prisma.service';
 import { CartSharesService } from '../cart-shares/cart-shares.service';
 import { cartShareUrl, CART_SHARE_TTL_MS } from '../cart-shares/cart-share.util';
@@ -68,14 +71,35 @@ export class WhatsAppBotToolsService {
     private readonly shares: CartSharesService,
     private readonly link: WhatsAppLinkService,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
+    // COMPLETE-MARKET: quote requests / «اطلب فني» / «حالة طلباتي» (chat/tools/market-chat-tools*.ts),
+    // resolved lazily: ChatMarketModule imports OpenMarketModule, which imports this module.
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
+
+  private marketTools(): MarketChatToolsService | null {
+    try {
+      return this.moduleRef?.get(MarketChatToolsService, { strict: false }) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Keeps a photo the linked customer sent, so a quote request / technician job can attach it. Never throws. */
+  async rememberPhoto(chatId: string, image: { mimeType: string; data: string }): Promise<void> {
+    const market = this.marketTools();
+    if (!market) return;
+    const customer = await this.link.customerForChat(chatId).catch(() => null);
+    await market.rememberPhoto(chatId, customer, image);
+  }
 
   forChat(chatId: string): WhatsAppChatTools {
     const cartLinks: string[] = [];
+    const market = this.marketTools()?.forChat(chatId, () => this.link.customerForChat(chatId), this.env.clientUrl) ?? null;
     return {
-      declarations: WHATSAPP_TOOL_DECLARATIONS,
+      declarations: market ? [...WHATSAPP_TOOL_DECLARATIONS, ...market.declarations] : WHATSAPP_TOOL_DECLARATIONS,
       cartLinks,
       execute: async (name: string, args: any) => {
+        if (market && MARKET_CHAT_TOOL_NAMES.has(name)) return market.execute(name, args);
         switch (name) {
           case 'build_cart_link':
             return this.buildCartLink(args, cartLinks);

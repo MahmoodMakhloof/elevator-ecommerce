@@ -15,6 +15,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
 import type { Country, Region } from "@/lib/market/types";
 import { TenderServicePicker, canonicalService } from "@/lib/tenders/services";
+import { ScaleFields, emptyScale, scaleBody } from "@/lib/tenders/trust";
 import { type Fees, type TenderFile, type TenderItemInput, type TenderService } from "@/lib/tenders/types";
 import { AttachmentsInput, apiError, useTenders } from "@/components/tenders/shared";
 
@@ -41,6 +42,7 @@ export function NewTenderClient() {
   const [regionId, setRegionId] = useState("");
   const [deadline, setDeadline] = useState(inDays(7));
   const [siteVisitNote, setSiteVisitNote] = useState("");
+  const [scale, setScale] = useState(emptyScale());
   const [files, setFiles] = useState<TenderFile[]>([]);
   const [items, setItems] = useState<TenderItemInput[]>([]);
   const [sourceProjectId, setSourceProjectId] = useState<string | undefined>();
@@ -105,6 +107,7 @@ export function NewTenderClient() {
         const pad = (n: number) => String(n).padStart(2, "0");
         setDeadline(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
         setSiteVisitNote(t.siteVisitNote ?? "");
+        setScale(emptyScale(t.scale));
         setFiles(t.files);
         setItems(t.items.map((i) => ({ itemId: i.itemId ?? undefined, name: i.name, specs: i.specs ?? undefined, quantity: i.quantity, unit: i.unit ?? undefined })));
       })
@@ -161,6 +164,7 @@ export function NewTenderClient() {
         regionId: regionId || undefined,
         deadline: new Date(deadline).toISOString(),
         siteVisitNote: siteVisitNote.trim() || undefined,
+        ...scaleBody(scale),
         attachments: files,
         items: items.filter((i) => i.name.trim() && i.quantity > 0),
       };
@@ -231,6 +235,7 @@ export function NewTenderClient() {
               placeholder={L("مثال: المعاينة متاحة السبت والأحد صباحًا", "e.g. visits on Saturday and Sunday mornings")} />
           </div>
         </div>
+        <ScaleFields value={scale} onChange={setScale} currency={fees?.currency} />
       </Card>
 
       <Card className="space-y-3 p-4">

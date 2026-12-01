@@ -19,6 +19,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { REPORT_REASONS, REPORT_STATUSES } from '../../market-reports/dto/market-report.dto';
+
+/** Market reasons plus «اتباع خلاص» (ALREADY_SOLD: the listing is already sold). */
+export const USED_REPORT_REASONS = [...REPORT_REASONS, 'ALREADY_SOLD'] as const;
 import {
   LISTING_STATUSES,
   MAX_DOCUMENTS,
@@ -224,8 +227,8 @@ export class CreateUsedReportDto {
   @ApiProperty({ enum: USED_REPORT_TARGETS }) @IsIn(USED_REPORT_TARGETS as unknown as string[])
   targetType!: UsedReportTargetType;
 
-  @ApiProperty({ enum: REPORT_REASONS }) @IsIn(REPORT_REASONS as unknown as string[])
-  reason!: (typeof REPORT_REASONS)[number];
+  @ApiProperty({ enum: USED_REPORT_REASONS }) @IsIn(USED_REPORT_REASONS as unknown as string[])
+  reason!: (typeof USED_REPORT_REASONS)[number];
 
   @ApiPropertyOptional({ maxLength: 1000 }) @Transform(text) @IsOptional() @IsString() @MaxLength(1000)
   note?: string;
@@ -303,6 +306,9 @@ export class AdminListingsDto extends PageDto {
 
   @ApiPropertyOptional({ description: '1: safety categories and flagged listings only' }) @IsOptional() @IsIn(['0', '1', 'true', 'false'])
   safety?: string;
+
+  @ApiPropertyOptional({ description: '1: listings with a photo identical to another seller\'s listing' }) @IsOptional() @IsIn(['0', '1', 'true', 'false'])
+  duplicates?: string;
 
   @ApiPropertyOptional() @IsOptional() @IsUUID()
   sellerId?: string;

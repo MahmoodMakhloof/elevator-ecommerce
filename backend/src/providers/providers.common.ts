@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { localizedName, t } from '../i18n/i18n';
 import { maskContacts, maskText } from '../open-market/contact-mask';
+import { trustView } from './trust-badges';
 import {
   DEFAULT_PROVIDER_SETTINGS,
   PROVIDER_SETTING_KEYS,
@@ -15,8 +16,8 @@ export const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code 
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/** SJ-XXXXXX (jobs) / SUB-XXXXXX (subscriptions). */
-export function newReference(prefix: 'SJ' | 'SUB'): string {
+/** SJ-XXXXXX (jobs) / SUB-XXXXXX (subscriptions) / SC-XXXXXX (maintenance contracts). */
+export function newReference(prefix: 'SJ' | 'SUB' | 'SC'): string {
   let s = '';
   for (let i = 0; i < 6; i++) s += ALPHABET[randomInt(ALPHABET.length)];
   return `${prefix}-${s}`;
@@ -52,6 +53,10 @@ export async function writeProviderSettings(
   if (patch.bookingCommissionPercent !== undefined)
     entries.push([PROVIDER_SETTING_KEYS.bookingCommissionPercent, String(patch.bookingCommissionPercent), 'Montra commission on booked visit fees (%)']);
   if (patch.jobTtlDays !== undefined) entries.push([PROVIDER_SETTING_KEYS.jobTtlDays, String(patch.jobTtlDays), 'Days a job stays open for offers']);
+  if (patch.contractBilling !== undefined)
+    entries.push([PROVIDER_SETTING_KEYS.contractBilling, patch.contractBilling ? '1' : '0', 'Maintenance contracts billed in-app (profit switch, default off)']);
+  if (patch.contractCommissionPercent !== undefined)
+    entries.push([PROVIDER_SETTING_KEYS.contractCommissionPercent, String(patch.contractCommissionPercent), 'Montra commission on in-app contract billing (%)']);
   for (const [key, value, label] of entries) {
     await prisma.systemSetting.upsert({
       where: { key },
@@ -93,6 +98,11 @@ export const PROVIDER_PUBLIC_SELECT = {
   tier: true,
   subscribedUntil: true,
   createdAt: true,
+  // Trust badges (providers/trust-badges.ts).
+  jobsReceived: true,
+  confirmedDeals: true,
+  dealRatingShare: true,
+  activeContracts: true,
   country: { select: { code: true, nameAr: true, nameEn: true } },
   services: { select: { category: { select: { id: true, slug: true, nameAr: true, nameEn: true, translations: true, icon: true, group: true } } } },
   regions: { select: { region: { select: { id: true, nameAr: true, nameEn: true } } } },
@@ -103,10 +113,15 @@ export type ProviderPublicRow = Prisma.ServiceProviderProfileGetPayload<{ select
 
 /** Flattens the relations and masks contact details typed into the bio. */
 export function providerPublicView(p: ProviderPublicRow, locale: string, now = new Date()) {
-  const { services, regions, brands, tier, subscribedUntil, ...rest } = p;
+  const { services, regions, brands, tier, subscribedUntil, jobsReceived, confirmedDeals, dealRatingShare, activeContracts, ...rest } = p;
   const subscriber = tier === 'EXEMPT' || (!!subscribedUntil && subscribedUntil > now);
   return {
     ...rest,
+    /** Trust badges: confirmed jobs, member since, response time, «صفقة مؤكدة» share, active contracts. */
+    trust: trustView(
+      { createdAt: p.createdAt, confirmedDeals, responseMinutes: p.responseMinutes, jobsReceived, dealRatingShare, ratingCount: p.ratingCount, activeContracts },
+      now,
+    ),
     bio: maskText(p.bio, t(locale, 'market.contactHidden')),
     /** The categories offered (admin-managed; `group` for grouping). */
     categories: services.map((s) => s.category),

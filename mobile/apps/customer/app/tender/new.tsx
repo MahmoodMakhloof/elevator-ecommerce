@@ -30,6 +30,7 @@ import {
 } from '@montra/core';
 import { takeTenderDraft } from '../../src/features/projects/project/tenderHandoff';
 import { AttachmentsPicker, ServicePicker } from '../../src/features/tenders/kit';
+import { ScaleFields, scaleBody, scaleForm } from '../../src/features/services/ContractKit';
 import { useRequireAuth } from '../../src/lib/auth';
 
 const DAY = 86_400_000;
@@ -49,6 +50,7 @@ export default function NewTenderScreen() {
   const [regionId, setRegionId] = useState<string | null>(null);
   const [days, setDays] = useState('7');
   const [siteVisitNote, setSiteVisitNote] = useState('');
+  const [scale, setScale] = useState(scaleForm());
   const [files, setFiles] = useState<tendersApi.TenderFile[]>([]);
   const [items, setItems] = useState<tendersApi.TenderItemInput[]>([]);
   const [sourceProjectId, setSourceProjectId] = useState<string | undefined>();
@@ -97,6 +99,7 @@ export default function NewTenderScreen() {
         setCountryCode(tn.countryCode);
         setDays(String(Math.max(1, Math.ceil((new Date(tn.deadline).getTime() - Date.now()) / DAY))));
         setSiteVisitNote(tn.siteVisitNote ?? '');
+        setScale(scaleForm(tn.scale));
         setFiles(tn.files);
         setItems(tn.items.map((i) => ({ name: i.name, specs: i.specs ?? undefined, quantity: i.quantity, unit: i.unit ?? undefined })));
       })
@@ -141,6 +144,7 @@ export default function NewTenderScreen() {
         regionId: regionId ?? undefined,
         deadline: new Date(Date.now() + d * DAY).toISOString(),
         siteVisitNote: siteVisitNote.trim() || undefined,
+        ...scaleBody(scale),
         attachments: files,
         items: items.filter((i) => i.name.trim() && i.quantity > 0),
       };
@@ -178,6 +182,7 @@ export default function NewTenderScreen() {
       ) : null}
       <Input label={t('tenders.form.days')} value={days} onChangeText={(v) => setDays(normalizeDigits(v))} keyboardType="number-pad" ltr hint={t('tenders.form.daysHint')} />
       <Input label={t('tenders.form.siteVisit')} value={siteVisitNote} onChangeText={setSiteVisitNote} maxLength={2000} />
+      <ScaleFields value={scale} onChange={setScale} />
 
       <Text variant="label">{t('tenders.form.attachments')}</Text>
       <AttachmentsPicker value={files} onChange={setFiles} />

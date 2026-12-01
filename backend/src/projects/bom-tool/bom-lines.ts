@@ -164,6 +164,8 @@ export function normalizeGuestLines(raw: unknown, max: number): BomRowLike[] {
       quantity,
       unit: text(e.unit, 20) || "PCS",
       requiredAttributes: attrs,
+      // Raw catalog id from the guest preview (catalog ids are public); used for the estimate only.
+      itemId: typeof e.itemId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(e.itemId) ? e.itemId : null,
       item: itemNameText ? { name: itemNameText, nameAr: itemNameText } : null,
     };
   });

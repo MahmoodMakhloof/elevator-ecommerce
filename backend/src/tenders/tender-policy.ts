@@ -79,6 +79,7 @@ export const TENDER_SETTING_KEYS = {
   FEES_BY_COUNTRY: 'tenders.feesByCountry',
   MIN_HOURS: 'tenders.minDurationHours',
   MAX_DAYS: 'tenders.maxDurationDays',
+  FOLLOW_UP_DAYS: 'tenders.followUpDays',
 } as const;
 
 export interface TenderFees {
@@ -94,6 +95,8 @@ export interface TenderSettings {
   byCountry: Record<string, TenderFees>;
   minDurationHours: number;
   maxDurationDays: number;
+  /** «المشروع ماشي؟» this many days after the award (0 = off). */
+  followUpDays: number;
 }
 
 const num = (v: unknown, def: number, min = 0, max = Number.MAX_SAFE_INTEGER) => {
@@ -164,6 +167,7 @@ export function parseTenderSettings(values: Record<string, string | null | undef
     byCountry: parseFeesByCountry(values[TENDER_SETTING_KEYS.FEES_BY_COUNTRY] ?? ''),
     minDurationHours: num(values[TENDER_SETTING_KEYS.MIN_HOURS], 24, 1, 24 * 30),
     maxDurationDays: num(values[TENDER_SETTING_KEYS.MAX_DAYS], 90, 1, 365),
+    followUpDays: Math.floor(num(values[TENDER_SETTING_KEYS.FOLLOW_UP_DAYS], 30, 0, 365)),
   };
 }
 
@@ -410,6 +414,10 @@ export function tenderTeaser(t: {
   currency: string;
   currencyDecimals: number;
   _count?: { items?: number; files?: number };
+  buildingType?: string | null;
+  floors?: number | null;
+  elevatorsCount?: number | null;
+  valueBand?: string | null;
 }) {
   return {
     id: t.id,
@@ -426,6 +434,8 @@ export function tenderTeaser(t: {
     entryFee: toNum(t.entryFee),
     currency: t.currency,
     currencyDecimals: t.currencyDecimals,
+    /** Owner-provided scale (each null when not given). */
+    scale: scaleView(t),
   };
 }
 
@@ -534,4 +544,93 @@ export function mayReadTenderFile(input: {
   }
   // Not attached yet: only the uploader.
   return file.uploaderId === input.viewerId;
+}
+
+// ── richer teaser: scale fields (owner-provided, optional) ──────────────────
+
+export const TENDER_BUILDING_TYPES = ['RESIDENTIAL', 'COMMERCIAL', 'ADMINISTRATIVE', 'HOSPITAL', 'HOTEL', 'MALL', 'INDUSTRIAL', 'GOVERNMENT', 'OTHER'] as const;
+export type TenderBuildingType = (typeof TENDER_BUILDING_TYPES)[number];
+
+/** Project value bands, in the tender's own currency (labels are rendered by the apps). */
+export const TENDER_VALUE_BANDS = ['UNDER_100K', '100K_500K', '500K_2M', '2M_10M', 'OVER_10M'] as const;
+export type TenderValueBand = (typeof TENDER_VALUE_BANDS)[number];
+
+export const TENDER_SCALE_LIMITS = { floorsMax: 200, elevatorsMax: 500 } as const;
+
+export interface TenderScale {
+  buildingType: TenderBuildingType | null;
+  floors: number | null;
+  elevatorsCount: number | null;
+  valueBand: TenderValueBand | null;
+}
+
+/** First invalid scale field, or null. Every field is optional (null/undefined = not given). */
+export function scaleProblem(s: Partial<Record<keyof TenderScale, unknown>>): keyof TenderScale | null {
+  if (s.buildingType != null && !(TENDER_BUILDING_TYPES as readonly string[]).includes(String(s.buildingType))) return 'buildingType';
+  const int = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max;
+  if (s.floors != null && !int(s.floors, TENDER_SCALE_LIMITS.floorsMax)) return 'floors';
+  if (s.elevatorsCount != null && !int(s.elevatorsCount, TENDER_SCALE_LIMITS.elevatorsMax)) return 'elevatorsCount';
+  if (s.valueBand != null && !(TENDER_VALUE_BANDS as readonly string[]).includes(String(s.valueBand))) return 'valueBand';
+  return null;
+}
+
+export function scaleView(t: { buildingType?: string | null; floors?: number | null; elevatorsCount?: number | null; valueBand?: string | null }): TenderScale {
+  return {
+    buildingType: (TENDER_BUILDING_TYPES as readonly string[]).includes(String(t.buildingType)) ? (t.buildingType as TenderBuildingType) : null,
+    floors: t.floors ?? null,
+    elevatorsCount: t.elevatorsCount ?? null,
+    valueBand: (TENDER_VALUE_BANDS as readonly string[]).includes(String(t.valueBand)) ? (t.valueBand as TenderValueBand) : null,
+  };
+}
+
+// ── customer seriousness (shown to companies) ──────────────────────────────
+
+/** A CLOSED tender still not awarded this long after closing counts as "not awarded". */
+export const STALE_CLOSED_DAYS = 30;
+
+export interface CustomerTenderRow {
+  status: TenderStatus;
+  publishedAt: Date | null;
+  closedAt: Date | null;
+  cancelledBy: string | null;
+}
+
+/**
+ * The customer's tender history as companies see it before paying entry:
+ * published, awarded, cancelled by the customer after publishing, and the award
+ * rate («نسبة الترسية») = awarded ÷ decided, where decided = awarded + cancelled
+ * by the customer after publishing + closed with bids but not awarded for
+ * STALE_CLOSED_DAYS. Expired without bids is nobody's fault: not counted.
+ */
+export function customerTenderRecord(rows: CustomerTenderRow[], now: Date) {
+  let published = 0;
+  let awarded = 0;
+  let cancelled = 0;
+  let staleClosed = 0;
+  for (const r of rows) {
+    if (!r.publishedAt) continue;
+    published++;
+    if (r.status === 'AWARDED') awarded++;
+    else if (r.status === 'CANCELLED' && r.cancelledBy === 'CUSTOMER') cancelled++;
+    else if (r.status === 'CLOSED' && r.closedAt && now.getTime() - r.closedAt.getTime() > STALE_CLOSED_DAYS * 86_400_000) staleClosed++;
+  }
+  const decided = awarded + cancelled + staleClosed;
+  return { published, awarded, cancelled, notAwarded: staleClosed, awardRate: decided ? Math.round((awarded / decided) * 100) : null };
+}
+
+// ── after the award: follow-up and the company's rating of the customer ────
+
+export const TENDER_PROGRESS = ['ON_TRACK', 'DELAYED', 'STOPPED'] as const;
+export type TenderProgress = (typeof TENDER_PROGRESS)[number];
+
+/** «المشروع ماشي؟» is asked once, `days` after the award (setting tenders.followUpDays; 0 = off). */
+export function followUpDue(t: { status: TenderStatus; awardedAt: Date | null; followUpAt: Date | null }, days: number, now: Date): boolean {
+  if (days <= 0 || t.status !== 'AWARDED' || !t.awardedAt || t.followUpAt) return false;
+  return now.getTime() - t.awardedAt.getTime() >= days * 86_400_000;
+}
+
+/** Customer reliability: average of the ratings winning companies gave the customer. */
+export function customerReliability(ratings: number[]) {
+  const valid = ratings.filter((r) => Number.isInteger(r) && r >= 1 && r <= 5);
+  return { count: valid.length, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10 : null };
 }

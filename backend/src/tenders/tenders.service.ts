@@ -29,11 +29,25 @@ import {
   splitServices,
   storedServiceVariants,
   tenderTeaser,
+  TenderProgress,
+  customerReliability,
+  customerTenderRecord,
+  scaleProblem,
+  scaleView,
 } from './tender-policy';
 import { TenderFilesService } from './tender-files.service';
 import { TenderPaymentsService, WalletAuditItem } from './tender-payments.service';
 import { newReference, notifyTender, readTenderSettings, tenderError } from './tenders.util';
 import type { CreateTenderDto, SubmitBidDto, UpdateTenderDto } from './dto/tenders.dto';
+
+/** Scale fields of a create/update body (undefined = untouched, null = cleared). */
+function scaleData(dto: { buildingType?: string | null; floors?: number | null; elevatorsCount?: number | null; valueBand?: string | null }) {
+  const bad = scaleProblem(dto);
+  if (bad) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_SCALE', `Invalid ${bad}`, { field: bad });
+  const out: Record<string, unknown> = {};
+  for (const k of ['buildingType', 'floors', 'elevatorsCount', 'valueBand'] as const) if (dto[k] !== undefined) out[k] = dto[k] ?? null;
+  return out as { buildingType?: string | null; floors?: number | null; elevatorsCount?: number | null; valueBand?: string | null };
+}
 
 type Tx = Prisma.TransactionClient;
 const num = (v: unknown) => Number((v as { toString(): string })?.toString?.() ?? v);
@@ -129,6 +143,7 @@ export class TendersService {
               deadline,
               siteVisitNote: dto.siteVisitNote ?? null,
               sourceProjectId: dto.sourceProjectId ?? null,
+              ...scaleData(dto),
               items: dto.items?.length
                 ? { create: dto.items.map((it, i) => ({ itemId: it.itemId ?? null, name: it.name, specs: it.specs ?? null, quantity: it.quantity, unit: it.unit ?? null, sortOrder: i })) }
                 : undefined,
@@ -160,6 +175,7 @@ export class TendersService {
       if (dto.title !== undefined) data.title = dto.title;
       if (dto.description !== undefined) data.description = dto.description || null;
       if (dto.siteVisitNote !== undefined) data.siteVisitNote = dto.siteVisitNote || null;
+      Object.assign(data, scaleData(dto));
       if (dto.services !== undefined || (dto.countryCode !== undefined && dto.countryCode !== t.countryCode)) {
         // Re-checked against the final country: a category may not be offered in the new one.
         const services = await this.validateServices(dto.services ?? t.services, dto.countryCode ?? t.countryCode, tx);
@@ -383,6 +399,7 @@ export class TendersService {
         bids: { include: { files: { select: FILE_SELECT } } },
         payments: { where: opts.asAdmin ? {} : { purpose: 'CREATION' }, orderBy: { createdAt: 'desc' } },
         review: true,
+        customerReview: true,
       },
     });
     if (!t || (!opts.asAdmin && t.customerId !== userId)) throw new NotFoundException('Tender not found');
@@ -431,6 +448,13 @@ export class TendersService {
       deadline: t.deadline,
       siteVisitNote: t.siteVisitNote,
       sourceProjectId: t.sourceProjectId,
+      scale: scaleView(t),
+      /** After the award: «المشروع ماشي؟» (asked tenders.followUpDays later; either side may answer any time). */
+      followUp: status === 'AWARDED'
+        ? { askedAt: t.followUpAt, mine: t.ownerProgress, mineAt: t.ownerProgressAt, company: t.bidderProgress, companyAt: t.bidderProgressAt }
+        : null,
+      /** The winning company's rating of me (customer reliability). */
+      companyReview: t.customerReview ? { rating: t.customerReview.rating, comment: t.customerReview.comment, createdAt: t.customerReview.createdAt } : null,
       creationFee: num(t.creationFee),
       entryFee: num(t.entryFee),
       createdAt: t.createdAt,
@@ -763,6 +787,73 @@ export class TendersService {
     }
   }
 
+  // ── customer seriousness, follow-up, company → customer rating ───────────
+
+  /** Per customer: tender history and award rate («نسبة الترسية»), cancellations, reliability (companies' ratings). */
+  async customerRecords(customerIds: string[], now = new Date()) {
+    const ids = [...new Set(customerIds)];
+    const out = new Map<string, ReturnType<typeof customerTenderRecord> & { reliability: ReturnType<typeof customerReliability>; memberSince: Date | null }>();
+    if (!ids.length) return out;
+    const [rows, reviews, users] = await Promise.all([
+      this.prisma.tender.findMany({ where: { customerId: { in: ids }, publishedAt: { not: null } }, select: { customerId: true, status: true, publishedAt: true, closedAt: true, cancelledBy: true }, take: 5000 }),
+      this.prisma.tenderCustomerReview.findMany({ where: { customerId: { in: ids } }, select: { customerId: true, rating: true } }),
+      this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, createdAt: true } }),
+    ]);
+    for (const id of ids) {
+      out.set(id, {
+        ...customerTenderRecord(rows.filter((r) => r.customerId === id).map((r) => ({ ...r, status: r.status as TenderStatus })), now),
+        reliability: customerReliability(reviews.filter((r) => r.customerId === id).map((r) => r.rating)),
+        memberSince: users.find((u) => u.id === id)?.createdAt ?? null,
+      });
+    }
+    return out;
+  }
+
+  private async joinedCounts(tenderIds: string[]) {
+    if (!tenderIds.length) return new Map<string, number>();
+    const rows = await this.prisma.tenderParticipant.groupBy({ by: ['tenderId'], where: { tenderId: { in: tenderIds }, status: { in: ['JOINED', 'REFUNDED'] } }, _count: { _all: true } });
+    return new Map(rows.map((r) => [r.tenderId, r._count._all]));
+  }
+
+  /** «المشروع ماشي؟»: the owner's answer (any time after the award). */
+  async ownerProgress(userId: string, id: string, status: TenderProgress) {
+    const r = await this.prisma.tender.updateMany({ where: { id, customerId: userId, status: 'AWARDED' }, data: { ownerProgress: status, ownerProgressAt: new Date() } });
+    if (r.count !== 1) throw tenderError(HttpStatus.CONFLICT, 'TENDER_STATE', 'Only an awarded tender can be followed up');
+    return this.ownerDetail(userId, id);
+  }
+
+  /** The awarded company (bidder user) of a tender, or 403. */
+  private async requireWinner(userId: string, id: string) {
+    const t = await this.prisma.tender.findUnique({ where: { id } });
+    if (!t || t.status !== 'AWARDED' || !t.awardedBidId) throw new NotFoundException('Tender not found');
+    const bid = await this.prisma.tenderBid.findUnique({ where: { id: t.awardedBidId }, select: { participant: { select: { userId: true } } } });
+    if (bid?.participant.userId !== userId) throw tenderError(HttpStatus.FORBIDDEN, 'TENDER_NOT_WINNER', 'Only the awarded company can do this');
+    return t;
+  }
+
+  async bidderProgress(userId: string, id: string, status: TenderProgress) {
+    await this.requireWinner(userId, id);
+    await this.prisma.tender.update({ where: { id }, data: { bidderProgress: status, bidderProgressAt: new Date() } });
+    return this.bidderDetail(userId, id);
+  }
+
+  /** The winner rates the customer (24 h after the award, once): shown to companies as customer reliability. */
+  async rateCustomer(userId: string, id: string, rating: number, comment?: string) {
+    const t = await this.requireWinner(userId, id);
+    if (t.awardedAt && Date.now() - t.awardedAt.getTime() < marketLimits().ratingMinDelayMs) {
+      throw tenderError(HttpStatus.FORBIDDEN, 'RATING_TOO_SOON', 'You can rate the customer 24 hours after the award', {
+        retryAt: new Date(t.awardedAt.getTime() + marketLimits().ratingMinDelayMs),
+      });
+    }
+    try {
+      await this.prisma.tenderCustomerReview.create({ data: { tenderId: id, customerId: t.customerId, bidderUserId: userId, rating, comment: comment ?? null } });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw tenderError(HttpStatus.CONFLICT, 'ALREADY_RATED', 'You already rated this customer');
+      throw err;
+    }
+    return this.bidderDetail(userId, id);
+  }
+
   // ── bidders ──────────────────────────────────────────────────────────────
 
   async eligibility(userId: string) {
@@ -832,8 +923,15 @@ export class TendersService {
       this.prisma.tender.count({ where }),
     ]);
     const regions = await this.regionNames(rows.map((r) => r.regionId));
+    const [records, joinedCounts] = await Promise.all([this.customerRecords(rows.map((r) => r.customerId)), this.joinedCounts(rows.map((r) => r.id))]);
     return {
-      items: rows.map((t) => ({ ...bidderTeaser(t), region: t.regionId ? regions.get(t.regionId) ?? null : null, myStatus: t.participants[0]?.status ?? null })),
+      items: rows.map((t) => ({
+        ...bidderTeaser(t),
+        region: t.regionId ? regions.get(t.regionId) ?? null : null,
+        myStatus: t.participants[0]?.status ?? null,
+        companiesJoined: joinedCounts.get(t.id) ?? 0,
+        customer: records.get(t.customerId) ?? null,
+      })),
       total,
       page,
       pageSize,
@@ -881,7 +979,9 @@ export class TendersService {
       include: { bid: { include: { files: { select: FILE_SELECT } } } },
     });
     const region = t.regionId ? await this.prisma.region.findUnique({ where: { id: t.regionId }, select: { id: true, nameAr: true, nameEn: true } }) : null;
-    const teaser = { ...bidderTeaser(t), region };
+    const [records, joinedCounts] = await Promise.all([this.customerRecords([t.customerId]), this.joinedCounts([t.id])]);
+    // Richer teaser: scale, companies already in, and the customer's seriousness (history, award rate, reliability).
+    const teaser = { ...bidderTeaser(t), region, companiesJoined: joinedCounts.get(t.id) ?? 0, customer: records.get(t.customerId) ?? null };
     const status = t.status as TenderStatus;
 
     if (!participant || participant.status === 'PENDING_PAYMENT') {
@@ -924,6 +1024,12 @@ export class TendersService {
       canBid: participant.status === 'JOINED' && biddingOpen({ status, deadline: t.deadline, hiddenAt: t.hiddenAt }, new Date()),
       outcome: status === 'AWARDED' ? (awardedToMe ? 'WON' : 'LOST') : status === 'CANCELLED' ? 'CANCELLED' : status === 'EXPIRED_NO_BIDS' ? 'EXPIRED' : null,
       customerContact: awardedToMe ? await this.customerContact(t.customerId) : null,
+      /** Winner only: «المشروع ماشي؟» and my rating of the customer. */
+      followUp: awardedToMe ? { askedAt: t.followUpAt, mine: t.bidderProgress, mineAt: t.bidderProgressAt, customer: t.ownerProgress, customerAt: t.ownerProgressAt } : null,
+      myCustomerReview: awardedToMe
+        ? await this.prisma.tenderCustomerReview.findUnique({ where: { tenderId: t.id }, select: { rating: true, comment: true, createdAt: true } })
+        : null,
+      canRateCustomer: awardedToMe && !!t.awardedAt && Date.now() - t.awardedAt.getTime() >= marketLimits().ratingMinDelayMs,
     };
   }
 

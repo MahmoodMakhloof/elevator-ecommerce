@@ -15,6 +15,7 @@ import {
   ArrayMaxSize,
   ValidateIf,
   ValidateNested,
+  IsBoolean,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
@@ -222,5 +223,27 @@ export class CreateOrderDto {
   @Matches(CHECKOUT_KEY_PATTERN, { message: "idempotencyKey must be 16-100 letters, digits, - or _" })
   idempotencyKey?: string;
 
+  /**
+   * Pay the hold (FULL or DEPOSIT) from the wallet balance first; the rest is
+   * the bank transfer (docs/STORE.md "Wallet"). walletAmount caps how much.
+   */
+  @ApiProperty({ required: false, example: true })
+  @IsOptional()
+  @IsBoolean()
+  useWallet?: boolean;
 
+  @ApiProperty({ required: false, example: 500 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  walletAmount?: number;
+}
+
+/** POST /orders/:id/pay-from-wallet */
+export class PayFromWalletDto {
+  @ApiProperty({ required: false, description: "Most to use (default: as much as the balance covers)" })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amount?: number;
 }

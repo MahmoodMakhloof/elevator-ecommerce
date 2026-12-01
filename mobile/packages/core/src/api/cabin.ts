@@ -483,6 +483,55 @@ export function getInvoice(id: string, signal?: AbortSignal): Promise<InvoiceDet
   return http.get(`/trader/commissions/invoices/${id}`, undefined, { signal });
 }
 
+// ───────────────────────── «سدّد المستحقات» (docs/STORE.md "Trader dues") ─────────────────────────
+
+export type DuesPaymentStatus = 'PENDING_REVIEW' | 'CONFIRMED' | 'REJECTED';
+export type DuesPaymentMethod = 'BANK_TRANSFER' | 'HELD_BALANCE';
+
+export interface DuesPayment {
+  id: string;
+  invoiceId: string;
+  invoiceNumber?: string | null;
+  method: DuesPaymentMethod;
+  status: DuesPaymentStatus;
+  amount: number;
+  reference: string | null;
+  hasReceipt: boolean;
+  rejectionReason: string | null;
+  createdAt: IsoDate;
+  reviewedAt: IsoDate | null;
+}
+
+export interface DuesPayOptions {
+  invoiceId: string;
+  invoiceNumber: string;
+  status: DuesInvoiceStatus;
+  amount: number;
+  payable: boolean;
+  heldForYou: number;
+  canPayFromHeld: boolean;
+  pendingPayment: DuesPayment | null;
+  lastRejection: { reason: string | null; at: IsoDate | null } | null;
+}
+
+export function duesPayOptions(invoiceId: string, signal?: AbortSignal): Promise<DuesPayOptions> {
+  return http.get(`/trader/commissions/invoices/${encodeURIComponent(invoiceId)}/pay-options`, undefined, { signal });
+}
+
+/** Transfer receipt (URL from /upload/receipt) for one invoice; finance confirms it. */
+export function payDuesByTransfer(invoiceId: string, input: { receiptUrl: string; reference?: string }): Promise<DuesPayment> {
+  return http.post(`/trader/commissions/invoices/${encodeURIComponent(invoiceId)}/pay`, input);
+}
+
+/** Close one invoice against money the platform holds for this trader. */
+export function payDuesFromHeld(invoiceId: string): Promise<DuesPayment> {
+  return http.post(`/trader/commissions/invoices/${encodeURIComponent(invoiceId)}/pay-from-held`);
+}
+
+export function listDuesPayments(signal?: AbortSignal): Promise<DuesPayment[]> {
+  return http.get('/trader/commissions/payments', undefined, { signal });
+}
+
 /** null until an admin fills the platform account in. */
 export async function getPlatformPaymentDetails(signal?: AbortSignal): Promise<PlatformPaymentDetails | null> {
   const data = await http.get<PlatformPaymentDetails | null | ''>('/platform/payment-details', undefined, { signal });

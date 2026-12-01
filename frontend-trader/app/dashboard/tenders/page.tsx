@@ -12,6 +12,7 @@ import { RoleGate } from "@/components/RoleGate";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ServiceChips, ServiceOptions, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/kit";
+import { TeaserTrust } from "@/components/tenders/trust";
 import { tendersApi } from "@/lib/tenders/api";
 import type { BrowseRow, Eligibility, ParticipationRow, TenderTeaser } from "@/lib/tenders/types";
 
@@ -53,6 +54,7 @@ function TraderTenders() {
             {L(`${t.linesCount} بند · ${t.filesCount} ملف`, `${t.linesCount} lines · ${t.filesCount} files`)} · {L("رسوم الدخول", "Entry fee")}:{" "}
             {t.entryFee ? money(t.entryFee, t.currency, t.currencyDecimals) : L("مجانًا", "free")}
           </p>
+          <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />
           {extra}
         </Card>
       </Link>

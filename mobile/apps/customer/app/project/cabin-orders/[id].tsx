@@ -5,6 +5,8 @@
  * Mirrors the web /cabin-orders/[id]: number, total, status, the escrow
  * deposit card (bank details + receipt upload while pending/under review),
  * and the frozen design snapshot (both the new `lines` and legacy `selections` shapes).
+ * Also: pay the deposit from the wallet, and «استلمت الكابينة» / report a problem
+ * (CabinDeliveryCard) once shipped.
  */
 
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -18,6 +20,7 @@ import {
   Screen,
   Text,
   formatDate,
+  formatMoney,
   projectsApi,
   useApi,
   useI18n,
@@ -27,6 +30,8 @@ import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
 import { CabinDepositCard } from '../../../src/features/projects/cabin/CabinDepositCard';
 import { snapshotRows } from '../../../src/features/projects/cabin/snapshot';
+import { CabinDeliveryCard } from '../../../src/features/projects/cabin/CabinDeliveryCard';
+import { WalletPayButton } from '../../../src/features/store/components/WalletPayButton';
 
 export default function ProjectCabinOrdersIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -62,7 +67,22 @@ export default function ProjectCabinOrdersIdScreen() {
         </View>
       </Card>
 
+      {/* Wallet pays (the rest of) the deposit; the transfer covers whatever is left. */}
+      {order.status !== 'CANCELLED' && (order.depositStatus === 'PENDING' || order.depositStatus === 'RECEIPT_SUBMITTED') ? (
+        <>
+          {Number(order.walletPaidAmount ?? 0) > 0 ? (
+            <Text variant="caption">{t('projects.cabin.walletPaid', { amount: formatMoney(order.walletPaidAmount ?? 0, order.currency, null, locale) })}</Text>
+          ) : null}
+          <WalletPayButton
+            due={Math.max(0, Number(order.depositAmount) - Number(order.walletPaidAmount ?? 0))}
+            currency={order.currency}
+            pay={() => projectsApi.payCabinDepositFromWallet(order.id)}
+            onPaid={() => void refresh()}
+          />
+        </>
+      ) : null}
       <CabinDepositCard order={order} onUpdated={(o) => setData(o)} />
+      <CabinDeliveryCard order={order} onChanged={() => void refresh()} />
 
       <Card>
         <View style={{ gap: theme.spacing.sm }}>

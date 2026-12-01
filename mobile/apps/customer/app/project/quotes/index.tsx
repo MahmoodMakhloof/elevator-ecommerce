@@ -18,8 +18,9 @@ export default function ProjectQuotesScreen() {
 
   const header = (
     <View style={{ gap: theme.spacing.md }}>
-      <Text variant="caption">{t('projects.quotes.intro')}</Text>
-      <Button label={t('projects.hub.newQuote')} icon="add" variant="electric" onPress={() => router.push('/project/quotes/new')} fullWidth />
+      {/* New quote requests are retired: parts without a price go to the open market. */}
+      <Text variant="caption">{t('projects.quotes.retired')}</Text>
+      <Button label={t('projects.quotes.askMarket')} icon="megaphone-outline" variant="electric" onPress={() => router.push('/request/new')} fullWidth />
       <TrackQuoteForm />
       {signedIn ? (
         <Text variant="subheading" accessibilityRole="header">

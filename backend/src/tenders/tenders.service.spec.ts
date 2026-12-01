@@ -29,7 +29,15 @@ function tenderRow(status: string, over: Record<string, unknown> = {}) {
 
 function prismaFor(tender: any, extra: Record<string, any> = {}) {
   return {
-    tender: { findUnique: jest.fn(async () => tender) },
+    tender: {
+      findUnique: jest.fn(async () => tender),
+      // The customer's history (teaser «نسبة الترسية»): one awarded, one cancelled after publishing.
+      findMany: jest.fn(async () => [
+        { customerId: 'owner', status: 'AWARDED', publishedAt: new Date(), closedAt: new Date(), cancelledBy: null },
+        { customerId: 'owner', status: 'CANCELLED', publishedAt: new Date(), closedAt: null, cancelledBy: 'CUSTOMER' },
+      ]),
+    },
+    tenderCustomerReview: { findMany: jest.fn(async () => [{ customerId: 'owner', rating: 4 }]) },
     region: { findUnique: jest.fn(async () => null) },
     serviceProviderProfile: {
       findMany: jest.fn(async () => [{ id: 'sp1', userId: 'c1', displayName: 'Lift Co', logo: null, rating: 4.5, ratingCount: 3, yearsExperience: 9, user: { proVerifiedAt: new Date() } }]),
@@ -39,9 +47,9 @@ function prismaFor(tender: any, extra: Record<string, any> = {}) {
       findMany: jest.fn(async () => [{ id: 'tr2', companyName: 'Parts Ltd', logo: null, rating: 4, ratingCount: 10, isVerified: true, companySlug: 'parts' }]),
       findUnique: jest.fn(async () => null),
     },
-    tenderParticipant: { findUnique: jest.fn(async () => null) },
+    tenderParticipant: { findUnique: jest.fn(async () => null), groupBy: jest.fn(async () => [{ tenderId: 't1', _count: { _all: 3 } }]) },
     tenderPayment: { findFirst: jest.fn(async () => null) },
-    user: { findUnique: jest.fn(async () => null) },
+    user: { findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
     ...extra,
   } as any;
 }
@@ -87,7 +95,7 @@ describe('TendersService — bidders', () => {
   const technician = { isActive: true, proType: 'TECHNICIAN', proVerifiedAt: new Date(), serviceProviderProfile: { id: 'sp9', hiddenAt: null } };
 
   it('a company that has not joined gets the teaser only (no description, items or files)', async () => {
-    const prisma = prismaFor(tenderRow('OPEN'), { user: { findUnique: jest.fn(async () => company) } });
+    const prisma = prismaFor(tenderRow('OPEN'), { user: { findUnique: jest.fn(async () => company), findMany: jest.fn(async () => []) } });
     prisma.serviceProviderProfile.findUnique = jest.fn(async () => ({ countryCode: 'EG' }));
     const svc = new TendersService(prisma, {} as any, {} as any);
     const v: any = await svc.bidderDetail('c9', 't1');
@@ -95,6 +103,10 @@ describe('TendersService — bidders', () => {
     expect(v.eligible).toBe(true);
     expect(v.canJoin).toBe(true);
     expect(v.teaser.linesCount).toBe(4);
+    // Richer teaser: companies already in, and the customer's seriousness.
+    expect(v.teaser.companiesJoined).toBe(3);
+    expect(v.teaser.customer).toMatchObject({ published: 2, awarded: 1, cancelled: 1, awardRate: 50, reliability: { count: 1, average: 4 } });
+    expect(v.teaser.scale).toEqual({ buildingType: null, floors: null, elevatorsCount: null, valueBand: null });
     const json = JSON.stringify(v);
     expect(json).not.toContain('call me');
     expect(json).not.toContain('98765');

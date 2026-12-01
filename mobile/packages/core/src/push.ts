@@ -36,12 +36,14 @@ export type PushScreen =
   | 'quote-request'
   | 'service-request'
   | 'cabin-order'
+  | 'cabin-designs'
   | 'maintenance'
   // business app
   | 'trader-request'
   | 'trader-order'
   | 'trader-return'
   | 'trader-project-order'
+  | 'market-plan'
   | 'cabin-offer'
   | 'support-ticket';
 

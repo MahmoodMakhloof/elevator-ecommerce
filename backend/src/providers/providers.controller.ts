@@ -26,6 +26,9 @@ import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttl
 import { localeFromHeader } from '../i18n/i18n';
 import { ServiceJobsDispatcher } from '../service-jobs/service-jobs.dispatcher';
 import { ServiceJobsService } from '../service-jobs/service-jobs.service';
+import { ServiceDealsService } from '../service-jobs/service-deals.service';
+import { ServiceContractsService } from '../service-jobs/service-contracts.service';
+import { AnswerDealDto } from '../service-jobs/dto/contracts.dto';
 import { ProviderInboxQueryDto, SubmitServiceOfferDto } from '../service-jobs/dto/service-jobs.dto';
 import {
   AdminJobsQueryDto,
@@ -83,7 +86,10 @@ export class ServiceCategoriesPublicController {
 @Controller('providers')
 @Public()
 export class ProvidersPublicController {
-  constructor(private readonly providers: ProvidersService) {}
+  constructor(
+    private readonly providers: ProvidersService,
+    private readonly deals: ServiceDealsService,
+  ) {}
 
   @Get()
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
@@ -103,8 +109,11 @@ export class ProvidersPublicController {
   @UseGuards(OptionalJwtAuthGuard)
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @ApiOperation({ summary: 'A provider profile with recent reviews; signed in: my contact/rating state' })
-  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') viewerId?: string) {
-    return this.providers.publicProfile(id, viewerId ?? null);
+  async profile(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') viewerId?: string) {
+    const p = await this.providers.publicProfile(id, viewerId ?? null);
+    // Signed in: my «اتفقت مع مين؟» state for my latest profile contact.
+    if (viewerId && p.me) return { ...p, me: { ...(p.me as object), deal: await this.deals.forProfile(viewerId, id).catch(() => null) } };
+    return p;
   }
 
   @Get(':id/reviews')
@@ -124,7 +133,10 @@ export class ProvidersPublicController {
 @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class ProvidersCustomerController {
-  constructor(private readonly providers: ProvidersService) {}
+  constructor(
+    private readonly providers: ProvidersService,
+    private readonly deals: ServiceDealsService,
+  ) {}
 
   @Post(':id/contact')
   @HttpCode(HttpStatus.OK)
@@ -138,6 +150,13 @@ export class ProvidersCustomerController {
   @ApiOperation({ summary: 'Rate a provider I contacted from its profile (24 h after the contact)' })
   rate(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RateProviderDto) {
     return this.providers.rateFromProfile(userId, id, dto);
+  }
+
+  @Post('reveals/:revealId/deal')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Answer «اتفقت مع مين؟ بكام؟» for one of my contacts (profile or job)' })
+  answerDeal(@CurrentUser('id') userId: string, @Param('revealId', ParseUUIDPipe) revealId: string, @Body() dto: AnswerDealDto) {
+    return this.deals.answerForReveal(userId, revealId, dto);
   }
 
   @Post('reveals/:revealId/review')
@@ -284,6 +303,8 @@ export class ProvidersAdminController {
     private readonly admin: ProvidersAdminService,
     private readonly reports: ServiceReportsService,
     private readonly categories: ServiceCategoriesService,
+    private readonly contracts: ServiceContractsService,
+    private readonly deals: ServiceDealsService,
   ) {}
 
   @Get('categories')
@@ -420,8 +441,12 @@ export class ProvidersAdminController {
   }
 
   @Get('kpis')
-  kpis(@Query() q: AdminKpisQueryDto) {
-    return this.admin.kpis(q);
+  @ApiOperation({ summary: 'Services KPIs + maintenance contracts + deal confirmation («اتفقت مع مين؟») for a range' })
+  async kpis(@Query() q: AdminKpisQueryDto) {
+    const base = await this.admin.kpis(q);
+    const range = { from: base.range.from, to: base.range.to, countryCode: q.countryCode };
+    const [contracts, deals, trust] = await Promise.all([this.contracts.kpis(range), this.deals.kpis(range), this.admin.trustKpis(q.countryCode)]);
+    return { ...base, contracts, deals, trust };
   }
 }
 

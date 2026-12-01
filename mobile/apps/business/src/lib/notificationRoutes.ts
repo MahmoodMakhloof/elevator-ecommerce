@@ -45,6 +45,9 @@ function traderRoute(data: PushData): Href | null {
       const projectId = str(data.projectId) ?? (str(data.projectOrderId) ? null : str(data.id));
       return detail('/trader/projects/[id]', projectId, '/trader/projects');
     }
+    case 'market-plan':
+      // Open-market subscription activated / rejected (profit switch).
+      return '/trader/market-plan' as Href;
     default:
       return null;
   }
@@ -67,13 +70,15 @@ function providerRoute(data: PushData): Href | null {
       return detail('/provider/job/[id]', pick(data, 'id', 'jobId'), '/(provider)/jobs');
     case 'provider-subscription':
       return '/provider/subscription' as Href;
+    case 'provider-contract':
+      return detail('/provider/contract/[id]', pick(data, 'id'), '/provider/contracts');
     default:
       return null;
   }
 }
 
-const PROVIDER_SCREENS = new Set(['provider-job', 'provider-subscription']);
-const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order']);
+const PROVIDER_SCREENS = new Set(['provider-job', 'provider-subscription', 'provider-contract']);
+const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order', 'market-plan']);
 const FACTORY_SCREENS = new Set(['cabin-offer', 'cabin-order']);
 
 export const resolveNotification: NotificationResolver = (data) => {

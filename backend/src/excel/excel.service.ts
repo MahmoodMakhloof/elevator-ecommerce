@@ -284,6 +284,9 @@ export interface BomSheetLine {
   unit: string;
   /** Flattened required attributes ("Capacity: 630 kg; Stops: 6"). */
   specs?: string | null;
+  /** «تقديري» catalog unit price / line total (BOM tool estimate); null = not available. */
+  estimatedUnitPrice?: number | null;
+  estimatedTotal?: number | null;
 }
 
 export interface BomSheetMeta {
@@ -293,6 +296,11 @@ export interface BomSheetMeta {
   /** [label, value] rows shown on the project sheet (specs summary). */
   summary?: Array<[string, string | number]>;
   generatedAt?: Date;
+  /**
+   * BOM tool estimate (docs/BOM_TOOL.md): when set, two «تقديري» columns are
+   * added after the bidder columns and the range is written on the project sheet.
+   */
+  estimate?: { currency: string; low: number; high: number; pricedLines: number; totalLines: number } | null;
 }
 
 const BOM_SHEET_COPY: Record<BomSheetLang, {
@@ -304,6 +312,10 @@ const BOM_SHEET_COPY: Record<BomSheetLang, {
   description: string;
   generated: string;
   note: string;
+  estimateHeaders: [string, string];
+  estimateRow: string;
+  estimateNote: string;
+  notAvailable: string;
 }> = {
   ar: {
     linesSheet: 'قائمة المواد',
@@ -314,6 +326,10 @@ const BOM_SHEET_COPY: Record<BomSheetLang, {
     description: 'الوصف',
     generated: 'تاريخ الإصدار',
     note: 'أُعدّت هذه القائمة بأداة قوائم المواد المجانية من مونترا. يمكن للمورّدين تعبئة عمودي «سعر الوحدة» و«الإجمالي».',
+    estimateHeaders: ['سعر الوحدة (تقديري)', 'الإجمالي (تقديري)'],
+    estimateRow: 'التكلفة التقديرية',
+    estimateNote: 'تقديري من أسعار متجر مونترا الحالية للبنود المطابقة فقط، وقد يتغير. البنود دون سعر: غير متاح.',
+    notAvailable: 'غير متاح',
   },
   en: {
     linesSheet: 'BOM',
@@ -324,6 +340,10 @@ const BOM_SHEET_COPY: Record<BomSheetLang, {
     description: 'Description',
     generated: 'Generated',
     note: "Prepared with Montra's free BOM tool. Suppliers can fill in the \"Unit price\" and \"Total\" columns.",
+    estimateHeaders: ['Unit price (estimate)', 'Total (estimate)'],
+    estimateRow: 'Estimated cost',
+    estimateNote: "Estimate from Montra's current store prices for matched lines only; it may change. Lines without a price: n/a.",
+    notAvailable: 'n/a',
   },
 };
 
@@ -339,8 +359,11 @@ export function buildBomWorkbook(lines: BomSheetLine[], meta: BomSheetMeta, lang
     throw new BadRequestException(`A BOM export is limited to ${MAX_BOM_EXPORT_LINES} lines`);
   }
   const copy = BOM_SHEET_COPY[lang] ?? BOM_SHEET_COPY.ar;
+  const est = meta.estimate ?? null;
+  const money = (v: number | null | undefined) =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : copy.notAvailable;
   const rows: (string | number | null)[][] = [
-    copy.headers,
+    est ? [...copy.headers, ...copy.estimateHeaders] : copy.headers,
     ...lines.map((line, i) => [
       i + 1,
       sanitizeSheetText(line.role),
@@ -352,11 +375,12 @@ export function buildBomWorkbook(lines: BomSheetLine[], meta: BomSheetMeta, lang
       null,
       null,
       null,
+      ...(est ? [money(line.estimatedUnitPrice), money(line.estimatedTotal)] : []),
     ]),
   ];
   const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 40 }, { wch: 16 }, { wch: 8 }, { wch: 8 }, { wch: 45 }, { wch: 14 }, { wch: 14 }, { wch: 24 }];
-  sheet['!autofilter'] = { ref: `A1:J${rows.length}` };
+  sheet['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 40 }, { wch: 16 }, { wch: 8 }, { wch: 8 }, { wch: 45 }, { wch: 14 }, { wch: 14 }, { wch: 24 }, ...(est ? [{ wch: 18 }, { wch: 18 }] : [])];
+  sheet['!autofilter'] = { ref: `A1:${est ? 'L' : 'J'}${rows.length}` };
 
   const generated = (meta.generatedAt ?? new Date()).toISOString().slice(0, 10);
   const projectRows: (string | number)[][] = [
@@ -364,9 +388,13 @@ export function buildBomWorkbook(lines: BomSheetLine[], meta: BomSheetMeta, lang
     ...(meta.reference ? [[copy.reference, sanitizeSheetText(meta.reference)]] : []),
     ...(meta.description ? [[copy.description, sanitizeSheetText(meta.description)]] : []),
     ...(meta.summary ?? []).map(([label, value]) => [sanitizeSheetText(label), typeof value === 'number' ? value : sanitizeSheetText(value)]),
+    ...(est
+      ? [[copy.estimateRow, sanitizeSheetText(`${est.low} – ${est.high} ${est.currency} (${est.pricedLines}/${est.totalLines})`)]]
+      : []),
     [copy.generated, generated],
     [],
     [copy.note],
+    ...(est ? [[copy.estimateNote]] : []),
   ];
   const projectSheet = XLSX.utils.aoa_to_sheet(projectRows);
   projectSheet['!cols'] = [{ wch: 24 }, { wch: 60 }];

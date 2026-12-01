@@ -37,7 +37,10 @@ export default function MyJobsScreen() {
           keyExtractor={(j) => j.id}
           contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}
           ListHeaderComponent={
-            <Button label={t('services.jobs.newJob')} icon="add" variant="electric" onPress={() => router.push('/technicians/request')} style={styles.cta} />
+            <View style={styles.gap}>
+              <Button label={t('services.jobs.newJob')} icon="add" variant="electric" onPress={() => router.push('/technicians/request')} />
+              <Button label={t('contracts.action.myContracts')} icon="document-text-outline" variant="outline" onPress={() => router.push('/technicians/contracts')} style={styles.cta} />
+            </View>
           }
           renderItem={({ item }) => (
             <Card onPress={() => router.push({ pathname: '/technicians/jobs/[id]', params: { id: item.id } })} accessibilityLabel={item.title}>

@@ -182,6 +182,8 @@ export default function ShopOrdersIdScreen() {
                   <Text variant="caption">
                     {t(`store.order.fee${feeState(so)}`, { amount: money(so.deliveryFee, order.currency) })}
                   </Text>
+                ) : so.deliveryFeeEstimate != null ? (
+                  <Text variant="caption">{t('store.estimate.shipmentLine', { amount: money(so.deliveryFeeEstimate, order.currency) })}</Text>
                 ) : (
                   <Text variant="caption">{t('store.order.feePending')}</Text>
                 )}

@@ -1,11 +1,21 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { TenderFilesService } from "../../tenders/tender-files.service";
+import { PricingEngineService } from "../../pricing-engine/pricing-engine.service";
 import {
   BomSheetLang,
+  BomSheetLine,
   MAX_BOM_EXPORT_LINES,
   buildBomWorkbook,
 } from "../../excel/excel.service";
+import {
+  BomEstimate,
+  CatalogPrice,
+  EstimateLineInput,
+  estimateBom,
+  itemIdsToPrice,
+  normalizeEstimateLines,
+} from "./bom-estimate";
 import {
   BomRowLike,
   TenderLineItem,
@@ -59,7 +69,71 @@ export class BomToolService {
     // The tenders module owns tender file storage/serving (tenders/<file>,
     // /api/v1/tender-files/<file>); we only hand it the generated buffer.
     @Optional() private readonly tenderFiles?: TenderFilesService,
+    // Public customer prices for the «تقديري» estimate (regular price, no pro discount).
+    @Optional() private readonly pricingEngine?: PricingEngineService,
   ) {}
+
+  /** Regular public price + stock per catalog item; unpriceable items → unitPrice null. */
+  private async catalogPrices(itemIds: string[]): Promise<Map<string, CatalogPrice>> {
+    const prices = new Map<string, CatalogPrice>();
+    if (!this.pricingEngine || !itemIds.length) return prices;
+    const engine = this.pricingEngine;
+    const BATCH = 8;
+    for (let i = 0; i < itemIds.length; i += BATCH) {
+      const chunk = itemIds.slice(i, i + BATCH);
+      const results = await Promise.all(
+        chunk.map(async (id) => {
+          try {
+            // No client id: the regular price everyone sees on the storefront.
+            const r = await engine.getItemPrice(id);
+            return [id, { unitPrice: Number(r.finalPrice) || null, stock: Number(r.stockAvailability?.totalStock) || 0 }] as const;
+          } catch {
+            return [id, { unitPrice: null, stock: 0 }] as const;
+          }
+        }),
+      );
+      for (const [id, p] of results) prices.set(id, p);
+    }
+    return prices;
+  }
+
+  private async estimate(lines: EstimateLineInput[]): Promise<BomEstimate> {
+    return estimateBom(lines, await this.catalogPrices(itemIdsToPrice(lines)));
+  }
+
+  /** POST /projects/bom/estimate — guest lines (raw catalog ids from the preview). */
+  async estimateGuest(body: { lines?: unknown }): Promise<BomEstimate> {
+    let lines: EstimateLineInput[];
+    try {
+      lines = normalizeEstimateLines(body?.lines);
+    } catch (err) {
+      throw new BadRequestException((err as Error).message);
+    }
+    return this.estimate(lines);
+  }
+
+  /**
+   * GET /projects/:id/bom-estimate — the owner's saved BOM. Lines are keyed by
+   * bom item id and carry the RAW catalog item id (same as the tender
+   * hand-over), so the client can add matched lines to the store cart.
+   */
+  async estimateProject(projectId: string, userId: string): Promise<BomEstimate> {
+    const project = await this.ownedProject(projectId, userId);
+    return this.estimate(
+      project.bomItems.map((row: any) => ({ key: row.id, itemId: row.item?.id ?? row.itemId ?? null, quantity: Number(row.quantity) || 0 })),
+    );
+  }
+
+  private static withEstimate(sheet: BomSheetLine[], est: BomEstimate | null): BomSheetLine[] {
+    if (!est) return sheet;
+    return sheet.map((line, i) => ({ ...line, estimatedUnitPrice: est.lines[i]?.unitPrice ?? null, estimatedTotal: est.lines[i]?.total ?? null }));
+  }
+
+  private static estimateMeta(est: BomEstimate | null) {
+    if (!est) return null;
+    const s = est.summary;
+    return { currency: s.currency, low: s.low, high: s.high, pricedLines: s.pricedLines, totalLines: s.totalLines };
+  }
 
   private async ownedProject(projectId: string, userId: string) {
     const project = await this.prisma.project.findFirst({
@@ -97,22 +171,30 @@ export class BomToolService {
     return rows;
   }
 
-  async exportProject(projectId: string, userId: string, langInput?: unknown) {
+  /**
+   * `withEstimate` (default true) adds the «تقديري» columns. The sheet
+   * attached to a tender is built without them: bidders price from scratch.
+   */
+  async exportProject(projectId: string, userId: string, langInput?: unknown, opts: { withEstimate?: boolean } = {}) {
     const lang = normalizeLang(langInput);
     const project = await this.ownedProject(projectId, userId);
     if (!project.bomItems.length) throw new BadRequestException("The project has no BOM lines to export");
     const reference = projectReference(project.id);
-    const buffer = buildBomWorkbook(toSheetLines(project.bomItems as BomRowLike[], lang), {
+    const est = opts.withEstimate === false
+      ? null
+      : await this.estimate(project.bomItems.map((row: any) => ({ key: row.id, itemId: row.item?.id ?? row.itemId ?? null, quantity: Number(row.quantity) || 0 })));
+    const buffer = buildBomWorkbook(BomToolService.withEstimate(toSheetLines(project.bomItems as BomRowLike[], lang), est), {
       projectName: project.name,
       reference,
       description: project.description,
       summary: this.summary(project, lang),
+      estimate: BomToolService.estimateMeta(est),
     }, lang);
     return { buffer, filename: bomFileName(reference), mime: XLSX_MIME };
   }
 
   /** Guest export: lines come from the browser/app (no project saved). */
-  exportGuest(body: { name?: unknown; lines?: unknown; lang?: unknown }) {
+  async exportGuest(body: { name?: unknown; lines?: unknown; lang?: unknown }) {
     const lang = normalizeLang(body?.lang);
     let rows: BomRowLike[];
     try {
@@ -121,7 +203,8 @@ export class BomToolService {
       throw new BadRequestException((err as Error).message);
     }
     const name = typeof body?.name === "string" && body.name.trim() ? body.name.trim().slice(0, 150) : lang === "ar" ? "مشروع مصعد" : "Elevator project";
-    const buffer = buildBomWorkbook(toSheetLines(rows, lang), { projectName: name }, lang);
+    const est = await this.estimate(rows.map((row, i) => ({ key: `l${i + 1}`, itemId: row.itemId ?? null, quantity: Number(row.quantity) || 0 })));
+    const buffer = buildBomWorkbook(BomToolService.withEstimate(toSheetLines(rows, lang), est), { projectName: name, estimate: BomToolService.estimateMeta(est) }, lang);
     return { buffer, filename: bomFileName("bom"), mime: XLSX_MIME };
   }
 
@@ -138,7 +221,7 @@ export class BomToolService {
     const includeLines = opts.includeLines !== false && opts.includeLines !== "false";
     const items = includeLines ? toTenderItems(project.bomItems as BomRowLike[], lang) : [];
 
-    const exported = project.bomItems.length ? await this.exportProject(projectId, userId, lang) : null;
+    const exported = project.bomItems.length ? await this.exportProject(projectId, userId, lang, { withEstimate: false }) : null;
     const attachments: TenderAttachmentRef[] = [];
     if (exported && this.tenderFiles) {
       try {

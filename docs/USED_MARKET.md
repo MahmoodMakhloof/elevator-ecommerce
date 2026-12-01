@@ -68,3 +68,13 @@ Account deletion removes the user's listings (`removedAt`, text and documents cl
 Web code: `components/used/*` and `lib/used/{api,types,asset}.ts` are the **same files** in frontend-client and frontend-trader; only
 `lib/used/adapter.ts` differs (session header, routes, toasts). Mobile: `apps/*/app/used/` and `src/features/used/kit.tsx` are identical in
 both apps; `src/features/used/gate.ts` differs.
+
+## Market completeness (COMPLETE-MARKET)
+
+| Topic | Rule |
+|---|---|
+| Deal confirmation | «هل اشتريت هذا الإعلان؟»: an in-app notice + push (`used-contacts`) 24 h after a reveal, and again when the seller marks the listing «مباع» (`usedDealPromptDue`, ≤ 2 asks). `POST /used/reveals/:revealId/deal {outcome: BOUGHT|NOT_YET|BOUGHT_ELSEWHERE|GAVE_UP, amount?}` (one answer per listing and buyer, `market_deals`, market `USED`). `GET /used/me/contacts` rows carry `deal` and `dealCard`; `GET /used/me/listings` rows carry `confirmedBuyers` (shown under «مباع» to the seller). Admin: the listing page lists the answers; GMV/conversion on `/dashboard/market-deals`. |
+| Duplicate photos | Exact content hash: every upload already has its SHA-256 (`uploaded_assets.sha256`); a listing's hashes go to `used_listing_image_hashes`. The **same seller** reusing a photo of one of their own live listings → 409 `USED_DUPLICATE_PHOTO` («علّم الإعلان القديم مباع أو عدّله»). A photo already in **another seller's** listing → published, `duplicateFlag` + `duplicateOfId`, admin notice; admin filter «صور مكررة» and a badge linking the other listing. A perceptual (average) hash would need an image decoder (new dependency), so it is not done. |
+| «بِيع بالفعل» | Report reason `ALREADY_SOLD` (listings only); the seller gets «هل بِيع إعلانك؟» asking to mark it «مباع». |
+| Open-market link | Open-market requests with «أقبل قطعًا مستعملة» open a «مطلوب» ad on the customer's behalf (matching sellers are told) and show matching listings on the request page; the no-response rescue shows them too (docs/OPEN_MARKET.md). |
+
