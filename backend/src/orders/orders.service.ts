@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   InternalServerErrorException,
   Logger,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -103,7 +104,7 @@ export class OrdersService {
     private loyaltyService: LoyaltyService,
     private walletService: WalletService,
     private uploadedAssets: UploadedAssetService,
-    private shippingEstimates?: ShippingEstimateService
+    @Optional() private shippingEstimates?: ShippingEstimateService
   ) {}
 
   /**
