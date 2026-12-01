@@ -59,7 +59,7 @@ export class MarketInsightsService {
     if (tx) await tx.$queryRaw`SELECT id FROM trader_profiles WHERE id = ${traderId} FOR UPDATE`;
     const [tier, used] = await Promise.all([this.tierOf(traderId, now), this.usedThisMonth(traderId, now, tx ?? this.prisma)]);
     const gate = marketOfferGate({ phase: s.phase, tier, usedThisMonth: used, freeOffersPerMonth: s.freeOffersPerMonth, now });
-    if (gate.allowed) return;
+    if (gate.allowed === true) return;
     throw new HttpException(
       {
         statusCode: 402,

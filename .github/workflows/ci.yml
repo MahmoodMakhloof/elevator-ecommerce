@@ -140,7 +140,8 @@ jobs:
   # and on a phone, in Arabic. Like every job here it gates deploy.yml.
   browser:
     name: Browser · Playwright (desktop + mobile)
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's bundled Chromium has no build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       mysql:

@@ -16,6 +16,7 @@ import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
@@ -91,13 +92,18 @@ function SettingsTab() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="phase">المرحلة (market.phase)</Label>
-          <select id="phase" value={form.phase} onChange={(e) => setForm({ ...form, phase: e.target.value as MarketPhase })} className="h-10 w-full rounded border border-input bg-card px-3 text-sm">
-            {(Object.keys(MARKET_PHASE_AR) as MarketPhase[]).map((p) => (
-              <option key={p} value={p}>
-                {MARKET_PHASE_AR[p]}
-              </option>
-            ))}
-          </select>
+          <Select value={form.phase} onValueChange={(v) => setForm({ ...form, phase: v as MarketPhase })}>
+            <SelectTrigger id="phase" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(MARKET_PHASE_AR) as MarketPhase[]).map((p) => (
+                <SelectItem key={p} value={p}>
+                  {MARKET_PHASE_AR[p]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p className="text-xs text-muted-foreground">
             تعديل العرض مجاني دائمًا؛ الحد يحسب العروض الجديدة في الشهر الميلادي. يرى التاجر عدّاد الاستخدام فقط حين لا تكون المرحلة «مفتوح».
           </p>

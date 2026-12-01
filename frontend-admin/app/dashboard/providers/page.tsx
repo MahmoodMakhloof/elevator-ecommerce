@@ -11,6 +11,7 @@ import { Users } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, SearchInput, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
@@ -88,10 +89,13 @@ export default function ProvidersPage() {
         />
         <div className="flex flex-wrap gap-2">
           <div className="w-44"><CountrySelect value={countryCode} onChange={(v) => { setCountryCode(v); setPage(1); }} countries={countries} emptyLabel="كل الدول" /></div>
-          <select value={tier} onChange={(e) => { setTier(e.target.value); setPage(1); }} aria-label="الخطة" className="h-10 rounded border border-input bg-card px-3 text-sm">
-            <option value="">كل الخطط</option>
-            {Object.entries(TIER_AR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <Select value={tier || "all"} onValueChange={(v) => { setTier(v === "all" ? "" : v); setPage(1); }}>
+            <SelectTrigger aria-label="الخطة" className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل الخطط</SelectItem>
+              {Object.entries(TIER_AR).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <div className="w-56"><SearchInput value={search} debounceMs={350} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="الاسم أو الهاتف" /></div>
         </div>
       </div>

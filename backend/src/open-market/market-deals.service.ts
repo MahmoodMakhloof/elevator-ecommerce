@@ -59,7 +59,7 @@ export class MarketDealsService {
     if (!r) throw new NotFoundException('Request not found');
     if (!r.offers.length) throw new ForbiddenException({ statusCode: 403, code: 'DEAL_NO_REVEAL', message: t(locale, 'market.deal.err.noReveal') });
     const clean = cleanDealAnswer(dto, r.offers.map((o) => o.traderId), r.country.currencyDecimals);
-    if (!clean.ok) this.fail(locale, clean.code);
+    if (clean.ok === false) this.fail(locale, clean.code);
     const offerId = clean.traderId ? r.offers.find((o) => o.traderId === clean.traderId)?.id ?? null : null;
     const data = {
       outcome: clean.outcome,
@@ -89,7 +89,7 @@ export class MarketDealsService {
     const l = await this.prisma.usedListing.findUnique({ where: { id: reveal.listingId }, select: { id: true, countryCode: true, currency: true, currencyDecimals: true } });
     if (!l) throw new NotFoundException('Listing not found');
     const clean = cleanDealAnswer(dto, [], l.currencyDecimals, { requireTrader: false });
-    if (!clean.ok) this.fail(locale, clean.code);
+    if (clean.ok === false) this.fail(locale, clean.code);
     const data = { outcome: clean.outcome, amount: clean.amount, currency: clean.amount != null ? l.currency : null, answeredAt: now };
     const deal = await this.prisma.marketDeal.upsert({
       where: { listingId_userId: { listingId: l.id, userId } },

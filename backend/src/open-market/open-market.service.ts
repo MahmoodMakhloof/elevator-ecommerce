@@ -633,7 +633,7 @@ export class OpenMarketService {
       }),
       offers.length ? this.insights.lineMarketStats(request.countryCode, lines, now) : Promise.resolve({} as Record<number, { median: number; count: number; currency: string }>),
     ]);
-    const hintsFor = (o: O) => {
+    const hintsFor = (o: { lineItems: unknown; options: unknown }) => {
       const items = storedOfferLines(o.lineItems);
       const out: Array<{ line: number; near: true; median: number; count: number }> = [];
       if (items) {
@@ -759,7 +759,7 @@ export class OpenMarketService {
       },
       limits,
     );
-    if (!decision.allowed) {
+    if (decision.allowed === false) {
       const message =
         decision.reason === 'TOO_SOON'
           ? t(locale, 'market.rating.tooSoon', { hours: Math.round(limits.ratingMinDelayMs / 3_600_000) })
@@ -1141,14 +1141,14 @@ export class OpenMarketService {
       throw new BadRequestException({ statusCode: 400, code, message: t(locale, LINE_ERROR_KEYS[code] ?? 'market.offer.noPrices', extra), ...extra });
     };
     const mode = pricingMode(req.lineCount, !!dto.options?.length, !!dto.lines?.length);
-    if (!mode.ok) return fail(mode.code);
+    if (mode.ok === false) return fail(mode.code);
     let options: Options;
     let lineItems: ReturnType<typeof storedOfferLines> = null;
     if (mode.ok && mode.mode === 'LINES') {
       const cleaned = cleanOfferLines(dto.lines, requestLines(req), currencyDecimals);
-      if (!cleaned.ok) return fail(cleaned.code, cleaned.line ? { line: cleaned.line } : {});
+      if (cleaned.ok === false) return fail(cleaned.code, cleaned.line ? { line: cleaned.line } : {});
       const total = offerTotal(cleaned.items, dto.total, currencyDecimals);
-      if (!total.ok) return fail(total.code, { linesSum: total.linesSum });
+      if (total.ok === false) return fail(total.code, { linesSum: total.linesSum });
       lineItems = cleaned.items;
       // Older apps read `options`: one price, the total.
       options = [{ label: '', price: total.total }];

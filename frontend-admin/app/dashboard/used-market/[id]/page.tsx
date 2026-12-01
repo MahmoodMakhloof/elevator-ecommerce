@@ -75,11 +75,11 @@ export default function UsedListingAdminPage() {
       <PageHeader title={`${l.reference} — ${l.title}`} backHref="/dashboard/used-market" backLabel="سوق المستعمل" />
       <div className="flex flex-wrap gap-2 text-sm">
         <span className="rounded bg-muted px-2 py-0.5">{USED_STATUS[l.status] ?? l.status}</span>
-        <span className={`rounded px-2 py-0.5 ${l.safetyCritical ? "bg-amber-100 text-amber-800" : "bg-muted"}`}>{l.category?.nameAr ?? "—"}{l.safetyCritical ? " · قسم أمان" : ""}</span>
-        {l.safetyFlag ? <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">كلمات أمان في النص (للعلم)</span> : null}
-        {l.hiddenAt ? <span className="rounded bg-red-100 px-2 py-0.5 text-red-800">{l.fraudAt ? "احتيال" : "مخفي"}: {l.hiddenReason}</span> : null}
+        <span className={`rounded px-2 py-0.5 ${l.safetyCritical ? "bg-warning-soft text-warning-text" : "bg-muted"}`}>{l.category?.nameAr ?? "—"}{l.safetyCritical ? " · قسم أمان" : ""}</span>
+        {l.safetyFlag ? <span className="rounded bg-warning-soft px-2 py-0.5 text-warning-text">كلمات أمان في النص (للعلم)</span> : null}
+        {l.hiddenAt ? <span className="rounded bg-destructive-soft px-2 py-0.5 text-destructive">{l.fraudAt ? "احتيال" : "مخفي"}: {l.hiddenReason}</span> : null}
         {l.duplicateFlag ? (
-          <span className="rounded bg-orange-100 px-2 py-0.5 text-orange-800">
+          <span className="rounded bg-warning-soft px-2 py-0.5 text-warning-text">
             صورة مطابقة لإعلان بائع آخر
             {l.duplicateOf ? (
               <>
@@ -92,11 +92,11 @@ export default function UsedListingAdminPage() {
           </span>
         ) : null}
         {l.deals?.length ? (
-          <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800">
+          <span className="rounded bg-success-soft px-2 py-0.5 text-success">
             إجابات المشترين: {l.deals.map((d) => `${DEAL_OUTCOME_AR[d.outcome] ?? d.outcome}${d.amount != null ? ` (${d.amount} ${d.currency ?? ""})` : ""}`).join("، ")}
           </span>
         ) : null}
-        {l.featured ? <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-800">مميز حتى <DateText value={l.featuredUntil ?? ""} /></span> : null}
+        {l.featured ? <span className="rounded bg-info-soft px-2 py-0.5 text-info">مميز حتى <DateText value={l.featuredUntil ?? ""} /></span> : null}
       </div>
 
       <div className="flex flex-wrap gap-2">

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Section, useConfirm } from "@/components/admin";
 import { useCountries } from "@/components/market/pickers";
@@ -147,9 +148,12 @@ export default function ServiceCategoriesPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="group">المجموعة</Label>
-              <select id="group" value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value as CategoryGroup })} className="h-10 w-full rounded border border-input bg-card px-3 text-sm">
-                {GROUPS.map((g) => <option key={g} value={g}>{GROUP_AR[g]}</option>)}
-              </select>
+              <Select value={form.group} onValueChange={(v) => setForm({ ...form, group: v as CategoryGroup })}>
+                <SelectTrigger id="group" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {GROUPS.map((g) => <SelectItem key={g} value={g}>{GROUP_AR[g]}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label htmlFor="icon">الأيقونة (اختياري)</Label>

@@ -11,7 +11,9 @@ import { Recycle } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
-import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, StatCard, useConfirm } from "@/components/admin";
+import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, StatCard, useConfirm, usePrompt } from "@/components/admin";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CHART_COLORS } from "@/lib/chart-colors";
 import { apiErrorText } from "@/lib/i18n";
 import { useAsync } from "@/lib/use-async";
 import {
@@ -106,11 +108,11 @@ function ListingRow({ l }: { l: UsedAdminListing }) {
       </div>
       <div className="flex flex-col items-end gap-1 text-xs">
         <span className="rounded bg-muted px-2 py-0.5">{USED_STATUS[l.status] ?? l.status}</span>
-        {l.safetyCritical ? <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">قسم أمان · {l.documents.length} مستند</span> : null}
-        {l.safetyFlag ? <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">كلمات أمان في النص</span> : null}
-        {l.duplicateFlag ? <span className="rounded bg-orange-100 px-2 py-0.5 text-orange-800">صورة مكررة</span> : null}
-        {l.hiddenAt ? <span className="rounded bg-red-100 px-2 py-0.5 text-red-800">{l.fraudAt ? "احتيال" : "مخفي"}</span> : null}
-        {l.featured ? <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-800">مميز</span> : null}
+        {l.safetyCritical ? <span className="rounded bg-warning-soft px-2 py-0.5 text-warning-text">قسم أمان · {l.documents.length} مستند</span> : null}
+        {l.safetyFlag ? <span className="rounded bg-warning-soft px-2 py-0.5 text-warning-text">كلمات أمان في النص</span> : null}
+        {l.duplicateFlag ? <span className="rounded bg-warning-soft px-2 py-0.5 text-warning-text">صورة مكررة</span> : null}
+        {l.hiddenAt ? <span className="rounded bg-destructive-soft px-2 py-0.5 text-destructive">{l.fraudAt ? "احتيال" : "مخفي"}</span> : null}
+        {l.featured ? <span className="rounded bg-info-soft px-2 py-0.5 text-info">مميز</span> : null}
       </div>
     </li>
   );
@@ -140,16 +142,22 @@ function Listings({ fixedStatus }: { fixedStatus?: string }) {
     <div className="space-y-3">
       {!fixedStatus ? (
         <div className="flex flex-wrap gap-2">
-          <select className={sel} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="الحالة">
-            <option value="">كل الحالات</option>
-            {Object.entries(USED_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>{v}{data.data?.counts?.[k] != null ? ` (${data.data.counts[k]})` : ""}</option>
-            ))}
-          </select>
-          <select className={sel} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label="القسم">
-            <option value="">كل الأقسام</option>
-            {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nameAr}</option>)}
-          </select>
+          <Select value={status || "all"} onValueChange={(v) => { setStatus(v === "all" ? "" : v); setPage(1); }}>
+            <SelectTrigger aria-label="الحالة" className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل الحالات</SelectItem>
+              {Object.entries(USED_STATUS).map(([k, v]) => (
+                <SelectItem key={k} value={k}>{v}{data.data?.counts?.[k] != null ? ` (${data.data.counts[k]})` : ""}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={categoryId || "all"} onValueChange={(v) => { setCategoryId(v === "all" ? "" : v); setPage(1); }}>
+            <SelectTrigger aria-label="القسم" className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل الأقسام</SelectItem>
+              {(cats.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nameAr}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <input className={sel} placeholder="الدولة (EG)" maxLength={2} value={countryCode} onChange={(e) => { setCountryCode(e.target.value.toUpperCase()); setPage(1); }} />
           <input className={sel} placeholder="بحث: عنوان، رقم، ماركة" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
           <label className="flex items-center gap-1 text-sm">
@@ -278,9 +286,12 @@ function ReportCard({ r, onChanged }: { r: UsedReport; onChanged: () => void }) 
           {r.seller ? <Button size="sm" variant="destructive" disabled={busy} onClick={() => void resolve("MUTE_SELLER", "إيقاف البائع عن النشر", true)}>إيقاف البائع</Button> : null}
           {r.reviews.length ? (
             <>
-              <select className="h-9 rounded border px-2" value={reviewId} onChange={(e) => setReviewId(e.target.value)} aria-label="التقييم">
-                {r.reviews.map((v) => <option key={v.id} value={v.id}>★{v.rating} {v.comment?.slice(0, 30) ?? ""}</option>)}
-              </select>
+              <Select value={reviewId} onValueChange={setReviewId}>
+                <SelectTrigger size="sm" aria-label="التقييم" className="max-w-56"><SelectValue placeholder="اختر التقييم" /></SelectTrigger>
+                <SelectContent>
+                  {r.reviews.map((v) => <SelectItem key={v.id} value={v.id}>★{v.rating} {v.comment?.slice(0, 30) ?? ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
               <Button size="sm" variant="outline" disabled={busy || !reviewId} onClick={() => void resolve("HIDE_REVIEW", "إخفاء التقييم")}>إخفاء التقييم</Button>
             </>
           ) : null}
@@ -465,9 +476,12 @@ function Kpis() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <select className="h-10 rounded border px-3 text-sm" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="الفترة">
-          {[7, 30, 90, 365].map((d) => <option key={d} value={d}>آخر {d} يومًا</option>)}
-        </select>
+        <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
+          <SelectTrigger aria-label="الفترة" className="w-40"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {[7, 30, 90, 365].map((d) => <SelectItem key={d} value={String(d)}>آخر {d} يومًا</SelectItem>)}
+          </SelectContent>
+        </Select>
         <input className="h-10 rounded border px-3 text-sm" placeholder="الدولة (EG)" maxLength={2} value={countryCode} onChange={(e) => setCountryCode(e.target.value.toUpperCase())} />
       </div>
       {data.error ? <ErrorState error={data.error} onRetry={data.reload} /> : null}
@@ -497,8 +511,8 @@ function Kpis() {
                 const max = Math.max(1, ...k.perDay.map((x) => Math.max(x.listings, x.reveals)));
                 return (
                   <div key={d.date} className="flex flex-1 items-end gap-px" title={`${d.date}: ${d.listings} / ${d.reveals}`}>
-                    <div className="flex-1 bg-sky-600" style={{ height: `${(d.listings / max) * 100}%` }} />
-                    <div className="flex-1 bg-emerald-500" style={{ height: `${(d.reveals / max) * 100}%` }} />
+                    <div className="flex-1" style={{ height: `${(d.listings / max) * 100}%`, background: CHART_COLORS[0] }} />
+                    <div className="flex-1" style={{ height: `${(d.reveals / max) * 100}%`, background: CHART_COLORS[2] }} />
                   </div>
                 );
               })}
@@ -513,6 +527,8 @@ function Kpis() {
 /** OLX-style categories: add, rename, reorder, disable; safety categories hold listings for review. */
 function Categories() {
   const data = useAsync(() => usedAdminApi.categories() as Promise<UsedCategoryRow[]>, []);
+  const { prompt, dialog: promptDialog } = usePrompt();
+  const { confirm, confirmDialog } = useConfirm();
   const [form, setForm] = useState({ slug: "", nameAr: "", nameEn: "", icon: "", safetyCritical: false });
   const [busy, setBusy] = useState(false);
   const act = async (fn: () => Promise<unknown>, done: string) => {
@@ -536,16 +552,23 @@ function Categories() {
     void act(() => usedAdminApi.reorderCategories(ids), "حُفظ الترتيب");
   };
   const rename = async (c: UsedCategoryRow) => {
-    const nameAr = window.prompt("الاسم بالعربية", c.nameAr);
-    if (!nameAr) return;
-    const nameEn = window.prompt("الاسم بالإنجليزية", c.nameEn) || c.nameEn;
-    void act(() => usedAdminApi.updateCategory(c.id, { nameAr: nameAr.trim(), nameEn: nameEn.trim() }), "حُفظ القسم");
+    const nameAr = await prompt({ title: "تعديل اسم القسم", label: "الاسم بالعربية", defaultValue: c.nameAr, required: true, requiredMessage: "الاسم بالعربية مطلوب" });
+    if (nameAr === null) return;
+    const nameEn = await prompt({ title: "تعديل اسم القسم", label: "الاسم بالإنجليزية", defaultValue: c.nameEn, dir: "ltr" });
+    if (nameEn === null) return;
+    void act(() => usedAdminApi.updateCategory(c.id, { nameAr, nameEn: nameEn || c.nameEn }), "حُفظ القسم");
+  };
+  const remove = async (c: UsedCategoryRow) => {
+    const { confirmed } = await confirm({ title: `حذف القسم «${c.nameAr}»؟`, description: "لا يمكن التراجع عن هذا الإجراء.", confirmLabel: "حذف", tone: "destructive" });
+    if (confirmed) void act(() => usedAdminApi.deleteCategory(c.id), "حُذف القسم");
   };
   if (data.error) return <ErrorState error={data.error} onRetry={data.reload} />;
   if (!data.data) return <LoadingState variant="table" />;
   const inp = "h-10 rounded border border-input bg-card px-3 text-sm";
   return (
     <div className="space-y-4">
+      {promptDialog}
+      {confirmDialog}
       <p className="text-sm text-muted-foreground">
         أقسام سوق المستعمل كما تظهر للبائع والمشتري (بهذا الترتيب). القسم المعلَّم «قطع أمان» تنتظر إعلاناته موافقة الإدارة قبل النشر (أو تُمنع إذا كانت سياسة الأمان BLOCK). القسم الذي فيه إعلانات لا يُحذف؛ أوقفه بدلًا من ذلك.
       </p>
@@ -567,7 +590,7 @@ function Categories() {
               {c.isActive ? "إيقاف" : "تفعيل"}
             </Button>
             {!c.listingsCount ? (
-              <Button size="sm" variant="destructive" disabled={busy} onClick={() => window.confirm("حذف القسم؟") && void act(() => usedAdminApi.deleteCategory(c.id), "حُذف القسم")}>حذف</Button>
+              <Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove(c)}>حذف</Button>
             ) : null}
           </li>
         ))}

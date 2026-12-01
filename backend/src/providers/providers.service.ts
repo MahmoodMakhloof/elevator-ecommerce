@@ -265,7 +265,7 @@ export class ProvidersService {
       },
       limits,
     );
-    if (!decision.allowed) {
+    if (decision.allowed === false) {
       const message =
         decision.reason === 'TOO_SOON'
           ? t(locale, 'services.rating.tooSoon', { hours: Math.round(limits.ratingMinDelayMs / 3_600_000) })

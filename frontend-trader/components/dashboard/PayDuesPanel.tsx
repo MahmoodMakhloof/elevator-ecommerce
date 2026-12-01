@@ -45,7 +45,7 @@ export function PayDuesPanel({ invoiceId, onPaid }: { invoiceId: string; onPaid:
   /** 409 PAYMENT_PENDING / INVOICE_NOT_PAYABLE get their own explanation. */
   const payError = (err: unknown) => {
     const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-    if (code === "PAYMENT_PENDING") return t.balance.payPending;
+    if (code === "PAYMENT_PENDING") return t.balance.payPendingConflict;
     if (code === "INVOICE_NOT_PAYABLE") return t.balance.payNotPayable;
     return getErrorMessage(err, t, t.balance.payFailed);
   };

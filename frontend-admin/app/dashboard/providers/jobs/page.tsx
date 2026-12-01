@@ -6,6 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, SearchInput } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { flag } from "@/lib/market";
@@ -55,10 +56,13 @@ export default function ServiceJobsAdminPage() {
         />
         <div className="flex flex-wrap gap-2">
           <div className="w-44"><CountrySelect value={countryCode} onChange={(v) => { setCountryCode(v); setPage(1); }} countries={countries} emptyLabel="كل الدول" /></div>
-          <select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label="الخدمة" className="h-10 rounded border border-input bg-card px-3 text-sm">
-            <option value="">كل الخدمات</option>
-            {(categories.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nameAr}{c.isActive ? "" : " (موقوفة)"}</option>)}
-          </select>
+          <Select value={categoryId || "all"} onValueChange={(v) => { setCategoryId(v === "all" ? "" : v); setPage(1); }}>
+            <SelectTrigger aria-label="الخدمة" className="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل الخدمات</SelectItem>
+              {(categories.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nameAr}{c.isActive ? "" : " (موقوفة)"}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <div className="w-56"><SearchInput value={search} debounceMs={350} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="المرجع أو العنوان" /></div>
         </div>
       </div>

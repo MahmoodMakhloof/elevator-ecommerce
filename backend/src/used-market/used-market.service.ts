@@ -195,9 +195,9 @@ export class UsedMarketService {
       codes.length ? this.prisma.country.findMany({ where: { code: { in: codes } }, select: { code: true, nameAr: true, nameEn: true } }) : [],
     ]);
     return {
-      cat: new Map(cats.map((c) => [c.id, c])),
-      reg: new Map(regs.map((r) => [r.id, r])),
-      country: new Map(countries.map((c) => [c.code, c])),
+      cat: new Map(cats.map((c) => [c.id, c] as const)),
+      reg: new Map(regs.map((r) => [r.id, r] as const)),
+      country: new Map(countries.map((c) => [c.code, c] as const)),
     };
   }
 
@@ -450,7 +450,7 @@ export class UsedMarketService {
       }),
       userId,
     );
-    if (decision.block) {
+    if (decision.block === true) {
       const ref = byId.get(decision.listingId)?.reference ?? '';
       throw usedError(HttpStatus.CONFLICT, 'USED_DUPLICATE_PHOTO', locale, 'used.err.duplicatePhoto', { reference: ref }, { listingId: decision.listingId });
     }
@@ -508,7 +508,7 @@ export class UsedMarketService {
 
   private gateOrThrow(input: Parameters<typeof safetyGate>[0], settings: UsedSettings, locale: string) {
     const gate = safetyGate(input, settings.safetyPolicy);
-    if (!gate.allowed) throw usedError(HttpStatus.BAD_REQUEST, gate.code, locale, 'used.err.safetyBlocked');
+    if (gate.allowed === false) throw usedError(HttpStatus.BAD_REQUEST, gate.code, locale, 'used.err.safetyBlocked');
     return gate;
   }
 
@@ -525,7 +525,7 @@ export class UsedMarketService {
     await this.assertUnderCap(userId, settings, locale, { countNew: true }, now);
     const gate = this.gateOrThrow({ categorySafety: category.safetyCritical, title: dto.title, description: dto.description }, settings, locale);
     const price = normalizePrice(dto.price, country.currencyDecimals);
-    if (!price.ok) throw usedError(HttpStatus.BAD_REQUEST, price.code, locale, price.code === 'PRICE_REQUIRED' ? 'used.err.priceRequired' : 'used.err.badPrice');
+    if (price.ok === false) throw usedError(HttpStatus.BAD_REQUEST, price.code, locale, price.code === 'PRICE_REQUIRED' ? 'used.err.priceRequired' : 'used.err.badPrice');
 
     const status: ListingStatus = gate.needsReview ? 'PENDING_REVIEW' : 'ACTIVE';
     const data = {
@@ -614,7 +614,7 @@ export class UsedMarketService {
     if (dto.priceMode !== undefined && dto.priceMode !== l.priceMode) set('priceMode', dto.priceMode);
     if (dto.price !== undefined) {
       const price = normalizePrice(dto.price, l.currencyDecimals);
-      if (!price.ok) throw usedError(HttpStatus.BAD_REQUEST, price.code, locale, price.code === 'PRICE_REQUIRED' ? 'used.err.priceRequired' : 'used.err.badPrice');
+      if (price.ok === false) throw usedError(HttpStatus.BAD_REQUEST, price.code, locale, price.code === 'PRICE_REQUIRED' ? 'used.err.priceRequired' : 'used.err.badPrice');
       data.price = price.price;
     }
     const gate = this.gateOrThrow(
@@ -872,7 +872,7 @@ export class UsedMarketService {
       },
       limits,
     );
-    if (!decision.allowed) {
+    if (decision.allowed === false) {
       if (decision.reason === 'TOO_SOON') {
         throw usedError(HttpStatus.FORBIDDEN, 'RATING_TOO_SOON', locale, 'market.rating.tooSoon', { hours: Math.round(limits.ratingMinDelayMs / 3_600_000) }, { retryAt: decision.retryAt });
       }

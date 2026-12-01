@@ -94,6 +94,30 @@ const labels: Record<string, string> = {
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
   // Partner (supplier / cabin-factory) join applications
   NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن",
+  // Open market (part requests, offers, reports, deal answers)
+  VERIFICATION_DOC: "مستند توثيق", AUDIO: "تسجيل صوتي", HELD_BALANCE: "من المبالغ المحتجزة",
+  PART_REQUEST_NEW: "طلب قطعة جديد", PART_OFFER_RECEIVED: "عرض سعر جديد على طلب قطعة",
+  PRO_VERIFICATION_SUBMITTED: "طلب توثيق مهني جديد", PRO_VERIFICATION_REVIEWED: "مراجعة طلب التوثيق المهني",
+  APP: "التطبيق", WEB: "الموقع الإلكتروني", WHATSAPP: "واتساب",
+  WITHDRAWN: "مسحوب", DISMISSED: "مرفوض", OFFER: "عرض سعر", REQUEST: "طلب قطعة",
+  SPAM: "إزعاج أو محتوى غير متعلق", MISLEADING: "معلومات مضللة", ABUSIVE: "إساءة", FRAUD: "احتيال",
+  NO_RESPONSE: "لا يرد أو لم يلتزم", PROHIBITED: "محتوى ممنوع", ALREADY_SOLD: "بِيع بالفعل",
+  HIDE_CONTENT: "إخفاء المحتوى", MUTE_TRADER: "إيقاف التاجر", HIDE_REVIEW: "إخفاء التقييم",
+  BOUGHT: "اشترى عبر مونترا", NOT_YET: "ليس بعد", BOUGHT_ELSEWHERE: "اشترى من مكان آخر", GAVE_UP: "لم يعد يحتاجها",
+  // Services (providers, contracts, visits)
+  TECHNICIAN: "فني", COMPANY: "شركة", PROVIDER: "مقدّم خدمة", JOB: "طلب خدمة",
+  ELEVATOR: "أعمال المصاعد", SITE_WORKS: "أعمال الموقع", ENGINEERING: "هندسة وتصميم", LOGISTICS: "نقل ومعدات",
+  FREE: "مجاني", SUBSCRIBED: "مشترك", EXEMPT: "شريك (بلا حدود)",
+  MUTE_PROVIDER: "إيقاف مقدّم الخدمة", HIDE_PROVIDER: "إخفاء مقدّم الخدمة",
+  PROPOSED: "عرض بانتظار العميل", LOGGED: "بانتظار تأكيد العميل", DISPUTED: "معترض عليها",
+  HIRED: "تعاقد عبر مونترا", HIRED_ELSEWHERE: "تعاقد مع جهة أخرى", NO_DEAL: "لم يتم الاتفاق",
+  // Tenders
+  AWARDED: "تمت الترسية", EXPIRED_NO_BIDS: "انتهت دون عروض", JOINED: "منضم",
+  CREATION: "رسوم إنشاء", ENTRY: "رسوم دخول",
+  // Used market
+  WORKING_TESTED: "تعمل ومجرّبة", NEEDS_SERVICE: "تحتاج صيانة", FOR_PARTS: "للتفكيك", NEW_SURPLUS: "جديدة (فائض)",
+  FIXED: "سعر ثابت", NEGOTIABLE: "قابل للتفاوض", RESERVED: "محجوز", SOLD: "مباع",
+  LISTING: "إعلان", SELLER: "بائع", WANTED: "إعلان مطلوب", MUTE_SELLER: "إيقاف البائع", MARK_FRAUD: "تصنيف كاحتيال",
 };
 
 export function arabicLabel(value?: string | null): string {

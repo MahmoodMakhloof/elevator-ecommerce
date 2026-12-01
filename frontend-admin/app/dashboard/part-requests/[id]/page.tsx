@@ -158,13 +158,13 @@ export default function PartRequestDetailPage() {
       {(r.rescueAt || r.acceptUsed || r.deal) && (
         <div className="flex flex-wrap gap-2 text-xs">
           {r.rescueAt && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
+            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning-text">
               بلا عروض: أُرسل تنبيه الإنقاذ <DateText value={r.rescueAt} withTime />
             </span>
           )}
           {r.acceptUsed && <span className="rounded-full bg-muted px-2 py-0.5">يقبل قطعًا مستعملة</span>}
           {r.deal && (
-            <span className={`rounded-full px-2 py-0.5 ${r.deal.outcome === "BOUGHT" ? "bg-emerald-100 text-emerald-900" : "bg-muted"}`}>
+            <span className={`rounded-full px-2 py-0.5 ${r.deal.outcome === "BOUGHT" ? "bg-success-soft text-success" : "bg-muted"}`}>
               إجابة العميل: {DEAL_OUTCOME_AR[r.deal.outcome] ?? r.deal.outcome}
               {r.deal.traderId ? ` — ${r.offers.find((o) => o.trader.id === r.deal!.traderId)?.trader.companyName ?? ""}` : ""}
               {r.deal.amount != null ? ` · ${money(r.deal.amount, r.deal.currency ?? r.country.currency, dec)}` : ""}

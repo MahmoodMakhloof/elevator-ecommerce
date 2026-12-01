@@ -8,7 +8,7 @@ import { toast } from "react-hot-toast";
 import { useAsync } from "@/lib/use-async";
 import { apiErrorText } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { DateText, ErrorState, InfoList, InfoRow, LoadingState, PageHeader, Section, StatusBadge, useConfirm } from "@/components/admin";
+import { DateText, ErrorState, InfoList, InfoRow, LoadingState, PageHeader, ResponsiveTable, Section, StatusBadge, useConfirm } from "@/components/admin";
 import {
   TENDER_PAYMENT_METHOD_LABELS,
   TENDER_PAYMENT_PURPOSE_LABELS,
@@ -126,9 +126,15 @@ export default function TenderAdminDetailPage() {
           </ul>
         )}
         {t.items?.length > 0 && (
-          <table className="mt-3 w-full text-sm">
-            <tbody>{t.items.map((it: any) => (<tr key={it.id} className="border-b"><td className="p-1">{it.name}</td><td className="p-1 text-end">{it.quantity} {it.unit ?? ""}</td></tr>))}</tbody>
-          </table>
+          <ResponsiveTable
+            className="mt-3"
+            data={t.items as any[]}
+            getRowKey={(it) => it.id}
+            columns={[
+              { key: "name", header: "البند", cell: (it) => it.name, mobile: "title" },
+              { key: "quantity", header: "الكمية", cell: (it) => `${it.quantity} ${it.unit ?? ""}`, className: "text-end" },
+            ]}
+          />
         )}
       </Section>
 
@@ -136,51 +142,55 @@ export default function TenderAdminDetailPage() {
         {!t.bidsRevealed && (
           <p className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground"><Lock className="size-4" aria-hidden="true" />العروض مغلقة حتى الموعد النهائي: لا تظهر قيمتها لأحد، ولا للإدارة.</p>
         )}
-        <table className="w-full text-sm">
-          <thead><tr className="border-b text-muted-foreground"><th className="p-1 text-start">الشركة</th><th className="p-1 text-start">النوع</th><th className="p-1 text-start">الحالة</th><th className="p-1 text-start">العرض</th></tr></thead>
-          <tbody>
-            {t.participants.map((p: any) => {
-              const bid = t.bids?.find((b: any) => b.participantId === p.id);
-              return (
-                <tr key={p.id} className="border-b">
-                  <td className="p-1">{p.user?.proCompanyName || p.user?.name || "—"}</td>
-                  <td className="p-1">{p.kind === "TRADER" ? "تاجر" : "شركة"}</td>
-                  <td className="p-1">{p.status === "JOINED" ? "منضمة" : p.status === "REFUNDED" ? "مُستردة الرسوم" : "بانتظار الدفع"}</td>
-                  <td className="p-1">
-                    {bid ? (
-                      <span>
-                        <span className="font-semibold">{money(bid.totalAmount)}{bid.isWinner && " 🏆"}</span>
-                        {Array.isArray(bid.breakdown) && bid.breakdown.length > 0 && (
-                          <span className="block text-xs text-muted-foreground">
-                            {bid.breakdown.map((x: any) => `${serviceLabel(x.service)}: ${money(x.amount)}`).join(" · ")}
-                          </span>
-                        )}
+        <ResponsiveTable
+          data={t.participants as any[]}
+          getRowKey={(p) => p.id}
+          empty={<p className="text-sm text-muted-foreground">لم تنضم أي جهة بعد.</p>}
+          columns={[
+            { key: "company", header: "الشركة", cell: (p) => p.user?.proCompanyName || p.user?.name || "—", mobile: "title" },
+            { key: "kind", header: "النوع", cell: (p) => (p.kind === "TRADER" ? "تاجر" : "شركة"), mobile: "subtitle" },
+            {
+              key: "status",
+              header: "الحالة",
+              cell: (p) => <StatusBadge status={p.status} label={p.status === "JOINED" ? "منضمة" : p.status === "REFUNDED" ? "مُستردة الرسوم" : "بانتظار الدفع"} />,
+              mobile: "badge",
+            },
+            {
+              key: "bid",
+              header: "العرض",
+              cell: (p) => {
+                const bid = t.bids?.find((b: any) => b.participantId === p.id);
+                if (!bid) return p.bid ? (p.bid.status === "SUBMITTED" ? "قدّمت عرضًا" : "سحبت عرضها") : "—";
+                return (
+                  <span>
+                    <span className="font-semibold">{money(bid.totalAmount)}{bid.isWinner && " 🏆"}</span>
+                    {Array.isArray(bid.breakdown) && bid.breakdown.length > 0 && (
+                      <span className="block text-xs text-muted-foreground">
+                        {bid.breakdown.map((x: any) => `${serviceLabel(x.service)}: ${money(x.amount)}`).join(" · ")}
                       </span>
-                    )
-                      : p.bid ? (p.bid.status === "SUBMITTED" ? "قدّمت عرضًا" : "سحبت عرضها") : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    )}
+                  </span>
+                );
+              },
+            },
+          ]}
+        />
       </Section>
 
       <Section title="الرسوم">
-        <table className="w-full text-sm">
-          <tbody>
-            {t.payments.map((p: any) => (
-              <tr key={p.id} className="border-b">
-                <td className="p-1">{TENDER_PAYMENT_PURPOSE_LABELS[p.purpose]}</td>
-                <td className="p-1">{TENDER_PAYMENT_METHOD_LABELS[p.method]}</td>
-                <td className="p-1">{fmtAmount(p.amount, p.currency)}</td>
-                <td className="p-1"><StatusBadge status={p.status} label={TENDER_PAYMENT_STATUS_LABELS[p.status]} /></td>
-                <td className="p-1"><bdi dir="ltr">{p.referenceCode}</bdi></td>
-                <td className="p-1"><DateText value={p.createdAt} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ResponsiveTable
+          data={t.payments as any[]}
+          getRowKey={(p) => p.id}
+          empty={<p className="text-sm text-muted-foreground">لا توجد رسوم مسجّلة.</p>}
+          columns={[
+            { key: "purpose", header: "البند", cell: (p) => TENDER_PAYMENT_PURPOSE_LABELS[p.purpose] ?? p.purpose, mobile: "title" },
+            { key: "method", header: "طريقة الدفع", cell: (p) => TENDER_PAYMENT_METHOD_LABELS[p.method] ?? p.method },
+            { key: "amount", header: "المبلغ", cell: (p) => fmtAmount(p.amount, p.currency), className: "text-end" },
+            { key: "status", header: "الحالة", cell: (p) => <StatusBadge status={p.status} label={TENDER_PAYMENT_STATUS_LABELS[p.status]} />, mobile: "badge" },
+            { key: "ref", header: "المرجع", cell: (p) => <bdi dir="ltr">{p.referenceCode}</bdi> },
+            { key: "date", header: "التاريخ", cell: (p) => <DateText value={p.createdAt} />, mobile: "subtitle" },
+          ]}
+        />
       </Section>
     </div>
   );

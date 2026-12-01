@@ -81,6 +81,6 @@ export async function assertStoreShipsTo(
       })
     : null;
   const check = checkStoreCountry(code, claimedCountryCode, geoRow);
-  if (!check.ok) throw storeCountryException(check);
+  if (check.ok === false) throw storeCountryException(check);
   return check.countryCode;
 }

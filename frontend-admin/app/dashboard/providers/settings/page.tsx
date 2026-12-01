@@ -13,6 +13,7 @@ import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ErrorState, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
@@ -61,9 +62,12 @@ export default function ProvidersSettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="phase">المرحلة</Label>
-              <select id="phase" value={form.phase} onChange={(e) => setForm({ ...form, phase: e.target.value as Phase })} className="h-10 w-full rounded border border-input bg-card px-3 text-sm">
-                {(Object.keys(PHASE_AR) as Phase[]).map((p) => <option key={p} value={p}>{PHASE_AR[p]}</option>)}
-              </select>
+              <Select value={form.phase} onValueChange={(v) => setForm({ ...form, phase: v as Phase })}>
+                <SelectTrigger id="phase" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(PHASE_AR) as Phase[]).map((p) => <SelectItem key={p} value={p}>{PHASE_AR[p]}</SelectItem>)}
+                </SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
                 {form.phase === "OPEN"
                   ? "مفتوح: كل فني وشركة يرد على الطلبات مجانًا وبلا حد. مناسب لبناء السوق وجمع البيانات."

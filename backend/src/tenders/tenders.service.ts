@@ -120,8 +120,8 @@ export class TendersService {
     const deadline = new Date(dto.deadline);
     this.assertDeadline(deadline, s);
     if (dto.sourceProjectId) {
-      const project = await this.prisma.project.findUnique({ where: { id: dto.sourceProjectId }, select: { userId: true } });
-      if (!project || project.userId !== userId) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_PROJECT', 'Unknown project');
+      const project = await this.prisma.project.findUnique({ where: { id: dto.sourceProjectId }, select: { installerId: true } });
+      if (!project || project.installerId !== userId) throw tenderError(HttpStatus.BAD_REQUEST, 'TENDER_PROJECT', 'Unknown project');
     }
 
     for (let attempt = 0; ; attempt++) {
@@ -737,7 +737,7 @@ export class TendersService {
       },
       marketLimits(),
     );
-    if (!decision.allowed) {
+    if (decision.allowed === false) {
       const code = decision.reason === 'TOO_SOON' ? 'RATING_TOO_SOON' : decision.reason === 'OWN_TRADER' ? 'RATING_OWN_TRADER' : 'RATING_SAME_PHONE';
       throw tenderError(HttpStatus.FORBIDDEN, code, 'You cannot rate this company now', decision.retryAt ? { retryAt: decision.retryAt } : {});
     }

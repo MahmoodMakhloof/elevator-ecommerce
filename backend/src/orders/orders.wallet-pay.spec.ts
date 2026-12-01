@@ -12,7 +12,7 @@ for (const k of ['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED', 'REFUNDED', 'WAIVE
 function setup(opts: { balance: number; order: Record<string, any>; flag?: string }) {
   const state = {
     balance: opts.balance,
-    order: { id: 'o1', userId: 'u1', orderNumber: 'ORD-1', status: 'PENDING', depositStatus: 'PENDING', depositAmount: 1000, depositPercent: 1, walletPaidAmount: 0, ...opts.order },
+    order: { id: 'o1', userId: 'u1', orderNumber: 'ORD-1', status: 'PENDING', depositStatus: 'PENDING', depositAmount: 1000, depositPercent: 1, walletPaidAmount: 0, ...opts.order } as Record<string, any>,
     entries: [] as any[],
   };
   const tx: any = {

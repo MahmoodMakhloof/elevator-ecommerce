@@ -63,7 +63,7 @@ describe('phase gating and the monthly quota', () => {
     expect(offerGate({ ...base, phase: 'SUBSCRIPTION', tier: 'FREE', usedThisMonth: 3 })).toEqual({ allowed: true, countsAgainstQuota: true, remaining: 1 });
     const blocked = offerGate({ ...base, phase: 'SUBSCRIPTION', tier: 'FREE', usedThisMonth: 5 });
     expect(blocked.allowed).toBe(false);
-    if (!blocked.allowed) {
+    if (blocked.allowed === false) {
       expect(blocked.reason).toBe('QUOTA_EXCEEDED');
       expect(blocked.resetsAt.toISOString()).toBe('2027-01-01T00:00:00.000Z');
     }

@@ -226,7 +226,7 @@ export class UsedWantedService {
       isOwner ? this.prisma.usedContactReveal.findMany({ where: { buyerUserId: userId, wantedReplyId: { in: replies.map((r) => r.id) } } }) : [],
     ]);
     const byListing = new Map(listings.map((l) => [l.id, l]));
-    const byReply = new Map(reveals.map((r) => [r.wantedReplyId!, r]));
+    const byReply = new Map(reveals.map((r) => [r.wantedReplyId!, r] as const));
     const reviewed = new Set(
       (await this.prisma.usedSellerReview.findMany({ where: { revealId: { in: reveals.map((r) => r.id) } }, select: { revealId: true } })).map((r) => r.revealId),
     );

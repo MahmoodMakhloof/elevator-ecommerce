@@ -422,7 +422,7 @@ export class ServiceJobsService {
       myOffer: mine ? { ...mine, contacted: mine._count.reveals > 0 } : null,
       // Edits are always free; only a new offer needs the quota.
       canOffer: j.status === 'OPEN' && j.expiresAt > now && (!!mine || gate.allowed) && !isMuted(p, now) && !p.hiddenAt,
-      quota: gate.allowed ? { remaining: gate.remaining } : { remaining: 0, limit: gate.limit, resetsAt: gate.resetsAt },
+      quota: gate.allowed === true ? { remaining: gate.remaining } : { remaining: 0, limit: gate.limit, resetsAt: gate.resetsAt },
     };
   }
 
@@ -462,7 +462,7 @@ export class ServiceJobsService {
       const settings = await readProviderSettings(this.prisma, true);
       const used = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, quotaCounted: true, createdAt: { gte: monthStart(now) } } });
       const gate = offerGate({ phase: settings.phase, tier: effectiveTier(p, now), usedThisMonth: used, freeJobsPerMonth: settings.freeJobsPerMonth, now });
-      if (!gate.allowed) {
+      if (gate.allowed === false) {
         throw new ForbiddenException({
           statusCode: 403,
           code: 'PROVIDER_QUOTA_EXCEEDED',

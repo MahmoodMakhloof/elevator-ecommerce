@@ -149,7 +149,7 @@ describe('pro discount settings', () => {
   });
 
   it('company and technician get different prices from the same item', () => {
-    const on = { enabled: true, technicianPct: 20, companyPct: 80, minMarginPct: 0 };
+    const on = { enabled: true, technicianPct: 20, companyPct: 80, minMarginPct: 0, maxCombinedPct: 0 };
     const price = (t: 'TECHNICIAN' | 'COMPANY') =>
       computeProPrice({
         regularPrice: 1050,
