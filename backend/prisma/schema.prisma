@@ -973,6 +973,11 @@ model Order {
   /// Part of the payment hold (depositAmount) paid from the customer wallet
   /// (orders/order-wallet.ts); the rest is the bank transfer. Refunded to the wallet on cancel.
   walletPaidAmount        Decimal  @default(0) @db.Decimal(19, 4)
+  /// Held money (wallet part, or a confirmed hold) owed back to the wallet but not
+  /// credited yet; the locked retry cron (orders/wallet-refund.ts) finishes it.
+  walletRefundPending     Boolean  @default(false)
+  /// When the hold's money went back to the wallet (exactly once, keyed per order).
+  walletRefundedAt        DateTime?
   /// Estimated delivery fees shown at checkout («تقديري، يتأكد بعد الشحن»);
   /// detail = [{ supplierId, itemIds, shippingClass, estimate }]. The real fee is SubOrder.deliveryFee.
   shippingEstimate        Decimal? @db.Decimal(19, 4)
@@ -1012,6 +1017,7 @@ model Order {
   @@index([userId, createdAt])
   @@index([depositStatus])
   @@index([paymentStatus])
+  @@index([walletRefundPending])
   @@map("orders")
 }
 
@@ -2666,6 +2672,10 @@ model CabinOrder {
   depositSettledAt   DateTime?
   /// Part of the deposit paid from the customer wallet (rest by transfer).
   walletPaidAmount    Decimal   @default(0) @db.Decimal(19, 4)
+  /// Wallet part owed back but not credited yet (durable retry, cabin/cabin-commerce.service.ts).
+  walletRefundPending Boolean   @default(false)
+  /// When the wallet part went back to the wallet (exactly once, keyed per order).
+  walletRefundedAt    DateTime?
   /// Customer pressed «استلمت الكابينة»; escrow auto-releases after the dispute window.
   customerConfirmedAt DateTime?
   /// Customer reported a problem: auto-release stops, admin settles by hand.
@@ -2703,6 +2713,7 @@ model CabinOrder {
   @@index([status])
   @@index([orderNumber])
   @@index([assignmentState])
+  @@index([walletRefundPending])
   @@map("cabin_orders")
 }
 

@@ -97,6 +97,7 @@ export class CommissionService {
             depositStatus: true,
             depositAmount: true,
             depositPercent: true,
+            walletPaidAmount: true,
           },
         },
       },

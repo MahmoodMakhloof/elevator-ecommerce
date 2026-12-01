@@ -80,7 +80,7 @@ export function ProviderTendersClient() {
             "المناقصات متاحة لشركات التركيب والصيانة الموثّقة التي لديها ملف خدمات على مونترا، ولتجار قطع الغيار المعتمدين في مناقصات التوريد.",
             "Tenders are open to verified installation/maintenance companies with a Montra services profile, and to approved parts traders for supply tenders.",
           )}{" "}
-          <Link href="/account" className="text-electric hover:underline">{L("توثيق الحساب", "Get verified")}</Link>
+          <Link href="/profile/verification" className="text-electric hover:underline">{L("توثيق الحساب", "Get verified")}</Link>
         </Card>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2">

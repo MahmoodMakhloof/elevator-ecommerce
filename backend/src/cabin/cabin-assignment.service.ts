@@ -5,8 +5,11 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
+import { auditRefund, refundCabinWalletPartTx, RefundOutcome } from '../orders/wallet-refund';
 import { emitNotificationCreated } from '../notifications/notification-events';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { round2, toDecimal, toNumber } from '../common/money.util';
@@ -45,7 +48,12 @@ const FUNDED_DEPOSIT_STATES = ['CONFIRMED', 'WAIVED', 'NOT_REQUIRED'];
 export class CabinAssignmentService {
   private readonly logger = new Logger(CabinAssignmentService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // A cancel gives the deposit's wallet part back in its own transaction
+    // (orders/wallet-refund.ts); absent → walletRefundPending + retry cron.
+    @Optional() private readonly wallet?: WalletService,
+  ) {}
 
   /**
    * Begin offering a funded order to its chain. Idempotent: calling it again
@@ -286,6 +294,7 @@ export class CabinAssignmentService {
     const pre = await this.requireOrder(cabinOrderId);
     this.assertAdminCancellable(pre, outcome);
 
+    let walletRefund: RefundOutcome | null = null;
     const cancelled = await this.prisma.$transaction(async (tx) => {
       // Re-check under the row lock so a concurrent accept cannot slip between
       // the check and the cancel (and leave an unassigned-style cancel on a taken job).
@@ -299,7 +308,7 @@ export class CabinAssignmentService {
         data: { status: 'SKIPPED', respondedAt: new Date(), rejectionReason: 'Order cancelled' },
       });
 
-      return tx.cabinOrder.update({
+      const row = await tx.cabinOrder.update({
         where: { id: cabinOrderId },
         data: {
           status: 'CANCELLED',
@@ -310,7 +319,12 @@ export class CabinAssignmentService {
           cancellationReason: reason,
         },
       });
+      // An unconfirmed deposit's wallet part goes back in this transaction: a
+      // failed credit rolls the cancel back, nothing is stranded.
+      walletRefund = await refundCabinWalletPartTx(tx, this.wallet, cabinOrderId);
+      return row;
     });
+    await auditRefund(this.wallet, walletRefund, 'SYSTEM');
 
     await this.notifyCancellation(cancelled, reason);
     return cancelled;

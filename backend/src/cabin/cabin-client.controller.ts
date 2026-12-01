@@ -8,6 +8,8 @@ import {
   Body,
   UseGuards,
   ParseUUIDPipe,
+  Headers,
+  BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -18,6 +20,7 @@ import { CabinDesignsService } from './cabin-designs.service';
 import { CabinOrdersService, toCustomerCabinOrderView } from './cabin-orders.service';
 import { DepositEscrowService } from './deposit-escrow.service';
 import { CabinCommerceService } from './cabin-commerce.service';
+import { clientIdempotencyKey } from '../orders/order-wallet';
 import { CabinDisputeDto, CabinFactoryOffersDto, CabinWalletPayDto } from './dto/cabin-commerce.dto';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { SubmitDepositReceiptDto } from './dto/deposit.dto';
@@ -136,8 +139,17 @@ export class CabinClientController {
   /** Pay (the rest of) the deposit from the wallet (docs/STORE.md "Wallet"). */
   @Post('orders/:id/pay-from-wallet')
   @ApiOperation({ summary: 'Pay the cabin deposit (fully or partly) from the wallet' })
-  payFromWallet(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CabinWalletPayDto) {
-    return this.commerce.payDepositFromWallet(user.id, id, dto?.amount);
+  payFromWallet(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CabinWalletPayDto,
+    @Headers('idempotency-key') idemHeader?: string,
+  ) {
+    const key = clientIdempotencyKey(dto?.idempotencyKey, idemHeader);
+    if (key === null) {
+      throw new BadRequestException({ statusCode: 400, code: 'INVALID_IDEMPOTENCY_KEY', message: 'Invalid idempotency key' });
+    }
+    return this.commerce.payDepositFromWallet(user.id, id, dto?.amount, key);
   }
 
   // ── Delivery confirmation («استلمت الكابينة») and disputes ──

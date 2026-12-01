@@ -17,6 +17,7 @@ import {
   cabinApi,
   compressImage,
   Input,
+  isApiError,
   SectionHeader,
   storeApi,
   Text,
@@ -54,6 +55,14 @@ export function PayDuesCard({ invoiceId, onPaid }: { invoiceId: string; onPaid?:
     }
   };
 
+  /** 409 PAYMENT_PENDING (a transfer is under review) / INVOICE_NOT_PAYABLE get their own text. */
+  const payError = (err: unknown) => {
+    const code = isApiError(err) ? (err.body as { code?: unknown } | null | undefined)?.code : undefined;
+    if (code === 'PAYMENT_PENDING') return t('shared.dues.pendingConflict');
+    if (code === 'INVOICE_NOT_PAYABLE') return t('shared.dues.notPayable');
+    return apiErrorMessage(err, t('shared.dues.failed'));
+  };
+
   const send = async () => {
     if (!receipt) return;
     setBusy('send');
@@ -65,7 +74,8 @@ export function PayDuesCard({ invoiceId, onPaid }: { invoiceId: string; onPaid?:
       await opts.refresh();
       onPaid?.();
     } catch (err) {
-      toast.error(apiErrorMessage(err, t('shared.dues.failed')));
+      toast.error(payError(err));
+      void opts.refresh();
     } finally {
       setBusy(null);
     }
@@ -85,7 +95,8 @@ export function PayDuesCard({ invoiceId, onPaid }: { invoiceId: string; onPaid?:
       await opts.refresh();
       onPaid?.();
     } catch (err) {
-      toast.error(apiErrorMessage(err, t('shared.dues.failed')));
+      toast.error(payError(err));
+      void opts.refresh();
     } finally {
       setBusy(null);
     }

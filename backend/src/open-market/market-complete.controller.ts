@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
@@ -92,8 +92,9 @@ export class MarketCompleteTraderController {
   @Post('subscription')
   @UserThrottle(WRITE)
   @ApiOperation({ summary: 'Subscribe for N months (wallet: instant; bank transfer: then attach the receipt)' })
-  subscribe(@CurrentUser('id') userId: string, @Body() dto: CreateSubscriptionDto) {
-    return this.subs.create(userId, dto);
+  subscribe(@CurrentUser('id') userId: string, @Body() dto: CreateSubscriptionDto, @Headers('idempotency-key') idemHeader?: string) {
+    // Body key wins; the Idempotency-Key header is the same thing for clients that prefer it.
+    return this.subs.create(userId, { ...dto, idempotencyKey: dto.idempotencyKey ?? (idemHeader || undefined) });
   }
 
   @Post('subscription/:id/receipt')

@@ -342,6 +342,8 @@ export interface TraderSubOrderItem {
     quantity: number;
     /** My own unit price. */
     unitSupplierPrice: Money | null;
+    /** Paid the price locked at checkout («السعر المتفق عليه وقت الطلب»). */
+    priceLocked?: boolean;
     item: { id: string; name: string; nameAr: string | null; image: string | null } | null;
   };
 }

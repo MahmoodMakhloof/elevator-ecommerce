@@ -19,6 +19,8 @@ export function CabinDepositCard({ order, onUpdated }: { order: projectsApi.Cabi
   const actionable = order.depositStatus === 'PENDING' || order.depositStatus === 'RECEIPT_SUBMITTED';
   const idx = TIMELINE.indexOf(order.depositStatus);
   const amount = formatMoney(order.depositAmount, order.currency, null, locale);
+  // The wallet may already have paid part of the deposit: the transfer is the rest.
+  const transferDue = formatMoney(Math.max(0, Number(order.depositAmount) - Number(order.walletPaidAmount ?? 0)), order.currency, null, locale);
   const percent = Math.round(Number(order.depositPercent) * 100);
 
   return (
@@ -55,7 +57,7 @@ export function CabinDepositCard({ order, onUpdated }: { order: projectsApi.Cabi
       </Card>
       {actionable ? (
         <>
-          <BankDetailsCard load={(signal) => projectsApi.cabinPaymentDetails(signal)} amountLabel={t('projects.payment.amountToPay', { amount })} />
+          <BankDetailsCard load={(signal) => projectsApi.cabinPaymentDetails(signal)} amountLabel={t('projects.payment.amountToPay', { amount: transferDue })} />
           <Card>
             <ReceiptForm
               referenceRequired

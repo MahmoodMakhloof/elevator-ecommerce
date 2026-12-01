@@ -132,7 +132,7 @@ export function DealBox({ deal, submit, onDone }: { deal: DealView | null; submi
     <Card className="space-y-3 border-electric/40 p-4">
       <p className="flex items-center gap-2 font-semibold">
         <Handshake className="size-4" />
-        {L("اتفقت مع مين؟ بكام؟", "Who did you hire, and for how much?")}
+        {L("مع مَن اتفقت؟ وبكم؟", "Who did you hire, and for how much?")}
       </p>
       <p className="text-xs text-muted-foreground">
         {L("إجابتك سرية ولا تُنشر بالأرقام، وتظهر لمقدّم الخدمة كـ«صفقة مؤكدة» فقط.", "Your answer is private; the provider only gets a «confirmed deal».")}

@@ -97,7 +97,7 @@ describe('displayed vs actual margin', () => {
         { status: 'REJECTED', traderId: 'S1', adminMargin: 20 },
       ],
     });
-    expect(row).toEqual({ displayedMargin: 20, checkoutMargin: 25, actualMargin: 12, difference: -8, supplierChanged: true });
+    expect(row).toEqual({ displayedMargin: 20, checkoutMargin: 25, actualMargin: 12, difference: -8, supplierChanged: true, negativeMargin: false });
   });
 
   it('no assigned sub-order yet → actual null, nothing changed', () => {
@@ -105,5 +105,25 @@ describe('displayed vs actual margin', () => {
     expect(row.actualMargin).toBe(null);
     expect(row.difference).toBe(null);
     expect(row.supplierChanged).toBe(false);
+  });
+});
+
+describe('price lock at assignment (lockedUnitCost)', () => {
+  const { lockedUnitCost, marginRow: mr } = require('./priced-supplier');
+  const line = { pricedSupplierId: 's-1', pricedSupplierPrice: 80 };
+  it('the priced supplier is paid the checkout price even after raising its listing', () => {
+    expect(lockedUnitCost(line, 's-1', 95)).toEqual({ unit: 80, locked: true, listingPrice: 95, lockedPrice: 80 });
+  });
+  it('and after lowering it (the price agreed at checkout)', () => {
+    expect(lockedUnitCost(line, 's-1', 70).unit).toBe(80);
+  });
+  it('any other supplier is paid its current listing', () => {
+    expect(lockedUnitCost(line, 's-2', 95)).toEqual(expect.objectContaining({ unit: 95, locked: false }));
+    expect(lockedUnitCost({ pricedSupplierId: 's-1', pricedSupplierPrice: null }, 's-1', 95).locked).toBe(false);
+  });
+  it('the margin report flags a negative margin', () => {
+    const row = mr({ displayedMargin: 10, subOrders: [{ status: 'ASSIGNED', traderId: 's-2', adminMargin: -5 }], orderItems: [] });
+    expect(row.negativeMargin).toBe(true);
+    expect(mr({ displayedMargin: 10, subOrders: [{ status: 'ASSIGNED', traderId: 's-2', adminMargin: 5 }] }).negativeMargin).toBe(false);
   });
 });

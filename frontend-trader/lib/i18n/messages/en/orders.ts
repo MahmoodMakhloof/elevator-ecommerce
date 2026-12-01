@@ -142,6 +142,7 @@ export const orders: typeof Ar = {
   item: "Item",
   quantity: "Quantity",
   yourUnitPrice: "Your unit price",
+  agreedPrice: "Price agreed when the order was placed",
   lineTotal: "Total",
 
   moneySection: "Money",

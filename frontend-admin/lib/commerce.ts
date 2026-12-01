@@ -34,6 +34,8 @@ export interface MarginRow {
   actualMargin: number | null;
   difference: number | null;
   supplierChanged: boolean;
+  /** Montra loses money on this order. */
+  negativeMargin?: boolean;
 }
 
 export interface EstimateRow {
@@ -92,11 +94,11 @@ export const commerceAdminApi = {
     apiClient.get("/admin/commission-payments", { params: status && status !== "all" ? { status } : {} }),
   confirmCommissionPayment: (id: string) => apiClient.post(`/admin/commission-payments/${enc(id)}/confirm`),
   rejectCommissionPayment: (id: string, reason: string) => apiClient.post(`/admin/commission-payments/${enc(id)}/reject`, { reason }),
-  marginReport: (params: { onlyChanged?: boolean; from?: string; to?: string } = {}): Promise<{
+  marginReport: (params: { onlyChanged?: boolean; onlyNegative?: boolean; from?: string; to?: string } = {}): Promise<{
     rows: MarginRow[];
-    totals: { orders: number; supplierChanged: number; displayedMargin: number; actualMargin: number };
+    totals: { orders: number; supplierChanged: number; negativeMargin?: number; displayedMargin: number; actualMargin: number };
     preferPricedSupplier: boolean;
-  }> => apiClient.get("/orders/admin/margin-report", { params: { ...params, onlyChanged: params.onlyChanged ? "true" : undefined } }),
+  }> => apiClient.get("/orders/admin/margin-report", { params: { ...params, onlyChanged: params.onlyChanged ? "true" : undefined, onlyNegative: params.onlyNegative ? "true" : undefined } }),
   shippingEstimates: (onlyFlagged: boolean): Promise<{ threshold: number; rows: EstimateRow[] }> =>
     apiClient.get("/shipping/admin/estimate-vs-final", { params: onlyFlagged ? { onlyFlagged: "true" } : {} }),
   cabinConversion: (params: { from?: string; to?: string } = {}): Promise<CabinConversion> => apiClient.get("/admin/cabin/conversion", { params }),

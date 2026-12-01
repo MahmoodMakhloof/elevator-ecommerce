@@ -269,6 +269,7 @@ export const trader = {
   },
 
   orders: {
+    agreedPrice: 'Price agreed when the order was placed',
     title: 'My orders',
     tabs: {
       needsShipping: 'To ship',

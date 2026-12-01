@@ -567,6 +567,8 @@ export interface TraderSubOrderItem {
     unitSupplierPrice: MoneyValue | null;
     /** Same value as unitSupplierPrice (legacy name). */
     internalSupplierPrice?: MoneyValue | null;
+    /** You are paid the price locked at checkout («السعر المتفق عليه وقت الطلب»). */
+    priceLocked?: boolean;
     item: {
       id: string;
       name: string;

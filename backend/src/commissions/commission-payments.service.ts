@@ -122,6 +122,15 @@ export class CommissionPaymentsService {
       if (!invoice || !payableInvoice(invoice.status)) {
         throw new ConflictException({ statusCode: 409, code: 'INVOICE_NOT_PAYABLE', message: `This invoice is ${invoice?.status ?? 'missing'}` });
       }
+      // A transfer receipt already claims this invoice (waiting for finance, or
+      // being confirmed right now): netting it too would collect it twice.
+      const transfer = await tx.commissionPayment.findFirst({
+        where: { invoiceId, method: 'BANK_TRANSFER', status: { in: ['PENDING_REVIEW', 'CONFIRMED'] } },
+        select: { id: true },
+      });
+      if (transfer) {
+        throw new ConflictException({ statusCode: 409, code: 'PAYMENT_PENDING', message: 'A transfer for this invoice is already waiting for review' });
+      }
       const held = await this.heldForTraderTx(tx, traderId);
       if (!canPayFromHeld(held, invoice.totalCommission)) {
         throw new BadRequestException({ statusCode: 400, code: 'HELD_NOT_ENOUGH', message: 'The money held for you does not cover this invoice', held });
@@ -179,6 +188,20 @@ export class CommissionPaymentsService {
 
   /** Finance confirms the money arrived → invoice PAID (ledger entry) via markInvoicePaid. */
   async confirm(paymentId: string, adminId: string) {
+    const before = await this.prisma.commissionPayment.findUnique({
+      where: { id: paymentId },
+      include: { invoice: { select: { status: true } } },
+    });
+    if (!before) throw new NotFoundException('Payment not found');
+    if (before.status === 'PENDING_REVIEW' && before.invoice && !payableInvoice(before.invoice.status)) {
+      // The invoice was settled (or cancelled) another way meanwhile: confirming
+      // would book this transfer against nothing. Finance rejects it and returns the money.
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'INVOICE_NOT_PAYABLE',
+        message: `The invoice is already ${before.invoice.status}; reject this payment and refund the transfer`,
+      });
+    }
     const claimed = await this.prisma.commissionPayment.updateMany({
       where: { id: paymentId, status: 'PENDING_REVIEW' },
       data: { status: 'CONFIRMED', reviewedById: adminId, reviewedAt: new Date() },

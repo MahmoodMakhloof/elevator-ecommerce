@@ -46,6 +46,17 @@ export class DepositHoldExpiryCronService {
     );
   }
 
+  /**
+   * Held money owed back to a wallet but not credited yet (walletRefundPending,
+   * orders/wallet-refund.ts): retried until it lands, one instance at a time.
+   */
+  @Cron("*/10 * * * *", { name: "retry-pending-wallet-refunds", timeZone: "Africa/Cairo" })
+  async retryPendingWalletRefunds() {
+    return this.cronLock.withLock("retry-pending-wallet-refunds", 8 * 60_000, () =>
+      this.ordersService.retryPendingWalletRefunds(),
+    );
+  }
+
   private async expireStaleDepositHoldsLocked(): Promise<{
     expired: number;
     failed: number;

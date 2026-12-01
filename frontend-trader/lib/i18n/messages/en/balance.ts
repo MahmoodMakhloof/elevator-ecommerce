@@ -71,6 +71,8 @@ export const balance: typeof Ar = {
   paySend: "Send for review",
   paySent: "Receipt sent for review.",
   payFailed: "Could not complete the payment.",
+  payPending: "A transfer for this invoice is already under review by finance. Wait for the review before sending another receipt.",
+  payNotPayable: "This invoice can no longer be paid (it was paid or cancelled).",
   payUploading: "Uploading receipt…",
   invoiceLines: "Orders on this invoice",
   lineOrder: "Order number",

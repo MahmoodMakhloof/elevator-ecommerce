@@ -204,7 +204,8 @@ export function CabinDepositCard({ order, onUpdated }: Props) {
           <div>
             <p className="text-xs text-muted-foreground">{t.cabinDeposit.amountLabel}</p>
             <p className="text-2xl font-bold tabular-nums text-foreground">
-              {formatCurrency(order.depositAmount, locale, order.currency)}
+              {/* Transfer still due: the deposit minus any part already paid from the wallet. */}
+              {formatCurrency(Math.max(0, Number(order.depositAmount) - Number((order as { walletPaidAmount?: number | string }).walletPaidAmount ?? 0)), locale, order.currency)}
             </p>
           </div>
           {order.depositPercent > 0 && (

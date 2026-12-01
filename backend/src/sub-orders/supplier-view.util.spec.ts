@@ -189,6 +189,7 @@ describe('toTraderSubOrderView', () => {
       quantity: 1,
       unitSupplierPrice: 500,
       internalSupplierPrice: 500,
+      priceLocked: false,
       item: { id: 'i-1', name: 'Part', nameAr: 'قطعة', image: '/p.jpg' },
     });
     expect(view.supplierView).toEqual({

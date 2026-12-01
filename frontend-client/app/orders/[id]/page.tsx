@@ -486,7 +486,8 @@ export default function OrderDetailsPage() {
             <WalletPayCard
               due={Math.max(0, Number(order.depositAmount ?? 0) - Number(order.walletPaidAmount ?? 0))}
               walletPaid={Number(order.walletPaidAmount ?? 0)}
-              pay={() => apiClient.payOrderFromWallet(order.id)}
+              underReview={order.depositStatus === "RECEIPT_SUBMITTED"}
+              pay={(key) => apiClient.payOrderFromWallet(order.id, undefined, key)}
               onDone={loadOrder}
             />
           )}

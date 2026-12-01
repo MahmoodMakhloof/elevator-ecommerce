@@ -9,8 +9,11 @@ import {
   ForbiddenException,
   InternalServerErrorException,
   UnprocessableEntityException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
+import { auditRefund, refundCabinWalletPartTx, RefundOutcome } from '../orders/wallet-refund';
 import { emitNotificationCreated } from '../notifications/notification-events';
 import { msg, notificationI18n } from '../notifications/notification-i18n';
 import { OrderStatus, Prisma } from '@prisma/client';
@@ -129,6 +132,9 @@ export class CabinOrdersService {
     private readonly commissionService: CommissionService,
     @Inject(forwardRef(() => CabinAssignmentService))
     private readonly assignmentService: CabinAssignmentService,
+    // A factory cancel (legacy factory-first flow included) gives the
+    // unconfirmed deposit's wallet part back in its own transaction.
+    @Optional() private readonly wallet?: WalletService,
   ) {}
 
   /**
@@ -492,6 +498,7 @@ export class CabinOrdersService {
     // Re-check under the order row lock (the one deposit confirm/waive and
     // admin cancel take): the status and deposit state read above may be
     // stale, and a cancel must see whether the deposit was confirmed meanwhile.
+    let walletRefund: RefundOutcome | null = null;
     const { updated, hadConfirmedDeposit } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${id} FOR UPDATE`;
       const fresh = await tx.cabinOrder.findUnique({
@@ -517,8 +524,12 @@ export class CabinOrdersService {
         data,
         include: MANUFACTURER_ORDER_INCLUDE,
       });
+      // The wallet part of an unconfirmed deposit goes straight back (a
+      // confirmed one waits for the admin's refund-deposit).
+      if (next === 'CANCELLED') walletRefund = await refundCabinWalletPartTx(tx, this.wallet, id);
       return { updated: row, hadConfirmedDeposit: fresh.depositStatus === 'CONFIRMED' };
     });
+    await auditRefund(this.wallet, walletRefund, 'SYSTEM');
 
     if (next === 'DELIVERED') {
       try {

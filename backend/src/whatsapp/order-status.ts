@@ -17,6 +17,7 @@ export interface OrderStatusFields {
   depositStatus?: string | null;
   depositPercent?: DecimalLike | null;
   depositAmount?: DecimalLike | null;
+  walletPaidAmount?: DecimalLike | null;
   paymentReceiptRejectedReason?: string | null;
   total: DecimalLike;
   /** Shipments, to name the shipping fee the courier collects (optional). */

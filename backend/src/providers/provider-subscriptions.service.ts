@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { clientIdempotencyKey, subscriptionKeyReplay } from '../orders/order-wallet';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { GeoService } from '../geo/geo.service';
@@ -106,9 +107,26 @@ export class ProviderSubscriptionsService {
       throw new BadRequestException({ statusCode: 400, code: 'WALLET_CURRENCY', message: t(p.locale, 'services.subscription.walletCurrency') });
     }
     const walletRow = await this.wallet.getOrCreateWallet(userId);
+    // Optional client idempotency key (body or Idempotency-Key header): a
+    // retried purchase within CLIENT_KEY_WINDOW_MS replays the first one.
+    const clientKey = clientIdempotencyKey(dto.idempotencyKey);
+    if (clientKey === null) throw new BadRequestException({ statusCode: 400, code: 'INVALID_IDEMPOTENCY_KEY', message: 'Invalid idempotency key' });
+    const clientLedgerKey = clientKey ? `provider-subscription-client:${p.id}:${clientKey}` : undefined;
     const reference = newReference('SUB');
     const result = await this.prisma.$transaction(async (tx) => {
       const rows = (await tx.$queryRaw(Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${walletRow.id} FOR UPDATE`)) as Array<{ balance: unknown }>;
+      // Same client key within the window (wallet row locked above, so a
+      // concurrent duplicate waits here): answer with the first purchase.
+      if (clientLedgerKey) {
+        const prior = await tx.walletTransaction.findUnique({ where: { idempotencyKey: clientLedgerKey } });
+        if (prior) {
+          if (subscriptionKeyReplay(prior.createdAt, now) === 'REUSED') {
+            throw new ConflictException({ statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED', message: 'This idempotency key was already used' });
+          }
+          const first = await tx.providerSubscription.findFirst({ where: { walletTransactionId: prior.id }, select: { id: true } });
+          if (first) return { subId: first.id, entry: null, period: null, replayed: true as const };
+        }
+      }
       const balance = Number(rows[0]?.balance ?? 0);
       if (balance + 1e-9 < amount) {
         throw new BadRequestException({
@@ -145,7 +163,7 @@ export class ProviderSubscriptionsService {
         reason: 'ADJUSTMENT',
         amount,
         reference: sub.id,
-        idempotencyKey: `provider-subscription:${sub.id}`,
+        idempotencyKey: clientLedgerKey ?? `provider-subscription:${sub.id}`,
         description: `Montra services subscription ${reference} (${dto.months} month(s))`,
         createdById: userId,
       });
@@ -154,8 +172,11 @@ export class ProviderSubscriptionsService {
         where: { id: p.id },
         data: { subscribedUntil: period.endsAt, ...(prov.tier === 'EXEMPT' ? {} : { tier: 'SUBSCRIBED' }) },
       });
-      return { subId: sub.id, entry, period };
+      return { subId: sub.id, entry, period, replayed: false as const };
     });
+    if (result.replayed || !result.entry || !result.period) {
+      return { subscription: await this.prisma.providerSubscription.findUniqueOrThrow({ where: { id: result.subId }, select: SUB_SELECT }), replayed: true };
+    }
     await this.wallet.recordWalletAudit({
       userId,
       actorId: userId,

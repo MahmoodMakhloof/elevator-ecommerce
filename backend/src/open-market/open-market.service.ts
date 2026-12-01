@@ -1229,6 +1229,9 @@ export class OpenMarketService {
     } else {
       try {
         offer = await this.prisma.$transaction(async (tx) => {
+          // Quota re-check under the trader row lock (count + insert atomic):
+          // two offers sent at once cannot both pass a quota with one slot left.
+          await this.insights?.assertCanSendNew(traderId, locale, now, tx);
           const created = await tx.partOffer.create({ data: { ...data, requestId, traderId } });
           await tx.partRequest.update({ where: { id: requestId }, data: { offersCount: { increment: 1 } } });
           return created;

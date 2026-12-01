@@ -360,8 +360,12 @@ export interface WalletPayResult {
 }
 
 /** Pay (the rest of) a held order from the wallet balance. */
-export function payOrderFromWallet(orderId: string, amount?: number): Promise<WalletPayResult> {
-  return http.post(`/orders/${encodeURIComponent(orderId)}/pay-from-wallet`, amount ? { amount } : {});
+/** `idempotencyKey`: one per pay intent — a retried tap with it never debits twice. */
+export function payOrderFromWallet(orderId: string, amount?: number, idempotencyKey?: string): Promise<WalletPayResult> {
+  return http.post(`/orders/${encodeURIComponent(orderId)}/pay-from-wallet`, {
+    ...(amount ? { amount } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
 }
 
 /**

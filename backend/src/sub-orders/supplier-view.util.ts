@@ -1,6 +1,7 @@
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import { collectsCashOnDelivery, OrderPaymentFields } from "../orders/order-payment.util";
 import { toSupplierAddress } from "../common/supplier-address.util";
+import { AGREED_PRICE_LABEL_AR, lockedUnitCost } from "../orders/priced-supplier";
 
 /**
  * What a supplier (or cabin manufacturer) is allowed to see about the money on
@@ -49,6 +50,14 @@ export interface SupplierViewInput {
      * tsc, not silently tell the courier there is nothing to collect.
      */
     depositStatus: string | null;
+    /**
+     * Part of the hold the customer paid from the wallet. Read only when an
+     * admin WAIVED the hold: the platform still holds that part, so the
+     * courier collects the rest and the supplier sees it as already paid
+     * (docs/STORE.md "Waived hold with a wallet part"). Optional: callers
+     * without it (project orders) never have a wallet part.
+     */
+    walletPaidAmount?: DecimalLike | null;
   };
 }
 
@@ -87,7 +96,9 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
   const customerTotal = dec(subOrder.total).plus(dec(subOrder.shippingCost));
   const held = HELD_DEPOSIT_STATUSES.has(String(order.depositStatus ?? ""))
     ? dec(order.depositAmount)
-    : toDecimal(0);
+    : order.depositStatus === "WAIVED"
+      ? dec(order.walletPaidAmount)
+      : toDecimal(0);
   const depositShare = allocateDepositShare(held, customerTotal, order.total);
 
   const method = String(order.paymentMethod ?? "");
@@ -133,6 +144,7 @@ export const TRADER_ORDER_SELECT = {
   depositStatus: true,
   depositAmount: true,
   depositPercent: true,
+  walletPaidAmount: true, // a waived hold's wallet part is already paid
   notes: true,
   shippingAddress: true,
   user: { select: { name: true, phone: true } },
@@ -151,6 +163,9 @@ export const TRADER_SUB_ORDER_INCLUDE = {
           itemId: true,
           quantity: true,
           internalSupplierPrice: true,
+          // Price lock: the priced supplier is paid its checkout price.
+          pricedSupplierId: true,
+          pricedSupplierPrice: true,
           item: {
             select: { id: true, name: true, nameAr: true, images: true },
           },
@@ -201,6 +216,10 @@ export function toTraderSubOrderView(subOrder: any): any {
     },
     subOrderItems: (subOrder.subOrderItems ?? []).map((soi: any) => {
       const oi = soi.orderItem ?? {};
+      // The priced supplier sees the price locked at checkout, labelled
+      // «السعر المتفق عليه وقت الطلب» (that is what assignment pays it).
+      const lock = lockedUnitCost(oi, subOrder.traderId, oi.internalSupplierPrice ?? 0);
+      const unit = lock.locked ? lock.unit : oi.internalSupplierPrice ?? null;
       return {
         id: soi.id,
         orderItemId: soi.orderItemId,
@@ -208,9 +227,11 @@ export function toTraderSubOrderView(subOrder: any): any {
           id: oi.id,
           itemId: oi.itemId,
           quantity: oi.quantity,
-          unitSupplierPrice: oi.internalSupplierPrice ?? null,
+          unitSupplierPrice: unit,
           // Same value, kept under the old name the trader portal reads.
-          internalSupplierPrice: oi.internalSupplierPrice ?? null,
+          internalSupplierPrice: unit,
+          priceLocked: lock.locked,
+          ...(lock.locked ? { agreedPriceLabel: AGREED_PRICE_LABEL_AR } : {}),
           item: oi.item
             ? {
                 id: oi.item.id,

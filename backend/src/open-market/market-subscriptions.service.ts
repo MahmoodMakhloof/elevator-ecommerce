@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { clientIdempotencyKey, subscriptionKeyReplay } from '../orders/order-wallet';
 import { Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -94,7 +95,7 @@ export class MarketSubscriptionsService {
     };
   }
 
-  async create(userId: string, dto: { months: number; method: 'WALLET' | 'BANK_TRANSFER' }, now = new Date()) {
+  async create(userId: string, dto: { months: number; method: 'WALLET' | 'BANK_TRANSFER'; idempotencyKey?: string }, now = new Date()) {
     const tr = await this.trader(userId);
     const settings = await this.insights.settings(true);
     if (settings.phase === 'OPEN') throw new ConflictException({ statusCode: 409, code: 'SUBSCRIPTIONS_OFF', message: t(tr.locale, 'market.subscription.off') });
@@ -111,9 +112,26 @@ export class MarketSubscriptionsService {
       throw new BadRequestException({ statusCode: 400, code: 'WALLET_CURRENCY', message: t(tr.locale, 'market.subscription.walletCurrency') });
     }
     const walletRow = await this.wallet.getOrCreateWallet(userId);
+    // Optional client idempotency key (body or Idempotency-Key header): a
+    // retried purchase within CLIENT_KEY_WINDOW_MS replays the first one.
+    const clientKey = clientIdempotencyKey(dto.idempotencyKey);
+    if (clientKey === null) throw new BadRequestException({ statusCode: 400, code: 'INVALID_IDEMPOTENCY_KEY', message: 'Invalid idempotency key' });
+    const clientLedgerKey = clientKey ? `market-subscription-client:${tr.id}:${clientKey}` : undefined;
     const reference = newRef();
     const result = await this.prisma.$transaction(async (tx) => {
       const rows = (await tx.$queryRaw(Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${walletRow.id} FOR UPDATE`)) as Array<{ balance: unknown }>;
+      // Same client key within the window (wallet row locked above, so a
+      // concurrent duplicate waits here): answer with the first purchase.
+      if (clientLedgerKey) {
+        const prior = await tx.walletTransaction.findUnique({ where: { idempotencyKey: clientLedgerKey } });
+        if (prior) {
+          if (subscriptionKeyReplay(prior.createdAt, now) === 'REUSED') {
+            throw new ConflictException({ statusCode: 409, code: 'IDEMPOTENCY_KEY_REUSED', message: 'This idempotency key was already used' });
+          }
+          const first = await tx.marketSubscription.findFirst({ where: { walletTransactionId: prior.id }, select: { id: true } });
+          if (first) return { subId: first.id, entry: null, period: null, replayed: true as const };
+        }
+      }
       const balance = Number(rows[0]?.balance ?? 0);
       if (balance + 1e-9 < amount) {
         throw new BadRequestException({
@@ -151,7 +169,7 @@ export class MarketSubscriptionsService {
         reason: 'ADJUSTMENT',
         amount,
         reference: sub.id,
-        idempotencyKey: `market-subscription:${sub.id}`,
+        idempotencyKey: clientLedgerKey ?? `market-subscription:${sub.id}`,
         description: `Montra market subscription ${reference} (${dto.months} month(s))`,
         createdById: userId,
       });
@@ -160,8 +178,11 @@ export class MarketSubscriptionsService {
         where: { traderId: tr.id },
         data: { subscribedUntil: period.endsAt, ...(plan.tier === 'EXEMPT' ? {} : { tier: 'SUBSCRIBED' }) },
       });
-      return { subId: sub.id, entry, period };
+      return { subId: sub.id, entry, period, replayed: false as const };
     });
+    if (result.replayed || !result.entry || !result.period) {
+      return { subscription: await this.prisma.marketSubscription.findUniqueOrThrow({ where: { id: result.subId }, select: SUB_SELECT }), replayed: true };
+    }
     await this.wallet.recordWalletAudit({
       userId,
       actorId: userId,

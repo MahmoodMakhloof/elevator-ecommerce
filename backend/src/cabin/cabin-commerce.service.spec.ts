@@ -73,6 +73,12 @@ describe('CabinCommerceService wallet deposit', () => {
     const forfeited = setup({ status: 'CANCELLED', depositStatus: 'FORFEITED', walletPaidAmount: 2000 }, 0);
     expect(await forfeited.service.refundWalletPart('c1', 'admin')).toBe(0);
   });
+
+  it('refuses a wallet payment while a transfer receipt waits for review (no double collection)', async () => {
+    const { service, state } = setup({ depositStatus: 'RECEIPT_SUBMITTED' }, 9000);
+    await expect(service.payDepositFromWallet('u1', 'c1')).rejects.toThrow();
+    expect(state.balance).toBe(9000);
+  });
 });
 
 describe('CabinCommerceService delivery confirmation', () => {

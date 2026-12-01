@@ -167,7 +167,7 @@ export default function ProvidersSettingsPage() {
             )}
             {k.deals && (
               <div className="grid gap-3 sm:grid-cols-3">
-                <StatCard label="«اتفقت مع مين؟» — نسبة الإجابة" value={k.deals.answerRate == null ? "—" : `${k.deals.answerRate}%`} hint={`سُئل ${k.deals.asked} · أجاب ${k.deals.answered}`} />
+                <StatCard label="«مع مَن اتفقت؟» — نسبة الإجابة" value={k.deals.answerRate == null ? "—" : `${k.deals.answerRate}%`} hint={`سُئل ${k.deals.asked} · أجاب ${k.deals.answered}`} />
                 <StatCard label="تعاقدوا عبر مونترا" value={k.deals.hiredHereRate == null ? "—" : `${k.deals.hiredHereRate}%`} hint={`هنا ${k.deals.byAnswer.HIRED} · من الخارج ${k.deals.byAnswer.HIRED_ELSEWHERE} · لم يتعاقدوا ${k.deals.byAnswer.NO_DEAL} · لم يتفقوا بعد ${k.deals.byAnswer.NOT_YET}`} />
                 <StatCard label="متوسط سعر الصفقة (الوسيط)" value={(k.deals.medianPrice ?? []).map((m: any) => money(m.median, m.currency)).join(" · ") || "—"} />
               </div>

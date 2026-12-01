@@ -57,7 +57,13 @@ export function OrderPaymentCard({ order, onChanged }: { order: storeApi.StoreOr
       </Card>
 
       {owed ? (
-        <WalletPayButton due={due} currency={order.currency} pay={() => storeApi.payOrderFromWallet(order.id)} onPaid={onChanged} />
+        <WalletPayButton
+          due={due}
+          currency={order.currency}
+          underReview={order.depositStatus === 'RECEIPT_SUBMITTED'}
+          pay={(key) => storeApi.payOrderFromWallet(order.id, undefined, key)}
+          onPaid={onChanged}
+        />
       ) : null}
       {owed && order.companyAccount ? (
         <BankDetailsCard account={order.companyAccount} amountLabel={amount} reference={order.orderNumber} />

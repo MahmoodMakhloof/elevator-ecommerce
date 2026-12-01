@@ -8,10 +8,13 @@ import { WalletService } from '../wallet/wallet.service';
 import { TendersService } from '../tenders/tenders.service';
 import { DepositEscrowService } from './deposit-escrow.service';
 import { CommissionService } from '../commissions/commission.service';
+import { CronLockService } from '../common/cron-lock.service';
 import { getNumericSetting } from '../common/platform-settings.util';
 import { round2, toDecimal, toNumber } from '../common/money.util';
-import { WALLET_CHECKOUT_KEY, orderWalletKeys, transferDue, walletSplit } from '../orders/order-wallet';
+import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from '../orders/order-wallet';
 import { readFlag } from '../orders/priced-supplier';
+import { auditRefund, refundCabinWalletPartTx } from '../orders/wallet-refund';
+import { isQuietHours } from '../open-market/open-market.util';
 import {
   CABIN_DESIGN_REMINDER_KEY,
   CABIN_DISPUTE_DAYS_KEY,
@@ -38,12 +41,18 @@ export class CabinCommerceService {
     private readonly escrow: DepositEscrowService,
     private readonly tenders: TendersService,
     private readonly commission: CommissionService,
+    private readonly cronLock?: CronLockService,
   ) {}
+
+  /** Cron entry points run under the shared lock (one instance at a time). */
+  private locked<T>(name: string, fn: () => Promise<T>): Promise<T | undefined> {
+    return this.cronLock ? this.cronLock.withLock(name, 50 * 60_000, fn) : fn();
+  }
 
   // ───────────────────────────── wallet ─────────────────────────────
 
   /** Pay (the rest of) a cabin deposit from the wallet; a full cover confirms it. */
-  async payDepositFromWallet(userId: string, orderId: string, amount?: number) {
+  async payDepositFromWallet(userId: string, orderId: string, amount?: number, clientKey?: string) {
     if (!(await readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true))) {
       throw new BadRequestException({ statusCode: 400, code: 'WALLET_PAY_DISABLED', message: 'الدفع من المحفظة غير متاح حالياً.' });
     }
@@ -51,9 +60,20 @@ export class CabinCommerceService {
       await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${orderId} FOR UPDATE`;
       const order = await tx.cabinOrder.findUnique({ where: { id: orderId } });
       if (!order || order.userId !== userId) throw new NotFoundException('Cabin order not found');
+      // A retried tap with the same client key replays: nothing more is debited.
+      const payKey = clientKey ? clientPayKey('cabin', orderId, clientKey) : undefined;
+      if (payKey && (await tx.walletTransaction.findUnique({ where: { idempotencyKey: payKey } }))) {
+        return { order, debit: 0, coversAll: false, entry: null as any, description: '', replayed: true };
+      }
       if (order.status === 'CANCELLED') throw new BadRequestException('This cabin order is cancelled');
-      if (order.depositStatus !== 'PENDING' && order.depositStatus !== 'RECEIPT_SUBMITTED') {
-        throw new BadRequestException(`Nothing to pay: the deposit is ${order.depositStatus}`);
+      if (order.depositStatus !== 'PENDING') {
+        // RECEIPT_SUBMITTED: a transfer is already claimed for this deposit;
+        // paying it again from the wallet would collect it twice.
+        throw new BadRequestException({
+          statusCode: 400,
+          code: order.depositStatus === 'RECEIPT_SUBMITTED' ? 'RECEIPT_PENDING_REVIEW' : 'NOTHING_TO_PAY',
+          message: `Nothing to pay: the deposit is ${order.depositStatus}`,
+        });
       }
       const w = await tx.customerWallet.upsert({ where: { userId }, create: { userId }, update: {} });
       if (String((w as any).currency ?? 'EGP') !== String(order.currency ?? 'EGP')) {
@@ -72,11 +92,11 @@ export class CabinCommerceService {
         reason: 'ADJUSTMENT',
         amount: split.walletDebit,
         reference: `cabin:${order.orderNumber}`,
-        idempotencyKey: orderWalletKeys.pay('cabin', orderId, order.walletPaidAmount),
+        idempotencyKey: payKey ?? orderWalletKeys.pay('cabin', orderId, order.walletPaidAmount),
         description,
         createdById: userId,
       });
-      if (entry.replayed) return { order, debit: 0, coversAll: false, entry, description };
+      if (entry.replayed) return { order, debit: 0, coversAll: false, entry, description, replayed: true };
       await tx.cabinOrder.update({
         where: { id: orderId },
         data: {
@@ -100,7 +120,7 @@ export class CabinCommerceService {
           },
         });
       }
-      return { order, debit: split.walletDebit, coversAll: split.coversAll, entry, description };
+      return { order, debit: split.walletDebit, coversAll: split.coversAll, entry, description, replayed: false };
     });
 
     if (outcome.debit > 0) {
@@ -122,48 +142,39 @@ export class CabinCommerceService {
       walletDebited: outcome.debit,
       walletPaid,
       transferDue: transferDue(outcome.order.depositAmount, walletPaid),
-      depositConfirmed: outcome.coversAll,
+      depositConfirmed: outcome.replayed ? outcome.order.depositStatus === 'CONFIRMED' : outcome.coversAll,
+      ...(outcome.replayed ? { replayed: true } : {}),
     };
   }
 
   /**
-   * The wallet part of a deposit goes back to the wallet when the order is
-   * cancelled. Idempotent (one refund key per order). For a CONFIRMED deposit
-   * the admin's refund-deposit calls this for the wallet part and records the
-   * bank transfer for the rest; for an unconfirmed one it runs on cancel.
+   * The wallet part of a deposit goes back to the wallet (orders/wallet-refund.ts
+   * cabinWalletRefundDue: cancelled unconfirmed, REFUNDED by finance, or WAIVED).
+   * Every cancel path already does this inside its own transaction; this is the
+   * idempotent catch-up (legacy rows, the retry cron). Exactly once: one ledger
+   * key per order, credited by SYSTEM. Returns what was credited now.
    */
   async refundWalletPart(orderId: string, actorId: string): Promise<number> {
-    const order = await this.prisma.cabinOrder.findUnique({ where: { id: orderId } });
-    if (!order || order.status !== 'CANCELLED') return 0;
-    const amount = toNumber(round2(toDecimal(order.walletPaidAmount ?? 0)));
-    if (!(amount > 0)) return 0;
-    // Unconfirmed deposits are refunded on cancel; a confirmed one only once
-    // the admin decided REFUND (refund-deposit). FORFEITED: the factory keeps it.
-    if (!['PENDING', 'RECEIPT_SUBMITTED', 'REFUNDED'].includes(order.depositStatus)) return 0;
-    const description = `استرداد ما دُفع من المحفظة لعربون طلب الكابينة ${order.orderNumber}`;
-    const entry = await this.wallet.applyEntry({
-      userId: order.userId,
-      type: 'CREDIT',
-      reason: 'REFUND',
-      amount,
-      reference: `cabin:${order.orderNumber}`,
-      idempotencyKey: orderWalletKeys.refund('cabin', orderId),
-      description,
-      createdById: actorId,
+    const outcome = await this.prisma.$transaction((tx) => refundCabinWalletPartTx(tx, this.wallet, orderId));
+    await auditRefund(this.wallet, outcome, actorId);
+    return outcome.amount;
+  }
+
+  /** Hourly-ish retry of wallet parts left pending (walletRefundPending), one instance at a time. */
+  @Cron(CronExpression.EVERY_10_MINUTES, { name: 'cabin-wallet-refund-retry' })
+  async retryPendingWalletRefunds() {
+    return this.locked('cabin-wallet-refund-retry', async () => {
+      const rows = await this.prisma.cabinOrder.findMany({ where: { walletRefundPending: true }, select: { id: true }, take: 50 });
+      let refunded = 0;
+      for (const { id } of rows) {
+        try {
+          if ((await this.refundWalletPart(id, 'SYSTEM')) > 0) refunded++;
+        } catch (err) {
+          this.logger.error(`Cabin wallet refund retry failed for ${id}: ${(err as Error).message}`);
+        }
+      }
+      return refunded;
     });
-    if (!entry.replayed) {
-      await this.wallet.recordWalletAudit({
-        userId: order.userId,
-        actorId,
-        type: 'CREDIT',
-        reason: 'REFUND',
-        amount,
-        transactionId: entry.transactionId,
-        balanceAfter: entry.balanceAfter,
-        description,
-      });
-    }
-    return entry.replayed ? 0 : amount;
   }
 
   // ─────────────────────── customer-confirmed delivery ───────────────────────
@@ -233,10 +244,14 @@ export class CabinCommerceService {
     if (order.status !== 'SHIPPED' && order.status !== 'DELIVERED') {
       throw new BadRequestException('Only a shipped or delivered cabin can be disputed');
     }
-    await this.prisma.cabinOrder.update({
-      where: { id: orderId },
+    // Conditional: an auto-release that settled meanwhile must not be marked disputed.
+    const { count } = await this.prisma.cabinOrder.updateMany({
+      where: { id: orderId, userId, depositStatus: { not: 'SETTLED' } },
       data: { disputeOpenedAt: order.disputeOpenedAt ?? new Date(), disputeReason: text.slice(0, 2000) },
     });
+    if (count !== 1) {
+      throw new BadRequestException({ statusCode: 400, code: 'CABIN_ALREADY_SETTLED', message: 'The deposit was already released; contact support.' });
+    }
     await this.notifyAdmins(
       'نزاع على طلب كابينة',
       `العميل أبلغ عن مشكلة في طلب الكابينة ${order.orderNumber}: ${text.slice(0, 300)}. التسوية متوقفة حتى تراجعها.`,
@@ -289,7 +304,11 @@ export class CabinCommerceService {
   }
 
   /** Hourly: release escrows whose dispute window has passed. */
-  @Cron(CronExpression.EVERY_HOUR)
+  @Cron(CronExpression.EVERY_HOUR, { name: 'cabin-escrow-auto-release' })
+  async releaseDueEscrowsCron() {
+    await this.locked('cabin-escrow-auto-release', () => this.releaseDueEscrows());
+  }
+
   async releaseDueEscrows(now = new Date()) {
     const days = await getNumericSetting(this.prisma, CABIN_DISPUTE_DAYS_KEY, 3);
     const candidates = await this.prisma.cabinOrder.findMany({
@@ -312,10 +331,16 @@ export class CabinCommerceService {
   // ─────────────────────── abandoned design reminder ───────────────────────
 
   /** Hourly: one reminder for a saved design with no order after N hours (0 = off). */
-  @Cron(CronExpression.EVERY_HOUR)
+  @Cron(CronExpression.EVERY_HOUR, { name: 'cabin-design-reminder' })
+  async remindAbandonedDesignsCron() {
+    await this.locked('cabin-design-reminder', () => this.remindAbandonedDesigns());
+  }
+
   async remindAbandonedDesigns(now = new Date()) {
     const hours = await getNumericSetting(this.prisma, CABIN_DESIGN_REMINDER_KEY, 48);
     if (!(hours > 0)) return { reminded: 0 };
+    // The studio is Egypt-only: no reminder push during quiet hours (22:00–08:00 Cairo).
+    if (isQuietHours('Africa/Cairo', now)) return { reminded: 0 };
     const cutoff = new Date(now.getTime() - hours * 3_600_000);
     const designs = await this.prisma.cabinDesign.findMany({
       where: { status: 'DRAFT', reminderSentAt: null, updatedAt: { lt: cutoff }, cabinOrder: null },

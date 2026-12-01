@@ -275,6 +275,7 @@ export const trader = {
 
   // ------------------------------------------------------------------ orders
   orders: {
+    agreedPrice: 'السعر المتفق عليه وقت الطلب',
     title: 'طلباتي',
     tabs: {
       needsShipping: 'تحتاج شحن',

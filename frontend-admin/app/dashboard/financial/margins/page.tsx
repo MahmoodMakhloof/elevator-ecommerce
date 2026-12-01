@@ -17,7 +17,7 @@ import { commerceAdminApi } from "@/lib/commerce";
  */
 export default function MarginReportPage() {
   const [filter, setFilter] = useState("all");
-  const { data, error, loading, refreshing, reload } = useAsync(() => commerceAdminApi.marginReport({ onlyChanged: filter === "changed" }), [filter]);
+  const { data, error, loading, refreshing, reload } = useAsync(() => commerceAdminApi.marginReport({ onlyChanged: filter === "changed", onlyNegative: filter === "negative" }), [filter]);
 
   return (
     <div>
@@ -28,16 +28,17 @@ export default function MarginReportPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : data ? (
         <div className={cn("space-y-4 transition-opacity", refreshing && "opacity-60")}>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-5">
             <StatCard label="الطلبات" value={data.totals.orders} />
             <StatCard label="تغيّر فيها المورد" value={data.totals.supplierChanged} />
+            <StatCard label="هامش سالب" value={data.totals.negativeMargin ?? 0} />
             <StatCard label="الهامش المعروض" value={<Money amount={data.totals.displayedMargin} />} />
             <StatCard label="الهامش الفعلي" value={<Money amount={data.totals.actualMargin} />} />
           </div>
           <p className="text-sm text-muted-foreground">
             {data.preferPricedSupplier ? "تفضيل المورد المسعَّر مفعّل." : "تفضيل المورد المسعَّر متوقف (إعداد assignment_prefer_priced_supplier)."}
           </p>
-          <FilterTabs value={filter} onChange={setFilter} ariaLabel="تصفية" options={[{ value: "all", label: "كل الطلبات" }, { value: "changed", label: "تغيّر فيها المورد" }]} />
+          <FilterTabs value={filter} onChange={setFilter} ariaLabel="تصفية" options={[{ value: "all", label: "كل الطلبات" }, { value: "changed", label: "تغيّر فيها المورد" }, { value: "negative", label: "هامش سالب" }]} />
           <ResponsiveTable
             data={data.rows}
             getRowKey={(r) => r.orderId}
@@ -45,7 +46,12 @@ export default function MarginReportPage() {
             columns={[
               { key: "order", header: "الطلب", mobile: "title", cell: (r) => <Link href={`/dashboard/orders/${r.orderId}`}><bdi dir="ltr" className="font-mono text-xs">{r.orderNumber}</bdi></Link> },
               { key: "date", header: "التاريخ", mobile: "subtitle", cell: (r) => <DateText value={r.createdAt} /> },
-              { key: "changed", header: "المورد", mobile: "badge", cell: (r) => (r.supplierChanged ? <Badge variant="outline">تغيّر</Badge> : <Badge variant="secondary">نفسه</Badge>) },
+              { key: "changed", header: "المورد", mobile: "badge", cell: (r) => (
+                <span className="flex flex-wrap gap-1">
+                  {r.supplierChanged ? <Badge variant="outline">تغيّر</Badge> : <Badge variant="secondary">نفسه</Badge>}
+                  {r.negativeMargin ? <Badge variant="destructive">هامش سالب</Badge> : null}
+                </span>
+              ) },
               { key: "total", header: "الإجمالي", className: "text-end", cell: (r) => <Money amount={r.total} /> },
               { key: "displayed", header: "المعروض", className: "text-end", cell: (r) => (r.displayedMargin === null ? "—" : <Money amount={r.displayedMargin} />) },
               { key: "actual", header: "الفعلي", className: "text-end", cell: (r) => (r.actualMargin === null ? "—" : <Money amount={r.actualMargin} />) },

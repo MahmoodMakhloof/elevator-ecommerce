@@ -253,8 +253,9 @@ export class ProviderSelfController {
   @Post('subscription')
   @UserThrottle(WRITE)
   @ApiOperation({ summary: 'Subscribe: WALLET (instant) or BANK_TRANSFER (then attach the receipt)' })
-  subscribe(@CurrentUser('id') userId: string, @Body() dto: CreateSubscriptionDto) {
-    return this.subscriptions.create(userId, dto);
+  subscribe(@CurrentUser('id') userId: string, @Body() dto: CreateSubscriptionDto, @Headers('idempotency-key') idemHeader?: string) {
+    // Body key wins; the Idempotency-Key header is the same thing for clients that prefer it.
+    return this.subscriptions.create(userId, { ...dto, idempotencyKey: dto.idempotencyKey ?? (idemHeader || undefined) });
   }
 
   @Post('subscription/:id/receipt')

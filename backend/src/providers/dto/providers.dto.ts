@@ -212,6 +212,12 @@ export class CreateSubscriptionDto {
   @ApiProperty({ enum: ['WALLET', 'BANK_TRANSFER'] })
   @IsIn(['WALLET', 'BANK_TRANSFER'])
   method!: 'WALLET' | 'BANK_TRANSFER';
+
+  @ApiPropertyOptional({ description: 'Client idempotency key (or the Idempotency-Key header): a retried WALLET purchase within 10 minutes replays' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9._:-]{8,80}$/)
+  idempotencyKey?: string;
 }
 
 export class SubscriptionReceiptDto {

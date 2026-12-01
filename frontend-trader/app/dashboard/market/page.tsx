@@ -74,17 +74,14 @@ function MarketInbox() {
         title={m.title}
         description={m.subtitle}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link href="/dashboard/market/plan">{m.plan}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/dashboard/market/settings">
-                <Settings2 className="size-4" />
-                {m.settings}
-              </Link>
-            </Button>
-          </div>
+          // The plan page is reached from the usage meter below, which only
+          // shows when the profit switch is on (phase ≠ OPEN).
+          <Button asChild variant="outline">
+            <Link href="/dashboard/market/settings">
+              <Settings2 className="size-4" />
+              {m.settings}
+            </Link>
+          </Button>
         }
       />
 

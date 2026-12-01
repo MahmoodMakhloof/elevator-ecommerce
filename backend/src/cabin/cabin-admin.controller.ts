@@ -25,6 +25,7 @@ import { CabinManufacturersAdminService } from './cabin-manufacturers-admin.serv
 import { UpdateCabinManufacturerDto } from './dto/admin-cabin-manufacturer.dto';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
+import { cabinRefundSplit } from '../orders/wallet-refund';
 import { CabinCommerceService } from './cabin-commerce.service';
 import { ResolveCabinDisputeDto } from './dto/cabin-commerce.dto';
 import {
@@ -173,10 +174,9 @@ export class CabinAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelCabinOrderDto,
   ) {
-    const result = await this.assignment.adminCancel(id, dto.reason, dto.outcome);
-    // An unconfirmed deposit's wallet part goes straight back to the wallet.
-    await this.commerce.refundWalletPart(id, user?.id ?? 'ADMIN');
-    return result;
+    // adminCancel gives an unconfirmed deposit's wallet part back inside the
+    // cancel transaction (orders/wallet-refund.ts).
+    return this.assignment.adminCancel(id, dto.reason, dto.outcome);
   }
 
   // ── Cabin factories ──
@@ -282,10 +282,14 @@ export class CabinAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DepositTransferDto,
   ) {
+    // The wallet part goes back to the wallet inside the refund transaction;
+    // the reference covers only the bank-transfer part.
     const order = await this.escrowService.refundDeposit(id, user.id, dto.reference);
-    // The wallet part returns to the wallet; the reference covers the transfer part.
-    const walletRefunded = await this.commerce.refundWalletPart(id, user.id);
-    return { ...(order as any), walletRefunded };
+    // Catch-up for deposits refunded before the in-transaction credit (no-op otherwise).
+    const creditedNow = await this.commerce.refundWalletPart(id, user.id);
+    // walletRefunded = the wallet part (back in the wallet); transferRefundDue =
+    // what finance transfers by bank — ONLY this, never the whole deposit.
+    return { ...(order as any), ...cabinRefundSplit(order as any, creditedNow) };
   }
 
   @Patch('orders/:id/forfeit-deposit')

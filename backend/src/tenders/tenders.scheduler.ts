@@ -6,6 +6,7 @@ import { TendersService } from './tenders.service';
 import { TenderFilesService } from './tender-files.service';
 import { notifyTender, readTenderSettings } from './tenders.util';
 import { followUpDue, traderMuted } from './tender-policy';
+import { quietCountryCodes } from '../common/quiet-countries.util';
 
 const TICK_MS = 60_000;
 const BATCH = 50;
@@ -117,8 +118,9 @@ export class TendersScheduler {
   async followUps(now = new Date()) {
     const s = await readTenderSettings(this.prisma);
     if (s.followUpDays <= 0) return 0;
+    const quiet = await quietCountryCodes(this.prisma, now);
     const due = await this.prisma.tender.findMany({
-      where: { status: 'AWARDED', followUpAt: null, awardedAt: { lte: new Date(now.getTime() - s.followUpDays * 86_400_000) } },
+      where: { status: 'AWARDED', followUpAt: null, ...(quiet.length ? { countryCode: { notIn: quiet } } : {}), awardedAt: { lte: new Date(now.getTime() - s.followUpDays * 86_400_000) } },
       take: BATCH,
     });
     for (const t of due) {

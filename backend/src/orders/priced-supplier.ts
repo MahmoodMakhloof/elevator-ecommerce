@@ -141,6 +141,8 @@ export interface MarginRow {
   /** actual − displayed (negative = the assignment cost Montra margin). */
   difference: number | null;
   supplierChanged: boolean;
+  /** Montra loses money on this order (actual, displayed or any held sub-order margin < 0). */
+  negativeMargin: boolean;
 }
 
 /**
@@ -166,5 +168,32 @@ export function marginRow(order: {
     actualMargin: actual,
     difference: displayed !== null && actual !== null ? Math.round((actual - displayed) * 100) / 100 : null,
     supplierChanged,
+    negativeMargin:
+      (actual !== null && actual < 0) ||
+      (displayed !== null && displayed < 0) ||
+      active.some((s) => s.adminMargin !== null && s.adminMargin !== undefined && n(s.adminMargin) < 0),
   };
+}
+
+/**
+ * Price lock (docs/STORE.md "One supplier choice"): the supplier the price was
+ * computed on is paid the price recorded at checkout (`pricedSupplierPrice`),
+ * whatever its listing says when the sub-order reaches it — higher (the
+ * customer price was built on the old one; Montra's margin must not shrink or
+ * go negative silently) or lower (the deal was struck at checkout). Any other
+ * supplier is paid its current listing price. Shown to the supplier as
+ * «السعر المتفق عليه وقت الطلب».
+ */
+export const AGREED_PRICE_LABEL_AR = 'السعر المتفق عليه وقت الطلب';
+
+export function lockedUnitCost(
+  line: { pricedSupplierId?: string | null; pricedSupplierPrice?: unknown },
+  traderId: string | null | undefined,
+  listingPrice: unknown,
+): { unit: number; locked: boolean; listingPrice: number; lockedPrice: number | null } {
+  const listing = n(listingPrice);
+  const lockedPrice =
+    line.pricedSupplierPrice === null || line.pricedSupplierPrice === undefined ? null : n(line.pricedSupplierPrice);
+  const locked = !!traderId && !!line.pricedSupplierId && line.pricedSupplierId === traderId && lockedPrice !== null && lockedPrice > 0;
+  return { unit: locked ? lockedPrice! : listing, locked, listingPrice: listing, lockedPrice };
 }

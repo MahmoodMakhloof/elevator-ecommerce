@@ -273,11 +273,23 @@ export default function AdminCabinOrderDetail() {
       toast.error("يرجى إدخال رقم/مرجع التحويل");
       return;
     }
+    let result: { walletRefunded?: number; transferRefundDue?: number } | null = null;
     const ok = await run(
-      () => apiClient.refundCabinOrderDeposit(id, { reference: refundRef.trim() }),
+      async () => {
+        result = await apiClient.refundCabinOrderDeposit(id, { reference: refundRef.trim() });
+      },
       "تم رد العربون للعميل",
       "فشل رد العربون"
     );
+    const r = result as { walletRefunded?: number; transferRefundDue?: number } | null;
+    if (ok && r) {
+      // Finance transfers ONLY transferRefundDue by bank: the wallet part is already back.
+      toast.success(
+        `أُعيد ${Number(r.walletRefunded ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)} إلى محفظة العميل. ` +
+          `على المالية تحويل ${Number(r.transferRefundDue ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)} فقط بالتحويل البنكي.`,
+        { duration: 10000 }
+      );
+    }
     if (ok) {
       setRefundOpen(false);
       setRefundRef("");
@@ -336,6 +348,9 @@ export default function AdminCabinOrderDetail() {
 
   const cur = order.currency;
   const deposit = order.depositAmount ?? 0;
+  // The wallet paid part of the deposit; finance verifies / refunds by bank only the rest.
+  const walletPart = Number(order.walletPaidAmount ?? 0);
+  const transferPart = Math.max(0, Math.round((Number(deposit) - walletPart) * 100) / 100);
   const duesKnown = order.status === "DELIVERED" && order.commissionAmount != null;
   const dues = order.commissionAmount ?? 0;
   const payout = deposit - dues;
@@ -442,6 +457,17 @@ export default function AdminCabinOrderDetail() {
                   {depositLabel[ds] ?? ds}
                 </Badge>
               </div>
+              {walletPart > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  من المحفظة: {walletPart.toLocaleString("ar-EG")} {arabicLabel(cur)} · بالتحويل البنكي:{" "}
+                  {transferPart.toLocaleString("ar-EG")} {arabicLabel(cur)}
+                  {order.walletRefundedAt
+                    ? " · أُعيد جزء المحفظة إلى محفظة العميل"
+                    : order.walletRefundPending
+                      ? " · رد جزء المحفظة قيد التنفيذ"
+                      : ""}
+                </p>
+              )}
               {order.depositReference && (
                 <p className="text-xs text-muted-foreground">
                   مرجع التحويل: <span className="font-mono">{order.depositReference}</span>
@@ -741,7 +767,9 @@ export default function AdminCabinOrderDetail() {
           <DialogHeader>
             <DialogTitle>رد العربون للعميل</DialogTitle>
             <DialogDescription>
-              سيتم رد كامل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للعميل.
+              {walletPart > 0
+                ? `يعود جزء المحفظة (${walletPart.toLocaleString("ar-EG")} ${arabicLabel(cur)}) إلى محفظة العميل تلقائيًا. حوِّل بالبنك ${transferPart.toLocaleString("ar-EG")} ${arabicLabel(cur)} فقط، لا كامل العربون.`
+                : `سيتم رد كامل العربون (${deposit.toLocaleString("ar-EG")} ${arabicLabel(cur)}) للعميل.`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

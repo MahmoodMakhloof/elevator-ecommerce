@@ -7,6 +7,7 @@ import { ProvidersService } from '../providers/providers.service';
 import { roundMoney } from '../providers/providers.common';
 import { DEAL_MAX_ASKS, ServiceDealAnswer, dealAnswerProblem, dealKpis, hiredProvider, keptPrice, nextAskAt } from './deal-policy';
 import type { AnswerDealDto } from './dto/contracts.dto';
+import { quietCountryCodes } from '../common/quiet-countries.util';
 
 const DEAL_SELECT = {
   id: true,
@@ -169,8 +170,17 @@ export class ServiceDealsService {
 
   /** Scheduler: ask due rows (claimed with a conditional update: never twice). */
   async askDue(now = new Date()) {
+    const quiet = await quietCountryCodes(this.prisma, now);
     const due = await this.prisma.serviceDeal.findMany({
-      where: { nextAskAt: { lte: now }, asks: { lt: DEAL_MAX_ASKS }, OR: [{ answer: null }, { answer: 'NOT_YET' }] },
+      where: {
+        nextAskAt: { lte: now },
+        asks: { lt: DEAL_MAX_ASKS },
+        AND: [
+          { OR: [{ answer: null }, { answer: 'NOT_YET' }] },
+          // Quiet hours in the deal's country: asked in the morning.
+          ...(quiet.length ? [{ OR: [{ countryCode: null }, { countryCode: { notIn: quiet } }] }] : []),
+        ],
+      },
       take: 200,
       orderBy: { nextAskAt: 'asc' },
       select: { ...DEAL_SELECT, nextAskAt: true },

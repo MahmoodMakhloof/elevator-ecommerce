@@ -49,7 +49,7 @@ import {
   exceedsWarn,
   variancePct,
 } from "../shipping/shipping-estimate";
-import { PREFER_PRICED_SUPPLIER_KEY, groupByPreferredSupplier, readFlag } from "../orders/priced-supplier";
+import { PREFER_PRICED_SUPPLIER_KEY, groupByPreferredSupplier, lockedUnitCost, readFlag } from "../orders/priced-supplier";
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -1860,6 +1860,7 @@ export class SubOrdersService {
     // Check stock availability for all items, and price the sub-order from
     // THIS trader's listings.
     let traderCost = toDecimal(0);
+    const listingPriceByItem = new Map<string, unknown>();
     for (const [itemId, quantity] of itemQuantities.entries()) {
       const listing = await prisma.supplierListing.findFirst({
         where: {
@@ -1875,7 +1876,20 @@ export class SubOrdersService {
           `Trader ${traderId} does not have sufficient stock for item ${itemId} (required: ${quantity})`
         );
       }
-      traderCost = traderCost.plus(toDecimal(listing.supplierPrice).times(quantity));
+      listingPriceByItem.set(itemId, listing.supplierPrice);
+    }
+    // Per line: the priced supplier is paid the price locked at checkout
+    // (lockedUnitCost), anyone else its current listing price.
+    const relocked: string[] = [];
+    for (const soi of subOrder.subOrderItems) {
+      const oi: any = soi.orderItem;
+      if (!oi?.itemId) continue;
+      const c = lockedUnitCost(oi, traderId, listingPriceByItem.get(oi.itemId));
+      traderCost = traderCost.plus(toDecimal(c.unit).times(oi.quantity));
+      if (c.locked && c.listingPrice !== c.unit) relocked.push(`${oi.itemId}: listing ${c.listingPrice} → locked ${c.unit}`);
+    }
+    if (relocked.length) {
+      this.logger.warn(`SubOrder ${subOrderId}: priced supplier ${traderId} paid the checkout price, not its current listing (${relocked.join("; ")})`);
     }
 
     // The trader is owed their own price, and the platform keeps the rest. The
@@ -2665,10 +2679,13 @@ export class SubOrdersService {
 
         // What this trader would be paid, and what that leaves the platform —
         // assignSubOrderToTrader refuses a trader whose margin is negative.
-        const traderCost = listings.reduce(
-          (sum, l) => sum + Number(l.supplierPrice) * (itemQuantities.get(l.itemId) || 0),
-          0
-        );
+        // Priced supplier: the checkout-locked price (lockedUnitCost), as assignment pays.
+        const priceOf = new Map(listings.map((l) => [l.itemId, l.supplierPrice]));
+        const traderCost = subOrder.subOrderItems.reduce((sum: number, soi: any) => {
+          const oi = soi.orderItem;
+          if (!oi?.itemId) return sum;
+          return sum + lockedUnitCost(oi, traderId, priceOf.get(oi.itemId)).unit * oi.quantity;
+        }, 0);
         const round2 = (n: number) => Math.round(n * 100) / 100;
 
         eligibleTraders.push({
@@ -5739,7 +5756,13 @@ export class SubOrdersService {
       if (newOrderStatus !== order.status) {
         await this.prisma.order.update({
           where: { id: orderId },
-          data: { status: newOrderStatus },
+          data: {
+            status: newOrderStatus,
+            // Money held for an order nobody can fulfil goes back to the
+            // wallet: the retry cron (orders/wallet-refund.ts) credits it
+            // exactly once, or just clears the flag when nothing is held.
+            ...(newOrderStatus === OrderStatus.CANCELLED ? { walletRefundPending: true } : {}),
+          },
         });
 
         this.logger.log(

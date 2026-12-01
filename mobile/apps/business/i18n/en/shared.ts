@@ -153,6 +153,8 @@ export const shared = {
   },
 
   dues: {
+    pendingConflict: 'A transfer for this invoice is already under review by finance. Wait for the review before sending another receipt.',
+    notPayable: 'This invoice can no longer be paid (it was paid or cancelled).',
     title: 'Pay your dues',
     amount: 'Amount due: {amount}',
     pending: 'Under review',

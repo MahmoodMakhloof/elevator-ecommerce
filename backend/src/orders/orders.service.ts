@@ -61,7 +61,8 @@ import {
   pickPricedSuppliers,
   readFlag,
 } from "./priced-supplier";
-import { WALLET_CHECKOUT_KEY, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
+import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
+import { auditRefund, refundOrderHeldMoneyTx } from "./wallet-refund";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -991,6 +992,8 @@ export class OrdersService {
       alreadyPaid: DecimalLike;
       cap?: number | null;
       depositPercent: number;
+      /** Client idempotency key's ledger key (clientPayKey); default: derived from alreadyPaid. */
+      idempotencyKey?: string;
     }
   ): Promise<{ debit: number; coversAll: boolean; transactionId: string | null; balanceAfter: number | null }> {
     const wallet = await tx.customerWallet.upsert({
@@ -1013,7 +1016,7 @@ export class OrdersService {
       reason: "ADJUSTMENT",
       amount: split.walletDebit,
       reference: `order:${p.orderNumber}`,
-      idempotencyKey: orderWalletKeys.pay("order", p.orderId, p.alreadyPaid),
+      idempotencyKey: p.idempotencyKey ?? orderWalletKeys.pay("order", p.orderId, p.alreadyPaid),
       description: `دفع من المحفظة للطلب ${p.orderNumber}`,
       createdById: p.userId,
     });
@@ -1048,7 +1051,7 @@ export class OrdersService {
    * order from the wallet after checkout. A full cover releases fulfillment
    * exactly like a confirmed transfer.
    */
-  async payOrderFromWallet(userId: string, orderId: string, amount?: number) {
+  async payOrderFromWallet(userId: string, orderId: string, amount?: number, clientKey?: string) {
     if (!(await readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true))) {
       throw new BadRequestException({ statusCode: 400, code: "WALLET_PAY_DISABLED", message: "الدفع من المحفظة غير متاح حالياً." });
     }
@@ -1062,11 +1065,22 @@ export class OrdersService {
         },
       });
       if (!order || order.userId !== userId) throw new NotFoundException("Order not found");
+      // A retried tap with the same client key replays: nothing more is debited.
+      const payKey = clientKey ? clientPayKey("order", orderId, clientKey) : undefined;
+      if (payKey && (await tx.walletTransaction.findUnique({ where: { idempotencyKey: payKey } }))) {
+        return { order, paid: null, replayed: true as const };
+      }
       if (order.status === "CANCELLED" || order.status === "DELIVERED") {
         throw new BadRequestException("Cannot change payment for a terminal order");
       }
-      if (order.depositStatus !== DepositStatus.PENDING && order.depositStatus !== DepositStatus.RECEIPT_SUBMITTED) {
-        throw new BadRequestException(`Nothing to pay: the order payment is ${order.depositStatus}`);
+      if (order.depositStatus !== DepositStatus.PENDING) {
+        // RECEIPT_SUBMITTED: a transfer is already claimed for this hold;
+        // paying it again from the wallet would collect it twice.
+        throw new BadRequestException({
+          statusCode: 400,
+          code: order.depositStatus === DepositStatus.RECEIPT_SUBMITTED ? "RECEIPT_PENDING_REVIEW" : "NOTHING_TO_PAY",
+          message: `Nothing to pay: the order payment is ${order.depositStatus}`,
+        });
       }
       const paid = await this.applyWalletToOrderTx(tx, {
         orderId,
@@ -1076,13 +1090,26 @@ export class OrdersService {
         alreadyPaid: order.walletPaidAmount,
         cap: amount,
         depositPercent: Number(order.depositPercent ?? 0),
+        idempotencyKey: payKey,
       });
       if (paid.debit <= 0) {
         throw new BadRequestException({ statusCode: 400, code: "INSUFFICIENT_BALANCE", message: "رصيد المحفظة لا يكفي." });
       }
-      return { order, paid };
+      return { order, paid, replayed: false as const };
     });
 
+    if (result.replayed || !result.paid) {
+      const walletPaid = toNumber(round2(toDecimal(result.order.walletPaidAmount)));
+      return {
+        orderId,
+        walletDebited: 0,
+        walletPaid,
+        transferDue: transferDue(result.order.depositAmount, walletPaid),
+        paidInFull: result.order.depositStatus === DepositStatus.CONFIRMED,
+        fulfillment: null,
+        replayed: true,
+      };
+    }
     const { order, paid } = result;
     await this.walletService.recordWalletAudit({
       userId, actorId: userId, type: "DEBIT", reason: "ADJUSTMENT", amount: paid.debit,
@@ -1124,11 +1151,39 @@ export class OrdersService {
   }
 
   /**
+   * Durable refunds (orders/wallet-refund.ts): orders cancelled where the
+   * wallet ledger was not at hand (the sub-order roll-up) carry
+   * walletRefundPending; this finishes them, one transaction per order,
+   * exactly once (keyed per order). Run by a locked cron.
+   */
+  async retryPendingWalletRefunds(take = 50): Promise<{ refunded: number; failed: number }> {
+    const pending = await this.prisma.order.findMany({
+      where: { walletRefundPending: true },
+      select: { id: true },
+      orderBy: { updatedAt: "asc" },
+      take,
+    });
+    let refunded = 0;
+    let failed = 0;
+    for (const { id } of pending) {
+      try {
+        const r = await this.prisma.$transaction((tx) => refundOrderHeldMoneyTx(tx, this.walletService, id));
+        if (r.amount > 0) refunded++;
+        await auditRefund(this.walletService, r, "SYSTEM");
+      } catch (err) {
+        failed++;
+        this.logger.error(`Pending wallet refund failed for order ${id}: ${(err as Error).message}`);
+      }
+    }
+    return { refunded, failed };
+  }
+
+  /**
    * Admin margin report (priced-supplier.ts): displayed vs actual margin per
    * order, newest first, with totals. supplierChanged = assignment left the
    * supplier the price was computed on.
    */
-  async marginReport(q: { from?: string; to?: string; take?: number; onlyChanged?: boolean } = {}) {
+  async marginReport(q: { from?: string; to?: string; take?: number; onlyChanged?: boolean; onlyNegative?: boolean } = {}) {
     const take = Math.min(Math.max(q.take ?? 100, 1), 500);
     const orders = await this.prisma.order.findMany({
       where: {
@@ -1156,7 +1211,7 @@ export class OrdersService {
         total: toNumber(o.total),
         ...marginRow(o as any),
       }))
-      .filter((r) => !q.onlyChanged || r.supplierChanged);
+      .filter((r) => (!q.onlyChanged || r.supplierChanged) && (!q.onlyNegative || r.negativeMargin));
     const sumOf = (k: "displayedMargin" | "actualMargin") =>
       Math.round(rows.reduce((a, r) => a + (r[k] ?? 0), 0) * 100) / 100;
     return {
@@ -1164,6 +1219,7 @@ export class OrdersService {
       totals: {
         orders: rows.length,
         supplierChanged: rows.filter((r) => r.supplierChanged).length,
+        negativeMargin: rows.filter((r) => r.negativeMargin).length,
         displayedMargin: sumOf("displayedMargin"),
         actualMargin: sumOf("actualMargin"),
       },
@@ -1791,7 +1847,7 @@ export class OrdersService {
 
   /** Orders held awaiting money — either not yet paid, or a receipt to review. */
   async findPendingDeposit() {
-    return this.prisma.order.findMany({
+    const rows = await this.prisma.order.findMany({
       where: {
         depositStatus: {
           in: [DepositStatus.PENDING, DepositStatus.RECEIPT_SUBMITTED],
@@ -1804,6 +1860,12 @@ export class OrdersService {
         orderItems: { select: { id: true, quantity: true } },
       },
     });
+    // Finance verifies only the transfer part: the wallet part is already in.
+    return rows.map((o) => ({
+      ...o,
+      walletPaid: toNumber(round2(toDecimal(o.walletPaidAmount ?? 0))),
+      transferDue: transferDue(o.depositAmount, o.walletPaidAmount ?? 0),
+    }));
   }
 
   /**
@@ -2549,6 +2611,7 @@ export class OrdersService {
     // used to leave assigned sub-orders live and their stock decremented.
     let cancelledSubOrders: Array<{ id: string; traderId: string | null; previousStatus: string }> = [];
     let refundedDeposit = 0;
+    let refund: Awaited<ReturnType<typeof refundOrderHeldMoneyTx>> | null = null;
     await this.prisma.$transaction(async (tx) => {
       // Re-read under the order row lock. The checks above used a snapshot:
       // an admin confirming the deposit (or another status change) could
@@ -2565,68 +2628,22 @@ export class OrdersService {
         throw new ConflictException("The order changed meanwhile — reload it and try again");
       }
 
-      // Give back money the platform is actually holding. Only a CONFIRMED
-      // deposit has funds in hand — PENDING/RECEIPT_SUBMITTED were never
-      // verified, WAIVED and NOT_REQUIRED never existed. Cancelling used to
-      // leave depositStatus untouched, stranding a verified bank transfer in
-      // the platform's account with no refund path and no audit trail.
-      const depositData: Record<string, unknown> = {};
-      if (
-        releasingReservation &&
-        fresh.depositStatus === DepositStatus.CONFIRMED
-      ) {
-        const amount = round2(toDecimal(fresh.depositAmount ?? 0)).toNumber();
-        if (amount > 0) {
-          const wallet = await tx.customerWallet.upsert({
-            where: { userId: order.userId },
-            create: { userId: order.userId },
-            update: {},
-          });
-          // Keyed on the order so a retried cancellation re-reads the existing
-          // entry instead of refunding twice.
-          await this.walletService.applyEntryTx(tx, wallet.id, {
-            type: "CREDIT",
-            reason: "REFUND",
-            amount,
-            reference: order.orderNumber,
-            idempotencyKey: `order-deposit-refund:${id}`,
-            description: `استرداد مبلغ الطلب الملغي ${order.orderNumber}`,
-            createdById: userId,
-          });
-          refundedDeposit = amount;
-        }
-        depositData.depositStatus = DepositStatus.REFUNDED;
-        // A 100% bank transfer had marked the order PAID at settlement; the
-        // money is going back, so that must not survive the cancellation.
-        if (Number(order.depositPercent ?? 0) >= 1) {
-          depositData.paymentStatus = "REFUNDED";
-        }
-      }
-      // A hold paid partly from the wallet and never completed: the wallet
-      // part goes back to the wallet (the transfer part was never verified).
-      else if (releasingReservation && toDecimal((fresh as any).walletPaidAmount ?? 0).gt(0)) {
-        const amount = round2(toDecimal((fresh as any).walletPaidAmount)).toNumber();
-        const wallet = await tx.customerWallet.upsert({
-          where: { userId: order.userId },
-          create: { userId: order.userId },
-          update: {},
-        });
-        await this.walletService.applyEntryTx(tx, wallet.id, {
-          type: "CREDIT",
-          reason: "REFUND",
-          amount,
-          reference: `order:${order.orderNumber}`,
-          idempotencyKey: orderWalletKeys.refund("order", id),
-          description: `استرداد ما دُفع من المحفظة للطلب الملغي ${order.orderNumber}`,
-          createdById: userId,
-        });
-        refundedDeposit = amount;
-      }
-
       await tx.order.update({
         where: { id },
-        data: { status, ...depositData },
+        data: { status },
       });
+
+      // Give back money the platform is actually holding, in this transaction
+      // (orders/wallet-refund.ts): a CONFIRMED hold in full (→ REFUNDED), or
+      // the wallet part of a hold that was never completed. PENDING /
+      // RECEIPT_SUBMITTED transfers were never verified; NOT_REQUIRED never
+      // existed. Keyed per order and credited by SYSTEM, so any retry (by
+      // anyone, or by the expiry cron) replays instead of refunding twice; a
+      // failed credit rolls the cancellation back.
+      if (releasingReservation) {
+        refund = await refundOrderHeldMoneyTx(tx, this.walletService, id);
+        refundedDeposit = refund.amount;
+      }
 
       if (releasingReservation) {
         cancelledSubOrders = await this.subOrdersService.cancelOpenSubOrdersInTx(
@@ -2639,6 +2656,8 @@ export class OrdersService {
         await this.releaseCheckoutReservationsInTx(id, tx);
       }
     });
+
+    await auditRefund(this.walletService, refund as Awaited<ReturnType<typeof refundOrderHeldMoneyTx>> | null, userId);
 
     for (const cancelled of cancelledSubOrders) {
       // A shipment that failed delivery already has a shipping invoice.

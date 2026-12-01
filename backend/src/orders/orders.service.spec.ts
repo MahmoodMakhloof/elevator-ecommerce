@@ -1768,13 +1768,13 @@ describe("OrdersService.findPendingDeposit", () => {
     );
   });
 
-  it("returns the bare order array — the admin controller responds with it directly", async () => {
-    const orders = [{ id: "order-1" }];
+  it("returns a bare order array with walletPaid / transferDue (finance verifies only the transfer)", async () => {
+    const orders = [{ id: "order-1", depositAmount: 500, walletPaidAmount: 120 }];
     mockPrisma.order.findMany.mockResolvedValue(orders);
 
     const result = await service.findPendingDeposit();
 
-    expect(result).toBe(orders);
+    expect(result).toEqual([{ id: "order-1", depositAmount: 500, walletPaidAmount: 120, walletPaid: 120, transferDue: 380 }]);
   });
 });
 

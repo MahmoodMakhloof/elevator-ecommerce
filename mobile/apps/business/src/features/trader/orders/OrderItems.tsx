@@ -33,6 +33,7 @@ export function OrderItems({ items }: { items: traderApi.TraderSubOrderItem[] })
             <View style={{ alignItems: 'flex-end' }}>
               <Price amount={toAmount(oi?.unitSupplierPrice) * (oi?.quantity ?? 0)} currency={traderApi.STORE_CURRENCY} variant="label" />
               <Price amount={oi?.unitSupplierPrice} currency={traderApi.STORE_CURRENCY} variant="small" tone="muted" />
+              {oi?.priceLocked ? <Text variant="small">{t('trader.orders.agreedPrice')}</Text> : null}
             </View>
           </View>
         );

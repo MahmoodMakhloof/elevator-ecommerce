@@ -83,6 +83,8 @@ describe('OrdersService.payOrderFromWallet', () => {
   it('refuses an empty wallet, a confirmed hold, another customer and a switched-off flag', async () => {
     await expect(setup({ balance: 0, order: {} }).service.payOrderFromWallet('u1', 'o1')).rejects.toThrow();
     await expect(setup({ balance: 900, order: { depositStatus: 'CONFIRMED' } }).service.payOrderFromWallet('u1', 'o1')).rejects.toThrow();
+    // A transfer receipt already waits for review: paying again would collect twice.
+    await expect(setup({ balance: 900, order: { depositStatus: 'RECEIPT_SUBMITTED' } }).service.payOrderFromWallet('u1', 'o1')).rejects.toThrow();
     await expect(setup({ balance: 900, order: {} }).service.payOrderFromWallet('someone-else', 'o1')).rejects.toThrow('Order not found');
     await expect(setup({ balance: 900, order: {}, flag: 'false' }).service.payOrderFromWallet('u1', 'o1')).rejects.toThrow();
   });

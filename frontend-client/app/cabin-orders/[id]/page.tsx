@@ -114,7 +114,8 @@ export default function CabinOrderPage() {
             <WalletPayCard
               due={Math.max(0, Number(order.depositAmount) - Number(order.walletPaidAmount ?? 0))}
               walletPaid={Number(order.walletPaidAmount ?? 0)}
-              pay={() => apiClient.payCabinDepositFromWallet(order.id)}
+              underReview={order.depositStatus === "RECEIPT_SUBMITTED"}
+              pay={(key) => apiClient.payCabinDepositFromWallet(order.id, key)}
               onDone={loadOrder}
             />
           )}

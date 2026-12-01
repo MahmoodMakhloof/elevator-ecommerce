@@ -76,7 +76,8 @@ export default function ProjectCabinOrdersIdScreen() {
           <WalletPayButton
             due={Math.max(0, Number(order.depositAmount) - Number(order.walletPaidAmount ?? 0))}
             currency={order.currency}
-            pay={() => projectsApi.payCabinDepositFromWallet(order.id)}
+            underReview={order.depositStatus === 'RECEIPT_SUBMITTED'}
+            pay={(key) => projectsApi.payCabinDepositFromWallet(order.id, undefined, key)}
             onPaid={() => void refresh()}
           />
         </>

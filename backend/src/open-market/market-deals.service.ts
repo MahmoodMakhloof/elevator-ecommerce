@@ -8,6 +8,7 @@ import { VISIBLE_OFFER } from './open-market-admin.filters';
 import { kpiWindow, num } from './open-market-admin.util';
 import { requestHeadline } from './market-text';
 import { notifyMarket } from './market-notify';
+import { quietCountryCodes } from '../common/quiet-countries.util';
 import { DealOutcome, cleanDealAnswer, dealKpis, dealPromptDue, isFinalOutcome, usedDealPromptDue } from './market-deals';
 
 const BATCH = 50;
@@ -130,9 +131,12 @@ export class MarketDealsService {
 
   /** «هل اشتريت؟»: 24 h after the first reveal, again at close/expiry (market-deals.dealPromptDue). */
   async promptRequests(now = new Date()): Promise<number> {
+    // Quiet hours (22:00–08:00 in the request's country): asked in the morning.
+    const quiet = await quietCountryCodes(this.prisma, now);
     const rows = await this.prisma.partRequest.findMany({
       where: {
         dealAskCount: { lt: 2 },
+        ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
         status: { not: 'CANCELLED' },
         offers: { some: { reveals: { some: {} } } },
         OR: [
@@ -190,6 +194,7 @@ export class MarketDealsService {
 
   /** «اشتريت الإعلان ده؟»: 24 h after a used-listing reveal, or when the seller marks it «مباع». */
   async promptUsed(now = new Date()): Promise<number> {
+    const quiet = new Set(await quietCountryCodes(this.prisma, now));
     const reveals = await this.prisma.usedContactReveal.findMany({
       where: { listingId: { not: null }, dealAskCount: { lt: 2 }, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } },
       orderBy: { createdAt: 'asc' },
@@ -199,7 +204,7 @@ export class MarketDealsService {
     if (!reveals.length) return 0;
     const listingIds = [...new Set(reveals.map((r) => r.listingId!))];
     const [listings, deals] = await Promise.all([
-      this.prisma.usedListing.findMany({ where: { id: { in: listingIds } }, select: { id: true, title: true, reference: true, soldAt: true, status: true } }),
+      this.prisma.usedListing.findMany({ where: { id: { in: listingIds } }, select: { id: true, title: true, reference: true, soldAt: true, status: true, countryCode: true } }),
       this.prisma.marketDeal.findMany({ where: { listingId: { in: listingIds } }, select: { listingId: true, userId: true, outcome: true } }),
     ]);
     const lById = new Map(listings.map((l) => [l.id, l]));
@@ -208,7 +213,7 @@ export class MarketDealsService {
     for (const r of reveals) {
       if (sent >= BATCH) break;
       const l = lById.get(r.listingId!);
-      if (!l) continue;
+      if (!l || quiet.has(l.countryCode)) continue;
       const outcome = dealOf.get(`${r.listingId}:${r.buyerUserId}`) ?? null;
       const due = usedDealPromptDue({ revealedAt: r.createdAt, dealAskCount: r.dealAskCount, dealAskedAt: r.dealAskedAt, soldAt: l.status === 'SOLD' ? l.soldAt : null, outcome }, now);
       if (!due) {

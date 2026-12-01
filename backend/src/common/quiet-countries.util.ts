@@ -1,0 +1,20 @@
+import { isQuietHours } from '../open-market/open-market.util';
+
+/**
+ * Countries where it is night now (quiet hours 22:00–08:00 local). Scheduled
+ * customer/trader prompts (deal questions, reminders) leave their rows out of
+ * the query (`countryCode: { notIn }`) instead of skipping after a `take`, so
+ * one night-time country never starves the others; they go out in the morning.
+ * A failed read means "nobody is quiet" (never blocks the sweep).
+ */
+export async function quietCountryCodes(
+  prisma: { country: { findMany: (...args: any[]) => any } },
+  now: Date,
+): Promise<string[]> {
+  try {
+    const all: Array<{ code: string; timezone: string | null }> = await prisma.country.findMany({ select: { code: true, timezone: true } });
+    return all.filter((c) => isQuietHours(c.timezone, now)).map((c) => c.code);
+  } catch {
+    return [];
+  }
+}

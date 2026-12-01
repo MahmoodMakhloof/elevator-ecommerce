@@ -43,7 +43,7 @@ export default function UsedMarketAdminPage() {
         description="أي حساب يبيع ويشتري (مثل OLX) دون توثيق، ومونترا ليست طرفًا في البيع. دور الإدارة: الأقسام، واعتماد إعلانات أقسام الأمان، والإشراف، ومعالجة البلاغات."
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link href="/settings?tab=usedMarket">الإعدادات</Link>
+            <Link href="/dashboard/settings?tab=usedMarket">الإعدادات</Link>
           </Button>
         }
       />

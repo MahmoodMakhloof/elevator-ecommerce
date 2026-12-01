@@ -53,7 +53,9 @@ export default function ShopUnpricedToMarketScreen() {
         notes: notes.trim() || undefined,
         source: 'APP',
       });
-      for (const l of unpriced) useCart.getState().remove(l.itemId);
+      // Only drop lines the server actually posted; skipped ones stay in the cart.
+      const skipped = new Set<string>(res?.skippedItemIds ?? []);
+      for (const l of unpriced) if (!skipped.has(l.itemId)) useCart.getState().remove(l.itemId);
       toast.success(t('store.toMarket.sent'));
       if (res.requestId) router.replace({ pathname: '/request/[id]', params: { id: res.requestId } });
       else router.replace('/requests');

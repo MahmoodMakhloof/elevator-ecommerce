@@ -29,6 +29,9 @@ interface DepositOrder {
   depositAmount?: number | string | null;
   /** Part of the hold the customer paid from the wallet; the transfer is the rest. */
   walletPaidAmount?: number | string | null;
+  /** Server-computed: the wallet part, and what finance verifies by transfer. */
+  walletPaid?: number;
+  transferDue?: number;
   depositPercent?: number | string | null;
   depositStatus?: string;
   paymentReceiptUrl?: string | null;
@@ -233,10 +236,10 @@ export default function OrderDepositsPage() {
                   <span className="flex flex-col items-end">
                     <Money amount={o.depositAmount} className="font-semibold" />
                     <span className="text-xs text-muted-foreground">{depositTag(o)}</span>
-                    {Number(o.walletPaidAmount ?? 0) > 0 && (
+                    {Number(o.walletPaid ?? o.walletPaidAmount ?? 0) > 0 && (
                       <span className="text-xs text-muted-foreground">
-                        من المحفظة <Money amount={o.walletPaidAmount} /> · بالتحويل{" "}
-                        <Money amount={Math.max(0, Number(o.depositAmount ?? 0) - Number(o.walletPaidAmount ?? 0))} />
+                        من المحفظة <Money amount={o.walletPaid ?? o.walletPaidAmount} /> · المطلوب تأكيده بالتحويل{" "}
+                        <Money amount={o.transferDue ?? Math.max(0, Number(o.depositAmount ?? 0) - Number(o.walletPaidAmount ?? 0))} />
                       </span>
                     )}
                   </span>

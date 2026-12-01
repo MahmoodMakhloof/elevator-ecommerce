@@ -35,8 +35,8 @@ export class MarketInsightsService {
   }
 
   /** New offers this calendar month (UTC): what the quota counts (edits are free). */
-  usedThisMonth(traderId: string, now = new Date()): Promise<number> {
-    return this.prisma.partOffer.count({ where: { traderId, createdAt: { gte: monthStart(now) } } });
+  usedThisMonth(traderId: string, now = new Date(), db: { partOffer: { count: (a: any) => Promise<number> } } = this.prisma): Promise<number> {
+    return db.partOffer.count({ where: { traderId, createdAt: { gte: monthStart(now) } } });
   }
 
   /** GET /trader/market/plan: phase, tier, usage meter («استخدمت ٧ من ٢٠ عرض هذا الشهر»). */
@@ -47,10 +47,17 @@ export class MarketInsightsService {
   }
 
   /** Throws 402 MARKET_QUOTA_EXCEEDED (with the upsell data) when a NEW offer is over the monthly quota. */
-  async assertCanSendNew(traderId: string, locale: string, now = new Date()): Promise<void> {
+  /**
+   * With `tx` (the transaction that creates the offer): the trader row is
+   * locked FOR UPDATE first and the month is counted inside it, so concurrent
+   * new offers of one trader serialise and can never exceed the quota (the
+   * count and the insert are one atomic step). Without `tx`: a quick pre-check.
+   */
+  async assertCanSendNew(traderId: string, locale: string, now = new Date(), tx?: any): Promise<void> {
     const s = await this.settings();
     if (s.phase === 'OPEN') return;
-    const [tier, used] = await Promise.all([this.tierOf(traderId, now), this.usedThisMonth(traderId, now)]);
+    if (tx) await tx.$queryRaw`SELECT id FROM trader_profiles WHERE id = ${traderId} FOR UPDATE`;
+    const [tier, used] = await Promise.all([this.tierOf(traderId, now), this.usedThisMonth(traderId, now, tx ?? this.prisma)]);
     const gate = marketOfferGate({ phase: s.phase, tier, usedThisMonth: used, freeOffersPerMonth: s.freeOffersPerMonth, now });
     if (gate.allowed) return;
     throw new HttpException(

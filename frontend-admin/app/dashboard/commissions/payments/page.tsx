@@ -41,6 +41,43 @@ export default function CommissionPaymentsPage() {
     }
   };
 
+  /**
+   * 409 INVOICE_NOT_PAYABLE: the invoice was paid or cancelled meanwhile, so
+   * this transfer cannot close it. Offer to reject it right away (the trader is
+   * told why, and finance returns the transfer).
+   */
+  const confirmPayment = async (p: CommissionPaymentRow) => {
+    setBusy(p.id);
+    try {
+      await commerceAdminApi.confirmCommissionPayment(p.id);
+      toast.success("تم تأكيد السداد وإغلاق الفاتورة");
+      reload();
+    } catch (err) {
+      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      if (code !== "INVOICE_NOT_PAYABLE") {
+        toast.error(apiErrorText(err));
+        return;
+      }
+      setBusy(null);
+      const { confirmed, reason } = await confirm({
+        title: "الفاتورة لم تعد مستحقة السداد",
+        description:
+          "سُدّدت هذه الفاتورة أو أُلغيت بعد إرسال الإيصال، فلا يمكن تأكيد هذا التحويل. ارفض الإيصال وأعد المبلغ المحوَّل إلى المورد.",
+        confirmLabel: "رفض الإيصال",
+        tone: "destructive",
+        reasonRequired: true,
+        reasonLabel: "سبب الرفض",
+      });
+      if (confirmed && reason?.trim()) {
+        await run(p.id, () => commerceAdminApi.rejectCommissionPayment(p.id, reason.trim()), "رُفض الإيصال؛ أعد المبلغ المحوَّل إلى المورد");
+      } else {
+        reload();
+      }
+    } finally {
+      setBusy((b) => (b === p.id ? null : b));
+    }
+  };
+
   const actions = (p: CommissionPaymentRow) =>
     p.status === "PENDING_REVIEW" ? (
       <div className="flex gap-2">
@@ -50,7 +87,7 @@ export default function CommissionPaymentsPage() {
         }}>
           <XCircle aria-hidden="true" />رفض
         </Button>
-        <Button size="sm" variant="success" disabled={!!busy || refreshing} onClick={() => void run(p.id, () => commerceAdminApi.confirmCommissionPayment(p.id), "تم تأكيد السداد وإغلاق الفاتورة")}>
+        <Button size="sm" variant="success" disabled={!!busy || refreshing} onClick={() => void confirmPayment(p)}>
           {busy === p.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}تأكيد
         </Button>
       </div>

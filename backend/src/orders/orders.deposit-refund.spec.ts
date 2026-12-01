@@ -34,7 +34,9 @@ describe("OrdersService deposit refund on cancellation", () => {
     prisma = {
       order: {
         findUnique: jest.fn().mockResolvedValue(order),
-        update: jest.fn().mockResolvedValue({}),
+        // Writes land on the row, as in the database: the refund step
+        // (orders/wallet-refund.ts) re-reads the order after the cancel.
+        update: jest.fn(async (a: any) => Object.assign(order, a.data)),
       },
       traderProfile: { findUnique: jest.fn().mockResolvedValue(null) },
       subOrder: {
@@ -107,16 +109,17 @@ describe("OrdersService deposit refund on cancellation", () => {
         type: "CREDIT",
         reason: "REFUND",
         amount: 500,
-        createdById: "admin-1",
-        idempotencyKey: expect.stringContaining("order-1"),
+        // Credited by SYSTEM with a per-order key: a retry by anyone replays.
+        createdById: "SYSTEM",
+        idempotencyKey: "order-deposit-refund:order-1",
       }),
     );
 
-    const statusUpdate = prisma.order.update.mock.calls.find(
-      (c: any[]) => c[0]?.data?.status === "CANCELLED",
+    const holdUpdate = prisma.order.update.mock.calls.find(
+      (c: any[]) => c[0]?.data?.depositStatus === "REFUNDED",
     );
-    expect(statusUpdate[0].data).toEqual(
-      expect.objectContaining({ depositStatus: "REFUNDED" }),
+    expect(holdUpdate[0].data).toEqual(
+      expect.objectContaining({ depositStatus: "REFUNDED", walletRefundPending: false }),
     );
   });
 
@@ -131,11 +134,22 @@ describe("OrdersService deposit refund on cancellation", () => {
 
     await service.updateStatus("order-1", "CANCELLED" as any, "admin-1", "ADMIN");
 
-    const statusUpdate = prisma.order.update.mock.calls.find(
-      (c: any[]) => c[0]?.data?.status === "CANCELLED",
+    const holdUpdate = prisma.order.update.mock.calls.find(
+      (c: any[]) => c[0]?.data?.depositStatus === "REFUNDED",
     );
-    expect(statusUpdate[0].data).toEqual(
+    expect(holdUpdate[0].data).toEqual(
       expect.objectContaining({ paymentStatus: "REFUNDED" }),
+    );
+  });
+
+  it("refunds only the wallet part of an uncompleted hold, keyed once per order", async () => {
+    await build({ ...baseOrder, status: "PENDING", depositStatus: "PENDING", depositAmount: 500, depositPercent: 0.25, walletPaidAmount: 120 });
+
+    await service.updateStatus("order-1", "CANCELLED" as any, "admin-1", "ADMIN");
+
+    expect(wallet.applyEntryTx).toHaveBeenCalledTimes(1);
+    expect(wallet.applyEntryTx.mock.calls[0][2]).toEqual(
+      expect.objectContaining({ amount: 120, idempotencyKey: "order-wallet-refund:order-1", createdById: "SYSTEM" }),
     );
   });
 

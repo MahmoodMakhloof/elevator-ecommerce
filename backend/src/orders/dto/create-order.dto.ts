@@ -246,4 +246,10 @@ export class PayFromWalletDto {
   @IsNumber()
   @Min(0)
   amount?: number;
+
+  @ApiProperty({ required: false, description: "Client idempotency key (or the Idempotency-Key header): a retried tap replays, never debits twice" })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9._:-]{8,80}$/)
+  idempotencyKey?: string;
 }

@@ -356,12 +356,13 @@ class ApiClient {
   }
 
   /** Pay (the rest of) a held order from the wallet balance. */
-  async payOrderFromWallet(orderId: string, amount?: number): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; paidInFull: boolean }> {
-    return (await this.client.post(`/orders/${orderId}/pay-from-wallet`, amount ? { amount } : {})).data;
+  /** `idempotencyKey`: one per pay intent — a retried tap with it never debits twice. */
+  async payOrderFromWallet(orderId: string, amount?: number, idempotencyKey?: string): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; paidInFull: boolean; replayed?: boolean }> {
+    return (await this.client.post(`/orders/${orderId}/pay-from-wallet`, { ...(amount ? { amount } : {}), ...(idempotencyKey ? { idempotencyKey } : {}) })).data;
   }
 
   /** Unpriced cart items → one open-market multi-line request (sign-in required). */
-  async cartToMarket(input: { items: Array<{ itemId: string; quantity: number }>; countryCode: string; notes?: string; source?: "WEB" }): Promise<{ requestId: string | null; reference: string | null; lines: number }> {
+  async cartToMarket(input: { items: Array<{ itemId: string; quantity: number }>; countryCode: string; notes?: string; source?: "WEB" }): Promise<{ requestId: string | null; reference: string | null; lines: number; skippedItemIds?: string[] }> {
     return (await this.client.post("/quote-requests/to-market", input)).data;
   }
 
@@ -945,8 +946,8 @@ class ApiClient {
   }
 
   /** Pay (the rest of) the cabin deposit from the wallet. */
-  async payCabinDepositFromWallet(orderId: string): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean }> {
-    return (await this.client.post(`/cabin/orders/${orderId}/pay-from-wallet`, {})).data;
+  async payCabinDepositFromWallet(orderId: string, idempotencyKey?: string): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean; replayed?: boolean }> {
+    return (await this.client.post(`/cabin/orders/${orderId}/pay-from-wallet`, idempotencyKey ? { idempotencyKey } : {})).data;
   }
 
   async getCabinDelivery(orderId: string): Promise<CabinDeliveryState> {

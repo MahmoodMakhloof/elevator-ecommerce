@@ -675,8 +675,12 @@ export function disputeCabinOrder(id: string, reason: string): Promise<CabinDeli
 export function payCabinDepositFromWallet(
   id: string,
   amount?: number,
-): Promise<{ orderId: string; walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean }> {
-  return http.post(`/cabin/orders/${encodeURIComponent(id)}/pay-from-wallet`, amount ? { amount } : {});
+  idempotencyKey?: string,
+): Promise<{ orderId: string; walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean; replayed?: boolean }> {
+  return http.post(`/cabin/orders/${encodeURIComponent(id)}/pay-from-wallet`, {
+    ...(amount ? { amount } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
 }
 
 /** «اطلب عروض من مصانع»: a tender draft (category cabin-manufacturing) from a design. */

@@ -20,6 +20,11 @@ export function notificationHref(n: WebNotification): string | null {
   const providerJobId = str(m.providerJobId);
   if (providerJobId) return `/provider/jobs/${enc(providerJobId)}`;
   if (str(m.providerSubscriptionId)) return "/provider/subscription";
+  // Maintenance contracts: the provider side and the customer side («عقودي»).
+  const serviceContractId = str(m.serviceContractId);
+  if (serviceContractId) {
+    return m.contractRole === "provider" ? `/provider/contracts/${enc(serviceContractId)}` : `/technicians/contracts/${enc(serviceContractId)}`;
+  }
   const serviceJobId = str(m.serviceJobId);
   const rateOfferId = m.kind === "SERVICE_RATE" ? str(m.offerId) : undefined;
   if (serviceJobId) return `/technicians/jobs/${enc(serviceJobId)}${rateOfferId ? `?rate=${enc(rateOfferId)}` : ""}`;
@@ -34,6 +39,9 @@ export function notificationHref(n: WebNotification): string | null {
   if (tenderId) return m.tenderRole === "bidder" ? `/provider/tenders/${enc(tenderId)}` : `/tenders/${enc(tenderId)}`;
   const ticketId = str(m.ticketId);
   if (ticketId) return `/support/${enc(ticketId)}`;
+  // Abandoned cabin design reminder: the saved designs list.
+  const cabinDesignId = str(m.cabinDesignId);
+  if (cabinDesignId) return `/studio/designs?design=${enc(cabinDesignId)}`;
   const cabinOrderId = str(m.cabinOrderId);
   if (cabinOrderId) return `/cabin-orders/${enc(cabinOrderId)}`;
   const returnId = str(m.returnId);

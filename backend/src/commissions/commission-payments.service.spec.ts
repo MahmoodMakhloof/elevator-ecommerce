@@ -16,7 +16,7 @@ function setup(invoice: Record<string, any> = {}) {
     commissionRecord: { findMany: jest.fn(async () => []), updateMany: jest.fn(async () => ({ count: 1 })) },
     traderProfile: { findUnique: jest.fn(async () => ({ commissionBalance: state.balance ?? 900 })) },
     commissionPayment: {
-      findFirst: jest.fn(async ({ where }: any) => state.payments.find((p: any) => p.invoiceId === where.invoiceId && p.status === where.status) ?? null),
+      findFirst: jest.fn(async ({ where }: any) => state.payments.find((p: any) => p.invoiceId === where.invoiceId && (where.status?.in ? where.status.in.includes(p.status) : p.status === where.status) && (!where.method || p.method === where.method)) ?? null),
       create: jest.fn(async ({ data }: any) => { const p = { id: `p${state.payments.length + 1}`, createdAt: new Date(), ...data }; state.payments.push(p); return p; }),
       updateMany: jest.fn(async ({ where, data }: any) => {
         const p = state.payments.find((x: any) => x.id === where.id && x.status === where.status);
@@ -25,7 +25,7 @@ function setup(invoice: Record<string, any> = {}) {
         return { count: 1 };
       }),
       update: jest.fn(async ({ where, data }: any) => Object.assign(state.payments.find((x: any) => x.id === where.id), data)),
-      findUnique: jest.fn(async ({ where }: any) => state.payments.find((x: any) => x.id === where.id) ?? null),
+      findUnique: jest.fn(async ({ where, include }: any) => { const p = state.payments.find((x: any) => x.id === where.id); return p ? { ...p, ...(include?.invoice ? { invoice: { ...state.invoice } } : {}) } : null; }),
       findMany: jest.fn(async () => state.payments),
     },
   };
@@ -94,5 +94,22 @@ describe('CommissionPaymentsService', () => {
     short.state.balance = 500;
     await expect(short.service.payFromHeld('t1', 'u1', 'i1')).rejects.toThrow();
     expect(short.state.invoice.status).toBe('ISSUED');
+  });
+
+  it('a pending transfer blocks paying the same invoice from held money (no double collection)', async () => {
+    const { service, state } = setup();
+    state.balance = -100;
+    await service.submitTransfer('t1', 'u1', 'i1', { receiptUrl: '/r/1.jpg' });
+    await expect(service.payFromHeld('t1', 'u1', 'i1')).rejects.toThrow();
+    expect(state.invoice.status).toBe('ISSUED');
+  });
+
+  it('confirming a transfer for an invoice settled another way is refused', async () => {
+    const { service, state, invoices } = setup() as any;
+    const p = await service.submitTransfer('t1', 'u1', 'i1', { receiptUrl: '/r/1.jpg' });
+    state.invoice.status = 'PAID';
+    await expect(service.confirm(p.id, 'admin')).rejects.toThrow();
+    expect(state.payments[0].status).toBe('PENDING_REVIEW');
+    if (invoices?.markInvoicePaid) expect(invoices.markInvoicePaid).not.toHaveBeenCalled();
   });
 });

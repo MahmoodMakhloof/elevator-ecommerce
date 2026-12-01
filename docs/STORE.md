@@ -75,9 +75,53 @@ Setting `wallet_checkout_enabled` (default true).
 - Cabin deposit: `POST /cabin/orders/:id/pay-from-wallet` (same rules, key
   `cabin-wallet-pay:…`); a full cover confirms the escrow and starts the factory chain.
 - `Order.walletPaidAmount` / `CabinOrder.walletPaidAmount` record the wallet part.
-- Refunds: an unconfirmed hold that is cancelled refunds the wallet part to the
-  wallet (`*-wallet-refund:<id>`); a confirmed deposit follows the existing
-  refund rules (it goes back to the wallet in full).
+- Pay is refused while a receipt is under review: 400 `RECEIPT_PENDING_REVIEW`;
+  nothing left to pay: 400 `NOTHING_TO_PAY`. Clients hide the button in both cases.
+- Optional client idempotency key on both pay calls: body `idempotencyKey` or the
+  `Idempotency-Key` header (8–80 of `A-Za-z0-9._:-`, else 400 `INVALID_IDEMPOTENCY_KEY`).
+  The debit is then keyed `<kind>-wallet-pay:<id>:c:<key>`; a retried tap with
+  the same key answers the current state with `replayed: true` and debits nothing.
+- Refunds: see "Refunds of held money" below.
+
+## Refunds of held money (`orders/wallet-refund.ts`)
+
+One path per order kind, whoever cancels. Migration `20261202140000_money_hardening`
+adds `walletRefundPending` / `walletRefundedAt` to `orders` and `cabin_orders`.
+
+- **Exactly once**: ledger key per order (`cabin-wallet-refund:<id>`,
+  `order-wallet-refund:<id>`, `order-deposit-refund:<id>`), credited by actor
+  `SYSTEM` so a retry by anyone replays; `walletRefundedAt` marks it done.
+- **Same transaction as the cancel** (a failed credit rolls the cancel back), or,
+  where the wallet ledger is not at hand, **durable**: `walletRefundPending = true`
+  is written with the cancel and a locked cron (every 10 min) finishes it:
+  `cabin-wallet-refund-retry` (CabinCommerceService) and
+  `retry-pending-wallet-refunds` (DepositHoldExpiryCronService → OrdersService).
+- **Cabin** (`cabinWalletRefundDue`): the wallet part goes back when the order is
+  cancelled with the deposit PENDING / RECEIPT_SUBMITTED (admin cancel,
+  `cancelUnassigned`, factory cancel incl. the legacy factory-first flow), when
+  finance records `refund-deposit` (REFUNDED; in the same transaction), and when
+  an admin WAIVES the deposit (nothing is held for a waived cabin deposit, so the
+  wallet part goes back at once). Never for CONFIRMED (waits for the admin's
+  refund/forfeit), FORFEITED or SETTLED. There is no cabin expiry cron.
+- **Cabin refund-deposit** answers `walletRefunded` (back in the wallet) and
+  `transferRefundDue` (deposit − wallet part): finance transfers ONLY that by bank.
+- **Store** (`orderRefundDue`): a cancelled CONFIRMED hold goes back in full
+  (wallet part included; hold → REFUNDED, a 100% hold's PAID → REFUNDED); a
+  cancelled PENDING / RECEIPT_SUBMITTED / WAIVED hold gives back its wallet part.
+  Paths: admin/customer cancel and the deposit-hold expiry cron (all through
+  `OrdersService.updateStatus`, in its transaction); the sub-order roll-up
+  ("every shipment rejected/cancelled") marks the order pending for the cron.
+  Rejecting a receipt moves no money (the wallet part stays applied; the
+  customer re-uploads for the rest).
+
+### Waived hold with a wallet part (store orders)
+
+An admin WAIVE keeps the wallet part as **already paid**: the platform holds it
+(like a confirmed deposit share), the courier collects `total − walletPaid`
+(`amountDueOnDelivery`, `computeSupplierView`), and the supplier/courier view
+shows it under «دفع العميل مقدّماً … للمنصة» (`depositHeldByPlatform`); dues are
+netted against it like any held money. If the order is cancelled later the
+wallet part goes back to the wallet (above).
 - Ledger entries use reason `ADJUSTMENT` (payment) / `REFUND` with reference
   `order:<number>` or `cabin:<number>`.
 
@@ -101,6 +145,9 @@ admin order-deposits list shows wallet vs transfer.
   invoice paid → PAID ledger entry, credit block re-checked), `POST …/:id/reject { reason }`.
 
 Whole invoices only (a free amount against the statement would double count).
+409 `PAYMENT_PENDING`: a transfer for this invoice is already under review (the
+trader waits). Admin confirm 409 `INVOICE_NOT_PAYABLE`: the invoice was paid or
+cancelled meanwhile — reject the payment so the trader is refunded/informed.
 Surfaces: trader portal balance → invoice (`PayDuesPanel`), business app
 account → invoice (`PayDuesCard`), admin `/dashboard/commissions/payments`.
 
@@ -113,6 +160,26 @@ Rejections and timeouts keep the existing reassignment flows.
 `OrderItem.pricedSupplierId/pricedSupplierPrice` and `Order.displayedMargin`
 record what the price implied; admin `/dashboard/financial/margins`
 (`GET /orders/admin/margin-report`) compares it with the actual margin.
+
+**Price lock** (`lockedUnitCost`): when the sub-order reaches the priced
+supplier, it is paid the price recorded at checkout (`pricedSupplierPrice`),
+not its current listing — higher or lower. Any other supplier is paid its
+current listing. `assignSubOrderToTrader` (and the admin eligible-traders
+preview) price lines this way and still refuse a negative margin (400, never
+silent); a relock is logged. The supplier's order view shows the locked unit
+price with `priceLocked: true` and `agreedPriceLabel` «السعر المتفق عليه وقت الطلب».
+The margin report flags `negativeMargin` per order (`totals.negativeMargin`,
+filter `?onlyNegative=true`).
+
+**Open-market QUOTA**: the monthly count and the new offer's insert are atomic
+(`assertCanSendNew(…, tx)` locks the trader row `FOR UPDATE` inside the creating
+transaction), so concurrent offers cannot exceed the quota.
+
+**Wallet subscription purchases** (market + provider, `POST …/subscription`
+with `method: WALLET`): optional client idempotency key (body `idempotencyKey`
+or `Idempotency-Key` header). Within 10 minutes the same key replays the first
+purchase (`replayed: true`, one debit); after that it is refused (409
+`IDEMPOTENCY_KEY_REUSED`).
 
 ## Cabin
 

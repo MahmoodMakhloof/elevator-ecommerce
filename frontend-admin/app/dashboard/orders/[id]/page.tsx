@@ -456,6 +456,25 @@ export default function OrderDetailsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">مدفوع من المحفظة</p>
                 <p className="font-medium text-sm">{formatEGP(Number((order as any).walletPaidAmount))}</p>
+                {(order as any).depositStatus === "WAIVED" ? (
+                  <p className="text-xs text-muted-foreground">
+                    أُعفي الباقي: هذا المبلغ مدفوع مسبقًا ويُخصم مما يحصّله المندوب عند الاستلام.
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    المتبقي بالتحويل:{" "}
+                    {formatEGP(
+                      ["PENDING", "RECEIPT_SUBMITTED"].includes((order as any).depositStatus)
+                        ? Math.max(0, Number((order as any).depositAmount ?? 0) - Number((order as any).walletPaidAmount ?? 0))
+                        : 0
+                    )}
+                  </p>
+                )}
+                {(order as any).walletRefundedAt ? (
+                  <p className="text-xs text-muted-foreground">أُعيد المبلغ إلى محفظة العميل.</p>
+                ) : (order as any).walletRefundPending ? (
+                  <p className="text-xs text-warning">رد المبلغ إلى المحفظة قيد التنفيذ.</p>
+                ) : null}
               </div>
             )}
           </CardContent>

@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  Optional,
   BadRequestException,
   ConflictException,
   NotFoundException,
@@ -17,6 +18,8 @@ import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from '../c
 import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
 import { UploadedAssetService } from '../upload/uploaded-asset.service';
+import { WalletService } from '../wallet/wallet.service';
+import { auditRefund, refundCabinWalletPartTx, RefundOutcome } from '../orders/wallet-refund';
 
 /**
  * Deposit escrow for cabin (custom-manufacturing) orders.
@@ -62,6 +65,10 @@ export class DepositEscrowService {
     private readonly traderLedgerService: TraderLedgerService,
     private readonly assignmentService: CabinAssignmentService,
     private readonly assets: UploadedAssetService,
+    // Wallet ledger: the deposit's wallet part goes back inside the refund /
+    // waive transaction (orders/wallet-refund.ts). Absent (unit specs) → the
+    // order is marked walletRefundPending and the retry cron finishes it.
+    @Optional() private readonly wallet?: WalletService,
   ) {}
 
   // ─────────────────────────── Client: submit receipt ───────────────────────────
@@ -242,6 +249,7 @@ export class DepositEscrowService {
     if (order.depositStatus !== 'PENDING' && order.depositStatus !== 'RECEIPT_SUBMITTED') {
       throw new BadRequestException(`Cannot waive a deposit that is ${order.depositStatus}`);
     }
+    let walletRefund: RefundOutcome | null = null;
     const updated = await this.prisma.$transaction(async (tx) => {
       // Same lock as confirm/cancel: a deposit confirmed (money held, RECEIVED
       // recorded) or an order cancelled meanwhile must not become WAIVED.
@@ -254,7 +262,7 @@ export class DepositEscrowService {
           `The deposit changed meanwhile (now ${fresh.depositStatus}) — reload the order`,
         );
       }
-      return tx.cabinOrder.update({
+      await tx.cabinOrder.update({
         where: { id: orderId },
         data: {
           depositStatus: 'WAIVED',
@@ -262,7 +270,12 @@ export class DepositEscrowService {
           depositConfirmedBy: adminUserId,
         },
       });
+      // Nothing is held for a waived deposit: a wallet part already taken goes
+      // back to the wallet in this transaction (exactly once, keyed per order).
+      walletRefund = await refundCabinWalletPartTx(tx, this.wallet, orderId);
+      return tx.cabinOrder.findUnique({ where: { id: orderId } });
     });
+    await auditRefund(this.wallet, walletRefund, adminUserId);
     this.logger.log(`Deposit waived for cabin order ${order.orderNumber} by admin ${adminUserId}`);
 
     // Only after the commit, so a rolled-back waive never offers the job.
@@ -678,8 +691,8 @@ export class DepositEscrowService {
 
   // ─────────────────────────── Queries ───────────────────────────
 
-  listDeposits(filter: { depositStatus?: string } = {}) {
-    return this.prisma.cabinOrder.findMany({
+  async listDeposits(filter: { depositStatus?: string } = {}) {
+    const rows = await this.prisma.cabinOrder.findMany({
       where: { ...(filter.depositStatus ? { depositStatus: filter.depositStatus as any } : {}) },
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
@@ -688,6 +701,12 @@ export class DepositEscrowService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    // Finance verifies (and refunds by bank) only the transfer part.
+    return rows.map((o) => ({
+      ...o,
+      walletPaid: toNumber(round2(toDecimal(o.walletPaidAmount ?? 0))),
+      transferDue: Math.max(0, toNumber(round2(toDecimal(o.depositAmount).minus(toDecimal(o.walletPaidAmount ?? 0))))),
+    }));
   }
 
   /** Platform bank/InstaPay details for the customer pay-deposit screen. */
@@ -728,7 +747,8 @@ export class DepositEscrowService {
     adminUserId: string,
     reference: string,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    let walletRefund: RefundOutcome | null = null;
+    const result = await this.prisma.$transaction(async (tx) => {
       // Lock the order row so two concurrent refund/forfeit calls serialize.
       await tx.$queryRaw`SELECT id FROM cabin_orders WHERE id = ${order.id} FOR UPDATE`;
       const freshOrder = await tx.cabinOrder.findUnique({
@@ -755,11 +775,17 @@ export class DepositEscrowService {
           performedById: adminUserId,
         },
       });
-      return tx.cabinOrder.update({
+      await tx.cabinOrder.update({
         where: { id: order.id },
         data: { depositStatus: type },
       });
+      // REFUNDED: the wallet part goes back to the wallet in the same
+      // transaction; `reference` covers only the bank-transfer part.
+      if (type === 'REFUNDED') walletRefund = await refundCabinWalletPartTx(tx, this.wallet, order.id);
+      return tx.cabinOrder.findUnique({ where: { id: order.id } });
     });
+    await auditRefund(this.wallet, walletRefund, adminUserId);
+    return result;
   }
 
   /** `i18n` (notificationI18n) lets the push render in the recipient's language. */

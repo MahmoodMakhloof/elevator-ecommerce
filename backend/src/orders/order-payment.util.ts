@@ -15,6 +15,8 @@ export interface OrderPaymentFields {
   depositAmount?: DecimalLike | null;
   paymentStatus?: string | null;
   total?: DecimalLike | null;
+  /** Wallet part of the hold: a WAIVED hold keeps it as already paid (not collected at the door). */
+  walletPaidAmount?: DecimalLike | null;
 }
 
 /** Prisma select for OrderPaymentFields. */
@@ -25,6 +27,7 @@ export const ORDER_PAYMENT_SELECT = {
   depositAmount: true,
   paymentStatus: true,
   total: true,
+  walletPaidAmount: true,
 } as const;
 
 const isPartialDeposit = (percent: DecimalLike | null | undefined): boolean => {
@@ -78,6 +81,13 @@ export function settlesOnDelivery(order: OrderPaymentFields): boolean {
 export function amountDueOnDelivery(order: OrderPaymentFields): Decimal {
   if (order.paymentStatus === "PAID" && !collectsCashOnDelivery(order)) return toDecimal(0);
   const total = toDecimal(order.total ?? 0);
-  const held = order.depositStatus === "CONFIRMED" ? toDecimal(order.depositAmount ?? 0) : toDecimal(0);
+  // An admin WAIVE of a hold partly paid from the wallet: that part stays
+  // paid (the platform holds it) and is deducted from the cash at the door.
+  const held =
+    order.depositStatus === "CONFIRMED"
+      ? toDecimal(order.depositAmount ?? 0)
+      : order.depositStatus === "WAIVED"
+        ? toDecimal(order.walletPaidAmount ?? 0)
+        : toDecimal(0);
   return round2(Decimal.max(total.minus(held), 0));
 }

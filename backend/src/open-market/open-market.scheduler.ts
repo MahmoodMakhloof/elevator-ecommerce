@@ -354,6 +354,7 @@ export class OpenMarketScheduler {
    */
   async staleAlert(now: Date) {
     const settings = await readMarketSettings(this.prisma);
+    const quiet = await this.quietCountries(now);
     const candidates = await this.prisma.partRequest.findMany({
       where: {
         status: 'OPEN',
@@ -361,6 +362,8 @@ export class OpenMarketScheduler {
         staleAlertedAt: null,
         hiddenAt: null,
         expiresAt: { gt: now },
+        // The customer notice is a push: night-time countries wait for the morning.
+        ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
         createdAt: { lte: new Date(now.getTime() - Math.max(STALE_REQUEST_MS, settings.rescueHours * 3_600_000)) },
       },
       orderBy: { createdAt: 'asc' },

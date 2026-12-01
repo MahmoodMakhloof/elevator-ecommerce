@@ -7,6 +7,7 @@ import { t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/messages/ar';
 import { parsePhone, waLink } from '../common/phone/international-phone';
 import { bestPhone } from '../open-market/open-market.util';
+import { quietCountryCodes } from '../common/quiet-countries.util';
 import { foreignMedia, mediaBases } from '../open-market/media-url';
 import { ProvidersService } from '../providers/providers.service';
 import { isUniqueViolation, newReference, readProviderSettings, roundMoney } from '../providers/providers.common';
@@ -574,8 +575,9 @@ export class ServiceContractsService {
   }
 
   async renewalNotices(now = new Date()) {
+    const quiet = await quietCountryCodes(this.prisma, now);
     const due = await this.prisma.serviceContract.findMany({
-      where: { status: 'ACTIVE', renewalNoticeAt: null, endDate: { gt: now, lte: new Date(now.getTime() + CONTRACT_LIMITS.renewalNoticeDays * DAY_MS) } },
+      where: { status: 'ACTIVE', renewalNoticeAt: null, ...(quiet.length ? { countryCode: { notIn: quiet } } : {}), endDate: { gt: now, lte: new Date(now.getTime() + CONTRACT_LIMITS.renewalNoticeDays * DAY_MS) } },
       take: 200,
       include: CONTRACT_INCLUDE,
     });
@@ -591,8 +593,14 @@ export class ServiceContractsService {
 
   /** "Visit tomorrow" to both sides, once per visit. */
   async visitReminders(now = new Date()) {
+    const quiet = await quietCountryCodes(this.prisma, now);
     const due = await this.prisma.serviceContractVisit.findMany({
-      where: { status: 'SCHEDULED', reminderAt: null, dueDate: { gt: now, lte: new Date(now.getTime() + CONTRACT_LIMITS.reminderBeforeMs) }, contract: { status: 'ACTIVE' } },
+      where: {
+        status: 'SCHEDULED',
+        reminderAt: null,
+        dueDate: { gt: now, lte: new Date(now.getTime() + CONTRACT_LIMITS.reminderBeforeMs) },
+        contract: { status: 'ACTIVE', ...(quiet.length ? { countryCode: { notIn: quiet } } : {}) },
+      },
       take: 300,
       include: { contract: { include: { provider: { select: { userId: true } } } } },
     });

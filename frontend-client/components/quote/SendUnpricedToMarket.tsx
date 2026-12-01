@@ -47,7 +47,9 @@ export function SendUnpricedToMarket({ lines }: { lines: Line[] }) {
         notes: notes.trim() || undefined,
         source: "WEB",
       });
-      unpriced.forEach((l) => removeItem(l.item.id));
+      // Only drop lines the server actually posted; skipped ones stay in the cart.
+      const skipped = new Set<string>(res?.skippedItemIds ?? []);
+      unpriced.forEach((l) => { if (!skipped.has(l.item.id)) removeItem(l.item.id); });
       toast.success(ar ? "تم نشر طلبك في السوق المفتوح" : "Your request is on the open market");
       router.push(res.requestId ? `/market/requests/${res.requestId}` : "/market/requests");
     } catch (err: any) {
