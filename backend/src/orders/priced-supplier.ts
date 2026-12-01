@@ -176,13 +176,13 @@ export function marginRow(order: {
 }
 
 /**
- * Price lock (docs/STORE.md "One supplier choice"): the supplier the price was
- * computed on is paid the price recorded at checkout (`pricedSupplierPrice`),
- * whatever its listing says when the sub-order reaches it — higher (the
- * customer price was built on the old one; Montra's margin must not shrink or
- * go negative silently) or lower (the deal was struck at checkout). Any other
- * supplier is paid its current listing price. Shown to the supplier as
- * «السعر المتفق عليه وقت الطلب».
+ * Price lock (docs/STORE.md "One supplier choice"), owner decision 2026-12-01:
+ * the supplier the price was computed on is paid the LOWER of the price
+ * recorded at checkout (`pricedSupplierPrice`) and its current listing.
+ * Raised since checkout → capped at the checkout price (the customer price was
+ * built on it; Montra's margin must not shrink or go negative silently), shown
+ * to the supplier as «السعر المتفق عليه وقت الطلب». Lowered since → it is paid
+ * its current, lower price. Any other supplier is paid its current listing.
  */
 export const AGREED_PRICE_LABEL_AR = 'السعر المتفق عليه وقت الطلب';
 
@@ -194,6 +194,8 @@ export function lockedUnitCost(
   const listing = n(listingPrice);
   const lockedPrice =
     line.pricedSupplierPrice === null || line.pricedSupplierPrice === undefined ? null : n(line.pricedSupplierPrice);
-  const locked = !!traderId && !!line.pricedSupplierId && line.pricedSupplierId === traderId && lockedPrice !== null && lockedPrice > 0;
-  return { unit: locked ? lockedPrice! : listing, locked, listingPrice: listing, lockedPrice };
+  const isPriced = !!traderId && !!line.pricedSupplierId && line.pricedSupplierId === traderId && lockedPrice !== null && lockedPrice > 0;
+  // `locked` = the checkout price was applied because the listing is higher.
+  const capped = isPriced && listing > lockedPrice!;
+  return { unit: capped ? lockedPrice! : listing, locked: capped, listingPrice: listing, lockedPrice };
 }

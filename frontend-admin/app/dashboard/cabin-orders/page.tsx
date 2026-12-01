@@ -146,25 +146,6 @@ export default function AdminCabinOrdersPage() {
     }
   };
 
-  const handleWaiveDeposit = async (order: CabinOrder) => {
-    const { confirmed } = await confirm({
-      title: "إعفاء الطلب من العربون؟",
-      description: `سيتم إعفاء الطلب ${order.orderNumber} من عربون ${formatMoney(order.depositAmount)}. لا يمكن التراجع عن هذا الإجراء.`,
-      confirmLabel: "تأكيد الإعفاء",
-      tone: "destructive",
-    });
-    if (!confirmed) return;
-    setProcessingId(order.id);
-    try {
-      await apiClient.waiveCabinOrderDeposit(order.id);
-      toast.success("تم إعفاء العربون");
-      void reload();
-    } catch (e) {
-      toast.error(`تعذّر إعفاء العربون: ${reason(e)}`);
-    } finally {
-      setProcessingId(null);
-    }
-  };
 
   const depositActions = (o: CabinOrder) => {
     if (!isDepositActionable(o.depositStatus)) return null;
@@ -174,9 +155,6 @@ export default function AdminCabinOrdersPage() {
         <Button size="sm" disabled={busy || refreshing} onClick={() => void handleConfirmDeposit(o)}>
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           تأكيد العربون
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy || refreshing} onClick={() => void handleWaiveDeposit(o)}>
-          إعفاء
         </Button>
       </div>
     );

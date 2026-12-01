@@ -12,17 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -228,8 +217,6 @@ export default function AdminCabinOrderDetail() {
   const handleConfirmDeposit = () =>
     run(() => apiClient.confirmCabinOrderDeposit(id), "تم تأكيد استلام العربون", "فشل تأكيد العربون");
 
-  const handleWaiveDeposit = () =>
-    run(() => apiClient.waiveCabinOrderDeposit(id), "تم إعفاء العربون", "فشل إعفاء العربون");
 
   const handleRejectReceipt = async () => {
     if (!rejectReason.trim()) {
@@ -500,26 +487,6 @@ export default function AdminCabinOrderDetail() {
                   >
                     رفض الإيصال
                   </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="ghost" disabled={processing}>
-                        إعفاء
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          سيتم إعفاء الطلب {order.orderNumber} من عربون{" "}
-                          {deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}. لا يمكن التراجع عن هذا الإجراء.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleWaiveDeposit}>تأكيد الإعفاء</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
                 </>
               )}
 

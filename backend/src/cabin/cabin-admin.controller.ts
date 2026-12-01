@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  GoneException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { OrderStatus, DepositStatus } from '@prisma/client';
@@ -253,10 +254,16 @@ export class CabinAdminController {
     return this.escrowService.rejectReceipt(id, user.id, dto.reason);
   }
 
+  // Owner decision (2026-12-01): every cabin order pays its deposit, there is
+  // no waiver. The endpoint answers 410 so an old admin build can't waive;
+  // WAIVED stays readable on historical orders.
   @Patch('orders/:id/waive-deposit')
-  @ApiOperation({ summary: 'Waive cabin order deposit (admin, exceptional)' })
-  waiveDeposit(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.escrowService.waiveDeposit(id, user.id);
+  @ApiOperation({ summary: 'Retired: cabin deposits cannot be waived (410)' })
+  waiveDeposit() {
+    throw new GoneException({
+      code: 'CABIN_DEPOSIT_WAIVER_DISABLED',
+      message: 'لا يمكن إعفاء طلب الكابينة من العربون؛ كل الطلبات تدفع عربونًا.',
+    });
   }
 
   @Patch('orders/:id/settle-deposit')

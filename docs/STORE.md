@@ -99,9 +99,10 @@ adds `walletRefundPending` / `walletRefundedAt` to `orders` and `cabin_orders`.
 - **Cabin** (`cabinWalletRefundDue`): the wallet part goes back when the order is
   cancelled with the deposit PENDING / RECEIPT_SUBMITTED (admin cancel,
   `cancelUnassigned`, factory cancel incl. the legacy factory-first flow), when
-  finance records `refund-deposit` (REFUNDED; in the same transaction), and when
-  an admin WAIVES the deposit (nothing is held for a waived cabin deposit, so the
-  wallet part goes back at once). Never for CONFIRMED (waits for the admin's
+  finance records `refund-deposit` (REFUNDED; in the same transaction). Cabin
+  deposits can no longer be waived (owner decision 2026-12-01: every cabin
+  order pays a deposit; `PATCH /admin/cabin/orders/:id/waive-deposit` → 410
+  CABIN_DEPOSIT_WAIVER_DISABLED); WAIVED stays readable on old orders. Never for CONFIRMED (waits for the admin's
   refund/forfeit), FORFEITED or SETTLED. There is no cabin expiry cron.
 - **Cabin refund-deposit** answers `walletRefunded` (back in the wallet) and
   `transferRefundDue` (deposit − wallet part): finance transfers ONLY that by bank.
@@ -212,3 +213,12 @@ requests stay readable: `/quote-requests/access`, accept/decline, `/mine`, admin
   table needs a destructive migration, left for a cleanup release.
 - `CARD` / `MOBILE_WALLET` / `CASH_ON_DELIVERY` labels: shown on historical orders.
 - `QuoteRequestsService.submit` and the quote-request tables: history and specs.
+
+
+## Price lock rule (owner decision 2026-12-01)
+
+The priced supplier is paid the LOWER of its checkout price and its current
+listing at assignment (`lockedUnitCost`): raised since checkout → capped at the
+checkout price («السعر المتفق عليه وقت الطلب»); lowered since → paid the lower
+current price, and Montra keeps the difference. The paid unit is written back to
+`order_items.internalSupplierPrice` so the supplier view and reports show it.

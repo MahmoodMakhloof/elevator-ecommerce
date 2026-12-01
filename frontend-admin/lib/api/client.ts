@@ -2033,12 +2033,6 @@ class ApiClient {
     return response.data;
   }
 
-  async waiveCabinOrderDeposit(id: string) {
-    const response = await this.client.patch(
-      `/admin/cabin/orders/${id}/waive-deposit`
-    );
-    return response.data;
-  }
 
   // Deposit escrow work queue (admin)
   async getCabinDeposits(status?: string) {

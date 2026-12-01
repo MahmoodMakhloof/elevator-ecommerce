@@ -1881,10 +1881,14 @@ export class SubOrdersService {
     // Per line: the priced supplier is paid the price locked at checkout
     // (lockedUnitCost), anyone else its current listing price.
     const relocked: string[] = [];
+    // What this trader is actually paid per line, written back to the order
+    // items on commit so the supplier view and reports show the real price.
+    const paidUnitByOrderItem = new Map<string, number>();
     for (const soi of subOrder.subOrderItems) {
       const oi: any = soi.orderItem;
       if (!oi?.itemId) continue;
       const c = lockedUnitCost(oi, traderId, listingPriceByItem.get(oi.itemId));
+      if (oi.id) paidUnitByOrderItem.set(oi.id, c.unit);
       traderCost = traderCost.plus(toDecimal(c.unit).times(oi.quantity));
       if (c.locked && c.listingPrice !== c.unit) relocked.push(`${oi.itemId}: listing ${c.listingPrice} → locked ${c.unit}`);
     }
@@ -1975,6 +1979,9 @@ export class SubOrdersService {
           adminMargin: platformMargin.toNumber(),
         },
       });
+      for (const [orderItemId, unit] of paidUnitByOrderItem) {
+        await client.orderItem.update({ where: { id: orderItemId }, data: { internalSupplierPrice: unit } });
+      }
 
       // Decrement stock for all items immediately (forced acceptance) and
       // convert any checkout reservation on this supplier's listing.

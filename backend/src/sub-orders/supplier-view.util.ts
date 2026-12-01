@@ -1,7 +1,7 @@
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import { collectsCashOnDelivery, OrderPaymentFields } from "../orders/order-payment.util";
 import { toSupplierAddress } from "../common/supplier-address.util";
-import { AGREED_PRICE_LABEL_AR, lockedUnitCost } from "../orders/priced-supplier";
+import { AGREED_PRICE_LABEL_AR } from "../orders/priced-supplier";
 
 /**
  * What a supplier (or cabin manufacturer) is allowed to see about the money on
@@ -218,8 +218,18 @@ export function toTraderSubOrderView(subOrder: any): any {
       const oi = soi.orderItem ?? {};
       // The priced supplier sees the price locked at checkout, labelled
       // «السعر المتفق عليه وقت الطلب» (that is what assignment pays it).
-      const lock = lockedUnitCost(oi, subOrder.traderId, oi.internalSupplierPrice ?? 0);
-      const unit = lock.locked ? lock.unit : oi.internalSupplierPrice ?? null;
+      // Assignment already stored what it pays (the lower of the checkout and
+      // current listing price) in internalSupplierPrice; the label shows when
+      // that is the checkout price.
+      const unit = oi.internalSupplierPrice ?? null;
+      const lock = {
+        locked:
+          !!subOrder.traderId &&
+          oi.pricedSupplierId === subOrder.traderId &&
+          oi.pricedSupplierPrice != null &&
+          unit != null &&
+          Number(unit) === Number(oi.pricedSupplierPrice),
+      };
       return {
         id: soi.id,
         orderItemId: soi.orderItemId,

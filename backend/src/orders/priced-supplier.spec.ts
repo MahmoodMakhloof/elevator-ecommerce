@@ -114,8 +114,9 @@ describe('price lock at assignment (lockedUnitCost)', () => {
   it('the priced supplier is paid the checkout price even after raising its listing', () => {
     expect(lockedUnitCost(line, 's-1', 95)).toEqual({ unit: 80, locked: true, listingPrice: 95, lockedPrice: 80 });
   });
-  it('and after lowering it (the price agreed at checkout)', () => {
-    expect(lockedUnitCost(line, 's-1', 70).unit).toBe(80);
+  it('but is paid its current price when it lowered its listing (owner decision)', () => {
+    expect(lockedUnitCost(line, 's-1', 70)).toEqual({ unit: 70, locked: false, listingPrice: 70, lockedPrice: 80 });
+    expect(lockedUnitCost(line, 's-1', 80)).toEqual(expect.objectContaining({ unit: 80, locked: false }));
   });
   it('any other supplier is paid its current listing', () => {
     expect(lockedUnitCost(line, 's-2', 95)).toEqual(expect.objectContaining({ unit: 95, locked: false }));
