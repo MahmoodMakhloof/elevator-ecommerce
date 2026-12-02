@@ -71,7 +71,7 @@ test("catalog names prefer Arabic and fall back to English", () => {
 test("API error codes carry a reason the admin can act on", () => {
   assert.equal(
     arabicErrorCode("CATEGORY_NOT_LEAF"),
-    "القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي",
+    "القسم الذي اختاره المورّد قسم رئيسي — اختر قسمًا فرعيًا",
   );
   assert.equal(arabicErrorCode("SOMETHING_ELSE"), undefined);
   assert.equal(arabicErrorCode(undefined), undefined);

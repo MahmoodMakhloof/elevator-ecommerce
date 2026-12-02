@@ -350,7 +350,7 @@ function OptionGroups() {
                   </div>
                   {!option.isActive && <Badge variant="outline">مخفي</Badge>}
                   {option._count && option._count.manufacturerPrices === 0 && (
-                    <Badge variant="destructive" title="لا يوجد مصنع يسعّر هذا الخيار — العميل اللي يختاره مش هيقدر ياخد سعر">
+                    <Badge variant="destructive" title="لا يوجد مصنع يسعّر هذا الخيار — العميل الذي يختاره لن يتمكن من الحصول على سعر">
                       غير مسعّر
                     </Badge>
                   )}
@@ -625,7 +625,7 @@ const MATERIAL_FAMILIES: Array<{ code: string; ar: string; en: string; params: R
   { code: "GRANITE", ar: "جرانيت / تيرازو", en: "Granite / terrazzo", params: { baseColor: "#8d8a86", speckleColors: ["#2a2a2c", "#e9e6e1"], speckleDensity: 0.5, speckleSize: 0.2, sparkle: 0 } },
   { code: "TRAVERTINE", ar: "ترافرتينو", en: "Travertine", params: { baseColor: "#dccbb0", bandColor: "#c3a986", bandScale: 1, poreDensity: 0.5 } },
   { code: "WOOD", ar: "خشب", en: "Wood", params: { baseColor: "#b98a5e", grainColor: "#6e4a2c", grainFrequency: 1, ringWarp: 0.5, plankWidth: 0 } },
-  { code: "BRUSHED_METAL", ar: "ستانلس هيرلاين / مراية", en: "Hairline / mirror metal", params: { tint: "steel", direction: "v", strength: 0.6, mirror: false } },
+  { code: "BRUSHED_METAL", ar: "ستانلس هيرلاين / مرآة", en: "Hairline / mirror metal", params: { tint: "steel", direction: "v", strength: 0.6, mirror: false } },
   { code: "PATTERN_METAL", ar: "معدن منقوش", en: "Patterned metal", params: { tint: "steel", pattern: "checker" } },
   { code: "SOLID", ar: "لون سادة", en: "Solid", params: { color: "#e4e1da", sheen: "satin", noise: 0.4 } },
   { code: "FABRIC", ar: "قماش", en: "Fabric", params: { color: "#6d6a73", scale: 1 } },
@@ -894,7 +894,7 @@ function materialSpecs(form: any): Record<string, unknown> | string {
     if ((form.paramsText || "").trim()) {
       try {
         const parsed = JSON.parse(form.paramsText);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "الإعدادات لازم تكون كائن JSON";
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "يجب أن تكون الإعدادات كائن JSON";
         params = parsed;
       } catch {
         return "صيغة JSON للإعدادات غير صحيحة";
@@ -956,7 +956,7 @@ function MaterialEditor({
     try {
       const res = await apiClient.uploadImage(file);
       set({ textureUrl: res.url });
-      toast.success("تم رفع الصورة — هتظهر بدل الخامة المولّدة");
+      toast.success("تم رفع الصورة — ستظهر بدل الخامة المولّدة");
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? "تعذر رفع الصورة");
     } finally {
@@ -1559,7 +1559,7 @@ function FromShareForm({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     <FormDialog title="تصميم جاهز من رابط مشاركة" onClose={onClose}>
       <div className="space-y-3">
         <p className="text-xs text-muted-foreground">
-          صمّم الكابينة في الاستوديو، اضغط «مشاركة»، والصق الرابط هنا. المقاسات والأبواب والحمولة والتشطيبات بتتنقل كما هي.
+          صمّم الكابينة في الاستوديو، اضغط «مشاركة»، والصق الرابط هنا. تُنقل المقاسات والأبواب والحمولة والتشطيبات كما هي.
         </p>
         <label className="block text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">رابط المشاركة</span>

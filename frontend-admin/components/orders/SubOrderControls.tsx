@@ -50,8 +50,8 @@ const SHIPPING_CLASSES: Array<[string, string]> = [
 const FAILURE_REASONS: Array<[string, string]> = [
   ["CLIENT_NOT_AVAILABLE", "العميل غير متاح"],
   ["CLIENT_REFUSED", "رفض العميل الاستلام"],
-  ["PAYMENT_NOT_READY", "الفلوس مش جاهزة"],
-  ["SITE_NOT_READY", "الموقع مش جاهز"],
+  ["PAYMENT_NOT_READY", "المبلغ غير جاهز"],
+  ["SITE_NOT_READY", "الموقع غير جاهز"],
   ["OTHER", "سبب آخر"],
 ];
 
@@ -63,42 +63,42 @@ const TITLES: Record<Action, { title: string; description: string; confirm: stri
   },
   reassign: {
     title: "تغيير التاجر",
-    description: "الطلب هيتشال من التاجر الحالي ويتبعت للتاجر الجديد، والمخزون بيرجع للأول. التاجر الحالي هيوصله إشعار.",
+    description: "سيُسحب الطلب من التاجر الحالي ويُرسل إلى التاجر الجديد، ويعود المخزون إلى الأول. سيصل إشعار إلى التاجر الحالي.",
     confirm: "تغيير التاجر",
   },
   unassign: {
     title: "إلغاء الإسناد",
-    description: "الطلب هيرجع «بانتظار إسناد» والمخزون يرجع للتاجر. النظام هيحاول يسنده تاني تلقائيًا، أو تقدر تسنده بنفسك.",
+    description: "سيعود الطلب إلى «بانتظار إسناد» ويعود المخزون إلى التاجر. سيحاول النظام إسناده مرة أخرى تلقائيًا، أو يمكنك إسناده بنفسك.",
     confirm: "إلغاء الإسناد",
   },
   ship: {
     title: "تسجيل الشحن",
-    description: "سجّل إن التاجر شحن الطلب. اختار حجم الشحنة عشان تتحسب تكلفة الشحن.",
+    description: "سجّل أن التاجر شحن الطلب. اختر حجم الشحنة لتُحتسب تكلفة الشحن.",
     confirm: "تم الشحن",
   },
   deliver: {
     title: "تسجيل التسليم",
-    description: "سجّل إن العميل استلم الطلب. العمولة بتتحسب على التاجر بعد التسليم.",
+    description: "سجّل أن العميل استلم الطلب. تُحتسب العمولة على التاجر بعد التسليم.",
     confirm: "تم التسليم",
   },
   fail: {
     title: "تعذر التسليم",
-    description: "سجّل سبب عدم التسليم. تقدر تعيد الجدولة بعد كده.",
+    description: "سجّل سبب عدم التسليم. يمكنك إعادة الجدولة بعد ذلك.",
     confirm: "تسجيل تعذر التسليم",
   },
   confirmFault: {
     title: "تأكيد إن التعذر بسبب العميل",
-    description: "المورد قال إن التسليم فشل بسبب العميل. التأكيد بيحسب المرة دي على العميل (ممكن توصل لإيقاف حسابه) وبيطبّق أي غرامة. اتأكد من المورد أو العميل الأول.",
+    description: "أفاد المورّد بأن التسليم فشل بسبب العميل. يحتسب التأكيد هذه المرة على العميل (وقد يصل الأمر إلى إيقاف حسابه) ويطبّق أي غرامة. تأكد من المورّد أو العميل أولًا.",
     confirm: "تأكيد",
   },
   dismissFault: {
     title: "رفض ادعاء المورد",
-    description: "العميل مش هيتحاسب على المرة دي ومفيش غرامة هتتطبق عليه.",
+    description: "لن يُحاسب العميل على هذه المرة ولن تُطبّق عليه أي غرامة.",
     confirm: "رفض الادعاء",
   },
   cancel: {
     title: "إلغاء الطلب الفرعي",
-    description: "الإلغاء نهائي. المخزون بيرجع للتاجر، والتاجر والعميل هيوصلهم إشعار.",
+    description: "الإلغاء نهائي. يعود المخزون إلى التاجر، وسيصل إشعار إلى التاجر والعميل.",
     confirm: "إلغاء الطلب الفرعي",
   },
 };
@@ -257,7 +257,7 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
                   <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 ) : traders.length === 0 ? (
                   <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-3">
-                    مفيش تاجر تاني عنده كل الأصناف بالكمية المطلوبة دلوقتي.
+                    لا يوجد تاجر آخر لديه كل الأصناف بالكمية المطلوبة حاليًا.
                   </p>
                 ) : (
                   <div className="space-y-2 max-h-72 overflow-y-auto">
@@ -300,7 +300,7 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
                   </div>
                 )}
                 {selected && (selected.platformMargin ?? 0) >= 0 && (
-                  <p className="text-xs text-muted-foreground">هيتسند لـ {traderLabel(selected)}.</p>
+                  <p className="text-xs text-muted-foreground">سيُسند إلى {traderLabel(selected)}.</p>
                 )}
               </div>
             )}
@@ -335,15 +335,15 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
 
             {(action === "confirmFault" || action === "dismissFault") && (
               <div className="space-y-2">
-                <Label htmlFor="reviewNote">ملاحظة (اختياري — بتتسجل مع القرار)</Label>
+                <Label htmlFor="reviewNote">ملاحظة (اختياري — تُسجَّل مع القرار)</Label>
                 <Textarea id="reviewNote" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
               </div>
             )}
 
             {needsReason && (
               <div className="space-y-2">
-                <Label htmlFor="actionReason">السبب (مطلوب — بيظهر في تاريخ الطلب)</Label>
-                <Textarea id="actionReason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثلًا: التاجر مش بيرد" />
+                <Label htmlFor="actionReason">السبب (مطلوب — يظهر في تاريخ الطلب)</Label>
+                <Textarea id="actionReason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثلًا: التاجر لا يرد" />
               </div>
             )}
           </div>

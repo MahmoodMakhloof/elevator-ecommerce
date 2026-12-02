@@ -33,7 +33,7 @@ export function depositTag(order: DepositOrderLike): string {
  */
 export function waiveWarning(order: DepositOrderLike): string | null {
   if (!isFullTransfer(order.depositPercent)) return null;
-  return "الإعفاء هنا معناه إن المندوب هيحصّل المبلغ كله كاش عند الاستلام";
+  return "الإعفاء هنا يعني أن المندوب سيحصّل المبلغ كله نقدًا عند الاستلام";
 }
 
 /** Full payment-method label for the order-detail page. */
@@ -41,7 +41,7 @@ export function orderPaymentLabelAr(order: DepositOrderLike): string {
   if (order.paymentMethod === "BANK_TRANSFER") {
     if (isFullTransfer(order.depositPercent)) {
       return order.depositStatus === "WAIVED"
-        ? "تحويل بنكي — تم الإعفاء، الدفع كاش عند الاستلام"
+        ? "تحويل بنكي — تم الإعفاء، الدفع نقدًا عند الاستلام"
         : "تحويل بنكي — كامل المبلغ";
     }
     const p = percentOf(order.depositPercent);

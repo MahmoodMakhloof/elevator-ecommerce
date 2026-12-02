@@ -192,7 +192,7 @@ function estimate(f: FormCard, ex: Example) {
     const price = num(item.price);
     const tf = item.byTier ? num(f.tierFactors[ex.tier]) : 1;
     const cf = item.byCapacity ? num(f.capacityFactors[ex.capacity]) : 1;
-    const why = price === null ? "مفيش سعر" : tf === null ? "معامل الفئة فاضي" : cf === null ? "معامل الحمولة فاضي" : undefined;
+    const why = price === null ? "لا يوجد سعر" : tf === null ? "معامل الفئة فارغ" : cf === null ? "معامل الحمولة فارغ" : undefined;
     const unit = why ? null : price! * tf! * cf!;
     const perStop = item.basis === "PER_STOP";
     lines.push({
@@ -374,8 +374,8 @@ export function CalculatorTab() {
             حاسبة سعر الأسانسير
           </CardTitle>
           <CardDescription>
-            كل بند ليه سعر واحد. البنود اللي عليها «بالفئة» أو «بالحمولة» بتتضرب في المعامل بتاعها. الإجمالي = البنود
-            الثابتة + بنود الوقفة × عدد الوقفات. المعاينة بتتحدث مع كل رقم بتكتبه، وما بيتحفظش غير لما تدوس «حفظ».
+            لكل بند سعر واحد. البنود التي عليها «بالفئة» أو «بالحمولة» تُضرب في معاملها. الإجمالي = البنود
+            الثابتة + بنود الوقفة × عدد الوقفات. تتحدث المعاينة مع كل رقم تكتبه، ولا يُحفظ شيء إلا عند الضغط على «حفظ».
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_1.4fr_auto]">
@@ -425,7 +425,7 @@ export function CalculatorTab() {
           </div>
           <p className="text-xs text-muted-foreground md:col-span-3">
             مثال: اقتصادي 1، متوسط 1.3، فاخر 1.8 — و320 كجم 0.85، 450 كجم 1، 630 كجم 1.15، 1000 كجم 1.5. المعامل
-            الفاضي معناه إن الفئة أو الحمولة دي مش معروضة للعميل.
+            الفارغ يعني أن هذه الفئة أو الحمولة غير معروضة للعميل.
           </p>
         </CardContent>
       </Card>
@@ -434,7 +434,7 @@ export function CalculatorTab() {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">البنود</CardTitle>
-            <CardDescription>«ثابت» بيتحسب مرة واحدة للأسانسير، و«لكل وقفة» بيتضرب في عدد الوقفات.</CardDescription>
+            <CardDescription>«ثابت» يُحسب مرة واحدة للمصعد، و«لكل وقفة» يُضرب في عدد الوقفات.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {form.items.map((item, index) => (
@@ -464,7 +464,7 @@ export function CalculatorTab() {
                     × الحمولة
                   </Toggle>
                   <Select
-                    label="بيتحسب إمتى"
+                    label="يُحسب متى"
                     value={item.appliesWhen}
                     options={CONDITIONS}
                     onChange={(v) => setItem(index, { appliesWhen: v })}
@@ -502,7 +502,7 @@ export function CalculatorTab() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">جرّب</CardTitle>
-              <CardDescription>بيتحسب بالأرقام اللي على الشاشة، حتى قبل الحفظ.</CardDescription>
+              <CardDescription>يُحسب بالأرقام الظاهرة على الشاشة، حتى قبل الحفظ.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2">
@@ -548,7 +548,7 @@ export function CalculatorTab() {
                   </li>
                 ))}
                 <li className="flex items-center justify-between gap-3 bg-muted/60 px-3 py-2 font-semibold">
-                  <span>العميل هيشوف</span>
+                  <span>ما يراه العميل</span>
                   <span className="tabular-nums">
                     {current.total === null
                       ? "اطلب عرض سعر"
@@ -595,7 +595,7 @@ export function CalculatorTab() {
         <CardHeader>
           <CardTitle className="text-lg">الصيانة الشهرية</CardTitle>
           <CardDescription>
-            سعر عقد الصيانة الشهري حسب عدد الوقفات والفئة — بيظهر في صفحة «تكلفة صيانة الأسانسير الشهرية».
+            سعر عقد الصيانة الشهري حسب عدد الوقفات والفئة — يظهر في صفحة «تكلفة صيانة الأسانسير الشهرية».
           </CardDescription>
         </CardHeader>
         <CardContent>
