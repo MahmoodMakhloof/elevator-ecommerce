@@ -8,21 +8,7 @@
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import {
-  Button,
-  Chip,
-  EmptyState,
-  ErrorState,
-  Input,
-  Loading,
-  Screen,
-  Text,
-  servicesApi,
-  usePagedList,
-  useI18n,
-  useSession,
-  useTheme,
-} from '@montra/core';
+import { Button, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { ProviderRow } from '../../src/features/services/ProviderRow';
 import { RegionChips } from '../../src/features/services/RegionChips';
@@ -135,7 +121,7 @@ export default function TechniciansDirectoryScreen() {
           )}
           ListEmptyComponent={
             list.loading ? (
-              <Loading />
+              <ListSkeleton />
             ) : (
               <EmptyState
                 icon="people-outline"

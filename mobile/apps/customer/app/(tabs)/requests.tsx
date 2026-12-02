@@ -7,21 +7,7 @@
 import { useCallback, useRef } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect } from 'expo-router';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  Icon,
-  Loading,
-  Screen,
-  Text,
-  marketApi,
-  useI18n,
-  useSession,
-  useTheme,
-  type PartRequestSummary,
-  usePagedList,
-} from '@montra/core';
+import { Button, EmptyState, ErrorState, Icon, ListSkeleton, Loading, marketApi, Screen, Text, type PartRequestSummary, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { RequestCard } from '../../src/features/market/RequestCard';
 
@@ -72,7 +58,7 @@ export default function TabsRequestsScreen() {
     <Screen padded={false}>
       {headerAction}
       {list.loading ? (
-        <Loading />
+        <ListSkeleton />
       ) : list.error && list.items.length === 0 ? (
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
       ) : (

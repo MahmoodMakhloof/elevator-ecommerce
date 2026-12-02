@@ -52,6 +52,8 @@ export default function UsedListingFormScreen() {
 
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -135,13 +137,23 @@ export default function UsedListingFormScreen() {
     }
   };
 
+  const clearError = (k: string) => setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+
   const submit = async () => {
-    if (!images.length) return toast.error(t('used.form.needPhoto'));
-    if (!categoryId) return toast.error(t('used.form.needCategory'));
-    if (title.trim().length < 3) return toast.error(t('used.form.needTitle'));
-    if (description.trim().length < 3) return toast.error(t('used.form.needDescription'));
     const priceNum = Number(normalizeDigits(price));
-    if (!(priceNum > 0)) return toast.error(t('used.form.needPrice'));
+    const found: Record<string, string | undefined> = {
+      photos: images.length ? undefined : t('used.form.needPhoto'),
+      category: categoryId ? undefined : t('used.form.needCategory'),
+      title: title.trim().length < 3 ? t('used.form.needTitle') : undefined,
+      description: description.trim().length < 3 ? t('used.form.needDescription') : undefined,
+      price: priceNum > 0 ? undefined : t('used.form.needPrice'),
+    };
+    setFieldErrors(found);
+    setSubmitError(null);
+    if (Object.values(found).some(Boolean) || !categoryId) {
+      toast.error(t('common.states.fixFields'));
+      return;
+    }
     const input: usedApi.ListingInput = {
       title: title.trim(),
       categoryId,
@@ -166,7 +178,9 @@ export default function UsedListingFormScreen() {
       toast.success(saved.status === 'PENDING_REVIEW' ? t('used.form.sentForReview') : editing ? t('used.form.savedChanges') : t('used.form.published'));
       router.replace({ pathname: '/used/[id]', params: { id: saved.id } } as Href);
     } catch (err) {
-      toast.error(apiErrorMessage(err, t('used.listing.failed')));
+      const reason = apiErrorMessage(err, t('used.listing.failed'));
+      setSubmitError(reason);
+      toast.error(reason);
     } finally {
       setSaving(false);
     }
@@ -183,9 +197,11 @@ export default function UsedListingFormScreen() {
       <Stack.Screen options={{ title: editing ? t('used.form.titleEdit') : t('used.form.titleNew') }} />
       <View style={styles.gap}>
         {blocked ? <Text variant="caption" tone="danger">{blockText}</Text> : null}
+        {submitError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{submitError}</Text> : null}
 
         <Text variant="label">{t('used.form.photos')}</Text>
         <ImageGrid images={images} onRemove={(i) => setImages((p) => p.filter((_, j) => j !== i))} />
+        {fieldErrors.photos ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.photos}</Text> : null}
         <View style={styles.row}>
           <Button label={t('used.form.camera')} size="sm" variant="outline" icon="camera-outline" disabled={images.length >= usedApi.MAX_IMAGES} loading={uploading > 0} onPress={() => void addImages('camera')} />
           <Button label={t('used.form.gallery')} size="sm" variant="outline" icon="images-outline" disabled={images.length >= usedApi.MAX_IMAGES} onPress={() => void addImages('gallery')} />
@@ -194,17 +210,18 @@ export default function UsedListingFormScreen() {
         <Text variant="label">{t('used.form.category')}</Text>
         <View style={styles.wrap}>
           {(cats.data ?? []).map((c) => (
-            <Chip key={c.id} label={catName(c)} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
+            <Chip key={c.id} label={catName(c)} selected={categoryId === c.id} onPress={() => { setCategoryId(c.id); clearError('category'); }} />
           ))}
         </View>
+        {fieldErrors.category ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.category}</Text> : null}
         {category?.safetyCritical ? (
           <Text variant="caption" tone="warning">{e?.safetyPolicy === 'BLOCK' ? t('used.form.safetyBlocked') : t('used.form.safetyReview')}</Text>
         ) : null}
 
-        <Input label={t('used.form.title')} placeholder={t('used.form.titlePlaceholder')} value={title} onChangeText={setTitle} maxLength={150} />
-        <Input label={t('used.form.description')} hint={t('used.form.descriptionHint')} value={description} onChangeText={setDescription} multiline maxLength={4000} />
+        <Input label={t('used.form.title')} placeholder={t('used.form.titlePlaceholder')} value={title} onChangeText={(v) => { setTitle(v); clearError('title'); }} error={fieldErrors.title} maxLength={150} />
+        <Input label={t('used.form.description')} hint={t('used.form.descriptionHint')} value={description} onChangeText={(v) => { setDescription(v); clearError('description'); }} error={fieldErrors.description} multiline maxLength={4000} />
 
-        <Input label={t('used.form.price', { currency })} value={price} onChangeText={setPrice} keyboardType="decimal-pad" ltr />
+        <Input label={t('used.form.price', { currency })} value={price} onChangeText={(v) => { setPrice(v); clearError('price'); }} error={fieldErrors.price} keyboardType="decimal-pad" ltr />
         <View style={styles.row}>
           <Chip label={t('used.priceMode.NEGOTIABLE')} icon={negotiable ? 'checkmark' : undefined} selected={negotiable} onPress={() => setNegotiable((v) => !v)} />
         </View>

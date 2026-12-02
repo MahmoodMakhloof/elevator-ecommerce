@@ -22,6 +22,8 @@ export {
 } from './api/http';
 export * from './api/types';
 
+export { useIsOffline } from './api/connectivity';
+
 // Domain APIs (namespaced so names like `list` never collide)
 export * as authApi from './api/auth';
 export * as geoApi from './api/geo';

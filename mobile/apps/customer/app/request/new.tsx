@@ -58,6 +58,9 @@ export default function RequestNewScreen() {
   const uploads = usePhotoUploads(draft.photos, update, signedIn);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
+  const [countryError, setCountryError] = useState<string | null>(null);
+  // Why the last send failed, kept on screen (a toast vanishes); the send button retries.
+  const [sendError, setSendError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   /** "Send" was pressed but we are waiting for sign-in or photo uploads. */
   const [sendWhenReady, setSendWhenReady] = useState(false);
@@ -124,7 +127,9 @@ export default function RequestNewScreen() {
       );
       router.replace({ pathname: '/request/[id]', params: { id: created.id } });
     } catch (err) {
-      toast.error(err instanceof VoiceUploadError ? t('market.new.voiceUploadFailed') : `${t('market.new.sendFailed')} ${errorMessage(err, t)}`);
+      const reason = err instanceof VoiceUploadError ? t('market.new.voiceUploadFailed') : `${t('market.new.sendFailed')} ${errorMessage(err, t)}`;
+      setSendError(reason);
+      toast.error(reason);
     } finally {
       setSubmitting(false);
     }
@@ -147,10 +152,12 @@ export default function RequestNewScreen() {
       return;
     }
     if (!draft.countryCode) {
-      toast.error(t('market.new.countryRequired'));
+      setCountryError(t('market.new.countryRequired'));
       return;
     }
     setTitleError(null);
+    setCountryError(null);
+    setSendError(null);
     if (uploads.failed > 0) {
       toast.error(t('market.new.uploadsFailed'));
       return;
@@ -246,9 +253,11 @@ export default function RequestNewScreen() {
         <Text variant="subheading">{t('market.new.placeLabel')}</Text>
         <PlacePicker
           value={{ countryCode: draft.countryCode, regionId: draft.regionId, city: draft.city }}
-          onChange={(p) => update(p)}
+          onChange={(p) => { update(p); setCountryError(null); }}
           canPreselect={ready}
         />
+        {countryError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{countryError}</Text> : null}
+        {sendError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{sendError}</Text> : null}
       </View>
 
       <ImageViewer images={draft.photos.map((p) => p.localUri)} index={viewerIndex} onClose={() => setViewerIndex(null)} />

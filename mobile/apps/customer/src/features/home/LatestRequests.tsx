@@ -6,7 +6,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Loading, SectionHeader, Text, type PartRequestSummary, useI18n } from '@montra/core';
+import { Button, ListSkeleton, SectionHeader, Text, type PartRequestSummary, useI18n } from '@montra/core';
 import { RequestCard } from '../market/RequestCard';
 
 interface Props {
@@ -20,7 +20,7 @@ export function LatestRequests({ items, loading, error, onRetry }: Props) {
   const { t } = useI18n();
   const open = (items ?? []).filter((r) => r.status === 'OPEN').slice(0, 3);
 
-  if (loading) return <Loading inline />;
+  if (loading) return <ListSkeleton rows={1} />;
   if (error && !items) {
     return (
       <View style={styles.error}>
