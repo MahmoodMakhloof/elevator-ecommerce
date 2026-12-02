@@ -109,9 +109,24 @@ export function VerificationClient() {
       )}
 
       {pending && (
-        <Card className="flex items-center gap-3 p-4">
-          <Clock className="size-5 text-warning" />
-          <p>{L("طلبك قيد المراجعة. سنبلغك فور الانتهاء.", "Your request is under review. We will let you know.")}</p>
+        <Card className="space-y-3 p-4" role="status">
+          <div className="flex items-center gap-3">
+            <Clock className="size-5 text-warning" />
+            <div>
+              <p className="font-semibold">{L("استلمنا طلبك وهو قيد المراجعة", "We received your request and it is under review")}</p>
+              {mine.latest?.createdAt && (
+                <p className="text-xs text-muted-foreground">
+                  {L("تاريخ الإرسال: ", "Submitted on ")}
+                  {new Date(mine.latest.createdAt).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+          </div>
+          <ol className="list-decimal space-y-1.5 ps-5 text-sm text-muted-foreground">
+            <li>{L("فريق مونترا بيراجع مستنداتك — عادةً خلال يوم عمل.", "The Montra team reviews your documents, usually within one working day.")}</li>
+            <li>{L("هيوصلك إشعار بالنتيجة (قبول أو سبب الرفض) — مش محتاج تفضل على الصفحة.", "You will get a notification with the result (approval, or the reason if declined); you do not need to stay on this page.")}</li>
+            <li>{L("بعد القبول بتظهر شارة «موثّق» للتجار على طلباتك.", "After approval, traders see the “verified” badge on your requests.")}</li>
+          </ol>
         </Card>
       )}
 

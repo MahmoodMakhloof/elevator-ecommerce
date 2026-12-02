@@ -39,6 +39,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Pro verification (technician / company documents) | C, A | ✓ `settings/verification` | — (provider mode needs it first; `unsupported` sends to the customer app) | ✓ `/profile/verification` | — | ✓ `/verifications` |
 | Account deletion | C, T, F, P | ✓ | ✓ `account/delete` | ✓ `/account/delete` | ✓ settings card | — |
 | Partner applications / join | T, F, A | — | ✓ `(auth)/join` | ✓ `/join` | ✓ login link | ✓ `/partner-applications` |
+| Admin operations inbox («تحتاج إجراء»: receipts, verification, join applications, reports, safety review; count + oldest wait) — `docs/OPS_INBOX.md` | A | — | — | — | — | ✓ home `/dashboard` |
 | Notifications inbox | all | ✓ | ✓ | ✚ `/notifications` (header menu + drawer; rows open the page via `lib/notification-links.ts`) | ✓ | ✓ |
 | Push → screen routing | C, T, F, P | ✓ | ✓ (+ ✚ trader-portal links `/dashboard/tenders[/id]`, `/dashboard/used[/id]` in `+native-intent`) | — (in-page alerts) | — | — |
 | Error monitoring (Sentry-compatible) | — | ✓ | ✓ | ✓ | ✓ | ✓ |

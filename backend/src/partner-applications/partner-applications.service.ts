@@ -6,7 +6,10 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { TraderAccountsService } from '../traders/trader-accounts.service';
 import { GeoService } from '../geo/geo.service';
 import { verifyPhoneProof } from '../auth/otp/phone-proof';
+import { MailService } from '../common/mail/mail.service';
+import { readSmsConfig, sendSms } from '../auth/otp/sms-provider';
 import { rejectionReason, storedPhoneForms } from './partner-application.util';
+import { ApplicantNotice, approvedNotice, noticeHtml, rejectedNotice } from './partner-application.notices';
 import {
   ApprovePartnerApplicationDto,
   CreatePartnerApplicationDto,
@@ -40,6 +43,7 @@ export class PartnerApplicationsService {
     private readonly notifications: NotificationsService,
     private readonly traderAccounts: TraderAccountsService,
     private readonly geo: GeoService,
+    private readonly mail: MailService,
   ) {}
 
   /** Public: records an application and tells the admins. Never creates an account. */
@@ -187,7 +191,7 @@ export class PartnerApplicationsService {
   }
 
   async update(id: string, dto: UpdatePartnerApplicationDto, adminId: string, now = new Date()) {
-    const existing = await this.prisma.partnerApplication.findUnique({ where: { id }, select: { id: true } });
+    const existing = await this.prisma.partnerApplication.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!existing) throw new NotFoundException('Partner application not found');
     const row = await this.prisma.partnerApplication.update({
       where: { id },
@@ -198,6 +202,11 @@ export class PartnerApplicationsService {
         reviewedAt: now,
       },
     });
+    // Tell the applicant once: only the move INTO «rejected» notifies, so saving notes on an
+    // already-rejected application (or re-sending the same status) stays silent.
+    if (row.status === 'REJECTED' && existing.status !== 'REJECTED') {
+      await this.tellApplicant(row, rejectedNotice({ reference: row.reference, reason: rejectionReason(row.adminNotes) }));
+    }
     return (await this.withReviewers([row]))[0];
   }
 
@@ -237,7 +246,42 @@ export class PartnerApplicationsService {
         ...(dto.adminNotes !== undefined ? { adminNotes: dto.adminNotes || null } : {}),
       },
     });
+    await this.tellApplicant(row, approvedNotice({ reference: row.reference }), result.traderProfile?.id ?? null);
     return { application: (await this.withReviewers([row]))[0], trader: result.traderProfile, loginPhone: result.user.loginPhone, warnings: result.warnings };
+  }
+
+  /**
+   * Post-decision notice to the applicant, on every channel we have for them:
+   * the in-app inbox of the new trader account (approval only), email when they
+   * gave one, and an SMS to the phone they proved. Each channel is best-effort:
+   * a failed notice never fails the admin's decision.
+   */
+  private async tellApplicant(app: PartnerApplication, notice: ApplicantNotice, traderId: string | null = null) {
+    const warn = (channel: string) => (err: unknown) =>
+      this.logger.warn(`Partner application ${app.reference}: ${channel} notice failed: ${(err as Error).message}`);
+
+    if (traderId) {
+      await this.notifications
+        .create({
+          traderId,
+          type: 'SYSTEM_ALERT',
+          title: notice.title,
+          message: notice.body,
+          link: '/products',
+          metadata: { partnerApplicationId: app.id },
+        })
+        .catch(warn('in-app'));
+    }
+    if (app.email) {
+      await this.mail
+        .send({ to: app.email, subject: notice.title, html: noticeHtml(notice), text: notice.body })
+        .catch(warn('email'));
+    }
+    const sms = readSmsConfig();
+    if (sms) {
+      const to = app.phone.startsWith('+') ? app.phone : /^0\d{10}$/.test(app.phone) ? `+20${app.phone.slice(1)}` : null;
+      if (to) await sendSms(sms, to, `${notice.title}: ${notice.body}`, '').catch(warn('sms'));
+    }
   }
 
   private async withReviewers(rows: PartnerApplication[]) {

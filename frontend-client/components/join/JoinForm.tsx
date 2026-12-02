@@ -147,7 +147,10 @@ export function JoinForm({
           <ol className="space-y-2 text-sm text-muted-foreground">
             {[
               L("بنراجع بياناتك ونكلّمك نتفق على التفاصيل.", "We review your details and call you to agree the details."),
-              L("بنعملك حساب على بوابة الشركاء ونبعتلك الإيميل وكلمة السر.", "We create your partner-portal account and send you the email and password."),
+              L(
+                "بنفتحلك الحساب وهيوصلك إشعار (إيميل أو رسالة) أول ما يتفتح. بتدخل بنفس رقم الموبايل.",
+                "We open your account and notify you (email or text) as soon as it is ready. You sign in with the same phone number."
+              ),
               L(
                 "تظبط بيانات شركتك وتربط واتساب وتضيف أسعارك — وتبدأ تستقبل طلبات.",
                 "You set up your company, link WhatsApp, add your prices — and start receiving orders."

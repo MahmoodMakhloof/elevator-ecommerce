@@ -167,8 +167,8 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
               <p className="font-medium">{ar ? "إيصالك قيد المراجعة" : "Your receipt is under review"}</p>
               <p className="mt-1">
                 {ar
-                  ? "استلمنا إيصالك وجاري التحقق من وصول المبلغ. سنخطرك فور التأكيد. يمكنك رفع إيصال جديد إذا لزم الأمر."
-                  : "We have your receipt and are verifying the transfer. We'll notify you once it's confirmed. You can upload a new receipt if needed."}
+                  ? "استلمنا إيصالك وبنراجع وصول المبلغ — عادةً خلال يوم عمل. هيوصلك إشعار فور التأكيد، وبعدها طلبك يبدأ يتجهّز. لو الإيصال مش واضح هنقولك السبب وتقدر ترفع إيصال جديد."
+                  : "We have your receipt and are checking the transfer, usually within one working day. You will get a notification once it is confirmed and your order then starts being prepared. If the receipt is unclear we will tell you why and you can upload a new one."}
               </p>
             </AlertDescription>
           </Alert>
