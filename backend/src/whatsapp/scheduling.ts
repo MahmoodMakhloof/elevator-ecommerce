@@ -4,7 +4,7 @@
  * arguments so the ban-avoidance rules are unit-testable to the millisecond.
  */
 import { MAX_MESSAGE_CHARS } from './format';
-import { hourInQuietWindow, type QuietWindow } from '../common/quiet-hours';
+import { defaultQuietWindow, hourInQuietWindow, type QuietWindow } from '../common/quiet-hours';
 
 export const TIME_ZONE = 'Africa/Cairo';
 export const MIN_GAP_MS = 4_000;
@@ -157,8 +157,11 @@ export function decideSend(msg: OutboxCandidate, ctx: SendContext): SendDecision
       return { action: 'defer', until: nextQuietEnd(now, ctx.rand, ctx.quietWindow), reason: 'quiet hours' };
     }
     if (ctx.proactiveToday >= ctx.dailyProactiveCap) {
-      // Tomorrow morning, when the quiet window ends.
-      return { action: 'defer', until: nextQuietEnd(now, ctx.rand, ctx.quietWindow, true), reason: 'daily proactive cap' };
+      // Tomorrow morning, when the quiet window ends. With quiet hours off
+      // (start === end) there is no "morning", so use the registry default
+      // rather than releasing the backlog at midnight.
+      const morning = ctx.quietWindow.start === ctx.quietWindow.end ? defaultQuietWindow() : ctx.quietWindow;
+      return { action: 'defer', until: nextQuietEnd(now, ctx.rand, morning, true), reason: 'daily proactive cap' };
     }
   }
   return { action: 'send' };

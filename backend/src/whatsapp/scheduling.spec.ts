@@ -144,6 +144,12 @@ describe('decideSend', () => {
     expect((d as any).until.toISOString()).toBe('2026-09-23T05:00:00.000Z');
   });
 
+  it('with quiet hours off, the daily-cap deferral still waits for the default morning, not midnight', () => {
+    const d = decideSend(notif, ctx({ proactiveToday: 150, quietWindow: { start: 0, end: 0 } }));
+    expect(d).toMatchObject({ action: 'defer' });
+    expect((d as any).until.toISOString()).toBe('2026-09-23T05:00:00.000Z');
+  });
+
   it('defers proactive notifications past the daily cap to tomorrow morning', () => {
     const d = decideSend(notif, ctx({ proactiveToday: 150 }));
     expect(d).toMatchObject({ action: 'defer' });
