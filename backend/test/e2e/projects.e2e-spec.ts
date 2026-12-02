@@ -289,7 +289,7 @@ describe('Projects (e2e)', () => {
         doorType: 'AUTOMATIC',
       });
       expect(body.bomItems).toEqual([]);
-      expect(body.offers).toEqual([]);
+      expect(body.offers).toBeUndefined();
     });
 
     it('201: explicit pattern generates BOM via formulas, selection rules and attribute formulas', async () => {

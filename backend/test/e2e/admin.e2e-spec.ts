@@ -602,7 +602,8 @@ describe('Admin (e2e)', () => {
         .expect(200);
       expect(res.body).toEqual({
         total: 0,
-        byStatus: { draft: 0, pendingQuotes: 0, quoted: 0, ordered: 0, cancelled: 0 },
+        bomConfirmed: 0,
+        byStatus: { draft: 0, ordered: 0, cancelled: 0 },
       });
     });
   });
