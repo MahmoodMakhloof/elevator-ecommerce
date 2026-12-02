@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { CategoryPicker } from '../../src/features/provider/CategoryPicker';
+import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import {
   Avatar,
   Button,

@@ -108,17 +108,17 @@ needs a change to accept it, write a change request.
 | Area | Files |
 | --- | --- |
 | Customer: directory, provider profile, request a technician, my jobs + offers/contact/rating | folder `apps/customer/app/technicians/`, `apps/customer/src/features/services/` |
-| Business «خدمات» mode (verified technicians/companies, no TraderProfile): tabs jobs / profile / more | folder `apps/business/app/(provider)/` (incl. its `_layout.tsx`), folder `apps/business/app/provider/`, `apps/business/src/features/provider/` |
-| Mode switch (small edits in foundation files) | `BusinessMode` `'provider'` + `isServiceProvider` in `packages/core/src/auth/roles.ts` (User `proVerifiedAt`, `serviceProviderId` from `/auth/me`), `MODE_HOME.provider` in `apps/business/src/lib/mode.tsx`, `(provider)` Stack screen in `apps/business/app/_layout.tsx` |
+| Customer «حسابي كمقدّم خدمة» (moved from the business «خدمات» mode in phase 3): verified technicians/companies, or the verification flow for the rest | folder `apps/customer/app/provider/` (home `index`, `profile`, `edit`, `reviews`, `subscription`, `job/[id]`, `contracts`, `contract/*`, `tenders/*`), folder `apps/customer/src/features/provider/`; entry row in the Account tab |
+| Business app: no provider mode any more | `isServiceProvider` stays in `packages/core/src/auth/roles.ts` (User `proVerifiedAt`, `serviceProviderId`); verified providers signing in to the business app land on `app/unsupported.tsx` («moved» message + `montra://provider`) |
 | API | `packages/core/src/api/services.ts` (`servicesApi`) |
-| i18n | `apps/customer/i18n/{ar,en}/services.ts`, `apps/business/i18n/{ar,en}/provider.ts` |
+| i18n | `apps/customer/i18n/{ar,en}/services.ts`, `provider.ts`, `bids.ts` (company bidding screens) |
 
 ### Agent `USED-MARKET` (both apps: سوق المستعمل)
 
 | Area | Files |
 | --- | --- |
 | Browse, listing, post/edit, mine, saved, contacts, seller page, «مطلوب» | folder `apps/*/app/used/` (same screens in both apps), `apps/*/src/features/used/` (`kit.tsx` identical; `gate.ts` differs: customer asks guests to sign in) |
-| Entries (small edits) | customer Account tab «المزيد» row; business `MoreScreen` shortcuts (trader, factory) and `(provider)/more.tsx` |
+| Entries (small edits) | customer Account tab «المزيد» row; business `MoreScreen` shortcuts (trader, factory) |
 | API | `packages/core/src/api/used.ts` (`usedApi`) |
 | i18n | `apps/*/i18n/{ar,en}/used.ts` |
 
@@ -141,6 +141,7 @@ project/calculator  project/gallery/{index,[id]}           price calculator; pro
 shop/favorites  shop/cart-share/[token]                    saved items; import a ready cart link
 tender  tender/new?fromProject=|fromDraft=|edit=  tender/[id]  TENDERS: my tenders, create (BOM hand-over), edit a draft, pay/compare/award/rate
                      services wanted = service category slugs (servicesApi.categories) + SUPPLY/OTHER: kit ServicePicker / useServiceLabel
+provider  provider/{profile,edit,reviews,subscription,contracts,tenders,tenders/[id]}  provider/job/[id]  provider/contract/{new,[id]}   PROVIDERS «حسابي كمقدّم خدمة» (Account tab row; unverified → status + `/settings/verification`)
 technicians  technicians/[id]?rate=1  technicians/request  technicians/jobs  technicians/jobs/[id]?rate=<offerId>   PROVIDERS: directory, profile, «اطلب فني», my jobs
 used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/seller/[id]  used/wanted  used/wanted/new  used/wanted/[id]   USED-MARKET (also in the business app)
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
@@ -148,7 +149,7 @@ used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/se
 ```
 
 Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/market`,
-CABIN_MANUFACTURER → `/(factory)/cabin-orders`, verified technician/company (CUSTOMER) → `/(provider)/jobs`, anything else → `/unsupported`. Group layouts guard the mode.
+CABIN_MANUFACTURER → `/(factory)/cabin-orders`, anything else (incl. verified technicians/companies: their account is in the customer app) → `/unsupported`. Group layouts guard the mode.
 
 ```
 (auth)/sign-in  (auth)/join   unsupported
@@ -160,8 +161,6 @@ factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
 account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account/support/{index,new,[id]}  account/invoices/[id]
 trader/products/bulk (bulk pricing)  trader/coverage (store coverage governorates)
 tenders  tenders/[id]   TENDERS: bidders (companies from «خدمات» More; traders from trader More, SUPPLY only)
-(provider)/jobs | profile | more     PROVIDERS «خدمات» mode: CUSTOMER role with proType + proVerifiedAt (or a provider profile)
-provider/job/[id]  provider/edit  provider/subscription  provider/reviews
 used/…   USED-MARKET: same routes as the customer app (More → «سوق المستعمل» in every mode)
 +native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)"),
                  incl. /dashboard/tenders[/<id>] → /tenders[/<id>], /dashboard/used[/<id>] → /used[/<id>]
@@ -179,12 +178,12 @@ Push taps are routed by `apps/*/src/lib/notificationRoutes.ts` from the backend'
 
 | App | `data.screen` → route |
 | --- | --- |
-| customer | `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>` (`requestId`), `verification` → `/settings/verification`, `store-order` → `/shop/orders/[id]`, `store-return` → `/shop/returns/[id]`, `wallet` → `/shop/wallet`, `project` → `/project/[id]`, `project-quote` (legacy) → `/project/[id]`, `service-request` → `/project/services/[id]`, `maintenance` → `/project/maintenance/[id]`, `cabin-order` → `/project/cabin-orders/[id]`, `tender` → `/tender/[id]`, `service-job` → `/technicians/jobs/[id]`, `rate-provider` → `/technicians/jobs/[id]?rate=<offerId>` (`jobId`), `provider-profile` → `/technicians/[id]`, `support-ticket` → `/notifications` (`provider-job` / `provider-subscription` → inbox) |
+| customer | `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>` (`requestId`), `verification` → `/settings/verification`, `store-order` → `/shop/orders/[id]`, `store-return` → `/shop/returns/[id]`, `wallet` → `/shop/wallet`, `project` → `/project/[id]`, `project-quote` (legacy) → `/project/[id]`, `service-request` → `/project/services/[id]`, `maintenance` → `/project/maintenance/[id]`, `cabin-order` → `/project/cabin-orders/[id]`, `tender` → `/tender/[id]`, `service-job` → `/technicians/jobs/[id]`, `rate-provider` → `/technicians/jobs/[id]?rate=<offerId>` (`jobId`), `provider-profile` → `/technicians/[id]`, `support-ticket` → `/notifications`, `provider-job` → `/provider/job/[id]`, `provider-subscription` → `/provider/subscription`, `provider-contract` → `/provider/contract/[id]`, `tender-bid` → `/provider/tenders/[id]` |
 | business (trader) | `trader-request` → `/trader/request/[id]`, `trader-order` → `/trader/orders/[id]` (sub-order id), `trader-return` → `/trader/returns/[id]`, `trader-project-order` (legacy, archived) → `/(trader)/orders` |
 | business (factory) | `cabin-offer` / `cabin-order` → `/factory/cabin-orders/[id]` |
 | business (both) | `support-ticket` → `/account/support/[id]`; a push for the other mode → `/account/notifications` |
-| business (provider) | `provider-job` → `/provider/job/[id]`, `provider-subscription` → `/provider/subscription` |
-| business (provider + trader) | `tender-bid` → `/tenders/[id]` |
+| business (trader) | `tender-bid` → `/tenders/[id]` |
+| business (any account that is not trader/factory) | `provider-job` / `provider-subscription` / `provider-contract` / `tender-bid` → `/unsupported` (account moved to the customer app) |
 | both apps (every mode) | `used-listing` → `/used/[id]`, `used-wanted` → `/used/wanted/[id]`, `used-contacts` → `/used/contacts` |
 
 ## 3. Using `@montra/core`

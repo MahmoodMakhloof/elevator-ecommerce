@@ -1,4 +1,4 @@
-/** OWNER: agent "PROVIDERS". Business app «خدمات» mode: jobs inbox, offers, profile, subscription. */
+/** OWNER: agent "PROVIDERS". Customer app «حسابي كمقدّم خدمة»: jobs inbox, offers, profile, contracts, subscription. */
 import type { Messages } from '@montra/core';
 
 export const provider = {
@@ -7,7 +7,18 @@ export const provider = {
     profile: 'ملفي',
     more: 'المزيد',
   },
+  hub: {
+    title: 'حسابي كمقدّم خدمة',
+    intro: 'استقبل طلبات العملاء وعروض المناقصات وعقود الصيانة من حسابك نفسه.',
+    profile: 'ملفي العام',
+    contracts: 'عقود الصيانة',
+    tenders: 'المناقصات',
+    tendersHint: 'قدّم عرضك على مناقصات العملاء (للشركات الموثّقة)',
+    notifications: 'إشعارات مقدّم الخدمة',
+  },
   screens: {
+    home: 'حسابي كمقدّم خدمة',
+    profile: 'ملفي العام',
     job: 'تفاصيل الطلب',
     edit: 'ملف مقدّم الخدمة',
     subscription: 'الاشتراك',
@@ -51,7 +62,11 @@ export const provider = {
     noProfileBody: 'اختر خدماتك ومناطق عملك، وسيظهر ملفك في دليل الفنيين وتصلك طلبات العملاء.',
     createProfile: 'إنشاء الملف',
     notVerifiedTitle: 'وثّق حسابك أولًا',
-    notVerifiedBody: 'خدمات مونترا متاحة للفنيين والشركات الموثّقين. قدّم مستنداتك من تطبيق مونترا (الحساب > التوثيق).',
+    notVerifiedBody: 'لا تصلك الطلبات إلا بعد توثيق حسابك. قدّم مستنداتك وستراجعها الإدارة.',
+    pendingTitle: 'طلب التوثيق قيد المراجعة',
+    pendingBody: 'سنخطرك فور اعتماد حسابك، وبعدها تبدأ باستقبال الطلبات.',
+    applyNow: 'قدّم طلب التوثيق',
+    viewApplication: 'عرض طلب التوثيق',
     muted: 'حسابك موقوف مؤقتًا عن استقبال الطلبات والرد عليها.',
     hidden: 'ملفك مخفي من الدليل بقرار من الإدارة.',
     paused: 'أوقفت استقبال الطلبات الجديدة. يمكنك تفعيلها من ملفك.',

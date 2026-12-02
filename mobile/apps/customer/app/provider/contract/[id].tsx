@@ -2,7 +2,7 @@
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ErrorState, Loading, Screen, contractsApi, useApi, useI18n } from '@montra/core';
-import { ContractView } from '../../../src/features/provider/ContractKit';
+import { ContractView } from '../../../src/features/services/ContractKit';
 
 export default function ProviderContractScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

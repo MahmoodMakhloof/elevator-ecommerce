@@ -36,20 +36,13 @@ export function notificationTarget(link: string | null | undefined, mode: Busine
     if ((m = match(`/used/wanted/${UUIDISH}`))) return { pathname: '/used/wanted/[id]', params: { id: m[1] } } as Href;
     if ((m = match(`/used/${UUIDISH}`))) return { pathname: '/used/[id]', params: { id: m[1] } } as Href;
   }
-  // Tenders (bidder notices link to the web bidder page): providers and traders bid here.
-  if (mode === 'provider' || mode === 'trader') {
+  // Tenders (bidder notices link to the web bidder page): traders bid here (companies bid in the customer app).
+  if (mode === 'trader') {
     if ((m = match(`/provider/tenders/${UUIDISH}`)) || (m = match(`/dashboard/tenders/${UUIDISH}`))) {
       return { pathname: '/tenders/[id]', params: { id: m[1] } } as Href;
     }
   }
 
-  // «خدمات» mode (PROVIDERS): links are the web dashboard paths (/provider/…).
-  if (mode === 'provider') {
-    if ((m = match(`/provider/jobs/${UUIDISH}`))) return { pathname: '/provider/job/[id]', params: { id: m[1] } } as Href;
-    if (path === '/provider/subscription') return '/provider/subscription' as Href;
-    if (path === '/provider/jobs' || path === '/provider') return '/(provider)/jobs' as Href;
-    return null;
-  }
   if (mode !== 'trader') return null;
   if ((m = match(`/dashboard/orders/${UUIDISH}`))) return { pathname: '/trader/orders/[id]', params: { id: m[1] } } as Href;
   if ((m = match(`/dashboard/sub-orders/${UUIDISH}`))) return { pathname: '/trader/sub-orders/[id]', params: { id: m[1] } } as Href;

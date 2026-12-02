@@ -1,6 +1,6 @@
 /**
  * OWNER: foundation. Entry gate: signed out → sign-in; TRADER → trader tabs;
- * CABIN_MANUFACTURER → factory tabs; any other role → the "for businesses" screen.
+ * CABIN_MANUFACTURER → factory tabs; any other role (incl. verified providers, whose account moved to the customer app) → the "for businesses" screen.
  */
 
 import { Redirect } from 'expo-router';

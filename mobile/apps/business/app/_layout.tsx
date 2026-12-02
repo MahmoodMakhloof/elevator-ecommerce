@@ -80,7 +80,6 @@ function AppShell() {
         <Stack.Screen name="(auth)" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(trader)" options={{ headerShown: false }} />
         <Stack.Screen name="(factory)" options={{ headerShown: false }} />
-        <Stack.Screen name="(provider)" options={{ headerShown: false }} />
         <Stack.Screen name="unsupported" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
       <ToastHost />

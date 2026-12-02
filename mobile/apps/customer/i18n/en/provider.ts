@@ -1,4 +1,4 @@
-/** OWNER: agent "PROVIDERS". Business app "Services" mode: jobs inbox, offers, profile, subscription. */
+/** OWNER: agent "PROVIDERS". Customer app «My provider account»: jobs inbox, offers, profile, contracts, subscription. */
 import type { Messages } from '@montra/core';
 
 export const provider = {
@@ -7,7 +7,18 @@ export const provider = {
     profile: 'My profile',
     more: 'More',
   },
+  hub: {
+    title: 'My provider account',
+    intro: 'Receive customer job requests, tender invitations and maintenance contracts from your own account.',
+    profile: 'My public profile',
+    contracts: 'Maintenance contracts',
+    tenders: 'Tenders',
+    tendersHint: 'Bid on customers\' tenders (verified companies)',
+    notifications: 'Provider notifications',
+  },
   screens: {
+    home: 'My provider account',
+    profile: 'My public profile',
     job: 'Job details',
     edit: 'Provider profile',
     subscription: 'Subscription',
@@ -51,7 +62,11 @@ export const provider = {
     noProfileBody: 'Choose your services and regions; your profile joins the technicians directory and customer requests reach you.',
     createProfile: 'Create profile',
     notVerifiedTitle: 'Verify your account first',
-    notVerifiedBody: 'Montra services are for verified technicians and companies. Submit your documents in the Montra app (Account > Verification).',
+    notVerifiedBody: 'Jobs reach you only after your account is verified. Submit your documents and the team will review them.',
+    pendingTitle: 'Verification request under review',
+    pendingBody: 'We will notify you as soon as your account is approved; then you start receiving jobs.',
+    applyNow: 'Apply for verification',
+    viewApplication: 'View my application',
     muted: 'Your account is paused from receiving and answering jobs.',
     hidden: 'Your profile is hidden from the directory by Montra.',
     paused: 'You paused new jobs. You can turn them back on in your profile.',
