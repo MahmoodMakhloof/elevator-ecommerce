@@ -7,7 +7,8 @@ import { t, whatsappLang } from '../i18n/i18n';
 import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { GeoService } from '../geo/geo.service';
-import { WHATSAPP_FALLBACK_MS, chatIdFor, isQuietHours } from '../open-market/open-market.util';
+import { WHATSAPP_FALLBACK_MS, chatIdFor } from '../open-market/open-market.util';
+import { getQuietWindow, isQuietHours } from '../common/quiet-hours';
 import { categoryLabel, placeText } from '../providers/providers.common';
 import { REVIEW_REQUEST_DELAY_MS } from '../open-market/open-market.util';
 import { ProvidersService } from '../providers/providers.service';
@@ -117,7 +118,8 @@ export class ServiceJobsScheduler {
   async providerWhatsAppFallback(now = new Date()): Promise<number> {
     const template = serviceJobTemplate();
     if (!template || !this.env.enabled) return 0;
-    const quiet = (await this.geo.countries(true)).filter((c) => isQuietHours(c.timezone, now)).map((c) => c.code);
+    const quietWindow = await getQuietWindow(this.prisma);
+    const quiet = (await this.geo.countries(true)).filter((c) => isQuietHours(c.timezone, now, quietWindow)).map((c) => c.code);
     const due = await this.prisma.serviceJobDispatch.findMany({
       where: {
         seenAt: null,
@@ -152,7 +154,7 @@ export class ServiceJobsScheduler {
     });
     let sent = 0;
     for (const d of due) {
-      if (isQuietHours(d.provider.country?.timezone, now)) continue;
+      if (isQuietHours(d.provider.country?.timezone, now, quietWindow)) continue;
       const u = d.provider.user;
       const locale = u?.locale ?? 'ar';
       const chatId = chatIdFor(u?.whatsappPhone, u?.loginPhone, u?.phone);

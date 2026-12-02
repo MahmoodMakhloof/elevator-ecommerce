@@ -13,8 +13,10 @@ import {
   PROACTIVE_TTL_MS,
   COALESCE_WINDOW_MS,
 } from './scheduling';
+import { defaultQuietWindow } from '../common/quiet-hours';
 
 const at = (iso: string) => new Date(iso);
+const W = defaultQuietWindow(); // 22 -> 8
 
 describe('typingDelayMs', () => {
   it('is 40ms per char, clamped to [1.5s, 8s], plus 0–1.5s jitter', () => {
@@ -36,31 +38,32 @@ describe('globalGapMs', () => {
 
 describe('quiet hours (Africa/Cairo)', () => {
   // Egypt runs UTC+3 in September (DST) and UTC+2 in January.
-  it('is quiet from 23:00 to 08:00 Cairo time', () => {
-    expect(isQuietHours(at('2026-09-22T20:30:00Z'))).toBe(true); // 23:30
-    expect(isQuietHours(at('2026-09-22T19:59:00Z'))).toBe(false); // 22:59
-    expect(isQuietHours(at('2026-09-22T04:59:00Z'))).toBe(true); // 07:59
-    expect(isQuietHours(at('2026-09-22T05:00:00Z'))).toBe(false); // 08:00
-    expect(isQuietHours(at('2026-09-22T12:00:00Z'))).toBe(false); // 15:00
+  it('is quiet from 22:00 to 08:00 Cairo time (registry default)', () => {
+    expect(isQuietHours(at('2026-09-22T20:30:00Z'), W)).toBe(true); // 23:30
+    expect(isQuietHours(at('2026-09-22T18:59:00Z'), W)).toBe(false); // 21:59
+    expect(isQuietHours(at('2026-09-22T19:00:00Z'), W)).toBe(true); // 22:00
+    expect(isQuietHours(at('2026-09-22T04:59:00Z'), W)).toBe(true); // 07:59
+    expect(isQuietHours(at('2026-09-22T05:00:00Z'), W)).toBe(false); // 08:00
+    expect(isQuietHours(at('2026-09-22T12:00:00Z'), W)).toBe(false); // 15:00
   });
 
   it('follows the winter offset too', () => {
-    expect(isQuietHours(at('2026-01-15T21:00:00Z'))).toBe(true); // 23:00
-    expect(isQuietHours(at('2026-01-15T20:59:00Z'))).toBe(false); // 22:59
-    expect(isQuietHours(at('2026-01-16T06:00:00Z'))).toBe(false); // 08:00
+    expect(isQuietHours(at('2026-01-15T20:00:00Z'), W)).toBe(true); // 22:00
+    expect(isQuietHours(at('2026-01-15T19:59:00Z'), W)).toBe(false); // 21:59
+    expect(isQuietHours(at('2026-01-16T06:00:00Z'), W)).toBe(false); // 08:00
   });
 
   it('defers late-evening sends to 08:00 next day plus 0–20 min', () => {
-    expect(nextQuietEnd(at('2026-09-22T20:30:00Z'), 0).toISOString()).toBe('2026-09-23T05:00:00.000Z');
-    expect(nextQuietEnd(at('2026-09-22T20:30:00Z'), 1).toISOString()).toBe('2026-09-23T05:20:00.000Z');
+    expect(nextQuietEnd(at('2026-09-22T20:30:00Z'), 0, W).toISOString()).toBe('2026-09-23T05:00:00.000Z');
+    expect(nextQuietEnd(at('2026-09-22T20:30:00Z'), 1, W).toISOString()).toBe('2026-09-23T05:20:00.000Z');
   });
 
   it('defers early-morning sends to 08:00 the same day', () => {
-    expect(nextQuietEnd(at('2026-09-22T02:00:00Z'), 0.5).toISOString()).toBe('2026-09-22T05:10:00.000Z');
+    expect(nextQuietEnd(at('2026-09-22T02:00:00Z'), 0.5, W).toISOString()).toBe('2026-09-22T05:10:00.000Z');
   });
 
   it('handles month rollover and the winter offset', () => {
-    expect(nextQuietEnd(at('2026-01-31T21:30:00Z'), 0).toISOString()).toBe('2026-02-01T06:00:00.000Z');
+    expect(nextQuietEnd(at('2026-01-31T21:30:00Z'), 0, W).toISOString()).toBe('2026-02-01T06:00:00.000Z');
   });
 
   it('computes the start of the Cairo day', () => {
@@ -78,6 +81,19 @@ describe('retryBackoffMs', () => {
   });
 });
 
+describe('quiet window settings', () => {
+  it('honours a custom window (23 -> 8) and a disabled one', () => {
+    const late = { start: 23, end: 8 };
+    expect(isQuietHours(at('2026-09-22T19:30:00Z'), late)).toBe(false); // 22:30
+    expect(isQuietHours(at('2026-09-22T20:30:00Z'), late)).toBe(true); // 23:30
+    expect(isQuietHours(at('2026-09-22T20:30:00Z'), { start: 5, end: 5 })).toBe(false);
+  });
+
+  it('defers to the configured end hour', () => {
+    expect(nextQuietEnd(at('2026-09-22T20:30:00Z'), 0, { start: 22, end: 9 }).toISOString()).toBe('2026-09-23T06:00:00.000Z');
+  });
+});
+
 describe('decideSend', () => {
   const now = at('2026-09-22T12:00:00Z'); // 15:00 Cairo
   const ctx = (over: Partial<SendContext> = {}): SendContext => ({
@@ -89,6 +105,7 @@ describe('decideSend', () => {
     proactiveToday: 0,
     dailyProactiveCap: 150,
     notificationsEnabled: true,
+    quietWindow: W,
     rand: 0,
     ...over,
   });
