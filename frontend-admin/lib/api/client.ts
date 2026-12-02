@@ -418,7 +418,6 @@ class ApiClient {
     commissionRate?: number;
     commissionMaxCap?: number;
     minimumMarginRate?: number;
-    platformCommissionRate?: number;
     cabinCommissionRate?: number; // percent points 0..100
     creditLimitDefault?: number; // EGP, >= 0 (0 disables)
     cabinDepositPercent?: number; // fraction 0..1

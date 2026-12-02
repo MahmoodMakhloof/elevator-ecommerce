@@ -649,7 +649,6 @@ export class AdminService {
       "commission_rate",
       "commission_max_cap_egp",
       "minimum_margin_rate",
-      "platform_commission_rate",
       "cabin_commission_rate",
       "credit_limit_default_egp",
       "cabin_deposit_percent",
@@ -680,12 +679,10 @@ export class AdminService {
     const rateConfig = byKey.get("commission_rate");
     const capConfig = byKey.get("commission_max_cap_egp");
     const marginConfig = byKey.get("minimum_margin_rate");
-    const platformCommissionConfig = byKey.get("platform_commission_rate");
 
     const commissionRate = num("commission_rate", 0.03);
     const commissionMaxCap = num("commission_max_cap_egp", 1000);
     const minimumMarginRate = num("minimum_margin_rate", 0.01);
-    const platformCommissionRate = num("platform_commission_rate", 0.025);
     // Trust & economics policies
     const cabinCommissionRate = num("cabin_commission_rate", 4); // percent points
     const creditLimitDefault = num("credit_limit_default_egp", 30000);
@@ -748,8 +745,6 @@ export class AdminService {
       commissionMaxCap,
       minimumMarginRate,
       minimumMarginRatePercent: minimumMarginRate * 100,
-      platformCommissionRate,
-      platformCommissionRatePercent: platformCommissionRate * 100,
       // Tiered commission (cabins — uncapped percentage)
       cabinCommissionRatePercent: cabinCommissionRate,
       // Credit control + policies
@@ -809,14 +804,6 @@ export class AdminService {
       }
     }
 
-    if (dto.platformCommissionRate !== undefined) {
-      if (dto.platformCommissionRate < 0 || dto.platformCommissionRate > 1) {
-        throw new BadRequestException(
-          "Platform commission rate must be between 0 and 1 (0% to 100%)"
-        );
-      }
-    }
-
     const updates = [];
 
     if (dto.commissionRate !== undefined) {
@@ -851,19 +838,6 @@ export class AdminService {
           where: { key: "minimum_margin_rate" },
           data: {
             value: dto.minimumMarginRate.toString(),
-            updatedBy: adminUserId,
-            updatedAt: new Date(),
-          },
-        })
-      );
-    }
-
-    if (dto.platformCommissionRate !== undefined) {
-      updates.push(
-        this.prisma.systemSetting.update({
-          where: { key: "platform_commission_rate" },
-          data: {
-            value: dto.platformCommissionRate.toString(),
             updatedBy: adminUserId,
             updatedAt: new Date(),
           },

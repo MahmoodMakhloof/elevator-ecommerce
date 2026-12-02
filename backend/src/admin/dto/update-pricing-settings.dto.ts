@@ -42,12 +42,6 @@ export class UpdatePricingSettingsDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  @Max(1)
-  platformCommissionRate?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
   @Max(100)
   cabinCommissionRate?: number;
 
