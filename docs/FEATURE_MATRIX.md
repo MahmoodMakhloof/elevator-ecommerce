@@ -37,6 +37,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Feature | Roles | CA | BA | WS | TP | AD |
 |---|---|---|---|---|---|---|
 | Pro verification (technician / company documents) | C, A | ✓ `settings/verification` | — (provider mode needs it first; `unsupported` sends to the customer app) | ✓ `/profile/verification` | — | ✓ `/verifications` |
+| Trust profile (ratings per market, verifications, confirmed deals, upheld reports; `docs/TRUST_PROFILE.md`) | C, T, F, P, A | ⏳ endpoints ready (`/trust/provider/:id`, `/trust/:userId`); no screen yet | ⏳ own profile (`/trust/me`) and seller/provider cards not built | ✚ `TrustCard` on `/technicians/[id]`, `/used/seller/[id]` | ✚ `/dashboard/trust` (own), card on used seller page | ✚ section on `/users/[id]` |
 | Account deletion | C, T, F, P | ✓ | ✓ `account/delete` | ✓ `/account/delete` | ✓ settings card | — |
 | Partner applications / join | T, F, A | — | ✓ `(auth)/join` | ✓ `/join` | ✓ login link | ✓ `/partner-applications` |
 | Notifications inbox | all | ✓ | ✓ | ✚ `/notifications` (header menu + drawer; rows open the page via `lib/notification-links.ts`) | ✓ | ✓ |
