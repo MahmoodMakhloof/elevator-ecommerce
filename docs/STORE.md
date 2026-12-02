@@ -152,20 +152,20 @@ cancelled meanwhile — reject the payment so the trader is refunded/informed.
 Surfaces: trader portal balance → invoice (`PayDuesPanel`), business app
 account → invoice (`PayDuesCard`), admin `/dashboard/commissions/payments`.
 
-## One supplier choice (`orders/priced-supplier.ts`)
+## One supplier choice (`supplier-selection/`, `orders/priced-supplier.ts`)
 
-Setting `assignment_prefer_priced_supplier` (default true). Checkout planning
-and sub-order creation try, per line, the supplier the price was computed on;
-if it cannot take the line (stock, gates, ceiling) the older strategies decide.
-Rejections and timeouts keep the existing reassignment flows.
+One algorithm for every path — see **docs/SUPPLIER_SELECTION.md**: the priced
+supplier (the one the price was computed on) first, then the next cheapest
+eligible supplier, else the line needs sourcing (admin). No setting turns it
+off (`assignment_prefer_priced_supplier` was retired in phase 2B).
 `OrderItem.pricedSupplierId/pricedSupplierPrice` and `Order.displayedMargin`
 record what the price implied; admin `/dashboard/financial/margins`
 (`GET /orders/admin/margin-report`) compares it with the actual margin.
 
 **Price lock** (`lockedUnitCost`): when the sub-order reaches the priced
-supplier, it is paid the price recorded at checkout (`pricedSupplierPrice`),
-not its current listing — higher or lower. Any other supplier is paid its
-current listing. `assignSubOrderToTrader` (and the admin eligible-traders
+supplier, it is paid min(price recorded at checkout `pricedSupplierPrice`,
+its current listing) — owner decision 2026-12-01. Any other supplier is paid
+its current listing. `assignSubOrderToTrader` (and the admin eligible-traders
 preview) price lines this way and still refuse a negative margin (400, never
 silent); a relock is logged. The supplier's order view shows the locked unit
 price with `priceLocked: true` and `agreedPriceLabel` «السعر المتفق عليه وقت الطلب».

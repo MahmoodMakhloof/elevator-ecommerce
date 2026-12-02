@@ -55,13 +55,8 @@ import { stripSupplierIdentity, stripInternalCostFields } from "../common/suppli
 import { UploadedAssetService } from "../upload/uploaded-asset.service";
 import { ShippingEstimateService } from "../shipping/shipping-estimate.service";
 import { resolvePaymentProvider } from "../payments/payment-provider";
-import {
-  PREFER_PRICED_SUPPLIER_KEY,
-  displayedMarginOf,
-  marginRow,
-  pickPricedSuppliers,
-  readFlag,
-} from "./priced-supplier";
+import { displayedMarginOf, marginRow, readFlag } from "./priced-supplier";
+import { SupplierSelector } from "../supplier-selection/supplier-selector";
 import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
 import { auditRefund, refundOrderHeldMoneyTx } from "./wallet-refund";
 import { track } from "../analytics/track";
@@ -267,17 +262,38 @@ export class OrdersService {
         toDecimal(p.proSupplierCeiling ?? p.finalPrice),
       ])
     );
-    // One supplier choice (priced-supplier.ts): the supplier each price was
-    // computed on is planned first; the regular planner covers the rest.
+    // Destination zone from the dto or the shipping address. Resolved before
+    // supplier planning: the supplier selection checks coverage against it.
+    let destinationSectionId = dto.destinationSectionId;
+    if (!destinationSectionId && dto.shippingAddress?.governorate) {
+      // Try to find section by governorate name
+      try {
+        const sections = await this.sectionsService.findAll(undefined, true);
+        const matchingSection = sections.find(
+          (s) => s.name.toLowerCase() === dto.shippingAddress.governorate.toLowerCase() ||
+                 s.nameAr?.toLowerCase() === dto.shippingAddress.governorate.toLowerCase()
+        );
+        if (matchingSection) {
+          destinationSectionId = matchingSection.id;
+        }
+      } catch (error) {
+        this.logger.warn(`Could not find section for governorate: ${dto.shippingAddress.governorate}`);
+      }
+    }
+
+    // ONE supplier selection (supplier-selection/): the supplier each price
+    // was computed on first, then the next cheapest eligible supplier.
     const pricedSupplierByItem = new Map<string, string | undefined>(
       [...pricingByItem.entries()].map(([itemId, p]) => [itemId, p.selectedSupplierId])
     );
-    const preferPriced = await readFlag(this.prisma as any, PREFER_PRICED_SUPPLIER_KEY, true);
-    const groupedPlan = await this.planSuppliersForOrder(
-      itemsForPlan,
-      priceCeilings,
-      preferPriced ? pricedSupplierByItem : undefined
+    const pricedSupplierPriceByItem = new Map<string, unknown>(
+      [...pricingByItem.entries()].map(([itemId, p]) => [itemId, p.internalSupplierPrice ?? null])
     );
+    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings, {
+      pricedSupplierByItem,
+      pricedSupplierPriceByItem,
+      destinationSectionId: destinationSectionId ?? null,
+    });
 
     // Process new item-based orders
     for (const item of itemBasedOrders) {
@@ -289,7 +305,7 @@ export class OrdersService {
       const chosen = groupedPlan.get(item.itemId!);
       if (!chosen) {
         throw new BadRequestException(
-          `No available supplier for item ${item.itemId}`
+          `لا يوجد مورّد يستطيع توفير «${itemNames.get(item.itemId) ?? item.itemId}» بالكمية المطلوبة حاليًا.`
         );
       }
 
@@ -439,23 +455,7 @@ export class OrdersService {
       }))
     );
 
-    // Extract destination section from dto or shipping address
-    let destinationSectionId = dto.destinationSectionId;
-    if (!destinationSectionId && dto.shippingAddress?.governorate) {
-      // Try to find section by governorate name
-      try {
-        const sections = await this.sectionsService.findAll(undefined, true);
-        const matchingSection = sections.find(
-          (s) => s.name.toLowerCase() === dto.shippingAddress.governorate.toLowerCase() ||
-                 s.nameAr?.toLowerCase() === dto.shippingAddress.governorate.toLowerCase()
-        );
-        if (matchingSection) {
-          destinationSectionId = matchingSection.id;
-        }
-      } catch (error) {
-        this.logger.warn(`Could not find section for governorate: ${dto.shippingAddress.governorate}`);
-      }
-    }
+    // destinationSectionId was resolved before supplier planning (coverage).
 
     // This method only ever handles item-based (parts) orders — see the
     // itemBasedOrders guard above — and every one of them ships somewhere.
@@ -1232,7 +1232,9 @@ export class OrdersService {
         displayedMargin: sumOf("displayedMargin"),
         actualMargin: sumOf("actualMargin"),
       },
-      preferPricedSupplier: await readFlag(this.prisma as any, PREFER_PRICED_SUPPLIER_KEY, true),
+      // Always true since phase 2B: priced supplier first is the one
+      // algorithm (docs/SUPPLIER_SELECTION.md); kept for API compatibility.
+      preferPricedSupplier: true,
     };
   }
 
@@ -1898,12 +1900,29 @@ export class OrdersService {
     );
   }
 
-  // Heuristic planner: prefer single supplier who can fulfill all items.
-  // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
+  /**
+   * Checkout supplier plan — the ONE supplier selection
+   * (supplier-selection/, docs/SUPPLIER_SELECTION.md): each line goes to the
+   * supplier its price was computed on (priced supplier) while it is
+   * eligible, otherwise to the next cheapest eligible supplier. Eligible =
+   * active + verified, enough stock not reserved by other orders, cost ≤ the
+   * line's ceiling (customer price, or the pro ceiling), destination in
+   * coverage, reliability ≥ minimum, under the credit limit.
+   *
+   * A line nobody eligible can take but some supplier can physically supply
+   * (only coverage / reliability / credit gates fail) is planned on that
+   * supplier as a stock HOLD with `needsSourcing: true`: checkout reserves
+   * the stock there, and sub-order creation parks the line for an admin
+   * instead of auto-assigning it. A line nobody can supply has no entry.
+   */
   private async planSuppliersForOrder(
     items: { itemId: string; quantity: number }[],
     priceCeilings?: Map<string, Decimal>,
-    pricedSupplierByItem?: Map<string, string | undefined>
+    opts: {
+      pricedSupplierByItem?: Map<string, string | undefined>;
+      pricedSupplierPriceByItem?: Map<string, unknown>;
+      destinationSectionId?: string | null;
+    } = {}
   ): Promise<
     Map<
       string,
@@ -1912,161 +1931,25 @@ export class OrdersService {
         listingId: string;
         internalSupplierPrice: number;
         supplierScore?: number;
+        selectionReason?: "PRICED" | "FALLBACK" | null;
+        needsSourcing?: boolean;
       }
     >
   > {
-    const itemIds = items.map((i) => i.itemId);
-    const listings = await this.prisma.supplierListing.findMany({
-      where: { itemId: { in: itemIds }, status: "ACTIVE" },
-      include: { supplier: true },
-    });
+    const selector = new SupplierSelector(this.prisma as any);
+    const result = await selector.select(
+      items.map((i) => ({
+        lineId: i.itemId,
+        itemId: i.itemId,
+        quantity: i.quantity,
+        pricedSupplierId: opts.pricedSupplierByItem?.get(i.itemId) ?? null,
+        pricedSupplierPrice: opts.pricedSupplierPriceByItem?.get(i.itemId) ?? null,
+        ceiling: priceCeilings?.get(i.itemId) ? toDecimal(priceCeilings.get(i.itemId)!).toNumber() : null,
+        reservedSupplierId: null,
+      })),
+      { destinationSectionId: opts.destinationSectionId ?? null }
+    );
 
-    const qtyMap = new Map(items.map((i) => [i.itemId, i.quantity]));
-
-    // Filter listings that have enough stock. Listings owned by deactivated
-    // or unverified traders must never be selected for assignment — this
-    // mirrors PricingEngineService.getItemPrice, which excludes them from the
-    // public price/stock; otherwise an order could be committed to a trader
-    // the platform has disabled.
-    const viable = listings.filter((l) => {
-      if (!l.supplier?.isActive || !l.supplier?.isVerified) return false;
-      // Never plan a supplier who costs more than the customer pays.
-      const ceiling = priceCeilings?.get(l.itemId);
-      if (ceiling && toDecimal(l.supplierPrice).gt(ceiling)) return false;
-      const available = (l.stock || 0) - (l.reservedStock || 0);
-      return available >= (qtyMap.get(l.itemId) || 1);
-    });
-
-    // One supplier choice: lines whose priced supplier has a viable listing
-    // stay on it; only the rest go through the heuristic below.
-    if (pricedSupplierByItem) {
-      const { picked, rest } = pickPricedSuppliers(items, pricedSupplierByItem, viable);
-      if (picked.size > 0) {
-        const plan = new Map<
-          string,
-          { supplierId: string; listingId: string; internalSupplierPrice: number; supplierScore?: number }
-        >();
-        for (const [itemId, l] of picked) {
-          plan.set(itemId, {
-            supplierId: l.supplierId,
-            listingId: l.id,
-            internalSupplierPrice: toDecimal(l.supplierPrice).toNumber(),
-            supplierScore: l.supplierScore || 0,
-          });
-        }
-        if (rest.length) {
-          const restPlan = await this.planSuppliersForOrder(rest, priceCeilings);
-          for (const [itemId, c] of restPlan) plan.set(itemId, c);
-        }
-        return plan;
-      }
-    }
-
-    // Build supplier -> items mapping and item -> supplier candidates
-    const supplierToItems = new Map<string, Set<string>>();
-    const itemToBestBySupplier = new Map<
-      string,
-      Map<
-        string,
-        {
-          listingId: string;
-          price: Decimal;
-          shippingCost: Decimal;
-          score: number;
-        }
-      >
-    >();
-
-    for (const l of viable) {
-      if (!supplierToItems.has(l.supplierId))
-        supplierToItems.set(l.supplierId, new Set());
-      supplierToItems.get(l.supplierId)!.add(l.itemId);
-
-      if (!itemToBestBySupplier.has(l.itemId))
-        itemToBestBySupplier.set(l.itemId, new Map());
-      const m = itemToBestBySupplier.get(l.itemId)!;
-      const existing = m.get(l.supplierId);
-      const candidate = {
-        listingId: l.id,
-        price: toDecimal(l.supplierPrice),
-        shippingCost: toDecimal(l.shippingCost ?? 0),
-        score: l.supplierScore || 0,
-      };
-      // Prefer lower total cost (price + shipping)
-      const candidateTotalCost = candidate.price.plus(candidate.shippingCost);
-      const existingTotalCost = existing
-        ? existing.price.plus(existing.shippingCost)
-        : null;
-      if (!existingTotalCost || candidateTotalCost.lt(existingTotalCost)) {
-        m.set(l.supplierId, candidate);
-      }
-    }
-
-    const allItems = new Set(itemIds);
-
-    // If a single supplier can cover all items, choose one with minimal total cost
-    const singleSupplierOptions: {
-      supplierId: string;
-      items: Set<string>;
-      totalCost: Decimal;
-      avgScore: number;
-    }[] = [];
-    for (const [supplierId, set] of supplierToItems.entries()) {
-      if (set.size === allItems.size) {
-        let totalCost = toDecimal(0);
-        let scoreSum = 0;
-        let feasible = true;
-        for (const itemId of allItems) {
-          const best = itemToBestBySupplier.get(itemId)?.get(supplierId);
-          if (!best) {
-            feasible = false;
-            break;
-          }
-          totalCost = totalCost.plus(
-            best.price.plus(best.shippingCost).times(qtyMap.get(itemId) || 1)
-          );
-          scoreSum += best.score || 0;
-        }
-        if (feasible) {
-          singleSupplierOptions.push({
-            supplierId,
-            items: set,
-            totalCost,
-            avgScore: scoreSum / (allItems.size || 1),
-          });
-        }
-      }
-    }
-    if (singleSupplierOptions.length) {
-      singleSupplierOptions.sort(
-        (a, b) =>
-          a.totalCost.minus(b.totalCost).toNumber() ||
-          b.avgScore - a.avgScore
-      );
-      const chosen = singleSupplierOptions[0];
-      const plan = new Map<
-        string,
-        {
-          supplierId: string;
-          listingId: string;
-          internalSupplierPrice: number;
-          supplierScore?: number;
-        }
-      >();
-      for (const itemId of allItems) {
-        const best = itemToBestBySupplier.get(itemId)!.get(chosen.supplierId)!;
-        plan.set(itemId, {
-          supplierId: chosen.supplierId,
-          listingId: best.listingId,
-          internalSupplierPrice: best.price.toNumber(),
-          supplierScore: best.score,
-        });
-      }
-      return plan;
-    }
-
-    // Greedy cover: choose supplier covering most remaining items, tie-break by lower total cost
-    const remaining = new Set(allItems);
     const plan = new Map<
       string,
       {
@@ -2074,81 +1957,32 @@ export class OrdersService {
         listingId: string;
         internalSupplierPrice: number;
         supplierScore?: number;
+        selectionReason?: "PRICED" | "FALLBACK" | null;
+        needsSourcing?: boolean;
       }
     >();
-
-    while (remaining.size) {
-      let bestSupplier: string | null = null;
-      let bestCover = 0;
-      let bestCost: Decimal | null = null;
-
-      for (const [supplierId, itemsSet] of supplierToItems.entries()) {
-        const coverItems = Array.from(itemsSet).filter((i) => remaining.has(i));
-        const coverCount = coverItems.length;
-        if (coverCount === 0) continue;
-        let cost = toDecimal(0);
-        let feasible = true;
-        for (const itemId of coverItems) {
-          const best = itemToBestBySupplier.get(itemId)?.get(supplierId);
-          if (!best) {
-            feasible = false;
-            break;
-          }
-          cost = cost.plus(
-            best.price.plus(best.shippingCost).times(qtyMap.get(itemId) || 1)
-          );
-        }
-        if (!feasible) continue;
-        if (
-          coverCount > bestCover ||
-          (coverCount === bestCover && (!bestCost || cost.lt(bestCost)))
-        ) {
-          bestSupplier = supplierId;
-          bestCover = coverCount;
-          bestCost = cost;
-        }
-      }
-
-      if (!bestSupplier) {
-        // Fallback: for each remaining item, pick cheapest supplier
-        for (const itemId of Array.from(remaining)) {
-          const candidates = itemToBestBySupplier.get(itemId);
-          if (candidates && candidates.size) {
-            const entries = Array.from(candidates.entries()).sort((a, b) =>
-              a[1].price
-                .plus(a[1].shippingCost)
-                .minus(b[1].price.plus(b[1].shippingCost))
-                .toNumber()
-            );
-            const [supplierId, cand] = entries[0];
-            plan.set(itemId, {
-              supplierId,
-              listingId: cand.listingId,
-              internalSupplierPrice: cand.price.toNumber(),
-              supplierScore: cand.score,
-            });
-          }
-          remaining.delete(itemId);
-        }
-        break;
-      }
-
-      // Assign covered items to bestSupplier
-      const coverItems = Array.from(supplierToItems.get(bestSupplier)!).filter(
-        (i) => remaining.has(i)
-      );
-      for (const itemId of coverItems) {
-        const best = itemToBestBySupplier.get(itemId)!.get(bestSupplier)!;
-        plan.set(itemId, {
-          supplierId: bestSupplier,
-          listingId: best.listingId,
-          internalSupplierPrice: best.price.toNumber(),
-          supplierScore: best.score,
+    for (const d of result.decisions) {
+      if (d.supplierId) {
+        plan.set(d.itemId, {
+          supplierId: d.supplierId,
+          listingId: d.listingId ?? "",
+          internalSupplierPrice: d.unitCost ?? 0,
+          selectionReason: d.reason,
+          needsSourcing: false,
         });
-        remaining.delete(itemId);
+      } else if (d.holdSupplierId) {
+        this.logger.warn(
+          `Checkout: item ${d.itemId} needs sourcing (${d.skipped.map((s) => `${s.supplierId}:${s.skip}`).join(", ")}); stock held on ${d.holdSupplierId}`
+        );
+        plan.set(d.itemId, {
+          supplierId: d.holdSupplierId,
+          listingId: d.holdListingId ?? "",
+          internalSupplierPrice: d.holdUnitCost ?? 0,
+          selectionReason: null,
+          needsSourcing: true,
+        });
       }
     }
-
     return plan;
   }
 

@@ -1,9 +1,7 @@
 import {
   displayedMarginOf,
-  groupByPreferredSupplier,
   marginRow,
   parseFlag,
-  pickPricedSuppliers,
   readFlag,
 } from './priced-supplier';
 
@@ -20,60 +18,6 @@ describe('parseFlag / readFlag', () => {
     expect(await readFlag({ systemSetting: { findUnique: async () => null } }, 'k', true)).toBe(true);
     expect(await readFlag({ systemSetting: { findUnique: async () => { throw new Error('db'); } } }, 'k', false)).toBe(false);
     expect(await readFlag({ systemSetting: { findUnique: async () => ({ value: 'false' }) } }, 'k', true)).toBe(false);
-  });
-});
-
-describe('pickPricedSuppliers (checkout)', () => {
-  const viable = [
-    { id: 'l1', itemId: 'a', supplierId: 'S1' },
-    { id: 'l2', itemId: 'a', supplierId: 'S2' },
-    { id: 'l3', itemId: 'b', supplierId: 'S2' },
-  ];
-
-  it('keeps each line on its priced supplier when it is viable', () => {
-    const { picked, rest } = pickPricedSuppliers(
-      [{ itemId: 'a', quantity: 1 }, { itemId: 'b', quantity: 2 }],
-      new Map([['a', 'S1'], ['b', 'S2']]),
-      viable,
-    );
-    expect(picked.get('a')!.id).toBe('l1');
-    expect(picked.get('b')!.id).toBe('l3');
-    expect(rest).toEqual([]);
-  });
-
-  it('falls back for lines whose priced supplier is not viable (out of stock, gated, over ceiling)', () => {
-    const { picked, rest } = pickPricedSuppliers(
-      [{ itemId: 'a', quantity: 1 }, { itemId: 'b', quantity: 2 }, { itemId: 'c', quantity: 1 }],
-      new Map([['a', 'S1'], ['b', 'S9'], ['c', undefined]]),
-      viable,
-    );
-    expect([...picked.keys()]).toEqual(['a']);
-    expect(rest.map((r) => r.itemId)).toEqual(['b', 'c']);
-  });
-});
-
-describe('groupByPreferredSupplier (sub-orders)', () => {
-  const items = [
-    { id: 'oi1', itemId: 'a', quantity: 2, preferredSupplierId: 'S1' },
-    { id: 'oi2', itemId: 'b', quantity: 1, preferredSupplierId: 'S1' },
-    { id: 'oi3', itemId: 'c', quantity: 5, preferredSupplierId: 'S2' },
-    { id: 'oi4', itemId: 'd', quantity: 1, preferredSupplierId: null },
-  ];
-
-  it('groups items by their preferred supplier while it is eligible with stock', () => {
-    const { groups, rest } = groupByPreferredSupplier(items, [
-      { itemId: 'a', supplierId: 'S1', stock: 2 },
-      { itemId: 'b', supplierId: 'S1', stock: 9 },
-      { itemId: 'c', supplierId: 'S2', stock: 4 }, // not enough
-    ]);
-    expect(groups).toEqual([{ traderId: 'S1', orderItemIds: ['oi1', 'oi2'], itemIds: ['a', 'b'] }]);
-    expect(rest.map((r) => r.id)).toEqual(['oi3', 'oi4']);
-  });
-
-  it('a supplier filtered out by the gates (absent from eligible) falls back', () => {
-    const { groups, rest } = groupByPreferredSupplier(items.slice(0, 1), []);
-    expect(groups).toEqual([]);
-    expect(rest.map((r) => r.id)).toEqual(['oi1']);
   });
 });
 

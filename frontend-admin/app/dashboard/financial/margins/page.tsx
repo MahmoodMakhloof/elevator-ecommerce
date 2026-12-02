@@ -10,10 +10,10 @@ import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, Money, Page
 import { commerceAdminApi } from "@/lib/commerce";
 
 /**
- * One supplier choice (docs/STORE.md): the customer price is computed on the
- * pricing engine's supplier; assignment now prefers that supplier
- * (setting assignment_prefer_priced_supplier). Displayed margin = what the price
- * implied; actual = what the assigned sub-orders earn.
+ * One supplier selection (docs/SUPPLIER_SELECTION.md): the customer price is
+ * computed on the pricing engine's supplier, and assignment always tries that
+ * supplier first. Displayed margin = what the price implied; actual = what the
+ * assigned sub-orders earn.
  */
 export default function MarginReportPage() {
   const [filter, setFilter] = useState("all");
@@ -36,7 +36,7 @@ export default function MarginReportPage() {
             <StatCard label="الهامش الفعلي" value={<Money amount={data.totals.actualMargin} />} />
           </div>
           <p className="text-sm text-muted-foreground">
-            {data.preferPricedSupplier ? "تفضيل المورد المسعَّر مفعّل." : "تفضيل المورد المسعَّر متوقف (إعداد assignment_prefer_priced_supplier)."}
+            يُسنَد كل صنف أولًا إلى المورّد الذي بُني عليه سعره، ثم إلى أرخص مورّد مؤهَّل متاح. يتغيّر المورّد عندما لا يكون صاحب السعر متاحًا أو مؤهَّلًا، أو عند إسناد يدوي.
           </p>
           <FilterTabs value={filter} onChange={setFilter} ariaLabel="تصفية" options={[{ value: "all", label: "كل الطلبات" }, { value: "changed", label: "تغيّر فيها المورد" }, { value: "negative", label: "هامش سالب" }]} />
           <ResponsiveTable

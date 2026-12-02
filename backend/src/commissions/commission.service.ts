@@ -2,12 +2,14 @@ import { Injectable, Logger, NotFoundException, BadRequestException } from '@nes
 import { PrismaService } from '../prisma/prisma.service';
 import { emitNotificationCreated } from '../notifications/notification-events';
 import { Prisma, CommissionStatus, CommissionInvoiceStatus, SubOrderStatus } from '@prisma/client';
+import { getNumericSetting } from '../common/platform-settings.util';
 import {
-  POLICY_KEYS,
-  getNumericSetting,
-} from '../common/platform-settings.util';
+  CABIN_COMMISSION_RATE_KEY,
+  cabinManufacturerQuoteRatePercent,
+} from '../pricing-engine/commission-policy';
 import { computePlatformDues } from './platform-dues';
-import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from './ledger-lock.util';
+import { lockTraderLedger } from './ledger-lock.util';
+import { appendTraderLedgerEntries, ledgerKeys, LedgerEntryInput } from './trader-dues-ledger';
 import { recheckCreditLimit } from './credit-limit.util';
 import { computeSupplierView } from '../sub-orders/supplier-view.util';
 import {
@@ -156,7 +158,6 @@ export class CommissionService {
     const now = new Date();
 
     await lockTraderLedger(tx, traderId);
-    const balanceBefore = await latestLedgerBalance(tx, traderId);
 
     const commissionRecord = await tx.commissionRecord.create({
       data: {
@@ -186,47 +187,28 @@ export class CommissionService {
     // Held money is booked BEFORE the dues. The platform collected the order,
     // so the supplier's running balance must go «owed held» → «owed held − dues»;
     // the other order showed a «you owe the platform» step that never existed.
-    let entryAt = await nextLedgerTimestamp(tx, traderId);
-    let running = balanceBefore;
+    const entries: LedgerEntryInput[] = [];
     if (gt(held, 0)) {
-      const afterHeld = round2(running.minus(held));
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId,
-          entryType: 'DEPOSIT_PAYABLE',
-          amount: toNumber(held.neg()),
-          balanceBefore: toNumber(running),
-          balanceAfter: toNumber(afterHeld),
-          commissionRecordId: commissionRecord.id,
-          description: `Money held by the platform for order ${orderRef} — owed to the supplier`,
-          metadata: { source: 'SUB_ORDER', subOrderId, orderNumber: subOrder.order?.orderNumber ?? null },
-          createdAt: entryAt,
-        },
-      });
-      running = afterHeld;
-      entryAt = new Date(entryAt.getTime() + 1);
-    }
-
-    await tx.commissionLedgerEntry.create({
-      data: {
-        traderId,
-        entryType: 'ACCRUED',
-        amount: toNumber(commissionMargin),
-        balanceBefore: toNumber(running),
-        balanceAfter: toNumber(round2(running.plus(commissionMargin))),
+      entries.push({
+        entryType: 'DEPOSIT_PAYABLE',
+        amount: held.neg(),
+        idempotencyKey: ledgerKeys.heldPayable(commissionRecord.id),
         commissionRecordId: commissionRecord.id,
-        description: heldCoversDues
-          ? `Commission for order ${orderRef} — taken from money held by the platform`
-          : `Commission accrued for order ${orderRef}`,
-        metadata: heldCoversDues ? { takenFromHeld: true } : undefined,
-        createdAt: entryAt,
-      },
+        description: `Money held by the platform for order ${orderRef} — owed to the supplier`,
+        metadata: { source: 'SUB_ORDER', subOrderId, orderNumber: subOrder.order?.orderNumber ?? null },
+      });
+    }
+    entries.push({
+      entryType: 'ACCRUED',
+      amount: commissionMargin,
+      idempotencyKey: ledgerKeys.accrued(commissionRecord.id),
+      commissionRecordId: commissionRecord.id,
+      description: heldCoversDues
+        ? `Commission for order ${orderRef} — taken from money held by the platform`
+        : `Commission accrued for order ${orderRef}`,
+      metadata: heldCoversDues ? { takenFromHeld: true } : undefined,
     });
-
-    await tx.traderProfile.update({
-      where: { id: traderId },
-      data: { commissionBalance: { increment: toNumber(round2(commissionMargin.minus(held))) } },
-    });
+    await appendTraderLedgerEntries(tx, traderId, entries);
 
     return { record: commissionRecord, created: true, heldCredited: toNumber(held) };
   }
@@ -289,7 +271,6 @@ export class CommissionService {
       }
 
       await lockTraderLedger(tx, traderId);
-      const balanceBefore = await latestLedgerBalance(tx, traderId);
 
       const commissionRecord = await tx.commissionRecord.create({
         data: {
@@ -323,54 +304,29 @@ export class CommissionService {
           : toDecimal(0);
       const depositCoversDues = gt(heldDeposit, 0) && gte(heldDeposit, commissionMargin);
 
-      // Explicit timestamps: the ledger chains entries by createdAt, and two
-      // rows written in the same millisecond would have no defined order.
       // The deposit goes first so the running balance never shows the factory
       // owing dues on an order whose money the platform is holding.
-      let entryAt = await nextLedgerTimestamp(tx, traderId);
-      let running = balanceBefore;
+      const entries: LedgerEntryInput[] = [];
       if (gt(heldDeposit, 0)) {
-        const afterHeld = round2(running.minus(heldDeposit));
-        await tx.commissionLedgerEntry.create({
-          data: {
-            traderId,
-            entryType: 'DEPOSIT_PAYABLE',
-            amount: toNumber(heldDeposit.neg()),
-            balanceBefore: toNumber(running),
-            balanceAfter: toNumber(afterHeld),
-            commissionRecordId: commissionRecord.id,
-            description: `Deposit held for CabinOrder ${cabinOrder.orderNumber} — owed to the factory`,
-            createdAt: entryAt,
-          },
-        });
-        running = afterHeld;
-        entryAt = new Date(entryAt.getTime() + 1);
-      }
-
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId,
-          entryType: 'ACCRUED',
-          amount: toNumber(commissionMargin),
-          balanceBefore: toNumber(running),
-          balanceAfter: toNumber(round2(running.plus(commissionMargin))),
+        entries.push({
+          entryType: 'DEPOSIT_PAYABLE',
+          amount: heldDeposit.neg(),
+          idempotencyKey: ledgerKeys.heldPayable(commissionRecord.id),
           commissionRecordId: commissionRecord.id,
-          description: depositCoversDues
-            ? `Commission for CabinOrder ${cabinOrder.orderNumber} — taken from the held deposit`
-            : `Commission accrued for CabinOrder ${cabinOrder.orderNumber}`,
-          metadata: depositCoversDues ? { takenFromHeld: true } : undefined,
-          createdAt: entryAt,
-        },
+          description: `Deposit held for CabinOrder ${cabinOrder.orderNumber} — owed to the factory`,
+        });
+      }
+      entries.push({
+        entryType: 'ACCRUED',
+        amount: commissionMargin,
+        idempotencyKey: ledgerKeys.accrued(commissionRecord.id),
+        commissionRecordId: commissionRecord.id,
+        description: depositCoversDues
+          ? `Commission for CabinOrder ${cabinOrder.orderNumber} — taken from the held deposit`
+          : `Commission accrued for CabinOrder ${cabinOrder.orderNumber}`,
+        metadata: depositCoversDues ? { takenFromHeld: true } : undefined,
       });
-
-      await tx.traderProfile.update({
-        where: { id: traderId },
-        data: {
-          commissionBalance: {
-            increment: toNumber(round2(commissionMargin.minus(heldDeposit))),
-          },
-        },
-      });
+      await appendTraderLedgerEntries(tx, traderId, entries);
 
       return commissionRecord;
     });
@@ -385,40 +341,11 @@ export class CommissionService {
   }
 
   /**
-   * Calculate commission rate for a trader and suborder
-   * Priority: customCommissionRate > defaultCommissionRate > 2.5%
-   */
-  async calculateCommissionRate(traderId: string, subOrder?: any): Promise<number> {
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { id: traderId },
-      select: {
-        customCommissionRate: true,
-        defaultCommissionRate: true,
-      },
-    });
-
-    if (!trader) {
-      throw new NotFoundException(`Trader ${traderId} not found`);
-    }
-
-    // Priority order
-    if (trader.customCommissionRate !== null) {
-      return trader.customCommissionRate;
-    }
-
-    if (trader.defaultCommissionRate !== null) {
-      return trader.defaultCommissionRate;
-    }
-
-    // Fallback to 2.5%
-    return 2.5;
-  }
-
-  /**
-   * Commission rate (percent points) by order type.
-   * Tiered structure: big-ticket flows (cabins) get their own configurable rate
-   * instead of inheriting the spare-parts default.
-   * Priority: trader customCommissionRate > type-specific SystemSetting > trader default.
+   * Cabin commission (percent points) for the legacy single-manufacturer
+   * cabin quote (CabinPricingService). Store items never use a per-trader
+   * rate: their commission is the banded scheme in
+   * pricing-engine/commission-policy.ts. The rule itself lives there too
+   * (cabinManufacturerQuoteRatePercent); this only loads its inputs.
    */
   async calculateCommissionRateForType(
     traderId: string,
@@ -431,17 +358,11 @@ export class CommissionService {
     if (!trader) {
       throw new NotFoundException(`Trader ${traderId} not found`);
     }
-
-    if (trader.customCommissionRate !== null) {
-      return trader.customCommissionRate;
-    }
-
-    if (orderType === 'CABIN') {
-      const cabinRate = await getNumericSetting(this.prisma, POLICY_KEYS.CABIN_COMMISSION_RATE);
-      if (cabinRate > 0) return cabinRate;
-    }
-
-    return trader.defaultCommissionRate ?? 2.5;
+    const settingPercent =
+      orderType === 'CABIN'
+        ? await getNumericSetting(this.prisma, CABIN_COMMISSION_RATE_KEY)
+        : 0;
+    return cabinManufacturerQuoteRatePercent(trader, settingPercent);
   }
 
   /**
@@ -594,8 +515,10 @@ export class CommissionService {
       );
       if (lte(reversal, 0)) continue;
 
-      const balanceBefore = await latestLedgerBalance(tx, traderId);
-      const balanceAfter = round2(balanceBefore.minus(reversal));
+      // Exactly once per (record, return): a replay books nothing and changes nothing.
+      const reversalKey = ledgerKeys.reversed(record.id, returnRequestId);
+      const alreadyReversed = await tx.commissionLedgerEntry.findFirst({ where: { idempotencyKey: reversalKey } });
+      if ((alreadyReversed as any)?.idempotencyKey === reversalKey) continue;
 
       const fullyReversed = gte(
         toDecimal(record.reversedAmount).plus(reversal),
@@ -613,11 +536,6 @@ export class CommissionService {
             ? { status: CommissionStatus.REVERSED }
             : {}),
         },
-      });
-
-      await tx.traderProfile.update({
-        where: { id: traderId },
-        data: { commissionBalance: { decrement: reversal } },
       });
 
       // If the record is linked to an invoice that has not been paid yet, reduce
@@ -640,19 +558,16 @@ export class CommissionService {
         }
       }
 
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId,
+      await appendTraderLedgerEntries(tx, traderId, [
+        {
           entryType: 'REVERSED',
           amount: toDecimal(reversal).negated(),
-          balanceBefore: balanceBefore,
-          balanceAfter: balanceAfter,
+          idempotencyKey: reversalKey,
           commissionRecordId: record.id,
           description: `Commission reversed for return ${returnNumber} (refund)`,
           metadata: { returnRequestId, returnNumber },
-          createdAt: await nextLedgerTimestamp(tx, traderId),
         },
-      });
+      ]);
 
       totalReversed = totalReversed.plus(reversal);
     }
@@ -807,19 +722,11 @@ export class CommissionService {
       const reversal = round2(min(remaining, held.mul(linesValue).div(customerTotal)));
       if (lte(reversal, 0)) continue;
 
-      const balanceBefore = await latestLedgerBalance(tx, traderId);
-      const balanceAfter = round2(balanceBefore.plus(reversal));
-      await tx.traderProfile.update({
-        where: { id: traderId },
-        data: { commissionBalance: { increment: toNumber(reversal) } },
-      });
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId,
+      const appended = await appendTraderLedgerEntries(tx, traderId, [
+        {
           entryType: 'DEPOSIT_PAYABLE_REVERSED',
-          amount: toNumber(reversal),
-          balanceBefore,
-          balanceAfter,
+          amount: reversal,
+          idempotencyKey: ledgerKeys.heldPayableReversed(record.id, returnRequestId),
           commissionRecordId: record.id,
           description: `Held money refunded to the customer for return ${returnNumber}`,
           metadata: {
@@ -828,10 +735,9 @@ export class CommissionService {
             subOrderId: record.subOrderId,
             orderNumber: record.subOrder?.order?.orderNumber ?? null,
           },
-          createdAt: await nextLedgerTimestamp(tx, traderId),
         },
-      });
-      total = total.plus(reversal);
+      ]);
+      total = total.plus(appended.delta);
     }
 
     return { reversed: toNumber(round2(total)) };
@@ -1043,26 +949,15 @@ export class CommissionService {
       });
 
       if (gt(amount, 0)) {
-        const balanceBefore = await latestLedgerBalance(tx, record.traderId);
-        const balanceAfter = round2(balanceBefore.minus(amount));
-
-        await tx.traderProfile.update({
-          where: { id: record.traderId },
-          data: { commissionBalance: { decrement: toNumber(amount) } },
-        });
-
-        await tx.commissionLedgerEntry.create({
-          data: {
-            traderId: record.traderId,
+        await appendTraderLedgerEntries(tx, record.traderId, [
+          {
             entryType: 'WAIVED',
             amount: amount.negated(),
-            balanceBefore: balanceBefore,
-            balanceAfter: balanceAfter,
+            idempotencyKey: ledgerKeys.waived(record.id),
             commissionRecordId: record.id,
             description: `Commission waived by admin ${adminUserId}. Reason: ${reason}`,
-            createdAt: await nextLedgerTimestamp(tx, record.traderId),
           },
-        });
+        ]);
       }
 
       return updated;
@@ -1563,19 +1458,13 @@ export class CommissionService {
         });
       }
 
-      const balanceBefore = await latestLedgerBalance(tx, traderId);
-      const balanceAfter = round2(balanceBefore.plus(amount));
-      await tx.traderProfile.update({
-        where: { id: traderId },
-        data: { commissionBalance: { increment: toNumber(amount) } },
-      });
-      const entry = await tx.commissionLedgerEntry.create({
-        data: {
-          traderId,
+      const {
+        entries: [entry],
+      } = await appendTraderLedgerEntries(tx, traderId, [
+        {
           entryType: 'PAYOUT',
-          amount: toNumber(amount),
-          balanceBefore,
-          balanceAfter,
+          amount,
+          idempotencyKey: ledgerKeys.supplierPayout(traderId, reference),
           description: `Payout to supplier (ref ${reference})`,
           metadata: {
             kind: 'SUPPLIER_PAYOUT',
@@ -1586,9 +1475,8 @@ export class CommissionService {
             nettedRecords: netted.count,
             nettedInvoices: openInvoices.map((i) => i.invoiceNumber),
           },
-          createdAt: await nextLedgerTimestamp(tx, traderId),
         },
-      });
+      ]);
 
       return {
         entry,

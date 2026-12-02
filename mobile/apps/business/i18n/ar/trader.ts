@@ -259,6 +259,10 @@ export const trader = {
   // ------------------------------------------------------------------ orders
   orders: {
     agreedPrice: 'السعر المتفق عليه وقت الطلب',
+    // Why this order came to you (supplier selection; never names other suppliers).
+    assignedPriced: 'أُسند إليك لأن سعرك هو الذي بُني عليه سعر البيع.',
+    assignedFallback: 'أُسند إليك لأنك أنسب مورّد متاح لهذا الطلب.',
+    assignedManual: 'أسندت إدارة المنصة هذا الطلب إليك.',
     title: 'طلباتي',
     tabs: {
       needsShipping: 'تحتاج شحن',

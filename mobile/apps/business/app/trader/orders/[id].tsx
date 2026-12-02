@@ -245,6 +245,17 @@ export default function TraderOrderScreen() {
 
       <Section title={t('trader.orders.itemsSection')} icon="list-outline">
         <OrderItems items={order.subOrderItems ?? []} />
+        {order.assignmentReason ? (
+          <Text variant="small">
+            {t(
+              order.assignmentReason === 'PRICED'
+                ? 'trader.orders.assignedPriced'
+                : order.assignmentReason === 'MANUAL'
+                  ? 'trader.orders.assignedManual'
+                  : 'trader.orders.assignedFallback',
+            )}
+          </Text>
+        ) : null}
       </Section>
 
       <Section title={t('trader.orders.timeline')} icon="time-outline">

@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionService } from './commission.service';
 import { CronLockService } from '../common/cron-lock.service';
+import { TraderLedgerService } from './trader-ledger.service';
 
 /**
  * Durable safety net for the deferred commission accruals.
@@ -30,7 +31,24 @@ export class AccrualReconciliationCronService {
     private prisma: PrismaService,
     private commissionService: CommissionService,
     private cronLock: CronLockService,
+    @Optional() private traderLedger?: TraderLedgerService,
   ) {}
+
+  /**
+   * Nightly: recompute every trader's dues balance from the ledger and compare
+   * it with the cached commissionBalance (docs/MONEY.md). Read-only; drift is
+   * logged as an error for finance to investigate, never auto-corrected.
+   */
+  @Cron('17 3 * * *', {
+    name: 'reconcile-trader-dues-ledger',
+    timeZone: 'Africa/Cairo',
+  })
+  async reconcileTraderDuesLedger() {
+    if (!this.traderLedger) return null;
+    return this.cronLock.withLock('reconcile-trader-dues-ledger', 30 * 60_000, () =>
+      this.traderLedger!.reconcileAllTraders(),
+    );
+  }
 
   @Cron('*/30 * * * *', {
     name: 'reconcile-missing-accruals',

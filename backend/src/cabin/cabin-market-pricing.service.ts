@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { POLICY_KEYS, getNumericSettings } from '../common/platform-settings.util';
+import { cabinCommissionRatePercent } from '../pricing-engine/commission-policy';
 import { round2, toDecimal, toNumber, Decimal } from '../common/money.util';
 
 /**
@@ -133,7 +134,8 @@ export class CabinMarketPricingService {
     // The price-setting member is the most expensive one in the chain: pricing off
     // it is what guarantees a refusal can never eat the margin.
     const priceSetter = chain.reduce((worst, c) => (c.cost.gt(worst.cost) ? c : worst), chain[0]);
-    const commissionRate = settings[POLICY_KEYS.CABIN_COMMISSION_RATE];
+    // Cabin commission: its own named source (commission-policy.ts), never the store bands.
+    const commissionRate = cabinCommissionRatePercent(settings[POLICY_KEYS.CABIN_COMMISSION_RATE]);
     const total = round2(priceSetter.cost.mul(1 + commissionRate / 100));
 
     return {

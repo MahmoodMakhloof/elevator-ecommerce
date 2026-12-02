@@ -153,6 +153,13 @@ export const TRADER_ORDER_SELECT = {
 /** Prisma include for a sub-order as shown to its supplier. */
 export const TRADER_SUB_ORDER_INCLUDE = {
   order: { select: TRADER_ORDER_SELECT },
+  // Why this supplier got the order (supplier selection). Only the reason
+  // code of the live assignment — never other suppliers' rows or notes.
+  assignmentHistory: {
+    orderBy: { assignedAt: "desc" },
+    take: 1,
+    select: { traderId: true, status: true, selectionReason: true },
+  },
   subOrderItems: {
     select: {
       id: true,
@@ -183,6 +190,14 @@ export const TRADER_SUB_ORDER_INCLUDE = {
 export function toTraderSubOrderView(subOrder: any): any {
   const order = subOrder.order ?? {};
   const supplierView = computeSupplierView({ subOrder, order });
+  const live = (subOrder.assignmentHistory ?? [])[0];
+  const assignmentReason =
+    live &&
+    live.traderId === subOrder.traderId &&
+    (live.status === "ACCEPTED" || live.status === "PENDING") &&
+    ["PRICED", "FALLBACK", "MANUAL"].includes(live.selectionReason)
+      ? (live.selectionReason as "PRICED" | "FALLBACK" | "MANUAL")
+      : null;
   return {
     id: subOrder.id,
     orderId: subOrder.orderId,
@@ -201,6 +216,8 @@ export function toTraderSubOrderView(subOrder: any): any {
     deliveryFailureReason: subOrder.deliveryFailureReason,
     reScheduledAt: subOrder.reScheduledAt,
     cancellationReason: subOrder.cancellationReason,
+    /** PRICED | FALLBACK | MANUAL (docs/SUPPLIER_SELECTION.md); null on older orders. */
+    assignmentReason,
     createdAt: subOrder.createdAt,
     updatedAt: subOrder.updatedAt,
     order: {

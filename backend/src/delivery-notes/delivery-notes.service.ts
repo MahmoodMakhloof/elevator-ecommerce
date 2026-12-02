@@ -10,7 +10,8 @@ import { ModuleRef } from "@nestjs/core";
 import { PrismaService } from "../prisma/prisma.service";
 import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { CommissionService } from "../commissions/commission.service";
-import { lockTraderLedger, nextLedgerTimestamp } from "../commissions/ledger-lock.util";
+import { lockTraderLedger } from "../commissions/ledger-lock.util";
+import { appendTraderLedgerEntries, ledgerKeys } from "../commissions/trader-dues-ledger";
 import { computeSupplierView } from "../sub-orders/supplier-view.util";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
@@ -518,52 +519,40 @@ export class DeliveryNotesService {
 
         // If no ledger entry exists, create one (for backfill scenario)
         if (!existingLedgerEntry) {
+          // Under the trader row lock (taken by the ledger writer) so a
+          // concurrent ledger writer cannot fork the chain.
+          await lockTraderLedger(tx, commissionRecord.traderId);
           const traderProfile = await tx.traderProfile.findUnique({
             where: { id: commissionRecord.traderId },
             select: { commissionBalance: true },
           });
-
-          // Get the last ledger entry to determine balance before — under the
-          // trader row lock so a concurrent ledger writer cannot fork the chain.
-          await lockTraderLedger(tx, commissionRecord.traderId);
           const lastEntry = await tx.commissionLedgerEntry.findFirst({
             where: { traderId: commissionRecord.traderId },
             orderBy: { createdAt: 'desc' },
           });
-
-          const balanceBefore = toDecimal(
-            lastEntry?.balanceAfter ?? traderProfile?.commissionBalance ?? 0
+          const chainAfter = round2(
+            toDecimal(lastEntry?.balanceAfter ?? 0).plus(commissionRecord.margin)
           );
-          const balanceAfter = round2(balanceBefore.plus(commissionRecord.margin));
+          // Pre-ledger records: when the cached balance already carries this
+          // margin (it equals the chain tip + margin), write the entry only.
+          const cacheAlreadyApplied =
+            !!traderProfile &&
+            toDecimal(traderProfile.commissionBalance).minus(chainAfter).abs().lte(0.01);
 
-          // Update trader balance if it's not already updated. Atomic
-          // increment — an absolute write of balanceAfter would clobber any
-          // concurrent ledger activity that landed since we read the balance.
-          if (
-            traderProfile &&
-            toDecimal(traderProfile.commissionBalance).minus(balanceAfter).abs().gt(0.01)
-          ) {
-            await tx.traderProfile.update({
-              where: { id: commissionRecord.traderId },
-              data: {
-                commissionBalance: { increment: commissionRecord.margin },
+          await appendTraderLedgerEntries(
+            tx,
+            commissionRecord.traderId,
+            [
+              {
+                entryType: 'ACCRUED',
+                amount: commissionRecord.margin,
+                idempotencyKey: ledgerKeys.accrued(commissionRecord.id),
+                commissionRecordId: commissionRecord.id,
+                description: `Commission accrued for ${orderRef}`,
               },
-            });
-          }
-
-          // Create ledger entry
-          await tx.commissionLedgerEntry.create({
-            data: {
-              traderId: commissionRecord.traderId,
-              entryType: 'ACCRUED',
-              amount: commissionRecord.margin,
-              balanceBefore,
-              balanceAfter,
-              commissionRecordId: commissionRecord.id,
-              description: `Commission accrued for ${orderRef}`,
-              createdAt: await nextLedgerTimestamp(tx, commissionRecord.traderId),
-            },
-          });
+            ],
+            { cacheAlreadyApplied },
+          );
 
           this.logger.log(
             `Created missing ledger entry for existing commission record ${commissionRecord.id}`

@@ -153,6 +153,12 @@ export const orders = {
   quantity: "الكمية",
   yourUnitPrice: "سعرك للوحدة",
   agreedPrice: "السعر المتفق عليه وقت الطلب",
+  // Why this order came to you (supplier selection; never names other suppliers).
+  assignmentReason: {
+    PRICED: "أُسند إليك لأن سعرك هو الذي بُني عليه سعر البيع.",
+    FALLBACK: "أُسند إليك لأنك أنسب مورّد متاح لهذا الطلب.",
+    MANUAL: "أسندت إدارة المنصة هذا الطلب إليك.",
+  },
   lineTotal: "الإجمالي",
 
   moneySection: "الفلوس",

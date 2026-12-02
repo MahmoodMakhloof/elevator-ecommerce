@@ -12,6 +12,8 @@ import {
 export const CUSTOMER_HIDDEN_FULFILLMENT_FIELDS = [
   "assignmentHistory",
   "assignments",
+  // Why a supplier was chosen (supplier selection) — internal.
+  "selection",
   "rejectionReason",
   "rejectionCount",
   "rejectedAt",

@@ -14,7 +14,8 @@ import { money, notificationI18n } from '../notifications/notification-i18n';
 import { CabinAssignmentService } from './cabin-assignment.service';
 import { CommissionService } from '../commissions/commission.service';
 import { TraderLedgerService } from '../commissions/trader-ledger.service';
-import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from '../commissions/ledger-lock.util';
+import { lockTraderLedger } from '../commissions/ledger-lock.util';
+import { appendTraderLedgerEntries, ledgerKeys } from '../commissions/trader-dues-ledger';
 import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { Decimal, gt, round2, toDecimal, toNumber } from '../common/money.util';
 import { UploadedAssetService } from '../upload/uploaded-asset.service';
@@ -432,54 +433,32 @@ export class DepositEscrowService {
         where: { commissionRecordId: freshRecord.id, entryType: 'DEPOSIT_PAYABLE' },
       });
 
-      if (payableBooked || freshCollectFromDeposit) {
-        const balanceBefore = await latestLedgerBalance(tx, traderId);
-        const entryAt = await nextLedgerTimestamp(tx, traderId);
-
-        if (payableBooked) {
-          // Paying the factory clears what the ledger says it is owed. Written
-          // even when the record was already settled some other way, otherwise
-          // the booked payable would leave the balance negative for good.
-          const balanceAfter = round2(balanceBefore.plus(freshPayout));
-          await tx.traderProfile.update({
-            where: { id: traderId },
-            data: { commissionBalance: { increment: toNumber(freshPayout) } },
-          });
-          await tx.commissionLedgerEntry.create({
-            data: {
-              traderId,
-              entryType: 'PAYOUT',
-              amount: freshPayout,
-              balanceBefore,
-              balanceAfter,
-              commissionRecordId: freshRecord.id,
-              description: `Deposit paid out to the factory for CabinOrder ${order.orderNumber} (ref ${reference})`,
-              metadata: { kind: 'CABIN_DEPOSIT_SETTLEMENT', reference, cabinOrderId: orderId },
-              createdAt: entryAt,
-            },
-          });
-        } else {
-          // Legacy path: collect the dues out of the deposit, mirroring
-          // CommissionInvoiceService.markInvoicePaid.
-          const balanceAfter = round2(balanceBefore.minus(freshDues));
-          await tx.traderProfile.update({
-            where: { id: traderId },
-            // Never an absolute write: that could erase a concurrent accrual.
-            data: { commissionBalance: { decrement: toNumber(freshDues) } },
-          });
-          await tx.commissionLedgerEntry.create({
-            data: {
-              traderId,
-              entryType: 'PAID',
-              amount: freshDues.neg(),
-              balanceBefore,
-              balanceAfter,
-              commissionRecordId: freshRecord.id,
-              description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
-              createdAt: entryAt,
-            },
-          });
-        }
+      if (payableBooked) {
+        // Paying the factory clears what the ledger says it is owed. Written
+        // even when the record was already settled some other way, otherwise
+        // the booked payable would leave the balance negative for good.
+        await appendTraderLedgerEntries(tx, traderId, [
+          {
+            entryType: 'PAYOUT',
+            amount: freshPayout,
+            idempotencyKey: ledgerKeys.cabinDepositPayout(freshRecord.id),
+            commissionRecordId: freshRecord.id,
+            description: `Deposit paid out to the factory for CabinOrder ${order.orderNumber} (ref ${reference})`,
+            metadata: { kind: 'CABIN_DEPOSIT_SETTLEMENT', reference, cabinOrderId: orderId },
+          },
+        ]);
+      } else if (freshCollectFromDeposit) {
+        // Legacy path: collect the dues out of the deposit, mirroring
+        // CommissionInvoiceService.markInvoicePaid.
+        await appendTraderLedgerEntries(tx, traderId, [
+          {
+            entryType: 'PAID',
+            amount: freshDues.neg(),
+            idempotencyKey: ledgerKeys.paidFromDeposit(freshRecord.id),
+            commissionRecordId: freshRecord.id,
+            description: `Dues collected from deposit escrow for CabinOrder ${order.orderNumber}`,
+          },
+        ]);
       }
 
       await tx.depositTransaction.create({
@@ -584,22 +563,17 @@ export class DepositEscrowService {
       if (!payableBooked) {
         // Legacy accrual (dues only on the ledger): book the deposit as owed to
         // the factory so the net is «platform owes payout».
-        const balanceBefore = await latestLedgerBalance(tx, traderId);
         const amount = toDecimal(order.depositAmount);
-        await tx.traderProfile.update({ where: { id: traderId }, data: { commissionBalance: { decrement: toNumber(amount) } } });
-        await tx.commissionLedgerEntry.create({
-          data: {
-            traderId,
+        await appendTraderLedgerEntries(tx, traderId, [
+          {
             entryType: 'DEPOSIT_PAYABLE',
             amount: amount.neg(),
-            balanceBefore,
-            balanceAfter: round2(balanceBefore.minus(amount)),
+            idempotencyKey: ledgerKeys.heldPayable(record.id),
             commissionRecordId: record.id,
             description: `Deposit for CabinOrder ${order.orderNumber} released to the factory — owed by the platform`,
             metadata: { source: 'CABIN_ESCROW_RELEASE', cabinOrderId: orderId },
-            createdAt: await nextLedgerTimestamp(tx, traderId),
           },
-        });
+        ]);
       }
       await tx.depositTransaction.create({
         data: {
