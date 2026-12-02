@@ -54,7 +54,7 @@ describe('reviewed safety content', () => {
   it('preserves critical corrections in the actual repair and emergency sections', () => {
     const step = (slug: string, key: string) => JSON.stringify(guideBySlug(slug)?.steps.find(s => s.key === key))
     expect(step('أقفال-الأبواب', 'repair')).toContain('سالب المقوّم ليس بديلاً')
-    expect(step('كارتة-التشغيل', 'isolate')).toContain('أو توصل COM')
+    expect(step('كارتة-التشغيل', 'isolate')).toContain('ولا توصل COM')
     expect(step('فرامل-المصعد', 'repair')).toContain('لا تفتح الفرامل يدوياً')
     expect(step('الجير-بوكس', 'repair')).toContain('لا تستخدم البنزين')
     expect(step('المصعد-يقف-بين-الأدوار', 'identify')).toContain('ابدأ بالتواصل مع الركاب')

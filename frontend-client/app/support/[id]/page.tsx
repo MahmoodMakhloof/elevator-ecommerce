@@ -294,11 +294,11 @@ export default function TicketDetailPage() {
                   <p className="text-sm text-muted-foreground">
                     {wa
                       ? L(
-                          "للرد على التذكرة تواصل معنا على واتساب وهنتابع معك",
+                          "للرد على التذكرة تواصل معنا على واتساب وسنتابع معك",
                           "To reply on this ticket, message us on WhatsApp and we'll follow up"
                         )
                       : L(
-                          "للمتابعة على التذكرة افتح تذكرة جديدة وهنتابع معك",
+                          "للمتابعة على التذكرة افتح تذكرة جديدة وسنتابع معك",
                           "To follow up on this ticket, open a new ticket and we'll pick it up"
                         )}
                   </p>

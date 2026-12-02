@@ -76,7 +76,7 @@ export function JoinContent() {
     ? [
         {
           icon: Palette,
-          title: L("العميل يصمّم وسعرك يُحسب لوحده", "Customers design, your price is computed"),
+          title: L("العميل يصمّم ويُحسب سعرك تلقائيًا", "Customers design, your price is computed"),
           body: L(
             "العميل يصمّم الكابينة في استوديو مونترا، والسعر يُحسب من قائمة أسعارك أنت — دون مكالمات أو عروض أسعار يدوية.",
             "Customers design the cabin in the Montra studio and the price comes from YOUR price list — no back-and-forth quoting."
