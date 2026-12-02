@@ -1,8 +1,8 @@
 /**
- * Writes the API's OpenAPI document to `shared/openapi.json` WITHOUT a database.
+ * Writes the API's OpenAPI document to `backend/dist-openapi/openapi.json` (gitignored)
+ * WITHOUT a database.
  *
- *   npx ts-node --transpile-only scripts/generate-openapi.ts           # (re)write the file
- *   npx ts-node --transpile-only scripts/generate-openapi.ts --check   # exit 1 if it is stale
+ *   npm run openapi:generate
  *
  * How it works without MySQL: `NestFactory.create` only builds the module graph
  * and instantiates providers; it never calls `app.init()`, so no
@@ -10,8 +10,9 @@
  * listens on a port. `SwaggerModule.createDocument` then reads controller
  * metadata. PrismaClient's constructor does not open a connection.
  *
- * The output is canonicalised (sorted keys) so the file only changes when the
- * API surface changes; that is what makes `--check` usable as a CI gate.
+ * The output is canonicalised (sorted keys) so two runs diff cleanly. It is not
+ * committed and not gated in CI yet: responses are untyped until response DTOs
+ * exist, so consumers gain nothing from it today.
  * See docs/SHARED_PACKAGES.md.
  */
 import "reflect-metadata";
@@ -28,7 +29,7 @@ process.env.JWT_REFRESH_SECRET ??= "openapi-generation-only-not-a-secret-0123456
 process.env.OPENAI_API_KEY ??= "openapi-generation-only";
 process.env.NODE_ENV ??= "test";
 
-const OUT = path.resolve(__dirname, "../../shared/openapi.json");
+const OUT = path.resolve(__dirname, "../dist-openapi/openapi.json");
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -45,7 +46,6 @@ function canonical(value: unknown): unknown {
 }
 
 async function main() {
-  const check = process.argv.includes("--check");
   // Imported late so the env defaults above are in place first.
   const { AppModule } = await import("../src/app.module");
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
@@ -60,17 +60,9 @@ async function main() {
   const json = JSON.stringify(canonical(document), null, 2) + "\n";
   await app.close().catch(() => undefined);
 
-  if (check) {
-    const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
-    if (current !== json) {
-      console.error("shared/openapi.json is out of date. Run: (cd backend && npm run openapi:generate)");
-      process.exit(1);
-    }
-    console.log("shared/openapi.json is up to date.");
-  } else {
-    fs.writeFileSync(OUT, json);
-    console.log(`Wrote shared/openapi.json (${Object.keys(document.paths).length} paths).`);
-  }
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, json);
+  console.log(`Wrote backend/dist-openapi/openapi.json (${Object.keys(document.paths).length} paths).`);
   process.exit(0);
 }
 

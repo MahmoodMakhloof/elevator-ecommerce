@@ -1,6 +1,8 @@
 # Shared packages: design and migration plan
 
-Status: design + pilot (Phase 3, item 7 of `docs/MASTER_PLAN.md`). No app consumes anything described here yet.
+Status (Phase 3, item 7 of `docs/MASTER_PLAN.md`): approach C approved and started. Migrated through `scripts/sync-shared.mjs`: the used-market kit (client + trader), `lib/monitoring.ts` (3 apps, `{{APP}}` placeholder), and the analytics event names (3 apps + mobile core). The dead `shared/` folder and the `@shared/*` aliases are removed. API types are NOT generated yet (section 6).
+
+How it works today: `packages/<name>/` holds the source; `scripts/sync-shared.mjs` has a MANIFEST of `source -> consumer paths` (optional `{{VAR}}` per target), writes the copies with a GENERATED header, and `--check` exits 1 on drift. CI runs `node scripts/sync-shared.mjs --check` as a step of the existing "Deploy scripts" job (no new required job). Edit the source, run the script, commit both.
 
 Goal from the master plan: one repo-level home for the design system (components + tokens, Arabic-first), an API client/types generated from the server (OpenAPI), and translations, with mobile using the same types.
 
@@ -67,11 +69,11 @@ packages/
   tokens/           # design tokens: colors, spacing, radii, Arabic font stacks, as JSON + generated CSS vars + RN theme object
   i18n/             # shared key sets (common words, statuses, errors) ar first; plain TS objects
   ui-web/           # React components used by the 3 Next apps (kit, TrustCard, used-market kit); Tailwind class based
-  scripts/sync.mjs  # copies each package into its consumers and verifies (--check)
-shared/openapi.json # pilot output (see below); moves to packages/api-types/ in step 1
+  (scripts/sync-shared.mjs at the repo root copies each package into its consumers; --check verifies)
+  used-market/ monitoring/ usage-events/   # already migrated
 ```
 
-Why not reuse `shared/`: its name and `@elevator-ecommerce/shared` package imply a published/workspace package that nothing uses. Replace it with `packages/` in step 1 to avoid two homes.
+Why not reuse `shared/`: its name and `@elevator-ecommerce/shared` package imply a published/workspace package that nothing uses. It is removed (step 1 done); `packages/` is the only home.
 
 Consumers:
 
@@ -86,37 +88,33 @@ The sync config is a table of `package file -> [consumer paths]`, so adding a co
 
 ## 5. CI changes
 
-Add one job to `ci.yml` (it automatically gates deploys, per the file header), `Shared packages in sync`:
-1. `node packages/scripts/sync.mjs --check` (no install: plain node).
-2. Backend OpenAPI freshness: needs the backend deps, so run it inside the existing `backend` job after `npm ci` and the Prisma generate: `npm run openapi:check` (see pilot). Failure message tells the developer to run `npm run openapi:generate` and commit.
-3. Existing `frontend` and `mobile` jobs already typecheck the copies as part of the normal build, so a bad copy fails there too.
+Done: a `Shared packages in sync` step (setup-node + `node scripts/sync-shared.mjs --check`) inside the existing lightweight `Deploy scripts` job, so branch protection is unchanged. No OpenAPI gate yet (section 6). The Existing `frontend` and `mobile` jobs already typecheck the copies as part of the normal build, so a bad copy fails there too.
 
 No changes to `deploy.yml`, Dockerfiles, compose or `plan.sh` for approach C.
 
 ## 6. OpenAPI to types: pilot and its limits
 
-Pilot delivered in this PR:
-- `backend/scripts/generate-openapi.ts` builds the Swagger document from the real module graph with no database (`NestFactory.create` without `init()`; throwaway env values; nothing connects), canonicalises it (sorted keys) and writes `shared/openapi.json`. Scripts: `npm run openapi:generate`, `npm run openapi:check` (exits 1 if the file is stale, deterministic across runs).
-- `shared/openapi.json`: 686 paths, 788 operations, 285 component schemas (about 770 KB).
+Pilot delivered:
+- `backend/scripts/generate-openapi.ts` builds the Swagger document from the real module graph with no database (`NestFactory.create` without `init()`; throwaway env values; nothing connects) and writes sorted-key JSON to `backend/dist-openapi/openapi.json` (gitignored). Run it with `npm run openapi:generate` (686 paths, 788 operations, 285 schemas, about 770 KB).
+- Deliberately NOT committed and NOT gated in CI: every backend PR would have to regenerate a 770 KB file (constant merge conflicts), and with untyped responses consumers gain nothing yet. API types come later, after response DTOs exist (migration step 2).
 
 Important limit found: only 3 backend files carry `@ApiProperty` and the Nest Swagger CLI plugin is not enabled in `backend/nest-cli.json`. So today the spec has 274 operations with request bodies but zero typed responses. Generated types would type requests only; every response would be `unknown`. Making responses useful needs one of:
 1. Enable the `@nestjs/swagger` plugin in `nest-cli.json` (`"plugins": ["@nestjs/swagger"]`). It infers DTO schemas from class fields at compile time. It changes the build pipeline, so it is an owner decision, and `ts-node --transpile-only` will not apply it: the generator must then run against `nest build` output (`node dist/...`) instead of ts-node.
 2. Add `@ApiOkResponse({ type: XxxResponseDto })` to controllers, which requires response DTO classes (many handlers return Prisma objects or ad-hoc shapes). Realistically module by module, starting with money, orders and used-market.
 
-Types generation (not done, no new dependency allowed): `openapi-typescript` is not installed anywhere on this machine. Step to run once it is allowed (dev dependency in `packages/api-types` only, run by developers and in the CI sync job through `npx`): `npx openapi-typescript shared/openapi.json -o packages/api-types/types.ts`, then `sync.mjs` copies it. CI runs the same command and `--check`s the diff.
+Types generation (later; needs `openapi-typescript` as a dev dependency): `npx openapi-typescript backend/dist-openapi/openapi.json -o packages/api-types/types.ts`, then the sync copies it into consumers. At that point the freshness gate (generate and compare) can be added, once the spec is worth gating.
 
 ## 7. Migration order (each step is its own PR, independently revertable)
 
-1. Land the plan, the pilot, the `packages/` skeleton and `sync.mjs --check` (with a single no-op entry); remove the dead `shared/` code and the unused `@shared/*` aliases. Add the CI job.
+1. DONE: plan, `packages/` + `scripts/sync-shared.mjs --check` in CI, dead `shared/` and `@shared/*` aliases removed, first migrations (used-market kit, monitoring, analytics event names).
 2. api-types: decide the response-typing route (section 6), add openapi-typescript, generate, sync into the 3 Next apps and mobile core. Migrate one module's client calls (used-market, 100% duplicated already) to the generated types.
 3. i18n common keys + tokens: tokens first (pure data, lowest risk), then common Arabic strings. This also unblocks the Arabic cleanup item (master plan item 8).
 4. ui-web: move the byte-identical used-market kit and `lib/used/*` from client+trader into `packages/ui-web`, synced to both. Then TrustCard variants, then base `components/ui/*`. Gate each move with `next build` for all three apps (existing `frontend` CI job).
-5. Replace the four-way analytics event list with a generated `analytics-events.generated.ts` from `event-catalogue.ts`, synced to 3 apps + mobile; the existing backend spec becomes the drift check.
+5. DONE: analytics event names live in `packages/usage-events`, copied to 3 apps + mobile core; the backend spec now checks the single source against `CLIENT_EVENT_NAMES` (kept, since the sync cannot see the backend catalogue).
 6. Reassess approach A only if more than ~10 packages or real cross-package dependencies appear.
 
 ## 8. What needs the owner or CI to accept
 
 - Whether to enable the Swagger CLI plugin (or commit to `@ApiOkResponse` DTOs); without one of them the generated client types responses as `unknown`.
-- Adding `openapi-typescript` as a dev dependency (zero-install was a constraint for this PR).
-- A new required CI job (it gates deploys by design).
-- Nothing in this PR touches Dockerfiles, compose files, `deploy.yml` or `plan.sh`.
+- Adding `openapi-typescript` as a dev dependency when API types start.
+- Nothing here touches Dockerfiles, compose files, `deploy.yml` or `plan.sh`. Note the used-market kit and monitoring changes ship to client/trader/admin images on the next deploy (header comment only; file contents otherwise identical).
